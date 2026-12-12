@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include "mcr/simulation/combat_cues.hpp"
 #include "mcr/simulation/original_vehicle_replay.hpp"
 #include "mcr/simulation/time_trial_session.hpp"
 #include "mcr/simulation/fun_mode_session.hpp"
@@ -8,6 +9,10 @@
 #include "mcr/simulation/fun_gameplay_rng.hpp"
 #include "mcr/simulation/fun_refill_world.hpp"
 #include "mcr/simulation/fun_front_projectile_world.hpp"
+#include "mcr/simulation/fun_laser_impact_effects.hpp"
+#include "mcr/simulation/fun_emp_impact_effects.hpp"
+#include "mcr/simulation/fun_projectile_impact_effects.hpp"
+#include "mcr/simulation/fun_participant_combat.hpp"
 #include "mcr/simulation/fun_rear_mine_world.hpp"
 
 #include <SDL3/SDL.h>
@@ -15,6 +20,7 @@
 #include <filesystem>
 #include <functional>
 #include <optional>
+#include <vector>
 
 namespace mcr::app {
 
@@ -70,11 +76,27 @@ struct NativeOriginalDriveLoopCallbacks {
     std::function<void(simulation::FunScoreEvent, std::uint64_t)> on_fun_score_event;
     std::function<void(const simulation::FunFlagWorld&)> on_fun_world;
     std::function<void(const simulation::FunRefillWorld&, const simulation::FunRefillState&,
-                       std::size_t, std::span<const simulation::FunRefillPlacement>)> on_fun_refill;
+                       const simulation::FunRefillWorld::Collected&,
+                       std::span<const simulation::FunRefillPlacement>)> on_fun_refill;
+    // Refresh render state after another object allocation evicts a pickup.
+    std::function<void(const simulation::FunRefillWorld&)> on_fun_refill_objects;
     std::function<void(std::span<const simulation::FunFrontProjectileWorld::Shot>)> on_fun_projectiles;
+    // QA-only first controlled target, for an optional native visual fixture.
+    std::function<void(const simulation::OriginalVehicleState&, const simulation::FunLowHealthLatch&)> on_fun_qa_target;
+    std::function<void(const simulation::OriginalVehicleState&, const simulation::FunLowHealthLatch&)> on_fun_low_health;
+    // Hits made by the shots of hosted extra participants (index into
+    // options.extra_front_participants). Called after each step that produced
+    // hits; never called in a default session (no hosted participants).
+    std::function<void(std::size_t, std::span<const simulation::FunFrontProjectileWorld::Hit>)>
+        on_extra_front_hits;
     std::function<void(std::span<const simulation::FunFrontProjectileWorld::Hit>)> on_fun_projectile_hits;
+    std::function<void(std::span<const simulation::FunLaserImpactVisual>)> on_fun_laser_impacts;
+    std::function<void(std::span<const simulation::FunEmpImpactVisual>)> on_fun_emp_impacts;
     std::function<void(const simulation::FunRearMineWorld&, const simulation::FunRearMineWorld::Update&,
                        const simulation::OriginalVehicleState&)> on_fun_rear_mines;
+    // Front-fire, ordered projectile impact/sweep, and destruction cues from the Fun drive path
+    // (MCR-13). Null consumers record nothing; the drive loop only builds events when set.
+    std::function<void(std::span<const simulation::CombatCueEvent>)> on_fun_combat_cues;
     std::function<void(const simulation::OriginalVehicleState&)> on_fun_jumpjet;
     std::function<void(const simulation::OriginalVehicleState&)> on_fun_empty_weapon;
     std::function<NativeDriveFinishChoice()> on_fun_finish;
@@ -110,10 +132,26 @@ struct NativeOriginalDriveLoopOptions {
     std::optional<simulation::FunModeSessionConfig> fun_session;
     std::optional<simulation::FunRefillState> fun_equipment;
     std::optional<simulation::FunFlagWorld> fun_world;
+    // Extra participants the loop hosts (MCR-13): fixed-pose shooters, rear deployers
+    // and targets that trade damage with the local car through the production
+    // combat code. Requires a Fun session with equipment; their IDs follow the owner
+    // and the QA participants (simulation::validate_extra_front_layout). Empty
+    // (the default) keeps the session unchanged. See simulation::FunExtraFrontHost.
+    std::vector<simulation::FunExtraFrontSpec> extra_front_participants{};
+    // Opt-in car-to-car pass (MCR-13): after vehicle physics, every pair of the
+    // owner, the QA fixtures and the hosted cars runs the production routine
+    // (simulation::resolve_fun_vehicle_collisions). Requires a Fun session with
+    // equipment, and collision inputs for the owner (fun_local_collision) and for
+    // every hosted spec. Default false: the pass never runs and sessions are unchanged.
+    // The owner's Ram-Booster flag is read from the initial state (fun_apply_ram_booster).
+    bool fun_vehicle_collisions{};
+    std::optional<simulation::FunCollisionInputs> fun_local_collision{};
     // Owned by the caller for the whole process. The drive loop seeds it only
     // on the first Fun launch and then continues the stream. Null uses a
     // loop-local state, which suits a single standalone run.
     simulation::FunGameplayRng* fun_rng{};
+    // Separate original 0x470c4c stream, owned across races when supplied.
+    simulation::FunCosmeticRng* fun_cosmetic_rng{};
     std::optional<simulation::FunCaptureLine> fun_capture_line;
     float fun_probe_half_extent{};
     // SDL scancodes for up, down, left and right. All zero keeps the
@@ -122,6 +160,16 @@ struct NativeOriginalDriveLoopOptions {
     std::array<std::uint16_t, 3U> fun_front_scancodes{};
     std::uint16_t fun_rear_scancode{};
     std::uint16_t fun_extra_scancode{};
+    // Opt-in local keyboard participant (MCR-13). Names a live-fire hosted spec in
+    // extra_front_participants with the same id, and its three front fire scancodes
+    // (zero = unbound). Unset (the default) reads no second mapping and changes
+    // nothing. Requires a Fun session with equipment. The hosted car is a fixed-pose
+    // shooter and target: its drive and rear keys are not mapped.
+    struct LocalFireParticipant {
+        std::uint8_t participant_id{};
+        std::array<std::uint16_t, 3U> fire_scancodes{};
+    };
+    std::optional<LocalFireParticipant> local_fire_participant{};
     std::int32_t fun_extra_id{-1};
     std::int32_t fun_rear_weapon_id{-1};
     std::array<std::int32_t, 3U> fun_front_weapon_ids{-1, -1, -1};

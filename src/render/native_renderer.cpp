@@ -342,6 +342,7 @@ struct NativeRenderer::Impl {
     std::vector<NativeProjectedVertex> ground_shadow_polygon;
     std::int32_t ground_shadow_top{};
     std::uint16_t ground_shadow_mask{};
+    std::optional<std::uint16_t> ground_shadow_flat_color;
     std::array<std::uint8_t, kNativeSmokeNoiseRows * kNativeSmokeNoiseWidth>
         race_smoke_noise_table{[]() {
             std::array<std::uint8_t, kNativeSmokeNoiseRows * kNativeSmokeNoiseWidth> t{};
@@ -349,12 +350,17 @@ struct NativeRenderer::Impl {
             return t;
         }()};
     std::vector<NativeSmokeRibbonQuad> race_smoke_ribbons;
+    std::vector<NativeSortedSmoke> race_sorted_smoke;
     std::optional<NativeRaceGhost> race_ghost;
+    std::vector<NativeRaceWeaponQuad> race_weapon_quads;
+    std::vector<NativeRaceWeaponMesh> race_weapon_meshes;
+    std::vector<NativeRaceEffectSprite> race_effect_sprites;
     bool race_projection_clipping_succeeded{};
     GLuint texture_vao{};
     GLuint texture_vbo{};
     GLuint texture_ebo{};
     std::unique_ptr<GpuScene> scene;
+    std::unique_ptr<GpuScene> race_ghost_scene;
     std::string graphics_info;
     bool last_draw_was_scanline{};
     bool scanline_native_viewport_clipping_succeeded{};
@@ -458,6 +464,7 @@ struct NativeRenderer::Impl {
 
     void cleanup() noexcept {
         if (context != nullptr && window != nullptr) (void)SDL_GL_MakeCurrent(window, context);
+        race_ghost_scene.reset();
         scene.reset();
         std::array<GLuint, gpu_draw_query_capacity> query_ids{};
         GLsizei query_count = 0;
@@ -1128,9 +1135,15 @@ struct NativeRenderer::Impl {
                 }
             }
         }
+        if (race_projection_enabled && race_ghost && race_ghost->shadow) {
+            const auto& shadow = *race_ghost->shadow;
+            if (!apply_native_ground_shadow_rgb565(resolved_pixels, surface_width, surface_height,
+                    shadow.polygon, shadow.visibility, shadow.top, shadow.mask, shadow.flat_color))
+                throw std::runtime_error("target ground shadow exceeds its bounded surface or runs");
+        }
         if (race_projection_enabled && ground_shadow_runs &&
             !apply_native_ground_shadow_rgb565(resolved_pixels, surface_width, surface_height,
-                ground_shadow_polygon, *ground_shadow_runs, ground_shadow_top, ground_shadow_mask))
+                ground_shadow_polygon, *ground_shadow_runs, ground_shadow_top, ground_shadow_mask, ground_shadow_flat_color))
             throw std::runtime_error("race ground shadow exceeds its bounded surface or runs");
         // FUN_00423c50 pass order: terrain + skids (0x423cbb) -> ground shadows
         // (0x423dbc) -> smoke/dust ribbons (0x424093) -> vehicle bodies (0x42410a).
@@ -1141,6 +1154,72 @@ struct NativeRenderer::Impl {
             throw std::runtime_error(
                 "race smoke/dust ribbons could not be composited into the frame");
         }
+        const auto draw_sorted_scene = [&](bool after_car) {
+            struct Entry { std::int32_t depth; bool smoke; std::size_t index; };
+            std::vector<Entry> entries;
+            for (std::size_t i = 0; i < race_weapon_meshes.size(); ++i)
+                if (race_weapon_meshes[i].after_car == after_car)
+                    entries.push_back({race_weapon_meshes[i].scene_depth, false, i});
+            for (std::size_t i = 0; i < race_sorted_smoke.size(); ++i)
+                if (race_sorted_smoke[i].vehicle_phase == (after_car ? 2U : 0U))
+                    entries.push_back({race_sorted_smoke[i].scene_depth, true, i});
+            std::stable_sort(entries.begin(), entries.end(), [](const Entry& a, const Entry& b) {
+                return a.depth == b.depth ? a.smoke > b.smoke : a.depth < b.depth;
+            });
+            for (const auto& entry : entries) {
+                if (entry.smoke) {
+                    if (!composite_native_smoke_ribbons_rgb565(resolved_pixels, surface_width,
+                            surface_height, race_sorted_smoke[entry.index].quads, race_smoke_noise_table))
+                        throw std::runtime_error("sorted race smoke rejected its frame buffer");
+                    continue;
+                }
+                const auto& mesh = race_weapon_meshes[entry.index];
+                if (!rasterize_original_flat_weapon_mesh_mode1(
+                        resolved_pixels, surface_width, surface_height, mesh.vertices,
+                        mesh.faces, mesh.transform, mesh.orientation, mesh.light, mesh.origin,
+                        mesh.visibility ? &*mesh.visibility : nullptr, mesh.visibility_top,
+                        mesh.visibility_mask))
+                    throw std::runtime_error("deferred weapon mesh rejected its frame buffer");
+            }
+        };
+        if (race_projection_enabled) draw_sorted_scene(false);
+        const auto draw_effect_phase = [&](std::uint8_t phase) {
+            for (const auto& sprite : race_effect_sprites) {
+                if (sprite.vehicle_phase != phase) continue;
+                if (!composite_original_weapon_sprite(
+                        resolved_pixels, surface_width, surface_height, sprite.frame,
+                        sprite.palette, sprite.left, sprite.top, sprite.layer,
+                        sprite.visibility ? &*sprite.visibility : nullptr))
+                    throw std::runtime_error("race effect sprite rejected its frame buffer");
+            }
+        };
+        const auto draw_between_cars = [&] {
+            struct Entry { std::int32_t depth; bool smoke; std::size_t index; };
+            std::vector<Entry> entries;
+            for (std::size_t i = 0; i < race_effect_sprites.size(); ++i)
+                if (race_effect_sprites[i].vehicle_phase == 1U)
+                    entries.push_back({race_effect_sprites[i].scene_depth, false, i});
+            for (std::size_t i = 0; i < race_sorted_smoke.size(); ++i)
+                if (race_sorted_smoke[i].vehicle_phase == 1U)
+                    entries.push_back({race_sorted_smoke[i].scene_depth, true, i});
+            std::stable_sort(entries.begin(), entries.end(), [](const Entry& a, const Entry& b) {
+                return a.depth < b.depth;
+            });
+            for (const auto& entry : entries) {
+                if (entry.smoke) {
+                    if (!composite_native_smoke_ribbons_rgb565(resolved_pixels, surface_width,
+                            surface_height, race_sorted_smoke[entry.index].quads, race_smoke_noise_table))
+                        throw std::runtime_error("sorted race smoke rejected its frame buffer");
+                } else {
+                    const auto& sprite = race_effect_sprites[entry.index];
+                    if (!composite_original_weapon_sprite(resolved_pixels, surface_width, surface_height,
+                            sprite.frame, sprite.palette, sprite.left, sprite.top, sprite.layer,
+                            sprite.visibility ? &*sprite.visibility : nullptr))
+                        throw std::runtime_error("race effect sprite rejected its frame buffer");
+                }
+            }
+        };
+        if (race_projection_enabled) draw_effect_phase(0U);
         scanline_geometry_pixels = 0U;
         scanline_visible_geometry_spans = 0U;
 
@@ -1154,15 +1233,16 @@ struct NativeRenderer::Impl {
         // Both original paths sort faces and keep no per-pixel depth.
         const bool painter_order =
             race_projection_enabled || picker_vehicle != nullptr;
-        const auto raster_car = [&](const NativePickerProjection* projection,
+        const auto raster_car = [&](const GpuScene* car_scene,
+                                    const NativePickerProjection* projection,
                                     const NativeVisibilityRuns* visibility_runs,
                                     std::int32_t visibility_top,
                                     std::uint16_t visibility_mask,
                                     bool count_spans) {
             std::vector<std::size_t> face_order;
-            face_order.reserve(scene->scanline_faces.size());
+            face_order.reserve(car_scene->scanline_faces.size());
             for (std::size_t face_index = 0U;
-                 face_index < scene->scanline_faces.size(); ++face_index) {
+                 face_index < car_scene->scanline_faces.size(); ++face_index) {
                 face_order.push_back(face_index);
             }
             if (painter_order) {
@@ -1186,9 +1266,9 @@ struct NativeRenderer::Impl {
                 std::stable_sort(face_order.begin(), face_order.end(),
                     [&](std::size_t left, std::size_t right) {
                         const auto left_depth = average_projected_depth(
-                            scene->scanline_faces[left]);
+                            car_scene->scanline_faces[left]);
                         const auto right_depth = average_projected_depth(
-                            scene->scanline_faces[right]);
+                            car_scene->scanline_faces[right]);
                         return left_depth == right_depth
                             ? left > right
                             : left_depth < right_depth;
@@ -1197,12 +1277,12 @@ struct NativeRenderer::Impl {
 
             const bool native_face_culling_available = painter_order &&
                 projection->native_face_visibility.size() ==
-                    scene->scanline_faces.size();
+                    car_scene->scanline_faces.size();
             for (const auto face_index : face_order) {
-                const auto& face = scene->scanline_faces[face_index];
+                const auto& face = car_scene->scanline_faces[face_index];
                 const bool has_original_light = projection &&
                     projection->native_face_light_levels.size() ==
-                        scene->scanline_faces.size();
+                        car_scene->scanline_faces.size();
                 const auto face_level = has_original_light
                     ? static_cast<std::int32_t>(
                           projection->native_face_light_levels[face_index])
@@ -1372,8 +1452,8 @@ struct NativeRenderer::Impl {
                             ? face.shadow_flat_rgb : lit_flat;
                         if (face.texture_layer >= 0) {
                             const auto layer = static_cast<std::size_t>(face.texture_layer);
-                            if (layer >= scene->scanline_textures.size()) continue;
-                            const auto& texture = scene->scanline_textures[layer];
+                            if (layer >= car_scene->scanline_textures.size()) continue;
+                            const auto& texture = car_scene->scanline_textures[layer];
                             auto packed_uv = span.packed_uv +
                                 span.packed_uv_step *
                                     static_cast<std::uint32_t>(x - span.left_x);
@@ -1384,16 +1464,16 @@ struct NativeRenderer::Impl {
                             const auto palette_index =
                                 static_cast<std::size_t>(texture.palette_base) +
                                 texture.sample_bytes[*sample_index];
-                            const auto palette_width = scene->scanline_palette.size() /
+                            const auto palette_width = car_scene->scanline_palette.size() /
                                                        (32U * 3U);
                             if (palette_index >= palette_width) continue;
                             const auto palette_offset =
                                 (static_cast<std::size_t>(std::clamp(
                                      (run_code & 1U) != 0U ? 5 : face_level, 0, 31)) * palette_width +
                                  palette_index) * 3U;
-                            color = {scene->scanline_palette[palette_offset],
-                                     scene->scanline_palette[palette_offset + 1U],
-                                     scene->scanline_palette[palette_offset + 2U]};
+                            color = {car_scene->scanline_palette[palette_offset],
+                                     car_scene->scanline_palette[palette_offset + 1U],
+                                     car_scene->scanline_palette[palette_offset + 2U]};
                         }
                         covered[pixel] = 1U;
                         if (!painter_order) {
@@ -1412,7 +1492,7 @@ struct NativeRenderer::Impl {
         const auto draw_ghost = [&] {
             const auto& ghost = *race_ghost;
             covered.assign(render_pixel_count, 0U);
-            raster_car(&ghost.projection,
+            raster_car(race_ghost_scene ? race_ghost_scene.get() : scene.get(), &ghost.projection,
                        ghost.visibility ? &*ghost.visibility : nullptr,
                        ghost.visibility_top, ghost.visibility_mask, false);
             for (int y = 0; y < surface_height; ++y) {
@@ -1429,7 +1509,13 @@ struct NativeRenderer::Impl {
                             static_cast<std::size_t>(surface_width) +
                         static_cast<std::size_t>(x)];
                     const auto below = first + static_cast<std::size_t>(render_width);
-                    destination = race_rows == 2
+                    if (ghost.opaque) {
+                        const std::array<std::uint16_t, 4U> values{
+                            sample(first), sample(first + 1U),
+                            race_rows == 2 ? sample(below) : sample(first),
+                            race_rows == 2 ? sample(below + 1U) : sample(first + 1U)};
+                        destination = native_opaque_car_2x2_rgb565(values, destination);
+                    } else destination = race_rows == 2
                         ? native_ghost_2x2_rgb565(
                               {sample(first), sample(first + 1U), sample(below),
                                sample(below + 1U)},
@@ -1442,7 +1528,9 @@ struct NativeRenderer::Impl {
         };
         const bool ghost_enabled = race_projection_enabled && race_ghost.has_value();
         if (ghost_enabled && !race_ghost->over_player) draw_ghost();
-        raster_car(native_projection ? &*native_projection : nullptr,
+        if (race_projection_enabled && (!ghost_enabled || !race_ghost->over_player))
+            draw_between_cars();
+        raster_car(scene.get(), native_projection ? &*native_projection : nullptr,
                    race_visibility ? &*race_visibility : nullptr,
                    race_visibility_top, race_visibility_mask, true);
 
@@ -1502,8 +1590,21 @@ struct NativeRenderer::Impl {
         std::vector<std::uint8_t> player_covered;
         if (ghost_enabled && race_ghost->over_player) {
             player_covered = covered;
+            draw_between_cars();
             draw_ghost();
             covered.swap(player_covered);
+        }
+        if (race_projection_enabled) {
+            draw_sorted_scene(true);
+            draw_effect_phase(2U);
+            for (const auto& quad : race_weapon_quads) {
+                if (quad.width != surface_width || quad.height > surface_height ||
+                    !rasterize_original_weapon_visual_unoccluded(
+                        resolved_pixels, quad.width, quad.height,
+                        quad.vertices, quad.lookup, quad.palette, quad.hidden)) {
+                    throw std::runtime_error("deferred weapon quad rejected its frame buffer");
+                }
+            }
         }
         for (int y = 0; y < surface_height; ++y) {
             for (int x = 0; x < surface_width; ++x) {
@@ -2005,7 +2106,8 @@ void NativeRenderer::clear_race_visibility() {
 
 void NativeRenderer::replace_race_ground_shadow(
     std::vector<NativeProjectedVertex> polygon, NativeVisibilityRuns runs,
-    std::int32_t top, std::uint16_t mask) {
+    std::int32_t top, std::uint16_t mask, std::optional<std::uint16_t> flat_color) {
+    impl_->ground_shadow_flat_color = flat_color;
     impl_->ground_shadow_polygon = std::move(polygon);
     impl_->ground_shadow_runs = std::move(runs);
     impl_->ground_shadow_top = top;
@@ -2029,8 +2131,24 @@ void NativeRenderer::replace_race_smoke_ribbons(
     impl_->race_smoke_ribbons = std::move(quads);
 }
 
+void NativeRenderer::replace_race_sorted_smoke(std::vector<NativeSortedSmoke> smoke) {
+    impl_->race_sorted_smoke = std::move(smoke);
+}
+
 void NativeRenderer::replace_race_ghost(NativeRaceGhost ghost) {
     impl_->race_ghost = std::move(ghost);
+}
+
+void NativeRenderer::replace_race_weapon_meshes(std::vector<NativeRaceWeaponMesh> meshes) {
+    impl_->race_weapon_meshes = std::move(meshes);
+}
+
+void NativeRenderer::replace_race_effect_sprites(std::vector<NativeRaceEffectSprite> sprites) {
+    impl_->race_effect_sprites = std::move(sprites);
+}
+
+void NativeRenderer::replace_race_weapon_quads(std::vector<NativeRaceWeaponQuad> quads) {
+    impl_->race_weapon_quads = std::move(quads);
 }
 
 void NativeRenderer::clear_race_ghost() {
@@ -2046,9 +2164,16 @@ void NativeRenderer::replace_scene(const VehicleMesh& mesh,
     impl_->make_current();
     auto replacement = impl_->make_scene(mesh, material);
     impl_->scene.swap(replacement);
+    impl_->race_ghost_scene.reset();
     impl_->race_ghost.reset();
     impl_->race_projection.reset();
     impl_->race_projection_clipping_succeeded = false;
+}
+
+void NativeRenderer::replace_race_ghost_scene(const VehicleMesh& mesh,
+                                              const DiagnosticMaterial& material) {
+    impl_->make_current();
+    impl_->race_ghost_scene = impl_->make_scene(mesh, material);
 }
 
 void NativeRenderer::draw(const OrbitCamera& camera,

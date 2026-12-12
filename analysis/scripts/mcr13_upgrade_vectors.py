@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""Emit golden upgrade vectors from the pinned Asphalt Duell executable.
+
+Re-derives FUN_0040d440 (RVA 0xd440, VA 0x40d440) upgrade arithmetic from the
+x86 bytes of the SHA-256-pinned AsphaltDuell.exe. Every constant is read from
+the executable (.rdata/.data), not typed in. The emulation follows the x86
+instruction order: repeated IEEE double/float multiplication in loops (no pow),
+float storage with `fstp DWORD`, double storage with `fstp QWORD`.
+
+Usage (read-only; prints C++ initializer rows to stdout):
+    python3 analysis/scripts/mcr13_upgrade_vectors.py [--exe PATH]
+
+Evidence: analysis/evidence/MCR-13-UPGRADE-FORMULAS.md
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import math
+import struct
+import sys
+from pathlib import Path
+
+PINNED_SHA256 = "75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af"
+DEFAULT_EXE = Path(__file__).resolve().parents[2] / "original/asphalt-duell/AsphaltDuell.exe"
+
+# PE section mapping (observed in the section table): (va, raw_pointer, size).
+SECTIONS = ((0x45C000, 0x5C000, 0x4FD2), (0x461000, 0x61000, 0xF000))
+MODEL_TABLE_VA = 0x46C8B0  # 8 rows x 28 bytes
+MODEL_COUNT = 8
+ROW_SIZE = 28
+
+
+def file_offset(raw: bytes, va: int, size: int) -> int:
+    for sva, ptr, ssize in SECTIONS:
+        if sva <= va and va + size <= sva + ssize:
+            return ptr + (va - sva)
+    raise ValueError(f"VA {va:#x} not in a mapped section")
+
+
+def read(raw: bytes, va: int, fmt: str):
+    size = struct.calcsize(fmt)
+    return struct.unpack_from(fmt, raw, file_offset(raw, va, size))[0]
+
+
+def f32(x: float) -> float:
+    return struct.unpack("<f", struct.pack("<f", x))[0]
+
+
+def bits64(x: float) -> int:
+    return struct.unpack("<Q", struct.pack("<d", x))[0]
+
+
+def bits32(x: float) -> int:
+    return struct.unpack("<I", struct.pack("<f", x))[0]
+
+
+def load_constants(raw: bytes) -> dict:
+    # FPU constants used by FUN_0040d440 (observed operands of the x86 above).
+    c = {
+        "engine_top_double": read(raw, 0x45C568, "<d"),  # fmul QWORD, 1.17 as double
+        "engine_accel_float": read(raw, 0x45C564, "<f"),  # fmul DWORD, 0.85f
+        "tire_accel_float": read(raw, 0x45C560, "<f"),  # fmul DWORD, 1.23f
+        "mass_float": read(raw, 0x45D9A4, "<f"),  # 0.6f (theme != 5 branch of FUN_0044d750)
+        "gravity_float": read(raw, 0x45C384, "<f"),  # 5.0f (FUN_0044d770)
+        "nominal_scale_float": read(raw, 0x45C550, "<f"),  # 1.05f
+        "slope_argument_double": read(raw, 0x45C558, "<d"),  # sin() argument
+    }
+    return c
+
+
+def sine_float(c: dict) -> float:
+    # sin(0x45C558) computed by the CRT fsin path (0x452750 -> 0x45276D) and
+    # stored with `fstp DWORD` at 0x40D6BF, so the value is float-rounded.
+    return f32(math.sin(c["slope_argument_double"]))
+
+
+def model_row(raw: bytes, index: int) -> dict:
+    base = MODEL_TABLE_VA + index * ROW_SIZE
+    drive, accel, drag, roll = struct.unpack_from(
+        "<4f", raw, file_offset(raw, base, 16))
+    armor_units = read(raw, base + 0x18, "<i")
+    return {"drive": drive, "accel": accel, "drag": drag, "roll": roll,
+            "armor": armor_units}
+
+
+def upgraded(raw: bytes, c: dict, index: int, engine: int, tire: int,
+             armor: int) -> dict:
+    row = model_row(raw, index)
+    top = float(row["drive"])                 # +0x848 = (double)table[+0x00]
+    acc = f32(row["accel"])                   # +0x868 = table[+0x04] bits
+    # Engine loop at 0x40D653..0x40D678: top *= 1.17 (double), accel *= 0.85f.
+    for _ in range(max(engine, 0)):
+        top = top * c["engine_top_double"]
+        acc = f32(acc * c["engine_accel_float"])
+    # Tire loop at 0x40D681..0x40D694: accel *= 1.23f.
+    for _ in range(max(tire, 0)):
+        acc = f32(acc * c["tire_accel_float"])
+    # Armor: +0x904 = 20*armor_units (FUN_0040 7DDE) then += 20*level (0x40D633).
+    health = 20 * row["armor"] + 20 * armor
+    return {"top": top, "acc": acc, "health": health,
+            "k_drag": float(row["drag"]), "k_roll": float(row["roll"])}
+
+
+def nominal(c: dict, top: float, k_drag: float, k_roll: float) -> float:
+    # 0x40D6B4..0x40D772. A = (g*mass)*gravity; loop of 400 with divisor 120.
+    g = sine_float(c)
+    a = (g * c["mass_float"]) * c["gravity_float"]
+    accel_term = (a + top) / 120.0
+    v = 0.0
+    for _ in range(400):
+        drag_term = (k_drag * v * v * v + k_roll) / 120.0
+        v = v - drag_term + accel_term
+    # fstp DWORD (float v), then fmul 1.05f, then fstp DWORD.
+    return f32(f32(v) * c["nominal_scale_float"])
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--exe", type=Path, default=DEFAULT_EXE)
+    args = parser.parse_args(argv)
+    raw = args.exe.read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    if digest != PINNED_SHA256:
+        print(f"refusing: SHA-256 {digest} is not the pinned build", file=sys.stderr)
+        return 2
+    c = load_constants(raw)
+    print(f"// Generated by analysis/scripts/mcr13_upgrade_vectors.py from SHA-256 {digest}")
+    print(f"// slope sin float bits {bits32(sine_float(c)):#010x}")
+    print("// {model, category, level, top_bits, accel_bits, max_health, nominal_bits}")
+    categories = ("engine", "tire", "armor")
+    for model in range(MODEL_COUNT):
+        for cat in categories:
+            for level in range(6):
+                e, t, a = (level if cat == "engine" else 0,
+                           level if cat == "tire" else 0,
+                           level if cat == "armor" else 0)
+                u = upgraded(raw, c, model, e, t, a)
+                nom = nominal(c, u["top"], u["k_drag"], u["k_roll"])
+                print(f"    {{{model}U, Category::{cat}, {level}U, "
+                      f"{bits64(u['top']):#018x}ULL, {bits32(u['acc']):#010x}U, "
+                      f"{u['health']}, {bits32(nom):#010x}U}},")
+    # Captured-evidence anchor: model 0, one level each (FUN-MODE-RULE-STATIC.md).
+    u = upgraded(raw, c, 0, 1, 1, 1)
+    print(f"// anchor model0 1/1/1 top={u['top']!r} acc={u['acc']!r} health={u['health']}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

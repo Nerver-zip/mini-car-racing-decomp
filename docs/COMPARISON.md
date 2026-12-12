@@ -1035,3 +1035,18 @@ at tick `697` (`120` updates later). `tests/fun_mode_session_test.cpp` replays
 this Laser kill and respawn deterministically. Moving targets, natural 2P
 EMP/ID-8 multi-hit, and multi-player result screens remain unverified. See
 [natural Ammo Up & Laser evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#natural-drive-over-ammo-up-collection-zero-state-injection).
+
+## MCR-13 two-car steering input boundary
+
+Pinned executable SHA-256 `75df2508…26d18af`. Evidence:
+[two-car replay steering](../analysis/evidence/MCR-13-PAIR-REPLAY-STEERING.md#right-steer-throttle-sign-and-brakereverse-2026-12-08).
+
+| Check | Status | Tolerance and basis |
+| --- | --- | --- |
+| P0 right steer (+1, `mcr13-mine-buy-b` polls 546..623), model 0 position and planar velocity | `PASS` (bounded) | Embedded original trace, `combat-scenario` `kOriginalRightSteerTrace`, tolerance `1e-6` (the existing left-steer check, model 4). Full-course native replay: within `6e-8` over 546..700. |
+| P0 left steer (-1, same capture, polls 504..534) | `PASS` (bounded) | Same run; full-course replay within `5.1e-9` (vx) over 480..545. |
+| P1 (model 0, scripted throttle) in the same capture | `PASS` (bounded) | Full-course replay exact (`<1e-20`) over 480..809. |
+| Steer and throttle key arithmetic (poll `0x447f50`), default driver-0 bindings | `PASS` (static) | Read from the pinned x86 and the shim key map; `original-physics` checks the native mapping, the opposite-key cancellation and the sign. Static evidence only. |
+| Reverse and brake (down key, throttle < 0) against the original | `NOT_COMPARED` | No captured DOWN span in the repository. Solo course-24 reverse-phase drift remains open (`docs/DEVIATIONS.md`). |
+| Steering byte-to-float scale | `UNVERIFIED` | Division by 100 not located; observed values are exactly ±1.0. |
+| Analog steering input | `NOT_COMPARED` | Not decoded; the QA path uses the keyboard only. |

@@ -30,6 +30,12 @@ struct FunStanding {
     std::size_t rank{};
 };
 
+struct FunAttackBonus {
+    int ticks{};
+    int combo{};
+    bool started_this_update{};
+};
+
 // Deterministic mode state. The caller owns world simulation, contact checks,
 // pause and rendering. Event methods accept events already validated by those
 // systems; they do not create participants, combat or fabricated pickups.
@@ -48,6 +54,9 @@ public:
     // An already-validated original destruction updates the matrix, including self.
     void record_combat_result(std::size_t attacker, std::size_t victim);
     [[nodiscard]] int combat_result(std::size_t attacker, std::size_t victim) const;
+    void probe_set_deathmatch_point(std::size_t participant) {
+        score_.probe_set_deathmatch_point(participant);
+    }
     void flagged_destruction_penalty(std::size_t participant);
     void flag_acquired(std::size_t participant);
     void flag_captured(std::size_t participant);
@@ -66,6 +75,7 @@ public:
     [[nodiscard]] FunLimitKind limit_kind() const noexcept { return config_.limit_kind; }
     [[nodiscard]] std::size_t participant_count() const noexcept { return config_.participants; }
     [[nodiscard]] int score(std::size_t participant) const { return score_.score(participant); }
+    [[nodiscard]] const FunAttackBonus& attack_bonus(std::size_t participant) const { return attack_bonus_.at(participant); }
     [[nodiscard]] std::optional<std::size_t> carrier() const { return score_.carrier(); }
     [[nodiscard]] int keep_counter() const noexcept { return score_.keep_counter(); }
     [[nodiscard]] int score_limit() const noexcept { return limit_.score_limit(); }
@@ -89,6 +99,7 @@ private:
     FunModeLimit limit_;
     std::vector<int> score_scratch_;
     std::vector<int> combat_matrix_;
+    std::vector<FunAttackBonus> attack_bonus_;
     std::vector<FunScoreEvent> score_events_;
     std::uint64_t ticks_{};
     std::uint32_t finish_runout_remaining_{};

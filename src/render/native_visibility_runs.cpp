@@ -663,10 +663,13 @@ std::vector<NativeSmokeRibbonQuad> build_native_smoke_ribbon_quads(
         const float vx = static_cast<float>(wx);
         const float vy = static_cast<float>(wy);
         const float vz = static_cast<float>(wz);
-        const float tx = camera_matrix[0] * vx + camera_matrix[1] * vy +
-                         camera_matrix[2] * vz + camera_matrix[3];
-        const float ty = camera_matrix[4] * vx + camera_matrix[5] * vy +
-                         camera_matrix[6] * vz + camera_matrix[7];
+        // FUN_00439d10 accumulates x, z, then y on x87 and stores once.
+        const float tx = static_cast<float>(static_cast<double>(camera_matrix[0]) * vx +
+                         static_cast<double>(camera_matrix[2]) * vz +
+                         static_cast<double>(camera_matrix[1]) * vy + camera_matrix[3]);
+        const float ty = static_cast<float>(static_cast<double>(camera_matrix[4]) * vx +
+                         static_cast<double>(camera_matrix[6]) * vz +
+                         static_cast<double>(camera_matrix[5]) * vy + camera_matrix[7]);
         const float sx = tx - cam_off_x;
         const float sy = cam_off_y - ty;
         const double fx = std::trunc(static_cast<double>(sx) * 65536.0);
@@ -807,10 +810,29 @@ bool native_sprite_pixel_visible(
     return false;
 }
 
+bool native_weapon_pixel_visible(
+    const NativeVisibilityRuns& runs, std::int32_t top, std::int32_t x,
+    std::int32_t y, std::uint16_t mask) noexcept {
+    const auto row = static_cast<std::int64_t>(y) - top;
+    if (row < 0 || static_cast<std::uint64_t>(row) >= runs.rows.size()) return false;
+    for (const auto& run : runs.rows[static_cast<std::size_t>(row)])
+        if (x <= run.right_x) return (run.code & mask) == 0U;
+    return false;
+}
+
+std::uint16_t original_flat_ground_shadow_rgb565(std::uint32_t rgb) noexcept {
+    const auto red = ((rgb >> 16U) & 0xffU) / 3U;
+    const auto green = ((rgb >> 8U) & 0xffU) / 3U;
+    const auto blue = (rgb & 0xffU) / 3U;
+    return static_cast<std::uint16_t>(((red >> 3U) << 11U) |
+        ((green >> 2U) << 5U) | (blue >> 3U));
+}
+
 bool apply_native_ground_shadow_rgb565(
     std::span<std::uint16_t> pixels, std::int32_t width, std::int32_t height,
     std::span<const NativeProjectedVertex> polygon,
-    const NativeVisibilityRuns& runs, std::int32_t top, std::uint16_t mask) {
+    const NativeVisibilityRuns& runs, std::int32_t top, std::uint16_t mask,
+    std::optional<std::uint16_t> flat_color) {
     if (width <= 0 || height <= 0 || static_cast<std::uint64_t>(width) *
         static_cast<std::uint64_t>(height) != pixels.size()) return false;
     const auto result = rasterize_native_projected_polygon(polygon, width, height);
@@ -832,7 +854,7 @@ bool apply_native_ground_shadow_rgb565(
                     if ((run.code & mask) == 0U) {
                         auto& pixel = pixels[static_cast<std::size_t>(span.y) *
                             static_cast<std::size_t>(width) + static_cast<std::size_t>(x)];
-                        pixel = static_cast<std::uint16_t>((pixel >> 1U) & 0x7befU);
+                        pixel = flat_color.value_or(static_cast<std::uint16_t>((pixel >> 1U) & 0x7befU));
                     }
                     break;
                 }

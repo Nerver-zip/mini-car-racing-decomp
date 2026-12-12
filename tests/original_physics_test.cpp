@@ -731,6 +731,71 @@ void test_steering_direction_forward_and_reverse_two_models() {
     }
 }
 
+void test_tiny_steer_uses_exact_zero_test() {
+    // FUN_00408590 tests delta against 0.0 exactly (0x408f63 and 0x409148, `fcomp` with
+    // 0.0 on the steering delta in [esp+0x18]), not against a tolerance. A steer of 1e-9
+    // gives a delta near 3e-10, so reverse driving takes the steered branch and reports a
+    // signed speed. Exact zero steering keeps the straight branch.
+    const auto world = make_ground_world(32.0F);
+    const auto params = OriginalVehicleParameters::from_model_index(0U);
+    auto tiny = canonical_a1_initial_state();
+    for (int i = 0; i < 60; ++i) {
+        assert(step_original_vehicle(tiny, {1.0e-9F, -1.0F, 0U}, params, world));
+    }
+    assert(tiny.signed_speed < 0.0F);
+    assert(tiny.speed_negative);
+    auto straight = canonical_a1_initial_state();
+    for (int i = 0; i < 60; ++i) {
+        assert(step_original_vehicle(straight, {0.0F, -1.0F, 0U}, params, world));
+    }
+    assert(straight.signed_speed < 0.0F);
+    assert(!straight.speed_negative);
+}
+
+void test_steer_mirror_and_drive_key_mapping() {
+    // FUN_00408590 has no sign branch on the steering target or smoothed value (0x408982 and
+    // 0x408999 only test for zero), and the yaw law (0x408b04..0x408b39) is linear in it. So a
+    // right run is the mirror image of a left run about the start x: x and vx negate, y and vy
+    // match, and the heading reflects to pi - yaw (start yaw pi/2 on a flat plane).
+    const auto world = make_ground_world(32.0F);
+    for (const std::size_t model_index : {0U, 2U, 4U}) {
+        const auto params = OriginalVehicleParameters::from_model_index(model_index);
+        auto left = canonical_a1_initial_state();
+        auto right = canonical_a1_initial_state();
+        const double x0 = left.pos_x;
+        for (int i = 0; i < 120; ++i) {
+            assert(step_original_vehicle(left, {-1.0F, 1.0F, 0U}, params, world));
+            assert(step_original_vehicle(right, {1.0F, 1.0F, 0U}, params, world));
+        }
+        constexpr double kMirrorTolerance = 1e-9;
+        assert(std::abs((right.pos_x - x0) + (left.pos_x - x0)) < kMirrorTolerance);
+        assert(std::abs(right.pos_y - left.pos_y) < kMirrorTolerance);
+        assert(std::abs(right.vel_x + left.vel_x) < kMirrorTolerance);
+        assert(std::abs(right.vel_y - left.vel_y) < kMirrorTolerance);
+        assert(std::abs(right.yaw + left.yaw - std::numbers::pi) < kMirrorTolerance);
+        assert(std::abs(right.visual_steer_angle + left.visual_steer_angle) < kMirrorTolerance);
+        assert(left.yaw > std::numbers::pi / 2.0 && right.yaw < std::numbers::pi / 2.0);
+    }
+
+    // Key mapping: steering = right - left, throttle = up - down (FUN_00447f50 0x447fa7..0x44800f).
+    // Opposite keys cancel; the default bindings are RIGHT, UP, LEFT, DOWN (0x42a000..0x42a0a0).
+    const auto none = original_input_from_drive_keys(false, false, false, false);
+    assert(none.steering == 0.0F && none.throttle == 0.0F);
+    const auto steer_right = original_input_from_drive_keys(false, true, false, false);
+    assert(steer_right.steering == 1.0F && steer_right.throttle == 0.0F);
+    const auto steer_left = original_input_from_drive_keys(true, false, false, false);
+    assert(steer_left.steering == -1.0F && steer_left.throttle == 0.0F);
+    const auto reverse = original_input_from_drive_keys(false, false, false, true);
+    assert(reverse.steering == 0.0F && reverse.throttle == -1.0F);
+    const auto up_right = original_input_from_drive_keys(false, true, true, false);
+    assert(up_right.steering == 1.0F && up_right.throttle == 1.0F);
+    const auto both_steer = original_input_from_drive_keys(true, true, false, false);
+    assert(both_steer.steering == 0.0F);
+    const auto both_throttle = original_input_from_drive_keys(false, false, true, true);
+    assert(both_throttle.throttle == 0.0F);
+    assert(steer_right.buttons == 0U && reverse.buttons == 0U);
+}
+
 void append_cw_quad(
     std::vector<mcr::formats::AsphaltDuellCoursePoint>& verts,
     std::vector<CourseTriangleFace>& faces,
@@ -1288,6 +1353,33 @@ void test_offroad_themes_and_fatal_abyss() {
         assert(locked.speed_2d < free_car.speed_2d - 0.3F);
     }
 
+    // A static course object evicted from the shared pool (MCR-13-REAR-POOL-LIMITS.md, section 21)
+    // no longer contacts cars; the same type-0 record with pool_active set does.
+    {
+        auto evicted_world = road_world;
+        evicted_world.add_hazard({0U, 0.0F, 0.5F, 0.0F});
+        evicted_world.set_hazard_pool_active(evicted_world.hazards().size() - 1U, false);
+        auto car = canonical_a1_initial_state();
+        car.pos_x = 0.0;
+        car.pos_y = -0.5;
+        for (int t = 0; t < 200; ++t) {
+            assert(step_original_vehicle(car, {0.0F, 1.0F, 0U}, params, evicted_world));
+            assert(car.recovery_timer == 0);
+        }
+
+        auto active_world = road_world;
+        active_world.add_hazard({0U, 0.0F, 0.5F, 0.0F});
+        auto active_car = canonical_a1_initial_state();
+        active_car.pos_x = 0.0;
+        active_car.pos_y = -0.5;
+        bool armed = false;
+        for (int t = 0; t < 200 && !armed; ++t) {
+            assert(step_original_vehicle(active_car, {0.0F, 1.0F, 0U}, params, active_world));
+            armed = active_car.recovery_timer > 0;
+        }
+        assert(armed);
+    }
+
     // Type-1 record (kind 11, glue): the next tick's drag gains 2 * v^5 without the
     // 1/120 scaling, so a car at speed loses most of it in a tick (UNVERIFIED against
     // an original capture; decoded statically from 0x408c8e..0x408cd9).
@@ -1442,6 +1534,46 @@ void test_drift_lean_and_offroad_dust() {
         replay.step_lifetimes(1);
         assert(replay.cursor_gate() == 0U);
     }
+    {
+        // r141: projectile emit occurs before the shared aging pass; at
+        // captured gate 0 the six-step history retains sequences 6, 3, 0.
+        OriginalSmokePool pool;
+        const auto emitter = pool.allocate_dynamic();
+        assert(emitter && *emitter == 4U);
+        OriginalSmokePuff puff{};
+        puff.lifetime = 12; puff.kind = 3;
+        pool.emit_projectile(*emitter, puff);
+        for (int i = 0; i < 6; ++i) {
+            pool.step_lifetimes();
+            pool.emit_projectile(*emitter, puff);
+        }
+        const auto trail = pool.wheel_trail_puffs(*emitter);
+        assert(trail.size() == 3U);
+        assert(trail[0].sequence == 6 && trail[0].lifetime == 11);
+        assert(trail[1].sequence == 3 && trail[1].lifetime == 8);
+        assert(trail[2].sequence == 0 && trail[2].lifetime == 5);
+        pool.step_lifetimes(12);
+        assert(pool.wheel_trail_puffs(*emitter).empty());
+        assert(pool.allocate_dynamic() == emitter);
+        OriginalSmokePool multiplayer_pool;
+        multiplayer_pool.reserve_participant_emitters(2U);
+        assert(multiplayer_pool.allocate_dynamic() == 8U);
+        multiplayer_pool.clear();
+        assert(multiplayer_pool.allocate_dynamic() == 8U);
+    }
+    {
+        // FUN_00413220 retains the divisor across the emitter loop.
+        OriginalSmokePool pool;
+        OriginalSmokePuff puff{};
+        puff.lifetime = 12;
+        puff.x = 6.0; puff.y = -3.0; puff.z = 1.0;
+        pool.emit(0U, puff);
+        pool.emit(1U, puff);
+        const auto positions = pool.scene_sort_positions();
+        assert(positions[0] && positions[1] && !positions[2]);
+        assert((*positions[0])[0] == 6.0F && (*positions[0])[1] == -3.0F);
+        assert((*positions[1])[0] == 3.0F && (*positions[1])[1] == -1.5F);
+    }
     auto offroad_car = canonical_a1_initial_state();
     // Force high slip while touching an off-road face (flag 1): should arm
     // 72 ticks, emit theme-1 kind-4 dust, and suppress skid marks completely.
@@ -1522,6 +1654,8 @@ int main() {
     test_airborne_landing_on_flat_plane();
     test_neutral_steer_yaw_snap_course4_recurrence();
     test_steering_direction_forward_and_reverse_two_models();
+    test_tiny_steer_uses_exact_zero_test();
+    test_steer_mirror_and_drive_key_mapping();
     test_multilayer_and_jump_acceptance_cases();
     test_offroad_themes_and_fatal_abyss();
     test_drift_lean_and_offroad_dust();

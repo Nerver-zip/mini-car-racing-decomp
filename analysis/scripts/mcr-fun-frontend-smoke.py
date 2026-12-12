@@ -15,6 +15,7 @@ import hashlib
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tempfile
 import time
@@ -41,11 +42,35 @@ def last_session(output):
     return output[starts[-1].start():] if starts else ""
 
 
+# Controlled machine-gun fixture (MCR-13 round 2 and 3). The Original held KEY 500:560 (mask 0x40)
+# and fired at 504, 528 and 552 (fun_proj_state.bin of mcr13-v4-mg-line-c); native tick = Original - 104.
+CONTROLLED_MACHINEGUN_FIRES = ((400, 9), (424, 8), (448, 7))
+
+
+def controlled_input_script(first_laser_tick, machinegun):
+    """Key spans (start end mask) for --controlled-participants.
+
+    The machine gun needs the key held across its 24-update cadence; the Laser pulls
+    (two spans) would fire only at 400 and 480.
+    """
+    if machinegun:
+        return "400 456 64\n"
+    return f"{first_laser_tick} {first_laser_tick + 10} 64\n480 490 64\n"
+
+
+def check_controlled_machinegun_fire(session_output):
+    missing = [(tick, ammo) for tick, ammo in CONTROLLED_MACHINEGUN_FIRES
+               if f"fun_qa_fire tick={tick} ammo={ammo} " not in session_output]
+    if missing:
+        raise RuntimeError(f"machine-gun fixture fire cadence differs from the Original: missing {missing}")
+
+
 def check_controlled_combat(session_output):
     """QA fixture: two Laser pulls (ticks 400, 480) destroy participant 1,
     which is credited to the owner and respawns 120 updates later."""
     fires = re.findall(r"fun_qa_fire tick=(\d+) ammo=(\d+) projectiles=2", session_output)
-    if [(tick, ammo) for tick, ammo in fires[:2]] != [("400", "1"), ("480", "0")]:
+    first_tick = os.environ.get("MCR_QA_FUN_FIRST_FIRE_TICK", "400")
+    if [(tick, ammo) for tick, ammo in fires[:2]] != [(first_tick, "1"), ("480", "0")]:
         raise RuntimeError(f"controlled Laser pulses mismatch: {fires[:3]}")
     destroyed = re.search(r"fun_qa_participant_destroyed tick=(\d+) owner_score=1 combat_0_1=1",
                           session_output)
@@ -123,16 +148,34 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
     state_log = directory / "states.txt"
     process_log = directory / "process.log"
     profile = directory / "profile.ini"
-    profile.write_bytes(scenario.seeded_profile({"drivers": [["Alpha", 0]], "players": [0]}))
+    # r196's Original model-0 face data identifies paint 8 (resource 274).
+    steep_visual = env.get("MCR_QA_FUN_STEEP_MISSILE") or env.get("MCR_QA_FUN_STEEP_PLASMA")
+    bank_visual = env.get("MCR_QA_FUN_BANK_PLASMA")
+    emblem = 8 if steep_visual or bank_visual else 0
+    profile_data = bytearray(scenario.seeded_profile({"drivers": [["Alpha", emblem]], "players": [0]}))
+    if env.get("MCR_QA_MATCH_REALISTIC_SHADOWS"):
+        profile_data[4:8] = (2).to_bytes(4, "little")
+    profile.write_bytes(profile_data)
     script = directory / "inputs.txt"
     fixture_active = objective_fixture and name in ("capture", "keep")
     # Two Laser pulls (ticks 400 and 480) are needed to destroy one controlled participant.
-    script.write_text("400 410 64\n480 490 64\n" if controlled_participants else
+    # The optional first-pull offset aligns the inter-hit interval with an
+    # independently captured Original encounter; it does not alter game state.
+    first_laser_tick = int(env.get("MCR_QA_FUN_FIRST_FIRE_TICK", "400"))
+    if controlled_participants and not 390 <= first_laser_tick <= 460:
+        raise ValueError("MCR_QA_FUN_FIRST_FIRE_TICK must be between 390 and 460")
+    # MCR-13 visual match: the Original clustermine run (rear 0x80 mapped to 0x200, left 0x04,
+    # up 0x01), offset by the 102-tick Original-to-native index difference.
+    cluster_match = bool(cluster_fixture and env.get("MCR_QA_FUN_CLUSTER_MATCH"))
+    script.write_text(controlled_input_script(first_laser_tick, machinegun_fixture) if controlled_participants else
+                      "398 404 517\n405 443 5\n" if cluster_match else
                       "400 700 1\n500 510 1024\n" if upgraded_motion_fixture else
                       "360 600 0\n" if timed_finish_fixture and not fixture_active else
                       "400 410 1024\n420 430 1024\n600 610 1024\n" if jumpjet_fixture or nitro_motion_fixture else
                       "400 410 1024\n420 430 1024\n" if nitro_fixture else
                       "400 410 512\n" if mine_fixture else
+                      "404 464 64\n" if ((quantum_fixture and env.get("MCR_QA_FUN_QUANTUM_OCCLUSION")) or
+                                         (weapon_fixture and env.get("MCR_QA_FUN_LASER_OCCLUSION"))) else
                       "400 460 64\n" if weapon_fixture or ammo_pickup_fixture else
                       "360 8 1\n368 960 0\n" if fixture_active else "360 600 1\n")
     env = env.copy()
@@ -141,6 +184,13 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 "MCR_QA_RACE_CAPTURE_DIR": str(directory),
                 "MCR_QA_RACE_CAPTURE_TICKS": ("1:380,1:480,1:540,1:720" if repair_fixture or ammo_pickup_fixture or cluster_fixture
                                                else "1:380,1:480,1:720")})
+    # Optional visual evidence frames from the same isolated race, in addition
+    # to the fixed smoke checkpoints. The temporary directory is still private.
+    evidence_ticks = [int(t) for t in env.get("MCR_QA_EVIDENCE_TICKS", "").split(",") if t]
+    if any(t < 0 or t > 10000 for t in evidence_ticks):
+        raise ValueError("MCR_QA_EVIDENCE_TICKS must be comma-separated ticks in 0..10000")
+    if evidence_ticks:
+        env["MCR_QA_RACE_CAPTURE_TICKS"] += "".join(f",1:{t}" for t in evidence_ticks)
     if laser_physical or mine_physical:
         env["MCR_QA_INPUT_PACED"] = "1"
         env["MCR_QA_WEAPON_PHYSICAL"] = "1"
@@ -236,7 +286,8 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 for _ in range(4):
                     checkpoint("click", "vehicle_selector", x=530, y=372)
             if cluster_fixture or nitro_fixture:
-                for _ in range(3):
+                # Model 6 is the Original clustermine run's car; the default is model 3.
+                for _ in range(6 if cluster_match else 3):
                     checkpoint("click", "vehicle_selector", x=530, y=372)
             if glue_fixture:
                 checkpoint("click", "vehicle_selector", x=530, y=372)
@@ -249,7 +300,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                     checkpoint("click", "vehicle_selector", x=530, y=372)
             if swarmer_fixture:
                 # Model 3 is the first vehicle that can mount ID 5.
-                for _ in range(3):
+                for _ in range(4 if env.get("MCR_QA_FUN_SWARMER_MATCH") else 3):
                     checkpoint("click", "vehicle_selector", x=530, y=372)
             if quantum_fixture:
                 # Model 5 is the first vehicle that can mount ID 7.
@@ -259,12 +310,15 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 # Model 4 is the first vehicle that can mount ID 1.
                 for _ in range(4):
                     checkpoint("click", "vehicle_selector", x=530, y=372)
+            if missile_fixture and env.get("MCR_QA_FUN_EMP_MISSILE_MATCH"):
+                for _ in range(4):
+                    checkpoint("click", "vehicle_selector", x=530, y=372)
             checkpoint("click", "championship_menu", x=439, y=432)
             if weapon_fixture:
                 checkpoint("click", "championship_garage", x=170, y=441)
                 weapon_x = (516 if homing_fixture else 582 if quantum_fixture else 450 if swarmer_fixture else 318 if disruptor_fixture else
                             120 if machinegun_fixture else 274 if plasma_fixture else
-                            197 if missile_fixture else 43)
+                            (384 if env.get("MCR_QA_FUN_EMP_MISSILE_MATCH") else 197) if missile_fixture else 43)
                 if nitro_fixture or jumpjet_fixture:
                     checkpoint("click", "championship_garage", x=572, y=357)
                     weapon_x = 186 if jumpjet_fixture else 252
@@ -293,6 +347,13 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 checkpoint("click", "championship_garage", x=186, y=395)
                 checkpoint("click", "championship_menu", x=596, y=456)
             checkpoint("click", "course_selector", x=55, y=440)
+            if steep_visual:
+                checkpoint("click", "course_selector", x=510, y=239, course=1)
+                checkpoint("click", "course_selector", x=510, y=239, course=2)
+
+            if bank_visual:
+                for course in range(1, 7):
+                    checkpoint("click", "course_selector", x=510, y=239, course=course)
 
             for track in range(track_count):
                 frames = [directory / "race1_380.ppm", directory / "race1_480.ppm"]
@@ -322,7 +383,9 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 if mine_physical:
                     smoke.send_input(smoke.KEY_HELPER, "Alt_L", "320", "240", "--hold-ms", "300", environment=env)
                 scenario.wait_race_frame(frames[1], process, timeout=timeout)
-                if (fixture_active and name == "keep") or cluster_hit_fixture or nitro_motion_fixture or jumpjet_fixture or upgraded_motion_fixture:
+                if (steep_visual or bank_visual) and evidence_ticks:
+                    scenario.wait_race_frame(directory / f"race1_{max(evidence_ticks)}.ppm", process, timeout=timeout)
+                if (fixture_active and name == "keep") or cluster_hit_fixture or nitro_motion_fixture or jumpjet_fixture or upgraded_motion_fixture or controlled_participants:
                     scenario.wait_race_frame(keep_frame, process, timeout=timeout)
                 if repair_fixture or ammo_pickup_fixture or cluster_fixture:
                     scenario.wait_race_frame(repair_frame, process, timeout=timeout)
@@ -356,7 +419,8 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 scenario.wait_race_box(process_log, box_count, process, timeout=timeout)
                 output = process_log.read_text(errors="replace")
                 starts = re.findall(r"drive_start=course_resource=(\d+)", output)
-                if not starts or int(starts[-1]) != 41 + track:
+                expected_world = 47 if bank_visual else 43 if steep_visual else 41 + track
+                if not starts or int(starts[-1]) != expected_world:
                     raise RuntimeError(f"{name} track {track}: wrong loaded world: {starts[-1:]}")
                 sessions = list(re.finditer(r"fun_session=mode=(\d+) limit_kind=(\w+) limit=(\d+) participants=(\d+)", output))
                 expected_mode = {"deathmatch": 0, "capture": 1, "keep": 2}[name]
@@ -364,8 +428,47 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 if not sessions or int(sessions[-1].group(1)) != expected_mode or int(sessions[-1].group(4)) != expected_participants:
                     raise RuntimeError(f"{name} track {track}: incorrect mode or participant count")
                 session_output = output[sessions[-1].start():]
+                if capture_output is not None:
+                    # Keep the native session log with the captures (the temporary directory is removed).
+                    capture_output.mkdir(parents=True, exist_ok=True)
+                    (capture_output / f"{name}-track{track}-session.log").write_text(session_output)
+                if steep_visual and (
+                        not (missile_fixture or plasma_fixture) or "fun_qa_fixture=steep_missile_pose tick=399" not in session_output):
+                    raise RuntimeError("steep Missile pose fixture did not run")
+                if bank_visual and (not plasma_fixture or "fun_qa_fixture=bank_plasma_pose tick=399" not in session_output):
+                    raise RuntimeError("banked Plasma pose fixture did not run")
+                if env.get("MCR_QA_FUN_SWARMER_MATCH") and (
+                        not swarmer_fixture or "fun_qa_fixture=swarmer_match_pose tick=399" not in session_output):
+                    raise RuntimeError(f"{name} track {track}: Swarmer pose fixture did not run")
+                if env.get("MCR_QA_FUN_MISSILE_MATCH") and (
+                        not missile_fixture or "fun_qa_fixture=swarmer_match_pose tick=399" not in session_output):
+                    raise RuntimeError(f"{name} track {track}: Missile pose fixture did not run")
+                if env.get("MCR_QA_FUN_HOMING_MATCH") and (
+                        not homing_fixture or "fun_qa_fixture=swarmer_match_pose tick=399" not in session_output):
+                    raise RuntimeError(f"{name} track {track}: Homing pose fixture did not run")
+                if env.get("MCR_QA_FUN_EMP_MISSILE_MATCH") and (
+                        not missile_fixture or "fun_qa_fixture=swarmer_match_pose tick=399" not in session_output):
+                    raise RuntimeError(f"{name} track {track}: EMP missile pose fixture did not run")
+                if env.get("MCR_QA_FUN_QUANTUM_OCCLUSION") and (
+                        not quantum_fixture or "fun_qa_fixture=weapon_occlusion_pose tick=399" not in session_output):
+                    raise RuntimeError(f"{name} track {track}: Quantumtorpedo pose fixture did not run")
+                if env.get("MCR_QA_FUN_LASER_OCCLUSION") and (
+                        not weapon_fixture or "fun_qa_fixture=weapon_occlusion_pose tick=399" not in session_output):
+                    raise RuntimeError(f"{name} track {track}: Laser pose fixture did not run")
                 if controlled_participants:
-                    check_controlled_combat(session_output)
+                    if env.get("MCR_QA_FUN_EMP_IMPACT"):
+                        # MCR_QA_FUN_MISSILE_MATCH without the EMP match buys the Missile (weapon 3).
+                        impact_weapon = 3 if env.get("MCR_QA_FUN_MISSILE_MATCH") and not env.get("MCR_QA_FUN_EMP_MISSILE_MATCH") else 6
+                        if not re.search(rf"fun_qa_participant_hit tick=\d+[^\n]*weapon={impact_weapon}", session_output):
+                            raise RuntimeError("EMP impact fixture did not hit the target")
+                    elif env.get("MCR_QA_FUN_MG_POSE"):
+                        if not re.search(r"fun_qa_participant_hit tick=\d+", session_output):
+                            raise RuntimeError("machine-gun fixture did not hit the target")
+                        check_controlled_machinegun_fire(session_output)
+                    else:
+                        check_controlled_combat(session_output)
+                    for event in re.findall(r"fun_qa_participant_(?:hit|destroyed|respawn) tick=\d+[^\n]*", session_output):
+                        print(event, flush=True)
                 if fixture_active:
                     if "fun_qa_fixture=flag_contact" not in session_output:
                         raise RuntimeError(f"{name} track {track}: flag-contact fixture did not run")
@@ -597,8 +700,12 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                         pattern = r"fun_qa_fire tick=400 ammo=0 projectiles=6"
                     elif machinegun_fixture:
                         pattern = r"fun_qa_fire tick=400 ammo=9 projectiles=1"
+                    elif quantum_fixture and env.get("MCR_QA_FUN_QUANTUM_OCCLUSION"):
+                        pattern = r"fun_qa_fire tick=404 ammo=0 projectiles=1"
                     elif plasma_fixture or missile_fixture or quantum_fixture or homing_fixture:
                         pattern = r"fun_qa_fire tick=400 ammo=0 projectiles=1"
+                    elif env.get("MCR_QA_FUN_LASER_OCCLUSION"):
+                        pattern = r"fun_qa_fire tick=404 ammo=0 projectiles=2"
                     else:
                         pattern = r"fun_qa_fire tick=\d+ ammo=0 projectiles=2" if laser_physical else r"fun_qa_fire tick=400 ammo=0 projectiles=2"
                     if not re.search(pattern, session_output):
@@ -654,34 +761,58 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 keep_capture = name == "keep" and track == 0
                 if capture_output is not None and (track == track_count - 1 or keep_capture):
                     capture_output.mkdir(parents=True, exist_ok=True)
+                    if env.get("MCR_QA_SAVE_PROCESS_LOG") and process_log.is_file():
+                        # Opt-in: keep the viewer's stdout (QA probes) with the captures.
+                        shutil.copyfile(process_log, capture_output / f"{name}-track-{track}-process.log")
                     with Image.open(selected_frame) as image:
                         image.convert("RGB").save(
                             capture_output / f"{name}-track-{track}.png",
                             format="PNG", optimize=True)
+                    for tick in evidence_ticks:
+                        evidence_frame = directory / f"race1_{tick}.ppm"
+                        if not evidence_frame.is_file():
+                            raise RuntimeError(f"missing requested evidence frame {tick}")
+                        with Image.open(evidence_frame) as image:
+                            image.convert("RGB").save(
+                                capture_output / f"{name}-track-{track}-tick-{tick}.png",
+                                format="PNG", optimize=True)
+                        if (env.get("MCR_QA_FUN_QUANTUM_OCCLUSION") or env.get("MCR_QA_FUN_LASER_OCCLUSION") or
+                                env.get("MCR_QA_FUN_CAPTURE_STATE") or env.get("MCR_QA_FUN_SWARMER_MATCH")):
+                            trace = directory / f"race1_{tick}.txt"
+                            if not trace.is_file():
+                                raise RuntimeError(f"missing projectile trace for tick {tick}")
+                            shutil.copyfile(trace, capture_output / f"{name}-track-{track}-tick-{tick}.txt")
+                        if (env.get("MCR_QA_FUN_SWARMER_MATCH") or env.get("MCR_QA_FUN_HOMING_MATCH") or
+                                env.get("MCR_QA_FUN_EMP_SAME_MODEL") or env.get("MCR_QA_FUN_STEEP_MISSILE")):
+                            smoke_trace = directory / f"race1_{tick}-smoke.txt"
+                            if not smoke_trace.is_file():
+                                raise RuntimeError(f"missing smoke trace for tick {tick}")
+                            shutil.copyfile(smoke_trace, capture_output / f"{name}-track-{track}-tick-{tick}-smoke.txt")
                 checkpoint("click", "race_results", x=319, y=261)
                 result_output = process_log.read_text(errors="replace")
                 results = re.findall(r"fun_qa_result score=(-?\d+) self_destructions=(-?\d+)", result_output)
                 if not results or (fixture_active and int(results[-1][0]) < 1):
                     raise RuntimeError(f"{name} track {track}: cancel lost its result score: {results[-1:]}")
-                if controlled_participants:
+                if controlled_participants and not env.get("MCR_QA_FUN_EMP_IMPACT") and not env.get("MCR_QA_FUN_MG_POSE"):
                     check_controlled_rows(last_session(result_output))
                 checkpoint("click", "overall_rating", x=319, y=386)
-                checkpoint("click", "course_selector", x=319, y=386, course=track)
+                checkpoint("click", "course_selector", x=319, y=386,
+                           course=6 if bank_visual else 2 if steep_visual else track)
                 suffix = " objective=passed" if fixture_active else ""
                 if missile_fixture:
                     suffix += " missile_fire=passed@400"
                 if swarmer_fixture:
                     suffix += " swarmer_fire=passed@400"
                 if quantum_fixture:
-                    suffix += " quantum_fire=passed@400"
+                    suffix += " quantum_fire=passed@404" if env.get("MCR_QA_FUN_QUANTUM_OCCLUSION") else " quantum_fire=passed@400"
                 if homing_fixture:
                     suffix += " homing_fire=passed@400"
                 if ammo_pickup_fixture:
                     suffix += " ammo_pickup=passed"
                 if controlled_participants:
-                    suffix += f" controlled_participants={controlled_participants}_kill=passed"
-                print(f"PASS mode={name} track={track} resource={41 + track}{suffix}", flush=True)
-                if track < 10:
+                    suffix += f" controlled_participants={controlled_participants}" + ("_emp_hit=passed" if env.get("MCR_QA_FUN_EMP_IMPACT") else "_kill=passed")
+                print(f"PASS mode={name} track={track} resource={expected_world}{suffix}", flush=True)
+                if track < 10 and not (steep_visual or bank_visual):
                     checkpoint("click", "course_selector", x=510, y=239, course=track + 1)
             return 0
         except Exception:
@@ -823,7 +954,7 @@ def main():
             raise RuntimeError("--timed-finish-fixture requires --mode capture without objective, or --mode keep")
         args.finish_fixture = True
     if args.controlled_participants:
-        if args.mode != "deathmatch" or not args.laser_fixture or args.laser_physical:
+        if args.mode != "deathmatch" or (not args.laser_fixture and not (args.missile_fixture and os.environ.get("MCR_QA_FUN_EMP_IMPACT")) and not (args.machinegun_fixture and os.environ.get("MCR_QA_FUN_MG_POSE"))) or args.laser_physical:
             raise RuntimeError("--controlled-participants requires --mode deathmatch and --laser-fixture")
     if args.countdown_escape_fixture:
         if args.mode not in ("capture", "keep") or args.finish_fixture:
@@ -853,8 +984,17 @@ def main():
             args.armor_fixture or args.ammo_pickup_fixture or args.repair_fixture or
             args.missile_fixture or args.objective_fixture or args.finish_fixture):
         raise RuntimeError("--plasma-fixture requires --mode capture --track-count 1 and no other fixture")
+    if os.environ.get("MCR_QA_FUN_STEEP_MISSILE") and (
+            not args.missile_fixture or args.mode != "capture" or args.track_count != 1):
+        raise RuntimeError("steep Missile evidence requires a single Capture Missile fixture")
+    if os.environ.get("MCR_QA_FUN_STEEP_PLASMA") and (
+            not args.plasma_fixture or args.mode != "capture" or args.track_count != 1):
+        raise RuntimeError("steep Plasma evidence requires a single Capture Plasma fixture")
+    if os.environ.get("MCR_QA_FUN_BANK_PLASMA") and (
+            not args.plasma_fixture or args.mode != "capture" or args.track_count != 1):
+        raise RuntimeError("banked Plasma evidence requires a single Capture Plasma fixture")
     if args.missile_fixture and (
-            args.mode != "capture" or args.track_count != 1 or
+            (args.mode != "capture" and not (args.mode == "deathmatch" and args.controlled_participants and os.environ.get("MCR_QA_FUN_EMP_IMPACT"))) or args.track_count != 1 or
             args.laser_fixture or args.laser_physical or args.machinegun_fixture or
             args.armor_fixture or args.repair_fixture or
             args.plasma_fixture or args.objective_fixture or args.finish_fixture):

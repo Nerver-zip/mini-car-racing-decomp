@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mcr/render/material_diagnostic.hpp"
+#include "mcr/render/fun_projectile_visual.hpp"
 #include "mcr/render/native_projection.hpp"
 #include "mcr/render/native_visibility_runs.hpp"
 #include "mcr/render/orbit_camera.hpp"
@@ -56,12 +57,66 @@ struct NativeFrameOptions {
 // missing asynchronous samples from measured zero-time work.
 // A second, translucent copy of the loaded car (the Time Trial ghost): same
 // mesh and material, no shadow, no effect on the span counters.
+struct NativeRaceGhostShadow {
+    std::vector<NativeProjectedVertex> polygon;
+    NativeVisibilityRuns visibility;
+    std::int32_t top{};
+    std::uint16_t mask{};
+    std::optional<std::uint16_t> flat_color;
+};
+
 struct NativeRaceGhost {
     NativePickerProjection projection;
     std::optional<NativeVisibilityRuns> visibility;
     std::int32_t visibility_top{};
     std::uint16_t visibility_mask{};
     bool over_player{};
+    // QA-only controlled participant uses an opaque car; ghosts stay translucent.
+    bool opaque{};
+    std::optional<NativeRaceGhostShadow> shadow;
+};
+
+// Prepared subtype-4 draws that follow the local car in the original scene queue.
+struct NativeRaceWeaponQuad {
+    int width{};
+    int height{};
+    std::array<OriginalWeaponVisualVertex, 4U> vertices{};
+    OriginalWeaponVisualLookup lookup{};
+    std::array<std::uint16_t, 32U> palette{};
+    std::vector<std::uint8_t> hidden;
+};
+
+// Flat type-0 projectile queued relative to the local car.
+struct NativeRaceWeaponMesh {
+    std::vector<std::array<std::int32_t, 3U>> vertices;
+    std::vector<OriginalWeaponMeshFace> faces;
+    std::array<std::int32_t, 12U> transform{}, orientation{};
+    std::array<std::int32_t, 3U> light{};
+    std::array<std::int32_t, 2U> origin{};
+    std::optional<NativeVisibilityRuns> visibility;
+    std::int32_t visibility_top{};
+    std::uint16_t visibility_mask{};
+    bool after_car{};
+    std::int32_t scene_depth{};
+};
+
+// Effect sprites split around the two rendered cars. Ordering with other
+// scene records remains incomplete.
+struct NativeRaceEffectSprite {
+    formats::Bm15SpriteFrame frame;
+    std::vector<std::uint16_t> palette;
+    std::optional<NativeVisibilityRuns> visibility;
+    std::int32_t left{}, top{};
+    std::uint8_t layer{};
+    std::int32_t scene_depth{};
+    std::uint8_t vehicle_phase{};
+    std::uint8_t effect_id{};
+};
+
+struct NativeSortedSmoke {
+    std::vector<NativeSmokeRibbonQuad> quads;
+    std::int32_t scene_depth{};
+    std::uint8_t vehicle_phase{};
 };
 
 struct NativeRenderProfile {
@@ -126,17 +181,25 @@ public:
     void clear_race_visibility();
     void replace_race_ground_shadow(std::vector<NativeProjectedVertex> polygon,
                                     NativeVisibilityRuns runs, std::int32_t top,
-                                    std::uint16_t mask);
+                                    std::uint16_t mask,
+                                    std::optional<std::uint16_t> flat_color = std::nullopt);
     void clear_race_ground_shadow();
     void set_race_smoke_noise_table(
         std::span<const std::uint8_t,
                   kNativeSmokeNoiseRows * kNativeSmokeNoiseWidth> noise_table);
     void replace_race_smoke_ribbons(std::vector<NativeSmokeRibbonQuad> quads);
+    void replace_race_sorted_smoke(std::vector<NativeSortedSmoke> smoke);
     void clear_race_smoke_ribbons();
     void replace_race_ghost(NativeRaceGhost ghost);
     void clear_race_ghost();
+    void replace_race_weapon_quads(std::vector<NativeRaceWeaponQuad> quads);
+    void replace_race_weapon_meshes(std::vector<NativeRaceWeaponMesh> meshes);
+    void replace_race_effect_sprites(std::vector<NativeRaceEffectSprite> sprites);
     void replace_scene(const VehicleMesh& mesh,
                        const DiagnosticMaterial& material);
+    // Optional independent material and mesh for the controlled target.
+    void replace_race_ghost_scene(const VehicleMesh& mesh,
+                                  const DiagnosticMaterial& material);
     void draw(const OrbitCamera& camera,
               const NativeFrameOptions& options = {});
     void present();

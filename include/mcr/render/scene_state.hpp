@@ -3,6 +3,7 @@
 #include "mcr/render/catalog_selection.hpp"
 
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -40,6 +41,23 @@ struct ProjectedQueuePoint {
     std::int16_t y{};
     std::int32_t depth{};
 };
+
+// FUN_00423a20 adds 10000 to flagged type-1 keys and all type-2 keys.
+// The x86 integer add wraps at 32 bits.
+[[nodiscard]] constexpr std::int32_t original_biased_scene_depth(std::int32_t depth) noexcept {
+    return std::bit_cast<std::int32_t>(std::bit_cast<std::uint32_t>(depth) + 10000U);
+}
+
+// Split an effect around up to two rendered cars by the observed signed
+// scene depth. Equal-depth ordering between unlike records remains unverified.
+[[nodiscard]] constexpr std::uint8_t effect_vehicle_draw_phase(
+    std::int32_t effect, std::int32_t owner,
+    std::optional<std::int32_t> other = std::nullopt) noexcept {
+    if (!other) return effect < owner ? 0U : 2U;
+    const auto first = owner < *other ? owner : *other;
+    const auto last = owner < *other ? *other : owner;
+    return effect < first ? 0U : effect < last ? 1U : 2U;
+}
 
 enum class ProjectionStatus : std::uint8_t {
     projected,

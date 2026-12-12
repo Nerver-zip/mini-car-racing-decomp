@@ -91,7 +91,12 @@ begin at `geometry_base + 0x104` and use a 28-byte stride. The next 32-bit
 word after those records is the height-grid dimension `N`, followed by `N*N`
 IEEE-754 single-precision samples in row-major order.
 
-After the samples are 41 uninterpreted 32-bit words. The next four-byte
+After the samples is a 41-word metadata prefix. Word 39 is the packed RGB
+course color loaded to the course object at `+0x3818` by `0x44c948..0x44c95f`;
+the renderer uses it for the solid ground-shadow mode. In a captured world-41
+Fun run it is `0x787671`, producing RGB565 shadow color `0x2924` after each
+component is divided by three ([evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#original-solid-shadow-and-aligned-laser-frames-rounds-108110)).
+Other prefix words have separate documented uses. The next four-byte
 aligned position begins five 32-bit geometry words:
 
 | Index | Current interpretation | Evidence boundary |

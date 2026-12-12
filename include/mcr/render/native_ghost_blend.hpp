@@ -6,6 +6,20 @@
 
 namespace mcr::render {
 
+// QA controlled-car overlay: resolve four samples against the background
+// without the additional half-opacity used by the Time Trial ghost.
+[[nodiscard]] constexpr std::uint16_t native_opaque_car_2x2_rgb565(
+    std::array<std::uint16_t, 4U> samples, std::uint16_t destination) noexcept {
+    unsigned red = 0U, green = 0U, blue = 0U;
+    for (auto value : samples) {
+        if (value == 0U) value = destination;
+        red += value & 0xf800U; green += value & 0x07e0U; blue += value & 0x001fU;
+    }
+    return static_cast<std::uint16_t>(((red >> 2U) & 0xf800U) |
+                                      ((green >> 2U) & 0x07e0U) |
+                                      ((blue >> 2U) & 0x001fU));
+}
+
 // FUN_00415020: the anti-aliasing resolve of the Time Trial ghost. `first` and
 // `second` are the two horizontal samples of a pixel; zero means uncovered.
 // Each channel is the average of the samples, then the average with the

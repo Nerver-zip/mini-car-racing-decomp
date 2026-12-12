@@ -987,6 +987,13 @@ bool apply_native_picker_viewport_mode2(
     return bounds.height > 0 && bounds.width > 0;
 }
 
+double original_visual_wheel_angle(double value, double half_turn) noexcept {
+    constexpr float kPi = 3.14159265358979323846F;
+    const auto byte = static_cast<std::uint8_t>(static_cast<std::int64_t>(
+        value / half_turn / static_cast<double>(kPi) * static_cast<double>(255.99989F)));
+    return static_cast<double>(byte) * (2.0 * static_cast<double>(kPi) / 256.0);
+}
+
 float original_render_angle(double radians) noexcept {
     const auto word = static_cast<std::uint16_t>(static_cast<std::int64_t>(
         radians / 2.0 / static_cast<double>(3.1415925F) *

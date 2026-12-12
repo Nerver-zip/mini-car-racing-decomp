@@ -7,9 +7,11 @@ import math
 import pathlib
 import stat
 import struct
+import subprocess
 import sys
 import tempfile
 import os
+import types
 import unittest
 import unittest.mock
 
@@ -181,6 +183,116 @@ def make_synthetic_dat_bytes() -> bytes:
 
 
 class QaHarnessTest(unittest.TestCase):
+    def test_missing_fullframe_captures_skip_without_image_packages(self):
+        script = ROOT / "analysis/qa_harness/fun_fullframe_compare.py"
+        with tempfile.TemporaryDirectory() as empty:
+            result = subprocess.run(
+                [sys.executable, "-I", "-S", str(script), "--check", "--no-images",
+                 "--original", empty, "--native-p0", empty, "--native-p1", empty],
+                capture_output=True, text=True, check=False,
+            )
+        self.assertEqual(result.returncode, 77, result.stderr)
+        self.assertIn("local capture missing", result.stdout)
+
+    def test_front_purchase_validation_uses_snapshot_slot_zero(self):
+        from analysis.qa_harness.fun_pair_compare import verify_purchased_front
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = pathlib.Path(directory) / "fun_launch_car.bin"
+            data = bytearray(0x520)
+            struct.pack_into("<iIII", data, 0x910 - 0x560, 6, 1, 1, 0)
+            path.write_bytes(data)
+            self.assertEqual(verify_purchased_front(path, 6),
+                             {"tick": 504, "id": 6, "factor": 1, "multiplier": 1, "ammo": 0})
+            with self.assertRaisesRegex(ValueError, "front purchase mismatch"):
+                verify_purchased_front(path, 4)
+            path.write_bytes(bytes(10))
+            with self.assertRaisesRegex(ValueError, "truncated"):
+                verify_purchased_front(path, 6)
+
+    def test_armor_purchase_validation_requires_original_installation(self):
+        from analysis.qa_harness.fun_pair_compare import verify_purchased_armor
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = pathlib.Path(directory) / "fun_duel_special.bin"
+            path.write_bytes(struct.pack("<9I", 480, 1, 80, 0, 0, 0, 1, 1, 0))
+            self.assertEqual(verify_purchased_armor(path, 1),
+                             {"tick": 480, "installed": 1, "protection": 1})
+            with self.assertRaisesRegex(ValueError, "no participant"):
+                verify_purchased_armor(path, 0)
+            path.write_bytes(struct.pack("<9I", 480, 1, 80, 0, 0, 0, 0, 0, 0))
+            with self.assertRaisesRegex(ValueError, "purchase mismatch"):
+                verify_purchased_armor(path, 1)
+            path.write_bytes(path.read_bytes()[:-1])
+            with self.assertRaisesRegex(ValueError, "truncated"):
+                verify_purchased_armor(path, 1)
+
+    def test_rear_purchase_validation_rejects_failed_and_truncated_capture(self):
+        from analysis.qa_harness.fun_pair_compare import verify_purchased_rear
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = pathlib.Path(directory) / "fun_rear_objects.bin"
+            pool = bytes(600 * 32)
+            path.write_bytes(struct.pack("<4I", 500, 3, 1, 0) + pool)
+            self.assertEqual(verify_purchased_rear(path, 3, 500),
+                             {"tick": 500, "id": 3, "ammo": 1})
+            with self.assertRaisesRegex(ValueError, "rear purchase mismatch"):
+                verify_purchased_rear(path, 0, 500)
+            with self.assertRaisesRegex(ValueError, "no row"):
+                verify_purchased_rear(path, 3, 501)
+            path.write_bytes(path.read_bytes()[:-1])
+            with self.assertRaisesRegex(ValueError, "truncated"):
+                verify_purchased_rear(path, 3, 500)
+
+    def test_drive_compare_rejects_missing_and_nonfinite_native_rows(self):
+        from analysis.qa_harness import fun_drive_compare as drive
+
+        record = types.SimpleNamespace(game_tick=0, pos_x=0.0, pos_y=0.0, pos_z=0.0,
+                                       yaw=0.0, fwd_x=1.0, fwd_y=0.0, half_extent=0.1,
+                                       planar_vx=0.0, planar_vy=0.0, vel_z=0.0,
+                                       current_health=60)
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            (root / "manifest.json").write_text('{"p0_keys": ["0:1:0x01"]}')
+            argv = ["fun_drive_compare.py", str(root), "--native-bin", "dummy"]
+            with unittest.mock.patch.object(sys, "argv", argv), \
+                 unittest.mock.patch.object(drive, "load_telemetry_bin", return_value=[]), \
+                 unittest.mock.patch.object(drive, "filter_sim_records", return_value=[record]), \
+                 unittest.mock.patch.object(drive.subprocess, "run") as run:
+                run.return_value = types.SimpleNamespace(stdout="")
+                with self.assertRaisesRegex(ValueError, "missing participant 0"):
+                    drive.main()
+                row = ["0"] * 26
+                row[0], row[2], row[4], row[13] = "p", "0", "60", "nan"
+                run.return_value = types.SimpleNamespace(stdout=",".join(row))
+                with self.assertRaisesRegex(ValueError, "non-finite x"):
+                    drive.main()
+                (root / "qa-io").mkdir()
+                original = [0] * 29
+                original[28] = 2
+                (root / "qa-io" / "fun_extra.bin").write_bytes(struct.pack("<29I", *original))
+                row[13] = "0"
+                run.return_value = types.SimpleNamespace(stdout=",".join(row[:25]))
+                with self.assertRaisesRegex(ValueError, "missing contact state"):
+                    drive.main()
+
+    def test_extra_trace_reads_ground_contact_words(self):
+        from analysis.qa_harness.fun_drive_compare import read_ground_contact
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = pathlib.Path(directory) / "fun_extra.bin"
+            self.assertEqual(read_ground_contact(path), {})
+            rows = []
+            for tick, contact in ((498, 2), (505, 0), (574, 1)):
+                row = [0] * 29
+                row[0], row[28] = tick, contact
+                rows.append(struct.pack("<29I", *row))
+            path.write_bytes(b"".join(rows))
+            self.assertEqual(read_ground_contact(path), {498: 2, 505: 0, 574: 1})
+            path.write_bytes(b"".join(rows) + b"\x00")
+            with self.assertRaises(struct.error):
+                read_ground_contact(path)
+
     def test_telemetry_struct_256_bytes_and_signed_roundtrip(self):
         self.assertEqual(RECORD_STRUCT.size, RECORD_SIZE)
         r_frozen = make_sample_record(

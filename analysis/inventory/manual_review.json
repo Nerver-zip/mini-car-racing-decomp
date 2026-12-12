@@ -320,7 +320,7 @@
     "collision",
     "physics"
    ],
-   "rationale": "Pairwise car-car collision called from FUN_004201b0; not reconstructed."
+   "rationale": "Pairwise car-car collision called from FUN_004201b0 at 0x4202bd. Decoded statically and ported standalone (src/simulation/vehicle_collision.cpp); not wired into the race loop; no runtime capture. See analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md."
   },
   "fn_0040c840": {
    "primary_category": "game_logic",
@@ -651,7 +651,7 @@
   },
   "fn_00410460": {
    "implementation": "partial",
-   "scope": "The seed-zero A1 burst spawn arithmetic is implemented and compared; other seeds and general particle object/type assignments remain unverified."
+   "scope": "The burst spawn arithmetic and draw order are implemented (round 22) for the Fun destroyed-driver pass on the shared cosmetic LCG, and the seed-zero A1 burst is compared; general particle object/type assignments and Fun debris rendering remain unverified."
   },
   "fn_004103a0": {
    "implementation": "partial",
@@ -695,11 +695,13 @@
   },
   "fn_00411b40": {
    "fidelity": "verified_bounded",
-   "scope": "Original Laser and machine-gun straight trajectories and one ID-3 world-41 speed/position sequence at ticks 504-510 are boundedly captured; native matches the seven ID-3 samples. Its tick-570 expiry is observed in the following FUN_00412ad0 edge call. Homing and broad bounds behavior remain unverified; ID-2 matches four original world-41 samples around launch and a direction change; broader trajectories remain open. One ID-8 stationary launch matches both native slots through tick 510.",
+   "scope": "Original Laser and machine-gun straight trajectories and one ID-3 world-41 speed/position sequence at ticks 504-510 are boundedly captured; native matches the seven ID-3 samples. Its tick-570 expiry is observed in the following FUN_00412ad0 edge call. Broad bounds behavior remains unverified; ID-2 matches four original world-41 samples around launch and a direction change; broader trajectories remain open. One ID-8 stationary launch matches both native slots through tick 510. R219 reproduces the Homing turn at tick 533 after a second shooter eliminates P1. The target identity is inferred from geometry.",
    "evidence": [
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/FUN-PLASMA-EDGE.md",
-    "analysis/evidence/FUN-MISSILE-ACCELERATION.md"
+    "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
+    "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
+    "analysis/evidence/MCR-13-HOMING-MULTI-TARGET.md"
    ]
   },
   "fn_004117c0": {
@@ -721,18 +723,20 @@
   },
   "fn_00412190": {
    "fidelity": "verified_bounded",
-   "scope": "World-41 Laser ground height and layer have bounded original samples through tick 544. Other projectile layers and courses remain unverified.",
+   "scope": "World-41 Laser ground height and layer have bounded original samples through tick 544. Other projectile layers and courses remain unverified. Prepared world-47 Quantumtorpedo crest, boundary reflection and subsequent descent and a world-43 Missile climb to ground 0.75 match native samples; other geometries remain open.",
    "evidence": [
-    "analysis/evidence/FUN-MODE-RULE-STATIC.md"
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
+    "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md"
    ]
   },
   "fn_00412ad0": {
    "fidelity": "verified_bounded",
-   "scope": "Original Laser edge removal is observed at world-41 ticks 545/547. In a second ID-3 run, a post-call hook observes slot 0 signed lifetime change from 32701 to -1 inside this routine at tick 570 while manager active count falls to zero, and records post-call XYZ (5.482646465, -0.225300953, 0.0299999993). Pinned x86 rewinds projectile XYZ to the segment-edge intersection before FUN_004128f0; native canonical-world replay matches tick and XY but returns Z 0.04. The exact original face/edge is not logged. An original ID-2 direction change matches native samples, consistent with the captured row and static reflection path; a follow-up pre/post hook observes the change inside FUN_00412ad0. A second trace captures nine candidate face records, including native face 89 edge 1; the selected original edge was not traced. A prepared ID-9 cluster placement captures three reflections; native world-41 replay matches 15 sampled positions, directions and lifetimes through tick 719, without original edge identity.",
+   "scope": "Original Laser edge removal is observed at world-41 ticks 545/547. In a second ID-3 run, a post-call hook observes slot 0 signed lifetime change from 32701 to -1 inside this routine at tick 570 while manager active count falls to zero, and records post-call XYZ (5.482646465, -0.225300953, 0.0299999993). Pinned x86 rewinds projectile XYZ to the segment-edge intersection before FUN_004128f0; native canonical-world replay matches tick and XY but returns Z 0.04. The exact original face/edge is not logged. An original ID-2 direction change matches native samples, consistent with the captured row and static reflection path; a follow-up pre/post hook observes the change inside FUN_00412ad0. A second trace captures nine candidate face records, including native face 89 edge 1; the selected original edge was not traced. A prepared ID-9 cluster placement captures three reflections; native world-41 replay matches 15 sampled positions, directions and lifetimes through tick 719, without original edge identity. Prepared world-47 Quantumtorpedo crest and boundary reflection match native state; an oblique Plasma shot matches through two reflections on the bank. Selected edge identities and other geometries remain open.",
    "evidence": [
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/FUN-PLASMA-EDGE.md",
-    "analysis/evidence/FUN-MISSILE-ACCELERATION.md"
+    "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
+    "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md"
    ]
   },
   "fn_0040c280": {
@@ -754,18 +758,29 @@
   },
   "fn_00409650": {
    "fidelity": "runtime_observational",
-   "scope": "Barrier wall_hit on course 0 MATCH; bridge and ramp captures exercise the ellipse response. A prepared canonical world-41 replay matches 119 natural inactive Keep XY/velocity samples within 1e-6 and health exactly, using approximate wheel anchors; one stock Fun Nitro run also matches a post-barrier sample after correcting upgrade setup; original edge identity and other cases remain unverified.",
+   "scope": "Barrier wall_hit on course 0 MATCH; bridge and ramp captures exercise the ellipse response. A prepared canonical world-41 replay matches 119 natural inactive Keep XY/velocity samples within 1e-6 and health exactly, using approximate wheel anchors; one stock Fun Nitro run also matches a post-barrier sample after correcting upgrade setup; original edge identity and other cases remain unverified. Clock and source match the world-41 control through reactivation. A barrier impact at the 40-tick cutoff remains unobserved.",
    "evidence": [
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
-    "docs/COMPARISON.md"
+    "docs/COMPARISON.md",
+    "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md"
+   ]
+  },
+  "fn_0040f630": {
+   "fidelity": "verified_bounded",
+   "scope": "Prepared rear-object allocation, eviction and seeded animation cases; a saturated Original clone and native shared pickup/rear fixture match four mixed-kind evictions. The ground flag now reserves a protected shared slot and has a bounded prepared allocator comparison; from round 209 the static course records (types 0, 1, 2, 5) are also registered in the native shared pool, with eviction-driven hazard gating, but this is not a runtime capture. Three pre-race course-object cosmetic RNG draws and their bounded world-41 plume effect are captured; other courses, setup saturation and broader scene parity remain open.",
+   "evidence": [
+    "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md",
+    "analysis/evidence/MCR-13-LASER-PRESENTATION.md"
    ]
   },
   "fn_0040b460": {
    "fidelity": "runtime_observational",
-   "scope": "c3_drift_lean and c8_offroad_dust frame captures; private-LCG skid fade phase remains divergent.",
+   "scope": "c3_drift_lean and c8_offroad_dust frame captures; private-LCG skid fade phase remains divergent. A call-site trace confirms two low-health cosmetic RNG draws every four ticks in one machine-gun encounter; the native countdown matches the captured ten-impact sequence; original car-local sprite draws and particle positions are isolated in one Laser encounter; native 26-slot emission and age state matches that capture, pre-contact emitter history is produced in native physics, and a bounded local/controlled-target plume draw reduces two Laser image differences; general ordering and other RNG callers remain open.",
    "evidence": [
-    "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
+    "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
+    "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
+    "analysis/evidence/MCR-13-LASER-PRESENTATION.md"
    ]
   },
   "fn_0040d2b0": {
@@ -785,9 +800,10 @@
   },
   "fn_00413220": {
    "fidelity": "runtime_observational",
-   "scope": "c3/c8 pool aging capture parity.",
+   "scope": "c3/c8 pool aging and r141 smoke sort-position capture parity; projectile scene sorting has two aligned gameplay samples; general scene integration remains open.",
    "evidence": [
-    "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
+    "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
+    "analysis/evidence/MCR-13-SWARMER-VISUAL.md"
    ]
   },
   "fn_00413320": {
@@ -813,9 +829,10 @@
   },
   "fn_00439d10": {
    "fidelity": "runtime_observational",
-   "scope": "c3/c8 ribbon vertex placement parity.",
+   "scope": "c3/c8 ribbon placement and captured Homing smoke raster; general x87 precision remains open.",
    "evidence": [
-    "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
+    "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
+    "analysis/evidence/MCR-13-MISSILE-VISUAL.md"
    ]
   },
   "fn_0043a7d0": {
@@ -915,10 +932,11 @@
   },
   "fn_00423c50": {
    "fidelity": "verified_bounded",
-   "scope": "The original hidden-arrow gate clears each view and sets it when the vehicle span flag is clear and FUN_004388e0 accepts the projected bounds. Native output matches captured positive/negative windows; viewport-edge equivalence remains unverified because native tests the anchor.",
+   "scope": "The original hidden-arrow gate clears each view and sets it when the vehicle span flag is clear and FUN_004388e0 accepts the projected bounds. Native output matches captured positive/negative windows; viewport-edge equivalence remains unverified because native tests the anchor. A prepared Laser scene-list trace places the local car between two quads; native projected-depth compositing restores 57 sampled previously hidden beam pixels. General scene ordering is unverified.",
    "evidence": [
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
-    "docs/COMPARISON.md"
+    "docs/COMPARISON.md",
+    "analysis/evidence/MCR-13-LASER-PRESENTATION.md"
    ]
   },
   "fn_0043c390": {
@@ -932,12 +950,13 @@
   },
   "fn_0040ef00": {
    "fidelity": "verified_bounded",
-   "scope": "False-start damage (course 0 row 2), theme-9 -2 health and one naturally target-guided world-41 Keep route that crosses below zero and destroys the carrier. One world-41 prepared Laser self-hit matches health -10 and score 1 to 0 after destruction; the latch was sampled after it was cleared. The individual Keep collision/hazard caller and per-call damage amounts, other penalty sources, and natural self-hit scoring remain unverified. One prepared original projectile block requests positional sound 416; native projectile and environmental block events forward that sound, while environmental runtime audio and audible parity remain unverified.",
+   "scope": "False-start damage (course 0 row 2), theme-9 -2 health and one naturally target-guided world-41 Keep route that crosses below zero and destroys the carrier. One world-41 prepared Laser self-hit matches health -10 and score 1 to 0 after destruction; the latch was sampled after it was cleared. The individual Keep collision/hazard caller and per-call damage amounts, other penalty sources, and natural self-hit scoring remain unverified. One prepared original projectile block requests positional sound 416; native projectile and environmental block events forward that sound, while environmental runtime audio and audible parity remain unverified. Own Clustermine contacts leave P0 active at zero in R225 and destroy P0 at -20 in R228. R226 matches a protected ID-3 hit.",
    "evidence": [
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
     "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
-    "analysis/evidence/FUN-MODE-RULE-STATIC.md"
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
+    "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md"
    ]
   },
   "fn_00420fb0": {
@@ -949,11 +968,12 @@
   },
   "fn_0040d380": {
    "fidelity": "verified_bounded",
-   "scope": "Post-green respawn matches a 420-tick course-0 window; one target-guided natural world-41 Keep trace observes the active byte and health reset after 120 updates. The death/respawn position and full Fun destruction state are not compared. Destruction sound request matches tick 36 in the false-start capture; explosion rendering and audio playback fidelity remain open.",
+   "scope": "Post-green respawn matches a 420-tick course-0 window; one target-guided natural world-41 Keep trace observes the active byte and health reset after 120 updates. The death/respawn position and full Fun destruction state are not compared. Destruction sound request matches tick 36 in the false-start capture; explosion rendering and audio playback fidelity remain open. R228 compares the prepared point loss at tick 621 and the 120-update interval to reactivation, including health, cause, clock and post-step penalty byte.",
    "evidence": [
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
     "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
-    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
+    "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md"
    ]
   },
   "fn_0040c9f0": {
@@ -966,7 +986,7 @@
   },
   "fn_00408110": {
    "fidelity": "verified_bounded",
-   "scope": "35-course start-grid matrix matches corrected extent/camera-center arithmetic.",
+   "scope": "35-course start-grid matrix matches corrected extent/centre arithmetic. Round 23: +0x7dc is the per-model centre (s*(P2+P3)/2) that FUN_0040b9c0 subtracts for the render anchor; model 0 matches the Original slot-14 implied centre exactly, models 1 to 7 are asset-pinned native values.",
    "evidence": [
     "analysis/evidence/MCR-10-START-GRID-DATA.md"
    ]
@@ -1046,19 +1066,22 @@
   },
   "fn_0040f900": {
    "fidelity": "verified_bounded",
-   "scope": "One target-guided natural one-player world-41 CTF pickup; a separate prepared world-41 Keep car position produces carrier 0 and score 1 through the original contact/coordinator path.",
+   "scope": "Natural world-41 flag pickups, prepared rear-mine dispatch orders, and a two-mine candidate-window/latch replay match within stated bounds; a prepared mixed Armor Up/mine health outcome matches the shared pickup/rear pass, and its contact/replacement cue sequence now matches the captured requests in a headless fixture; the flag enters the native shared contact pass from round 209 without an Original capture; course-record entries join the pass from round 210 (static, owner -1, no Original capture); course-record contact order against a capture, the flag window, shared capacity under natural play and broader cue order remain open (D-36, rounds 77–78, 206 and 209). Other models and boundary conditions remain unverified.",
    "evidence": [
     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
-    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
+    "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md"
    ]
   },
   "fn_0040fcd0": {
    "fidelity": "verified_bounded",
-   "scope": "Natural one-player world-41 CTF flag branch publishes carrier state on pickup; a separate prepared Keep contact uses the original flag interaction and awards the first point. Definition-10 Ammo Up reload was separately prepared and compared.",
+   "scope": "Natural one-player world-41 CTF flag branch publishes carrier state on pickup; a separate prepared Keep contact uses the original flag interaction and awards the first point. Definition-10 Ammo Up reload was separately prepared and compared. R225 and R228 owner contacts match zero and negative health and R226 matches Ammo Up recharge of purchased protection.",
    "evidence": [
     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
-    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
+    "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
+    "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
    ]
   },
   "fn_0040e480": {
@@ -1086,8 +1109,9 @@
   },
   "fn_00410460": {
    "fidelity": "verified_bounded",
-   "scope": "Seed-zero A1 destruction burst: RNG end state matches the original and all nine active particle velocities match the dense original dump to binary32 precision; other seeds and courses unmeasured.",
+   "scope": "Round 22 (2026-12-11): the integrated destruction burst (FUN_00410460 at 0x420548, after FUN_0040c840 and FUN_0040d380) uses the shared cosmetic LCG. Seeded replays with the prepared pose reproduce the Original's cosmetic end states at tick 499 (62 draws) and tick 584 (hit draw plus 68 draws), and the seed-zero A1 capture matches RNG end state and nine particle velocities to binary32 precision. Round 23: the cluster fragment draw at 697 replays with the seed (3539360597 to 159719620); the drive loop, QA fixtures and hosted cars run the burst through run_fun_destroyed_pass (unit-tested, not captured). Open: particle ring positions and object assignments for Fun are not drawn; pre-race tick -1 draws are seeded, not reproduced.",
    "evidence": [
+    "analysis/evidence/MCR-13-PROJECTILE-IMPACT-SLOTS.md",
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
    ]
   },
@@ -1128,9 +1152,10 @@
   },
   "fn_0040ab00": {
    "fidelity": "verified_indirect",
-   "scope": "A prepared native replay of one natural world-41 Keep destruction follows 119 inactive ticks and matches XY/Z/yaw/pitch within 1e-6 plus health at the first post-activation physics sample. Original anchors, the +0xaf8 activation branch and full vehicle state are not observed.",
+   "scope": "A prepared native replay of one natural world-41 Keep destruction follows 119 inactive ticks and matches XY/Z/yaw/pitch within 1e-6 plus health at the first post-activation physics sample. Original anchors, the +0xaf8 activation branch and full vehicle state are not observed. The world-41 control, R219 and R228 also match the cause reset to -1. The two special traces show +0xb0c = -80 on reactivation.",
    "evidence": [
-    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
+    "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md"
    ]
   },
   "fn_0043dc50": {
@@ -1140,9 +1165,108 @@
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
    ]
+  },
+  "fn_0040e5a0": {
+   "fidelity": "verified_bounded",
+   "scope": "One purchased EMP missile against purchased P1 Active Armor and one purchased EMP mine against prepared protection deal 10 damage, consume protection, and leave the EMP mask clear; the native comparisons match those sampled states. Other effects and configurations remain unverified.",
+   "evidence": [
+    "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md"
+   ]
+  },
+  "fn_00412650": {
+   "fidelity": "verified_bounded",
+   "scope": "Six machine-gun vehicle-impact keys, ticks and positions match a native replay seeded with the original pre-impact RNG state. EMP ID-6 effect creation, sampled frame progression and one initially stationary victim recoil are recorded in MCR-13-MISSILE-VISUAL.md. Impact effect records of IDs 0, 1, 2, 3, 5, 7 and 8 match the Original in prepared pair replays (MCR-13-PROJECTILE-IMPACT-SLOTS.md, 2026-12-11); pixel parity, other RNG consumers, the mine emitters and ID 9 remain incomplete.",
+   "evidence": [
+    "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
+    "analysis/evidence/MCR-13-MISSILE-VISUAL.md",
+    "analysis/evidence/MCR-13-PROJECTILE-IMPACT-SLOTS.md"
+   ]
+  },
+  "fn_004128f0": {
+   "fidelity": "verified_bounded",
+   "scope": "One prepared machine-gun edge expiry matches original key, tick and position with the captured RNG state; bounded single-key terrain requests also match. Terrain effect records (slot, frame, countdown, victim, position) match the Original for MG, Missile and Plasma expiries (MCR-13-PROJECTILE-IMPACT-SLOTS.md, 2026-12-11); the ID-6 lifetime expiry is implemented but not captured. Other terrain variants, unseeded gameplay and complete shared RNG interleaving remain unverified.",
+   "evidence": [
+    "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
+    "analysis/evidence/MCR-13-PROJECTILE-IMPACT-SLOTS.md"
+   ]
+  },
+  "fn_00408470": {
+   "fidelity": "verified_bounded",
+   "scope": "The type-3 push scope is unchanged. The signed +0xb0c clock matches every sampled world-41 control and R228 update across 120 inactive updates and reactivation. Pre-tick-0 baseline inferred in QA. Other activation guards remain open.",
+   "evidence": [
+    "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md"
+   ]
+  },
+  "fn_0040e550": {
+   "fidelity": "verified_bounded",
+   "scope": "One prepared world-46 hazard contact matches 60 to 40 health at tick 539. Attribution after a prior opponent hit follows the push of +0xaa4 at 0x40e55d..0x40e563 and a native regression. The mixed case is unobserved.",
+   "evidence": [
+    "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
+    "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md"
+   ]
+  },
+  "fn_0040ed20": {
+   "fidelity": "verified_bounded",
+   "scope": "World-41 R226 matches purchased Active Armor refill from 0 to 1 on a prepared Ammo Up contact after a Missile hit. This comparison omits replacement placement.",
+   "evidence": [
+    "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
+    "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md"
+   ]
   }
  },
  "understanding_overrides": {
+  "fn_00416470": {
+   "binary_understanding": "analyzed",
+   "rationale": "Two prepared EMP target draws with zero wheel bytes match all 132 native projected vertex triples after reconstructing byte quantization; general wheel poses and complete matrix behavior remain open. See MCR-13-MISSILE-VISUAL.md."
+  },
+  "fn_00413a10": {
+   "binary_understanding": "analyzed",
+   "rationale": "A direct target shadow capture on two prepared EMP-hit frames writes the course flat color; native controlled-target shadows reduce registered residuals and match two later target crops. A World-43 Missile capture also observes channel-halving at two frames; matching the graphics setting removes the sampled projectile-region differences. Broader modes, occlusion and general scenes remain open; see MCR-13-MISSILE-VISUAL.md."
+  },
+  "fn_00417ae0": {
+   "binary_understanding": "analyzed",
+   "rationale": "The model-4 texture-average substitution matches captured body-face RGB565 channels for the variant-0 shooter and seven variant-4 target frames; model-0 paint 8 matches two captured frames after its five-key, mask-0x85 substitution. Other models, variants and the complete loader remain open; see MCR-13-MISSILE-VISUAL.md and MCR-13-SWARMER-VISUAL.md."
+  },
+  "fn_00424610": {
+   "binary_understanding": "analyzed",
+   "rationale": "Pinned signed key comparisons, six captured EMP vehicle-hit queues and one smoke draw establish bounded effect/car/smoke ordering. Smoke moves between the two cars in later samples; the native viewer applies the type-2 depth bias, partitions smoke and effects around both rendered vehicles and depth-sorts them in the between-car phase; the complete scene queue, ties and other objects remain incomplete. See MCR-13-MISSILE-VISUAL.md."
+  },
+  "fn_00407a70": {
+   "binary_understanding": "analyzed",
+   "rationale": "Pinned x86 and prepared Laser elimination snapshots identify an unattached type-1 fireball source and animation frames; the creator receives the destroyed car render position. Native stationary-target fireball bounds match at two sampled ages; isolated original fire-bank draws of unconfirmed source match native sprite compositing on four captured backgrounds, while full-scene pixels and general effect behavior remain unverified; see MCR-13-LASER-PRESENTATION.md."
+  },
+  "fn_00417050": {
+   "binary_understanding": "analyzed",
+   "rationale": "Pinned x86 distinguishes mode-1 solid course-colored shadow from channel-halving. A prepared original Fun draw changed 423 pixels to 0x2924 with course color 0x787671; native mode 1 now matches five state-aligned Laser regions, and a World-43 Missile draw observes channel-halving at two frames; broader cases remain unverified; see MCR-13-LASER-PRESENTATION.md and MCR-13-MISSILE-VISUAL.md."
+  },
+  "fn_00401120": {
+   "binary_understanding": "analyzed",
+   "rationale": "Pinned x86 establishes type-1 layer masks; 15 unoccluded original Quantumtorpedo draws match native sprite output with captured backgrounds and positions. Two prepared occluded Quantumtorpedo draws match native projection, course runs and output with captured camera and background; three timing-aligned gameplay projectile regions match in RGB565. Twelve Plasma draws also match with captured backgrounds and spans and two aligned 60×40 gameplay regions match; Plasma occlusion, full scenes and broader cases remain open; see MCR-13-LASER-PRESENTATION.md."
+  },
+  "fn_0040eb50": {
+   "binary_understanding": "analyzed",
+   "rationale": "Pinned x86 and a prepared Deathmatch Laser kill verify event-1 timer and combo timing; native banner state is wired. Multi-kill and other modes remain open; see MCR-13-LASER-PRESENTATION.md."
+  },
+  "fn_00438760": {
+   "binary_understanding": "analyzed",
+   "rationale": "Pinned x86 and 31 original Laser draws across two prepared headings establish bounded angle-word composition and matching coefficients, including a pitched shot; other orientations and live integration remain unverified. See MCR-13-LASER-PRESENTATION.md."
+  },
+  "fn_00437ae0": {
+   "binary_understanding": "analyzed",
+   "rationale": "Pinned x86 and 20 captured Laser contexts verify both RGB565 palette ramps; lookup conversion and use are bounded by matching draw buffers. Other formats, setup and native integration remain open; see MCR-13-LASER-PRESENTATION.md."
+  },
+  "fn_00437eb0": {
+   "binary_understanding": "analyzed",
+   "rationale": "Pinned x86 and 20 captured Laser draws verify the bounded fixed-point X/Y vertex transform against 80 screen vertices. Matrix construction, depth, bounds and visibility remain open; see MCR-13-LASER-PRESENTATION.md."
+  },
+  "fn_00438020": {
+   "binary_understanding": "analyzed",
+   "rationale": "Pinned x86 and 20 captured unoccluded Laser draws establish bounded quad scan conversion and RGB565 blend with original projected vertices, palette and tables. Captured visibility masks explain the pitched-run extra pixels; native visibility generation and integration remain unresolved; see MCR-13-LASER-PRESENTATION.md."
+  },
+  "fn_00411e10": {
+   "binary_understanding": "analyzed",
+   "rationale": "Pinned x86 and original Laser and purchased Disruptor draws establish their subtype-4 routing and palette selectors; the Disruptor matches 16 captured draw buffers with original origins and visibility and five prepared state-aligned gameplay shot regions, plus one larger first-frame car region. One purchased Plasma capture identifies subtype 1 and effect 21 frame 0; nine Quantumtorpedo scene records verify all six lifetime-selected frames and effect 23. Purchased Missile, Homing and EMP-Missile subtype 0 select their captured models and two prepared regions each match; other subtypes and full-scene parity remain unverified. See MCR-13-LASER-PRESENTATION.md and MCR-13-MISSILE-VISUAL.md."
+  },
   "fn_004125c0": {
    "binary_understanding": "analyzed",
    "rationale": "Pinned x86 shows decrement, last-record replacement and recheck; one prepared cluster impact confirms the resulting slot and lifetime."
@@ -1197,7 +1321,7 @@
   },
   "fn_0040f900": {
    "binary_understanding": "analyzed",
-   "rationale": "Active world-object/vehicle iteration and its contact-to-dispatch call sequence documented in natural CTF evidence; one prepared owner mine return confirms the separation gate and removal."
+   "rationale": "Active world-object/vehicle iteration and contact dispatch documented in natural CTF and prepared owner returns. Same- and adjacent-bucket traces verify ordering; the prepared candidate-window latch replay matches."
   },
   "fn_0040fcd0": {
    "binary_understanding": "analyzed",
@@ -1285,6 +1409,19 @@
   }
  },
  "known_divergences": {
+  "fn_0040b9c0": {
+   "items": [
+    "D-39: the Nitro flame emitter (0x40be41..0x40c0f8) is ported and matches 40 captured records and 80 captured blits. The original presents the copy on raster 0x2dcb020 (the P1 upper viewport; offset +120,+45 at tick 520, +197,+18 at 560; identified 2026-12-11). The other copy (raster 0x2d86420, P0 view) is not in the pre-HUD frame. The native viewer draws one copy through its P0 camera; which original view it matches is unverified. The count (+0x308) and sprite index (+0x300) writers are not located."
+   ],
+   "fidelity": "known_divergence"
+  },
+  "fn_00412650": {
+   "items": [
+    "D-42 (partly closed, round 22): the Original draws one cosmetic LCG value at 0x412691 per observed accepted hit and 62 or 68 burst values per destroyed driver. Seeded replays match the end states at tick 499 (62 draws), 584 (hit draw plus 68) and the MG hit at 528. The cluster fragment draw (697) is not replayed (MCR-13-PROJECTILE-IMPACT-SLOTS.md, rounds 21 and 22).",
+    "D-41 (closed for the vehicle-hit path): the Original spawns one impact effect per accepted hit by weapon ID. The native list covers IDs 1, 3, 5, 9 (slot 13 world), 7 (slot 20 world), 2 (slot 15 attached) and 8 (slot 19 attached). Missile (ID 3) is captured: record timing 8 of 8 sampled frames, float32 position identical, explosion pixels match where backgrounds match (MCR-13-PROJECTILE-IMPACT-SLOTS.md). IDs 0, 1, 2, 5, 7 and 8 are record-compared in six prepared standoff pair replays (2026-12-11, every snapshot matches, positions bit-exact at fire tick 504; pixels not compared). ID 0 (slot 11, gated by arg4) is implemented and captured. ID 9 is a static port without a capture. The terrain dispatch FUN_004128f0 is implemented for expiries (see its entry). Absorbed hits spawn nothing."
+   ],
+   "fidelity": "known_divergence"
+  },
   "fn_0040e6c0": {
    "items": [
     "D-15: draw order against the player is inferred; record bytes 13 and 14 are omitted."

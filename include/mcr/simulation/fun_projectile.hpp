@@ -3,7 +3,9 @@
 #include "mcr/simulation/original_physics.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstdint>
 #include <optional>
 #include <vector>
 
@@ -20,11 +22,28 @@ struct FunProjectileMotion {
     float speed{};
 };
 
+// The original's x87 control word is 53-bit (CRT `_controlfp(_PC_53)`, set at
+// 0x4533ad; MCR-13-PROJECTILE-SLOT-STATE.md section 8.1), so every x87
+// intermediate of the projectile routines is an IEEE double. Only DWORD stores
+// round to float. The native code therefore uses `double` for intermediates and
+// `float` at the same stores; `long double` (80-bit on x86 GCC/Clang) is wider
+// than the original and is not used here.
+//
+// FUN_00412ad0 0x412aea..0x412b17: the step stored by the edge routine. The
+// advance below uses the same quotient in double without the float store.
+[[nodiscard]] inline float fun_projectile_step(float speed) noexcept {
+    return static_cast<float>(static_cast<double>(speed) /
+                              static_cast<double>(fun_projectile_manager_rate));
+}
+
+// FUN_00411b40 0x411d9a..0x411dc2 (x87): step = speed / rate in double, then
+// pos = float(step * dir + pos) with one rounding to float on store.
 inline void advance_fun_projectile(FunProjectileMotion& shot) noexcept {
-    constexpr float tick = 1.0F / fun_projectile_manager_rate;
-    shot.position.x += shot.direction.x * shot.speed * tick;
-    shot.position.y += shot.direction.y * shot.speed * tick;
-    shot.position.z += shot.direction.z * shot.speed * tick;
+    const double step = static_cast<double>(shot.speed) /
+                        static_cast<double>(fun_projectile_manager_rate);
+    shot.position.x = static_cast<float>(step * shot.direction.x + shot.position.x);
+    shot.position.y = static_cast<float>(step * shot.direction.y + shot.position.y);
+    shot.position.z = static_cast<float>(step * shot.direction.z + shot.position.z);
 }
 
 // FUN_00411b40 turns toward a selected forward target before acceleration.
@@ -54,11 +73,24 @@ struct FunWeaponMuzzle {
     formats::AsphaltDuellCoursePoint direction{};
 };
 
+// The orientation the muzzle reads. The original builds its orientation matrix
+// (the 3x4 block at car+0x56c) in the movement step from roll, -pitch and yaw
+// (FUN_00408590 at 0x409404..0x40948c, same order as FUN_0040ab00 at 0x40adb0), so
+// the muzzle uses the pitch and roll of the previous tick, not the values the
+// current step has just written (MCR-13-TERRAIN-COVERAGE.md section 4.4). Callers
+// that run the step first pass that earlier orientation here.
+struct FunMuzzleOrientation {
+    double yaw{};
+    double pitch{};
+    double roll{};
+};
+
 [[nodiscard]] inline FunWeaponMuzzle fun_weapon_muzzle(
-    const OriginalVehicleState& car, float model_half_extent) noexcept {
-    const float roll = static_cast<float>(car.roll);
-    const float pitch = -static_cast<float>(car.pitch);
-    const float yaw = static_cast<float>(car.yaw);
+    const OriginalVehicleState& car, float model_half_extent,
+    const FunMuzzleOrientation& orientation) noexcept {
+    const float roll = static_cast<float>(orientation.roll);
+    const float pitch = -static_cast<float>(orientation.pitch);
+    const float yaw = static_cast<float>(orientation.yaw);
     const float cr = std::cos(roll), sr = std::sin(roll);
     const float cp = std::cos(pitch), sp = std::sin(pitch);
     const float cy = std::cos(yaw), sy = std::sin(yaw);
@@ -71,11 +103,24 @@ struct FunWeaponMuzzle {
     const auto local = rotate(model_half_extent, 0.0F, 0.04F);
     const auto lateral = rotate(0.0F, 1.0F, 0.0F);
     const auto direction = rotate(1.0F, 0.0F, 0.0F);
+    // The muzzle is formed from the car position as float32 (the original stores
+    // the position before adding the local offset). The one-ulp difference this
+    // makes is visible from the first advance (w43 pose, mcr13-w43-quantum: origin
+    // x -3.3376691 double versus -3.3376689 float; the Original's tick 504..511
+    // positions match the float form bit for bit).
     const formats::AsphaltDuellCoursePoint origin{
-        static_cast<float>(car.pos_x + local.x), static_cast<float>(car.pos_y + local.y),
-        static_cast<float>(car.pos_z + local.z)};
+        static_cast<float>(static_cast<float>(car.pos_x) + local.x),
+        static_cast<float>(static_cast<float>(car.pos_y) + local.y),
+        static_cast<float>(static_cast<float>(car.pos_z) + local.z)};
     return {origin, {origin.x + lateral.x, origin.y + lateral.y, origin.z + lateral.z},
             direction};
+}
+
+// The muzzle from the car's current orientation (the same step's values).
+[[nodiscard]] inline FunWeaponMuzzle fun_weapon_muzzle(
+    const OriginalVehicleState& car, float model_half_extent) noexcept {
+    return fun_weapon_muzzle(car, model_half_extent,
+                             FunMuzzleOrientation{car.yaw, car.pitch, car.roll});
 }
 
 // FUN_00411390 non-homing branch: expand the two muzzle endpoints around
@@ -121,41 +166,115 @@ struct FunWeaponMuzzle {
 
 // Boolean contact predicate from FUN_0040a680: the current endpoint must
 // be between 0 and 0.05 above the vehicle plane, then the swept XY segment
-// must cross the model ellipse. Impact-vector output and x87 rounding remain
-// separate from this predicate.
+// must cross the model ellipse.
+//
+// The original stores the car position (0x40a696..0x40a6aa, `fstp DWORD`), the
+// forward vector (0x40a717..0x40a725), the vertical coefficients at car+0x798..
+// +0x7a0 and every intermediate of the segment test as float32. The decision is
+// therefore taken on float-rounded values. This matters at the muzzle: the spawn
+// point sits on the ellipse's front vertex (half extent times stretch equals the
+// radius), so the float rounding of the car position decides whether the owner's
+// first pass is a contact. A double model gives the opposite answer for the
+// Quantumtorpedo bank pose (DEVIATIONS D-32, mcr13-t-w43-quantum-bank): the Original
+// leaves owner immunity at 6 on tick 504 and the double model drops it to 5.
+// Arithmetic between two stores is carried in double, which is at least as wide as
+// the x87 expression it stands for; the stores are the decision points.
+//
+// The lateral term is asymmetric in the original (D-29): FUN_0040a680 divides the
+// previous point's lateral term by 1.3 (0x40a78f..0x40a7a7; the constant is the float
+// 1.3 at 0x45c4cc) but not the current point's (0x40a7f3..0x40a805). Probe-verified
+// on all 392 predicate calls of the Swarmer volley (`mcr13-swarmer-m4-c`,
+// FUN_CONTACT_PROBE); a symmetric divide accepts four edge shots at tick 535 that
+// the original rejects. The optional local impact point follows the quadratic
+// at 0x40a947..0x40aace; its observed Laser samples are documented in MCR-13.
 [[nodiscard]] inline bool original_projectile_vehicle_contact(
     const OriginalVehicleState& car, const OriginalVehicleParameters& params,
     const formats::AsphaltDuellCoursePoint& previous,
-    const formats::AsphaltDuellCoursePoint& current) noexcept {
+    const formats::AsphaltDuellCoursePoint& current,
+    formats::AsphaltDuellCoursePoint* local_impact = nullptr) noexcept {
     if (!car.car_active) return false;
+    const auto f32 = [](double v) noexcept { return static_cast<double>(static_cast<float>(v)); };
     const double cr = std::cos(car.roll), sr = std::sin(car.roll);
     const double cp = std::cos(car.pitch), sp = std::sin(car.pitch);
     const double up_x = -cr * sp * std::cos(car.yaw) + sr * std::sin(car.yaw);
     const double up_y = -cr * sp * std::sin(car.yaw) - sr * std::cos(car.yaw);
-    const double vertical = (current.x - car.pos_x) * up_x +
-        (current.y - car.pos_y) * up_y + (current.z - car.pos_z) * cr * cp;
+    // 0x40a6c9..0x40a6eb: the position words, coefficients (car+0x798..+0x7a0)
+    // and the running sum are float32; the sum is compared with 0 and 0.05.
+    const double cx = f32(car.pos_x), cy = f32(car.pos_y), cz = f32(car.pos_z);
+    double vertical = f32((current.x - cx) * f32(up_x));
+    vertical = f32((current.y - cy) * f32(up_y) + vertical);
+    vertical = f32((current.z - cz) * f32(cr * cp) + vertical);
     if (vertical < 0.0 || vertical > 0.05) return false;
-    const auto transform = [&](const formats::AsphaltDuellCoursePoint& point) {
-        const double dx = point.x - car.pos_x, dy = point.y - car.pos_y;
-        return std::array<double, 2U>{
-            (dx * car.forward_x + dy * car.forward_y) * params.aspect_scale,
-            (dx * car.forward_y - dy * car.forward_x) / 1.3F};
-    };
-    const auto a = transform(previous), b = transform(current);
-    const double vx = b[0] - a[0], vy = b[1] - a[1];
-    const double length_squared = vx * vx + vy * vy;
-    const double t = length_squared > 0.0
-        ? std::clamp(-(a[0] * vx + a[1] * vy) / length_squared, 0.0, 1.0)
-        : 0.0;
-    const double x = a[0] + t * vx, y = a[1] + t * vy;
-    const double radius = params.bounding_radius;
-    return x * x + y * y < radius * radius;
+
+    // 0x40a717..0x40a7ef: forward vector and planar offsets, all float32.
+    const double fx = f32(car.forward_x), fy = f32(car.forward_y);
+    const double aspect = static_cast<double>(params.aspect_scale);
+    const double dxp = f32(previous.x - cx), dyp = f32(previous.y - cy);
+    const double dxc = f32(current.x - cx), dyc = f32(current.y - cy);
+    const double a0 = f32((dxp * fx + dyp * fy) * aspect);
+    const double lp = f32((dxp * fy - dyp * fx) / static_cast<double>(1.3F));
+    const double xp = f32(lp * fy + a0 * fx), yp = f32(-lp * fx + a0 * fy);
+    const double b0 = f32((dyc * fy + dxc * fx) * aspect);
+    const double lc = f32(dxc * fy - dyc * fx);
+    // 0x40a809..0x40a839: the segment vector in the rotated frame.
+    const double vx = f32(lc * fy + b0 * fx - xp);
+    const double vy = f32((-lc * fx + b0 * fy) - yp);
+    const double len2 = f32(vx * vx + vy * vy);
+    // 0x40a892..0x40a941: closest point of the segment to the origin. Before the
+    // previous point (d < 0) or at zero length, the previous point is the closest;
+    // beyond the current point (d > len) the current point is; otherwise the
+    // perpendicular distance.
+    double r2 = 0.0;
+    const double len = f32(std::sqrt(len2));
+    const double nx = len2 > 0.0 ? f32(vx / len) : 0.0;
+    const double ny = len2 > 0.0 ? f32(vy / len) : 0.0;
+    const double d = f32(-yp * ny - xp * nx);
+    if (len2 <= 0.0 || d < 0.0) {
+        r2 = f32(yp * yp + xp * xp);
+    } else if (d <= len) {
+        const double h = f32(std::fabs(ny * xp - nx * yp));
+        r2 = f32(h * h);
+    } else {
+        const double end_x = f32(len * nx + xp), end_y = f32(len * ny + yp);
+        r2 = f32(end_y * end_y + end_x * end_x);
+    }
+    const double radius_squared = f32(static_cast<double>(params.bounding_radius) *
+                                      static_cast<double>(params.bounding_radius));
+    if (!(r2 < radius_squared)) return false;
+    if (local_impact) {
+        // The quadratic uses the transformed segment but publishes a point in
+        // the car's local planar axes and a height relative to the car.
+        const double b = f32(2.0 * (vx * xp + vy * yp));
+        const double c = f32(xp * xp + yp * yp - radius_squared);
+        const double disc = f32(b * b - 4.0 * c * len2);
+        double t = 1.0;
+        if (disc >= 0.0) {
+            const double root = f32(std::sqrt(disc));
+            const double a = len2 == 0.0 ? f32(1e-10) : len2;
+            const double denom = f32(2.0 * a);
+            double t0 = f32((-b - root) / denom);
+            double t1 = f32((root - b) / denom);
+            if (t0 < 0.0) t0 = 1.0;
+            if (t1 < 0.0) t1 = 1.0;
+            t = std::min(t0, t1);
+            if (t > 1.0) t = 1.0;
+        }
+        const double ix = f32((static_cast<double>(current.x) - previous.x) * t + dxp);
+        const double iy = f32((static_cast<double>(current.y) - previous.y) * t + dyp);
+        local_impact->x = static_cast<float>(f32(iy * fy + ix * fx));
+        local_impact->y = static_cast<float>(f32(-(iy * -fx + ix * fy)));
+        local_impact->z = static_cast<float>(f32((static_cast<double>(current.z) - previous.z) * t + previous.z - cz));
+    }
+    return true;
 }
 
-// Geometric intersection in FUN_00412ad0. The caller supplies the position
-// before and after the movement step and applies weapon-specific collision,
-// height, reflection, effect and lifetime rules separately. Face candidates
-// come from the same swept AABB and retain the grid order used by the original.
+// Geometric intersection in FUN_00412ad0 (MCR-13-PROJECTILE-SLOT-STATE.md
+// sections 8.2 and 8.5). The segment is taken from the post-advance point `current`
+// along P = -float(step * dir), where `step` is the stored float step and `dir`
+// the shot's direction at the call, as the original does; it is not the
+// difference of two rounded positions. The caller applies the weapon-specific
+// reflection, effect and lifetime rules. `previous` only selects the candidate
+// faces (the same swept AABB as the original's face query).
 struct FunProjectileEdgeContact {
     formats::AsphaltDuellCoursePoint position{};
     std::uint32_t face_index{};
@@ -164,18 +283,65 @@ struct FunProjectileEdgeContact {
     float reverse_fraction{};
 };
 
+// Float32 segment vector P = -float(step * dir) in x and y (0x412b1f..0x412b37).
+[[nodiscard]] inline std::array<float, 2U> fun_projectile_edge_segment(
+    float step, const formats::AsphaltDuellCoursePoint& direction) noexcept {
+    return {static_cast<float>(-(static_cast<double>(step) * direction.x)),
+            static_cast<float>(-(static_cast<double>(step) * direction.y))};
+}
+
+// FUN_00412ad0 0x412cd2..0x412cf1 and 0x412dc8..0x412dd2: the height gate
+// z - stored ground < 0.05 in double (both operands are float; the difference is
+// not rounded to float first).
+[[nodiscard]] inline bool fun_projectile_height_gate_open(float z, float ground) noexcept {
+    return static_cast<double>(z) - static_cast<double>(ground) < 0.05;
+}
+
+// FUN_00412ad0 0x412d19..0x412d83: reflection of `direction` about the edge with
+// vector e = (edge_x, edge_y). The normal's x component and the reflected
+// direction are stored as float; the normal's y component and f1/f2 are double.
+// Returns nullopt for a zero-length edge (the original keeps the shot as is).
+[[nodiscard]] inline std::optional<formats::AsphaltDuellCoursePoint>
+fun_projectile_reflect_direction(float edge_x, float edge_y,
+                                 const formats::AsphaltDuellCoursePoint& direction) noexcept {
+    const double ex = edge_x, ey = edge_y;
+    const double edge_length = std::sqrt(ex * ex + ey * ey);
+    if (!(edge_length > 0.0)) return std::nullopt;
+    const float normal_x_stored = static_cast<float>(-ey / edge_length);
+    const double normal_x = normal_x_stored;
+    const double normal_y = ex / edge_length;
+    const double dir_x = direction.x, dir_y = direction.y;
+    const double f1 = normal_x * dir_y - normal_y * dir_x;
+    const double f2 = -(normal_x * dir_x + normal_y * dir_y);
+    return formats::AsphaltDuellCoursePoint{
+        static_cast<float>(f2 * normal_x - f1 * normal_y),
+        static_cast<float>(f1 * normal_x + f2 * normal_y), direction.z};
+}
+
+// FUN_00412ad0 0x412de5..0x412e33: the expiry point on the edge. x is
+// cur - ((rev*step)*dir.x); y and z are cur - ((rev*dir)*step), as the original
+// multiplies them. Each is a double expression stored as float.
+[[nodiscard]] inline formats::AsphaltDuellCoursePoint fun_projectile_expiry_position(
+    const formats::AsphaltDuellCoursePoint& current, float reverse_fraction, float step,
+    const formats::AsphaltDuellCoursePoint& direction) noexcept {
+    const double rev = reverse_fraction, s = step;
+    return {static_cast<float>(static_cast<double>(current.x) - (rev * s) * direction.x),
+            static_cast<float>(static_cast<double>(current.y) - (rev * direction.y) * s),
+            static_cast<float>(static_cast<double>(current.z) - (rev * direction.z) * s)};
+}
+
 [[nodiscard]] inline std::optional<FunProjectileEdgeContact>
 find_fun_projectile_edge_contact(const CourseCollisionWorld& world,
     const formats::AsphaltDuellCoursePoint& previous,
-    const formats::AsphaltDuellCoursePoint& current, std::int8_t layer) {
+    const formats::AsphaltDuellCoursePoint& current,
+    const formats::AsphaltDuellCoursePoint& direction, float step, std::int8_t layer) {
     std::vector<std::uint32_t> candidates;
     world.collect_faces(std::min(previous.x, current.x), std::min(previous.y, current.y),
                         std::max(previous.x, current.x), std::max(previous.y, current.y),
                         candidates);
-    const float dx = previous.x - current.x, dy = previous.y - current.y;
-    const auto cross = [](float ax, float ay, float bx, float by) {
-        return ax * by - ay * bx;
-    };
+    // FUN_00412ad0 0x412b0f..0x412b37: P.x, P.y (float stores).
+    const auto segment = fun_projectile_edge_segment(step, direction);
+    const double px = segment[0], py = segment[1];
     for (const auto index : candidates) {
         if (index >= world.faces().size()) continue;
         const auto& face = world.faces()[index];
@@ -187,21 +353,52 @@ find_fun_projectile_edge_contact(const CourseCollisionWorld& world,
                 static_cast<std::size_t>(bi) >= world.vertices().size()) continue;
             const auto& a = world.vertices()[ai];
             const auto& b = world.vertices()[bi];
-            const float ex = b.x - a.x, ey = b.y - a.y;
-            const float denominator = cross(ex, ey, dx, dy);
-            if (denominator == 0.0F) continue;
-            const float rx = current.x - a.x, ry = current.y - a.y;
-            const float edge_fraction = cross(rx, ry, dx, dy) / denominator;
-            if (edge_fraction < 0.0F || edge_fraction > 1.0F) continue;
-            const float reverse_fraction = cross(rx, ry, ex, ey) / denominator;
-            if (reverse_fraction < 0.0F || reverse_fraction > 1.0F) continue;
-            return FunProjectileEdgeContact{{current.x + reverse_fraction * dx,
-                current.y + reverse_fraction * dy,
-                current.z + reverse_fraction * (previous.z - current.z)}, index,
-                static_cast<std::uint8_t>(edge), face.flags, reverse_fraction};
+            // 0x412ba0..0x412bb5: the edge vector e, stored as float.
+            const float ex = static_cast<float>(static_cast<double>(b.x) - static_cast<double>(a.x));
+            const float ey = static_cast<float>(static_cast<double>(b.y) - static_cast<double>(a.y));
+            // 0x412bb9..0x412bcb: V1 = ex*Py - ey*Px in double; skipped when zero.
+            const double denominator = static_cast<double>(ex) * py - static_cast<double>(ey) * px;
+            if (denominator == 0.0) continue;
+            // 0x412bdc..0x412be4: inv = 1 / V1, stored as float and reused.
+            const double inverse = static_cast<float>(1.0 / denominator);
+            // 0x412bea..0x412c04: t = ((cur - a) x P) * inv in double, tested in [0, 1].
+            const double rx = static_cast<double>(current.x) - static_cast<double>(a.x);
+            const double ry = static_cast<double>(current.y) - static_cast<double>(a.y);
+            const double edge_fraction = (rx * py - ry * px) * inverse;
+            if (edge_fraction < 0.0 || edge_fraction > 1.0) continue;
+            // 0x412c22..0x412c42: rev = -((a - cur) x e) * inv in double, stored as
+            // float; the lower bound is tested on the double, the upper bound on the float.
+            const double reverse_double = -(((static_cast<double>(a.x) - static_cast<double>(current.x)) *
+                                              static_cast<double>(ey) -
+                                          (static_cast<double>(a.y) - static_cast<double>(current.y)) *
+                                              static_cast<double>(ex)) * inverse);
+            const float reverse_fraction = static_cast<float>(reverse_double);
+            if (reverse_double < 0.0 || reverse_fraction > 1.0F) continue;
+            return FunProjectileEdgeContact{
+                fun_projectile_expiry_position(current, reverse_fraction, step, direction),
+                index, static_cast<std::uint8_t>(edge), face.flags, reverse_fraction};
         }
     }
     return std::nullopt;
+}
+
+// Two-position form for callers that hold only the positions. The step and unit
+// direction are recovered from previous - current, so the segment equals the
+// stepped form to float rounding (the original's segment is -float(step*dir)).
+[[nodiscard]] inline std::optional<FunProjectileEdgeContact>
+find_fun_projectile_edge_contact(const CourseCollisionWorld& world,
+    const formats::AsphaltDuellCoursePoint& previous,
+    const formats::AsphaltDuellCoursePoint& current, std::int8_t layer) {
+    // previous = current - step * dir, so dir points from previous to current.
+    const double dx = static_cast<double>(current.x) - static_cast<double>(previous.x);
+    const double dy = static_cast<double>(current.y) - static_cast<double>(previous.y);
+    const double dz = static_cast<double>(current.z) - static_cast<double>(previous.z);
+    const double length = std::sqrt(dx * dx + dy * dy + dz * dz);
+    if (length == 0.0) return std::nullopt;
+    const formats::AsphaltDuellCoursePoint direction{static_cast<float>(dx / length),
+        static_cast<float>(dy / length), static_cast<float>(dz / length)};
+    return find_fun_projectile_edge_contact(world, previous, current, direction,
+                                            static_cast<float>(length), layer);
 }
 
 } // namespace mcr::simulation

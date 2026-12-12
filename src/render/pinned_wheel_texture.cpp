@@ -226,6 +226,20 @@ PinnedSmokeNoiseResult load_pinned_smoke_noise_table(
     return table;
 }
 
+PinnedWeaponVisualResult load_pinned_weapon_visual_lookup(
+    const std::filesystem::path& executable_path) {
+    constexpr std::size_t table_size = 1024U;
+    const auto region = read_pinned_executable_region(executable_path, 0x6404cU, 2U * table_size);
+    if (const auto* error = std::get_if<PinnedWheelTextureError>(&region)) return *error;
+    const auto& bytes = std::get<std::vector<std::byte>>(region);
+    std::array<std::uint8_t, table_size> alpha{}, intensity{};
+    for (std::size_t i = 0; i < table_size; ++i) {
+        alpha[i] = std::to_integer<std::uint8_t>(bytes[i]);
+        intensity[i] = std::to_integer<std::uint8_t>(bytes[table_size + i]);
+    }
+    return prepare_original_weapon_visual_lookup(alpha, intensity);
+}
+
 PinnedSmokeNoiseTable fallback_smoke_noise_table() noexcept {
     PinnedSmokeNoiseTable table{};
     table.fill(128U);

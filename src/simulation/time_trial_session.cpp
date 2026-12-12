@@ -1,5 +1,6 @@
 #include "mcr/simulation/time_trial_session.hpp"
 #include "mcr/simulation/course_segment_crossing.hpp"
+#include "mcr/simulation/fun_damage.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -284,6 +285,9 @@ void TimeTrialSession::update_countdown(OriginalVehicleState& car) {
     if (driver_.start_line_flag && stage_ <= 2) {
         if (car.car_active) {
             apply_damage(car, kFalseStartDamage);
+            // FUN_00420fb0 passes the loop index as the source (0x4210f5); it is
+            // the car's own index, so FUN_0040ef00 also sets the self-damage latch.
+            record_fun_damage_penalty(car, car.fun_self_index, car.fun_self_index);
             driver_.last_hud_event = kHudEventFalseStart;
             driver_.hud_event_ticks = kRespawnDelayTicks * 3 / 2;
             if (!driver_.false_start) {

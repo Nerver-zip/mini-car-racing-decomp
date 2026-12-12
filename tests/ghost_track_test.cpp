@@ -88,6 +88,13 @@ int main() {
         check(!track.sample(1'000'000U), "over-long run is bounded");
     }
     {
+        using mcr::render::native_opaque_car_2x2_rgb565;
+        check(native_opaque_car_2x2_rgb565({0U, 0U, 0U, 0U}, 0x1234U) == 0x1234U,
+              "opaque controlled car preserves uncovered background");
+        check(native_opaque_car_2x2_rgb565({0xffffU, 0xffffU, 0xffffU, 0xffffU}, 0U) == 0xffffU,
+              "controlled car remains opaque");
+        check(native_opaque_car_2x2_rgb565({0xf800U, 0U, 0U, 0U}, 0U) == 0x3800U,
+              "controlled car resolves edge coverage");
         using mcr::render::native_ghost_rgb565;
         check(native_ghost_rgb565(0U, 0U, 0x1234U) == 0x1234U, "uncovered pair");
         check(native_ghost_rgb565(0xffffU, 0xffffU, 0x0000U) == 0x7befU, "half white");

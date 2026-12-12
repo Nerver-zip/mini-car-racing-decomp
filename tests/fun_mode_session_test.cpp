@@ -23,6 +23,28 @@ int main() {
         if (!ok) { std::cerr << label << "\n"; ++failures; }
     };
     {
+        FunModeSession match({FunMode::deathmatch, FunLimitKind::score, 10, 2U});
+        match.record_combat_result(0, 1);
+        match.tick();
+        check(match.score(0) == 1 && match.attack_bonus(0).ticks == 180 &&
+                  match.attack_bonus(0).combo == 1 && match.attack_bonus(1).ticks == 0,
+              "credited elimination starts attack bonus for attacker at 180");
+        for (int i = 0; i < 4; ++i) match.tick();
+        check(match.attack_bonus(0).ticks == 176, "attack bonus counts down once per update");
+        match.record_combat_result(0, 1);
+        match.tick();
+        check(match.attack_bonus(0).ticks == 180 && match.attack_bonus(0).combo == 2,
+              "another elimination during the window refreshes the combo");
+        for (int i = 0; i < 180; ++i) match.tick();
+        check(match.attack_bonus(0).ticks == 0, "attack bonus expires after 180 updates");
+        match.record_combat_result(0, 1);
+        match.tick();
+        check(match.attack_bonus(0).combo == 1, "expired attack combo restarts at one");
+        match.reset();
+        match.record_combat_result(0, 0);
+        check(match.attack_bonus(0).ticks == 0, "self destruction does not start attack bonus");
+    }
+    {
         mcr::app::VehicleLoadout loadout{};
         const auto stock = mcr::app::fun_vehicle_parameters(0U, loadout);
         const auto expected = OriginalVehicleParameters::from_model_index(0U, 0, 0, 0);
@@ -87,6 +109,13 @@ int main() {
         check(!activate_fun_nitro(car, ammo, 1, true) && ammo.extra_remaining == 2U,
               "nitro does not consume charges during an active boost");
         car.booster_timer = 0;
+        // FUN_0040aef0 0x40b364..0x40b3b8 (Nitro branch, extra id 1) tests no ground byte
+        // +0x7a5; only the Jumpjet branch (0x40b250) requires ground contact.
+        car.airborne_flag = 1U;
+        check(activate_fun_nitro(car, ammo, 1, true) && ammo.extra_remaining == 1U &&
+              car.booster_timer == 168, "airborne nitro activates (no ground gate)");
+        car.airborne_flag = 0U;
+        car.booster_timer = 0;
         car.emp.mask = 1U;
         check(!activate_fun_nitro(car, ammo, 1, true), "EMP suppresses nitro");
         car.emp.mask = 0U;
@@ -138,6 +167,54 @@ int main() {
         for (std::uint64_t tick = 0; tick < 12; ++tick)
             fired_between_samples |= sampler.step(tick, tick >= 1 && tick < 6);
         check(!fired_between_samples, "rear press released between polls is not sampled");
+    }
+    {
+        // MCR-13 round 15 (MCR-13-SPECIAL-ACTIVATION.md section 6.1). FUN_0040aef0 returns while
+        // EMP is active, before its edge and before the copy of the latched buttons. A press
+        // latched at the EMP polls 504, 510 and 516 (EMP ticks 500..519) is an edge on the
+        // first body tick after EMP clears (520), if still held there.
+        FunRearActionSampler sampler;
+        std::vector<std::uint64_t> fired;
+        for (std::uint64_t tick = 498; tick <= 540; ++tick) {
+            const bool emp = tick >= 500 && tick < 520;
+            const bool held = tick >= 502 && tick < 530;
+            if (sampler.step(tick, held, emp)) fired.push_back(tick);
+        }
+        check(fired == std::vector<std::uint64_t>{520}, "press latched during EMP fires once EMP clears");
+
+        FunRearActionSampler released;
+        fired.clear();
+        for (std::uint64_t tick = 498; tick <= 540; ++tick) {
+            const bool emp = tick >= 500 && tick < 520;
+            const bool held = tick >= 502 && tick < 512;
+            if (released.step(tick, held, emp)) fired.push_back(tick);
+        }
+        check(fired.empty(), "press released before EMP clears does not fire");
+
+        FunRearActionSampler before;
+        fired.clear();
+        for (std::uint64_t tick = 478; tick <= 540; ++tick) {
+            const bool emp = tick >= 500 && tick < 520;
+            const bool held = tick >= 480 && tick < 530;
+            if (before.step(tick, held, emp)) fired.push_back(tick);
+        }
+        check(fired == std::vector<std::uint64_t>{480}, "press held through EMP is not a new edge at EMP clear");
+
+        // The activation sees the same edge: one Nitro charge, at the first body tick after EMP.
+        FunRearActionSampler nitro_sampler;
+        OriginalVehicleState car{};
+        car.car_active = true;
+        FunRefillState ammo{};
+        ammo.extra_remaining = 1U;
+        std::uint64_t activated_at = 0;
+        for (std::uint64_t tick = 498; tick <= 540; ++tick) {
+            const bool emp = tick >= 500 && tick < 520;
+            car.emp.mask = emp ? 1U : 0U;
+            const bool pressed = nitro_sampler.step(tick, tick >= 502 && tick < 530, emp);
+            if (activate_fun_nitro(car, ammo, 1, pressed) && activated_at == 0) activated_at = tick;
+        }
+        check(activated_at == 520 && ammo.extra_remaining == 0U && car.booster_timer == 168,
+              "Nitro latched during EMP activates at the first body tick after EMP clears");
     }
     {
         // Original prepared rear ID-0 run 20261206T073234Z-1217302.
@@ -305,9 +382,10 @@ int main() {
         owner.pos_x += 0.2;
         (void)world.step(owner, params, equipment, 3, false);
         owner.pos_x = world.mines()[0].x;
-        (void)world.step(owner, params, equipment, 3, false);
+        const auto protected_hit = world.step(owner, params, equipment, 3, false);
         check(owner.current_health == 50 && equipment.special_remaining == 0U &&
-              owner.emp.mask == 0U && owner.fun_shield_block_position.has_value(),
+              owner.emp.mask == 0U && protected_hit.shield_positions.size() == 1U &&
+              !owner.fun_shield_block_position,
               "EMP mine damage precedes electronics protection");
     }
     {
@@ -1754,11 +1832,8 @@ int main() {
         car0.fun_self_damage_penalty = true;
         car0.current_health = -1;
         life0.post_step(car0);
-        if (car0.fun_self_damage_penalty) {
-            dm.flagged_destruction_penalty(0U);
-            car0.fun_self_damage_penalty = false;
-        }
-        attr.destroyed(0U, dm, attr.self_source_eligible(0U, false));
+        attr.finalize_destruction(0U, car0, dm, attr.self_source_eligible(0U, false));
+        check(!car0.fun_self_damage_penalty, "the destruction pass consumes the penalty latch");
         attr.clear(0U);
         dm.tick();
         check(dm.score(0) == 0 && dm.combat_result(0, 0) == 1 && dm.score(1) == 1,
@@ -1769,9 +1844,9 @@ int main() {
         attr.observe_self_source(0U);
         car0.current_health = -1;
         life0.post_step(car0);
-        attr.destroyed(0U, dm, attr.self_source_eligible(0U, false));
+        car0.fun_self_damage_penalty = true;
+        attr.finalize_destruction(0U, car0, dm, attr.self_source_eligible(0U, false));
         attr.clear(0U);
-        dm.flagged_destruction_penalty(0U);
         dm.tick();
         check(dm.score(0) == 0 && dm.combat_result(0, 0) == 2 && dm.score(1) == 1,
               "penalty floor keeps a zero score at zero");

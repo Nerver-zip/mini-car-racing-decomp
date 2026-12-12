@@ -24,7 +24,7 @@ readonly -a NATIVE_DPLAY_FILES=(
 )
 
 usage() {
-  printf 'Usage: %s [--display-mode headless|host] [--launcher] [--smoke-only] [--native-directplay] [--drive] [--skip-trailer-after SECONDS] [--qa-shim-config PATH] [--qa-io-dir DIR] [--click-after SECONDS X Y]... [--move-after SECONDS X Y]... [--key-hold-after SECONDS KEY MILLISECONDS]... [--win32-key-hold-after SECONDS KEY MILLISECONDS]... [--key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--win32-key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--trace-map-call-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-call-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-selector-state-after SECONDS ROW SLOT]... [--trace-course-environment-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-point-query-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-environment-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-loader-after SECONDS]... [--trace-mcr10-seed-boundary-after SECONDS] [--capture-at SECONDS]... [--capture-burst-after SECONDS COUNT INTERVAL_MS]... /path/to/read-only/ISO/mount\n' "$0" >&2
+  printf 'Usage: %s [--display-mode headless|host] [--launcher] [--smoke-only] [--native-directplay] [--drive] [--skip-trailer-after SECONDS] [--qa-shim-config PATH] [--qa-io-dir DIR] [--click-after SECONDS X Y]... [--click-gated SECONDS X Y REFERENCE|@visible TIMEOUT]... [--move-after SECONDS X Y]... [--key-hold-after SECONDS KEY MILLISECONDS]... [--win32-key-hold-after SECONDS KEY MILLISECONDS]... [--key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--win32-key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--trace-map-call-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-call-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-selector-state-after SECONDS ROW SLOT]... [--trace-course-environment-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-point-query-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-environment-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-loader-after SECONDS]... [--trace-mcr10-seed-boundary-after SECONDS] [--capture-at SECONDS]... [--capture-burst-after SECONDS COUNT INTERVAL_MS]... /path/to/read-only/ISO/mount\n' "$0" >&2
 }
 
 fail() {
@@ -112,6 +112,7 @@ QA_SHIM_CONFIG=""
 QA_IO_DIR=""
 DRIVE_SCRIPT=""
 declare -a CLICK_ACTIONS=()
+declare -a GATED_CLICK_ACTIONS=()
 declare -a MOVE_ACTIONS=()
 declare -a KEY_HOLD_ACTIONS=()
 declare -a WIN32_KEY_HOLD_ACTIONS=()
@@ -180,6 +181,27 @@ while [[ $# -gt 0 ]]; do
       (( click_x < 1024 && click_y < 768 )) || fail '--click-after coordinates must fit the 1024x768 private display'
       CLICK_ACTIONS+=("$click_after:$click_x:$click_y")
       shift 4
+      ;;
+    --click-gated)
+      # Readiness-gated click (MCR-13 round 11): at or after SECONDS, wait until the root window
+      # matches REFERENCE (a 128x96 grayscale thumbnail, see mcr03-gate-wait.py) or TIMEOUT
+      # seconds pass, then click either way. REFERENCE @visible waits for a drawn, non-dark frame.
+      [[ $# -ge 6 ]] || { usage; exit 2; }
+      click_after="$2"
+      click_x="$3"
+      click_y="$4"
+      gate_ref="$5"
+      gate_timeout="$6"
+      [[ "$click_after" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--click-gated delay must be a positive integer'
+      [[ "$click_x" =~ ^(0|[1-9][0-9]{0,3})$ && "$click_y" =~ ^(0|[1-9][0-9]{0,3})$ ]] || fail '--click-gated coordinates must be nonnegative integers'
+      (( click_after <= 850 )) || fail '--click-gated delay must be at most 850 seconds'
+      (( click_x < 1024 && click_y < 768 )) || fail '--click-gated coordinates must fit the 1024x768 private display'
+      [[ "$gate_timeout" =~ ^[1-9][0-9]?$ ]] && (( gate_timeout <= 90 )) || fail '--click-gated timeout must be 1 through 90 seconds'
+      if [[ "$gate_ref" != @visible ]]; then
+        [[ "$gate_ref" == /* && "$gate_ref" != *:* && -f "$gate_ref" ]] || fail '--click-gated reference must be @visible or an absolute file path without a colon'
+      fi
+      GATED_CLICK_ACTIONS+=("$click_after:$click_x:$click_y:$gate_ref:$gate_timeout")
+      shift 6
       ;;
     --move-after)
       [[ $# -ge 4 ]] || { usage; exit 2; }
@@ -494,6 +516,14 @@ if ((${#CLICK_ACTIONS[@]} > 0)); then
     IFS=: read -r click_after _ _ <<<"$action"
     (( click_after < CAPTURE_DELAY )) || fail 'mouse input must occur before screen capture'
     (( click_after < TIMEOUT_SECONDS )) || fail 'mouse input must occur before runtime timeout'
+  done
+fi
+if ((${#GATED_CLICK_ACTIONS[@]} > 0)); then
+  [[ "$DISPLAY_MODE" == headless && "$SMOKE_ONLY" == 0 && "$CAPTURE_SCREEN" == 1 ]] || fail '--click-gated requires a headless game capture'
+  for action in "${GATED_CLICK_ACTIONS[@]}"; do
+    IFS=: read -r click_after _ _ _ _ <<<"$action"
+    (( click_after < CAPTURE_DELAY )) || fail 'gated mouse input must be scheduled before screen capture'
+    (( click_after < TIMEOUT_SECONDS )) || fail 'gated mouse input must be scheduled before runtime timeout'
   done
 fi
 if ((${#MOVE_ACTIONS[@]} > 0)); then
@@ -885,6 +915,9 @@ fi
 set +e
 if [[ "$DISPLAY_MODE" == headless ]]; then
   session_actions=("${CLICK_ACTIONS[@]}" "${MOVE_ACTIONS[@]}" "${KEY_HOLD_ACTIONS[@]}" "${WIN32_KEY_HOLD_ACTIONS[@]}" "${RACE_START_KEY_ACTIONS[@]}" "${RACE_START_SENDINPUT_ACTIONS[@]}")
+  for gated_action in "${GATED_CLICK_ACTIONS[@]}"; do
+    session_actions+=("gated:$gated_action")
+  done
   for trace_after in "${MCR10_SEED_BOUNDARY_ACTIONS[@]}"; do
     session_actions+=("mcr10-seed-boundary:$trace_after")
   done

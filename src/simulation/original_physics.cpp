@@ -1,7 +1,10 @@
 #include "mcr/simulation/original_physics.hpp"
+#include "mcr/simulation/fun_damage.hpp"
 #include "mcr/simulation/original_object_contact.hpp"
+#include "mcr/simulation/vehicle_collision_extents.hpp"
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cmath>
 #include <cstdlib>
@@ -9,6 +12,7 @@
 #include <cstdint>
 #include <limits>
 #include <numbers>
+#include <optional>
 
 namespace mcr::simulation {
 namespace {
@@ -155,27 +159,6 @@ struct OriginalModelScaledBounds {
     return static_cast<float>(value);
 }
 
-[[nodiscard]] bool point_in_triangle_2d(
-    float px, float py,
-    const formats::AsphaltDuellCoursePoint& v0,
-    const formats::AsphaltDuellCoursePoint& v1,
-    const formats::AsphaltDuellCoursePoint& v2) noexcept {
-    // Matches FUN_0040a0a0 (0x40a14e..0x40a18d): all 3 edge cross products <= 0.0f.
-    const std::array<formats::AsphaltDuellCoursePoint, 3> verts{v0, v1, v2};
-    int inside_count = 0;
-    for (std::size_t i = 0; i < 3U; ++i) {
-        const auto& a = verts[i];
-        const auto& b = verts[(i + 1U) % 3U];
-        const float dx = b.x - a.x;
-        const float dy = b.y - a.y;
-        const float cross = (py - a.y) * dx - (px - a.x) * dy;
-        if (cross <= 0.0F) {
-            ++inside_count;
-        }
-    }
-    return inside_count == 3;
-}
-
 [[nodiscard]] float evaluate_triangle_height_00409ee0(
     float px, float py,
     const formats::AsphaltDuellCoursePoint& v0,
@@ -230,11 +213,15 @@ struct OriginalModelScaledBounds {
 [[nodiscard]] float compute_nominal_speed(
     double top_speed, double k_drag, double k_roll,
     float mass_scale, float gravity_scale) noexcept {
-    // Matches 0x40d6ae..0x40d772: 400-tick straight-line simulation on
-    // sin(0.3490658700466156) slope, multiplied by 1.05f.
-    constexpr double kSlopeSin = 0.34202015403399137; // sin(0.3490658700466156)
+    // Matches 0x40d6ae..0x40d772 of the SHA-256-pinned AsphaltDuell.exe:
+    // fsin(0.3490658700466156) is stored with `fstp DWORD` at 0x40d6bf, so the
+    // slope factor is the float 0x3eaf1d44 (0.3420201539993286), not the
+    // unrounded double sine. Products run as (slope*mass)*gravity, then a
+    // 400-tick straight-line simulation (divisor 120, 0x407ca0 setter), and the
+    // result is multiplied by 1.05f. Evidence: MCR-13-UPGRADE-FORMULAS.md.
+    constexpr float kOriginalSlopeSine = std::bit_cast<float>(0x3eaf1d44U);
     const double accel_term =
-        (kSlopeSin * static_cast<double>(mass_scale) *
+        (static_cast<double>(kOriginalSlopeSine) * static_cast<double>(mass_scale) *
              static_cast<double>(gravity_scale) +
          top_speed) /
         static_cast<double>(kOriginalIntegrationDivisor);
@@ -364,6 +351,57 @@ void build_face_grid_from_aabbs(
 }
 
 } // namespace
+
+bool original_projectile_point_in_triangle_2d(
+    float px, float py,
+    const formats::AsphaltDuellCoursePoint& v0,
+    const formats::AsphaltDuellCoursePoint& v1,
+    const formats::AsphaltDuellCoursePoint& v2) noexcept {
+    // FUN_00412190 (0x4121f7..0x41222a): nothing is stored between the x87 operations.
+    // Each difference, product and the cross product are 53-bit intermediates (D-28),
+    // so the edge test is evaluated in double from float operands, and the sign is
+    // tested against 0.0 at 0x41222c without a float store. All three edges must have
+    // cross <= 0. A point just outside an edge can still give cross == 0 in float.
+    const std::array<formats::AsphaltDuellCoursePoint, 3> verts{v0, v1, v2};
+    int inside_count = 0;
+    for (std::size_t i = 0; i < 3U; ++i) {
+        const auto& a = verts[i];
+        const auto& b = verts[(i + 1U) % 3U];
+        const double dx = static_cast<double>(b.x) - static_cast<double>(a.x);
+        const double dy = static_cast<double>(b.y) - static_cast<double>(a.y);
+        const double cross = (static_cast<double>(py) - static_cast<double>(a.y)) * dx -
+                             (static_cast<double>(px) - static_cast<double>(a.x)) * dy;
+        if (cross <= 0.0) {
+            ++inside_count;
+        }
+    }
+    return inside_count == 3;
+}
+
+bool original_car_point_in_triangle_2d(
+    float px, float py,
+    const formats::AsphaltDuellCoursePoint& v0,
+    const formats::AsphaltDuellCoursePoint& v1,
+    const formats::AsphaltDuellCoursePoint& v2) noexcept {
+    // FUN_0040a0a0 (0x40a14e..0x40a18d): the edge vector components are stored as float
+    // (fstp DWORD at 0x40a13f and 0x40a14a); the two products and their difference are
+    // 53-bit intermediates; the cross product is stored as float (fstp DWORD at 0x40a168)
+    // before the test against 0.0 at 0x40a170.
+    const std::array<formats::AsphaltDuellCoursePoint, 3> verts{v0, v1, v2};
+    int inside_count = 0;
+    for (std::size_t i = 0; i < 3U; ++i) {
+        const auto& a = verts[i];
+        const auto& b = verts[(i + 1U) % 3U];
+        const float dx = static_cast<float>(static_cast<double>(b.x) - static_cast<double>(a.x));
+        const float dy = static_cast<float>(static_cast<double>(b.y) - static_cast<double>(a.y));
+        const double cross = (static_cast<double>(py) - static_cast<double>(a.y)) * static_cast<double>(dx) -
+                             (static_cast<double>(px) - static_cast<double>(a.x)) * static_cast<double>(dy);
+        if (static_cast<float>(cross) <= 0.0F) {
+            ++inside_count;
+        }
+    }
+    return inside_count == 3;
+}
 
 double original_neutral_steer_yaw_snap(double yaw, double speed) noexcept {
     // 0x408982..0x408a50. max_steps = chop(speed * [0x45c470] / [+0x8b8]) with
@@ -582,7 +620,7 @@ OriginalProjectileGround original_projectile_ground(
         const auto& a = verts[face.vertices[0]];
         const auto& b = verts[face.vertices[1]];
         const auto& c = verts[face.vertices[2]];
-        if (!point_in_triangle_2d(current.x, current.y, a, b, c)) continue;
+        if (!original_projectile_point_in_triangle_2d(current.x, current.y, a, b, c)) continue;
         const float next = evaluate_triangle_height_00409ee0(current.x, current.y, a, b, c);
         // 0x412264..0x41229b keeps the first face, then replaces it for
         // each subsequent containing face strictly below the projectile.
@@ -750,8 +788,26 @@ std::vector<SkidMarkSegment> SkidMarkPool::take_emitted_segments() noexcept {
     return emitted;
 }
 
+void OriginalSmokePool::reserve_participant_emitters(std::size_t participant_count) noexcept {
+    reserved_emitters_ = std::min(participant_count, kEmitterCount / kWheelCount) * kWheelCount;
+}
+
+std::optional<std::size_t> OriginalSmokePool::allocate_dynamic() {
+    // FUN_00412fd0 scans from the driver-reserved emitters to slot 79.
+    for (std::size_t i = reserved_emitters_; i < kEmitterCount; ++i) {
+        if (active_[i]) continue;
+        slots_[i] = {};
+        cursors_[i] = 0U;
+        sequences_[i] = 0U;
+        active_[i] = true;
+        ++generation_;
+        return i;
+    }
+    return std::nullopt;
+}
+
 void OriginalSmokePool::emit(std::size_t wheel, const OriginalSmokePuff& puff) {
-    if (wheel >= kWheelCount) return;
+    if (wheel >= kEmitterCount) return;
     // FUN_00413060 0x4130a0..0x4130ca: mark trail active, advance the per-wheel
     // ring cursor only when the shared gate (owner +0x62d4) is zero, wrapping at
     // 12 slots, then assign monotonic sequence (+0x138) on every call.
@@ -765,6 +821,20 @@ void OriginalSmokePool::emit(std::size_t wheel, const OriginalSmokePuff& puff) {
     ++generation_;
 }
 
+void OriginalSmokePool::emit_projectile(std::size_t emitter, const OriginalSmokePuff& puff) {
+    if (emitter >= kEmitterCount) return;
+    active_[emitter] = true;
+    // At this point the native coordinator already advanced gate 0 -> 2.
+    // Reconstruct the Original's gate at the earlier projectile emission.
+    if (cursor_gate_ == 2U)
+        cursors_[emitter] = (cursors_[emitter] + 1U) % kSlotsPerWheel;
+    auto stored = puff;
+    stored.sequence = sequences_[emitter]++;
+    if (stored.lifetime >= 0) --stored.lifetime;
+    slots_[emitter][cursors_[emitter]] = stored;
+    ++generation_;
+}
+
 void OriginalSmokePool::step_lifetimes(std::int16_t elapsed_ticks) {
     // FUN_00413220 0x413223..0x413245: the shared cursor gate cycles 2,1,0.
     for (std::int16_t t = 0; t < elapsed_ticks; ++t) {
@@ -774,7 +844,7 @@ void OriginalSmokePool::step_lifetimes(std::int16_t elapsed_ticks) {
             --cursor_gate_;
         }
     }
-    for (std::size_t w = 0; w < kWheelCount; ++w) {
+    for (std::size_t w = 0; w < kEmitterCount; ++w) {
         if (!active_[w]) continue;
         bool any_alive = false;
         for (auto& slot : slots_[w]) {
@@ -799,7 +869,7 @@ void OriginalSmokePool::clear() noexcept {
 
 const OriginalSmokePuff* OriginalSmokePool::puff(std::size_t wheel,
                                                  std::size_t slot) const noexcept {
-    if (wheel >= kWheelCount || slot >= kSlotsPerWheel) return nullptr;
+    if (wheel >= kEmitterCount || slot >= kSlotsPerWheel) return nullptr;
     return &slots_[wheel][slot];
 }
 
@@ -816,7 +886,7 @@ std::vector<OriginalSmokePuff> OriginalSmokePool::alive_puffs() const {
 std::vector<OriginalSmokePuff> OriginalSmokePool::wheel_trail_puffs(
     std::size_t wheel) const {
     std::vector<OriginalSmokePuff> trail;
-    if (wheel >= kWheelCount || !active_[wheel]) return trail;
+    if (wheel >= kEmitterCount || !active_[wheel]) return trail;
     trail.reserve(kSlotsPerWheel);
     for (std::size_t offset = 0U; offset < kSlotsPerWheel; ++offset) {
         const auto slot_index =
@@ -826,6 +896,32 @@ std::vector<OriginalSmokePuff> OriginalSmokePool::wheel_trail_puffs(
         trail.push_back(slot);
     }
     return trail;
+}
+
+std::array<std::optional<std::array<float, 3U>>, OriginalSmokePool::kEmitterCount>
+OriginalSmokePool::scene_sort_positions() const noexcept {
+    std::array<std::optional<std::array<float, 3U>>, kEmitterCount> positions{};
+    std::uint32_t total = 0U;
+    for (std::size_t emitter = 0; emitter < kEmitterCount; ++emitter) {
+        if (!active_[emitter]) continue;
+        std::array<float, 3U> sum{};
+        std::uint32_t local = 0U;
+        for (const auto& puff : slots_[emitter]) {
+            if (puff.lifetime < 0) continue;
+            sum[0] += static_cast<float>(puff.x);
+            sum[1] += static_cast<float>(puff.y);
+            sum[2] += static_cast<float>(puff.z);
+            ++total;
+            ++local;
+        }
+        if (local != 0U) {
+            positions[emitter] = std::array<float, 3U>{
+                static_cast<float>(static_cast<double>(sum[0]) / total),
+                static_cast<float>(static_cast<double>(sum[1]) / total),
+                static_cast<float>(static_cast<double>(sum[2]) / total)};
+        }
+    }
+    return positions;
 }
 
 OriginalVehicleState canonical_a1_initial_state() noexcept {
@@ -929,7 +1025,70 @@ bool apply_original_model_collision_ellipse(
     params.bounding_radius = radius;
     params.aspect_scale = aspect;
     params.wheel_radius = wheel_radius;
+    const auto extents = original_vehicle_collision_extents(model);
+    params.low_health_emitter_local = extents
+        ? std::optional<std::array<float, 3U>>{{
+            store_x87_float(static_cast<long double>((*extents)[2U]) * 0.7F), 0.0F, 0.05F}}
+        : std::nullopt;
+    if (extents) {
+        // Nitro flame (FUN_0040b9c0 0x40be41..): base x is +0x808, base y 0, base z 0.03f
+        // (0x407e9e..0x407f2b); lateral 0 reads +0x7d8 (= +0x804) and 1 reads +0x7d4 (= +0x800).
+        params.nitro_nozzle_base = std::array<float, 3U>{(*extents)[2U], 0.0F, 0.03F};
+        params.nitro_nozzle_lateral = std::array<float, 2U>{(*extents)[1U], (*extents)[0U]};
+    }
     return true;
+}
+
+std::optional<std::array<float, 4U>> original_collision_extents_from_bounds(
+    float min_x, float max_x, float min_y, float max_y) noexcept {
+    // FUN_00408110 0x408110..0x4081f9 (scale argument 17.6f from 0x4228e2 and
+    // 0x41fd78): s = 17.6f / 25.6f * 0.88f (0x408110..0x408120), then
+    // mid = float((maxY + minY) / 2 * s) at 0x408168..0x408178 (+0x7dc),
+    // +0x800 = float(s * minX), +0x804 = float(s * maxX),
+    // +0x808 = float(s * minY - mid) (0x4081bd..0x4081ca) and
+    // +0x80c = float(s * maxY - mid) (0x4081d0..0x4081e3). Each store is a
+    // float, the products are kept in long double as the x87 stack does.
+    const float scale = original_model_update_scale();
+    const float midpoint = store_x87_float(
+        (static_cast<long double>(max_y) + static_cast<long double>(min_y)) /
+        static_cast<long double>(2.0F) * static_cast<long double>(scale));
+    const float lateral_min = store_x87_float(static_cast<long double>(scale) *
+                                              static_cast<long double>(min_x));
+    const float lateral_max = store_x87_float(static_cast<long double>(scale) *
+                                              static_cast<long double>(max_x));
+    const float longitudinal_min = store_x87_float(
+        static_cast<long double>(scale) * static_cast<long double>(min_y) -
+        static_cast<long double>(midpoint));
+    const float longitudinal_max = store_x87_float(
+        static_cast<long double>(scale) * static_cast<long double>(max_y) -
+        static_cast<long double>(midpoint));
+    const std::array<float, 4U> extents{lateral_min, lateral_max, longitudinal_min,
+                                        longitudinal_max};
+    for (const float value : extents) {
+        if (!std::isfinite(value)) return std::nullopt;
+    }
+    return extents;
+}
+
+std::optional<std::array<float, 4U>> original_vehicle_collision_extents(
+    const formats::AsphaltDuellMeshPayloadView& model) noexcept {
+    OriginalModelScaledBounds bounds;
+    if (!original_model_scaled_bounds(model, bounds)) return std::nullopt;
+    return original_collision_extents_from_bounds(
+        bounds.minimum_first, bounds.maximum_first, bounds.minimum_second,
+        bounds.maximum_second);
+}
+
+std::optional<FunCollisionInputs> original_vehicle_collision_inputs(
+    const formats::AsphaltDuellMeshPayloadView& model,
+    const OriginalVehicleParameters& params) noexcept {
+    const auto extents = original_vehicle_collision_extents(model);
+    if (!extents || !(params.nominal_speed > 0.0F)) return std::nullopt;
+    FunCollisionInputs inputs;
+    inputs.extents = *extents;
+    inputs.mass = params.nominal_speed;  // +0xaa8, the nominal speed (see header)
+    if (!inputs.valid()) return std::nullopt;
+    return inputs;
 }
 
 std::optional<OriginalVehicleContactAnchors> original_model_contact_anchors(
@@ -997,10 +1156,8 @@ std::optional<OriginalVehicleContactAnchors> original_model_contact_anchors(
     return result;
 }
 
-std::array<std::array<double, 3U>, 4U>
-transform_original_vehicle_contact_anchors(
-    const OriginalVehicleState& state,
-    const OriginalVehicleContactAnchors& anchors) noexcept {
+std::array<std::array<float, 4U>, 3U> original_vehicle_rotation_matrix(
+    const OriginalVehicleState& state) noexcept {
     // FUN_004250e0 initializes a row-major 3x4 identity transform. The three
     // FUN_004252c0 calls left-multiply X(roll), Y(-pitch), then Z(yaw), with
     // each x87 result stored back to float before the next rotation.
@@ -1035,6 +1192,64 @@ transform_original_vehicle_contact_anchors(
     rotate(0U, static_cast<float>(state.roll));
     rotate(1U, -static_cast<float>(state.pitch));
     rotate(2U, static_cast<float>(state.yaw));
+
+    return matrix;
+}
+
+std::array<float, 3U> original_low_health_emitter_source(
+    const OriginalVehicleState& state, const std::array<float, 3U>& local) noexcept {
+    const auto matrix = original_vehicle_rotation_matrix(state);
+    const std::array<float, 3U> origin{static_cast<float>(state.pos_x),
+        static_cast<float>(state.pos_y), static_cast<float>(state.pos_z)};
+    std::array<float, 3U> source{};
+    for (std::size_t axis = 0; axis < 3U; ++axis) {
+        long double value = static_cast<long double>(matrix[axis][2U]) * local[2U] +
+                            static_cast<long double>(matrix[axis][1U]) * local[1U];
+        value += static_cast<long double>(matrix[axis][0U]) * local[0U];
+        value += static_cast<long double>(matrix[axis][3U]);
+        source[axis] = store_x87_float(value + origin[axis]);
+    }
+    return source;
+}
+
+std::array<float, 3U> original_attached_effect_position(
+    const OriginalVehicleState& state, float center_offset,
+    const std::array<float, 3U>& local) noexcept {
+    const auto matrix = original_vehicle_rotation_matrix(state);
+    const std::array<double, 3U> pos{state.pos_x, state.pos_y, state.pos_z};
+    const std::array<double, 3U> forward{state.forward_x, state.forward_y, state.forward_z};
+    std::array<float, 3U> out{};
+    for (std::size_t axis = 0; axis < 3U; ++axis) {
+        const float origin = store_x87_float(static_cast<long double>(static_cast<float>(pos[axis])) -
+            static_cast<long double>(static_cast<float>(forward[axis])) * center_offset);
+        const float rotated = store_x87_float(static_cast<long double>(matrix[axis][2]) * local[2] +
+            static_cast<long double>(matrix[axis][1]) * local[1] +
+            static_cast<long double>(matrix[axis][0]) * local[0] + matrix[axis][3]);
+        out[axis] = store_x87_float(static_cast<long double>(origin) + rotated);
+    }
+    return out;
+}
+
+void record_original_low_health_emitter(OriginalVehicleState& state,
+                                        const OriginalVehicleParameters& params) noexcept {
+    state.nitro_nozzle_base = params.nitro_nozzle_base;
+    state.nitro_nozzle_lateral = params.nitro_nozzle_lateral;
+    state.low_health_emitter_source = params.low_health_emitter_local
+        ? std::optional{original_low_health_emitter_source(state, *params.low_health_emitter_local)}
+        : std::nullopt;
+    if (!state.low_health_emitter_source) return;
+    for (std::size_t i = state.low_health_emitter_history.size() - 1U; i > 0U; --i)
+        state.low_health_emitter_history[i] = state.low_health_emitter_history[i - 1U];
+    state.low_health_emitter_history[0] = *state.low_health_emitter_source;
+    if (state.low_health_emitter_history_size < state.low_health_emitter_history.size())
+        ++state.low_health_emitter_history_size;
+}
+
+std::array<std::array<double, 3U>, 4U>
+transform_original_vehicle_contact_anchors(
+    const OriginalVehicleState& state,
+    const OriginalVehicleContactAnchors& anchors) noexcept {
+    auto matrix = original_vehicle_rotation_matrix(state);
 
     constexpr float uniform_scale = 0.7F;
     for (auto& row : matrix) {
@@ -1139,6 +1354,26 @@ std::optional<OriginalVehicleState> make_original_race_start_state(
     return make_original_vehicle_start_state(*slot, model);
 }
 
+// FUN_0040ef00 with the car as its own source (`+0xaa4`): lava, the type-2 hazard
+// and Time Trial hazards, and the countdown damage. A protection charge blocks a
+// hit strictly between 15 and 1000 and latches the shield position; otherwise
+// health drops and the self-source latch is set. Used by the motion phase and by
+// the object pass of the contact phase.
+static void apply_fun_self_sourced_damage(OriginalVehicleState& state,
+                                          std::uint8_t* fun_protection,
+                                          std::int32_t amount) noexcept {
+    if (fun_protection && *fun_protection && amount > 15 && amount < 1000) {
+        *fun_protection = 0U;
+        state.fun_shield_block_position = std::array<float, 2U>{
+            static_cast<float>(state.pos_x), static_cast<float>(state.pos_y)};
+        return;
+    }
+    state.current_health = std::bit_cast<std::int32_t>(
+        std::bit_cast<std::uint32_t>(state.current_health) - static_cast<std::uint32_t>(amount));
+    record_fun_damage_penalty(state, state.fun_self_index, state.fun_self_index);
+    state.fun_self_source_this_tick = true;
+}
+
 // FUN_00409650 is called for inactive participants too; use the anchors
 // retained by the last active transform when building its candidate list.
 static void original_barrier_pass(
@@ -1154,10 +1389,13 @@ static void original_barrier_pass(
                 static_cast<float>(state.pos_x), static_cast<float>(state.pos_y)};
             return;
         }
+        // Source per FUN_00409650 0x409cfb..0x409d05: the last hit source inside
+        // the 40-tick window, otherwise the car itself.
+        const std::int32_t source = fun_barrier_damage_source(state);
         state.current_health = std::bit_cast<std::int32_t>(
             std::bit_cast<std::uint32_t>(state.current_health) - static_cast<std::uint32_t>(amount));
-        state.fun_self_source_this_tick = true;
-        state.fun_self_damage_penalty = state.current_health < 0;
+        record_fun_damage_penalty(state, source, state.fun_self_index);
+        if (source == state.fun_self_index) state.fun_self_source_this_tick = true;
     };
     // 4. FUN_00409650 Barrier / Road Edge Collision (neighbor < 0 on same layer).
     // Pinned AsphaltDuell.exe VA 0x409650..0x409ee0:
@@ -1293,35 +1531,32 @@ static void original_barrier_pass(
                 v_dot_n = std::clamp(v_dot_n, -1.0, 0.0);
             }
 
-            // Collision damage, FUN_00409650 0x409c21..0x409d24 (static x86;
-            // see MCR-10-RACE-LIFECYCLE.md). u = clamp(1 + fwd.n, 0, 0.5) + 0.5
-            // (x87: -d - 0.5 reversed-subtracted from 0.5 = 1 + d),
-            // raw = -u * (v.n/|v|) * |v|, s = clamp(raw / (+0xaa8 / 2) * 1.4
-            // - 0.45, 0, 1), damage = ftol(s * 10 + 0.5) via FUN_0040ef00.
-            // +0xaa8 is the divisor of `speed / +0xaa8` in FUN_00408590
-            // (0x408aa1), mapped here to nominal_speed (UNVERIFIED mapping).
+            // Collision damage, FUN_00409650 0x409c21..0x409d24 (static x86; see
+            // analysis/evidence/MCR-13-OPEN-ITEMS-ROUND12.md section 3). The chain is
+            // computed with float stores (original_barrier_impact in fun_damage.hpp):
+            // strength = clamp(raw / (+0xaa8 / 2) * 1.4f - 0.45f, 0, 1) and
+            // damage = ftol(strength * 10 + 0.5). The divisor is read directly as
+            // `fld DWORD [esi+0xaa8]` at 0x409ca9. Mapping that field to
+            // params.nominal_speed is inferred from one hit (MCR-10-RACE-LIFECYCLE.md).
             if (params.nominal_speed > 0.0F) {
-                const double head_on =
-                    1.0 + (state.forward_x * nx + state.forward_y * ny);
-                const double u = std::clamp(head_on, 0.0, 0.5) + 0.5;
-                const double raw = -(u * v_dot_n) * speed;
-                const double scale = std::clamp(
-                    raw / (static_cast<double>(params.nominal_speed) * 0.5) *
-                            1.4 - 0.45, 0.0, 1.0);
+                const auto impact = original_barrier_impact(
+                    state.forward_x, state.forward_y, nx, ny, state.vel_x, state.vel_y,
+                    params.nominal_speed);
+                const float scale = impact.strength;
                 // 0x409d29..0x409da7: queue 0x170 only when the previous
                 // cooldown is nonpositive and damage strength is positive.
                 state.barrier_sound_this_tick =
-                    state.barrier_sound_cooldown <= 0 && scale > 0.0;
+                    state.barrier_sound_cooldown <= 0 && scale > 0.0F;
                 // 0x409db2..0x409dd5 sets the voice's volume byte from the
                 // strength: ftol((s * 0.9f + 0.1f) * 255.0f).
                 if (state.barrier_sound_this_tick)
                     state.barrier_sound_level = static_cast<std::uint8_t>(
-                        (static_cast<double>(static_cast<float>(scale)) *
+                        (static_cast<double>(scale) *
                              static_cast<double>(0.9F) +
                          static_cast<double>(0.1F)) * 255.0);
                 state.barrier_sound_cooldown = 20; // 120 / 6
-                self_damage(static_cast<std::int32_t>(scale * 10.0 + 0.5));
                 // FUN_00409650 passes the car's own +0xaa4 as damage source.
+                self_damage(impact.damage);
             }
 
             const double coeff = 0.99 + 0.5 * v_dot_n;
@@ -1370,13 +1605,11 @@ bool step_inactive_original_barriers(
     return true;
 }
 
-bool step_original_vehicle(
+bool step_original_vehicle_motion(
     OriginalVehicleState& state,
     OriginalVehicleInput requested_input,
     const OriginalVehicleParameters& params,
     const CourseCollisionWorld& world,
-    SkidMarkPool* skid_marks,
-    OriginalSmokePool* smoke_pool,
     bool latch_input_every_6_ticks,
     std::uint8_t* fun_protection) noexcept {
     if (!std::isfinite(state.pos_x) || !std::isfinite(state.pos_y) ||
@@ -1391,18 +1624,10 @@ bool step_original_vehicle(
     state.fun_shield_block_position.reset();
 
     // FUN_0040ef00 consumes one protection charge for damage in (15, 1000).
-    // A blocked hit leaves health and the self-damage latch untouched.
+    // A blocked hit leaves health and the self-damage latch untouched. Callers
+    // here are self-sourced (lava, type-2 hazard, Time Trial hazards).
     const auto self_damage = [&](std::int32_t amount) {
-        if (fun_protection && *fun_protection && amount > 15 && amount < 1000) {
-            *fun_protection = 0U;
-            state.fun_shield_block_position = std::array<float, 2U>{
-                static_cast<float>(state.pos_x), static_cast<float>(state.pos_y)};
-            return;
-        }
-        state.current_health = std::bit_cast<std::int32_t>(
-            std::bit_cast<std::uint32_t>(state.current_health) - static_cast<std::uint32_t>(amount));
-        state.fun_self_source_this_tick = true;
-        state.fun_self_damage_penalty = state.current_health < 0;
+        apply_fun_self_sourced_damage(state, fun_protection, amount);
     };
 
     // 0. Control sampling (every 6 ticks in FUN_00447f50 -> FUN_0040d2b0).
@@ -1667,9 +1892,11 @@ bool step_original_vehicle(
     if (state.contact_state != GroundContactState::airborne &&
         state.slope_magnitude != 0.0F) {
         const double az = static_cast<double>(state.slope_azimuth);
-        const double f_mag = static_cast<double>(params.gravity_scale) *
-                             static_cast<double>(params.mass_scale) *
-                             static_cast<double>(state.slope_magnitude);
+        // 0x408bbe..0x408bd0: f_mag = (gravity * mass) * slope, all DWORD operands,
+        // then `fstp DWORD [esp+0x20]`: the product is stored as float.
+        const double f_mag = static_cast<float>(static_cast<double>(params.gravity_scale) *
+                                                static_cast<double>(params.mass_scale) *
+                                                static_cast<double>(state.slope_magnitude));
         const double cos_az = std::cos(az);
         const double sin_az = std::sin(az);
         const double t1 =
@@ -1757,8 +1984,11 @@ bool step_original_vehicle(
         // 0x408f6d..0x408fc5: the sign flip only runs when the steering angle is
         // non-zero (the zero-delta path jumps to 0x40910d), so straight reverse
         // driving reports a positive +0x730 (course 23 reverse capture).
-        state.speed_negative = (std::abs(delta) > 1e-7) && horiz_speed < 0.0;
-        if (std::abs(delta) > 1e-7) {
+        // 0x408f63 / 0x408b2c: the zero test is an exact `fcomp` against 0.0 on delta
+        // (`[esp+0x18]`), not a tolerance. A tiny nonzero delta (for example during
+        // oil or recovery blending) takes the steered branch in the original.
+        state.speed_negative = (delta != 0.0) && horiz_speed < 0.0;
+        if (delta != 0.0) {
             const double radius = wheelbase / delta;
             const double d_theta = (horiz_speed * dt_scale) * kInvDiv / radius;
             const double cx = state.pos_x + radius * state.forward_y;
@@ -1789,7 +2019,8 @@ bool step_original_vehicle(
         // 0x4091f0..0x409231 refresh the pitched forward EVERY Branch B tick;
         // only the d_yaw formula (0x409159..0x409177) is gated on delta != 0.
         double d_yaw = 0.0;
-        if (std::abs(delta) > 1e-7) {
+        // 0x409148..0x40914e: exact zero test on delta (see the Branch A note).
+        if (delta != 0.0) {
             const double radius = wheelbase / delta;
             d_yaw = (state.speed * kInvDiv / radius) * kSlideYawMultiplier;
         }
@@ -1894,13 +2125,39 @@ bool step_original_vehicle(
                           static_cast<float>(amplitude * hazard.dz * kInvDiv)};
     }
 
+    // Original movement writes the source before the ground/contact pass.
+    record_original_low_health_emitter(state, params);
+
+    // End-of-dynamics bookkeeping (FUN_00408590 tail, 0x409554..0x409571 and
+    // 0x409542..0x409585): the type-2 cooldown `+0x7a8` counts down once per tick,
+    // and `+0x889 = +0x888`, then `+0x888 = 0`. Both run before the car-to-car
+    // pass and the contact phase; the object pass re-asserts the spin flag.
+    if (state.hazard_cooldown > 0) --state.hazard_cooldown;
+    state.spin_prev = state.spin_active;
+    state.spin_active = false;
+    state.glue_prev = state.glue_active;  // 0x409542 / 0x40955a, cleared at 0x4095c7
+    state.glue_active = false;
+
     // 2. FUN_00408230 produces four transformed anchors; FUN_004083f0 reduces
     // their XY coordinates to the exact ground-query candidate AABB.
     // This is the only write of the anchors in a tick (call at 0x408534):
     // FUN_0040b460 emits from them after contact without recomputing.
     state.prev_wheel_positions = state.wheel_positions;
     update_wheel_positions(state, params);
+    state.wheel_positions_valid = true;
+    return true;
+}
 
+// Contact phase of FUN_004201b0 (physics loop after the car-to-car pass):
+// candidate faces for the transformed anchors, FUN_0040a0a0 ground contact,
+// FUN_00409650 barrier, skid marks and the object pass.
+void step_original_vehicle_contact(
+    OriginalVehicleState& state,
+    const OriginalVehicleParameters& params,
+    const CourseCollisionWorld& world,
+    SkidMarkPool* skid_marks,
+    OriginalSmokePool* smoke_pool,
+    std::uint8_t* fun_protection) noexcept {
     std::vector<std::uint32_t> ground_candidates;
     if (!world.empty_geometry()) {
         // FUN_004201b0 (0x42055x..0x4205xx) collects ONE candidate list from
@@ -1943,7 +2200,7 @@ bool step_original_vehicle(
         const auto& v0 = verts[static_cast<std::size_t>(f.vertices[0])];
         const auto& v1 = verts[static_cast<std::size_t>(f.vertices[1])];
         const auto& v2 = verts[static_cast<std::size_t>(f.vertices[2])];
-        if (point_in_triangle_2d(px, py, v0, v1, v2)) {
+        if (original_car_point_in_triangle_2d(px, py, v0, v1, v2)) {
             const float cand_z_f =
                 evaluate_triangle_height_00409ee0(px, py, v0, v1, v2);
             const double z = static_cast<double>(cand_z_f);
@@ -1983,6 +2240,7 @@ bool step_original_vehicle(
             // +0xa0c and +0x9ec bookkeeping at 0x40a62b..0x40a631) for
             // FUN_0040d380 / FUN_0040d380-driven freeze in the coordinator.
             state.current_health = -1;
+            state.fun_last_damage_source = state.fun_self_index;
             state.fun_self_damage_penalty = false;
             state.fun_self_source_this_tick = true;
         }
@@ -2068,20 +2326,14 @@ bool step_original_vehicle(
 
     original_barrier_pass(state, params, world, barrier_candidates, fun_protection);
 
-    // End-of-dynamics bookkeeping (0x409554..0x409571): the type-2 cooldown
-    // `+0x7a8` counts down once per tick.
+    const auto self_damage = [&](std::int32_t amount) {
+        apply_fun_self_sourced_damage(state, fun_protection, amount);
+    };
     // Object pass (FUN_0040f900 -> FUN_0040cf60 -> FUN_0040fcd0): a hazard
     // record touching the driver's ellipse and within 0.02 of its up axis acts.
     // Type 0 (kind 10): `+0x878 = 180` recovery; type 2 (kind 12, FUN_0040e550):
     // 20 damage when the cooldown is 0, then cooldown 24. Types 1 and 5 have
     // known stores (`+0x7a6`, spin) but unverified consumers and are skipped.
-    if (state.hazard_cooldown > 0) --state.hazard_cooldown;
-    // 0x409542..0x409585: `+0x889 = +0x888`, then `+0x888 = 0`; the object pass
-    // below re-asserts the spin flag for the next tick while overlapping.
-    state.spin_prev = state.spin_active;
-    state.spin_active = false;
-    state.glue_prev = state.glue_active;  // 0x409542 / 0x40955a, cleared at 0x4095c7
-    state.glue_active = false;
     const auto recovery_before_hazards = state.recovery_timer;
     const auto emit_hazard_sound = [&](audio::SoundId id) {
         if (state.hazard_sound_count < state.hazard_sounds_this_tick.size())
@@ -2091,6 +2343,10 @@ bool step_original_vehicle(
         for (const auto& hazard : world.hazards()) {
             if (hazard.record_type != 0U && hazard.record_type != 1U &&
                 hazard.record_type != 2U && hazard.record_type != 5U) continue;
+            // An object evicted from the shared pool is no longer linked in the original.
+            if (!hazard.pool_active) continue;
+            // Shared-pool records are contacted by the unified object pass instead.
+            if (hazard.in_object_pass) continue;
             // Preserve the existing hazard caller eligibility; the original
             // contact helper also supports an explicit car_active gate.
             const double object_radius = hazard.record_type == 5U ? 0.14 : 0.0;
@@ -2105,19 +2361,7 @@ bool step_original_vehicle(
                 // FUN_0040efd0 (0x40efd0): direction chosen only on the first
                 // overlapping tick, from the sign of the smoothed steering, or the
                 // parity of ftol(forward.x * 65536) when it is exactly zero.
-                if (!state.spin_prev) {
-                    emit_hazard_sound(audio::SoundId::oil);
-                    if (state.ctrl_steer < 0.0F) {
-                        state.oil_spin_dir = -1.0F;
-                    } else if (state.ctrl_steer > 0.0F) {
-                        state.oil_spin_dir = 1.0F;
-                    } else {
-                        const auto trunc =
-                            static_cast<std::int64_t>(state.forward_x * 65536.0);
-                        state.oil_spin_dir = (trunc & 1) != 0 ? -1.0F : 1.0F;
-                    }
-                }
-                state.spin_active = true;
+                apply_course_oil_spin_contact(state);
                 continue;
             }
             if (hazard.record_type == 0U) {
@@ -2237,7 +2481,41 @@ bool step_original_vehicle(
     // 0x409600..0x40963f ages active electronics counters after dynamics.
     state.emp.tick();
     ++state.tick;
+}
+
+bool step_original_vehicle(
+    OriginalVehicleState& state,
+    OriginalVehicleInput requested_input,
+    const OriginalVehicleParameters& params,
+    const CourseCollisionWorld& world,
+    SkidMarkPool* skid_marks,
+    OriginalSmokePool* smoke_pool,
+    bool latch_input_every_6_ticks,
+    std::uint8_t* fun_protection) noexcept {
+    // Standalone callers do not have the Fun lifecycle that precedes split motion.
+    advance_fun_damage_clock(state);
+    if (!step_original_vehicle_motion(state, requested_input, params, world,
+                                      latch_input_every_6_ticks, fun_protection)) {
+        return false;
+    }
+    step_original_vehicle_contact(state, params, world, skid_marks, smoke_pool, fun_protection);
     return true;
+}
+
+void apply_course_oil_spin_contact(OriginalVehicleState& state) noexcept {
+    if (!state.spin_prev) {
+        if (state.hazard_sound_count < state.hazard_sounds_this_tick.size())
+            state.hazard_sounds_this_tick[state.hazard_sound_count++] = audio::SoundId::oil;
+        if (state.ctrl_steer < 0.0F) {
+            state.oil_spin_dir = -1.0F;
+        } else if (state.ctrl_steer > 0.0F) {
+            state.oil_spin_dir = 1.0F;
+        } else {
+            const auto trunc = static_cast<std::int64_t>(state.forward_x * 65536.0);
+            state.oil_spin_dir = (trunc & 1) != 0 ? -1.0F : 1.0F;
+        }
+    }
+    state.spin_active = true;
 }
 
 } // namespace mcr::simulation

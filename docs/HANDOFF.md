@@ -1,6 +1,6 @@
 ---
 title: "Project Handoff"
-summary: "Current MCR-12 offline Fun capabilities, validation, limits, and next evidence needed."
+summary: "Current MCR-13 combat and equipment parity state, validation, limits, and next evidence needed."
 category: handoff
 status: current
 tags:
@@ -11,22 +11,131 @@ tags:
 
 # Project handoff
 
-**Current milestone: MCR-12 - offline Fun modes (2026-12-04).** Branch
-`feat/offline-fun-modes` is PR #22,
-[MCR-12: Reconstruct offline solo Fun Mode gameplay](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/22),
-closed out as ready for owner review. Do not merge it without the owner.
+**Current milestone: MCR-13 - combat and equipment parity (branch
+`feat/combat-equipment-parity`, not yet merged).** Solo Fun Mode runs the local
+human as participant 0 through the owner-aware code that `CombatScenario`
+uses: front shots carry their owner, rear objects are deployed by it and tested
+against every active participant, and attribution records each unblocked cause.
+QA fixtures (IDs 1..7, `MCR_QA_FUN_CONTROLLED_PARTICIPANT`) are stationary
+targets and never shoot, deploy or steer. Hosted extra participants
+(`FunExtraFrontHost`, opt-in through `NativeOriginalDriveLoopOptions::extra_front_participants`,
+empty by default) are native-only fixtures with their own front world, trigger,
+equipment and rear trigger; their shots and rear objects damage the owner and
+the other cars through the production path. A spec may carry a scripted drive
+input. Default sessions: no hosted spec and no drive script. The car-to-car pass runs in every Fun sandbox session with equipment (round 17; `MCR_FUN_VEHICLE_COLLISIONS=0` turns it off).
 
-**MCR-12 scope.** One human plays all three original Fun Modes offline on
-all eleven Fun tracks (33 combinations, DAT worlds 41-51). Capture and Keep the
-Flag are complete within the solo scope. Deathmatch is a bounded
-implementation: rules, weapons, elimination attribution, respawn, limits and
-results exist, but normal play has no opponent (no AI); the two-participant
-cases are QA fixtures (D-20). Excluded and deferred: local split-screen and
-network multiplayer, opponent AI, full weapon fidelity, multiplayer HUD and
-ranking parity (D-23), exhaustive original-runtime comparison (Keep was
-observed naturally on six tracks; native tests cover all eleven). Open
-deviations stay in [DEVIATIONS.md](DEVIATIONS.md). Suggested next milestone:
-local multiplayer participants or combat fidelity, separately approved.
+Car-to-car: the Fun drive loop has a pass (`fun_vehicle_collisions`; off by default in the loop options, and set by the race viewer in every Fun sandbox session with equipment, including the QA fixture since round 17). The owner's extents are derived from the model payload and
+the purchased levels (`original_vehicle_collision_inputs`, D-30); the `+0xaa8` term is the
+nominal speed, not a mass. A purchased Ram-Booster sets `+0xb08` and reaches the routine. A purchased pair
+matches the native routine (P1 takes 31 against 7 in the control). Separating
+contacts also have a bounded comparison. Scripted scenarios and Xvfb frontend
+smoke tests leave high-speed boosted impacts in a live race unverified.
+
+Other observations: a purchased Active armor sets `+0xb09` and `+0xb8c`. Prepared and purchased
+mine, oil, glue, EMP-mine and cluster contacts on a non-owner match the native replays
+(`analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md`). The garage Ram-Booster and
+capacities are static-verified (`analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md`).
+
+Steering (2026-12-08): the original's steer is a full-scale ±1 per key, latched on the 6-tick
+poll (`0x447f50`, bindings `0x42a000`). Right steer is now compared on a captured window
+(`mcr13-mine-buy-b`, P0 polls 546..623; the full-course replay agrees to 6e-8 over 546..700,
+and `combat-scenario` embeds the trace). Reverse and brake are captured on model 0 (curve runs) and on
+models 1 to 7 at levels 5/5/5 (round 20, `analysis/evidence/MCR-13-UPGRADE-DRIVE-PARITY.md`), and they match
+natively. See `analysis/evidence/MCR-13-PAIR-REPLAY-STEERING.md`. Round 21: the natural car-to-car
+sequence (`mcr13-mine-natural-a`) now matches all 143 rows after a per-tick order fix (the car-to-car pass runs after every car's motion and before its boundary contact, as in the Original; `analysis/evidence/MCR-13-NATURAL-CONTACT-ORDER.md`). The Fun drive loop uses the same order (motion, pair pass, contact; headless test `fun-vehicle-collision-pass`, not captured against the original). Tire-5 oil and glue contacts
+are covered by the [upgrade drive runs](../analysis/evidence/MCR-13-UPGRADE-DRIVE-PARITY.md).
+
+The [MCR-13 parity matrix](../analysis/evidence/MCR-13-PARITY-MATRIX.md) lists
+the observed limits for each weapon, pickup and special. Section 12 tracks
+the acceptance criteria. The missile and plasma comparisons below are
+examples of bounded checks.
+
+EMP missile impact presentation now uses the locally loaded Original animation banks and observed frame timings. Prepared Original/native vehicle-hit captures use the same target model; eight sampled post-impact target poses and 21 effect records match in the physics-enabled fixture. The opt-in fixture now uses the captured target paint. A captured missing target shadow is now rendered; a captured projectile-smoke depth bias removes the remaining 26 pixels in the first registered target crop. The controlled target body applies its observed impact lean and wheel-byte quantization, and projectile smoke is sorted around both cars. For the same seven ticks, both viewports now match in full: the P1 pre-HUD viewport exactly (0 of 140,800 RGB565 pixels, using the QA-only `MCR_QA_FUN_CAMERA_SUBJECT` diagnostic), and the P0 post-HUD viewport exactly outside three HUD boxes that the native pre-HUD capture omits. Other encounters, Nitro and rear-item frames, and native HUD parity remain open ([full-viewport evidence](../analysis/evidence/MCR-13-FULLFRAME-VIEWPORT.md)). Twenty-four captured EMP sprite draws match the native compositor on their captured backgrounds; effect/car ordering now follows sampled projected depths. Complete scene ordering, the full effect pool and other impact paths remain open ([evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md)).
+
+A prepared world-43 Missile now has an Original/native steep-ascent comparison: it follows ground to the 0.75 plateau and is removed by an edge at tick 634, with no mismatches across 302 compared ticks (maximum XYZ error `6.01e-8`). Five Original samples and expiry are pinned in the canonical-asset regression; other paths remain open ([evidence](../analysis/evidence/MCR-13-TERRAIN-COVERAGE.md#round-189-missile-climbing-the-world-43-ramp)). Actual Original/native launch and approach frames now show matching captured paint and sampled smoke-pool states; their 60×40 missile regions still differ by 19 and 14 RGB565 pixels, and pickup placements differ ([visual evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md#world-43-missile-gameplay-and-model-0-colors-rounds-190197)).
+
+Rounds 22 and 23 add prepared world-47 lateral Plasma and Quantumtorpedo trajectories.
+Quantumtorpedo reverses direction at tick 563; a round-24 original predicate trace
+confirms its returning self-contact, and the native combat scenario matches health and shot
+state within 1.2e-7; [evidence](../analysis/evidence/MCR-13-TERRAIN-COVERAGE.md#round-23-quantumtorpedo-on-the-lateral-bank-setup). For Plasma, round 25 also matches the original ground-impact sound request (key 397, tick and position) to the native cue; the original ground expiry at
+tick 586 and the telemetry-driven native replay match within 2.1e-7; see
+[terrain evidence](../analysis/evidence/MCR-13-TERRAIN-COVERAGE.md#round-22-lateral-plasma-capture-and-telemetry-driven-replay).
+
+Round 18 adds a native follower pose probe and re-runs stored collision comparisons; the
+vehicle-collision row is verified only for the listed two-car cases. Round 19 adds a
+prepared separating contact at speed 1.95 ([evidence](../analysis/evidence/MCR-13-ROUND19-CONTACT.md)). See
+[round 18 evidence](../analysis/evidence/MCR-13-ROUND18-NATIVE.md).
+
+Round 26 observes an EMP vehicle-impact cue followed by the weapon-6 sweep cue; the
+owner drive loop sends them in that order for this case. Following the round-27 static
+review, round 28 records per-slot impacts and swap-and-recheck sweep requests in native order.
+Round 29 compares six same-tick Swarmer impact requests against the Original; synthetic
+tests cover mixed impacts and simultaneous sweeps. Round 30 confirms three prepared simultaneous EMP sweep requests against the Original.
+Round 68 matches two same-tick oil-frame/projectile-impact RNG pairs and ten impact cues in a prepared two-car replay ([evidence](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-68-same-tick-oil-and-machine-gun-impact-rng-ordering)). Round 67 compares two prepared oil/glue cosmetic RNG frame draws and routes them through the shared native stream ([evidence](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#15-oil-and-glue-frame-draws-round-67)); other RNG consumers, maximum-index rendering and original/native pixels remain unverified. Round 66 records initialized rear-item animation definitions and routes independent mine/EMP-mine frame counters to the native viewer ([evidence](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#14-rear-object-animation-counters-and-fuse-flags-round-66)). Rounds 63–64 match Plasma and Quantumtorpedo reflections at one prepared banked world-47 boundary; edge identity and broader terrain remain open ([evidence](../analysis/evidence/MCR-13-TERRAIN-COVERAGE.md#rounds-6364-matched-plasma-and-quantumtorpedo-reflection-at-a-banked-boundary)). Rounds 54–58 reproduce rear-object bucket order and the original candidate-window latch in prepared two-mine cases; round 62 confirms that model 4's wider bounds arm both mines where model 0 arms only one. Other models and boundaries remain open ([evidence](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#12-model-dependent-rear-candidate-window-round-62)). Round 53 matches one prepared airborne machine-gun boundary crossing and later ground expiry ([evidence](../analysis/evidence/MCR-13-TERRAIN-COVERAGE.md#round-53-airborne-machine-gun-boundary-and-ground-expiry)). Round 52 fixes muzzle yaw timing for one prepared airborne Plasma shot and matches its boundary crossing; other changing-yaw cases remain open ([evidence](../analysis/evidence/MCR-13-TERRAIN-COVERAGE.md#round-52-airborne-plasma-edge-crossing-and-muzzle-yaw-timing)). Round 51 compares Plasma and Quantumtorpedo in the same prepared two-driver world-47 slope setup: Plasma expires on rising ground at tick 601 while Quantumtorpedo climbs and later reflects; both native traces match within their stated bounds ([evidence](../analysis/evidence/MCR-13-TERRAIN-COVERAGE.md#round-51-matched-plasma-and-quantumtorpedo-slope-setup)). Round 50 traces low-health cosmetic RNG calls and matches the full seeded ten-impact machine-gun sequence; the later local and controlled-target plume draw has bounded in-game comparison, while full-scene parity and other RNG consumers remain open ([evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#in-game-plume-rendering-round-123)). Round 48 matches one prepared machine-gun boundary expiry and key 388 using the recorded RNG state ([evidence](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-48-machine-gun-boundary-impact-variant)). Round 47 routes machine-gun impact variants through the separate cosmetic RNG; six seeded original requests match, while other RNG interleavings remain open ([evidence](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-47-machine-gun-impact-variants-and-shared-draws)). Round 46 matches a purchased Missile hit on a scripted moving target, including the impact cue ([evidence](../analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md#round-46-purchased-missile-against-a-moving-target)). Round 45 matches a prepared world-47 Quantumtorpedo crest ascent, plateau reflection and later descent ([evidence](../analysis/evidence/MCR-13-TERRAIN-COVERAGE.md#round-45-quantumtorpedo-crest-and-boundary-reflection)). Round 44 matches health, protection and the shield/spark requests for one purchased Ram-Booster collision against prepared protection ([evidence](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-44-protected-collision-with-a-purchased-ram-booster)). Round 43 routes rear-mine and vehicle-collision shield requests for hosted victims; original mine cue positions match ([evidence](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-43-rear-and-collision-shield-request-routing)). Round 42 matches the shield sound request for a purchased Missile blocked by purchased P1 armor and routes projectile shield cues for any participant ([evidence](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-42-ordinary-missile-shield-cue-on-a-hosted-target)). Round 41 captures a purchased EMP missile against purchased P1 Active Armor: the native state and ordered impact, shield and EMP cue requests match the Original ([evidence](../analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md#round-41-purchased-active-armor-against-a-purchased-emp-missile)). Round 31 also matches one prepared mixed ground/vehicle cue sequence against the Original. Round 32 captures a garage-purchased standard mine with a prepared owner return: 30 self-damage and removal match the native pair replay across 142 rows; natural returns and lethal self-attribution remain open ([evidence](../analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md#round-32-purchased-standard-mine-prepared-owner-return)). Round 40 confirms that a purchased EMP mine deals 10 damage before a prepared P1 shield blocks the EMP effect ([evidence](../analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md#round-40-prepared-active-armor-against-a-purchased-emp-mine)). Round 39 confirms that a prepared P1 Active Armor charge blocks a purchased mine and is consumed ([evidence](../analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md#round-39-prepared-active-armor-against-a-purchased-standard-mine)). Round 38 captures a purchased Laser fire and prepared Ammo Up refill, matching the native contact and positional cue. Round 37 confirms one prepared Armor Up health/latch contact and fixes its native positional cue ([evidence](../analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md#round-37-prepared-armor-up-latch-and-positional-cue)). Round 33 confirms the existing purchased stationary Jumpjets capture through descent, rebounds and final landing, including all 202 recorded ground-contact states; one moving flat-ground landing and prepared uphill and downhill landings also match; other configurations remain open ([evidence](../analysis/evidence/MCR-13-SPECIAL-ACTIVATION.md#round-36-purchased-jumpjets-on-a-downhill-ramp)).
+Broader mixed cases and live callback verification remain open.
+
+Laser presentation: the native viewer now renders the recovered subtype-4 Laser quad using pinned local effect tables, generated RGB565 palette, shot-angle transform, and native course visibility; an approximate fallback remains when the tables or quad are unavailable. Original draw buffers match for two prepared headings when supplied original screen origins; in the occluded case the native run builder matches 816 captured visibility decisions at tick 514. The native world-to-screen helper also matches 10 captured top-view shot origins with recorded camera and projectile state; full-frame alignment is not yet proven; compare actual in-game frames, other cameras and orientations before claiming pixel parity. See [Laser evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#native-quad-integration-and-course-visibility-comparison).
+
+Aligned Laser gameplay: the original scene list places one Laser before the local car and one after it. Native subtype-4 depth ordering and the original non-realistic course-colored shadow now produce 0 RGB565 mismatches in all five sampled 61×41 Laser regions and a first-frame 120×80 car-and-Laser region for one prepared pose; full scenes still differ in participants and HUD. Other shadow settings, courses, camera angles and scene objects remain open ([evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#original-solid-shadow-and-aligned-laser-frames-rounds-108110)).
+
+Comparable combat frames: the r103 fixture fired four updates too early. With corrected fixture timing, three original/native Quantumtorpedo projectile states, cameras and 30×30 in-game RGB565 regions match; 8-bit expansion differs by at most one level. Full scenes still differ in participants and HUD ([evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#aligned-gameplay-projectile-comparison-round-104)).
+
+Weapon sprite compositing: 15 original Quantumtorpedo draws match native RGB565 output with captured original backgrounds and screen positions; the native Plasma and Quantumtorpedo sprites now apply layer-sensitive course visibility. Two prepared occluded original Quantumtorpedo draws also match the native course runs and sprite output using captured original camera and background; broader geometry and full-scene ordering remain open ([evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#original-occluded-quantumtorpedo-draws-round-102)).
+
+Quantumtorpedo presentation: a purchased original shot cycles through the six effect-23 sprite frames according to remaining lifetime; nine captured scene entries verify the sequence and wrap. Native uses the local sprite bank and matching frame rule; pixel, occlusion and full-scene parity remain unverified ([evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#quantumtorpedo-sprite-animation-round-100)).
+
+Plasma presentation: a purchased original world-41 shot selects subtype 1 and DAT 357 effect 21, a one-frame blue-white sprite. Native now displays that asset; original sprite-output pixels, visibility and full-scene alignment remain unverified ([evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#plasma-sprite-presentation-round-99)).
+
+Laser impact presentation: an original source trace and x86 identify the target car's render-position field as the fireball spawn anchor. Native stationary QA targets now use that anchor. At four and nine updates after one prepared elimination, the fireball visible bounds match, but 406/5600 and 420/5600 RGB565 pixels in the corresponding 80×70 regions still differ; full scenes, moving targets and other effects remain open ([evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#original-fireball-source-and-native-target-anchor-rounds-114116)).
+
+Disruptor presentation: a purchased original shot and native model-2 shot now match positions, directions and lifetimes for five prepared frame pairs. Their 61×41 projectile regions match in RGB565; the first frame's 130×80 car-and-shot region also matches. Full scenes differ in participant count and HUD; other poses and impacts remain unverified ([evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#state-aligned-disruptor-gameplay-frames-round-112)).
+
+Deathmatch elimination banner: a prepared original Laser kill sets the attacker event-1 timer to 180 and combo to 1; native session state and HUD now show `Attack Bonus!` at the same four-tick elimination offset. Multi-kill and broader mode cases remain open ([evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#deathmatch-elimination-banner-timing)).
+
+Rounds 77–78 expose and fix the prepared Armor Up/mine gameplay ordering: the shared pickup/rear pass now matches P1 health 30. Round 209 moves the flag and static course records into the shared pass and pool (see [section 21](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#21-static-course-objects-and-flag-contact-order-round-209)); the same-tick course and rear-mine cue order and the cue tick base remain open under D-36 (round 211: one natural course-oil contact matches the Original's tick and positions) ([evidence](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#17-shared-pickup-and-rear-contact-order-round-78)).
+
+Round 75 corrects projectile-before-rear-contact ordering in the drive loop and `CombatScenario`; a prepared simultaneous protected Missile/mine case now matches the original health, protection and individual cue requests (round 76) ([evidence](../analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md#round-75-projectile-and-object-pass-ordering)).
+
+Round 74 shares the original-derived candidate window and bucket order between rear objects and pickups; native pickup ordering is synthetic-tested, and cross-kind shared-pool ordering remains open ([evidence](../analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md#round-74-pickup-candidate-window-and-bucket-ordering)).
+
+Round 73 captures a prepared P1 Armor Up contact (20 to 60 health) and matches that contact in a two-participant native fixture; contention and natural collection remain open ([evidence](../analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md#round-73-prepared-second-participant-armor-up-contact)).
+
+Round 71 passes all configured participants to initial and replacement pickup placement, following the original's participant proximity loops; round 72 also routes collection to controlled participants; its original runtime comparison remains open ([evidence](../analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md#round-71-participant-aware-pickup-placement)).
+
+Rounds 69–70 match purchased Homing flights with a moving and a parked opponent: the first misses with an inferred target change, and the second hits the moving opponent while the parked opponent remains undamaged ([evidence](../analysis/evidence/MCR-13-HOMING-MULTI-TARGET.md)).
+
+**Latest combat verification.** The signed damage timer runs during inactivity
+and respawn clears the last source. A purchased two-car control now agrees through
+destruction at tick 652 and respawn at 772. R225 reaches zero health and stays
+active. R228 separately records a lethal owner Clustermine and a one-point
+Deathmatch penalty with prepared health, score and poses. R219 fires Homing at
+510, after the other driver's Swarmer volley at 504. R226 records a Missile
+hit and a prepared Ammo Up contact restoring purchased Active Armor.
+[Damage evidence and replay commands](../analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md)
+cover nine runs and 2,092 ticks, including R20 source replacement after expiry.
+[R229](../analysis/evidence/MCR-13-UPGRADE-DRIVE-PARITY.md#r229-purchased-armor-and-respawn-on-world-46)
+adds two 420-tick windows for an upgraded Micro on a world-46 hazard.
+The 11 comparisons cover 2,932 ticks. The 80 and 160 health cases
+restore their respective maxima after 120 inactive updates.
+The [terrain matrix](../analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md)
+has 109/120 observed cells. The 57 world-43 replays use recorded vehicle states.
+
+**Local validation on 2026-12-11.** Dev passed 134 tests and core passed 127,
+including 24 and 22 canonical asset checks respectively. Both presets skipped
+`native-race-projection-local-capture` for missing fixtures. Only core disables
+`msd-local-asset`. Python passed 252 of 254 tests with the local
+Wine SendInput helper built.
+Two cached left-turn runs were absent. All 33 Fun mode and track combinations
+passed under Xvfb, along with controlled Deathmatch destruction and respawn,
+Missile with Ammo Up, and the upgraded drive fixture.
+
+Next, capture a barrier hit at the attribution cutoff and a type-2 hazard after
+opponent damage. Check natural shared-pool saturation and expiry, high-speed
+Ram-Booster collisions, remaining equipment combinations and presentation
+against the [parity matrix](../analysis/evidence/MCR-13-PARITY-MATRIX.md) and
+[equipment inventory](../analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md).
+The world-40 entry fault and the airborne rear-deployment restriction block
+eleven terrain cells. Keep the PR in draft pending the remaining evidence.
 
 ## Current implementation
 
@@ -120,7 +229,7 @@ local multiplayer participants or combat fidelity, separately approved.
 
 - Fun races now use the selected garage motor, tire and armor levels instead of Time Trial defaults. An original bought-car capture and native garage smoke agree on the one-level motor/tire/armor setup, one Jumpjet charge and its HUD region; a prepared stock-car Nitro replay matches twelve XY/velocity samples through a barrier collision and reactivation. A second original/native run matches fourteen samples of upgraded-car acceleration, purchased Jumpjet use and post-landing motion. Other levels, models and trajectories remain open. See [purchased setup evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#original-purchased-upgrades-and-jumpjet-startup) and [Nitro motion evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#nitro-trajectory-and-fun-garage-upgrade-levels).
 
-- Jumpjet has a bounded grounded activation, vertical velocity and sound path. A prepared world-41 original run confirms airborne suppression and two activations; a native garage smoke matches four airborne motion samples and the count-one HUD region. A purchased moving activation and sampled post-landing motion also match in the first car on world 41; other cars, slopes, continuous landing, particles and presentation remain open. See [Jumpjet evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#prepared-jumpjet-activation-and-vertical-motion).
+- Jumpjet has a bounded grounded activation, vertical velocity and sound path. A prepared world-41 original run confirms airborne suppression and two activations; a native garage smoke matches four airborne motion samples and the count-one HUD region. Purchased stationary and moving flat-ground arcs and one prepared uphill arc match continuously through landing in the first car; other cars, slopes, particles and presentation remain open. See [Jumpjet evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#prepared-jumpjet-activation-and-vertical-motion).
 
 - Nitro has a bounded native activation and status-strip path. A prepared original world-41 run confirms two activations and the active-boost guard; a native garage smoke matches its count-one HUD rectangle. Other trajectories, original purchase and audio remain open. See [Nitro evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#prepared-nitro-activation-and-status-strip).
 
@@ -158,7 +267,7 @@ local multiplayer participants or combat fidelity, separately approved.
 
 - Quantumtorpedo (ID 7) has a bounded native projectile path using the captured six-second lifetime and reflection flag. A prepared stationary original launch matches native XY, direction, speed and lifetime at five samples through one observed direction change; a prepared self-hit matches health 60 to -40, source and projectile removal. Native garage purchase/fire passes with a synthetic profile. Original garage purchase, Z, edge identity, moving launches, natural/opponent impacts and presentation remain unverified. See [Quantumtorpedo evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#id-7-quantumtorpedo-prepared-launch-and-reflection).
 
-- Swarmer (weapon ID 5) consumes one round and emits six directionally spread, accelerating projectiles. One stationary original run prepared the slot and ammunition; all six native positions and directions match its ticks 504 and 510. A second prepared original self-hit and native fixture match the aggregate health 60 to -60, source and removal; the native garage purchase/fire smoke passes. Original garage purchase, moving launches, natural/opponent impacts and presentation remain unverified. See [Swarmer evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#id-5-swarmer-prepared-launch).
+- Swarmer (weapon ID 5) consumes one round and emits six directionally spread, accelerating projectiles. One stationary original run prepared the slot and ammunition; all six native positions and directions match its ticks 504 and 510. A second prepared original self-hit and native fixture match the aggregate health 60 to -60, source and removal; the native garage purchase/fire smoke passes. A garage-bought volley against a parked opponent and a prepared six-impact sound-request sequence are observed; moving launches and audible presentation remain unverified. See [Swarmer evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#id-5-swarmer-prepared-launch).
 
 - Prepared original Deathmatch destruction at countdown tick 100 increments the self-result matrix before green. The native self-result guard now permits this case; other lap-field states and natural pre-green destruction remain unverified. See [result attribution evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#deathmatch-results-matrix-and-self-destruction).
 
@@ -166,7 +275,7 @@ local multiplayer participants or combat fidelity, separately approved.
 
 - Fun destruction clears protection and the electronics mask immediately. A prepared original destruction and the native lifecycle fixture both reach zero for these fields and use a 120-update inactive interval; the electronics counter and full state/pose are not compared at the same update. See [destruction evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#shared-destruction-and-respawn-path).
 
-- The Deathmatch self-damage penalty latch is partially wired for accepted projectile damage, lava, barrier and type-2 hazard damage; below-heightfield destruction clears it. One prepared original Laser self-hit confirms health -10 and score 1 to 0 against the native fixture. Native environmental damage now consumes protection for the pinned damage bounds; a native type-2 hazard fixture covers the block, but an original environmental-protection capture, environmental shield audio timing, other damage sources, finish guards and natural scoring remain open. See [penalty evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#deathmatch-penalty-latch-static-writer).
+- Deathmatch consumes the self-damage penalty once at destruction across local, hosted and controlled participants. Prepared Laser and Clustermine self-kills each reduce one point to zero. Below-heightfield destruction clears the latch. Environmental protection audio, finish guards and natural scoring still need runtime comparisons. See [damage and attribution](../analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md).
 
 - Pickup contact and replacement now surround native vehicle destruction processing, following the order in the pinned original instructions. The original destruction burst uses RNG state `0x470c4c`, distinct from pickup placement state `0x46f1ec`; other intervening effects and simultaneous collection/death remain unverified. See [pickup ordering evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#pickup-replacement-ordering-and-destruction).
 
@@ -372,12 +481,16 @@ original Missile pickup path remains unobserved.
 
 ## Validation
 
-- The dev and core configure/build and CTest suites passed locally. The
-  optional projection capture was skipped in both; the core preset disables
-  the MSD asset test, which passed in dev.
-- Python unit tests ran 208 tests with two skips; all 19 preservation-audit
-  unit tests passed. Documentation validation, the regenerated preservation audit
-  (`--check`) and `git diff --check` pass.
+- On 2026-12-07, after the hosted-combat change, the dev and core presets
+  configured, built and passed headless CTest with `DISPLAY` and
+  `WAYLAND_DISPLAY` unset and the four Xvfb-backed tests excluded. Dev: 93
+  tests, 92 passed, 1 skipped (`native-race-projection-local-capture`, asset-gated).
+  Core: 100% passed out of 90 counted tests; `msd-local-asset` is disabled in
+  that preset. `check_docs.py` passes. `mcr_preservation_audit.py` was
+  regenerated (it now indexes the parity matrix in `reconciliation.json`) and
+  `--check` passes. No GUI or Wine run was made in this pass.
+- Python unit tests were not re-run in this pass. The last recorded run was
+  208 tests with two skips.
 - The targeted native Plasma smoke bought and fired ID 2 on world 41. The full
   33-session frontend matrix passed at commit `086e12e`: Deathmatch, Capture
   and Keep on DAT worlds 41-51. The later Disruptor change adds instrumentation and a prepared impact regression;
@@ -565,6 +678,13 @@ approved-capture task.
 
 ## Current state
 
+- **MCR-13 Nitro flame (2026-12-11, branch `feat/combat-equipment-parity`):** the emitter
+  `FUN_0040b9c0` is ported (`fun_nitro_flame_emitter.hpp`, x87 order). It reproduces the 40
+  captured records at ticks 520 and 560 with 0 mismatches, and the DAT 357 compositor reproduces
+  80 of 80 captured flame blits exactly. The native viewer draws group 1 for the local car only.
+  Open: a native frame compare, the second blit group (+120,+45, second raster), the `count`
+  and sprite-index writers, and a Jumpjet capture. Evidence:
+  `analysis/evidence/MCR-13-NITRO-FLAME-EMITTER.md`; verify with `analysis/qa_harness/nitro_flame_verify.py`.
 - **MCR-11.1 Time Trial presentation (2026-11-20, in progress, Draft PR
   `mcr-11.1-time-trial-reconstruction`):** the QA shim now captures the complete
   post-HUD 640x480 original frame at the HUD unlock `0x43d45e`

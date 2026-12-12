@@ -15,7 +15,9 @@ add_library(mcr_core STATIC
   src/app/frontend_profile.cpp
   src/audio/audio_clip.cpp
   src/audio/audio_mixer.cpp
+  src/audio/combat_cues.cpp
   src/audio/race_audio_controls.cpp
+  src/audio/race_voice.cpp
   src/core/version.cpp
   src/formats/asphalt_duell_record_chain.cpp
   src/formats/asphalt_duell_resource139.cpp
@@ -45,11 +47,16 @@ add_library(mcr_vehicle_simulation STATIC
   src/simulation/fun_mode_session.cpp
   src/simulation/fun_flag_world.cpp
   src/simulation/fun_objective_candidates.cpp
+  src/simulation/combat_scenario.cpp
+  src/simulation/combat_cues.cpp
+  src/simulation/fun_participant_combat.cpp
+  src/simulation/fun_vehicle_collision_pass.cpp
   src/simulation/course_segment_crossing.cpp
   src/simulation/ghost_track.cpp
   src/simulation/original_vehicle_replay.cpp
   src/simulation/vehicle_attributes.cpp
   src/simulation/vehicle_simulation.cpp
+  src/simulation/vehicle_collision.cpp
   src/simulation/vehicle_replay.cpp
   src/simulation/vehicle_replay_codec.cpp
 )
@@ -70,6 +77,8 @@ add_library(mcr_vehicle_render_data STATIC
   src/render/native_scanline.cpp
   src/render/native_projection.cpp
   src/render/native_drive_scene.cpp
+  src/render/fun_projectile_visual.cpp
+  src/render/fun_tracer_line.cpp
   src/render/native_visibility_runs.cpp
   src/render/free_camera.cpp
   src/render/course_map_projection.cpp
@@ -260,6 +269,19 @@ if(MCR_BUILD_TESTS)
     add_test(NAME original-physics
       COMMAND mcr_original_physics_tests)
 
+    add_executable(mcr_original_upgrade_formula_tests
+      tests/original_upgrade_formula_test.cpp)
+    target_link_libraries(mcr_original_upgrade_formula_tests
+      PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_original_upgrade_formula_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_original_upgrade_formula_tests
+        PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME original-upgrade-formula
+      COMMAND mcr_original_upgrade_formula_tests)
+
     add_executable(mcr_course_minimap_tests tests/course_minimap_test.cpp)
     target_link_libraries(mcr_course_minimap_tests PRIVATE mcr_core)
     if(MSVC)
@@ -368,6 +390,93 @@ if(MCR_BUILD_TESTS)
     endif()
     add_test(NAME fun-mode-session COMMAND mcr_fun_mode_session_tests)
 
+    add_executable(mcr_fun_projectile_owner_tests tests/fun_projectile_owner_test.cpp)
+    target_link_libraries(mcr_fun_projectile_owner_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_fun_projectile_owner_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_projectile_owner_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME fun-projectile-owner COMMAND mcr_fun_projectile_owner_tests)
+
+    add_executable(mcr_fun_projectile_impact_tests tests/fun_projectile_impact_test.cpp)
+    target_link_libraries(mcr_fun_projectile_impact_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_fun_projectile_impact_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_projectile_impact_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME fun-projectile-impact COMMAND mcr_fun_projectile_impact_tests)
+
+    add_executable(mcr_fun_destruction_effects_tests tests/fun_destruction_effects_test.cpp)
+    target_link_libraries(mcr_fun_destruction_effects_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_fun_destruction_effects_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_destruction_effects_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME fun-destruction-effects COMMAND mcr_fun_destruction_effects_tests)
+
+    add_executable(mcr_original_point_containment_tests tests/original_point_containment_test.cpp)
+    target_link_libraries(mcr_original_point_containment_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_original_point_containment_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_original_point_containment_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME original-point-containment COMMAND mcr_original_point_containment_tests)
+
+    add_executable(mcr_fun_projectile_expiry_tests tests/fun_projectile_expiry_test.cpp)
+    target_link_libraries(mcr_fun_projectile_expiry_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_fun_projectile_expiry_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_projectile_expiry_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME fun-projectile-expiry COMMAND mcr_fun_projectile_expiry_tests)
+
+    add_executable(mcr_fun_tracer_line_tests tests/fun_tracer_line_test.cpp)
+    target_link_libraries(mcr_fun_tracer_line_tests PRIVATE mcr_vehicle_render_data)
+    if(MSVC)
+      target_compile_options(mcr_fun_tracer_line_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_tracer_line_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME fun-tracer-line COMMAND mcr_fun_tracer_line_tests)
+
+    # Replays the ignored local Original capture; skips (exit 77) when it is absent.
+    add_executable(mcr_fun_line_pixels_verify analysis/qa_harness/fun_line_pixels_verify.cpp)
+    target_link_libraries(mcr_fun_line_pixels_verify PRIVATE mcr_vehicle_render_data)
+    if(MSVC)
+      target_compile_options(mcr_fun_line_pixels_verify PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_line_pixels_verify PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    set(mcr_line_capture "${CMAKE_CURRENT_SOURCE_DIR}/analysis/raw/qa-harness/mcr13-v4-mg-line-c/qa-io")
+    add_test(NAME fun-tracer-line-capture
+      COMMAND mcr_fun_line_pixels_verify "${mcr_line_capture}/fun_line_pixels.bin"
+              "${mcr_line_capture}/fun_line_dda.bin")
+    set_tests_properties(fun-tracer-line-capture PROPERTIES SKIP_RETURN_CODE 77)
+
+    # MCR-13 pass V6: original rear-object blits against the native sprite compositor. Each
+    # test reads an ignored local Original capture and a local DAT 357 copy; it skips (77) when
+    # either is absent.
+    add_executable(mcr_fun_rear_sprite_verify analysis/qa_harness/fun_rear_sprite_verify.cpp)
+    target_link_libraries(mcr_fun_rear_sprite_verify PRIVATE mcr_vehicle_render_data)
+    if(MSVC)
+      target_compile_options(mcr_fun_rear_sprite_verify PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_rear_sprite_verify PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    set(mcr_rear_sprite_dat357 "${CMAKE_CURRENT_SOURCE_DIR}/analysis/raw/qa-harness/mcr13-r201-plasma-draw/dat357.bin")
+    foreach(mcr_rear_run IN ITEMS mcr13-v1-mine-m4-a mcr13-v1-oil-m4-a mcr13-v1-glue-m4-a mcr13-v1-emp-m4-a mcr13-v1-cluster-m6-a)
+      set(mcr_rear_dir "${CMAKE_CURRENT_SOURCE_DIR}/analysis/raw/qa-harness/${mcr_rear_run}/qa-io")
+      add_test(NAME fun-rear-sprite-${mcr_rear_run}
+        COMMAND mcr_fun_rear_sprite_verify "${mcr_rear_dir}/fun_rear_sprite_pixels.bin"
+                "${mcr_rear_sprite_dat357}" "${mcr_rear_dir}/fun_rear_sprite_visibility.bin")
+      set_tests_properties(fun-rear-sprite-${mcr_rear_run} PROPERTIES SKIP_RETURN_CODE 77)
+    endforeach()
+
     add_executable(mcr_fun_qa_stationary_participant_tests tests/fun_qa_stationary_participant_test.cpp)
     target_link_libraries(mcr_fun_qa_stationary_participant_tests PRIVATE mcr_vehicle_simulation)
     if(MSVC)
@@ -376,6 +485,69 @@ if(MCR_BUILD_TESTS)
       target_compile_options(mcr_fun_qa_stationary_participant_tests PRIVATE -Wall -Wextra -Wpedantic)
     endif()
     add_test(NAME fun-qa-stationary-participant COMMAND mcr_fun_qa_stationary_participant_tests)
+
+    add_executable(mcr_combat_scenario_tests tests/combat_scenario_test.cpp)
+    target_link_libraries(mcr_combat_scenario_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_combat_scenario_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_combat_scenario_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME combat-scenario COMMAND mcr_combat_scenario_tests)
+
+    add_executable(mcr_combat_three_car_disruptor_tests tests/combat_three_car_disruptor_test.cpp)
+    target_link_libraries(mcr_combat_three_car_disruptor_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_combat_three_car_disruptor_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_combat_three_car_disruptor_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME combat-three-car-disruptor COMMAND mcr_combat_three_car_disruptor_tests)
+
+    add_executable(mcr_combat_emp_latched_special_tests tests/combat_emp_latched_special_test.cpp)
+    target_link_libraries(mcr_combat_emp_latched_special_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_combat_emp_latched_special_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_combat_emp_latched_special_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME combat-emp-latched-special COMMAND mcr_combat_emp_latched_special_tests)
+
+    add_executable(mcr_combat_cues_tests tests/combat_cues_test.cpp)
+    target_link_libraries(mcr_combat_cues_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_combat_cues_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_combat_cues_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME combat-cues COMMAND mcr_combat_cues_tests)
+
+    add_executable(mcr_combat_audio_playback_tests tests/combat_audio_playback_test.cpp)
+    target_link_libraries(mcr_combat_audio_playback_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_combat_audio_playback_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_combat_audio_playback_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME combat-audio-playback COMMAND mcr_combat_audio_playback_tests)
+
+    add_executable(mcr_fun_participant_combat_tests tests/fun_participant_combat_test.cpp)
+    target_link_libraries(mcr_fun_participant_combat_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_fun_participant_combat_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_participant_combat_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME fun-participant-combat COMMAND mcr_fun_participant_combat_tests)
+
+    add_executable(mcr_fun_vehicle_collision_pass_tests tests/fun_vehicle_collision_pass_test.cpp)
+    target_link_libraries(mcr_fun_vehicle_collision_pass_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_fun_vehicle_collision_pass_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_vehicle_collision_pass_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME fun-vehicle-collision-pass COMMAND mcr_fun_vehicle_collision_pass_tests)
 
     add_executable(mcr_original_object_contact_tests tests/original_object_contact_test.cpp)
     target_link_libraries(mcr_original_object_contact_tests PRIVATE mcr_vehicle_simulation)
@@ -395,6 +567,96 @@ if(MCR_BUILD_TESTS)
     endif()
     add_test(NAME fun-flag-world COMMAND mcr_fun_flag_world_tests)
 
+    add_executable(mcr_vehicle_collision_tests tests/vehicle_collision_test.cpp)
+    target_link_libraries(mcr_vehicle_collision_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_vehicle_collision_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_vehicle_collision_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME vehicle-collision COMMAND mcr_vehicle_collision_tests)
+
+    add_executable(mcr_vehicle_collision_extents_tests tests/vehicle_collision_extents_test.cpp)
+    target_link_libraries(mcr_vehicle_collision_extents_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_vehicle_collision_extents_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_vehicle_collision_extents_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME vehicle-collision-extents COMMAND mcr_vehicle_collision_extents_tests)
+
+    add_executable(mcr_fun_rear_contact_tests tests/fun_rear_contact_test.cpp)
+    target_link_libraries(mcr_fun_rear_contact_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_fun_rear_contact_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_rear_contact_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME fun-rear-contact COMMAND mcr_fun_rear_contact_tests)
+
+    add_executable(mcr_fun_damage_effects_tests tests/fun_damage_effects_test.cpp)
+    target_link_libraries(mcr_fun_damage_effects_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_fun_damage_effects_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_damage_effects_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME fun-damage-effects COMMAND mcr_fun_damage_effects_tests)
+
+    add_executable(mcr_combat_vehicle_collision_tests tests/combat_vehicle_collision_test.cpp)
+    target_link_libraries(mcr_combat_vehicle_collision_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_combat_vehicle_collision_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_combat_vehicle_collision_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME combat-vehicle-collision COMMAND mcr_combat_vehicle_collision_tests)
+
+    add_executable(mcr_fun_garage_transfer_tests tests/fun_garage_transfer_test.cpp)
+    target_link_libraries(mcr_fun_garage_transfer_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_fun_garage_transfer_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_garage_transfer_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME fun-garage-transfer COMMAND mcr_fun_garage_transfer_tests)
+
+    add_executable(mcr_fun_session_lifecycle_tests tests/fun_session_lifecycle_test.cpp)
+    target_link_libraries(mcr_fun_session_lifecycle_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_fun_session_lifecycle_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_session_lifecycle_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME fun-session-lifecycle COMMAND mcr_fun_session_lifecycle_tests)
+
+    add_executable(mcr_fun_rear_pool_tests tests/fun_rear_pool_test.cpp)
+    target_link_libraries(mcr_fun_rear_pool_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_fun_rear_pool_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_rear_pool_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME fun-rear-pool COMMAND mcr_fun_rear_pool_tests)
+
+    add_executable(mcr_fun_low_health_latch_tests tests/fun_low_health_latch_test.cpp)
+    target_link_libraries(mcr_fun_low_health_latch_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_fun_low_health_latch_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_low_health_latch_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME fun-low-health-latch COMMAND mcr_fun_low_health_latch_tests)
+
+    add_executable(mcr_fun_nitro_flame_emitter_tests tests/fun_nitro_flame_emitter_test.cpp)
+    target_link_libraries(mcr_fun_nitro_flame_emitter_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_fun_nitro_flame_emitter_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_nitro_flame_emitter_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME fun-nitro-flame-emitter COMMAND mcr_fun_nitro_flame_emitter_tests)
+
     add_executable(mcr_fun_mode_score_tests tests/fun_mode_score_test.cpp)
     target_link_libraries(mcr_fun_mode_score_tests PRIVATE mcr_vehicle_simulation)
     if(MSVC)
@@ -412,6 +674,24 @@ if(MCR_BUILD_TESTS)
       target_compile_options(mcr_fun_flag_rule_order_tests PRIVATE -Wall -Wextra -Wpedantic)
     endif()
     add_test(NAME fun-flag-rule-order COMMAND mcr_fun_flag_rule_order_tests)
+
+    add_executable(mcr_fun_course_objects_tests tests/fun_course_objects_test.cpp)
+    target_link_libraries(mcr_fun_course_objects_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_fun_course_objects_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_course_objects_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME fun-course-objects COMMAND mcr_fun_course_objects_tests)
+
+    add_executable(mcr_fun_object_pass_tests tests/fun_object_pass_test.cpp)
+    target_link_libraries(mcr_fun_object_pass_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_fun_object_pass_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_object_pass_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME fun-object-pass COMMAND mcr_fun_object_pass_tests)
 
     add_executable(mcr_ghost_track_tests tests/ghost_track_test.cpp)
     target_link_libraries(mcr_ghost_track_tests PRIVATE mcr_vehicle_simulation)
@@ -595,8 +875,84 @@ if(MCR_BUILD_TESTS)
     add_test(NAME course-viewer-navigation
       COMMAND mcr_course_viewer_navigation_tests)
 
+    add_executable(mcr_fun_course_objects_asset_tests tests/fun_course_objects_asset_test.cpp)
+    target_link_libraries(mcr_fun_course_objects_asset_tests PRIVATE mcr_vehicle_simulation)
     add_executable(mcr_fun_objective_candidates_asset_tests tests/fun_objective_candidates_asset_test.cpp)
     target_link_libraries(mcr_fun_objective_candidates_asset_tests PRIVATE mcr_vehicle_simulation)
+    add_executable(mcr_fun_pickup_replacement_asset_tests tests/fun_pickup_replacement_asset_test.cpp)
+    target_link_libraries(mcr_fun_pickup_replacement_asset_tests PRIVATE mcr_vehicle_simulation)
+
+    add_executable(mcr_fun_projectile_original_trace_tests tests/fun_projectile_original_trace_test.cpp)
+    target_link_libraries(mcr_fun_projectile_original_trace_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_fun_projectile_original_trace_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_projectile_original_trace_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+
+    add_executable(mcr_fun_terrain_edge_asset_tests tests/fun_terrain_edge_asset_test.cpp)
+    target_link_libraries(mcr_fun_terrain_edge_asset_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_fun_terrain_edge_asset_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_terrain_edge_asset_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+
+    add_executable(mcr_fun_layered_terrain_asset_tests tests/fun_layered_terrain_asset_test.cpp)
+    target_link_libraries(mcr_fun_layered_terrain_asset_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_fun_layered_terrain_asset_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_layered_terrain_asset_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+
+    add_executable(mcr_fun_slope_firing_asset_tests tests/fun_slope_firing_asset_test.cpp)
+    target_link_libraries(mcr_fun_slope_firing_asset_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_fun_slope_firing_asset_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_slope_firing_asset_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+
+    add_executable(mcr_fun_model_centre_asset_tests tests/fun_model_centre_asset_test.cpp)
+    target_link_libraries(mcr_fun_model_centre_asset_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_fun_model_centre_asset_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_model_centre_asset_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+
+    add_executable(mcr_fun_emp_missile_pair_asset_tests tests/fun_emp_missile_pair_asset_test.cpp)
+    target_link_libraries(mcr_fun_emp_missile_pair_asset_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_fun_emp_missile_pair_asset_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_emp_missile_pair_asset_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+
+    add_executable(mcr_fun_quantum_return_asset_tests tests/fun_quantum_return_asset_test.cpp)
+    target_link_libraries(mcr_fun_quantum_return_asset_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_fun_quantum_return_asset_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_quantum_return_asset_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+
+    add_executable(mcr_fun_rear_pair_asset_tests tests/fun_rear_pair_asset_test.cpp)
+    target_link_libraries(mcr_fun_rear_pair_asset_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_fun_rear_pair_asset_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_rear_pair_asset_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+
+    add_executable(mcr_fun_upgrade_drive_asset_tests tests/fun_upgrade_drive_asset_test.cpp)
+    target_link_libraries(mcr_fun_upgrade_drive_asset_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_fun_upgrade_drive_asset_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_upgrade_drive_asset_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
 
     add_executable(mcr_fun_capture_zone_asset_tests tests/fun_capture_zone_asset_test.cpp)
     target_link_libraries(mcr_fun_capture_zone_asset_tests PRIVATE mcr_vehicle_simulation)
@@ -743,21 +1099,27 @@ if(MCR_BUILD_TESTS)
         CACHE FILEPATH "Optional hash-pinned Asphalt Duell executable used for embedded wheel material")
       set(MCR_DAT_ASSET_GATE
         "${CMAKE_CURRENT_SOURCE_DIR}/analysis/scripts/run_canonical_dat_asset_test.py")
-      add_test(NAME datfile-index-local-asset
-        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
-                "$<TARGET_FILE:mcr_datfile_asset_tests>" "${MCR_DAT_ASSET}")
-      add_test(NAME msd-local-asset
-        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
-                "$<TARGET_FILE:mcr_msd_asset_tests>" "${MCR_DAT_ASSET}")
-      add_test(NAME frontend-image-local-asset
-        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
-                "$<TARGET_FILE:mcr_frontend_image_asset_tests>" "${MCR_DAT_ASSET}")
-      add_test(NAME record-chain-local-asset
-        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
-                "$<TARGET_FILE:mcr_record_chain_asset_tests>" "${MCR_DAT_ASSET}")
-      add_test(NAME mesh-payload-local-asset
-        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
-                "$<TARGET_FILE:mcr_mesh_payload_asset_tests>" "${MCR_DAT_ASSET}")
+      # Keep the gate and its missing-DAT exit code together for every test.
+      function(mcr_add_dat_test name target)
+        add_test(NAME "${name}"
+          COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
+                  "$<TARGET_FILE:${target}>" "${MCR_DAT_ASSET}")
+        set_tests_properties("${name}" PROPERTIES SKIP_RETURN_CODE 77)
+      endfunction()
+
+      mcr_add_dat_test(datfile-index-local-asset mcr_datfile_asset_tests)
+      mcr_add_dat_test(msd-local-asset mcr_msd_asset_tests)
+      mcr_add_dat_test(frontend-image-local-asset mcr_frontend_image_asset_tests)
+      mcr_add_dat_test(record-chain-local-asset mcr_record_chain_asset_tests)
+      add_executable(mcr_combat_audio_asset_tests tests/combat_audio_asset_test.cpp)
+      target_link_libraries(mcr_combat_audio_asset_tests PRIVATE mcr_core)
+      if(MSVC)
+        target_compile_options(mcr_combat_audio_asset_tests PRIVATE /W4)
+      else()
+        target_compile_options(mcr_combat_audio_asset_tests PRIVATE -Wall -Wextra -Wpedantic)
+      endif()
+      mcr_add_dat_test(combat-audio-local-asset mcr_combat_audio_asset_tests)
+      mcr_add_dat_test(mesh-payload-local-asset mcr_mesh_payload_asset_tests)
       add_test(NAME native-race-projection-local-capture
         COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/analysis/scripts/run_native_race_projection_capture_test.py"
@@ -767,29 +1129,37 @@ if(MCR_BUILD_TESTS)
                 "${CMAKE_CURRENT_SOURCE_DIR}/analysis/raw/runtime-traces/mcr03/followup/20261110T223240Z-89518/mcr08-body-matrix-204.bin"
                 "${CMAKE_CURRENT_SOURCE_DIR}/analysis/raw/runtime-traces/mcr03/followup/20261110T223240Z-89518/mcr08-body-matrix-244.bin"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/mcr09-drive-coherence.mcrtrace")
-      add_test(NAME fun-objective-candidates-local-asset
-        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
-                "$<TARGET_FILE:mcr_fun_objective_candidates_asset_tests>" "${MCR_DAT_ASSET}")
-      add_test(NAME fun-capture-zone-local-asset
-        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
-                "$<TARGET_FILE:mcr_fun_capture_zone_asset_tests>" "${MCR_DAT_ASSET}")
-      add_test(NAME course-candidate-local-asset
-        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
-                "$<TARGET_FILE:mcr_course_payload_asset_tests>" "${MCR_DAT_ASSET}")
-      add_test(NAME original-differential-local-asset
-        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
-                "$<TARGET_FILE:mcr_original_differential_tests>" "${MCR_DAT_ASSET}")
+      mcr_add_dat_test(fun-objective-candidates-local-asset mcr_fun_objective_candidates_asset_tests)
+      mcr_add_dat_test(fun-pickup-replacement-local-asset mcr_fun_pickup_replacement_asset_tests)
+      mcr_add_dat_test(fun-projectile-original-trace-local-asset mcr_fun_projectile_original_trace_tests)
+      mcr_add_dat_test(fun-projectile-expiry-local-asset mcr_fun_projectile_expiry_tests)
+      mcr_add_dat_test(fun-terrain-edge-local-asset mcr_fun_terrain_edge_asset_tests)
+      mcr_add_dat_test(fun-layered-terrain-local-asset mcr_fun_layered_terrain_asset_tests)
+      mcr_add_dat_test(fun-slope-firing-local-asset mcr_fun_slope_firing_asset_tests)
+      mcr_add_dat_test(fun-model-centre-local-asset mcr_fun_model_centre_asset_tests)
+      mcr_add_dat_test(fun-course-objects-local-asset mcr_fun_course_objects_asset_tests)
+      mcr_add_dat_test(fun-emp-missile-pair-local-asset mcr_fun_emp_missile_pair_asset_tests)
+      mcr_add_dat_test(fun-quantum-return-local-asset mcr_fun_quantum_return_asset_tests)
+      mcr_add_dat_test(fun-rear-pair-local-asset mcr_fun_rear_pair_asset_tests)
+      mcr_add_dat_test(fun-upgrade-drive-local-asset mcr_fun_upgrade_drive_asset_tests)
+      mcr_add_dat_test(vehicle-collision-extents-local-asset mcr_vehicle_collision_extents_tests)
+      mcr_add_dat_test(fun-capture-zone-local-asset mcr_fun_capture_zone_asset_tests)
+      mcr_add_dat_test(course-candidate-local-asset mcr_course_payload_asset_tests)
+      mcr_add_dat_test(original-differential-local-asset mcr_original_differential_tests)
       add_test(NAME destruction-mesh-local-exe
         COMMAND "$<TARGET_FILE:mcr_destruction_mesh_tests>" "${MCR_EXE_ASSET}")
       add_test(NAME bm15-fire-local-dat
         COMMAND "$<TARGET_FILE:mcr_bm15_tests>" "${MCR_DAT_ASSET}")
-      set_tests_properties(datfile-index-local-asset msd-local-asset frontend-image-local-asset
-        record-chain-local-asset
-        mesh-payload-local-asset native-race-projection-local-capture
-        course-candidate-local-asset fun-objective-candidates-local-asset fun-capture-zone-local-asset
-        original-differential-local-asset
+      set_tests_properties(native-race-projection-local-capture
         destruction-mesh-local-exe bm15-fire-local-dat
         PROPERTIES SKIP_RETURN_CODE 77)
+      # MCR-13 full-viewport EMP Missile hit: the pre-HUD P1 viewport and the post-HUD P0
+      # viewport (HUD boxes excluded) against retained local captures; skips (77) when absent.
+      add_test(NAME fun-fullframe-emp-missile-local-capture
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/analysis/qa_harness/fun_fullframe_compare.py"
+                --check --no-images)
+      set_tests_properties(fun-fullframe-emp-missile-local-capture PROPERTIES SKIP_RETURN_CODE 77)
       # Decoding all 3,650 intro frames takes about a minute and exercises the
       # same mcr_core code in every preset; the core preset leaves it to dev.
       if(MCR_SKIP_FULL_INTRO_DECODE)
@@ -813,6 +1183,9 @@ if(MCR_BUILD_TESTS)
       add_test(NAME inventory-tool
         COMMAND "${Python3_EXECUTABLE}" -m unittest discover
                 -s "${CMAKE_CURRENT_SOURCE_DIR}/tests" -p "test_inventory.py")
+      add_test(NAME fun-smoke-controlled-input
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_fun_smoke_controlled_input.py")
       add_test(NAME vehicle-resource-map-verifier
         COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_vehicle_resource_verifier.py")
@@ -839,6 +1212,15 @@ if(MCR_BUILD_TESTS)
       add_test(NAME qa-harness-unit
         COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_qa_harness.py")
+      add_test(NAME fun-audio-compare-unit
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_fun_audio_compare.py")
+      add_test(NAME fun-upgrade-runtime-unit
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_fun_upgrade_runtime.py")
+      add_test(NAME fun-drive-compare-unit
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_fun_drive_compare.py")
       add_test(NAME inventory-audit-unit
         COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/analysis/scripts/test_mcr_preservation_audit.py")

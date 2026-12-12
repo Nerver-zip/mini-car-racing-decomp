@@ -5,6 +5,7 @@
 #include "mcr/render/native_scanline.hpp"
 #include "mcr/render/native_projection.hpp"
 #include "mcr/render/native_drive_scene.hpp"
+#include "mcr/render/fun_projectile_visual.hpp"
 #include "mcr/render/native_visibility_runs.hpp"
 #include "mcr/render/orbit_camera.hpp"
 #include "mcr/render/pinned_wheel_texture.hpp"
@@ -166,7 +167,105 @@ bool finite_matrix(const std::array<float, 16>& matrix) {
 } // namespace
 
 int main() {
+    // r184 tick 545: tiny physical spin publishes byte zero for the victim.
+    constexpr double turn_step = 2.0 * static_cast<double>(3.14159265358979323846F) / 256.0;
+    if (mcr::render::original_visual_wheel_angle(8.110973794828169e-06, 2.0) != 0.0 ||
+        mcr::render::original_visual_wheel_angle(0.03, 2.0) != turn_step ||
+        mcr::render::original_visual_wheel_angle(-0.03, 2.0) != 255.0 * turn_step) {
+        std::cerr << "FAIL: wheel angles must use the Original wrapping byte\n";
+        return 1;
+    }
     bool ok = true;
+    {
+        std::array<float, 16U> view{};
+        view[0] = 2.0F; view[5] = -3.0F; view[10] = 4.0F;
+        view[3] = 7.0F; view[15] = 1.0F;
+        const auto scaled = mcr::render::original_weapon_mesh_view_basis(view, 1.4F);
+        ok &= check(scaled[0] == 2.0F * 1.4F && scaled[5] == -3.0F * 1.4F &&
+                    scaled[10] == 4.0F * 1.4F && scaled[3] == 7.0F && scaled[15] == 1.0F,
+                    "missile mesh scale preserves translation and homogeneous terms");
+    }
+    {
+        const auto flat = mcr::render::original_weapon_mesh_angles(
+            {-0.9950371980667114F, -0.09950371086597443F, 0.0F}, true, 0.0F);
+        const auto ground_following = mcr::render::original_weapon_mesh_angles(
+            {-0.9950371980667114F, -0.09950371086597443F, 0.0F}, true, -0.4F);
+        const auto airborne = mcr::render::original_weapon_mesh_angles(
+            {-0.9950371980667114F, -0.09950371086597443F, 0.0F}, false, -0.4F);
+        ok &= check(flat && *flat == std::array<std::int16_t, 3>{-31728, 0, 0} &&
+                    ground_following && *ground_following == std::array<std::int16_t, 3>{-31728, 0, 3968} &&
+                    airborne && *airborne == *flat,
+                    "captured Swarmer angle words include ground-following correction");
+    }
+    {
+        const std::array<std::array<std::int32_t, 3>, 2> vertices{{
+            {{-256, -128, 3}}, {{256, 256, -2}}}};
+        const std::array<std::int32_t, 12> matrix{{
+            256, 0, 0, 0, 0, 256, 0, 0, 0, 0, 256, 0}};
+        const auto projected = mcr::render::project_original_weapon_mesh_mode1(vertices, matrix);
+        ok &= check(projected && projected->bounds_origin == std::array<std::int32_t, 2>{-2, -1} &&
+                    projected->vertices[0] == std::array<std::int32_t, 3>{65536, 98304, 768} &&
+                    projected->vertices[1] == std::array<std::int32_t, 3>{196608, 0, -512},
+                    "mode-1 mesh projects and aligns negative bounds");
+        ok &= check(!mcr::render::project_original_weapon_mesh_mode1({}, matrix),
+                    "mode-1 mesh rejects empty vertex lists");
+    }
+    {
+        const std::array<std::array<std::int32_t, 3>, 3> vertices{{
+            {{0, 0, 0}}, {{1024, 0, 0}}, {{0, 1024, 0}}}};
+        mcr::render::OriginalWeaponMeshFace face;
+        face.vertices = {0, 1, 2, 0}; face.corner_count = 3; face.color = {255, 0, 0};
+        const std::array faces{face};
+        const std::array<std::int32_t, 12> matrix{{256, 0, 0, 0, 0, 256, 0, 0, 0, 0, 256, 0}};
+        std::array<std::uint16_t, 256> pixels{};
+        const bool drawn = mcr::render::rasterize_original_flat_weapon_mesh_mode1(
+            pixels, 16, 16, vertices, faces, matrix, matrix, {0, 0, 0}, {6, 6});
+        ok &= check(drawn && std::any_of(pixels.begin(), pixels.end(), [](auto pixel) { return pixel != 0; }),
+                    "flat mode-1 weapon mesh draws into its framebuffer");
+        face.vertices[2] = 99;
+        const std::array invalid_faces{face};
+        ok &= check(!mcr::render::rasterize_original_flat_weapon_mesh_mode1(
+                        pixels, 16, 16, vertices, invalid_faces, matrix, matrix, {0, 0, 0}, {6, 6}),
+                    "flat mode-1 weapon mesh rejects invalid face indices");
+    }
+    {
+        const std::array<std::int32_t, 12> matrix{{256, 0, 0, 0, 0, 256, 0, 0, 0, 0, 256, 0}};
+        const auto shadow = mcr::render::project_original_weapon_shadow_mode1(
+            {-256, -128, 256, 128}, 0, matrix, -1, {10, 10});
+        ok &= check(shadow[0].x_16_16 == 10 * 65536 - 65536 - 2560 &&
+                    shadow[0].y == 10 && shadow[2].x_16_16 == 10 * 65536 + 65536 - 2560 &&
+                    shadow[2].y == 9,
+                    "projectile shadow projects source bounds and height correction");
+    }
+    {
+        const auto encoded = make_material_payload();
+        const auto parsed = mcr::formats::decode_asphalt_duell_mesh_payload(encoded);
+        const auto* payload = std::get_if<mcr::formats::AsphaltDuellMeshPayloadView>(&parsed);
+        mcr::render::VehicleMesh mesh;
+        mesh.faces.resize(1U);
+        mesh.faces[0].raw_color_components = {32U, 128U, 192U};
+        ok &= check(payload && mcr::render::replace_vehicle_face_color_with_texture_average(
+                        mesh, *payload, 1U, {32U, 128U, 192U}) &&
+                    mesh.faces[0].raw_color_components == std::array<std::uint8_t, 3>{127U, 0U, 0U},
+                    "race loader replaces matching face key with selected texture average");
+        constexpr std::array<std::array<std::uint8_t, 3>, 5> model0_keys{{
+            {255U, 255U, 0U}, {0U, 0U, 255U}, {0U, 255U, 255U},
+            {0U, 255U, 0U}, {146U, 146U, 0U},
+        }};
+        for (const auto key : model0_keys) {
+            mesh.faces[0].raw_color_components = key;
+            ok &= check(payload && mcr::render::apply_original_vehicle_race_face_colors(mesh, *payload, 0U) &&
+                        mesh.faces[0].raw_color_components == std::array<std::uint8_t, 3>{127U, 0U, 0U},
+                        "model-0 race loader replaces all captured color keys");
+        }
+        const auto invalid = make_material_payload(true);
+        const auto bad_parsed = mcr::formats::decode_asphalt_duell_mesh_payload(invalid);
+        const auto* bad = std::get_if<mcr::formats::AsphaltDuellMeshPayloadView>(&bad_parsed);
+        const auto before = mesh.faces[0].raw_color_components;
+        ok &= check(bad && !mcr::render::replace_vehicle_face_color_with_texture_average(
+                        mesh, *bad, 1U, before) && mesh.faces[0].raw_color_components == before,
+                    "invalid texture palette leaves face colors unchanged");
+    }
     auto wheel_region = make_wheel_material_region();
     const auto wheel_texture_result =
         mcr::render::decode_pinned_wheel_texture_region(wheel_region);
@@ -212,6 +311,12 @@ int main() {
                     std::get<mcr::render::PinnedWheelTextureError>(missing_noise).code ==
                         mcr::render::PinnedWheelTextureErrorCode::cannot_open,
                 "pinned smoke noise loader rejects missing executable paths cleanly");
+    const auto missing_weapon_tables =
+        mcr::render::load_pinned_weapon_visual_lookup("nonexistent-asphalt-duell.exe");
+    ok &= check(std::holds_alternative<mcr::render::PinnedWheelTextureError>(missing_weapon_tables) &&
+                    std::get<mcr::render::PinnedWheelTextureError>(missing_weapon_tables).code ==
+                        mcr::render::PinnedWheelTextureErrorCode::cannot_open,
+                "weapon lookup loader rejects missing executable paths");
 
     auto encoded = make_payload({0, 1, 2, 3}, {0, 2, 3, 0});
     const auto decoded = mcr::formats::decode_asphalt_duell_mesh_payload(encoded);
@@ -895,6 +1000,14 @@ int main() {
                     pixels[0] == 0x7befU && pixels[1] == 0xffffU &&
                     pixels[4] == 0x7befU && pixels[5] == 0xffffU,
                     "ground shadow halves RGB565 only in unmasked spans");
+        std::fill(pixels.begin(), pixels.end(), 0xffffU);
+        const auto flat = mcr::render::original_flat_ground_shadow_rgb565(0x787671U);
+        ok &= check(flat == 0x2924U &&
+                    mcr::render::apply_native_ground_shadow_rgb565(
+                        pixels, 4, 4, square, rows, 0, 1, flat) &&
+                    pixels[0] == 0x2924U && pixels[1] == 0xffffU &&
+                    pixels[4] == 0x2924U && pixels[5] == 0xffffU,
+                    "non-realistic ground shadow fills original course color only in unmasked spans");
     }
 
     {
@@ -994,6 +1107,11 @@ int main() {
                 !mcr::render::native_sprite_pixel_visible(sprite_rows, 5, 4, 5, 0x6U) &&
                 mcr::render::native_sprite_pixel_visible(sprite_rows, 5, 4, 5, 0x4U),
             "sprite pixels follow the half-open course runs and the layer mask");
+        ok &= check(mcr::render::native_weapon_pixel_visible(sprite_rows, 5, 4, 5, 0x6U) &&
+                        !mcr::render::native_weapon_pixel_visible(sprite_rows, 5, 5, 5, 0x6U) &&
+                        mcr::render::native_weapon_pixel_visible(sprite_rows, 5, 5, 5, 0x4U) &&
+                        !mcr::render::native_weapon_pixel_visible(sprite_rows, 5, 4, 6, 0x6U),
+                    "weapon visibility uses inclusive run endpoints and layer mask");
 
         mcr::render::NativeVisibilityRuns masked_rows;
         masked_rows.rows = {
@@ -1207,6 +1325,23 @@ int main() {
                         quads.back().alpha1 == 0 && quads[1].alpha0 > 0 &&
                         quads[1].u0 == (6 << 8) / 20,
                     "FUN_0043a7d0 ribbon builder generates tapered quads with noise row mapping");
+
+        // FUN_00439d10 adds the x and z products before y, storing once.
+        const std::array<float, 16U> cancellation_camera{{
+            16777216.0F, 1.0F, -16777216.0F, 50.0F,
+            0.0F, 0.0F, 0.0F, -20.0F,
+            0.0F, 0.0F, 1.0F, 0.0F,
+            0.0F, 0.0F, 0.0F, 1.0F,
+        }};
+        const std::array<mcr::render::NativeSmokeTrailPuffInput, 2U> cancellation_puffs{{
+            {1.0, 1.0, 1.0, 24, 0U, 0U, 0U, 1.0F, 0.0F},
+            {1.0, 1.0, 1.0, 24, 1U, 0U, 0U, 1.0F, 0.0F},
+        }};
+        const auto cancellation = mcr::render::build_native_smoke_ribbon_quads(
+            cancellation_puffs, cancellation_camera, {0.0F, 0.0F}, 0, 0, 64, 64);
+        ok &= check(cancellation.size() == 1U &&
+                    (cancellation[0].vertices[0].x_16_16 >> 16) == 51,
+                    "smoke projection preserves original accumulation order");
 
         const auto fallback_noise = mcr::render::fallback_smoke_noise_table();
         std::vector<std::uint16_t> pixels(64U * 64U, 0x2104U);
@@ -2025,6 +2160,130 @@ int main() {
                         !same_shadow_polygon(shadow_flat_ref0->polygon,
                                              shadow_posed->polygon),
                     "ground shadow projection responds to z_alignment_reference, height_above_ground, pose, and viewport culling");
+    }
+
+    {
+        std::array<std::uint8_t, 1024U> opacity{}, intensity{};
+        ok &= check(mcr::render::original_weapon_quad_palette(4) == 0U &&
+                        mcr::render::original_weapon_quad_palette(8) == 1U &&
+                        !mcr::render::original_weapon_quad_palette(0) &&
+                        !mcr::render::original_weapon_quad_palette(9),
+                    "Laser and Disruptor select their original quad palette banks");
+        ok &= check(mcr::render::original_quantum_sprite_frame(719) == 5U &&
+                        mcr::render::original_quantum_sprite_frame(713) == 4U &&
+                        mcr::render::original_quantum_sprite_frame(689) == 0U &&
+                        mcr::render::original_quantum_sprite_frame(683) == 5U &&
+                        mcr::render::original_quantum_sprite_frame(684) == 0U &&
+                        !mcr::render::original_quantum_sprite_frame(-1),
+                    "Quantumtorpedo animation follows remaining lifetime and wraps");
+        const std::array<std::byte, 4U> colors{{std::byte{1}, std::byte{1}, std::byte{1}, std::byte{1}}};
+        const std::array<std::byte, 2U> alphas{{std::byte{0x88}, std::byte{0x48}}};
+        const mcr::formats::Bm15SpriteFrame frame{4U, 1U, 0, 0, colors, alphas};
+        const std::array<std::uint16_t, 2U> colors565{{0U, 0xf800U}};
+        mcr::render::NativeVisibilityRuns sprite_runs;
+        sprite_runs.rows = {{{0, 1, 0U}, {1, 2, 2U}, {2, 3, 4U}, {3, 4, 0U}}};
+        std::array<std::uint16_t, 4U> sprite_pixels{{0x001fU, 0x001fU, 0x001fU, 0x001fU}};
+        ok &= check(mcr::render::composite_original_weapon_sprite(
+                        sprite_pixels, 4, 1, frame, colors565, 0, 0, 0U, &sprite_runs) &&
+                        sprite_pixels == std::array<std::uint16_t, 4U>{{0xf800U, 0x001fU, 0x001fU, 0xf800U}},
+                    "ground weapon sprite obeys both visibility mask bits");
+        sprite_pixels.fill(0x001fU);
+        ok &= check(mcr::render::composite_original_weapon_sprite(
+                        sprite_pixels, 4, 1, frame, colors565, 0, 0, 1U, &sprite_runs) &&
+                        sprite_pixels == std::array<std::uint16_t, 4U>{{0xf800U, 0xf800U, 0x001fU, 0xf800U}},
+                    "raised weapon sprite ignores code 2 and hides code 4");
+        sprite_pixels.fill(0x001fU);
+        ok &= check(mcr::render::composite_original_weapon_sprite(
+                        sprite_pixels, 4, 1, frame, colors565, 0, 0, 0xffU, &sprite_runs) &&
+                        sprite_pixels == std::array<std::uint16_t, 4U>{{0xf800U, 0xf800U, 0x780fU, 0xf800U}},
+                    "unmasked weapon sprite blends and draws through visibility codes");
+        const auto palettes = mcr::render::make_original_weapon_visual_palettes_rgb565();
+        ok &= check(palettes[0][0] == 0xd7faU && palettes[0][25] == 0x0fe1U &&
+                        palettes[0][31] == 0x0fe1U && palettes[1][0] == 0xeebfU &&
+                        palettes[1][25] == 0xa05fU && palettes[1][31] == 0xa05fU,
+                    "weapon palettes use original RGB565 interpolation and capped endpoint");
+        opacity[0] = 0U; opacity[1] = 255U; opacity[2] = 128U;
+        intensity[0] = 0U; intensity[1] = 255U; intensity[2] = 128U;
+        const auto converted = mcr::render::prepare_original_weapon_visual_lookup(opacity, intensity);
+        ok &= check(converted.alpha[0] == 8U && converted.alpha[1] == 0U &&
+                        converted.alpha[2] == 4U && converted.intensity[0] == 0U &&
+                        converted.intensity[1] == 30U && converted.intensity[2] == 15U,
+                    "weapon visual table conversion honors original integer rounding");
+        using mcr::render::blend_original_weapon_visual_pixel;
+        ok &= check(blend_original_weapon_visual_pixel(0x001fU, 0U, 0xf800U) == 0x001fU &&
+                        blend_original_weapon_visual_pixel(0x001fU, 8U, 0xf800U) == 0xf800U &&
+                        blend_original_weapon_visual_pixel(0x001fU, 4U, 0xf800U) == 0x780fU,
+                    "weapon visual RGB565 blend covers transparent, opaque and mixed pixels");
+    }
+    {
+        using mcr::render::OriginalWeaponVisualVertex;
+        const std::array<float, 16U> identity{{1, 0, 0, 0, 0, 1, 0, 0,
+                                               0, 0, 1, 0, 0, 0, 0, 1}};
+        const auto no_rotation = mcr::render::compose_original_weapon_visual_transform(identity, {0, 0, 0});
+        const auto quarter_turn = mcr::render::compose_original_weapon_visual_transform(identity, {16384, 0, 0});
+        ok &= check(no_rotation == identity && std::abs(quarter_turn[0]) < 1e-5F &&
+                        std::abs(quarter_turn[1] + 1.0F) < 1e-5F &&
+                        std::abs(quarter_turn[4] - 1.0F) < 1e-5F,
+                    "weapon transform respects identity and quarter-turn angle words");
+        const auto laser_quad = mcr::render::prepare_original_laser_quad({1, 0, 0}, identity, {20, 30});
+        ok &= check(laser_quad && (*laser_quad)[0].x_16_16 == 20 * 65536 + 17 * 256 &&
+                        !mcr::render::prepare_original_laser_quad({0, 0, 0}, identity, {20, 30}),
+                    "Laser quad projects local coordinates and rejects zero direction");
+        const std::array<std::int32_t, 12U> transform{{
+            65536, 0, 0, 0, 0, 65536, 0, 0, 0, 0, 0, 0}};
+        const auto projected = mcr::render::project_original_weapon_visual_vertex(
+            {2, -3, 0}, transform, {20, 30});
+        ok &= check(projected.x_16_16 == 22 * 65536 && projected.y == 33,
+                    "weapon projection applies fixed-point transform and inverted screen Y");
+        mcr::render::OriginalWeaponVisualLookup lookup;
+        lookup.alpha.fill(8U);
+        std::array<std::uint16_t, 32U> palette{};
+        palette[0] = 0xf800U;
+        const std::array<OriginalWeaponVisualVertex, 4U> quad{{
+            {1 << 16, 1}, {5 << 16, 1}, {5 << 16, 4}, {1 << 16, 4}}};
+        std::array<std::uint16_t, 36U> pixels{};
+        const bool drawn = mcr::render::rasterize_original_weapon_visual_unoccluded(
+            pixels, 6, 6, quad, lookup, palette);
+        bool correct = drawn;
+        for (int y = 0; y < 6; ++y) for (int x = 0; x < 6; ++x) {
+            const auto expected = y >= 1 && y < 4 && x >= 1 && x < 5 ? 0xf800U : 0U;
+            correct &= pixels[static_cast<std::size_t>(y * 6 + x)] == expected;
+        }
+        ok &= check(correct, "weapon quad uses half-open scanline and edge bounds");
+        std::array<std::uint8_t, 36U> occluded{};
+        occluded[2U * 6U + 3U] = 1U;
+        pixels.fill(0U);
+        ok &= check(mcr::render::rasterize_original_weapon_visual_unoccluded(
+                        pixels, 6, 6, quad, lookup, palette, occluded) &&
+                        pixels[2U * 6U + 3U] == 0U && pixels[2U * 6U + 4U] == 0xf800U,
+                    "weapon visibility mask hides selected pixels without stopping the span");
+        const auto before = pixels;
+        ok &= check(!mcr::render::rasterize_original_weapon_visual_unoccluded(
+                        pixels, 7, 6, quad, lookup, palette) && pixels == before,
+                    "weapon quad rejects undersized surfaces");
+    }
+    {
+        std::array<float, 16U> matrix{};
+        matrix[0] = matrix[5] = 256.0F;
+        matrix[10] = matrix[15] = 1.0F;
+        std::vector<std::uint16_t> horizontal(64U * 64U, 0U), vertical = horizontal;
+        mcr::render::draw_approximate_laser(horizontal, 64, 64, {0, 0, 0}, {1, 0, 0},
+                                            matrix, {0, 0}, {-32, -32});
+        mcr::render::draw_approximate_laser(vertical, 64, 64, {0, 0, 0}, {0, 1, 0},
+                                            matrix, {0, 0}, {-32, -32});
+        const auto count = [](const auto& image) {
+            return std::count_if(image.begin(), image.end(), [](auto pixel) { return pixel != 0; });
+        };
+        ok &= check(count(horizontal) > 0 && count(vertical) > 0 &&
+                        horizontal != vertical && horizontal[32U * 64U + 40U] != 0 &&
+                        vertical[32U * 64U + 40U] == 0,
+                    "Laser visual follows direction and paints a green streak");
+        const auto before = horizontal;
+        mcr::render::draw_approximate_laser(horizontal, 64, 64, {0, 0, 0}, {0, 0, 0},
+                                            matrix, {0, 0}, {-32, -32});
+        mcr::render::draw_approximate_laser(horizontal, 65, 64, {0, 0, 0}, {1, 0, 0},
+                                            matrix, {0, 0}, {-32, -32});
+        ok &= check(horizontal == before, "Laser visual rejects invalid direction and surface");
     }
 
     return ok ? 0 : 1;

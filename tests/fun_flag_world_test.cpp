@@ -1,6 +1,8 @@
 #include "mcr/simulation/fun_flag_world.hpp"
 #include "mcr/simulation/fun_refill_world.hpp"
+#include "mcr/simulation/fun_rear_mine_world.hpp"
 #include "mcr/simulation/fun_vehicle_lifecycle.hpp"
+#include "mcr/simulation/original_object_contact.hpp"
 
 #include <array>
 #include <iostream>
@@ -45,6 +47,73 @@ int main() {
     refill_world.reset();
     check(refill_world.objects().empty(), "refill objects reset");
     const FunObjectiveCandidate candidate{0, 0, 0, {0.0F, 0.0F, 0.0F}, 0};
+    {
+        // r208 fills an Original allocator clone with flag slot 0, pickup
+        // slot 1 and mines in the rest, then creates a mine and another flag.
+        FunObjectClock clock;
+        OriginalVehicleState collector{}; collector.pos_x = 5.0;
+        OriginalVehicleParameters params{};
+        const std::array<FunFlagVehicle, 1> vehicles{{{&collector, &params, 0.0F}}};
+        FunFlagWorld flag({candidate}, std::nullopt, 1U);
+        flag.use_shared_object_clock(&clock);
+        FunModeSession session({FunMode::capture_flag, FunLimitKind::score, 10, 1});
+        flag.update(session, vehicles);
+        check(flag.ground_flag().has_value() && clock.pool.at(0U).kind == 11U,
+              "ground flag owns protected pool slot zero");
+        FunRefillWorld pickups(course, &clock);
+        pickups.probe_set_objects({{{{0.0F, 0.0F, 0.0F}, 0U, 0}, 9U}});
+        FunRearMineWorld rear(course.world_half_extent(), nullptr, &clock);
+        OriginalVehicleState owner{}; owner.car_active = true;
+        FunRefillState equipment{}; equipment.rear_remaining = 700U;
+        for (std::size_t i = 2U; i < 600U; ++i) {
+            const auto result = rear.deploy(owner, equipment, 0U, 0, true);
+            check(result.mine_created && rear.mines().back().slot == i, "flag pool fills in slot order");
+        }
+        const auto replacement = rear.deploy(owner, equipment, 0U, 0, true);
+        check(replacement.object_evicted && rear.mines().back().slot == 1U &&
+                  pickups.objects().empty() && flag.ground_flag().has_value() &&
+                  clock.pool.at(0U).kind == 11U,
+              "mine evicts pickup and preserves the protected flag");
+        FunFlagWorld second({candidate}, std::nullopt, 1U);
+        second.use_shared_object_clock(&clock);
+        FunModeSession second_session({FunMode::capture_flag, FunLimitKind::score, 10, 1});
+        second.update(second_session, vehicles);
+        check(second.ground_flag().has_value() && second.allocation_evicted() &&
+                  clock.pool.at(0U).kind == 11U && clock.pool.at(1U).kind == 11U,
+              "second flag replaces first eligible mine, matching the prepared clone");
+        rear.reset();
+        check(clock.pool.at(0U).kind == 11U && clock.pool.at(1U).kind == 11U &&
+                  clock.pool.active_count() == 2U,
+              "rear reset cannot release either protected flag slot");
+        collector.pos_x = 0.0;
+        flag.stage_update(session, vehicles);
+        flag.update(session, vehicles);
+        check(session.carrier() == 0U && !flag.ground_flag() && !clock.pool.is_active(0U),
+              "flag collection releases its shared slot");
+        const auto after_contact = rear.deploy(owner, equipment, 0U, 0, true);
+        check(after_contact.mine_created && rear.mines().back().slot == 0U,
+              "collected flag slot is reusable");
+        flag.reset();
+        check(clock.pool.at(0U).kind == 0U && clock.pool.at(1U).kind == 11U,
+              "reset cannot release a slot reassigned after collection");
+        flag.use_shared_object_clock(nullptr);
+        second.use_shared_object_clock(nullptr);
+    }
+    {
+        FunObjectClock clock;
+        for (std::size_t i = 0; i < 600U; ++i)
+            check(clock.allocate({11U, 0.0F, 0.0F, 0.0F, 100}).has_value(), "protected pool fixture fills");
+        FunFlagWorld flag({candidate}, std::nullopt, 1U);
+        flag.use_shared_object_clock(&clock);
+        OriginalVehicleState far{}; far.pos_x = 5.0;
+        OriginalVehicleParameters params{};
+        const std::array<FunFlagVehicle, 1> vehicles{{{&far, &params, 0.0F}}};
+        FunModeSession session({FunMode::capture_flag, FunLimitKind::score, 10, 1});
+        flag.update(session, vehicles);
+        check(flag.placement_failed() && !flag.ground_flag() && clock.pool.active_count() == 600U,
+              "full protected pool refuses flag allocation without replacing another flag");
+        flag.use_shared_object_clock(nullptr);
+    }
     {
         // Original prepared Keep run 20261204T020742Z-2589387, lifecycle
         // rows 740..742: the established carrier is destroyed at 741, while
@@ -114,8 +183,11 @@ int main() {
         check(!dying.car_active && keep.carrier() == 0U && keep.score(0) == 1 &&
               keep.keep_counter() == 239,
               "fatal flag contact matches original pickup and point at tick 500");
+        check(fatal_world.flag_collected_by() == std::optional<std::size_t>(0U),
+              "fatal contact still records the pickup of the dying car");
         fatal_world.update(keep, dying_vehicles);
         keep.tick();
+        check(!fatal_world.flag_collected_by(), "no pickup is recorded at the loss update");
         check(!keep.carrier() && keep.score(0) == 1 && keep.keep_counter() == 238 &&
               fatal_world.ground_flag(),
               "fatal flag contact matches original loss and retained point at tick 501");
@@ -141,6 +213,11 @@ int main() {
     world.update(capture, vehicles);
     check(capture.carrier() == 0 && !world.ground_flag() && capture.score(0) == 0,
           "contact picks up without capture score");
+    check(world.flag_collected_by() == std::optional<std::size_t>(0U),
+          "the pickup update records the collecting participant (kind 23 cue source)");
+    world.update(capture, vehicles);
+    check(!world.flag_collected_by() && capture.carrier() == 0U,
+          "a carried flag is not collected again; the record clears each update");
 
     // Replay the contact window from the natural world-41 CTF run documented
     // in MCR-12-FUN-NATURAL-PICKUP.md. These observed x86 vehicle dimensions
@@ -465,5 +542,61 @@ int main() {
     car.car_active = true;
     keep_world.update(keep, vehicles);
     check(keep.carrier() == 0 && keep.score(0) == 1, "keep pickup uses same contact");
+
+    // Captured CTF onset (run mcr13-pickup-flag-audio-a, world 41, model 0; MCR-13 round 211).
+    // FUN_0040cf60 tests the flag with its definition radius 0.05 (dispatch row +0x10, static)
+    // and the car extent +0x7e0 (0.0452568382, aspect +0x7e4). The probe half-length +0x80c
+    // (0.0892138705) is not the contact extent: with it, tick 2534 would already touch the flag,
+    // which the capture refutes. Flag position (-0.9375, 5.15625, 0) is the placed flag.
+    const auto object_touch = [](double x, double y, double yaw, double fx, double fy,
+                                 float extent, float object_x, float object_y,
+                                 double radius) {
+        OriginalVehicleState car;
+        car.pos_x = x;
+        car.pos_y = y;
+        car.yaw = yaw;
+        car.forward_x = fx;
+        car.forward_y = fy;
+        car.car_active = true;
+        OriginalVehicleParameters params;
+        params.bounding_radius = extent;
+        params.aspect_scale = 0.5072847605F;
+        return original_object_contact(car, params, object_x, object_y, 0.0F, radius);
+    };
+    constexpr float flag_x = -0.9375F, flag_y = 5.15625F;
+    check(!object_touch(-0.8789589787398313, 5.412418466665926, 4.31968989925,
+                        -0.3826834318439899, -0.9238795327271334, 0.0452568382F,
+                        flag_x, flag_y, 0.05),
+          "captured tick 2534 is outside the flag contact");
+    check(object_touch(-0.8789589787398313, 5.412418466665926, 4.31968989925,
+                       -0.3826834318439899, -0.9238795327271334, 0.0892138705F,
+                       flag_x, flag_y, 0.05),
+          "the probe half-length would touch at tick 2534 (refuted by the capture)");
+    check(!object_touch(-0.913148845095545, 5.336315038864484, 4.3678303353925445,
+                        -0.33778129595811657, -0.9412246257407715, 0.0452568382F,
+                        flag_x, flag_y, 0.05),
+          "captured tick 2539 is outside the flag contact (margin +0.0025)");
+    check(object_touch(-0.9196221077591162, 5.321004401733947, 4.391905180721532,
+                       -0.31502576355967177, -0.9490831198022889, 0.0452568382F,
+                       flag_x, flag_y, 0.05),
+          "captured tick 2540 is inside the flag contact (margin -0.0060)");
+
+    // Captured course oil (run mcr13-c49-oil-a, world 49 type-0 record at (0.030587, -6.122852),
+    // definition 6, radius 0 from the dispatch row). Telemetry: recovery 0 -> 180 at tick 539,
+    // with the key 411 cue at the record position in the same tick. Full-health Armor Up
+    // (same run, object (0.61275, -6.12273)): contact at tick 576 with health 60 unchanged.
+    check(!object_touch(-0.06316318570523305, -6.122852, 0.0, 1.0, 0.0, 0.0452568382F,
+                        0.030587F, -6.122852F, 0.0),
+          "captured tick 538 is outside the course-oil contact");
+    check(object_touch(-0.051965369026879864, -6.122852, 0.0, 1.0, 0.0, 0.0452568382F,
+                       0.030587F, -6.122852F, 0.0),
+          "captured tick 539 is inside the course-oil contact (oil recovery 180)");
+    constexpr float armor_x = 0.6127499341964722F, armor_y = -6.122734069824219F;
+    check(!object_touch(0.42247898913115417, -6.122852, 0.0, 1.0, 0.0, 0.0452568382F,
+                        armor_x, armor_y, 0.05),
+          "captured tick 575 is outside the Armor Up contact");
+    check(object_touch(0.4355908480602027, -6.122852, 0.0, 1.0, 0.0, 0.0452568382F,
+                       armor_x, armor_y, 0.05),
+          "captured tick 576 is inside the Armor Up contact (health 60 at full)");
     return failures == 0 ? 0 : 1;
 }

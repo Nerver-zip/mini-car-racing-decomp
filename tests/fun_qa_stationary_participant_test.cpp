@@ -7,6 +7,7 @@
 
 #include "mcr/simulation/fun_qa_stationary_participants.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <iostream>
@@ -36,7 +37,7 @@ struct DuelOutcome {
 // Owner pose copied from the natural Laser duel regression (world 41 capture);
 // the fixture target is placed 2.0 m straight ahead of it on the flat test world.
 DuelOutcome run_duel(std::int32_t weapon_id, FunRefillSlot slot, std::size_t count,
-                     int score_limit, std::uint64_t max_ticks) {
+                     int score_limit, std::uint64_t max_ticks, double first_distance = 2.0) {
     const auto flat_world = CourseCollisionWorld::from_triangles(
         {{3.0, -4.0, 0.0}, {7.0, -4.0, 0.0}, {7.0, 0.0, 0.0}, {3.0, 0.0, 0.0}},
         {{{0, 1, 2}, {-1, -1, 1}, 0, 0, 0, 0, 0},
@@ -53,7 +54,7 @@ DuelOutcome run_duel(std::int32_t weapon_id, FunRefillSlot slot, std::size_t cou
     owner.forward_y = 0.423;
     owner.yaw = std::atan2(owner.forward_y, owner.forward_x);
 
-    FunQaStationaryParticipants fixture(flat_world, owner, params, count);
+    FunQaStationaryParticipants fixture(flat_world, owner, params, count, first_distance);
     const std::size_t participants = 1U + fixture.size();
     FunModeSession session({FunMode::deathmatch, FunLimitKind::score, score_limit, participants});
     FunCombatAttribution combat(participants);
@@ -109,7 +110,58 @@ int main() {
             ++failures;
         }
     };
+    {
+        const auto world = CourseCollisionWorld::from_triangles(
+            {{-5.0, -5.0, 0.0}, {5.0, -5.0, 0.0}, {5.0, 5.0, 0.0}, {-5.0, 5.0, 0.0}},
+            {{{0, 1, 2}, {-1, -1, 1}, 0, 0, 0, 0, 0},
+             {{0, 2, 3}, {0, -1, -1}, 0, 0, 0, 0, 0}});
+        auto params = OriginalVehicleParameters::from_model_index(0U, 0U, 0U, 0U);
+        params.low_health_emitter_local = std::array<float, 3>{-0.06F, 0.0F, 0.05F};
+        OriginalVehicleState owner{};
+        owner.car_active = true;
+        owner.forward_x = 1.0; owner.forward_y = 0.0; owner.face_id = 0;
+        FunQaStationaryParticipants fixture(world, owner, params, 1U, 1.0, true);
+        auto expected = fixture.car(0);
+        std::uint8_t protection = 0;
+        check(step_original_vehicle(expected, {}, params, world, nullptr, nullptr, true, &protection),
+              "reference fixture physics step succeeds");
+        FunCombatAttribution attribution(2);
+        fixture.pre_step(attribution);
+        // pre_step runs the motion only; the loop's contact_step follows the car-to-car pass.
+        check(fixture.car(0).tick + 1 == expected.tick,
+              "opt-in target's pre_step runs the motion half (the tick advances in the contact)");
+        fixture.contact_step();
+        const auto& actual = fixture.car(0);
+        check(actual.tick == expected.tick && actual.pos_x == expected.pos_x &&
+              actual.pos_y == expected.pos_y && actual.pos_z == expected.pos_z &&
+              actual.low_health_emitter_source == expected.low_health_emitter_source &&
+              actual.low_health_emitter_history_size == 1,
+              "opt-in target runs the production physics across pre_step and contact_step and publishes the pre-contact source");
+    }
 
+    {
+        const auto world = CourseCollisionWorld::from_triangles({}, {});
+        auto params = OriginalVehicleParameters::from_model_index(0U, 0, 0, 0);
+        params.low_health_emitter_local = std::array<float, 3U>{-0.06F, 0.0F, 0.05F};
+        OriginalVehicleState owner{};
+        owner.car_active = true; owner.max_health = owner.current_health = 60;
+        FunQaStationaryParticipants fixture(world, owner, params, 1U, 0.9);
+        FunModeSession session({FunMode::deathmatch, FunLimitKind::score, 5, 2});
+        FunCombatAttribution combat(2);
+        std::uint32_t rng = 0xa2974c77U;
+        for (int i = 0; i < 24; ++i) fixture.pre_step(combat);
+        check(fixture.car(0).low_health_emitter_history_size == 24U,
+              "stationary visual fixture retains emitter history");
+        fixture.targets()[0].car->current_health = 20;
+        fixture.post_step(session, combat, &rng);
+        fixture.pre_step(combat);
+        fixture.post_step(session, combat, &rng);
+        check(fixture.low_health(0).particles()[0].active && fixture.low_health(0).particles()[0].velocity_known,
+              "stationary visual fixture exposes the original-seeded plume ring");
+        fixture.reset();
+        check(fixture.car(0).low_health_emitter_history_size == 0U && !fixture.low_health(0).particles()[0].active,
+              "fixture reset clears presentation history and ring");
+    }
     {
         // Laser (ID 4): twin 20-damage beams. Two pulls take the fixture 60 -> 20 -> -20.
         const auto laser = run_duel(4, {3U, 1U, 3U}, 1U, 1, 6000U);
@@ -135,6 +187,11 @@ int main() {
               "Laser duel: standings rank the owner first with one elimination");
     }
     {
+        const auto close = run_duel(4, {3U, 1U, 3U}, 1U, 1, 6000U, 0.9);
+        check(close.destroyed && close.owner_score == 1 && close.respawn_tick == close.destroyed_tick + 120U,
+              "nearby visual fixture still receives Laser hits and respawns");
+    }
+    {
         // Missile (ID 3): 40-damage hits. Two shots take the fixture 60 -> 20 -> -20.
         const auto missile = run_duel(3, {2U, 1U, 2U}, 1U, 1, 6000U);
         check(missile.destroyed && missile.owner_score == 1 && missile.combat_0_1 == 1,
@@ -155,6 +212,34 @@ int main() {
               "solo control: no fixture means no target hits or elimination");
         check(solo.standings.size() == 1U && solo.standings[0].rank == 1U,
               "solo control: standings keep one row");
+    }
+    {
+        // QA-only drop (MCR_QA_FUN_TARGET_DROP): the Original laser target is prepared at
+        // z = 0.04 m and falls under the vehicle physics (mcr13-r5-laser-original-a,
+        // fun_duel_pose.bin rows 499 to 517): z(n) = 0.04 - (0.04 / 192) * n(n+1) / 2.
+        // Touchdown (row 518) is not asserted here: the flat test world does not clamp
+        // at n = 20, while the course run reaches z = 0 at the laser hit.
+        const auto world = CourseCollisionWorld::from_triangles(
+            {{-5.0, -5.0, 0.0}, {5.0, -5.0, 0.0}, {5.0, 5.0, 0.0}, {-5.0, 5.0, 0.0}},
+            {{{0, 1, 2}, {-1, -1, 1}, 0, 0, 0, 0, 0},
+             {{0, 2, 3}, {0, -1, -1}, 0, 0, 0, 0, 0}});
+        const auto params = OriginalVehicleParameters::from_model_index(0U, 0U, 0U, 0U);
+        OriginalVehicleState owner{};
+        owner.car_active = true;
+        owner.max_health = owner.current_health = 60;
+        owner.forward_x = 0.0; owner.forward_y = 1.0; owner.face_id = 0;
+        owner.yaw = std::atan2(owner.forward_y, owner.forward_x);
+        FunQaStationaryParticipants fixture(world, owner, params, 1U, 0.9, true);
+        fixture.prepare_original_drop_height(0.04);
+        FunCombatAttribution attribution(2);
+        double worst = 0.0;
+        for (int n = 1; n <= 19; ++n) {
+            fixture.pre_step(attribution);
+            fixture.contact_step();
+            const double expected = 0.04 - (0.04 / 192.0) * n * (n + 1) / 2.0;
+            worst = std::max(worst, std::abs(fixture.car(0).pos_z - expected));
+        }
+        check(worst < 1e-6, "QA target drop follows the Original fall track over ticks 1 to 19");
     }
     if (failures != 0) {
         std::cerr << failures << " fun QA stationary participant check(s) failed\n";

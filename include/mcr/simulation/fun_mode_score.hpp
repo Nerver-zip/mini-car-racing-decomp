@@ -19,7 +19,10 @@ public:
     // A caller supplies an already validated attributed elimination. Weapon
     // damage and attribution are intentionally outside this scoring layer.
     void credited_elimination(std::size_t attacker, std::size_t victim);
-    // The exact meaning of the original penalty flag remains unresolved.
+    // QA starting state only. Does not register an elimination or a bonus.
+    void probe_set_deathmatch_point(std::size_t participant) {
+        if (mode_ == FunMode::deathmatch) scores_.at(participant) = 1;
+    }
     void flagged_destruction_penalty(std::size_t participant);
     // Call only after the world has validated the original pickup/capture test.
     void flag_acquired(std::size_t participant);

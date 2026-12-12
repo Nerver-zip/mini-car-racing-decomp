@@ -126,15 +126,14 @@ course records (`record_type` 0..5) to runtime behavior for Increment 4.
 | --- | --- | --- |
 | Race init walks the record array (`[coord+0x83dc]`, count `[+0x83e4]`, stride `0x1c`) and, for record type 0, 1, 2 and 5, calls `FUN_0040f630(records, kind, layer, -1, 0)` with kind **6, 7, 8 and 12** respectively. Types 3 and 4 (the two booster arrows) are **not** spawned as objects here. | `0x4200d9..0x420190` | Observed |
 | `FUN_00421d70` assigns each record's layer (`+0x1a`) from the containing face (`FUN_00409ee0` ground query, `|dz| < [0x45cfa0]`). | `0x421d70..0x421f01` | Observed |
-| Object collision dispatch `FUN_0040fcd0` switches on object kind through the table at `0x410134`: kinds 0, 1, 2 -> cases 0..2; 10..13 -> cases 3..6; 20..23 -> cases 7..10; every other kind (including 6, 7, 8) -> `0x4100fa`, an empty case. | `0x40fcd0..0x410101` | Observed |
+| Object collision dispatch `FUN_0040fcd0` switches on object kind through the table at `0x410134`: kinds 0, 1, 2 -> cases 0..2; 10..13 -> cases 3..6; 20..23 -> cases 7..10; every other key (values above 23 and unlisted keys) -> `0x4100fa`, an empty case. The switch key is the dispatch key stored at `this + 32*def`, not the definition: definitions 6, 7, 8 and 12 use keys 10, 11, 12 and 13 (cases 3 to 6). Correction (round 209): an earlier version of this row said definitions 6, 7 and 8 hit the empty case; see `MCR-13-REAR-POOL-LIMITS.md` section 21. | `0x40fcd0..0x410101` | Observed |
 | Case 0 / case 2: `FUN_0040ef00(30 or 40)` then `FUN_0040d190(0.8)` (vertical kick `vz = (fwd . v_planar) * tan(pitch) + 0.8`) and, for case 2, `FUN_0040d1f0(point, 1.0)` (planar impulse away from the object, sets grip `+0x8b4 = 0`). | `0x40fcff`, `0x40fe2c`, `0x40d190`, `0x40d1f0` | Observed formulas; object identity unknown |
 | `FUN_0040efd0` sets `+0x888 = 1` and a spin direction `+0x88c = +-1` from the sign of smoothed steering `+0x894` (parity of `forward.x * [0x45c3b0]` when zero). The QA shim labels `+0x888` "oil_spin_active"; the label is **unverified**. | `0x40efd0..0x40f055` | Observed code; semantics inferred |
 | `FUN_0040e550` applies 20 damage once and a `+0x7a8` timer of `+0x8b8 / 5` ticks. | `0x40e550..0x40e593` | Observed |
 
 Open: which object kind each of oil / glue / water / green booster / red
-booster / mine maps to at collision time (kinds 6, 7, 8 hit an empty case in
-`FUN_0040fcd0`, so their effect is applied elsewhere, probably in the driver
-ground/surface pass), and the booster data path. None of this is
+booster / mine maps to at collision time (an earlier reading said definitions 6, 7 and 8 hit an empty case in
+`FUN_0040fcd0`; that is wrong, they dispatch through keys 10, 11 and 12, see `MCR-13-REAR-POOL-LIMITS.md` section 21), and the booster data path. None of this is
 reconstructed natively; no hazard behavior should be claimed from the
 `booster_timer` / `oil_spin_*` state fields, whose original-offset names were
 chosen by an earlier session without verification. An original QA capture

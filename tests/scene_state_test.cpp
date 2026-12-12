@@ -1,5 +1,6 @@
 #include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
 #include "mcr/render/scene_state.hpp"
+#include "mcr/render/native_drive_scene.hpp"
 
 #include <array>
 #include <bit>
@@ -13,6 +14,25 @@ namespace {
 int fail(const char* message) {
     std::cerr << "FAIL: " << message << '\n';
     return 1;
+}
+
+// Original scene list in r106: both shots bracket the player's car.
+int test_laser_scene_depths() {
+    const auto matrix = mcr::render::original_race_camera_matrix();
+    mcr::render::AffineQueueProjection transform{};
+    transform.screen_x_coefficients = {matrix[0], matrix[1], matrix[2]};
+    transform.screen_x_translation = matrix[3];
+    transform.vertical_depth_coefficients = {matrix[4], matrix[5], matrix[6]};
+    transform.vertical_depth_translation = matrix[7];
+    const auto first = mcr::render::project_affine_queue_point_bounded(
+        transform, {5.6210474967956543F, -1.5092140436172485F, 0.078350566327571869F});
+    const auto second = mcr::render::project_affine_queue_point_bounded(
+        transform, {5.6210474967956543F, -1.5692139863967896F, 0.078350566327571869F});
+    if (!first || !second || first.point.depth != 119004 || second.point.depth != 120050 ||
+        !(first.point.depth < 119261 && second.point.depth > 119261)) {
+        return fail("Laser depths must bracket the captured original car depth");
+    }
+    return 0;
 }
 
 int test_bounded_affine_projection() {
@@ -151,6 +171,23 @@ int test_a1_observed_projection_replay() {
 } // namespace
 
 int main() {
+    using mcr::render::effect_vehicle_draw_phase;
+    if (mcr::render::original_biased_scene_depth(125480) != 135480 ||
+        mcr::render::original_biased_scene_depth(std::numeric_limits<std::int32_t>::max()) != -2147473649)
+        return fail("flagged type-1 depth must use the original wrapping bias");
+    if (!(130652 < 139993 && mcr::render::original_biased_scene_depth(130652) > 139993))
+        return fail("type-2 smoke depth bias must change the owner-relative ordering");
+    // r161 tick 529: target, active EMP, world burst, contact burst, owner.
+    if (effect_vehicle_draw_phase(136300, 139993, 129010) != 1 ||
+        effect_vehicle_draw_phase(136498, 139993, 129010) != 1 ||
+        effect_vehicle_draw_phase(137559, 139993, 129010) != 1 ||
+        effect_vehicle_draw_phase(128000, 139993, 129010) != 0 ||
+        effect_vehicle_draw_phase(140000, 139993, 129010) != 2 ||
+        effect_vehicle_draw_phase(136300, 129010, 139993) != 1 ||
+        effect_vehicle_draw_phase(128000, 139993) != 0 ||
+        effect_vehicle_draw_phase(140000, 139993) != 2)
+        return fail("EMP effects must be split around observed vehicle depths");
+    if (test_laser_scene_depths() != 0) return 1;
     if (test_bounded_affine_projection() != 0) return 1;
     if (test_a1_observed_projection_replay() != 0) return 1;
 

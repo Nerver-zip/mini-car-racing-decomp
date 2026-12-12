@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -144,6 +145,52 @@ bool validate_real_dat(const char* path) {
     ok &= spark && spark->frames.size() == 10U &&
           spark->frames[0].width == 12U && spark->frames[0].height == 9U &&
           spark->frames[1].x_offset == -6 && spark->frames[1].y_offset == -9;
+
+    // Effect 21 is the single-frame projectile sprite selected for Plasma.
+    constexpr std::size_t plasma_offset = 52048U;
+    if (resource.size() <= plasma_offset) return false;
+    const auto plasma_result = parse_bm15_sprite_bank(
+        std::span<const std::byte>{resource}.subspan(plasma_offset));
+    const auto* plasma = std::get_if<Bm15SpriteBank>(&plasma_result);
+    ok &= plasma && plasma->frame_count == 1U && plasma->frames.size() == 1U &&
+          plasma->frames[0].width == 50U && plasma->frames[0].height == 33U &&
+          plasma->frames[0].x_offset == -25 && plasma->frames[0].y_offset == -9;
+    constexpr std::size_t quantum_offset = 55695U;
+    if (resource.size() <= quantum_offset) return false;
+    const auto quantum_result = parse_bm15_sprite_bank(
+        std::span<const std::byte>{resource}.subspan(quantum_offset));
+    const auto* quantum = std::get_if<Bm15SpriteBank>(&quantum_result);
+    ok &= quantum && quantum->frame_count == 6U && quantum->frames.size() == 6U &&
+          quantum->frames[0].width == 44U && quantum->frames[0].height == 44U &&
+          quantum->frames[0].x_offset == -22 && quantum->frames[0].y_offset == -22;
+
+    // Effect 22 is the single-frame cluster-fragment sprite (weapon 9, scene slot 2).
+    constexpr std::size_t fragment_offset = 55067U;
+    if (resource.size() <= fragment_offset) return false;
+    const auto fragment_result = parse_bm15_sprite_bank(
+        std::span<const std::byte>{resource}.subspan(fragment_offset));
+    const auto* fragment = std::get_if<Bm15SpriteBank>(&fragment_result);
+    ok &= fragment && fragment->frame_count == 1U && fragment->frames.size() == 1U &&
+          fragment->frames[0].width == 8U && fragment->frames[0].height == 7U &&
+          fragment->frames[0].x_offset == -4 && fragment->frames[0].y_offset == 0;
+
+    // The 26 type-1 effects (20, 21, 22, 23, 40, 41, 42, 50, 51, 60, 100, 110-123, 160)
+    // take scene slots 0-25 in ascending effect order; slot k is the k-th BM15 bank in
+    // resource order. Offsets and frame counts were scanned from the canonical DAT.
+    constexpr std::array<std::pair<std::size_t, std::uint16_t>, 26U> kSlotBanks{{
+        {9944U, 30U},    {52048U, 1U},    {55067U, 1U},    {55695U, 6U},    {73313U, 10U},
+        {79005U, 10U},   {84697U, 1U},    {85703U, 10U},   {94356U, 10U},   {103390U, 30U},
+        {113592U, 13U},  {130138U, 10U},  {142829U, 23U},  {178661U, 19U},  {222645U, 22U},
+        {459151U, 9U},   {474534U, 9U},   {489458U, 10U},  {501246U, 30U},  {565031U, 9U},
+        {575374U, 29U},  {650329U, 30U},  {703254U, 1U},   {704428U, 1U},   {705602U, 25U},
+        {1124481U, 2U}}};
+    for (const auto& [offset, frames] : kSlotBanks) {
+        if (resource.size() <= offset) return false;
+        const auto slot_result = parse_bm15_sprite_bank(
+            std::span<const std::byte>{resource}.subspan(offset));
+        const auto* slot_bank = std::get_if<Bm15SpriteBank>(&slot_result);
+        ok &= slot_bank && slot_bank->frame_count == frames;
+    }
 
     // Rear-object DAT 357 BM15 banks (FUN_0040f060: mine, oil, glue, emp, cluster).
     struct RearBankExpect {

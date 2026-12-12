@@ -2,6 +2,8 @@
 
 #include "mcr/simulation/fun_refill.hpp"
 #include "mcr/simulation/fun_initial_pickups.hpp"
+#include "mcr/simulation/fun_low_health_latch.hpp"
+#include "mcr/simulation/fun_object_buckets.hpp"
 #include "mcr/simulation/original_object_contact.hpp"
 
 #include <cstddef>
@@ -12,93 +14,189 @@
 
 namespace mcr::simulation {
 
-// Definitions 9 and 10 / interaction kinds 21 and 22, for one local vehicle.
+// Definitions 9 and 10 / interaction kinds 21 and 22.
 // The caller owns the course and RNG and decides when the session is active.
 class FunRefillWorld {
 public:
     struct Collected {
         std::size_t armor{};
         std::size_t ammo{};
+        std::vector<FunInitialPickup> contacts;
+        std::vector<std::uint8_t> participants;
         [[nodiscard]] std::size_t total() const noexcept { return armor + ammo; }
     };
-    explicit FunRefillWorld(const CourseCollisionWorld& course) : course_(course) {}
+    struct Target {
+        std::uint8_t participant;
+        OriginalVehicleState& car;
+        const OriginalVehicleParameters& params;
+        FunRefillState& equipment;
+        FunLowHealthLatch* latch{};
+    };
+    explicit FunRefillWorld(const CourseCollisionWorld& course, FunObjectClock* clock = nullptr)
+        : course_(course), clock_(clock ? clock : &local_clock_) {}
 
-    void reset() { objects_.clear(); armor_collected_ = 0U; }
+    void reset() {
+        for (const auto& item : objects_) clock_->release(item.pool_slot, item.creation_order);
+        objects_.clear(); armor_collected_ = 0U;
+    }
+
+    // QA replay only: restore captured pickup positions without invoking the RNG placer.
+    void probe_set_objects(std::vector<FunInitialPickup> objects) {
+        reset();
+        for (auto& item : objects) add_item(std::move(item));
+    }
 
     void initialize(std::size_t count, std::span<const formats::AsphaltDuellCoursePoint> cars,
                     std::uint32_t& rng) {
-        objects_.clear();
+        reset();
         if (count > 600U) count = 600U;
         for (std::size_t i = 0; i < count; ++i) {
-            if (auto item = place_fun_refill(course_, cars, rng)) objects_.push_back({*item, 10U});
+            if (auto item = place_fun_refill(course_, cars, rng))
+                add_item({*item, 10U});
         }
     }
 
     void initialize_original(std::span<const formats::AsphaltDuellCoursePoint> cars,
                              std::uint32_t& rng, bool keep_flag) {
-        objects_ = initial_fun_pickups(course_, cars, rng, keep_flag);
-        armor_collected_ = 0U;
+        reset();
+        auto initial = initial_fun_pickups(course_, cars, rng, keep_flag);
+        for (auto& item : initial) add_item(std::move(item));
+    }
+
+    // Contact primitive for a shared rear/pickup pass. The caller owns the
+    // consumed bitmap and supplies candidates in bucket and creation order.
+    void begin_contacts() noexcept { armor_collected_ = 0U; }
+    bool collect_item(std::size_t index, Target& target, Collected& collected) {
+        const auto& item = objects_.at(index);
+        const auto& p = item.placement.position;
+        const float z = p.z + (item.definition == 10U ? 0.01F : 0.0F);
+        if (!original_object_contact(target.car, target.params, p.x, p.y, z, 0.05F)) return false;
+        if (item.definition == 9U) {
+            if (target.latch) fun_armor_up_pickup(target.car, *target.latch);
+            else target.car.current_health = target.car.max_health;
+            ++armor_collected_;
+            ++collected.armor;
+        } else {
+            refill_fun_equipment(target.equipment);
+            ++collected.ammo;
+        }
+        collected.contacts.push_back(item);
+        collected.participants.push_back(target.participant);
+        return true;
+    }
+    void remove_collected(const std::vector<bool>& consumed) {
+        std::size_t index = 0U;
+        std::erase_if(objects_, [&](const FunInitialPickup& item) {
+            if (!consumed[index++]) return false;
+            clock_->release(item.pool_slot, item.creation_order);
+            return true;
+        });
     }
 
     // Both pickups use contact radius 0.05. The recorded world-41 ammo
     // object is raised by 0.01 after placement; other themes remain unverified.
-    Collected collect(OriginalVehicleState& car, const OriginalVehicleParameters& params,
-                      FunRefillState& equipment) {
+    // `latch` is the original +0xa14 low-health latch of this car; when given,
+    // Armor Up clears it (0x41005e). The latch has no gameplay effect.
+    Collected collect(std::span<Target> targets) {
+        prune_evicted();
         Collected collected{};
         armor_collected_ = 0;
-        for (auto it = objects_.begin(); it != objects_.end();) {
-            const auto& p = it->placement.position;
-            const float z = p.z + (it->definition == 10U ? 0.01F : 0.0F);
-            if (original_object_contact(car, params, p.x, p.y, z, 0.05F)) {
-                if (it->definition == 9U) {
-                    car.current_health = car.max_health;
-                    ++armor_collected_;
-                    ++collected.armor;
-                } else {
-                    refill_fun_equipment(equipment);
-                    ++collected.ammo;
-                }
-                it = objects_.erase(it);
-            } else {
-                ++it;
+        // FUN_0040f900 visits cars in order, then buckets ascending and each
+        // bucket's head-linked objects newest first. Keep the backing vector in
+        // creation order, so later replacement retains the same chain order.
+        std::vector<std::size_t> ordered;
+        ordered.reserve(objects_.size());
+        for (std::size_t i = objects_.size(); i > 0; --i) ordered.push_back(i - 1U);
+        const float half_extent = course_.world_half_extent();
+        std::stable_sort(ordered.begin(), ordered.end(), [&](std::size_t a, std::size_t b) {
+            return fun_object_bucket_index(objects_[a].placement.position.x, half_extent) <
+                   fun_object_bucket_index(objects_[b].placement.position.x, half_extent);
+        });
+        std::vector<bool> consumed(objects_.size(), false);
+        for (auto& target : targets) {
+            const auto window = fun_object_candidate_window(target.car, target.params, half_extent);
+            for (const auto index : ordered) {
+                if (consumed[index]) continue;
+                const auto& item = objects_[index];
+                const int bucket = fun_object_bucket_index(item.placement.position.x, half_extent);
+                if (bucket < window[0] || bucket > window[1]) continue;
+                consumed[index] = collect_item(index, target, collected);
             }
         }
+        remove_collected(consumed);
         return collected;
     }
 
-    std::vector<FunRefillPlacement> replace(const OriginalVehicleState& car, Collected collected,
-                                             std::uint32_t& rng) {
+    Collected collect(OriginalVehicleState& car, const OriginalVehicleParameters& params,
+                      FunRefillState& equipment, FunLowHealthLatch* latch = nullptr) {
+        Target target{0U, car, params, equipment, latch};
+        return collect(std::span<Target>(&target, 1U));
+    }
+
+    std::vector<FunRefillPlacement> replace(std::span<const formats::AsphaltDuellCoursePoint> cars,
+                                             const Collected& collected, std::uint32_t& rng) {
         std::vector<FunRefillPlacement> spawned;
-        const formats::AsphaltDuellCoursePoint position{
-            static_cast<float>(car.pos_x), static_cast<float>(car.pos_y), static_cast<float>(car.pos_z)};
-        const std::span<const formats::AsphaltDuellCoursePoint> cars(&position, 1U);
         for (const auto [definition, count] :
              {std::pair{std::uint8_t{9}, collected.armor},
               std::pair{std::uint8_t{10}, collected.ammo}}) {
             for (std::size_t i = 0; i < count; ++i) {
                 if (auto item = place_fun_refill(course_, cars, rng)) {
-                    objects_.push_back({*item, definition});
-                    spawned.push_back(*item);
+                    if (add_item({*item, definition})) spawned.push_back(*item);
                 }
             }
         }
         return spawned;
     }
 
+    std::vector<FunRefillPlacement> replace(const OriginalVehicleState& car, const Collected& collected,
+                                             std::uint32_t& rng) {
+        const formats::AsphaltDuellCoursePoint position{
+            static_cast<float>(car.pos_x), static_cast<float>(car.pos_y), static_cast<float>(car.pos_z)};
+        return replace(std::span<const formats::AsphaltDuellCoursePoint>(&position, 1U), collected, rng);
+    }
+
     std::size_t update(OriginalVehicleState& car, const OriginalVehicleParameters& params,
-                       FunRefillState& equipment, std::uint32_t& rng) {
-        const auto collected = collect(car, params, equipment);
+                       FunRefillState& equipment, std::uint32_t& rng,
+                       FunLowHealthLatch* latch = nullptr) {
+        const auto collected = collect(car, params, equipment, latch);
         replace(car, collected, rng);
         return collected.total();
     }
 
-    [[nodiscard]] const std::vector<FunInitialPickup>& objects() const noexcept { return objects_; }
+    [[nodiscard]] const std::vector<FunInitialPickup>& objects() const noexcept {
+        prune_evicted();
+        return objects_;
+    }
     [[nodiscard]] std::size_t armor_collected() const noexcept { return armor_collected_; }
 
 private:
+    void prune_evicted() const noexcept {
+        std::erase_if(objects_, [this](const FunInitialPickup& item) {
+            return !clock_->owns(item.pool_slot, item.creation_order);
+        });
+    }
+    bool add_item(FunInitialPickup item) {
+        const auto& p = item.placement.position;
+        const auto handle = clock_->allocate({item.definition, p.x, p.y, p.z, 0x40000000});
+        if (!handle) return false;
+        item.pool_slot = handle->slot;
+        item.creation_order = handle->order;
+        prune_evicted();
+        objects_.push_back(std::move(item));
+        return true;
+    }
     const CourseCollisionWorld& course_;
-    std::vector<FunInitialPickup> objects_;
+    FunObjectClock local_clock_{};
+    FunObjectClock* clock_;
+    mutable std::vector<FunInitialPickup> objects_;
     std::size_t armor_collected_{};
 };
+
+// FUN_0041fce0 at 0x4200b9: the initial pickup pass runs unless the coordinator is in mode 1
+// (Time Trial). The static course objects are still allocated in that case (MCR-13-REAR-POOL-LIMITS.md,
+// section 22). The native Fun session rejects Time Trial, so this is a structural mirror.
+[[nodiscard]] constexpr bool fun_initial_pickup_pass_runs(bool time_trial) noexcept {
+    return !time_trial;
+}
 
 } // namespace mcr::simulation

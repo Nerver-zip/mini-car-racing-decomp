@@ -12,6 +12,7 @@ GetTickCount@0
 GetSystemTimeAsFileTime@4
 MoveFileExA@12
 ReadFile@20
+ReadProcessMemory@20
 Sleep@4
 VirtualProtect@16
 WriteFile@20

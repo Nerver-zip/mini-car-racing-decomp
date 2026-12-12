@@ -4,9 +4,12 @@
 #include "mcr/app/native_drive_loop.hpp"
 #include "mcr/app/native_original_drive_loop.hpp"
 #include "mcr/audio/audio_clip.hpp"
+#include "mcr/audio/combat_cues.hpp"
 #include "mcr/audio/original_volume.hpp"
+#include "mcr/audio/sound_record_queue.hpp"
 #include "mcr/render/frontend_pointer.hpp"
 #include "mcr/audio/race_audio_controls.hpp"
+#include "mcr/audio/race_voice.hpp"
 #include "mcr/platform/sdl_audio_backend.hpp"
 #include "mcr/formats/asphalt_duell_course.hpp"
 #include "mcr/formats/asphalt_duell_bm15_sprite_bank.hpp"
@@ -20,6 +23,8 @@
 #include "mcr/render/asphalt_duell_course_tile_map_renderer.hpp"
 #include "mcr/render/catalog_selection.hpp"
 #include "mcr/render/native_drive_scene.hpp"
+#include "mcr/render/fun_projectile_visual.hpp"
+#include "mcr/render/fun_tracer_line.hpp"
 #include "mcr/render/destruction_effect.hpp"
 #include "mcr/render/material_diagnostic.hpp"
 #include "mcr/render/native_renderer.hpp"
@@ -29,10 +34,14 @@
 #include "mcr/render/pinned_wheel_texture.hpp"
 #include "mcr/render/scene_state.hpp"
 #include "mcr/render/vehicle_mesh.hpp"
+#include "mcr/simulation/combat_cues.hpp"
 #include "mcr/simulation/fun_gameplay_rng.hpp"
+#include "mcr/simulation/fun_low_health_particle_position.hpp"
+#include "mcr/simulation/fun_nitro_flame_emitter.hpp"
 #include "mcr/simulation/original_physics.hpp"
 #include "mcr/simulation/original_vehicle_replay.hpp"
 #include "mcr/simulation/vehicle_attributes.hpp"
+#include "mcr/simulation/vehicle_collision_extents.hpp"
 #include "mcr/simulation/vehicle_replay_codec.hpp"
 
 #include <SDL3/SDL.h>
@@ -52,6 +61,7 @@
 #include "mcr/simulation/ghost_track.hpp"
 #include <filesystem>
 #include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <iterator>
 #include <limits>
@@ -62,6 +72,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <string_view>
 #include <utility>
 #include <variant>
@@ -151,6 +162,7 @@ struct Options {
     // Options "Car Graphics": 0 Normal, 1 Good, 2 Excellent. The Time Trial
     // draws Normal as Good (0x41eed3..0x41eeee).
     std::size_t car_graphics{1U};
+    bool realistic_car_shadow{};
     bool drive_mode{};
     bool no_audio{};
     unsigned master_volume{100U};  // original 0..100 Sound-Volume
@@ -208,7 +220,8 @@ struct NativeDriveSceneProfile {
     const std::optional<render::NativeRaceGroundShadow>& shadow,
     std::int32_t viewport_width,
     std::int32_t viewport_height,
-    std::uint16_t shadow_mask) {
+    std::uint16_t shadow_mask,
+    std::optional<std::uint16_t> flat_color = std::nullopt) {
     if (!shadow || !visibility || viewport_width <= 0 || viewport_height <= 0) {
         renderer.clear_race_ground_shadow();
         return true;
@@ -233,7 +246,7 @@ struct NativeDriveSceneProfile {
     renderer.replace_race_ground_shadow(
         std::vector<render::NativeProjectedVertex>(
             shadow->polygon.begin(), shadow->polygon.end()),
-        *ground, clamped_top, shadow_mask);
+        *ground, clamped_top, shadow_mask, flat_color);
     return true;
 }
 
@@ -401,6 +414,8 @@ void print_usage(std::ostream& out, const char* executable) {
             if (!parse_size(take("--car-graphics"), options.car_graphics) ||
                 options.car_graphics > 2U)
                 throw std::runtime_error("--car-graphics must be 0, 1 or 2");
+        } else if (arg == "--realistic-car-shadow") {
+            options.realistic_car_shadow = true;
         } else if (arg == "--variant") {
             std::size_t parsed{};
             if (!parse_size(take("--variant"), parsed) ||
@@ -1893,7 +1908,10 @@ build_canonical_destruction_geometry(
     auto material_copy = *material;
     if (wheel_texture && !render::append_pinned_wheel_texture(material_copy, *wheel_texture))
         throw std::runtime_error("pinned wheel texture could not bind its palette");
-    return {model, variant, *resource_id, std::move(encoded), *payload, *mesh,
+    auto race_mesh = *mesh;
+    if (!render::apply_original_vehicle_race_face_colors(race_mesh, *payload, model))
+        throw std::runtime_error("vehicle race face-color substitution failed");
+    return {model, variant, *resource_id, std::move(encoded), *payload, std::move(race_mesh),
             std::move(material_copy), std::move(prepared_race_body_source),
             std::move(race_projection)};
 }
@@ -2022,6 +2040,11 @@ simulation::FunGameplayRng& process_fun_gameplay_rng() {
     return rng;
 }
 
+simulation::FunCosmeticRng& process_fun_cosmetic_rng() {
+    static simulation::FunCosmeticRng rng;
+    return rng;
+}
+
 int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         SDL_Window* frontend_window) {
     std::optional<simulation::VehicleReplay> legacy_drive_playback;
@@ -2079,13 +2102,38 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     }
     const auto wheel_texture = load_wheel_texture(options);
     const auto smoke_noise_table = load_smoke_noise_table(options);
+    const auto weapon_lookup_result = render::load_pinned_weapon_visual_lookup(options.executable_path);
+    const auto* weapon_lookup = std::get_if<render::OriginalWeaponVisualLookup>(&weapon_lookup_result);
+    const auto weapon_palettes = render::make_original_weapon_visual_palettes_rgb565();
     const auto destruction_assets = load_destruction_assets(options);
     std::vector<std::byte> fire_sprite_bank_data;
     std::optional<formats::Bm15SpriteBank> fire_sprite_bank;
     std::optional<formats::Bm15SpriteBank> spark_sprite_bank;
+    std::optional<formats::Bm15SpriteBank> low_health_sprite_bank;
+    std::optional<formats::Bm15SpriteBank> nitro_flame_sprite_bank;
+    std::optional<formats::Bm15SpriteBank> laser_impact_sprite_bank;
+    std::optional<formats::Bm15SpriteBank> emp_hit_sprite_bank;
+    std::optional<formats::Bm15SpriteBank> emp_active_sprite_bank;
+    // Accepted-hit, terrain, mine-contact and cluster-expiry impact banks of FUN_00412650, FUN_004128f0 and FUN_0040fcd0 (slots 11, 12, 13, 19 and 20; see fun_projectile_impact_effects.hpp).
+    std::optional<formats::Bm15SpriteBank> impact_slot11_sprite_bank;
+    std::optional<formats::Bm15SpriteBank> impact_slot12_sprite_bank;
+    std::optional<formats::Bm15SpriteBank> impact_slot13_sprite_bank;
+    std::optional<formats::Bm15SpriteBank> impact_slot19_sprite_bank;
+    std::optional<formats::Bm15SpriteBank> impact_slot20_sprite_bank;
     std::optional<formats::Bm15SpriteBank> flag_sprite_bank;
     std::optional<formats::Bm15SpriteBank> refill_sprite_bank;
     std::optional<formats::Bm15SpriteBank> armor_sprite_bank;
+    std::optional<formats::Bm15SpriteBank> plasma_sprite_bank;
+    std::optional<formats::Bm15SpriteBank> quantum_sprite_bank;
+    std::optional<formats::Bm15SpriteBank> fragment_sprite_bank;
+    struct ProjectileMesh {
+        std::vector<std::array<std::int32_t, 3U>> vertices;
+        std::vector<render::OriginalWeaponMeshFace> faces;
+    };
+    std::optional<ProjectileMesh> swarmer_mesh;
+    std::optional<ProjectileMesh> missile_mesh;
+    std::optional<ProjectileMesh> homing_mesh;
+    std::optional<ProjectileMesh> emp_missile_mesh;
     std::array<std::optional<formats::Bm15SpriteBank>, 5U> rear_object_sprite_banks;
     std::optional<formats::HudSprite> fun_ammo_banner;
     std::optional<formats::HudSprite> fun_armor_banner;
@@ -2098,6 +2146,128 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         fire_sprite_bank =
             formats::find_bm15_fire_bank(fire_sprite_bank_data);
         spark_sprite_bank = formats::find_bm15_spark_bank(fire_sprite_bank_data);
+        for (const auto [offset, frames, bank] : {
+                 std::tuple<std::size_t, std::size_t, std::optional<formats::Bm15SpriteBank>*>(459151U, 9U, &emp_hit_sprite_bank),
+                 std::tuple<std::size_t, std::size_t, std::optional<formats::Bm15SpriteBank>*>(501246U, 30U, &emp_active_sprite_bank),
+                 std::tuple<std::size_t, std::size_t, std::optional<formats::Bm15SpriteBank>*>(130138U, 10U, &impact_slot11_sprite_bank),
+                 std::tuple<std::size_t, std::size_t, std::optional<formats::Bm15SpriteBank>*>(142829U, 23U, &impact_slot12_sprite_bank),
+                 std::tuple<std::size_t, std::size_t, std::optional<formats::Bm15SpriteBank>*>(178661U, 19U, &impact_slot13_sprite_bank),
+                 std::tuple<std::size_t, std::size_t, std::optional<formats::Bm15SpriteBank>*>(565031U, 9U, &impact_slot19_sprite_bank),
+                 std::tuple<std::size_t, std::size_t, std::optional<formats::Bm15SpriteBank>*>(575374U, 29U, &impact_slot20_sprite_bank)}) {
+            if (fire_sprite_bank_data.size() <= offset) continue;
+            const auto parsed = formats::parse_bm15_sprite_bank(
+                std::span<const std::byte>{fire_sprite_bank_data}.subspan(offset));
+            if (const auto* candidate = std::get_if<formats::Bm15SpriteBank>(&parsed);
+                candidate && candidate->frames.size() == frames) *bank = *candidate;
+        }
+        // Effect entries 3, 1, 0 and 2 supply Swarmer, Missile, Homing and EMP models.
+        // Source data stays local to the user's canonical resource.
+        for (const auto [offset, expected_mode, target] : {
+                 std::tuple<std::size_t, std::uint32_t, std::optional<ProjectileMesh>*>(6946U, 1U, &swarmer_mesh),
+                 std::tuple<std::size_t, std::uint32_t, std::optional<ProjectileMesh>*>(1978U, 0U, &missile_mesh),
+                 std::tuple<std::size_t, std::uint32_t, std::optional<ProjectileMesh>*>(8U, 0U, &homing_mesh),
+                 std::tuple<std::size_t, std::uint32_t, std::optional<ProjectileMesh>*>(3948U, 1U, &emp_missile_mesh)}) {
+            if (fire_sprite_bank_data.size() > offset) {
+            const auto decoded = formats::decode_asphalt_duell_mesh_payload(
+                std::span<const std::byte>{fire_sprite_bank_data}.subspan(offset));
+            if (const auto* mesh = std::get_if<formats::AsphaltDuellMeshPayloadView>(&decoded);
+                mesh && mesh->mode == expected_mode && mesh->vertex_count == 33U && mesh->face_count == 46U) {
+                ProjectileMesh candidate;
+                bool valid = true;
+                for (std::size_t v = 0; v < mesh->vertex_count; ++v) {
+                    const auto source = mesh->vertex(v);
+                    if (!source) { valid = false; break; }
+                    candidate.vertices.push_back({source->x, source->y, source->z});
+                }
+                for (std::size_t f = 0; valid && f < mesh->face_count; ++f) {
+                    const auto source = mesh->face(f);
+                    if (!source || source->corner_count < 3U || source->corner_count > 4U ||
+                        source->texture_selector < 0x80U) { valid = false; break; }
+                    render::OriginalWeaponMeshFace face;
+                    face.corner_count = source->corner_count;
+                    face.color = source->color_components;
+                    for (std::size_t j = 0; j < face.corner_count; ++j) {
+                        if (source->vertex_indices[j] < 0 ||
+                            static_cast<std::size_t>(source->vertex_indices[j]) >= candidate.vertices.size()) {
+                            valid = false; break;
+                        }
+                        face.vertices[j] = static_cast<std::uint16_t>(source->vertex_indices[j]);
+                    }
+                    candidate.faces.push_back(face);
+                }
+                if (valid) *target = std::move(candidate);
+            }
+        }
+        }
+        // Original car-local 13-frame plume, identified by the r118 draw trace.
+        constexpr std::size_t low_health_bank_offset = 113592U;
+        if (fire_sprite_bank_data.size() > low_health_bank_offset) {
+            const auto parsed = formats::parse_bm15_sprite_bank(
+                std::span<const std::byte>{fire_sprite_bank_data}.subspan(low_health_bank_offset));
+            if (const auto* bank = std::get_if<formats::Bm15SpriteBank>(&parsed);
+                bank && bank->frame_count == 13U && bank->frames.size() == 13U &&
+                bank->frames[0].width == 22U && bank->frames[0].height == 16U &&
+                bank->frames[0].x_offset == -9 && bank->frames[0].y_offset == -8 &&
+                bank->frames[10].width == 40U && bank->frames[10].height == 29U)
+                low_health_sprite_bank = *bank;
+        }
+        // DAT 357 BM15 Nitro flame bank: 23 frames, frame 0 76x55 at (-38,-17). Observed
+        // in the Nitro capture (analysis/evidence/MCR-13-NITRO-FLAME-EMITTER.md).
+        constexpr std::size_t nitro_flame_bank_offset = 142829U;
+        if (fire_sprite_bank_data.size() > nitro_flame_bank_offset) {
+            const auto parsed = formats::parse_bm15_sprite_bank(
+                std::span<const std::byte>{fire_sprite_bank_data}.subspan(nitro_flame_bank_offset));
+            if (const auto* bank = std::get_if<formats::Bm15SpriteBank>(&parsed);
+                bank && bank->frame_count == 23U && bank->frames.size() == 23U &&
+                bank->frames[0].width == 76U && bank->frames[0].height == 55U &&
+                bank->frames[0].x_offset == -38 && bank->frames[0].y_offset == -17)
+                nitro_flame_sprite_bank = *bank;
+        }
+        // Original attached Laser vehicle-hit bank, observed in r129.
+        constexpr std::size_t laser_impact_bank_offset = 474534U;
+        if (fire_sprite_bank_data.size() > laser_impact_bank_offset) {
+            const auto parsed = formats::parse_bm15_sprite_bank(
+                std::span<const std::byte>{fire_sprite_bank_data}.subspan(laser_impact_bank_offset));
+            if (const auto* bank = std::get_if<formats::Bm15SpriteBank>(&parsed);
+                bank && bank->frame_count == 9U && bank->frames.size() == 9U &&
+                bank->frames[0].width == 24U && bank->frames[0].height == 17U)
+                laser_impact_sprite_bank = *bank;
+        }
+        // DAT 357 effect 21 is the single-frame subtype-1 Plasma sprite.
+        constexpr std::size_t plasma_bank_offset = 52048U;
+        if (fire_sprite_bank_data.size() > plasma_bank_offset) {
+            const auto parsed = formats::parse_bm15_sprite_bank(
+                std::span<const std::byte>{fire_sprite_bank_data}.subspan(plasma_bank_offset));
+            if (const auto* bank = std::get_if<formats::Bm15SpriteBank>(&parsed);
+                bank && bank->frame_count == 1U && bank->frames.size() == 1U &&
+                bank->frames[0].width == 50U && bank->frames[0].height == 33U &&
+                bank->frames[0].x_offset == -25 && bank->frames[0].y_offset == -9)
+                plasma_sprite_bank = *bank;
+        }
+        // DAT 357 effect 23 is the six-frame Quantumtorpedo sprite.
+        constexpr std::size_t quantum_bank_offset = 55695U;
+        if (fire_sprite_bank_data.size() > quantum_bank_offset) {
+            const auto parsed = formats::parse_bm15_sprite_bank(
+                std::span<const std::byte>{fire_sprite_bank_data}.subspan(quantum_bank_offset));
+            if (const auto* bank = std::get_if<formats::Bm15SpriteBank>(&parsed);
+                bank && bank->frame_count == 6U && bank->frames.size() == 6U &&
+                bank->frames[0].width == 44U && bank->frames[0].height == 44U &&
+                bank->frames[0].x_offset == -22 && bank->frames[0].y_offset == -22)
+                quantum_sprite_bank = *bank;
+        }
+        // DAT 357 effect 22 is the single-frame cluster-fragment sprite: weapon 9's
+        // descriptor selects scene slot 2 (subtype 1, one frame, divisor 4), and the
+        // scene lookup maps effect 22 to slot 2 (type 1) in captured dumps.
+        constexpr std::size_t fragment_bank_offset = 55067U;
+        if (fire_sprite_bank_data.size() > fragment_bank_offset) {
+            const auto parsed = formats::parse_bm15_sprite_bank(
+                std::span<const std::byte>{fire_sprite_bank_data}.subspan(fragment_bank_offset));
+            if (const auto* bank = std::get_if<formats::Bm15SpriteBank>(&parsed);
+                bank && bank->frame_count == 1U && bank->frames.size() == 1U &&
+                bank->frames[0].width == 8U && bank->frames[0].height == 7U &&
+                bank->frames[0].x_offset == -4 && bank->frames[0].y_offset == 0)
+                fragment_sprite_bank = *bank;
+        }
         // DAT 357 effect entry 111 points to this 23-frame BM15 bank.
         constexpr std::size_t flag_bank_offset = 142829U;
         if (fire_sprite_bank_data.size() > flag_bank_offset) {
@@ -2179,6 +2349,20 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     auto course = load_course(dat_file, index, options.initial_course);
     auto vehicle = load_vehicle(dat_file, index, options.initial_model,
                                 options.initial_variant, wheel_texture);
+    // The captured two-driver model-4 encounter uses variant 4 for P1.
+    // Keep this selection inside the explicit prepared QA fixture.
+    std::optional<LoadedVehicle> qa_emp_target_vehicle;
+    if (std::getenv("MCR_QA_FUN_EMP_SAME_MODEL") != nullptr && vehicle.model == 4U)
+        qa_emp_target_vehicle = load_vehicle(dat_file, index, 4U, 4, wheel_texture);
+    // The machine-gun, Laser and standard Missile Originals' stationary P1 is drawn red
+    // with the owner's model (variant 4): mcr13-v4-mg-line-c (pass V5),
+    // mcr13-r83-original-target and mcr13-v-missile-dump-a. Only with the QA participant.
+    else if (std::getenv("MCR_QA_FUN_CONTROLLED_PARTICIPANT") != nullptr &&
+             (std::getenv("MCR_QA_FUN_MG_POSE") != nullptr ||
+              std::getenv("MCR_QA_FUN_TARGET_DISTANCE") != nullptr ||
+              (std::getenv("MCR_QA_FUN_MISSILE_MATCH") != nullptr &&
+               std::getenv("MCR_QA_FUN_EMP_IMPACT") != nullptr)))
+        qa_emp_target_vehicle = load_vehicle(dat_file, index, vehicle.model, 4, wheel_texture);
     std::optional<CanonicalDestructionGeometry> destruction_geometry;
     if (destruction_assets && vehicle.model == canonical_vehicle_model) {
         destruction_geometry = build_canonical_destruction_geometry(
@@ -2228,8 +2412,16 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     render::NativeRenderer renderer(renderer_config);
     // Declare clips before the device so its callback is stopped before clip
     // storage is released. Only the statically mapped effects are preloaded.
-    constexpr std::array<std::size_t, 23U> sound_ids{360U, 361U, 364U, 366U, 368U, 365U, 370U, 411U, 413U, 363U, 422U, 419U, 420U, 423U, 424U, 416U, 408U, 409U, 410U, 412U, 380U, 415U, 414U};
-    std::array<std::optional<audio::AudioClip>, sound_ids.size()> sound_clips;
+    // MCR-13 fire keys (379, 383, 395, 401, 405), vehicle-impact keys (381, 396, 399, 403, 406).
+    // The first 34 indices are fixed (the loop clips below index into them). Every other
+    // key the MCR-13 combat routing can play is appended once, so the preload follows the table.
+    std::vector<std::size_t> sound_ids{360U, 361U, 364U, 366U, 368U, 365U, 370U, 411U, 413U, 363U, 422U, 419U, 420U, 423U, 424U, 416U, 408U, 409U, 410U, 412U, 380U, 415U, 414U, 398U,
+                                       379U, 383U, 395U, 401U, 405U, 381U, 396U, 399U, 403U, 406U};
+    for (const auto key : audio::combat_playable_keys()) {
+        if (std::find(sound_ids.begin(), sound_ids.end(), static_cast<std::size_t>(key)) == sound_ids.end())
+            sound_ids.push_back(key);
+    }
+    std::vector<std::optional<audio::AudioClip>> sound_clips(sound_ids.size());
     std::unique_ptr<platform::SdlAudioBackend> sound_backend;
     const char* audio_env = std::getenv("MCR_AUDIO");
     const bool audio_enabled = options.drive_mode && !options.no_audio &&
@@ -2262,7 +2454,14 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     };
     std::array<PositionalVoice, audio::AudioMixer::voice_count> placed{};
     std::array<float, 2U> listener{};
-    // `level` overrides the queued volume byte (the barrier sound only).
+    // Live sound records (FUN_00443e10 queue, 100 records). A one-shot is released when its
+    // clip has played out; the release tick is an inference (see SoundRecordQueue).
+    audio::SoundRecordQueue records;
+    const auto clip_ticks = [](const audio::AudioClip& clip) -> std::uint64_t {
+        const std::uint64_t frames = clip.channels ? clip.samples.size() / clip.channels : 0U;
+        return clip.sample_rate ? (frames * 120U + clip.sample_rate - 1U) / clip.sample_rate : 0U;
+    };
+    // `level` overrides the queued volume byte (the barrier, spark and tracked segment sounds).
     const auto play_sound = [&](audio::SoundId id, std::uint64_t tick,
                                 std::optional<unsigned> level = std::nullopt,
                                 std::optional<std::array<float, 2U>> source = std::nullopt) {
@@ -2272,29 +2471,45 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         if (sound_backend && found != sound_ids.end()) {
             const auto i = static_cast<std::size_t>(found - sound_ids.begin());
             if (sound_clips[i]) {
-                audio::AudioMixer::Parameters parameters;
-                // Countdown, green and finish requests carry no coordinates.
-                const bool positional = id == audio::SoundId::barrier ||
-                    id == audio::SoundId::destruction || id == audio::SoundId::jumpjet ||
-                    id == audio::SoundId::oil || id == audio::SoundId::glue ||
-                    id == audio::SoundId::ammo_pickup || id == audio::SoundId::armor_pickup ||
-                    id == audio::SoundId::pickup_spawn || id == audio::SoundId::shield_block ||
-                    id == audio::SoundId::mine_drop || id == audio::SoundId::mine_explode ||
-                    id == audio::SoundId::oil_drop || id == audio::SoundId::glue_drop ||
-                    id == audio::SoundId::empty_weapon;
-                parameters.gain = audio::original_race_voice_gain(
-                    level.value_or(audio::original_queued_level(options.master_volume)),
-                    options.master_volume, positional);
-                const int slot = sound_backend->play(*sound_clips[i], parameters);
-                if (slot >= 0)
+                // FUN_00443e10: a full queue returns -1 and the request is dropped.
+                const auto handle = records.enqueue(tick + clip_ticks(*sound_clips[i]));
+                if (handle < 0) return;
+                // FUN_00443fc0: the request's volume byte is stored on its record.
+                records.set_volume(handle, level.value_or(audio::original_queued_level(options.master_volume)));
+                const auto volume = records.volume(handle).value_or(0U);
+                // Countdown, green, finish and flag requests carry no coordinates (audio::race_one_shot_voice).
+                const auto voice = audio::race_one_shot_voice(id, volume, options.master_volume);
+                const bool positional = voice.positional;
+                const int slot = sound_backend->play(*sound_clips[i], voice.parameters);
+                if (slot >= 0) {
                     placed[static_cast<std::size_t>(slot)] = {
                         source ? (*source)[0] : listener[0], source ? (*source)[1] : listener[1],
-                        level.value_or(audio::original_queued_level(
-                            options.master_volume)),
-                        positional};
+                        volume, positional};
+                } else {
+                    // No mixer voice: nothing plays, so the record is not kept.
+                    records.release(handle);
+                }
             }
         }
     };
+    // Cue events resolve through the MCR-13 table; unwired cues are silent.
+    // Terrain impacts resolve through their expiry reason (simulation::sound_for_cue_event).
+    // The SetVolume byte of a spark or tracked-segment event is the record's volume.
+    const auto play_cues = [&](std::span<const simulation::CombatCueEvent> events) {
+        simulation::route_cue_events_with_volume(events, [&](audio::SoundId id, std::uint64_t tick,
+                                                             std::optional<std::array<float, 2U>> source,
+                                                             std::optional<std::uint8_t> volume) {
+            play_sound(id, tick, volume ? std::optional<unsigned>(*volume) : std::nullopt, source);
+        });
+    };
+    // Persistent hazard loop 417 (FUN_0040c280): its own slot, started and stopped by the presenter.
+    simulation::HazardLoopPresenter hazard_loop;
+    int hazard_slot = -1;
+    const auto hazard_clip = static_cast<std::size_t>(
+        std::find(sound_ids.begin(), sound_ids.end(), std::size_t{417}) - sound_ids.begin());
+    // Key 362 (FUN_0040c9f0) needs the time-trial lap state; set by on_session, read by on_step.
+    std::int32_t tt_segment_index = 0;
+    std::int32_t tt_lap_count = 0;
     audio::RaceAudioControls loop_controls;
     std::array<int, 4U> loop_slots{-1, -1, -1, -1}; // engine, skid, nitro, emp
     std::ofstream loop_log;
@@ -2420,6 +2635,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
 
     replace_background();
     renderer.replace_scene(vehicle.mesh, vehicle.material);
+    if (qa_emp_target_vehicle)
+        renderer.replace_race_ghost_scene(qa_emp_target_vehicle->mesh, qa_emp_target_vehicle->material);
     refresh_race_projection();
 
     render::NativeFrameOptions frame;
@@ -2477,6 +2694,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         simulation::SkidMarkPool skid_marks;
         // FUN_00413060/FUN_00413220 drift-smoke pool (kind 1, slip > 30).
         simulation::OriginalSmokePool drift_smoke;
+        std::optional<simulation::OriginalSmokePool> qa_smoke_snapshot;
         const auto make_course_initial_state = [&] {
             // The first Fun player appears to use descriptor 0; intermediate
             // callbacks and the runtime pose still require verification.
@@ -2583,7 +2801,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         std::optional<formats::HudSprite> fun_dot_sprite; // resource 225
         std::optional<simulation::FunObjectiveCandidate> fun_ground_flag;
         std::vector<simulation::FunInitialPickup> fun_refill_items;
-        std::vector<simulation::FunProjectileMotion> fun_projectile_shots;
+        std::vector<simulation::FunFrontProjectileWorld::Shot> fun_projectile_shots;
         std::vector<simulation::FunRearMineWorld::Mine> fun_rear_mines;
         render::FunBannerState fun_banners{};
         bool fun_flag_placement_failed{};
@@ -2926,12 +3144,64 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             hud_arrow_alpha = -1;
             hud_arrow_cached_pose = {};
         };
-        // FUN_0040e6c0: the ghost is only a render item of the player's model.
+        // QA targets use the same mesh as the local car. This is a controlled
+        // fixture, not original multiplayer rendering or destruction effects.
+        std::vector<simulation::FunLaserImpactVisual> laser_impact_visuals;
+        std::vector<simulation::FunEmpImpactVisual> emp_impact_visuals;
+        std::vector<std::array<std::int32_t, 3U>> emp_depth_trace;
+        std::optional<simulation::OriginalVehicleState> qa_target_view;
+        std::optional<render::NativePickerProjection> qa_target_projection;
+        std::optional<simulation::FunLowHealthLatch> qa_target_low_health;
+        std::optional<simulation::OriginalVehicleState> local_low_health_state;
+        std::optional<simulation::FunLowHealthLatch> local_low_health;
+        // QA-only diagnostic (default off): frame the controlled target as the
+        // Original's P1 split view does, and place the local car at the camera
+        // difference. Observed in MCR-13-FULLFRAME-VIEWPORT.md; not x86-verified.
+        const bool camera_subject_target = std::getenv("MCR_QA_FUN_CAMERA_SUBJECT") != nullptr;
+        // Returns {subject origin, local origin} while the subject view is active: the
+        // target is the camera subject and the local car's shifted projection stays on the
+        // 640x460 frame. Outside that range the ordinary local-car camera is used. A
+        // destroyed target keeps its last position as the subject (observed in the Original
+        // P1 frames 600 and 605 of mcr13-r5-laser-original-a: the view stays on the
+        // explosion, not on the local car).
+        const auto camera_subject_origins = [&](const simulation::OriginalVehicleState& local_state)
+            -> std::optional<std::pair<std::array<std::int32_t, 2U>, std::array<std::int32_t, 2U>>> {
+            if (!camera_subject_target || !qa_target_view) {
+                return std::nullopt;
+            }
+            const auto local = camera_origin_for_state(local_state);
+            const auto subject = camera_origin_for_state(*qa_target_view);
+            if (!local || !subject) return std::nullopt;
+            if (std::abs((*local)[0] - (*subject)[0]) > 320 ||
+                std::abs((*local)[1] - (*subject)[1]) > 230) {
+                return std::nullopt;
+            }
+            return std::pair{*subject, *local};
+        };
+
         const auto update_ghost_car = [&] {
             renderer.clear_race_ghost();
-            if (!ghost_track) return;
-            const auto sample = ghost_track->sample(
-                ghost_race_steps == 0U ? 0U : ghost_race_steps - 1U);
+            qa_target_projection.reset();
+            std::optional<simulation::GhostPose> sample;
+            const bool qa_target = qa_target_view.has_value();
+            if (qa_target && qa_target_view->car_active) {
+                const auto& car = *qa_target_view;
+                simulation::GhostPose pose{};
+                pose.position = {static_cast<float>(car.pos_x - car.forward_x * original_camera_center),
+                                 static_cast<float>(car.pos_y - car.forward_y * original_camera_center),
+                                 static_cast<float>(car.pos_z - car.forward_z * original_camera_center)};
+                pose.yaw = static_cast<float>(car.yaw - std::numbers::pi / 2.0);
+                pose.pitch = static_cast<float>(car.pitch);
+                // FUN_0040b9c0 adds lateral-acceleration lean to the body,
+                // including controlled participants; the shadow omits it.
+                pose.roll = static_cast<float>(car.roll +
+                    static_cast<double>(simulation::original_vehicle_visual_drift_roll(car)));
+                pose.steer = car.visual_steer_angle; pose.spin = car.wheel_spin;
+                pose.layer = static_cast<std::uint8_t>(car.surface_material) & 0x7fU;
+                sample = pose;
+            } else if (!qa_target && ghost_track) {
+                sample = ghost_track->sample(ghost_race_steps == 0U ? 0U : ghost_race_steps - 1U);
+            }
             if (!sample) return;
             const auto origin = render::project_original_race_camera_anchor(
                 sample->position, original_camera_matrix, course_camera_offsets(),
@@ -2942,13 +3212,17 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 captured_vehicle_anchor[1] + (*origin)[1] - course.camera[1]};
             // Far outside the view; also keeps the offsets representable.
             if (std::abs(anchor[0]) > 2000.0 || std::abs(anchor[1]) > 2000.0) return;
+            const auto& ghost_vehicle = qa_target && qa_emp_target_vehicle ? *qa_emp_target_vehicle : vehicle;
             const auto pose_result = render::project_native_race_vehicle_pose(
-                vehicle.payload, *vehicle.mesh.native_wheels,
+                ghost_vehicle.payload, *ghost_vehicle.mesh.native_wheels,
                 captured_a1_main_matrix(),
-                vehicle.prepared_race_body_source->z_alignment_reference,
-                sample->yaw, sample->steer, sample->spin,
+                ghost_vehicle.prepared_race_body_source->z_alignment_reference,
+                sample->yaw,
+                qa_target ? render::original_visual_wheel_angle(qa_target_view->visual_steer_angle, 1.3F) : sample->steer,
+                qa_target ? render::original_visual_wheel_angle(qa_target_view->wheel_spin, 2.0) : sample->spin,
                 captured_a1_face_orientation_matrix(), captured_a1_light,
-                sample->pitch, sample->roll, sample_rows);
+                qa_target ? render::original_render_angle(sample->pitch) : sample->pitch,
+                qa_target ? render::original_render_angle(sample->roll) : sample->roll, sample_rows);
             const auto* pose = std::get_if<render::NativePickerProjection>(&pose_result);
             if (!pose) return;
             render::NativeRaceGhost ghost;
@@ -2975,14 +3249,51 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     return;
                 }
             }
+            if (qa_target && course.visibility) {
+                const auto& car = *qa_target_view;
+                const auto shadow_pose = render::original_race_shadow_pose(
+                    car.pitch, car.target_pitch, car.roll, car.target_roll,
+                    car.pos_z, car.forward_z,
+                    orig_params.model_contact_anchors ? orig_params.model_contact_anchors->center_offset : 0.0F,
+                    car.ground_z);
+                const auto shadow = render::project_native_race_ground_shadow(
+                    ghost_vehicle.payload, *ghost_vehicle.mesh.native_wheels,
+                    captured_a1_main_matrix(), ghost_vehicle.prepared_race_body_source->z_alignment_reference,
+                    render::original_render_angle(sample->yaw), shadow_pose.pitch, shadow_pose.roll,
+                    shadow_pose.height_above_ground, (*offsets)[0], (*offsets)[1],
+                    static_cast<std::int32_t>(raster_width), static_cast<std::int32_t>(raster_height));
+                if (shadow) {
+                    const auto left = std::clamp(shadow->bounds[0], 0, static_cast<int>(raster_width));
+                    const auto top = std::clamp(shadow->bounds[1], 0, static_cast<int>(raster_height) - 1);
+                    const auto right = std::clamp(shadow->bounds[2], left, static_cast<int>(raster_width));
+                    const auto bottom = std::clamp(shadow->bounds[3], top, static_cast<int>(raster_height));
+                    auto runs = render::build_native_visibility_runs(course.visibility->grid(),
+                        {left, top, right, bottom}, course.camera[0], course.camera[1]);
+                    if (const auto* visibility = std::get_if<render::NativeVisibilityRuns>(&runs))
+                        ghost.shadow = render::NativeRaceGhostShadow{
+                            {shadow->polygon.begin(), shadow->polygon.end()}, *visibility, top,
+                            static_cast<std::uint16_t>(car.surface_material == 0 ? 0x7U : 0x5U),
+                            options.sandbox_course && !options.realistic_car_shadow
+                                ? std::optional{render::original_flat_ground_shadow_rgb565(course.payload.metadata_words[39U])}
+                                : std::nullopt};
+                }
+            }
             // Draw order by screen height (inferred from the shared car list).
             ghost.over_player = anchor[1] > captured_vehicle_anchor[1];
+            ghost.opaque = qa_target;
+            if (qa_target && std::getenv("MCR_QA_FUN_CAPTURE_PROJECTION") != nullptr)
+                qa_target_projection = ghost.projection;
             renderer.replace_race_ghost(std::move(ghost));
         };
         const auto update_original_scene = [&] (
             const simulation::OriginalVehicleState& stepped_state,
             const simulation::SkidMarkPool& active_skid_marks,
             const simulation::OriginalSmokePool& active_smoke_pool) {
+            if (std::getenv("MCR_QA_FUN_SWARMER_MATCH") != nullptr ||
+                std::getenv("MCR_QA_FUN_HOMING_MATCH") != nullptr ||
+                std::getenv("MCR_QA_FUN_EMP_SAME_MODEL") != nullptr ||
+                std::getenv("MCR_QA_FUN_STEEP_MISSILE") != nullptr)
+                qa_smoke_snapshot = active_smoke_pool;
             hud_arrow_alpha = render::hidden_vehicle_arrow_next_alpha(
                 hud_arrow_alpha, hud_arrow_previous_view_flag);
             hud_arrow_position_valid = false;
@@ -2993,8 +3304,14 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             const auto& active_state =
                 hud_display_destroyed ? hud_frozen_state : stepped_state;
             ++scene_profile.scene_updates;
+            renderer.replace_race_weapon_quads({});
+            renderer.replace_race_weapon_meshes({});
+            renderer.replace_race_effect_sprites({});
             synchronize_skid_generation(active_skid_marks);
-            const auto next_camera = camera_origin_for_state(active_state);
+            auto next_camera = camera_origin_for_state(active_state);
+            if (const auto subject = camera_subject_origins(active_state)) {
+                next_camera = subject->first;
+            }
             if (!next_camera) {
                 throw std::runtime_error(
                     "vehicle state cannot be converted to a bounded raster camera");
@@ -3026,6 +3343,67 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         native_skid_raster_pool.records())) {
                     throw std::runtime_error(
                         "skid raster records could not be composited into the course image");
+                }
+                // Type-0 projectile ground shadows are drawn in the original
+                // shadow pass before vehicle and projectile models (r139).
+                if ((swarmer_mesh || missile_mesh || homing_mesh || emp_missile_mesh) && sample_rows == 1 && course.visibility) {
+                    for (const auto& projectile : fun_projectile_shots) {
+                        const auto& mesh = projectile.weapon_id == 5 ? swarmer_mesh :
+                                           projectile.weapon_id == 3 ? missile_mesh :
+                                           projectile.weapon_id == 1 ? homing_mesh : emp_missile_mesh;
+                        if ((projectile.weapon_id != 5 && projectile.weapon_id != 3 &&
+                             projectile.weapon_id != 1 && projectile.weapon_id != 6) || !mesh) continue;
+                        const auto angles = render::original_weapon_mesh_angles(
+                            projectile.motion.direction, projectile.follows_ground,
+                            projectile.visual_ground_correction);
+                        const auto origin = render::project_original_race_world_point(
+                            {projectile.motion.position.x, projectile.motion.position.y, projectile.motion.position.z},
+                            original_camera_matrix, course_camera_offsets());
+                        if (!angles || !origin) continue;
+                        const auto base_view = captured_a1_main_matrix();
+                        const auto basis = render::original_weapon_mesh_view_basis(base_view,
+                            projectile.weapon_id == 5 ? 0.9F : 1.4F);
+                        const auto posed = render::destruction_mesh_instance_matrix(basis, 1.0, *angles);
+                        std::array<std::int32_t, 12U> transform{};
+                        for (std::size_t j = 0; j < 12U; ++j)
+                            transform[j] = render::native_projection_coefficient_to_8_8(
+                                static_cast<float>(posed[j]) * (j < 4U ? 0.5F : 1.0F));
+                        auto min_x = std::numeric_limits<std::int32_t>::max();
+                        auto min_y = min_x;
+                        auto max_x = std::numeric_limits<std::int32_t>::min();
+                        auto max_y = max_x;
+                        for (const auto& v : mesh->vertices) {
+                            min_x = std::min(min_x, v[0]); min_y = std::min(min_y, v[1]);
+                            max_x = std::max(max_x, v[0]); max_y = std::max(max_y, v[1]);
+                        }
+                        const auto h = std::max(0.0F, projectile.motion.position.z - projectile.ground_height);
+                        const auto v118 = static_cast<std::int32_t>(std::trunc(-static_cast<double>(h) * 2560.0 + 0.5));
+                        const auto polygon = render::project_original_weapon_shadow_mode1(
+                            {min_x, min_y, max_x, max_y}, 0, transform, v118,
+                            {(*origin)[0] - course.camera[0], (*origin)[1] - course.camera[1]});
+                        auto left = std::numeric_limits<std::int32_t>::max();
+                        auto top = left;
+                        auto right = std::numeric_limits<std::int32_t>::min();
+                        auto bottom = right;
+                        for (const auto& v : polygon) {
+                            left = std::min(left, v.x_16_16 >> 16); right = std::max(right, (v.x_16_16 >> 16) + 1);
+                            top = std::min(top, static_cast<std::int32_t>(v.y)); bottom = std::max(bottom, static_cast<std::int32_t>(v.y) + 1);
+                        }
+                        left = std::clamp(left, 0, static_cast<int>(course.raster.width));
+                        right = std::clamp(right, left, static_cast<int>(course.raster.width));
+                        top = std::clamp(top, 0, static_cast<int>(course.raster.height) - 1);
+                        bottom = std::clamp(bottom, top, static_cast<int>(course.raster.height));
+                        const auto built = render::build_native_visibility_runs(
+                            course.visibility->grid(), {left, top, right, bottom}, course.camera[0], course.camera[1]);
+                        if (const auto* runs = std::get_if<render::NativeVisibilityRuns>(&built)) {
+                            const auto color = options.sandbox_course && !options.realistic_car_shadow
+                                ? std::optional{render::original_flat_ground_shadow_rgb565(course.payload.metadata_words[39U])}
+                                : std::nullopt;
+                            (void)render::apply_native_ground_shadow_rgb565(composited_raster_pixels,
+                                static_cast<std::int32_t>(course.raster.width), static_cast<std::int32_t>(course.raster.height),
+                                polygon, *runs, top, projectile.layer == 0 ? 7U : 5U, color);
+                        }
+                    }
                 }
                 // HUD sprites and minimap decode once per race.
                 if ((hud_active || (options.sandbox_course && options.frontend_session)) &&
@@ -3506,11 +3884,10 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         for (const auto& tri : triangles) {
                             fill_triangle(tri);
                         }
-                        // The fitted fire/smoke layer is still required: the original
-                        // effect composites the flame sprite over the tumbling
-                        // debris meshes. Draw the debris first, then the fitted
-                        // flame so the fire remains in front.
-                        {
+                        // The original flame is the DAT 357 fire sprite, drawn after
+                        // all destruction modes (type-1 fireball block below), so the
+                        // fitted flame is only the fallback for a missing bank.
+                        if (!fire_sprite_bank) {
                             const auto here =
                                 render::project_original_race_world_point(
                                     {static_cast<float>(
@@ -4174,6 +4551,212 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             }
                         }
                     };
+                    // Original queues the car-local plume sprites by projected
+                    // depth. The prepared target fireball follows these records
+                    // in the captured encounter; broader scene ordering is open.
+                    struct PlumeDraw { simulation::FunLowHealthParticlePosition value; std::uint8_t layer; std::int32_t depth; };
+                    std::vector<PlumeDraw> plume_draws;
+                    const auto offsets_for_plume = course_camera_offsets();
+                    const render::AffineQueueProjection plume_projection{
+                        {original_camera_matrix[0], original_camera_matrix[1], original_camera_matrix[2]},
+                        original_camera_matrix[3],
+                        {original_camera_matrix[4], original_camera_matrix[5], original_camera_matrix[6]},
+                        original_camera_matrix[7], offsets_for_plume[0], offsets_for_plume[1]};
+                    const auto collect_plume = [&](const auto& car, const auto& latch) {
+                        if (!low_health_sprite_bank || car.low_health_emitter_history_size < 24U) return;
+                        for (const auto& particle : latch.particles()) {
+                            if (!particle.active || !particle.velocity_known) continue;
+                            const auto position = simulation::original_low_health_particle_position(
+                                particle.age, 120, static_cast<std::int32_t>(low_health_sprite_bank->frames.size()),
+                                {}, particle.velocity, car.low_health_emitter_history);
+                            if (!position) continue;
+                            const auto projected = render::project_affine_queue_point_bounded(
+                                plume_projection, {position->position[0], position->position[1], position->position[2]});
+                            if (projected) plume_draws.push_back({*position, particle.layer, projected.point.depth});
+                        }
+                    };
+                    if (local_low_health_state && local_low_health) collect_plume(*local_low_health_state, *local_low_health);
+                    if (qa_target_view && qa_target_low_health) collect_plume(*qa_target_view, *qa_target_low_health);
+                    std::reverse(plume_draws.begin(), plume_draws.end());
+                    std::stable_sort(plume_draws.begin(), plume_draws.end(),
+                                     [](const auto& a, const auto& b) { return a.depth < b.depth; });
+                    for (const auto& draw : plume_draws) {
+                        const auto& sprite = low_health_sprite_bank->frames[draw.value.frame];
+                        const auto p = render::project_original_race_world_point(
+                            {draw.value.position[0], draw.value.position[1], draw.value.position[2]},
+                            original_camera_matrix, course_camera_offsets());
+                        if (!p) continue;
+                        const int left = (*p)[0] - course.camera[0] + sprite.x_offset;
+                        const int top = (*p)[1] - course.camera[1] + sprite.y_offset;
+                        std::optional<render::NativeVisibilityRuns> cover;
+                        if (course.visibility) {
+                            const auto built = render::build_native_visibility_runs(
+                                course.visibility->grid(), {left, top, left + sprite.width, top + sprite.height},
+                                course.camera[0], course.camera[1]);
+                            if (const auto* runs = std::get_if<render::NativeVisibilityRuns>(&built)) cover = *runs;
+                        }
+                        (void)render::composite_original_weapon_sprite(
+                            composited_raster_pixels, static_cast<std::int32_t>(course.raster.width),
+                            static_cast<std::int32_t>(course.raster.height), sprite, low_health_sprite_bank->palette,
+                            left, top, draw.layer, cover ? &*cover : nullptr);
+                    }
+                    // Nitro flame (FUN_0040b9c0 0x40be41..): one record per nozzle sample while
+                    // boosting, drawn from the DAT 357 bank through the original compositor. The
+                    // cosmetic stream is advanced once per drawn frame, as the capture shows.
+                    // Emission order only; global scene ordering against other effects is open.
+                    if (nitro_flame_sprite_bank && local_low_health_state &&
+                        local_low_health_state->nitro_nozzle_base &&
+                        local_low_health_state->nitro_nozzle_lateral) {
+                        const auto& car = *local_low_health_state;
+                        simulation::FunNitroFlameInputs nitro_inputs;
+                        nitro_inputs.matrix = simulation::original_vehicle_rotation_matrix(car);
+                        nitro_inputs.position = {car.pos_x, car.pos_y, car.pos_z};
+                        nitro_inputs.nozzle_base = *car.nitro_nozzle_base;
+                        nitro_inputs.nozzle_lateral = *car.nitro_nozzle_lateral;
+                        nitro_inputs.booster_timer = car.booster_timer;
+                        nitro_inputs.car_active = car.car_active;
+                        nitro_inputs.layer = 0U;
+                        auto& cosmetic = process_fun_cosmetic_rng();
+                        const auto flame = simulation::original_nitro_flame_records(
+                            nitro_inputs, [&cosmetic] {
+                                return simulation::next_fun_cosmetic_random(cosmetic.state());
+                            });
+                        for (const auto& record : flame) {
+                            if (record.frame >= nitro_flame_sprite_bank->frames.size()) continue;
+                            const auto& sprite = nitro_flame_sprite_bank->frames[record.frame];
+                            const auto projected = render::project_original_race_world_point(
+                                {record.position[0], record.position[1], record.position[2]},
+                                original_camera_matrix, course_camera_offsets());
+                            if (!projected) continue;
+                            const int left = (*projected)[0] - course.camera[0] + sprite.x_offset;
+                            const int top = (*projected)[1] - course.camera[1] + sprite.y_offset;
+                            std::optional<render::NativeVisibilityRuns> cover;
+                            if (course.visibility) {
+                                const auto built = render::build_native_visibility_runs(
+                                    course.visibility->grid(), {left, top, left + sprite.width, top + sprite.height},
+                                    course.camera[0], course.camera[1]);
+                                if (const auto* runs = std::get_if<render::NativeVisibilityRuns>(&built)) cover = *runs;
+                            }
+                            (void)render::composite_original_weapon_sprite(
+                                composited_raster_pixels, static_cast<std::int32_t>(course.raster.width),
+                                static_cast<std::int32_t>(course.raster.height), sprite,
+                                nitro_flame_sprite_bank->palette, left, top, record.layer,
+                                cover ? &*cover : nullptr);
+                        }
+                    }
+                    // The captured scene queues these impacts after the plume
+                    // and before the target fireball. Global depth ordering is open.
+                    if (laser_impact_sprite_bank) for (const auto& effect : laser_impact_visuals) {
+                        if (effect.frame >= laser_impact_sprite_bank->frames.size()) continue;
+                        const auto& sprite = laser_impact_sprite_bank->frames[effect.frame];
+                        const auto projected = render::project_original_race_world_point(
+                            {effect.position[0], effect.position[1], effect.position[2]},
+                            original_camera_matrix, course_camera_offsets());
+                        if (!projected) continue;
+                        const int left = (*projected)[0] - course.camera[0] + sprite.x_offset;
+                        const int top = (*projected)[1] - course.camera[1] + sprite.y_offset;
+                        std::optional<render::NativeVisibilityRuns> cover;
+                        if (course.visibility) {
+                            const auto built = render::build_native_visibility_runs(
+                                course.visibility->grid(), {left, top, left + sprite.width, top + sprite.height},
+                                course.camera[0], course.camera[1]);
+                            if (const auto* runs = std::get_if<render::NativeVisibilityRuns>(&built)) cover = *runs;
+                        }
+                        (void)render::composite_original_weapon_sprite(
+                            composited_raster_pixels, static_cast<std::int32_t>(course.raster.width),
+                            static_cast<std::int32_t>(course.raster.height), sprite,
+                            laser_impact_sprite_bank->palette, left, top, effect.layer, cover ? &*cover : nullptr);
+                    }
+                    std::vector<render::NativeRaceEffectSprite> emp_sprites;
+                    const auto emp_offsets = course_camera_offsets();
+                    const render::AffineQueueProjection emp_projection{
+                        {original_camera_matrix[0], original_camera_matrix[1], original_camera_matrix[2]},
+                        original_camera_matrix[3],
+                        {original_camera_matrix[4], original_camera_matrix[5], original_camera_matrix[6]},
+                        original_camera_matrix[7], emp_offsets[0], emp_offsets[1]};
+                    const auto car_queue_depth = [&](const simulation::OriginalVehicleState& car) {
+                        const auto component = [&](double position, double forward) {
+                            return static_cast<float>(static_cast<double>(static_cast<float>(position)) -
+                                static_cast<double>(static_cast<float>(forward)) * original_camera_center);
+                        };
+                        return render::project_affine_queue_point_bounded(emp_projection,
+                            {component(car.pos_x, car.forward_x), component(car.pos_y, car.forward_y),
+                             component(car.pos_z, car.forward_z)});
+                    };
+                    const auto emp_owner_depth = car_queue_depth(active_state);
+                    std::optional<std::int32_t> emp_target_depth;
+                    if (qa_target_view && qa_target_view->car_active) {
+                        const auto target = car_queue_depth(*qa_target_view);
+                        if (target) emp_target_depth = target.point.depth;
+                    }
+                    for (const auto& effect : emp_impact_visuals) {
+                        // Slot k is the k-th BM15 bank of DAT 357 (sprite-object index).
+                        const std::optional<formats::Bm15SpriteBank>* bank_slot = nullptr;
+                        switch (effect.effect_id) {
+                            case 11U: bank_slot = &impact_slot11_sprite_bank; break;
+                            case 12U: bank_slot = &impact_slot12_sprite_bank; break;
+                            case 13U: bank_slot = &impact_slot13_sprite_bank; break;
+                            case 15U: bank_slot = &emp_hit_sprite_bank; break;
+                            case 18U: bank_slot = &emp_active_sprite_bank; break;
+                            case 19U: bank_slot = &impact_slot19_sprite_bank; break;
+                            case 20U: bank_slot = &impact_slot20_sprite_bank; break;
+                            default: break;
+                        }
+                        if (!bank_slot) continue;
+                        const auto& bank = *bank_slot;
+                        if (!bank || effect.frame >= bank->frames.size()) continue;
+                        const auto& sprite = bank->frames[effect.frame];
+                        const auto projected = render::project_original_race_world_point(
+                            {effect.position[0], effect.position[1], effect.position[2]},
+                            original_camera_matrix, course_camera_offsets());
+                        if (!projected) continue;
+                        const int left = (*projected)[0] - course.camera[0] + sprite.x_offset;
+                        const int top = (*projected)[1] - course.camera[1] + sprite.y_offset;
+                        std::optional<render::NativeVisibilityRuns> cover;
+                        if (course.visibility) {
+                            const auto built = render::build_native_visibility_runs(
+                                course.visibility->grid(), {left, top, left + sprite.width, top + sprite.height},
+                                course.camera[0], course.camera[1]);
+                            if (const auto* runs = std::get_if<render::NativeVisibilityRuns>(&built)) cover = *runs;
+                        }
+                        const auto depth = render::project_affine_queue_point_bounded(emp_projection,
+                            {effect.position[0], effect.position[1], effect.position[2]});
+                        // FUN_00407a70 copies the EMP entries' flag bit 0 to
+                        // type-1 +0x19; FUN_00423a20 then adds 10000 to the key.
+                        const auto key = depth ? render::original_biased_scene_depth(depth.point.depth) : 0;
+                        const auto phase = depth && emp_owner_depth
+                            ? render::effect_vehicle_draw_phase(key, emp_owner_depth.point.depth,
+                                                                emp_target_depth)
+                            : 2U;
+                        emp_sprites.push_back({sprite, bank->palette, std::move(cover), left, top, effect.layer,
+                                               key, static_cast<std::uint8_t>(phase),
+                                               effect.effect_id});
+                    }
+                    // The original merge takes the right run first at equal depth.
+                    std::reverse(emp_sprites.begin(), emp_sprites.end());
+                    std::stable_sort(emp_sprites.begin(), emp_sprites.end(), [](const auto& a, const auto& b) {
+                        return a.scene_depth < b.scene_depth;
+                    });
+                    emp_depth_trace.clear();
+                    if (std::getenv("MCR_QA_FUN_CAPTURE_STATE") != nullptr)
+                        for (const auto& sprite : emp_sprites)
+                            emp_depth_trace.push_back({sprite.effect_id, sprite.scene_depth, sprite.vehicle_phase});
+                    renderer.replace_race_effect_sprites(std::move(emp_sprites));
+                    // FUN_004201b0 passes the destroyed car's +0xb68 render
+                    // position into the fireball effect. The stationary QA
+                    // target keeps that pose during its respawn timer. Other
+                    // participants, moving targets and visibility remain open.
+                    if (qa_target_view && !qa_target_view->car_active &&
+                        qa_target_view->respawn_timer > 0 && fire_sprite_bank) {
+                        const auto age = 120 - qa_target_view->respawn_timer;
+                        const auto frame = render::destruction_fireball_frame_index(
+                            age, fire_sprite_bank->frames.size());
+                        if (frame) composite_bm15_sprite(
+                            *fire_sprite_bank, *frame,
+                            static_cast<float>(qa_target_view->pos_x - qa_target_view->forward_x * original_camera_center),
+                            static_cast<float>(qa_target_view->pos_y - qa_target_view->forward_y * original_camera_center),
+                            static_cast<float>(qa_target_view->pos_z - qa_target_view->forward_z * original_camera_center));
+                    }
                     for (const auto& item : fun_refill_items) {
                         const auto* bank = item.definition == 9U
                             ? (armor_sprite_bank ? &*armor_sprite_bank : nullptr)
@@ -4184,9 +4767,228 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             *bank, 0U, p.x, p.y,
                             p.z + (item.definition == 10U ? 0.01F : 0.0F));
                     }
-                    // Temporary projected marker: original shot models and
-                    // their colors remain unresolved in this compositor.
-                    for (const auto& shot : fun_projectile_shots) {
+                    // Laser and Disruptor use the recovered subtype-4 quad when local
+                    // pinned tables are available. Screen placement and
+                    // native visibility remain subject to frame comparison.
+                    const auto composite_weapon_sprite = [&](const formats::Bm15SpriteBank& bank,
+                            std::size_t frame_index, const simulation::FunFrontProjectileWorld::Shot& shot) {
+                        const auto& sprite = bank.frames[frame_index];
+                        const auto projected = render::project_original_race_world_point(
+                            {shot.motion.position.x, shot.motion.position.y, shot.motion.position.z},
+                            original_camera_matrix, course_camera_offsets());
+                        if (!projected) return false;
+                        const int left = (*projected)[0] - course.camera[0] + sprite.x_offset;
+                        const int top = (*projected)[1] - course.camera[1] + sprite.y_offset;
+                        std::optional<render::NativeVisibilityRuns> cover;
+                        if (course.visibility) {
+                            const auto built = render::build_native_visibility_runs(
+                                course.visibility->grid(),
+                                {left, top, left + sprite.width, top + sprite.height},
+                                course.camera[0], course.camera[1]);
+                            if (const auto* runs = std::get_if<render::NativeVisibilityRuns>(&built)) cover = *runs;
+                        }
+                        return render::composite_original_weapon_sprite(
+                            composited_raster_pixels, static_cast<std::int32_t>(course.raster.width),
+                            static_cast<std::int32_t>(course.raster.height), sprite, bank.palette,
+                            left, top, static_cast<std::uint8_t>(shot.layer), cover ? &*cover : nullptr);
+                    };
+                    const auto offsets = course_camera_offsets();
+                    const render::AffineQueueProjection queue_projection{
+                        {original_camera_matrix[0], original_camera_matrix[1], original_camera_matrix[2]},
+                        original_camera_matrix[3],
+                        {original_camera_matrix[4], original_camera_matrix[5], original_camera_matrix[6]},
+                        original_camera_matrix[7], offsets[0], offsets[1]};
+                    // FUN_0040bada stores float32(pos) - float32(forward) * center.
+                    const auto body_coordinate = [original_camera_center](double pos, double forward) {
+                        return static_cast<float>(static_cast<double>(static_cast<float>(pos)) -
+                            static_cast<double>(static_cast<float>(forward)) * original_camera_center);
+                    };
+                    const auto body_depth = render::project_affine_queue_point_bounded(
+                        queue_projection, {body_coordinate(active_state.pos_x, active_state.forward_x),
+                                           body_coordinate(active_state.pos_y, active_state.forward_y),
+                                           body_coordinate(active_state.pos_z, active_state.forward_z)});
+                    std::vector<const simulation::FunFrontProjectileWorld::Shot*> ordered_shots;
+                    for (const auto& shot : fun_projectile_shots) ordered_shots.push_back(&shot);
+                    const auto shot_depth = [&](const auto& shot) {
+                        const auto& p = shot.motion.position;
+                        return render::project_affine_queue_point_bounded(queue_projection, {p.x, p.y, p.z});
+                    };
+                    if (std::all_of(ordered_shots.begin(), ordered_shots.end(),
+                                    [&](const auto* shot) { return bool(shot_depth(*shot)); })) {
+                        // Equal-depth nodes are taken from the right merge run first.
+                        std::reverse(ordered_shots.begin(), ordered_shots.end());
+                        std::stable_sort(ordered_shots.begin(), ordered_shots.end(), [&](const auto* a, const auto* b) {
+                            return shot_depth(*a).point.depth < shot_depth(*b).point.depth;
+                        });
+                    }
+                    std::vector<render::NativeRaceWeaponQuad> deferred_quads;
+                    std::vector<render::NativeRaceWeaponMesh> deferred_meshes;
+                    for (const auto* shot_ptr : ordered_shots) {
+                        const auto& rendered_shot = *shot_ptr;
+                        const auto& shot = rendered_shot.motion;
+                        const auto& mesh = rendered_shot.weapon_id == 5 ? swarmer_mesh :
+                                           rendered_shot.weapon_id == 3 ? missile_mesh :
+                                           rendered_shot.weapon_id == 1 ? homing_mesh : emp_missile_mesh;
+                        if ((rendered_shot.weapon_id == 5 || rendered_shot.weapon_id == 3 ||
+                             rendered_shot.weapon_id == 1 || rendered_shot.weapon_id == 6) && mesh && sample_rows == 1) {
+                            const auto angles = render::original_weapon_mesh_angles(
+                                shot.direction, rendered_shot.follows_ground,
+                                rendered_shot.visual_ground_correction);
+                            const auto origin = render::project_original_race_world_point(
+                                {shot.position.x, shot.position.y, shot.position.z},
+                                original_camera_matrix, course_camera_offsets());
+                            if (angles && origin) {
+                                const auto base_view = captured_a1_main_matrix();
+                                const auto basis = render::original_weapon_mesh_view_basis(base_view,
+                                    rendered_shot.weapon_id == 5 ? 0.9F : 1.4F);
+                                const auto composed = render::destruction_mesh_instance_matrix(basis, 1.0, *angles);
+                                const auto orientation_basis = captured_a1_face_orientation_matrix();
+                                const auto orientation_composed = render::destruction_mesh_instance_matrix(
+                                    orientation_basis, 1.0, *angles);
+                                std::array<std::int32_t, 12U> transform{}, orientation{};
+                                for (std::size_t j = 0; j < 12U; ++j) {
+                                    transform[j] = render::native_projection_coefficient_to_8_8(static_cast<float>(composed[j]));
+                                    orientation[j] = render::native_projection_coefficient_to_8_8(static_cast<float>(orientation_composed[j]));
+                                }
+                                const std::array<std::int32_t, 2U> screen{{(*origin)[0] - course.camera[0],
+                                                                             (*origin)[1] - course.camera[1]}};
+                                const auto projection = render::project_original_weapon_mesh_mode1(mesh->vertices, transform);
+                                std::optional<render::NativeVisibilityRuns> cover;
+                                std::int32_t cover_top = 0;
+                                bool can_draw = static_cast<bool>(projection);
+                                if (projection && course.visibility) {
+                                    const auto left = screen[0] + projection->bounds_origin[0] / 2;
+                                    cover_top = screen[1] + projection->bounds_origin[1];
+                                    std::int32_t right = left, bottom = cover_top;
+                                    for (const auto& vertex : projection->vertices) {
+                                        right = std::max(right, left + (vertex[0] >> 17) + 2);
+                                        bottom = std::max(bottom, cover_top + (vertex[1] >> 16) + 1);
+                                    }
+                                    const auto built = render::build_native_visibility_runs(
+                                        course.visibility->grid(), {left, cover_top, right, bottom},
+                                        course.camera[0], course.camera[1]);
+                                    if (const auto* runs = std::get_if<render::NativeVisibilityRuns>(&built)) cover = *runs;
+                                    else can_draw = false;
+                                }
+                                if (can_draw) {
+                                    const auto depth = shot_depth(rendered_shot);
+                                    deferred_meshes.push_back({mesh->vertices, mesh->faces,
+                                        transform, orientation, captured_a1_light, screen, std::move(cover),
+                                        cover_top, static_cast<std::uint16_t>(rendered_shot.layer == 0 ? 6U : 4U),
+                                        body_depth && depth && depth.point.depth > body_depth.point.depth,
+                                        depth ? depth.point.depth : 0});
+                                    continue;
+                                }
+                            }
+                        }
+                        if (rendered_shot.weapon_id == 2 && plasma_sprite_bank) {
+                            if (composite_weapon_sprite(*plasma_sprite_bank, 0U, rendered_shot)) continue;
+                        }
+                        if (rendered_shot.weapon_id == 7 && quantum_sprite_bank) {
+                            const auto frame = render::original_quantum_sprite_frame(rendered_shot.lifetime);
+                            if (frame) {
+                                if (composite_weapon_sprite(*quantum_sprite_bank, *frame, rendered_shot)) continue;
+                            }
+                        }
+                        // Subtype-1 descriptor with one frame: frame = (lifetime / 4) % 1 = 0.
+                        if (rendered_shot.weapon_id == 9 && fragment_sprite_bank) {
+                            if (composite_weapon_sprite(*fragment_sprite_bank, 0U, rendered_shot)) continue;
+                        }
+                        const auto quad_palette = render::original_weapon_quad_palette(rendered_shot.weapon_id);
+                        if (quad_palette) {
+                            if (weapon_lookup) {
+                                const auto projected = render::project_original_race_world_point(
+                                    {shot.position.x, shot.position.y, shot.position.z},
+                                    original_camera_matrix, course_camera_offsets());
+                                if (projected) {
+                                    const std::array<std::int32_t, 2U> origin{{
+                                        (*projected)[0] - course.camera[0],
+                                        (*projected)[1] - course.camera[1]}};
+                                    const auto quad = render::prepare_original_laser_quad(
+                                        shot.direction, original_camera_matrix, origin);
+                                    if (quad) {
+                                        auto left = (*quad)[0].x_16_16 >> 16, right = left;
+                                        auto top = static_cast<int>((*quad)[0].y), bottom = top;
+                                        for (const auto& vertex : *quad) {
+                                            left = std::min(left, vertex.x_16_16 >> 16);
+                                            right = std::max(right, vertex.x_16_16 >> 16);
+                                            top = std::min(top, static_cast<int>(vertex.y));
+                                            bottom = std::max(bottom, static_cast<int>(vertex.y));
+                                        }
+                                        const int width = static_cast<int>(course.raster.width);
+                                        const int height = static_cast<int>(course.raster.height);
+                                        std::vector<std::uint8_t> hidden;
+                                        if (course.visibility && left < right && top < bottom) {
+                                            const auto built = render::build_native_visibility_runs(
+                                                course.visibility->grid(), {left, top, right + 2, bottom + 1},
+                                                course.camera[0], course.camera[1]);
+                                            if (const auto* runs = std::get_if<render::NativeVisibilityRuns>(&built)) {
+                                                hidden.resize(static_cast<std::size_t>(width) * height);
+                                                const std::uint16_t mask = rendered_shot.layer == 0 ? 6U : 4U;
+                                                for (int y = std::max(0, top); y < std::min(height, bottom); ++y)
+                                                    for (int x = std::max(0, left); x < std::min(width, right + 1); ++x)
+                                                        hidden[static_cast<std::size_t>(y) * width + x] =
+                                                            !render::native_weapon_pixel_visible(*runs, top, x, y, mask);
+                                            }
+                                        }
+                                        const auto depth = shot_depth(rendered_shot);
+                                        if (body_depth && depth && depth.point.depth > body_depth.point.depth) {
+                                            deferred_quads.push_back({width, height, *quad, *weapon_lookup,
+                                                weapon_palettes[*quad_palette], std::move(hidden)});
+                                            continue;
+                                        }
+                                        if (render::rasterize_original_weapon_visual_unoccluded(
+                                                composited_raster_pixels, width, height, *quad,
+                                                *weapon_lookup, weapon_palettes[*quad_palette], hidden)) continue;
+                                    }
+                                }
+                            }
+                            if (rendered_shot.weapon_id == 4) {
+                                render::draw_approximate_laser(
+                                    composited_raster_pixels, static_cast<std::int32_t>(course.raster.width),
+                                    static_cast<std::int32_t>(course.raster.height), shot.position, shot.direction,
+                                    original_camera_matrix, course_camera_offsets(), course.camera);
+                                continue;
+                            }
+                        }
+                        // Machine gun (weapon 0): the original subtype-3 line draw
+                        // (FUN_00437750 -> FUN_004377a0/FUN_004379a0). The tail is the float32
+                        // V = P - 0.025 D S of producer 0x41203c; both ends use the Original's
+                        // projection operand order (FUN_00423910 / FUN_00423a20), relative to
+                        // the course camera origin, as the marker is.
+                        if (rendered_shot.weapon_id == 0) {
+                            const std::array<float, 3U> head_point{shot.position.x, shot.position.y,
+                                                                   shot.position.z};
+                            const auto tail_point = render::original_tracer_tail_point(
+                                head_point, {shot.direction.x, shot.direction.y, shot.direction.z},
+                                shot.speed);
+                            const auto head = render::original_tracer_screen_point(
+                                head_point, original_camera_matrix, course_camera_offsets());
+                            const auto tail = render::original_tracer_screen_point(
+                                tail_point, original_camera_matrix, course_camera_offsets());
+                            if (head && tail) {
+                                // Endpoint order is the captured one: P1 is the head (object
+                                // +0x44/+0x48), P2 the tail (+0x3c/+0x40). Swapping them changes
+                                // 46 pixels per captured call (LASER evidence, pass V5).
+                                render::OriginalTracerLine line{};
+                                line.p1_x = (*head)[0] - course.camera[0];
+                                line.p1_y = (*head)[1] - course.camera[1];
+                                line.p2_x = (*tail)[0] - course.camera[0];
+                                line.p2_y = (*tail)[1] - course.camera[1];
+                                line.layer = static_cast<std::uint8_t>(rendered_shot.layer);
+                                // RGB565 channel masks of the Original's 565 tracer format.
+                                line.mask_r = 0xF800U;
+                                line.mask_g = 0x07E0U;
+                                line.mask_b = 0x001FU;
+                                line = render::make_original_tracer_format(
+                                    line, 0x00FFF080U, 5U, 11U, 6U, 5U, 5U, 0U);
+                                render::draw_original_tracer_line(
+                                    composited_raster_pixels, static_cast<std::int32_t>(course.raster.width),
+                                    static_cast<std::int32_t>(course.raster.width),
+                                    static_cast<std::int32_t>(course.raster.height), 0, line);
+                                continue;
+                            }
+                        }
                         const auto projected = render::project_original_race_world_point(
                             {shot.position.x, shot.position.y, shot.position.z},
                             original_camera_matrix, course_camera_offsets());
@@ -4202,20 +5004,45 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             }
                         }
                     }
+                    renderer.replace_race_weapon_quads(std::move(deferred_quads));
+                    renderer.replace_race_weapon_meshes(std::move(deferred_meshes));
                     // Rear objects use the decoded DAT 357 BM15 banks when available
                     // (0=mine, 1=oil, 2=glue, 3=EMP mine, 4=cluster mine), falling
                     // back to a 3x3 marker only when DAT 357 is unavailable.
+                    // The original draws them as type-1 scene sprites through the
+                    // blitter whose layer mask applies the course visibility runs
+                    // (layer byte 0 gives mask 6, MCR-13 pass V6). Every captured
+                    // ground item carries layer 0 (pool +0x15), so the native path
+                    // uses the same runs as the Plasma and Quantumtorpedo sprites.
+                    const auto composite_rear_sprite = [&](const formats::Bm15SpriteBank& bank,
+                            std::size_t frame_index, float wx, float wy, float wz) {
+                        if (bank.frames.empty()) return;
+                        const auto& sprite = bank.frames[frame_index % bank.frames.size()];
+                        const auto projected = render::project_original_race_world_point(
+                            {wx, wy, wz}, original_camera_matrix, course_camera_offsets());
+                        if (!projected) return;
+                        const int left = (*projected)[0] - course.camera[0] + sprite.x_offset;
+                        const int top = (*projected)[1] - course.camera[1] + sprite.y_offset;
+                        std::optional<render::NativeVisibilityRuns> cover;
+                        if (course.visibility) {
+                            const auto built = render::build_native_visibility_runs(
+                                course.visibility->grid(), {left, top, left + sprite.width, top + sprite.height},
+                                course.camera[0], course.camera[1]);
+                            if (const auto* runs = std::get_if<render::NativeVisibilityRuns>(&built)) cover = *runs;
+                        }
+                        (void)render::composite_original_weapon_sprite(
+                            composited_raster_pixels, static_cast<std::int32_t>(course.raster.width),
+                            static_cast<std::int32_t>(course.raster.height), sprite, bank.palette,
+                            left, top, 0U, cover ? &*cover : nullptr);
+                    };
                     for (std::size_t mine_idx = 0U; mine_idx < fun_rear_mines.size(); ++mine_idx) {
                         const auto& mine = fun_rear_mines[mine_idx];
                         if (mine.definition >= 0 &&
                             static_cast<std::size_t>(mine.definition) < rear_object_sprite_banks.size() &&
                             rear_object_sprite_banks[static_cast<std::size_t>(mine.definition)]) {
                             const auto& bank = *rear_object_sprite_banks[static_cast<std::size_t>(mine.definition)];
-                            const std::size_t frame =
-                                (mine.definition == 1U || mine.definition == 2U)
-                                    ? (mine_idx % bank.frame_count)
-                                    : (mine.definition == 4U ? 0U : (fun_audio_tick / 6U) % bank.frame_count);
-                            composite_bm15_sprite(bank, frame, mine.x, mine.y, mine.z);
+                            const std::size_t frame = mine.animation_frame;
+                            composite_rear_sprite(bank, frame, mine.x, mine.y, mine.z);
                             continue;
                         }
                         const auto projected = render::project_original_race_world_point(
@@ -4401,6 +5228,12 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         fun_armor_banner, fun_ammo_banner, hud_small_digits};
                     render::hud_draw_fun_banners(
                         full_frame_pixels, 640U, 480U, banner_sprites, fun_banners);
+                    if (std::getenv("MCR_QA_CAPTURE_PRE_HUD") != nullptr) {
+                        // Restore the pre-HUD race canvas for differential capture.
+                        std::fill(full_frame_pixels.begin(), full_frame_pixels.end(), 0U);
+                        std::copy(composited_raster_pixels.begin(),
+                                  composited_raster_pixels.end(), full_frame_pixels.begin());
+                    }
                     upload_height = 480U;
                     upload_pixels = &full_frame_pixels;
                 }
@@ -4433,30 +5266,20 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             // body therefore keeps the pinned anchor exactly, and the earlier
             // * 119.0 upward anchor shift was an inference, not original
             // behavior (removed; see MCR-10-COURSE-4-AIRBORNE-RENDER.md).
-            const std::array<double, 2U>& airborne_anchor = captured_vehicle_anchor;
+            std::array<double, 2U> airborne_anchor = captured_vehicle_anchor;
+            if (const auto subject = camera_subject_origins(active_state)) {
+                // The camera follows the target, so the local car is offset by
+                // the difference between its own camera origin and the target's.
+                airborne_anchor[0] += static_cast<double>((*subject).second[0] - (*subject).first[0]);
+                airborne_anchor[1] += static_cast<double>((*subject).second[1] - (*subject).first[1]);
+            }
             const auto projection_start = std::chrono::steady_clock::now();
             // Original AsphaltDuell.exe FUN_0040bb80 (0x40bba3) -> 0x423fe5:
             // visual steer byte is quantized with kSlideYawMultiplier (1.3f) and pi,
             // then reconstructed with 2*pi/256, giving an amplification factor
             // of 2.0 / 1.3 (~1.538x) for visual front wheel steering during drift/turn.
-            constexpr float kPi = 3.14159265358979323846F;
-            constexpr float kSlideYawMultiplier = 1.3F;
-            // Both bytes are truncations (0x40bb86..0x40bbc3, factor
-            // 255.9999) of which only the low byte is kept.
-            const auto angle_byte = [](double value, double half_turn) {
-                return static_cast<std::uint8_t>(static_cast<std::int64_t>(
-                    value / half_turn / static_cast<double>(kPi) *
-                    static_cast<double>(255.99989F)));
-            };
-            const auto byte_steer = angle_byte(
-                static_cast<double>(active_state.visual_steer_angle),
-                static_cast<double>(kSlideYawMultiplier));
-            const double visual_wheel_spin =
-                static_cast<double>(angle_byte(
-                    static_cast<double>(active_state.wheel_spin), 2.0)) *
-                (2.0 * static_cast<double>(kPi) / 256.0);
-            const double visual_wheel_steer =
-                static_cast<double>(byte_steer) * (2.0 * static_cast<double>(kPi) / 256.0);
+            const double visual_wheel_spin = render::original_visual_wheel_angle(active_state.wheel_spin, 2.0);
+            const double visual_wheel_steer = render::original_visual_wheel_angle(active_state.visual_steer_angle, 1.3F);
             // FUN_0040b9c0 (0x40b9d2..0x40bad9, 0x40bb5d..0x40bb82): body roll
             // adds visual drift lean (`lat_accel / -300`, clamped `[-0.3, 0.3]`,
             // zeroed while spinning), while shadow roll at 0x40bc33 omits it.
@@ -4615,7 +5438,13 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     renderer, course.visibility, course.camera, shadow,
                     static_cast<std::int32_t>(raster_width),
                     static_cast<std::int32_t>(raster_height),
-                    shadow_vis_mask)) {
+                    shadow_vis_mask,
+                    // FUN_0044c953 loads metadata word 39 as the course color;
+                    // Fun modes honor the profile's shadow setting (Time Trial forces alpha).
+                    options.sandbox_course && !options.realistic_car_shadow
+                        ? std::optional{render::original_flat_ground_shadow_rgb565(
+                              course.payload.metadata_words[39U])}
+                        : std::nullopt)) {
                 throw std::runtime_error(
                     "dynamic ground-shadow visibility could not be rebuilt");
             }
@@ -4634,18 +5463,41 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 renderer.clear_race_ground_shadow();
             }
 
-            // FUN_00423c50 (0x424093..0x42410a): build smoke/dust ribbon quads for
-            // the renderer to draw after shadows (0x423dbc) and before vehicle
-            // bodies (0x42410a) via FUN_0043a7d0/FUN_0043a090.
+            // Wheel smoke uses the unsorted pass; projectile smoke joins the
+            // depth-sorted type-2 scene list (0x42437c..0x4243c4).
             std::vector<render::NativeSmokeRibbonQuad> smoke_quads;
+            std::vector<render::NativeSortedSmoke> sorted_smoke;
             const auto smoke_offsets = course_camera_offsets();
+            const render::AffineQueueProjection smoke_queue_projection{
+                {original_camera_matrix[0], original_camera_matrix[1], original_camera_matrix[2]},
+                original_camera_matrix[3],
+                {original_camera_matrix[4], original_camera_matrix[5], original_camera_matrix[6]},
+                original_camera_matrix[7], smoke_offsets[0], smoke_offsets[1]};
+            const auto body_coordinate = [original_camera_center](double pos, double forward) {
+                return static_cast<float>(static_cast<double>(static_cast<float>(pos)) -
+                    static_cast<double>(static_cast<float>(forward)) * original_camera_center);
+            };
+            const auto body_depth = render::project_affine_queue_point_bounded(smoke_queue_projection,
+                {body_coordinate(active_state.pos_x, active_state.forward_x),
+                 body_coordinate(active_state.pos_y, active_state.forward_y),
+                 body_coordinate(active_state.pos_z, active_state.forward_z)});
+            std::optional<std::int32_t> smoke_target_depth;
+            if (qa_target_view && qa_target_view->car_active) {
+                const auto& target = *qa_target_view;
+                const auto depth = render::project_affine_queue_point_bounded(smoke_queue_projection,
+                    {body_coordinate(target.pos_x, target.forward_x),
+                     body_coordinate(target.pos_y, target.forward_y),
+                     body_coordinate(target.pos_z, target.forward_z)});
+                if (depth) smoke_target_depth = depth.point.depth;
+            }
+            const auto smoke_positions = active_smoke_pool.scene_sort_positions();
             const std::optional<render::NativeVisibilityGrid> smoke_visibility_grid =
                 course.visibility ? std::optional<render::NativeVisibilityGrid>(
                                         course.visibility->grid())
                                   : std::nullopt;
             // FUN_00424610 prepends type-2 nodes to the +0x1ac08 list
             // (0x42473f..0x424748), so the wheel trails draw 3, 2, 1, 0.
-            for (std::size_t wheel = simulation::OriginalSmokePool::kWheelCount;
+            for (std::size_t wheel = simulation::OriginalSmokePool::kEmitterCount;
                  wheel-- > 0U;) {
                 const auto trail = active_smoke_pool.wheel_trail_puffs(wheel);
                 if (trail.size() < 2U) continue;
@@ -4662,10 +5514,23 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     static_cast<std::int32_t>(raster_width),
                     static_cast<std::int32_t>(raster_height),
                     smoke_visibility_grid ? &*smoke_visibility_grid : nullptr);
-                smoke_quads.insert(smoke_quads.end(),
-                                   std::make_move_iterator(wheel_quads.begin()),
+                if (wheel >= active_smoke_pool.reserved_emitters() && smoke_positions[wheel]) {
+                    const auto& position = *smoke_positions[wheel];
+                    const auto depth = render::project_affine_queue_point_bounded(
+                        smoke_queue_projection, {position[0], position[1], position[2]});
+                    if (depth && body_depth) {
+                        // FUN_00423a20 adds 10000 to every projected type-2 key.
+                        const auto key = render::original_biased_scene_depth(depth.point.depth);
+                        sorted_smoke.push_back({std::move(wheel_quads), key,
+                            render::effect_vehicle_draw_phase(key, body_depth.point.depth,
+                                                              smoke_target_depth)});
+                        continue;
+                    }
+                }
+                smoke_quads.insert(smoke_quads.end(), std::make_move_iterator(wheel_quads.begin()),
                                    std::make_move_iterator(wheel_quads.end()));
             }
+            renderer.replace_race_sorted_smoke(std::move(sorted_smoke));
             if (smoke_quads.empty()) {
                 renderer.clear_race_smoke_ribbons();
             } else {
@@ -4803,7 +5668,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         static_cast<int>(course.raster.height));
                 hud_arrow_visible =
                     hud_arrow_alpha > 0 && draw_anchor_visible;
-                if (hud_arrow_visible) {
+                if (hud_arrow_visible && std::getenv("MCR_QA_CAPTURE_PRE_HUD") == nullptr) {
                     const std::size_t overlay_width = course.raster.width;
                     const std::size_t overlay_height =
                         hud_active && course.raster.width == 640U
@@ -4879,6 +5744,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             };
             original_callbacks.on_fun_session = [&](const simulation::FunModeSession& fun) {
                 fun_hud_score = fun.score(0);
+                fun_banners.attack_bonus_ticks = fun.attack_bonus(0).ticks;
+                fun_banners.attack_bonus_combo = fun.attack_bonus(0).combo;
                 fun_audio_tick = fun.ticks();
                 fun_hud_remaining_centis = fun.limit_kind() == simulation::FunLimitKind::minutes
                     ? std::optional<int>{std::max(0, fun.remaining_ticks()) * 100 / 120}
@@ -4910,40 +5777,50 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             };
             original_callbacks.on_fun_refill = [&](const simulation::FunRefillWorld& world,
                                                    const simulation::FunRefillState& equipment,
-                                                   std::size_t collected,
+                                                   const simulation::FunRefillWorld::Collected& collected,
                                                    std::span<const simulation::FunRefillPlacement> spawned) {
                 fun_refill_items = world.objects();
                 for (std::size_t i = 0; i < fun_hud_ammo.size(); ++i)
                     fun_hud_ammo[i] = equipment.front[i].remaining;
                 fun_hud_rear_ammo = equipment.rear_remaining;
                 fun_hud_extra_ammo = equipment.extra_remaining;
-                if (fun_banners.attack_bonus_ticks > 0) {
-                    --fun_banners.attack_bonus_ticks;
-                    if (fun_banners.attack_bonus_ticks == 0) fun_banners.attack_bonus_combo = 0;
-                }
                 if (fun_banners.armor_up_ticks > 0) --fun_banners.armor_up_ticks;
                 if (fun_banners.ammo_up_ticks > 0) --fun_banners.ammo_up_ticks;
-                if (collected) {
-                    const auto armor = world.armor_collected();
-                    for (std::size_t i = 0; i < armor; ++i)
-                        play_sound(audio::SoundId::armor_pickup, fun_audio_tick);
-                    for (std::size_t i = armor; i < collected; ++i)
-                        play_sound(audio::SoundId::ammo_pickup, fun_audio_tick);
-                    if (armor > 0U) fun_banners.armor_up_ticks = 180;
-                    if (collected > armor) fun_banners.ammo_up_ticks = 180;
+                simulation::CombatCueLog pickup_cues;
+                // Contacts are emitted in shared object-dispatch order by on_fun_rear_mines.
+                simulation::emit_refill_cues(&pickup_cues, {}, spawned, fun_audio_tick);
+                play_cues(pickup_cues.events());
+                for (std::size_t i = 0; i < collected.contacts.size(); ++i) {
+                    if (i < collected.participants.size() && collected.participants[i] != 0U) continue;
+                    if (collected.contacts[i].definition == 9U) fun_banners.armor_up_ticks = 180;
+                    if (collected.contacts[i].definition == 10U) fun_banners.ammo_up_ticks = 180;
                 }
-                for (const auto& pickup : spawned)
-                    play_sound(audio::SoundId::pickup_spawn, fun_audio_tick, std::nullopt,
-                               std::array{pickup.position.x, pickup.position.y});
+            };
+            original_callbacks.on_fun_refill_objects = [&](const simulation::FunRefillWorld& world) {
+                fun_refill_items = world.objects();
+            };
+            original_callbacks.on_fun_laser_impacts = [&](std::span<const simulation::FunLaserImpactVisual> effects) {
+                laser_impact_visuals.assign(effects.begin(), effects.end());
+            };
+            original_callbacks.on_fun_emp_impacts = [&](std::span<const simulation::FunEmpImpactVisual> effects) {
+                emp_impact_visuals.assign(effects.begin(), effects.end());
+            };
+            original_callbacks.on_fun_qa_target = [&](const simulation::OriginalVehicleState& target,
+                                                     const simulation::FunLowHealthLatch& latch) {
+                qa_target_view = target;
+                qa_target_low_health = latch;
+            };
+            original_callbacks.on_fun_low_health = [&](const simulation::OriginalVehicleState& state,
+                                                       const simulation::FunLowHealthLatch& latch) {
+                local_low_health_state = state;
+                local_low_health = latch;
             };
             original_callbacks.on_fun_projectiles = [&](std::span<const simulation::FunFrontProjectileWorld::Shot> shots) {
                 fun_projectile_shots.clear();
-                for (const auto& shot : shots) fun_projectile_shots.push_back(shot.motion);
+                for (const auto& shot : shots) fun_projectile_shots.push_back(shot);
             };
-            original_callbacks.on_fun_projectile_hits = [&](std::span<const simulation::FunFrontProjectileWorld::Hit> hits) {
-                for (const auto& hit : hits)
-                    if (hit.weapon_id == 9 && !hit.blocked)
-                        play_sound(audio::SoundId::mine_explode, fun_audio_tick, std::nullopt, hit.position);
+            original_callbacks.on_fun_combat_cues = [&](std::span<const simulation::CombatCueEvent> events) {
+                play_cues(events);
             };
             original_callbacks.on_fun_jumpjet = [&](const simulation::OriginalVehicleState& state) {
                 play_sound(audio::SoundId::jumpjet, state.tick ? state.tick - 1U : 0U,
@@ -4959,21 +5836,23 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 const simulation::FunRearMineWorld::Update& update,
                 const simulation::OriginalVehicleState& car) {
                 fun_rear_mines = world.mines();
-                if (update.mine_created)
-                    play_sound((world.mines().back().definition == 0 || world.mines().back().definition >= 3) ? audio::SoundId::mine_drop :
-                               world.mines().back().definition == 1 ? audio::SoundId::oil_drop : audio::SoundId::glue_drop, fun_audio_tick, std::nullopt,
-                               std::array{static_cast<float>(car.pos_x), static_cast<float>(car.pos_y)});
-                for (const auto& position : update.impact_positions)
-                    play_sound(audio::SoundId::mine_explode, fun_audio_tick, std::nullopt, position);
-                for (const auto& position : update.cluster_expirations)
-                    play_sound(audio::SoundId::mine_explode, fun_audio_tick, std::nullopt,
-                               std::array{position[0], position[1]});
-                for (const auto& position : update.oil_contact_positions)
-                    play_sound(audio::SoundId::oil, fun_audio_tick, std::nullopt, position);
-                for (const auto& position : update.glue_contact_positions)
-                    play_sound(audio::SoundId::glue, fun_audio_tick, std::nullopt, position);
+                // The race tick of this pass, the base the staged flag cue uses (state.tick - 1).
+                // on_fun_session sets it only at reset, so it was stale for every later cue.
+                fun_audio_tick = car.tick ? car.tick - 1U : 0U;
+                const std::optional<std::int32_t> placed_definition = update.mine_created && !world.mines().empty()
+                    ? std::optional<std::int32_t>(world.mines().back().definition) : std::nullopt;
+                simulation::CombatCueLog rear_cues;
+                simulation::emit_rear_cues(&rear_cues, update, placed_definition,
+                                           std::array{static_cast<float>(car.pos_x), static_cast<float>(car.pos_y)},
+                                           fun_audio_tick);
+                play_cues(rear_cues.events());
             };
             original_callbacks.on_reset = [&] {
+                laser_impact_visuals.clear();
+                emp_impact_visuals.clear();
+                qa_target_low_health.reset();
+                local_low_health_state.reset();
+                local_low_health.reset();
                 fun_projectile_shots.clear();
                 fun_rear_mines.clear();
                 loop_controls.reset();
@@ -4981,6 +5860,10 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 loop_slots = {-1, -1, -1, -1};
                 if (sound_backend) sound_backend->clear();
                 placed = {};
+                records.clear();
+                hazard_loop.reset();
+                hazard_slot = -1;
+                tt_lap_count = 0;
                 collision_sparks.clear();
                 if (ghost_track) ghost_track->begin_race();
                 ghost_race_steps = 0U;
@@ -5013,6 +5896,38 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     }
                     update_collision_sparks(state);
                     update_audio_loops(state, orig_params.nominal_speed);
+                    const auto sound_tick = state.tick ? state.tick - 1U : 0U;
+                    records.release_finished(sound_tick);
+                    // FUN_0040c280: the hazard loop follows the car's alive flag and the cooldown copy.
+                    const auto hazard_action = hazard_loop.observe(state.car_active, state.hazard_cooldown);
+                    if (sound_backend && hazard_clip < sound_clips.size()) {
+                        if (hazard_slot >= 0) {
+                            // The loop is at the car, which is the listener (audio::race_hazard_loop).
+                            const auto p = audio::race_hazard_loop(options.master_volume);
+                            if (hazard_action == simulation::HazardLoopPresenter::Action::stop) {
+                                sound_backend->stop(hazard_slot);
+                                hazard_slot = -1;
+                            } else if (!sound_backend->update(hazard_slot, p)) {
+                                hazard_slot = -1;
+                            }
+                        } else if (hazard_action == simulation::HazardLoopPresenter::Action::start &&
+                                   sound_clips[hazard_clip]) {
+                            const auto p = audio::race_hazard_loop(options.master_volume);
+                            hazard_slot = sound_backend->play(*sound_clips[hazard_clip], p);
+                            if (hazard_slot >= 0)
+                                placed[static_cast<std::size_t>(hazard_slot)] = {};
+                        }
+                    }
+                    // FUN_0040c9f0: one positional key 362 record per tick while the lap index is below
+                    // count - 1 (time trial with more than one lap). Index and count are inferred.
+                    if (tt_lap_count > 1) {
+                        simulation::CombatCueLog segment_cues;
+                        simulation::emit_segment_tracked_cue(
+                            &segment_cues, sound_tick,
+                            std::array{static_cast<float>(state.pos_x), static_cast<float>(state.pos_y)},
+                            tt_segment_index, tt_lap_count);
+                        play_cues(segment_cues.events());
+                    }
                     if (state.fun_shield_block_position)
                         play_sound(audio::SoundId::shield_block, state.tick ? state.tick - 1U : 0U,
                                    std::nullopt, state.fun_shield_block_position);
@@ -5027,6 +5942,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 [&](const simulation::TimeTrialSession& session) {
                     for (const auto& event : session.sound_events())
                         play_sound(event.id, event.tick);
+                    tt_segment_index = std::max<std::int32_t>(0, session.driver().laps_started);
+                    tt_lap_count = session.config().laps;
                     hud_lamps = session.lamps();
                     hud_active = true;
                     hud_explosion_age = session.driver().explosion_age;
@@ -5245,6 +6162,107 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         write_ppm(directory / ("race" + std::to_string(race) + "_" +
                                                std::to_string(race_tick) + ".ppm"),
                                   width, height, rgba);
+                        if (std::getenv("MCR_QA_FUN_QUANTUM_OCCLUSION") != nullptr ||
+                            std::getenv("MCR_QA_FUN_LASER_OCCLUSION") != nullptr ||
+                            std::getenv("MCR_QA_FUN_CAPTURE_STATE") != nullptr ||
+                            std::getenv("MCR_QA_FUN_SWARMER_MATCH") != nullptr) {
+                            std::ofstream trace(directory / ("race" + std::to_string(race) + "_" +
+                                               std::to_string(race_tick) + ".txt"));
+                            trace << std::setprecision(17) << "tick=" << race_tick
+                                  << " camera=" << course.camera[0] << ',' << course.camera[1]
+                                  << " vehicle=" << state.pos_x << ',' << state.pos_y << ',' << state.pos_z
+                                  << " yaw=" << state.yaw << " shots=" << fun_projectile_shots.size() << '\n';
+                            for (const auto& shot : fun_projectile_shots) {
+                                const auto p = render::project_original_race_world_point(
+                                    {shot.motion.position.x, shot.motion.position.y, shot.motion.position.z},
+                                    original_camera_matrix, course_camera_offsets());
+                                trace << "weapon=" << shot.weapon_id << " lifetime=" << shot.lifetime
+                                      << " layer=" << static_cast<int>(shot.layer)
+                                      << " position=" << shot.motion.position.x << ',' << shot.motion.position.y
+                                      << ',' << shot.motion.position.z
+                                      << " direction=" << shot.motion.direction.x << ',' << shot.motion.direction.y
+                                      << ',' << shot.motion.direction.z;
+                                if (p) trace << " screen=" << (*p)[0] - course.camera[0]
+                                             << ',' << (*p)[1] - course.camera[1];
+                                trace << '\n';
+                            }
+                            if ((std::getenv("MCR_QA_FUN_SWARMER_MATCH") != nullptr ||
+                                 std::getenv("MCR_QA_FUN_HOMING_MATCH") != nullptr ||
+                                 std::getenv("MCR_QA_FUN_EMP_SAME_MODEL") != nullptr ||
+                                 std::getenv("MCR_QA_FUN_STEEP_MISSILE") != nullptr) && qa_smoke_snapshot) {
+                                std::ofstream smoke_trace(directory / ("race" + std::to_string(race) + "_" +
+                                    std::to_string(race_tick) + "-smoke.txt"));
+                                smoke_trace << std::setprecision(17) << "gate=" << qa_smoke_snapshot->cursor_gate() << '\n';
+                                for (std::size_t emitter = 4U; emitter < 10U; ++emitter) {
+                                    const auto trail = qa_smoke_snapshot->wheel_trail_puffs(emitter);
+                                    for (const auto& puff : trail)
+                                        smoke_trace << "emitter=" << emitter << " seq=" << puff.sequence
+                                            << " life=" << puff.lifetime << " kind=" << unsigned(puff.kind)
+                                            << " layer=" << unsigned(puff.layer) << " position=" << puff.x << ','
+                                            << puff.y << ',' << puff.z << " direction=" << puff.dir_x << ','
+                                            << puff.dir_y << '\n';
+                                }
+                            }
+                            if (std::getenv("MCR_QA_FUN_CAPTURE_STATE") != nullptr) {
+                                for (const auto& effect : emp_depth_trace)
+                                    trace << "emp_draw=" << effect[0] << " depth=" << effect[1]
+                                          << " vehicle_phase=" << effect[2] << '\n';
+                                for (const auto& effect : emp_impact_visuals)
+                                    trace << "emp_effect=" << unsigned(effect.effect_id)
+                                          << " frame=" << unsigned(effect.frame)
+                                          << " layer=" << unsigned(effect.layer)
+                                          << " position=" << effect.position[0] << ',' << effect.position[1]
+                                          << ',' << effect.position[2] << '\n';
+                                for (const auto& effect : laser_impact_visuals)
+                                    trace << "laser_impact_frame=" << unsigned(effect.frame)
+                                          << " layer=" << unsigned(effect.layer)
+                                          << " position=" << effect.position[0] << ',' << effect.position[1]
+                                          << ',' << effect.position[2] << '\n';
+                            }
+                            if (std::getenv("MCR_QA_FUN_CAPTURE_STATE") != nullptr && qa_target_view) {
+                                const auto& target = *qa_target_view;
+                                trace << "target=" << target.pos_x << ',' << target.pos_y << ',' << target.pos_z
+                                      << " forward=" << target.forward_x << ',' << target.forward_y
+                                      << " health=" << target.current_health << " active=" << target.car_active
+                                      << " respawn=" << target.respawn_timer << '\n';
+                                if (qa_target_projection && std::getenv("MCR_QA_FUN_CAPTURE_PROJECTION") != nullptr) {
+                                    const auto& projection = *qa_target_projection;
+                                    trace << "target_projection=" << projection.bounds.x_origin << ','
+                                          << projection.bounds.y_origin << ',' << projection.bounds.width << ','
+                                          << projection.bounds.height << " rows=" << projection.vertical_samples << '\n';
+                                    for (std::size_t i = 0; i < projection.vertices.size(); ++i) {
+                                        const auto& vertex = projection.vertices[i];
+                                        trace << "target_vertex=" << i << ',' << vertex.x_16_16 << ','
+                                              << vertex.y << ',' << vertex.z_16_16 << '\n';
+                                    }
+                                }
+                                trace << "target_orientation=" << target.yaw << ',' << target.pitch << ','
+                                      << target.roll << " drift_roll="
+                                      << simulation::original_vehicle_visual_drift_roll(target)
+                                      << " steer=" << target.visual_steer_angle
+                                      << " spin=" << target.wheel_spin << '\n';
+                                if (qa_target_low_health) {
+                                    trace << "plume_history_size=" << unsigned(target.low_health_emitter_history_size)
+                                          << " cursor=" << qa_target_low_health->particle_cursor() << '\n';
+                                    for (std::size_t slot = 0; slot < qa_target_low_health->particles().size(); ++slot) {
+                                        const auto& item = qa_target_low_health->particles()[slot];
+                                        if (!item.active || !item.velocity_known) continue;
+                                        const auto position = simulation::original_low_health_particle_position(
+                                            item.age, 120, 13, {}, item.velocity, target.low_health_emitter_history);
+                                        if (!position) continue;
+                                        const auto point = render::project_original_race_world_point(
+                                            {position->position[0], position->position[1], position->position[2]},
+                                            original_camera_matrix, course_camera_offsets());
+                                        trace << "plume=" << slot << " age=" << item.age
+                                              << " frame=" << unsigned(position->frame) << " layer=" << unsigned(item.layer)
+                                              << " velocity=" << item.velocity[0] << ',' << item.velocity[1] << ',' << item.velocity[2]
+                                              << " position=" << position->position[0] << ',' << position->position[1] << ',' << position->position[2];
+                                        if (point) trace << " screen=" << (*point)[0] - course.camera[0] << ',' << (*point)[1] - course.camera[1];
+                                        trace << '\n';
+                                    }
+                                }
+                            }
+                        }
                     };
             }
             original_callbacks.on_key_down =
@@ -5345,6 +6363,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             }
             app::NativeOriginalDriveLoopOptions drive_options;
             drive_options.fun_rng = &process_fun_gameplay_rng();
+            drive_options.fun_cosmetic_rng = &process_fun_cosmetic_rng();
             if (frontend_record) drive_options.fun_equipment = frontend_record->fun_equipment;
             if (options.sandbox_course && frontend_record != nullptr) {
                 drive_options.fun_session = frontend_record->fun_session;
@@ -5413,6 +6432,27 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 drive_options.time_trial->start_stage =
                     static_cast<std::int32_t>(options.time_trial_start_stage);
                 drive_options.time_trial->best_record_ticks = record_ticks;
+            }
+            // Garage Ram-Booster becomes the local vehicle's collision source flag.
+            // Only the car-to-car routine reads it; the solo loop never calls it.
+            if (drive_options.fun_session && frontend_record != nullptr &&
+                frontend_record->fun_loadout)
+                app::fun_apply_ram_booster(original_context.initial_state,
+                                           *frontend_record->fun_loadout);
+            // Car-to-car pass (MCR-13): on by default in a Fun sandbox session with equipment; the
+            // owner's box extents come from the model payload and the mass slot (+0xaa8, nominal
+            // speed) from the car's parameters, which include the purchased upgrade levels.
+            // MCR_FUN_VEHICLE_COLLISIONS=0 turns it off, =1 forces it on (simulation::
+            // fun_vehicle_collisions_requested). A solo car has no pair, so the pass writes nothing.
+            const char* collisions_env = std::getenv("MCR_FUN_VEHICLE_COLLISIONS");
+            const bool collisions_requested = simulation::fun_vehicle_collisions_requested(collisions_env);
+            if (collisions_requested && drive_options.fun_session &&
+                drive_options.fun_equipment) {
+                drive_options.fun_local_collision =
+                    simulation::original_vehicle_collision_inputs(vehicle.payload, orig_params);
+                drive_options.fun_vehicle_collisions = drive_options.fun_local_collision.has_value();
+                std::cout << "fun_vehicle_collisions=" << (drive_options.fun_vehicle_collisions ? 1 : 0)
+                          << std::endl;
             }
             const auto drive_exit = app::run_native_original_drive_loop(
                 renderer.window(), std::move(original_context),

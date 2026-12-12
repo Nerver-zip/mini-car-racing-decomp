@@ -230,6 +230,10 @@ project_native_race_vehicle_zero_angle(
 // 2*pi/65536 (0x45cfac).
 [[nodiscard]] float original_render_angle(double radians) noexcept;
 
+// FUN_0040bb80 publishes a wrapping byte and the scene reconstructs radians.
+// half_turn is 1.3f for steering or 2.0 for wheel spin.
+[[nodiscard]] double original_visual_wheel_angle(double value, double half_turn) noexcept;
+
 struct NativeRaceShadowPose {
     float pitch{};
     float roll{};
