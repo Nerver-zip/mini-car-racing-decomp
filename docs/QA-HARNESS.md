@@ -453,6 +453,46 @@ done
 "$tracks" "$dat" --difficulty medium --course 0 --computers 7 --money 10000 --laps 4 --max-ticks 48000
 ```
 
+To repeat the [Hard Stallion regression](../analysis/evidence/MCR-14-RESULTS.md#hard-course-0-shadow-and-audio-regression)
+through the normal frontend, use a new directory. The synthetic local
+driver selects paint 8. The smoke test checks the countdown and finish
+gates and verifies that each skid starts at its own wheel's projected
+point or previous endpoint. It preserves first-race requests and trails
+as `race1-audio.csv` and `race1-skids.csv`. Audio defaults to the dummy
+driver. On Linux, `--record-audio` saves private SDL disk output through
+tick 480 in `race1-start.raw` (48 kHz stereo float32 little-endian). For
+this grid it also checks the [idle engine waveform](../analysis/evidence/MCR-14-RESULTS.md#vehicle-loops-and-wheel-trails).
+Keep this recording with the ignored local captures.
+
+```sh
+cmake --preset release
+cmake --build --preset release --target mini-car-racing mcr_versus_tracks
+d=$(mktemp -d analysis/raw/versus-hard-XXXXXXXX)
+build/release/mcr_versus_tracks /mnt/asphalt/datfile.dat --course 0 --computers 7 \
+  --model 7 --money 162000 --difficulty hard --laps 4 --max-ticks 24000 --emit-input >"$d/control.txt"
+xvfb-run -a -s '-screen 0 640x480x24' python3 analysis/scripts/mcr-versus-frontend-smoke.py \
+  "$d/run" --exe build/release/mini-car-racing --model 7 --emblem 8 --level hard \
+  --computers 7 --money 162000 --laps 4 --record-audio --finish "$d/control.txt"
+```
+
+For the [Stallion launch and exhaust check](../analysis/evidence/MCR-14-RESULTS.md#stallion-launch-and-nitro-exhaust),
+use the same build. This buys the upgrades in the garage, holds the
+accelerator from green and, in the Nitro case, presses the extra key
+at tick 420. The Versus QA script uses bit `0x400` for that action.
+`MCR_QA_INPUT_PACED=1` uses the live clock. The smoke script requests
+`MCR_QA_VERSUS_MOTION` for snapshots every six ticks through tick 600.
+
+```sh
+d=$(mktemp -d analysis/raw/versus-stallion-XXXXXXXX)
+for cars in 0 7; do
+  for launch in stock upgraded nitro; do
+    xvfb-run -a -s '-screen 0 640x480x24' python3 analysis/scripts/mcr-versus-frontend-smoke.py \
+      "$d/$cars-$launch" --exe build/release/mini-car-racing --model 7 --emblem 8 --level hard \
+      --computers "$cars" --money 162000 --laps 4 --stallion "$launch"
+  done
+done
+```
+
 For the focused Clang address and undefined behavior checks use a separate build.
 
 ```sh

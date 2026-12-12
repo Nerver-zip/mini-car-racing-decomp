@@ -7885,7 +7885,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for off-road cooldown trigger, kind-2 dust and kind-1 drift smoke visuals on `c8_offroad_dust` and `c3_drift_lean`",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Theme-1/9 dust (kinds 4/5) unverified in live captures; N1 grid replay matches 98 ordered skid lifetime draws. The viewer still uses a private LCG `0x343fd` instead of shared game RNG (`FUN_0040c280`/`FUN_0040c9f0` audio/particle paths remain open). Moving Ram contact exercises the ordered cosmetic draws at 0x40b770 after health falls below 30. N2 checks the inactive skid gate and the end of low-health draws after activation.",
+     "limitations": "Theme-1/9 dust (kinds 4/5) unverified in live captures; N1 grid replay matches 98 ordered skid lifetime draws. [R54](../analysis/evidence/MCR-14-RESULTS.md#vehicle-loops-and-wheel-trails) isolates the four endpoint and phase pairs per driver in the viewer. The viewer still uses a private LCG `0x343fd` instead of shared game RNG (`FUN_0040c280`/`FUN_0040c9f0` audio/particle paths remain open). Moving Ram contact exercises the ordered cosmetic draws at 0x40b770 after health falls below 30. N2 checks the inactive skid gate and the end of low-health draws after activation.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp",
@@ -7949,7 +7949,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for 93 captured low-health particle positions with original inputs (round 119), and on `c3_drift_lean` (`car_gt24` down 84%\u201392%, dark-body IoU 0.194 -> 0.740..0.985) and `c8_offroad_dust` (0 lean on flat off-road)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Low-health position helper now drives local and controlled-target plume rendering, with bounded in-game comparison; global ordering, visibility and other participant paths remain open (round 123). Visual roll and body-vs-shadow split reconstructed and verified; multi-participant / wheel-spoke phase sync with original frame tick remains open. 2026-11-30: shadow pitch/roll average car and ground angles, height uses the render position, angles are 16-bit turns (`original_race_shadow_pose`). 2026-12-11 (MCR-13 Nitro flame, `0x40be41..0x40c0f8`): while boosting (`+0x874 > 0`, `+0x795 != 0`) the flame emitter writes 2 nozzles by 10 samples per render call, 60 cosmetic RNG draws, DAT 357 BM15 @142829. Ported as `original_nitro_flame_records` (x87 order, count 10 default, nozzle lateral from the model extents). Verified: 0 record mismatches at ticks 520 and 560 (40 records); 80 of 80 captured flame blits exact through the DAT 357 compositor (no cover). Native draws group 1 only for the local car, with no native frame compare yet. Unresolved: group 2 (same records at +120,+45 on a second raster), `+0x308`/`+0x300` writers, RNG cadence. Jumpjets: no emission (static). See `analysis/evidence/MCR-13-NITRO-FLAME-EMITTER.md`, D-39.",
+     "limitations": "Low-health position helper now drives local and controlled-target plume rendering, with bounded in-game comparison; global ordering, visibility and other participant paths remain open (round 123). Visual roll and body-vs-shadow split reconstructed and verified; multi-participant / wheel-spoke phase sync with original frame tick remains open. 2026-11-30: shadow pitch/roll average car and ground angles, height uses the render position, angles are 16-bit turns (`original_race_shadow_pose`). 2026-12-11 (MCR-13 Nitro flame, `0x40be41..0x40c0f8`): while boosting (`+0x874 > 0`, `+0x795 != 0`) the flame emitter writes 2 nozzles by 10 samples per render call, 60 cosmetic RNG draws, DAT 357 BM15 @142829. Ported as `original_nitro_flame_records` (x87 order, count 10 default, nozzle lateral from the model extents). Verified: 0 record mismatches at ticks 520 and 560 (40 records); 80 of 80 captured flame blits exact through the DAT 357 compositor (no cover). [R55](../analysis/evidence/MCR-14-RESULTS.md#stallion-launch-and-nitro-exhaust) draws one view for P0 and the Versus opponents. The native launch shows animated exhaust. Original viewport parity is unverified. Unresolved: group 2 (same records at +120,+45 on a second raster), `+0x308`/`+0x300` writers, RNG cadence. Jumpjets: no emission (static). See `analysis/evidence/MCR-13-NITRO-FLAME-EMITTER.md`, D-39.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_low_health_particle_position.hpp",
@@ -8014,10 +8014,11 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for course-3/4 engine/skid queue parameters and natural world-41 Nitro loop `380` (`20261206T223935Z-2183425`)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Engine `370`, skid `365`, and Nitro `380` (`flags=0x00000020 gain=255 hz=22050`) match original loop traces; `EMP` `415` loop is static-verified and unit-tested; spatial mixing and `417` remain open. See [race audio evidence](../analysis/evidence/MCR-11-2-RACE-AUDIO.md) and [Fun evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md).",
+     "limitations": "Engine `370`, skid `365`, and Nitro `380` (`flags=0x00000020 gain=255 hz=22050`) match original loop traces; `EMP` `415` loop is static-verified and unit-tested; [R54](../analysis/evidence/MCR-14-RESULTS.md#vehicle-loops-and-wheel-trails) corrects the native clip lookup and updates all drivers. Opponent mix and channel selection remain approximate. See [race audio evidence](../analysis/evidence/MCR-11-2-RACE-AUDIO.md) and [Fun evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md).",
      "mapping": "one_to_one",
      "native_paths": [
       "src/audio/race_audio_controls.cpp",
+      "src/audio/race_voice.cpp",
       "src/app/native_race_viewer.cpp"
      ],
      "responsibility": "Initializes persistent vehicle audio records (`370` engine, `365` skid, `380` Nitro, `415` EMP, `417` extra); updates active loop gains/frequencies from driver state.",
@@ -8047,10 +8048,11 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for course-3/4 engine/skid queue parameters and natural world-41 Nitro loop `380` (`20261206T223935Z-2183425`)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Engine `370`, skid `365`, and Nitro `380` (`flags=0x00000020 gain=255 hz=22050`) match original loop traces; `EMP` `415` loop is static-verified and unit-tested; spatial mixing and `417` remain open. See [race audio evidence](../analysis/evidence/MCR-11-2-RACE-AUDIO.md) and [Fun evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md).",
+     "limitations": "Engine `370`, skid `365`, and Nitro `380` (`flags=0x00000020 gain=255 hz=22050`) match original loop traces; `EMP` `415` loop is static-verified and unit-tested; [R54](../analysis/evidence/MCR-14-RESULTS.md#vehicle-loops-and-wheel-trails) corrects the native clip lookup and updates all drivers. Opponent mix and channel selection remain approximate. See [race audio evidence](../analysis/evidence/MCR-11-2-RACE-AUDIO.md) and [Fun evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md).",
      "mapping": "one_to_one",
      "native_paths": [
       "src/audio/race_audio_controls.cpp",
+      "src/audio/race_voice.cpp",
       "src/app/native_race_viewer.cpp"
      ],
      "responsibility": "Initializes persistent vehicle audio records (`370` engine, `365` skid, `380` Nitro, `415` EMP, `417` extra); updates active loop gains/frequencies from driver state.",
@@ -8112,7 +8114,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded Time Trial and Versus progress, NONE against original Capture crossing",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Native tests all segments instead of the spatial-grid candidates; per-lap statistics, best lap and sounds not reconstructed. The native helper is reused for the first kind-2 capture line. Fixture tests exercise a real swept crossing; original direction and probe semantics remain unverified. RTE1 verifies route identity on courses 0 and 10. The signed minimum at +0xacc also includes ordinary segments.",
+     "limitations": "Native tests all segments instead of the spatial-grid candidates; per-lap statistics, best lap and nonfinish sound coverage remain open. `RaceDrivers::step` emits [positional Versus finish cues](../analysis/evidence/MCR-14-RESULTS.md#hard-course-0-shadow-and-audio-regression) from static evidence. The native helper is reused for the first kind-2 capture line. Fixture tests exercise a real swept crossing; original direction and probe semantics remain unverified. RTE1 verifies route identity on courses 0 and 10. The signed minimum at +0xacc also includes ordinary segments.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Swept probe-vs-checkpoint segment test; kind 2 sets `+0xad1`, advances laps `+0xac4`; kind 1 advances `+0xad4` in order; stores last segment `+0xaf8/+0xafc`.",
@@ -10209,7 +10211,7 @@
      "fidelity_status": "NONE",
      "fidelity_text": "`NONE` for same-call behavioral match",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "A1 replay matches 539 footprint pixels against a separate original state. A prepared Fun capture observes mode 1, course color 0x787671 and 423 changed pixels of 0x2924; the aligned native Laser region matches at five sampled frames. Other formats, settings, courses and inputs remain unverified; see [round 110](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#original-solid-shadow-and-aligned-laser-frames-rounds-108110).",
+     "limitations": "The [native HUD boundary test](../analysis/evidence/MCR-14-RESULTS.md#hard-course-0-shadow-and-audio-regression) checks clipping to the world rows. A1 replay matches 539 footprint pixels against a separate original state. A prepared Fun capture observes mode 1, course color 0x787671 and 423 changed pixels of 0x2924; the aligned native Laser region matches at five sampled frames. Other formats, settings, courses and inputs remain unverified; see [round 110](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#original-solid-shadow-and-aligned-laser-frames-rounds-108110).",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_visibility_runs.cpp"
@@ -13795,7 +13797,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for countdown and idle engine level at volume 100",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Distance falloff follows the instructions for the local listener and positional one-shots only; its recorded effect is bounded, not matched (barrier -0.17..-0.26 dB).",
+     "limitations": "The viewer applies falloff to explicit sources from the first sample, including Versus fire and impact cues. Distance falloff follows the instructions for the local listener and positional one-shots only; its recorded effect is bounded, not matched (barrier -0.17..-0.26 dB).",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Per-record volume: unchanged without coordinates; otherwise linear distance falloff to radius `0x38000` from up to four listeners, then `master/100`.",
@@ -15551,6 +15553,10 @@
    "fn_0040c150",
    "fn_0040c280"
   ],
+  "src/audio/race_voice.cpp": [
+   "fn_0040c150",
+   "fn_0040c280"
+  ],
   "src/formats/asphalt_duell_tile_pattern.cpp": [
    "fn_00406b20",
    "fn_00406f10",
@@ -15998,6 +16004,10 @@
    "fn_0040c150",
    "fn_0040c280"
   ],
+  "src/audio/race_voice.cpp": [
+   "fn_0040c150",
+   "fn_0040c280"
+  ],
   "src/formats/asphalt_duell_bm15_sprite_bank.cpp": [
    "fn_00401410"
   ],
@@ -16382,6 +16392,7 @@
   "src/app/native_vehicle_preview.cpp": 1,
   "src/audio/combat_cues.cpp": 1,
   "src/audio/race_audio_controls.cpp": 1,
+  "src/audio/race_voice.cpp": 1,
   "src/formats/asphalt_duell_bm15_sprite_bank.cpp": 1,
   "src/formats/asphalt_duell_course.cpp": 1,
   "src/formats/asphalt_duell_destruction_mesh.cpp": 1,
@@ -16501,6 +16512,7 @@
   "src/app/native_vehicle_preview.cpp": true,
   "src/audio/combat_cues.cpp": true,
   "src/audio/race_audio_controls.cpp": true,
+  "src/audio/race_voice.cpp": true,
   "src/formats/asphalt_duell_bm15_sprite_bank.cpp": true,
   "src/formats/asphalt_duell_course.cpp": true,
   "src/formats/asphalt_duell_destruction_mesh.cpp": true,

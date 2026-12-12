@@ -32,7 +32,7 @@ with the capture below. The driver sources are `analysis/qa_harness/nitro_flame_
 | Record positions, frame byte, layer byte | 0 mismatches over 40 records (20 per tick). |
 | Cosmetic RNG (60 draws per emission) | Observed: LCG 60 steps from the tick-520 state equal the tick-521 dump. |
 | RGB565 flame draws (DAT 357, portable compositor on captured pre-rasters, no visibility cover) | 80 of 80 blits exact; 0 mismatches inside or outside the blit rectangles; 33,906 changed pixels on both sides. |
-| Native viewer draw | Compiles and is wired (one of two original blit groups, local car only). End-to-end native frame compare **not run**. |
+| Native viewer draw | Draws one view for the player and Versus opponents. [Native launch check](MCR-14-RESULTS.md#stallion-launch-and-nitro-exhaust) passes. Original frame correspondence remains unverified. |
 | Second original blit group (+120,+45 translated, second raster base) | Identity (2026-12-11): the copy on raster `0x2dcb020` is the flame in the presented upper (P1) viewport (exact match with the pre-HUD frame at 520). Its offset from the other copy is `+120,+45` at tick 520 and `+197,+18` at 560. The other copy (raster `0x2d86420`, P0-centred by origin motion) is not in the pre-HUD frame. Native draws one copy through its P0 camera (inferred: the other copy); whether that matches the original is **unverified** (`MCR-13-SPECIAL-VISUAL.md`). |
 | Jumpjets | Observed 2026-12-11: no sprite or effect record emitted (press against control, `MCR-13-SPECIAL-VISUAL.md`). The static reasoning below still holds. |
 | Active armor absorption | Observed 2026-12-11: an absorbed hit draws nothing; the unprotected control draws the impact explosion that the absorb suppresses (`MCR-13-SPECIAL-VISUAL.md`). |
@@ -92,12 +92,12 @@ Frame bytes are `[0,1,2,3,4,5,6,6,8,8]` per nozzle for count 10. The frame byte 
 
 ## Native viewer (`src/app/native_race_viewer.cpp`)
 
-- Draws record set for the local car (`local_low_health_state`, updated per sim tick) once per rendered
-  frame, after the plume loop. The bank is loaded from resource 357 at offset 142829 and validated.
+- Draws records for the presented player and each Versus opponent once per scene
+  update after the plume loop, independently of the solo low-health callback. The bank is loaded from resource 357 at offset 142829 and validated.
 - The origin arithmetic (`projection - camera + frame offset`) matches the existing plume draw.
 - Cosmetic RNG is the shared `process_fun_cosmetic_rng()`, which the drive loop also uses (`fun_cosmetic_rng`).
 - One copy is drawn through the P0 camera (`camera_origin_for_state(orig_state)`). The other original copy,
-  other participants and other views are not drawn. Draw order against other effects is not checked.
+  including its second viewport, remains outside this path. Draw order against other effects is not checked.
 
 ## Jumpjets (static)
 

@@ -137,6 +137,9 @@ higher money setting, V2 and V3 the 11,000-credit setting (R21). Core producer S
 | 50 | Finish private 640×480 frontend checks. | R49 → R50 | R47 Easy finish passed before interruption. R50 runs the five remaining cases in new private directories. |
 | 51 | Run the [unfiltered certification suite](../../docs/QA-HARNESS.md#run-a-comparison-suite) after the source commit. | R50 → d6b7659 | 74/74, including 11 strict repeats. See [candidate validation](#candidate-validation). |
 | 52 | Check the evidence update and repeat certification on the review head. | d6b7659 → draft head | The PR report identifies the exact head, result and report hash. |
+| 53 | Reproduce the Hard Stallion failure at the HUD boundary and trace key 362. | e6d39f0 → local correction | [Failure, correction and replay](MCR-14-RESULTS.md#hard-course-0-shadow-and-audio-regression). |
+| 54 | Correct the vehicle clips and isolate each driver's tire trails and audio. | R53 → local correction | [Recorded output and full-grid replay](MCR-14-RESULTS.md#vehicle-loops-and-wheel-trails). |
+| 55 | Measure garage upgrades with and without opponents. Draw each boosted driver's exhaust. | R54 → local correction | [Stallion acceleration and flame checks](MCR-14-RESULTS.md#stallion-launch-and-nitro-exhaust). |
 
 R2–R50 are successive edits on top of the same base, before the first
 milestone commit. The ignored directory `analysis/raw/mcr14/` retains

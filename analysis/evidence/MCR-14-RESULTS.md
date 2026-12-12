@@ -745,3 +745,211 @@ resolves the earlier red fourth-place ordinal. These checks use the actual
 production renderer and navigation with diagnostic input limited to the
 human and a fixed setup seed. No captured controller commands drive the
 other rows.
+
+## Hard course 0 shadow and audio regression
+
+**R53, native reproduction.** On `e6d39f0`, a four-lap Hard race with
+the Stallion (model 7, paint 8, resource 339), seven computers and
+162,000 credits exited with `race opponent ground shadow exceeds its
+bounded surface or runs`. The owner reported over 100,000 credits.
+The exact amount, input, seed and upgrades were unknown. The
+[reproduction](../../docs/QA-HARNESS.md#native-versus-controller) uses
+seed 10000 and a keyboard pilot for the human only. The initial R50
+graphical cases tested a full grid on Medium or Easy and the high
+budget with just one computer. The headless sweep did not draw shadows.
+
+The GCC Release build with `-O3 -DNDEBUG` reproduced the exception with
+both paints 0 and 8. The last logged audio tick was 3330. A diagnostic
+build on the paint-0 replay reported the shadow at top 458, 11 rows of
+visibility runs and the first missing row at 469. The actual surface
+was 640×480. The road is only 640×460. The lower 20 rows contain the
+status strip. The renderer incorrectly clipped the quad to the entire
+frame, so an opponent straddling the bottom boundary could shade the
+HUD or fail the row check. Keep the checks and restrict shadow spans
+and car sampling to the road. The `native-renderer-ghosting` test
+translates this quad upward by 20 rows in a smaller fixture and
+requires both visible darkening and an unchanged strip.
+
+**Audio trigger correction, static.** The previous
+[round 14 inference](MCR-13-OPEN-ITEMS-ROUND14.md#12-key-362-tracked-segment-record-fun_0040c9f0)
+missed the enclosing equality check. Addresses below are VAs in the
+pinned executable above, image base `0x400000`.
+
+* At RVA `0xc9f0`, the accepted kind-2 crossing increments laps
+  at `0x40cc1e..2b`. The branch at `0x40cc4c..4e` skips the finish
+  sound unless the new count equals the requested laps. The separate
+  nonfinish path may request 419 if byte `+0xabd` is set. Its audio
+  remains outside this correction.
+* The fourth argument at `0x420014..1c`, `0x420057`, `0x42009f`
+  is the roster size from `+0x40ffc`. RVA `0xd440` copies it from
+  `[ebp+0x14]` to `+0xac0` at `0x40d4d9..e2`. A single car skips
+  this sound. The separately scheduled key 363 at `0x4213b6` is
+  gated by mode 1 at `0x421376..7d` (Time Trial).
+* RVA `0x201b0` visits crossings at `0x420685` before ranking.
+  At `0x420a66..99` the coordinator writes the new rank for the
+  sorted participant, then copies the low byte of the current row
+  from `+0x41460 - 0x448 = +0x41018` into that car's `+0xb98`.
+  A later write to the rank array can leave the preceding value in
+  the copy. At `0x40cc63..73` the signed byte selects key 362 below
+  the last rank and 363 otherwise. Only 362 gets the rank-dependent
+  volume byte at `0x40ccf5`.
+* Both finish branches supply coordinates. The viewer now uses
+  explicit positions when starting voices and updating them, including
+  shots and impacts (`0x411794..ab`, `0x4126bc..d4`, `0x412960`).
+  Versus uses the firing car for launch attenuation. The precise muzzle
+  offset and audible mix remain unverified. The viewer retains local
+  countdown cues and avoids duplicating destruction or Time Trial
+  sounds alongside the Versus events.
+
+**Observed native results.** Private logs under `analysis/raw/mcr14/hard/`
+retain the failing `pre1`, `pre8`, diagnostic `trace`, corrected `post8`
+and repeat `verification` runs. In ticks 0–3330, 3,615 requests fell
+to 282. All 3,331 spurious key-362 requests and two duplicate local
+destruction requests disappeared. All 224 sampled driver rows from
+before the exit agreed. Both corrected sessions reached tick 11306,
+results, rating and a second start. All 784 logged driver rows agreed
+between repeats. Both had 773 first-race requests, including 362 at
+6160/7109/7588/8052/8304/8463/9117 and 363 at 10706. These are
+native request logs with SDL dummy audio. There is no acoustic
+comparison with the original or the owner's device.
+
+| Local artifact | SHA-256 |
+| --- | --- |
+| Failing release | `c43bbd307c5be939735163544b8fd20f7f9f6389725699a6547e0a1fe393b7fd` |
+| Corrected release | `46cd8c0918d18653d1d35f1cc2eb0cbe7882493bcb5370340befa6c8f019d2d7` |
+| Human script | `74960062dacfed533f37222bf93bd06a9893d20472232c6b19e396e918f32030` |
+| Failing requests | `f2be19c734f3a34d39c322a91c73980d4be73704c48d8812890424698c10625f` |
+| Corrected first race | `b16a91645ed1978fcaf0c64089faebea61af3747a4351747548629d654f25eae` |
+
+The local correction passed 6/6 focused Release checks (including
+`native-renderer-ghosting` and `combat-audio-local-asset`) and 31/31
+focused core checks (including all 20 CPU cases). R53 reran the
+[unfiltered certification suite](../../docs/QA-HARNESS.md#run-a-comparison-suite)
+on the rebuilt core with the same 74 cases, H1–H6, N1–N4, E1–E4
+and 11 strict repeats as R51. All passed, exit 0, `certified=true`,
+no invalid or divergent cases. The private `mcr.oracle-suite.v1`
+report `r53-certification.log` SHA-256 is
+`2c1f21751048d9a35a2f13ca3db166df2e559fe1ab2cf7118c077853d7767205`.
+
+## Vehicle loops and wheel trails
+
+**R54, original instructions.** The executable and DAT hashes are at the
+top of this note. RVA `0x201b0` visits each driver at `0x420651..0x4206e4`
+with stride `0xbb8`. It calls RVA `0xb460` for wheel effects, then RVA
+`0xc280` for sound. At `0x40b61a..0x40b63b` the first sliding tick
+seeds four points at driver `+0xb10`. The calls at `0x40b64f..0x40b695`
+pass each point and its phase byte at driver `+0xb31`, advancing the
+two addresses by eight and one respectively. Each car owns four pairs.
+The [loop record mapping](MCR-11-2-RACE-AUDIO.md#continuous-vehicle-loops)
+at RVA `0xc150` uses 365 at `0x40c1af` and 370 at `0x40c1e9`.
+The engine branch at `0x40c7bd..0x40c807` reads the driver's position
+and updates its record. See also the [volume law](FRONTEND-AUDIO.md#race-voice-level).
+
+**Native defects.** R53 still selected loop clips by vector index. The
+engine read entry 5 (365) and the skid read entry 4 (368). The earlier
+queue tests checked frequency and gain upstream of this error. The
+viewer now preloads and plays clips by DAT key. Engine 370, skid 365,
+Nitro 380, EMP 415 and hazard 417 follow each driver independently.
+A stolen mixer slot loses its old owner. Equal-priority loops keep
+their playback cursor. The local engine and one-shots take priority
+over distant loops. When several opponents play the same loop, the
+viewer divides the loudest opponent's gain between them in proportion
+to their individual attenuated gains. This is a native choice to keep
+synchronized copies from overloading the mixer. The local car's gain
+is unchanged. DirectSound channel selection and mixed output parity
+remain unverified.
+
+The shared mark pool previously keyed its renderer history only by
+wheel number. Each new line now carries the participant that emitted
+it. The viewer retains an independent endpoint in course coordinates
+and a separate raster phase per wheel per driver. Only consecutive
+ticks can continue a trail. The shared raster pool, lifetime policy,
+camera projection, local wheel numbers and replay digest are unchanged.
+
+**Observed native results.** Repeat the [Hard Stallion regression](../../docs/QA-HARNESS.md#native-versus-controller)
+with the R53 human input above. The private `analysis/raw/mcr14/car/`
+directory contains the native captures. For the idle comparison, the
+first 8,192 left-channel samples of each 48 kHz SDL disk capture were
+fitted against linearly interpolated raw mono PCM at 13,913 Hz.
+The pilot begins after this window.
+
+| Build | Best matching DAT key | Correlation | Samples at full scale |
+| --- | --- | --- | --- |
+| R53, `pre` | 365 | >0.99999 | 0% |
+| Independent engines before balancing, `unbalanced` | 370 | 0.98907 | 19.62% |
+| Balanced engines, `final` | 370 | >0.99999 | 0% |
+
+The corrected idle gain was 0.43365, consistent with 0.22568 for P0
+plus 0.20797 for the nearest engine. Full-scale peaks still occur in
+the longer capture including countdown tones and other overlapping
+sounds. These recordings measure native SDL output only. The optional
+smoke check uses a shorter 4,096-frame window before the first tone.
+It rejected both faulty recordings. The canonical audio asset test
+also checks the decoded tire sample, pitch, gain and synchronized grid.
+
+The four-lap run reached results, rating and relaunch. The 784 sampled
+driver states and 773 first-race cue requests agreed with R53. All
+58,924 raster segments used the expected start for their driver and
+wheel. Replaying the old cache rule on the same ordered emissions
+would connect different drivers 18,164 times. The maximum span on
+either axis was 4,283 pixels with that rule and 15 after correction.
+The long lines over grass at tick 1800 disappeared. The status strip
+was unchanged in all eight sampled frames. The first-race trail CSV
+SHA-256 was `978bbdbe9a7df52bad5c35d96203ce168c5dadb72e70295a371ec16c7571817a`.
+The local Release executable SHA-256 was
+`f32961330053ef6dec2953131773f6dd4b9cf81f6131442594f62dfd7a4fca19`.
+
+## Stallion launch and Nitro exhaust
+
+**R55, native integration.** The exhaust renderer consumed a car
+published only by the Fun practice low-health callback. Versus did
+not populate it. The corrected viewer uses the current presented
+player and the individual Versus opponent states, including their
+own layer and nozzle geometry. The [existing emitter](MCR-13-NITRO-FLAME-EMITTER.md)
+at RVA `0xb9c0`, VA `0x40be41..0x40c0f8`, selects frames by nozzle
+sample. The motion comes from fresh position draws each scene update.
+The comparison with the original's second viewport and exact depth
+order remains open. No change to the vehicle force or control laws.
+
+The [garage launch checks](../../docs/QA-HARNESS.md#native-versus-controller)
+use course 0, model 7, paint 8, Hard, 162,000 credits and seed 10000.
+The upgraded paths buy five motor and five tire levels, leaving armor
+at zero. Nitro adds a single charge. P0 accelerates from tick 360.
+A snapshot at tick N covers completed simulation ticks before N.
+The inputs reach the same model-7 [upgrade formulas](MCR-13-UPGRADE-FORMULAS.md)
+and [motion](MCR-13-UPGRADE-DRIVE-PARITY.md) as the other vehicles.
+The motor raises drive power from 3.8000 to 8.3313. The combined motor
+and tire levels raise the lateral threshold from 10 to 12.4917.
+
+| Native run | Speed after 0.5 s | Speed after 1 s |
+| --- | ---: | ---: |
+| Stock, no opponents | 1.76580 | 2.79371 |
+| Upgraded, no opponents | 3.39172 | 4.05540 |
+| Upgraded, seven computers | 3.39172 | 4.05540 |
+| Upgraded, Nitro at 0.5 s, no opponents | 3.39172 | 4.60771 |
+| Upgraded, Nitro at 0.5 s, seven computers | 3.39172 | 4.60771 |
+
+These are planar velocities in simulation units per second, measured
+from the frontend in `analysis/raw/mcr14/speed/`. Five CPU cars also
+had motor level five. P0 led the upgraded non-Nitro launch at tick
+480. The fastest CPU measured 4.0543. The stock full grid had contact
+before tick 420, so the stock baseline uses the solo run. No player
+speed penalty reproduced on this straight. The comparison does not
+cover cornering, longer fights or frame pacing on the owner's device.
+
+Both Nitro runs consumed one charge. At ticks 420–424 the exhaust
+appeared and changed in consecutive images. A separate paced full-grid
+repeat passed the same check. The four-lap Hard regression still passed
+through results and relaunch with identical 784 sampled driver states,
+773 cue requests and 58,924 tire segments. Local Release `-O3` SHA-256
+`2137b72d67909827f1d0e5ce95433e0dd6ec4da60242356df5a7bb90670e1ebe`.
+
+The local checks passed 39/39 focused core tests, including the
+canonical upgrade drive and audio checks. The rebuilt simulation core
+also passed the unfiltered `mcr.oracle-suite.v1` certification profile,
+74/74 on H1–H6, N1–N4 and E1–E4, including all 11 strict repeats,
+`certified=true`, no invalid or divergent cases. Private report
+`r54final-certification.log` SHA-256
+`54338eac810f3175fcd330e195cf00e9500bc689b624a74e90a41fabbdf7d9d3`.
+The subsequent viewer and scripted input changes are outside that
+simulation comparison and were tested through the frontend.

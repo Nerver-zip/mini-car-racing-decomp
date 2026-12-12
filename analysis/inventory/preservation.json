@@ -1254,13 +1254,14 @@
     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
     "analysis/evidence/MCR-13-LASER-PRESENTATION.md",
+    "analysis/evidence/MCR-14-RESULTS.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
     "src/app/native_race_viewer.cpp",
     "src/render/native_visibility_runs.cpp",
     "src/simulation/original_physics.cpp"
    ],
    "fidelity": "runtime_observational",
-   "fidelity_scope": "c3_drift_lean and c8_offroad_dust frame captures; private-LCG skid fade phase remains divergent. A call-site trace confirms two low-health cosmetic RNG draws every four ticks in one machine-gun encounter; the native countdown matches the captured ten-impact sequence; original car-local sprite draws and particle positions are isolated in one Laser encounter; native 26-slot emission and age state matches that capture, pre-contact emitter history is produced in native physics, and a bounded local/controlled-target plume draw reduces two Laser image differences; general ordering and other RNG callers remain open. The independent N1 grid replay matches 98 skid lifetime draws with the shared cosmetic state. The viewer retains its private stream. The moving Ram-Booster scenario matches all twelve low-health particle draws through tick 640. N2 checks the inactive skid gate and the end of low-health draws after activation.",
+   "fidelity_scope": "c3_drift_lean and c8_offroad_dust frame captures; private-LCG skid fade phase remains divergent. A call-site trace confirms two low-health cosmetic RNG draws every four ticks in one machine-gun encounter; the native countdown matches the captured ten-impact sequence; original car-local sprite draws and particle positions are isolated in one Laser encounter; native 26-slot emission and age state matches that capture, pre-contact emitter history is produced in native physics, and a bounded local/controlled-target plume draw reduces two Laser image differences; general ordering and other RNG callers remain open. The independent N1 grid replay matches 98 skid lifetime draws with the shared cosmetic state. The viewer retains its private stream. The moving Ram-Booster scenario matches all twelve low-health particle draws through tick 640. N2 checks the inactive skid gate and the end of low-health draws after activation. R54 checks separate endpoint and phase storage per driver in the native viewer.",
    "id": "fn_0040b460",
    "implementation": "partial",
    "known_divergences": [
@@ -1302,7 +1303,7 @@
    "id": "fn_0040b9c0",
    "implementation": "partial",
    "known_divergences": [
-    "D-39: the Nitro flame emitter (0x40be41..0x40c0f8) is ported and matches 40 captured records and 80 captured blits. The original presents the copy on raster 0x2dcb020 (the P1 upper viewport; offset +120,+45 at tick 520, +197,+18 at 560; identified 2026-12-11). The other copy (raster 0x2d86420, P0 view) is not in the pre-HUD frame. The native viewer draws one copy through its P0 camera; which original view it matches is unverified. The count (+0x308) and sprite index (+0x300) writers are not located."
+    "D-39: the Nitro flame emitter (0x40be41..0x40c0f8) is ported and matches 40 captured records and 80 captured blits. The original presents the copy on raster 0x2dcb020 (the P1 upper viewport; offset +120,+45 at tick 520, +197,+18 at 560; identified 2026-12-11). The other copy (raster 0x2d86420, P0 view) is not in the pre-HUD frame. The native viewer draws one copy per boosting driver through its P0 camera (MCR-14-RESULTS.md, R55). Which original view it matches is unverified. The count (+0x308) and sprite index (+0x300) writers are not located."
    ],
    "mapped_in_function_map": true,
    "name": "FUN_0040b9c0",
@@ -1334,7 +1335,8 @@
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
     "src/app/native_race_viewer.cpp",
-    "src/audio/race_audio_controls.cpp"
+    "src/audio/race_audio_controls.cpp",
+    "src/audio/race_voice.cpp"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "Initializes persistent vehicle audio records (`370` engine, `365` skid, `380` Nitro, `415` EMP, `417` extra); updates active loop gains/frequencies from driver state.",
@@ -1353,11 +1355,13 @@
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
     "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
+    "analysis/evidence/MCR-14-RESULTS.md",
     "src/app/native_race_viewer.cpp",
-    "src/audio/race_audio_controls.cpp"
+    "src/audio/race_audio_controls.cpp",
+    "src/audio/race_voice.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Course-3 model-7 and course-4 model-2 engine and skid queue activity, frequency and volume match 1134 and 1398 original snapshots respectively; other loop channels and audible mixing remain unverified.",
+   "fidelity_scope": "Course-3 model-7 and course-4 model-2 engine and skid queue activity, frequency and volume match 1134 and 1398 original snapshots respectively; other loop channels and audible mixing remain unverified. R54 checks native engine playback separately and updates per-driver records. Opponent mix balancing is a native policy.",
    "id": "fn_0040c280",
    "implementation": "partial",
    "known_divergences": [],
@@ -1417,11 +1421,12 @@
    "evidence": [
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
+    "analysis/evidence/MCR-14-RESULTS.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
     "docs/COMPARISON.md"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Lap/finish behavior is exercised by the 3,468-tick one-lap course-0 MATCH; other courses and segment-order edge cases remain open. RTE1 compares the current segment index and kind on courses 0 and 10. The Versus lap checks the signed remaining-distance update.",
+   "fidelity_scope": "Lap/finish behavior is exercised by the 3,468-tick one-lap course-0 MATCH; other courses and segment-order edge cases remain open. RTE1 compares the current segment index and kind on courses 0 and 10. The Versus lap checks the signed remaining-distance update. Versus finish keys 362 and 363 use static rank and crossing evidence only. Original audio parity remains unverified.",
    "id": "fn_0040c9f0",
    "implementation": "partial",
    "known_divergences": [],
