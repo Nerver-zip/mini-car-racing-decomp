@@ -155,3 +155,35 @@ this to the roster at options confirmation without an RNG call.
 test checks all 13 human choices and 7 CPU slots against a sequential
 search. V8 independently checks paints 1 through 7 for P0 paint 0.
 Other human paints are instruction-derived.
+
+## Rematch purchases and starting slots
+
+For the same pinned executable, the selector at VA `0x4195d5`,
+`0x41968c` and `0x419704..24` retains mode 6 through the result panels.
+The return codes other than 2 and 84 take the `0x41bcc0` call at
+`0x4196ff`. At `0x419b33..4a` the credit sum wraps at 32 bits.
+The purchase comparison at `0x41bdc6` is signed. The queue count at
+`+0x3000` shrinks as bought or invalid entries are removed
+(`0x41bf23..68`). An unaffordable entry remains at the front.
+The next course uses the same roster and continues the random stream.
+
+The [two-driver observation](MCR-14-CPU.md#v12-a-second-grid-without-reseeding)
+shows CPU profile 24 winning, then starting in the human's former
+slot with front item 2 at level 2. The remaining queue after initial
+setup begins with front 2, front 2, tires, front 2, motor. The inferred
+balance is 100 + 1700 − 1100 = 700. The human has 2800. The first
+setup consumes 73 gameplay draws and leaves state 1278867794. The
+second uses 60 and leaves 3161047662. The 33 intervening cosmetic
+draws use a separate stream.
+
+The [eight-driver comparison](MCR-14-CPU.md#v16-hard-rematch-with-seven-computers)
+also observes two new extra items and a front upgrade. Participant
+identity stays fixed. The starting position assignment at
+`0x41b44d..79` uses finishing place. The equal-point rows in overall
+rating do not determine the next grid. Reconstruct the course slot
+from the car position plus `+0x80c` times the forward vector on
+each axis. `FUN_0040d440` reads that model-specific half extent at
+`0x40d44e`. Directly comparing positions across different models
+would report a false difference of about 0.0332 on this grid.
+The exact successor equipment, gameplay draws and new slots are
+observed. Unspent CPU money remains inferred from prices and awards.

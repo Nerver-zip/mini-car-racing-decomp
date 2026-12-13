@@ -20,8 +20,10 @@ VersusResults make_results(std::span<const RaceDriverSetup> grid) {
 } // namespace
 
 RaceDriverSetup make_race_driver(const formats::AsphaltDuellCoursePayloadView& course,
-    const formats::AsphaltDuellMeshPayloadView& mesh, std::size_t slot, std::size_t model,
-    std::size_t paint, std::int32_t laps, OriginalVehicleParameters parameters) {
+    const formats::AsphaltDuellMeshPayloadView& mesh, std::size_t participant, std::size_t model,
+    std::size_t paint, std::int32_t laps, OriginalVehicleParameters parameters,
+    const VersusGridState& starts) {
+    const auto slot = starts.slots.at(participant);
     const auto start = course.start_slot(slot);
     if (slot >= 8 || !start || laps < 1 || laps > 8)
         throw std::invalid_argument("invalid race grid slot or lap limit");
@@ -33,14 +35,28 @@ RaceDriverSetup make_race_driver(const formats::AsphaltDuellCoursePayloadView& c
     RaceDriverSetup driver{};
     driver.model = model;
     driver.paint = paint;
+    driver.debris_groups.fill(false);
+    for (std::size_t i = 0; i < mesh.face_count; ++i) {
+        const auto group = mesh.component_group_id(i);
+        if (!group) throw std::invalid_argument("missing vehicle component groups");
+        if (*group >= 1 && *group <= driver.debris_groups.size())
+            driver.debris_groups[*group - 1] = true;
+    }
     driver.parameters = parameters;
     driver.collision = *body;
     driver.car = make_original_vehicle_start_state(*start, mesh);
     driver.car.current_health = driver.car.max_health = parameters.max_health;
     driver.car.speed = parameters.setup_speed;
-    driver.car.face_id = 0;
+    const auto& prior = starts.drivers[participant];
+    driver.car.face_id = prior.face;
+    driver.car.original_contact_up = prior.up;
+    driver.car.barrier_longitudinal = prior.barrier_longitudinal;
+    driver.car.original_contact_up_valid = true;
+    driver.previous_route = prior.controller;
+    driver.previous_render_anchor = prior.render_anchor;
     driver.route = make_time_trial_config(course, original_model_start_half_extent(mesh),
                                           laps, parameters.max_health);
+    driver.route.initial_segment_t = prior.last_segment_t;
     return driver;
 }
 
@@ -56,13 +72,13 @@ OriginalVersusCpuRoster make_versus_roster(
 RaceDriverSetup make_versus_cpu(
     const formats::AsphaltDuellCoursePayloadView& course,
     const formats::AsphaltDuellMeshPayloadView& mesh, const OriginalVersusCpuParticipant& row,
-    CpuDifficulty difficulty, std::int32_t laps) {
+    CpuDifficulty difficulty, std::int32_t laps, const VersusGridState& starts) {
     // 0x42003f..65 subtracts one armor level only for an Easy computer.
     const auto parameters = OriginalVehicleParameters::from_model_index(
         row.model_index, row.motor, row.tires,
         static_cast<int>(row.armor) - (difficulty == CpuDifficulty::easy));
     auto driver = make_race_driver(course, mesh, row.participant_slot, row.model_index,
-                                   row.paint_variant, laps, parameters);
+                                   row.paint_variant, laps, parameters, starts);
     driver.controller = original_cpu_parameters(row.profile_id, difficulty);
     if (!driver.controller) throw std::invalid_argument("invalid CPU controller profile");
     driver.computer_controlled = true;
@@ -85,19 +101,24 @@ RaceDriverSetup make_versus_cpu(
 }
 
 RaceDrivers::RaceDrivers(const CourseCollisionWorld& world, std::span<const RaceDriverSetup> grid,
-                         OpponentCourseNavigation navigation)
-    : world_(world), results_(make_results(grid)), rear_(world.world_half_extent(), &cosmetics_.state()),
+                         OpponentCourseNavigation navigation, FunCosmeticRng* cosmetics)
+    : world_(world), results_(make_results(grid)), cosmetics_(cosmetics ? *cosmetics : local_cosmetics_),
+      rear_(world.world_half_extent(), &cosmetics_.state()),
       pickups_(world_, &rear_.object_clock()),
       attribution_(grid.size()),
       navigation_(std::move(navigation)) {
+    std::size_t particle_slots = 0;
     for (const auto& driver : grid) {
+        debris_.push_back(make_destruction_ring(driver.debris_groups));
+        particle_slots += debris_.back().size();
+        if (particle_slots > 120) throw std::invalid_argument("oversized debris manager");
         if (!driver.collision.valid() || driver.route.route_length != grid.front().route.route_length)
             throw std::invalid_argument("invalid collision body or mismatched course");
         controllers_.emplace_back();
         if (driver.controller) {
             if (!driver.computer_controlled || navigation_.links.empty())
                 throw std::invalid_argument("invalid live controller setup");
-            controllers_.back().emplace(*driver.controller, driver.parameters);
+            controllers_.back().emplace(*driver.controller, driver.parameters, driver.previous_route);
         }
         models_.push_back(driver.model);
         paints_.push_back(driver.paint);
@@ -121,13 +142,40 @@ RaceDrivers::RaceDrivers(const CourseCollisionWorld& world, std::span<const Race
     // Finish allocating storage before borrowing any member or parameter.
     for (std::uint8_t i = 0; i < grid.size(); ++i) {
         cars_[i].fun_self_index = i;
+        render_anchors_[i] = grid[i].previous_render_anchor;
         actions_[i].front_ids = grid[i].front_ids;
         actions_[i].rear_id = grid[i].rear_id;
         actions_[i].extra_id = grid[i].extra_id;
         rear_targets_.push_back({i, cars_[i], parameters_[i], inventory_[i]});
         updates_.push_back({{i, &cars_[i], &inventory_[i], grid[i].collision}, parameters_[i]});
         updates_.back().reapply_each_tick = grid[i].computer_controlled;
+        updates_.back().wheels = WheelEffects::deferred;
     }
+}
+
+std::vector<VersusResultRow> RaceDrivers::settle_versus(
+    OriginalVersusCpuRoster& roster, VersusGridState& next) const {
+    if (!results_.race_finished() || roster.computers.size() + 1 != size())
+        throw std::logic_error("incomplete Versus race or mismatched roster");
+    std::vector<VersusResultRow> rows;
+    for (const auto& standing : results_.result_rows()) {
+        const auto id = standing.participant;
+        const auto award = results_.award(standing, pickup_event(id, false).count);
+        next.slots[id] = standing.place;
+        auto& carry = next.drivers[id];
+        carry.face = cars_[id].published_face_id();
+        carry.up = cars_[id].original_contact_up;
+        carry.barrier_longitudinal = cars_[id].barrier_longitudinal;
+        carry.last_segment_t = sessions_[id].driver().last_segment_t;
+        carry.render_anchor = render_anchors_[id];
+        if (id > 0) {
+            const auto& cpu = decision(id);
+            carry.controller = {cpu.path, cpu.nearby_count, cpu.nearest};
+            advance_versus_cpu(roster.computers.at(id - 1), award.credits());
+        }
+        rows.push_back({standing, award});
+    }
+    return rows;
 }
 
 void RaceDrivers::initialize_objects(std::uint32_t& rng, PickupObserver observer) {
@@ -148,7 +196,7 @@ CpuObservation RaceDrivers::observe_cpu(std::size_t i) const {
     const auto& d = session.driver();
     auto o = cpu_observation(cars_[i], parameters_[i], d.last_segment, d.checkpoint_progress,
                              session.green());
-    if (tick_ < 0) o.up = {}; // first publication by motion at 0x409537
+    if (tick_ < 0 && !cars_[i].original_contact_up_valid) o.up = {}; // first write at 0x409537
     auto& t = o.tactics;
     t.course_field_3f68 = session.config().route_length;
     t.course_route_count_3f50 = static_cast<std::int32_t>(navigation_.links.size());
@@ -177,15 +225,16 @@ void RaceDrivers::update_equipment(OriginalSmokePool* smoke) {
         auto& update = updates_[i];
         if (i) targets[i-1] = {&cars_[i], &parameters_[i], &inventory_[i], update.member.id};
         auto& actions = actions_[i];
-        // Human inputs are polled every sixth tick. The CPU latch is
-        // published every tick, including holds. Both use the same edges.
-        const auto sample_tick = update.reapply_each_tick ? 0 : tick_;
+        // 0x4203b0 and 0x40af38 skip inactive and jammed cars without
+        // advancing +0x8a0. Use the post-motion latch, since +0xad3
+        // clears +0x89c even when a CPU continues requesting actions.
         auto& car = cars_[i];
-        const bool jammed = car.emp.mask != 0;
+        if (!car.car_active || car.emp.mask) continue;
         const auto first_cue = cues_.events().size();
         const std::array position{static_cast<float>(car.pos_x), static_cast<float>(car.pos_y)};
-        const bool rear = actions.rear.step(sample_tick, update.input.buttons & 16U, jammed);
-        const bool extra = actions.extra.step(sample_tick, update.input.buttons & 8U, jammed);
+        const auto pressed = car.ctrl_buttons & ~car.previous_action_buttons;
+        const bool rear = (pressed & 16U) != 0;
+        const bool extra = (pressed & 8U) != 0;
         if (rear) {
             const auto deployed = rear_.deploy(car, inventory_[i], update.member.id, actions.rear_id, rear);
             emit_rear_cues(&cues_, deployed, actions.rear_id, position, tick_);
@@ -198,14 +247,15 @@ void RaceDrivers::update_equipment(OriginalSmokePool* smoke) {
         if (activate_fun_jumpjet(car, inventory_[i], actions.extra_id, extra))
             emit_single_cue(&cues_, audio::CombatCue::jumpjet, tick_, position);
         (void)activate_fun_nitro(car, inventory_[i], actions.extra_id, extra);
-        std::array<bool, 3> held{};
-        for (std::size_t j = 0; j < held.size(); ++j)
-            held[j] = (update.input.buttons & (1U << j)) != 0;
-        auto& edges = combat_[i].trigger();
-        if (!update.reapply_each_tick) held = edges.sample(tick_, held);
+        std::array<bool, 3> held{}, edges{};
+        for (std::size_t j = 0; j < held.size(); ++j) {
+            held[j] = (car.ctrl_buttons & (1U << j)) != 0;
+            edges[j] = (pressed & (1U << j)) != 0;
+        }
         const auto prior = inventory_[i].front;
-        combat_[i].world().launch_into(manager, cars_[i], sessions_[i].config().probe_half_extent,
-                                       inventory_[i], held, edges.advance(held), smoke);
+        combat_[i].world().launch_into(manager, car, sessions_[i].config().probe_half_extent,
+                                       inventory_[i], held, edges, smoke);
+        car.previous_action_buttons = car.ctrl_buttons; // 0x40b446
         emit_front_fire_cues(&cues_, prior, inventory_[i].front, actions.front_ids, tick_);
         for (auto& cue : cues_.mutable_events().subspan(first_cue)) {
             cue.source_participant = static_cast<std::uint8_t>(i);
@@ -217,26 +267,44 @@ void RaceDrivers::update_equipment(OriginalSmokePool* smoke) {
     }
     manager.advance(cars_[0], parameters_[0], inventory_[0],
                     std::span(targets).first(size()-1), smoke);
+    impacts_.add(manager.hits());
+    impacts_.add_terrain(manager.expired());
     emit_ordered_projectile_cues(&cues_, manager.cue_requests(), tick_);
     resolve_projectile_cue_sounds(cues_, cosmetics_.state());
-    attribution_.observe(manager.hits());
     collected_ = {};
     if (objects_initialized_ || !rear_.mines().empty()) {
         const auto entries = course_objects_.pass_entries(rear_.object_clock(), world_.world_half_extent());
         rear_.contact_pass(rear_targets_, rear_update_, &pickups_, &collected_, nullptr, nullptr, entries);
+        for (const auto& spawn : rear_update_.impact_spawns)
+            impacts_.add_world(spawn.slot, spawn.position, spawn.layer);
         for (std::size_t j = 0; j < collected_.contacts.size(); ++j)
             actions_[collected_.participants[j]].events[collected_.contacts[j].definition == 9].collect();
         emit_rear_cues(&cues_, rear_update_, std::nullopt, {}, tick_);
         for (std::size_t j = 0; j < rear_update_.cluster_expirations.size(); ++j)
             manager.spawn_cluster(rear_update_.cluster_expirations[j], rear_update_.cluster_deployers[j]);
         rear_.object_clock().pool.tick([](auto, auto) {});
-        for (const auto& hit : rear_update_.contacts)
-            if (hit.damage_applied) attribution_.observe_attacker(hit.victim, hit.deployer);
     }
 }
 
+void RaceDrivers::publish_render_anchors() noexcept {
+    // FUN_0040b9c0 skips inactive drivers. The camera then overwrites
+    // the local car's +0xb68 even when inactive, using the double inputs
+    // directly (0x421638..65d) instead of the rounded mesh inputs.
+    for (std::size_t i = 1; i < size(); ++i)
+        if (cars_[i].car_active)
+            render_anchors_[i] = fun_render_anchor(cars_[i], parameters_[i]);
+    const auto& car = cars_.front();
+    const auto& model = parameters_.front().model_contact_anchors;
+    const auto axis = [centre = model ? model->center_offset : 0.F](double p, double f) {
+        return static_cast<float>(static_cast<long double>(p) - static_cast<long double>(f) * centre);
+    };
+    render_anchors_[0] = {axis(car.pos_x, car.forward_x), axis(car.pos_y, car.forward_y),
+                          axis(car.pos_z, car.forward_z)};
+}
+
 FunVehicleCollisionReport RaceDrivers::step(std::span<const RaceRequest> requests,
-                                            SkidMarkPool* marks, OriginalSmokePool* smoke) {
+                                            SkidMarkPool* marks, OriginalSmokePool* smoke,
+                                            const SkidEmitter& emit_skid) {
     if (requests.size() != cars_.size()) throw std::invalid_argument("missing driver request");
     std::array<CpuVehicle, 8> participants{};
     for (std::size_t i = 0; i < cars_.size(); ++i)
@@ -258,6 +326,12 @@ FunVehicleCollisionReport RaceDrivers::step(std::span<const RaceRequest> request
         if (controllers_[i]) {
             update.input = controllers_[i]->decide(observation.refresh, observe_cpu(i),
                 std::span(participants).first(cars_.size()), i, navigation_);
+            if (observation.refresh && decision(i).stuck_damage) {
+                // FUN_00403df0 calls the damage routine before the motion
+                // pass decrements +0xb0c. This hit cannot consume a shield.
+                (void)apply_fun_projectile_damage(cars_[i], inventory_[i], 1);
+                record_fun_damage_penalty(cars_[i], -1, i);
+            }
             if (observation.refresh && decision(i).vehicle_field_a38_consumed)
                 actions_[i].rear_ack = false;
             if (observation.refresh && decision(i).contact_latch_consumed)
@@ -279,22 +353,29 @@ FunVehicleCollisionReport RaceDrivers::step(std::span<const RaceRequest> request
         if (tick_ >= 0) {
             (void)session.begin_tick();
             const bool was_active = car.car_active;
-            update.motion = session.pre_step(car, update.input) ? FunMotion::drive : FunMotion::inactive;
+            update.motion = session.pre_step(car, update.input, update.reapply_each_tick)
+                ? FunMotion::drive : FunMotion::inactive;
             if (!was_active && car.car_active) attribution_.clear(update.member.id);
         }
     }
-    for (auto& d : updates_) d.skid_marks = marks;
-    if (smoke) smoke->reserve_participant_emitters(size());
-    for (auto& d : updates_) d.smoke = smoke;
+    if (smoke && tick_ == 0) smoke->start_versus(size());
     auto report = step_fun_vehicles(world_, updates_, true, attribution_, nullptr, nullptr,
                                     &cosmetics_.state());
-    for (auto& d : updates_) d.skid_marks = nullptr;
-    for (auto& d : updates_) d.smoke = nullptr;
     cues_.clear();
-    for (auto& update : updates_)
-        if (update.motion == FunMotion::drive)
-            for (auto& event : actions_[update.member.id].events)
-                --event.timer; // 0x4095e9..fe, movement only
+    // FUN_004201b0, 0x420344..72. Barrier sparks are world records
+    // with the depth flag clear, before the equipment and burst passes.
+    for (const auto& car : cars_)
+        if (car.collision_spark_this_tick)
+            impacts_.add_world(11U, car.collision_spark_position,
+                               static_cast<std::uint8_t>(car.current_layer), false);
+    for (const auto& update : updates_) {
+        if (update.motion != FunMotion::drive) continue;
+        // 0x4095e9..fe decrements the timers in the movement pass only.
+        auto& actions = actions_[update.member.id];
+        for (auto& event : actions.events) --event.timer;
+        --actions.last_lap;
+        --actions.attack.timer;
+    }
     if (tick_ >= 0) {
         for (const auto& cue : report.cues) {
             if (cue.kind == FunVehicleCollisionCue::Kind::shield)
@@ -307,26 +388,46 @@ FunVehicleCollisionReport RaceDrivers::step(std::span<const RaceRequest> request
         // tick 0 (0x4204ec, 0x40fa62..66). Later deployments age on creation.
         rear_.object_clock().pool.tick([](auto, auto) {});
     }
+    // FUN_004103a0 at 0x4204cf ages the old rings before any new bursts.
+    for (auto& ring : debris_) {
+        for (auto& p : ring) {
+            if (!p.active) continue;
+            render::integrate_destruction_particle(p, world_.course_theme());
+            render::retire_destruction_particle(p, world_.sample_heightfield(p.x, p.y));
+        }
+    }
     for (std::size_t i = 0; i < cars_.size(); ++i) {
-        if (tick_ < 0) cars_[i].tick = 0;
-        else {
-            if (updates_[i].motion == FunMotion::inactive) {
-                ++cars_[i].tick;
-                if (i == 0 && smoke) smoke->step_lifetimes(1);
-            }
+        if (tick_ < 0) {
+            cars_[i].tick = 0;
+        } else {
+            if (updates_[i].motion == FunMotion::inactive) ++cars_[i].tick;
             const auto laps = sessions_[i].driver().laps_started;
             const bool active = cars_[i].car_active;
-            sessions_[i].post_step(cars_[i]);
+            sessions_[i].post_step(cars_[i], checkpoint_query_);
+            // 0x420548..59d consumes the shared cosmetic stream and adds
+            // one world sprite at the previous +0xb68, also for CPUs.
             if (active && !cars_[i].car_active) {
+                emit_fun_destruction(cars_[i], render_anchors_[i], tick_, cosmetics_.state(),
+                                     impacts_, debris_[i]);
+                inventory_[i].special_remaining = 0; // 0x40d406
                 // 0x4205a2..ef runs before the checkpoint update.
-                if (laps < sessions_[i].config().laps && !sessions_[i].controls_locked())
-                    results_.record_destruction(i, attribution_.source(i));
+                // +0xa0c is the final accepted cause, including terrain,
+                // false starts and uncredited recovery damage (0x4205a2).
+                const auto cause = cars_[i].fun_last_damage_source;
+                if (cause >= 0 && laps < sessions_[i].config().laps && !sessions_[i].controls_locked()) {
+                    const auto source = static_cast<std::size_t>(cause);
+                    if (source != i && source < size())
+                        actions_[source].attack.collect(); // 0x4205bc..d7, event 1
+                    results_.record_destruction(i, source);
+                }
                 emit_single_cue(&cues_, audio::CombatCue::destruction, tick_,
                     std::array{float(cars_[i].pos_x), float(cars_[i].pos_y)});
             }
             // 0x40cd75..0x40cdb8. The next decision sees the refill.
             const auto next_lap = sessions_[i].driver().laps_started;
             if (next_lap != laps) {
+                if (next_lap == sessions_[i].config().laps - 1)
+                    actions_[i].last_lap = 180; // 0x40cc2b..46, 3 * 120 / 2
                 if (next_lap == sessions_[i].config().laps && size() > 1) {
                     // 0x40cc4c..0x40cd1f precedes this tick's rank publication.
                     const auto rank = results_.finish_sound_rank(i);
@@ -342,7 +443,27 @@ FunVehicleCollisionReport RaceDrivers::step(std::span<const RaceRequest> request
     }
     // The per-car smoke pass follows destruction, including aging on inactive cars.
     if (tick_ >= 0) {
-        for (auto& car : cars_) car.step_damage_smoke(&cosmetics_.state());
+        // 0x420618 ages all trails together even if P0 is inactive. Projectiles
+        // publish before this call, wheels after it at 0x420653.
+        if (smoke) smoke->step_lifetimes();
+        for (auto& car : cars_) {
+            if (car.car_active)
+                emit_original_wheel_effects(car, world_, marks, smoke,
+                    OriginalSmokePool::kWheelCount * car.fun_self_index, tick_);
+        }
+        // FUN_0040b460 skips the wheel pass for destroyed drivers. Its
+        // raster draws (0x40b680) precede low-health smoke (0x40b770).
+        const auto segments = marks && emit_skid ? marks->take_emitted_segments()
+                                                : std::vector<SkidMarkSegment>{};
+        for (auto& car : cars_) {
+            if (car.car_active) {
+                for (const auto& segment : segments)
+                    if (segment.participant_index == car.fun_self_index)
+                        emit_skid(segment, cosmetics_.state());
+            }
+            car.step_damage_smoke(&cosmetics_.state());
+        }
+        impacts_.step();
     }
     update_race_movement_scales(sessions_, parameters_);
     if (tick_ >= 0) {

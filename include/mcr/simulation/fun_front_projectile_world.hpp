@@ -207,12 +207,9 @@ public:
         return true;
     }
 
-    // Muzzle orientation: the Original's muzzle reads the orientation matrix of the
-    // movement step, which holds the pitch and roll of the previous tick (MCR-13-TERRAIN-
-    // COVERAGE.md section 4.4). The caller steps the car before each update, so this
-    // world keeps the pitch and roll it saw at the end of the previous update;
-    // yaw is updated before the matrix rebuild and uses the current value. The first
-    // update after reset() uses the car's current orientation for all three angles.
+    // The action pass reads the orientation published by movement before
+    // pair contacts. Standalone fixtures without movement use the previous
+    // pitch and roll with current yaw (MCR-13-TERRAIN-COVERAGE, round 52).
     void update(OriginalVehicleState& car, const OriginalVehicleParameters& params,
                 float half_extent, FunRefillState& equipment, const std::array<bool, 3U>& held,
                 const std::array<bool, 3U>& pressed,
@@ -241,7 +238,9 @@ public:
                 if (!definition) continue;
                 if (triggers_[i].update(held[i], pressed[i], equipment.front[i]) !=
                     FunWeaponTriggerResult::fired) continue;
-                const auto muzzle = fun_weapon_muzzle(car, half_extent, muzzle_orientation);
+                const auto muzzle = car.movement_rotation
+                    ? fun_weapon_muzzle_from_matrix(car, half_extent, *car.movement_rotation)
+                    : fun_weapon_muzzle(car, half_extent, muzzle_orientation);
                 const float initial_speed = definition->acceleration == 0.0F
                     ? definition->maximum_speed
                     : static_cast<float>(std::sqrt(

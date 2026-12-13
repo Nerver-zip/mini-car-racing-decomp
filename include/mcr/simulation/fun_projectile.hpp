@@ -73,47 +73,38 @@ struct FunWeaponMuzzle {
     formats::AsphaltDuellCoursePoint direction{};
 };
 
-// The orientation the muzzle reads. The original builds its orientation matrix
-// (the 3x4 block at car+0x56c) in the movement step from roll, -pitch and yaw
-// (FUN_00408590 at 0x409404..0x40948c, same order as FUN_0040ab00 at 0x40adb0), so
-// the muzzle uses the pitch and roll of the previous tick, not the values the
-// current step has just written (MCR-13-TERRAIN-COVERAGE.md section 4.4). Callers
-// that run the step first pass that earlier orientation here.
+// For isolated updates without a movement step, callers provide the
+// orientation that would have been available at the movement boundary.
 struct FunMuzzleOrientation {
     double yaw{};
     double pitch{};
     double roll{};
 };
 
+[[nodiscard]] inline FunWeaponMuzzle fun_weapon_muzzle_from_matrix(
+    const OriginalVehicleState& car, float model_half_extent,
+    const OriginalVehicleRotation& matrix) noexcept {
+    // 0x40b006..88 reads the movement matrix but adds the post-contact
+    // position. Only the position and final results are rounded to float.
+    const auto component = [&](std::size_t i, double pos, bool lateral) {
+        const auto& row = matrix[i];
+        const double offset = static_cast<double>(row[2]) * 0.04F +
+                              static_cast<double>(row[0]) * model_half_extent + row[3];
+        return static_cast<float>(offset + (lateral ? row[1] : 0.0F) + static_cast<float>(pos));
+    };
+    const auto point = [&](bool lateral) {
+        return formats::AsphaltDuellCoursePoint{component(0, car.pos_x, lateral),
+                                                component(1, car.pos_y, lateral),
+                                                component(2, car.pos_z, lateral)};
+    };
+    return {point(false), point(true), {matrix[0][0], matrix[1][0], matrix[2][0]}};
+}
+
 [[nodiscard]] inline FunWeaponMuzzle fun_weapon_muzzle(
     const OriginalVehicleState& car, float model_half_extent,
     const FunMuzzleOrientation& orientation) noexcept {
-    const float roll = static_cast<float>(orientation.roll);
-    const float pitch = -static_cast<float>(orientation.pitch);
-    const float yaw = static_cast<float>(orientation.yaw);
-    const float cr = std::cos(roll), sr = std::sin(roll);
-    const float cp = std::cos(pitch), sp = std::sin(pitch);
-    const float cy = std::cos(yaw), sy = std::sin(yaw);
-    const auto rotate = [=](float x, float y, float z) {
-        const float ry = cr * y - sr * z, rz = sr * y + cr * z;
-        const float px = cp * x + sp * rz, pz = cp * rz - sp * x;
-        return formats::AsphaltDuellCoursePoint{cy * px - sy * ry,
-                                                sy * px + cy * ry, pz};
-    };
-    const auto local = rotate(model_half_extent, 0.0F, 0.04F);
-    const auto lateral = rotate(0.0F, 1.0F, 0.0F);
-    const auto direction = rotate(1.0F, 0.0F, 0.0F);
-    // The muzzle is formed from the car position as float32 (the original stores
-    // the position before adding the local offset). The one-ulp difference this
-    // makes is visible from the first advance (w43 pose, mcr13-w43-quantum: origin
-    // x -3.3376691 double versus -3.3376689 float; the Original's tick 504..511
-    // positions match the float form bit for bit).
-    const formats::AsphaltDuellCoursePoint origin{
-        static_cast<float>(static_cast<float>(car.pos_x) + local.x),
-        static_cast<float>(static_cast<float>(car.pos_y) + local.y),
-        static_cast<float>(static_cast<float>(car.pos_z) + local.z)};
-    return {origin, {origin.x + lateral.x, origin.y + lateral.y, origin.z + lateral.z},
-            direction};
+    return fun_weapon_muzzle_from_matrix(car, model_half_extent,
+        original_vehicle_rotation_matrix(orientation.yaw, orientation.pitch, orientation.roll));
 }
 
 // The muzzle from the car's current orientation (the same step's values).

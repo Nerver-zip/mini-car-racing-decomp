@@ -340,26 +340,14 @@ gold dollar sign. The 26-bank effect scan is documented in
 
 ### Native presentation path
 
-The Versus viewer prepares one model/paint scene for each distinct CPU vehicle,
-then projects each active CPU car through the shared mode-1 vehicle renderer
-with its model-specific shadow. The renderer uses screen-height ordering around
-the human car. This extends the opponent scene work from the car presentation
-pass; no matched Original/native opponent frame was captured here, so projection,
-body overlap and shadow parity remain unverified.
-
-`on_versus` snapshots the human inventory for the existing DAT 229-232 equipment
-HUD. Front, rear and extra ammo use the same drawing helpers as Fun. CPU
-destruction sprites use the car `respawn_timer` and the existing 25-frame
-`destruction_fireball_frame_index`; their projected position follows the same
-camera-center adjustment used by the prepared target path. Native fireball
-placement relative to opponents, visibility spans and complete scene ordering
-were not compared with an Original Versus destruction.
-
-Definition 5 now draws effect 60 frame 0 from the decoded BM15 bank. Its original
-30-frame cadence and initial frame are not recovered, so the native pickup stays
-on frame 0. The asset-gated `asphalt_duell_bm15_test` checks the bank frame count
-and first-frame dimensions and anchor; that test was added but not executed in
-this shared-work pass.
+The Versus viewer prepares one scene per distinct model and paint.
+Each active CPU uses its own mode-1 pose, material and shadow. The
+viewer projects the body position for the signed scene key. The
+inventory HUD uses DAT 229–232. The resolved RGB565 scene is the
+input to the HUD draw. The [crash comparison](#crash-and-hud-comparison)
+covers shared effects, visibility and the order in which these layers
+are drawn. Destruction timing comes from the simulation event. The
+money and repair objects carry their animation phase from spawn.
 
 The drive loop passes its shared `OriginalSmokePool` to the viewer. Its existing
 smoke compositor consumes all emitter slots, including the four wheel emitters
@@ -679,8 +667,8 @@ is assumed clear as in the ordinary setup. 0x444fea..f5 adds the three
 terms. 0x41b1d3..254 and 0x41b409..420 assign points 1000/600/400/300/
 200/100/0/0 and rank credit 1600 down to 200 in steps of 200. The row
 reader uses +0x1c at 0x445015, sums credits at 0x44503f..5e and reads
-+0x0c points at 0x445075. Nonzero accident, kill and lap-lead columns
-remain static and synthetic evidence.
++0x0c points at 0x445075. The V16 results include nonzero accident
+and kill columns. Nonzero lap-lead credit remains synthetic evidence.
 
 0x419aa5..b59 adds rows at +0x305c to cumulative +0x315c, credits four
 money fields to participant +0x4c and points to +0x50. Template 0x7c
@@ -688,11 +676,294 @@ at 0x419e47 uses 0x444750 and 0x444d30. Template 0x87 at 0x419ed5 uses
 0x436e60. 0x43736e..97 exchanges adjacent rows on strictly smaller
 cumulative points. Equal scores retain participant order. Mode 6 skips
 the season gate. 0x41b44d..79 maps the next starting slots by place
-([descriptor copies](MCR-10-START-GRID-QA.md)). This second grid is
-instruction-derived. 0x41c08a..b0 copies CPU names from the executable
-table via 0x44f990. Native uses generic numbered labels to stay independent
-of the executable. Automatic later CPU spending, other names and emblem
-mapping, and the exact original cancel route remain open.
+([descriptor copies](MCR-10-START-GRID-QA.md)). The
+[rematch checks](MCR-14-SETUP.md#rematch-purchases-and-starting-slots)
+observe this mapping and automatic spending on both grids.
+
+### Crash and HUD comparison
+
+The [V14 observation](MCR-14-CPU.md#v14-cosmetic-state-and-debris-on-a-crowded-grid)
+uses the shared cosmetic RNG and an exact render schedule. The
+destruction sprite used to follow the current physics position. The
+original takes its position from the previous render, then spawns
+loose parts at the new simulation position. Advancing the render
+between measurements changes the result. The native comparison
+therefore uses the same stride of 20 ticks on the seven-CPU Hard grid.
+Neither a pixel count alone nor a pair of independent video frames
+establishes a positional match. The comparison checks the position
+and velocity fields first, then compares corresponding RGB565 pixels.
+
+**Color and HUD.** `FUN_0041dd00` at `0x41e111..3bb` and
+`0x41e479..b5` tests paint keys for all eight models. The numbers
+of keys are 5, 10, 6, 7, 1, 1, 1 and 4. The corresponding masks are
+`85 88 18 51 09 03 19 03` in hexadecimal. `FUN_00417ae0` averages
+the paint at `0x417dea..eb0` and tests the keys at `0x417eca..f12`.
+At `0x417f33..fb7` the map color at `+0x2b0` uses each average
+channel shifted by −128 + 30, multiplied by binary32 2.2, shifted
+back by 128, clamped to 0..255.99899 and truncated.
+
+`FUN_0043bc50` reads the vehicle index at `+0x7ec` and selects the
+model through `+0x9f8` and `+0x1a9a4`. At `0x43bcd0..be18`
+each 5×5 marker occupies 50 bytes from `+0x58`. The per-channel
+factor is `(8 - table[column*5 + row])/8` using VA `0x46684c`.
+The channels truncate before the RGB565 conversion at `0x441ed0`.
+`0x43d1bb..d336` draws active markers in participant order and skips
+the four corners. Black is a valid marker color. The 21 visible
+locations and overlap order have synthetic tests.
+
+The HUD call at `0x43c666` reaches `FUN_0043d5a0`. See
+`0x4218f9..907` for the tick value at `+0x16d4` and position
+(320, 40). `0x43d722..d957` orders wrong way (DAT 235), last lap
+(233), false start (240), cash (238) and repair (239). The last-lap
+image is 99×26 at X 271. The flashing test uses tick modulo 120
+greater than 60. The false-start row reserves its height plus two
+even during the off phase. The V14 last-lap banner is visible at
+560 and absent at 600 and 660. A pickup used to cover the HUD's red
+sixth-place label at 540. Compositing the HUD last removed that
+overlap. No differing marker or rank pixels remain in these samples.
+
+**Effect records.** At `0x40f80b..828`, spawning starts frame zero.
+At `0x40fa82..fada` the slot has outer timer `+0x10`, frame
+`+0x17` and countdown `+0x18`. The first update includes setup.
+Definition 5 advances every five updates modulo 30. Definition 9
+keeps its single frame with period six. At tick 0 the remaining
+values are 3 and 4 respectively. `0x40fbcd..de` publishes the
+frame, layer and flag 1. The two additional gear observations
+`20261212T204857Z-3298236` and `20261212T205223Z-3302712`
+exercise the frame and countdown fields under `mcr.cpu-driving.v3`.
+
+`0x40be1a` marks the plume and `0x423a74..7b` biases its signed
+key by 10000. `FUN_00424610` gathers flagged nodes at
+`0x4246de..738` and merges signed keys at `0x42481d..84f`.
+Unflagged type 2 uses the separate list at `0x42473f..48`.
+The shared scene queue includes projected bodies, loose parts,
+sorted ribbons, flat projectile meshes and effect sprites.
+`0x424d00..1c` and `0x424da6..dbb` use the DAT 357 descriptor
+flag at byte 3 for type 1. `0x424de0` forwards the flag to
+`0x401010`, whose test at `0x401044` enables the shadow palette
+for money (60), plume (100) and fragments (22). Repair (121) and
+the compared impact sprites use the normal palette. The shadow
+table divides each channel by three at `0x401549..5b4`. The
+visibility flag and descriptor bit select it before alpha blending
+at `0x401221..287`. For mesh faces `0x41452c..532` selects
+intensity level 5 and `0x414791..94` uses the visibility low bit.
+
+**One-CPU control.** Original `20261212T200300Z-3259127` and
+`20261212T201005Z-3265867` repeat the Hard course-0 setup with
+stride-20 scene dumps. At 2947, 62 draws change the cosmetic word
+from 675573142 to 997041020. The eight active slots are 0, 1, 2,
+5, 7, 11, 12, 13 with handles 6, 7, 8, 10, 10, 12, 13, 14.
+`0x424909..965` supplies scales 1.3, 1.5, 1.2, 2, 2 for the five
+common meshes. All 40 sampled active records matched in binary32.
+Counts at 2960 through 3060 every 20 ticks are 8, 8, 8, 8, 6, 2.
+The samples at 1660, 2940, 3080 and 3120 had none. In the crash
+region X 224–423 and Y 115–291, 4274 differences at 2960 and
+8104 at 3000 went to zero. The earlier plume at 2940 improved from
+90 differing pixels to zero over the full frame.
+
+**Attachments on a destroyed car.** V14 CPU 2 last renders at 2980
+and becomes inactive on tick 2993. The two slot-16 effects at 3000,
+3020 and 3040 have victim 2 and frames 1, 4 and 8. The frame-four
+countdown is 2. The origin stays at (−0.183379695, −1.682786465, 0).
+The old native path used the final simulation pose and drew on the
+background. A green flare remained to the right of the explosion.
+
+At RVA `0x20e80`, VA `0x420ec3` updates active car origins before
+`0x420f5f` calls `FUN_00407a70`. The camera overwrite is later.
+At `0x407b73` the local point passes through `FUN_0040c850`.
+The matrix at `+0x56c` comes from the movement update. The rotation
+result rounds to float at `0x40c88c`. The addition of `+0xb68` at
+`0x407ba3..bad` rounds again. The [attachment test](../../tests/fun_low_health_latch_test.cpp)
+checks both transformed positions from the scene dump. With the
+previous origin and sorted drawing, the 3020 frame improved from
+463 different RGB565 pixels to 264 before checking smoke. The test
+also checks that a live car refreshes its position.
+
+The standard raster projection at `0x425024..59` accumulates Y and
+Z before X, subtracts the origin, adds translation and rounds using
+`0x451f30` after the half-pixel addition. The second axis at
+`0x42505e..92` accumulates Y and X before Z, adds translation and
+subtracts the result from the other origin. The V14 skid check uses
+this course projection. Other camera modes remain unverified.
+
+**Smoke timing and coordinates.** The additional observation
+`mcr.versus-late-grid-smoke.v1` uses V14 with `SMOKE_DUMP=1`.
+Original `20261212T215635Z-3347158` and independent repeat
+`20261212T221117Z-3356204` restored the saved profile. Both have
+the same command and coordinator traces and the same eleven frames
+as V14. Their two additional streams agree byte for byte.
+
+| Record | Count | SHA-256 |
+| --- | ---: | --- |
+| Gate after ticks 0–4009 | 4,010 | `bc43fecfd9423b5ab84ac0aca6078659137d1f924dadd682f3e32872ca93994e` |
+| Ribbon at `0x439f25`, 268 bytes | 135 | `2cabd6330b2c3aaba9006c94c72ff78e8af5cdf8ede8d3f07b9f603fb9945a36` |
+
+`0x412fb4` initializes the shared cursor gate to 2. Its observed
+post-update value at coordinator `+0x3405c+0x62d4` is `(-tick) mod 3`.
+The inferred value entering tick 0 is 1. At `0x4130a8..c3` the
+writer advances the ring cursor only on zero. Projectile calls
+`0x411a54` and `0x411ad8` precede aging at `0x420618`. The gate
+decrements or reloads 2 on zero at `0x413223..23e`. Wheels emit
+after destruction at `0x420653`. `0x40b4ae..c8` skips inactive cars
+and `0x40b55b` and `0x40b5d2` publish dust and drift. The shared
+update continues while P0 is inactive. At tick 560 the old native
+trail used sequences 11, 10, 7, 4, 1. The corrected trace has 11,
+8, 5, 2 with lifetimes 18, 15, 12, 9.
+
+`0x413173..1aa` scales binary32 directions by 127 and truncates.
+`0x43a815..854` keeps the width on the x87 stack through both signed
+direction products. It stores the resulting two offsets as binary32.
+The world vertices round again at `0x43a86f` and `0x43a88f` before
+projection by `FUN_00439d10`. At tick 3020 on emitter 29, rounding
+the width early moved the tail X from −0.20977002382278442 to
+−0.20977000892162323. The projected X was 13520376 instead of
+13520374 in 16.16. Reprojecting the native puffs with the recorded
+camera after correction matched all four X and integer Y coordinates,
+alpha endpoints and noise rows on all 135 quads. Counts at ticks 560,
+2980, 3000, 3020, 3040 and 3060 are 3, 12, 48, 40, 16 and 16.
+The other five views had no quads.
+
+**Vehicle angles.** `0x40bb19..3c` subtracts the single-precision
+quarter turn at `0x45c508` (1.5707963705062866) from yaw `+0x770`.
+Division by 2 and 3.141592502593994, multiplication by 65535.8984375
+and the truncating `0x451f30` produce a wrapping 16-bit turn.
+Pitch and body roll follow through `0x40bb82`. Directly using the
+simulation heading moved individual edges. The corrected yaw words
+agree with all 80 sampled active car nodes. Examples are CPU 1
+`0x035f` at 560 and CPU 2 `0xf474` at 2980.
+
+**Aging and shadow boundaries.** `FUN_004392d0` at
+`0x4392d0..30c` subtracts the previous view tick from the current
+tick. Every skid record already in the list loses this delta,
+including a record just emitted before this view. The
+[clock trace](MCR-10-VEHICLE-PHYSICS.md) identifies the counter.
+At stride 20, aging once per update left marks too dark. Applying
+the delta at composition removed the last 2, 12, 3, 8, 6, 13, 7
+and 12 differences in the one-CPU control at ticks 2960 through
+3080 every 20 ticks and 3120. All nine sampled frames from 2940
+through 3120 agree, with 3100 unsampled.
+
+The last six differences in V14 came from ground shadows.
+`FUN_00417050` at `0x4173e4..f9` selects the first visibility run
+whose end is **at least** the left X. A visible run ending exactly
+there has no pairs to fill. When X is odd the alignment stores
+at `0x417452` and `0x41749e` still write X and X−1. The alternate
+mode halves both pixels at `0x41753e` and `0x417607`. The next run
+starts at X again. This is local to shadow filling. At tick 600 the
+left boundaries were 423 on row 120 and 409 on row 125. At 3000
+they were 149 on row 249 and 141 on row 267. At 3020 the first of
+those repeated. Partial body coverage exposed the background on
+four pixels. Both members of the 141 pair were visible.
+
+Isolated replay of RVA `0x17050` on an 8×3 white RGB565 surface
+used the 36 nonempty integer intervals in [0,8], split points 1–7,
+both modes and the four pairings of visibility codes 0 and 4
+with mask 7. The quad covers rows 0 and 1, with row 2 unchanged.
+All 2,016 rows matched. The first-row words concatenated in mode
+order 1, 0, increasing left, right and split, then codes (0,4),
+(4,0), (0,0), (4,4), have SHA-256
+`7857a5fe5e1b182f12d868ce556738ce20aaeb9eb6d0c5d1042805ca16e59dcb`.
+The [render tests](../../tests/vehicle_render_data_test.cpp)
+retain synthetic edge cases, batched aging and the captured
+angle and smoke-coordinate checks.
+
+**Full-frame comparison.** The local [SDL effects check](../../docs/QA-HARNESS.md#same-seed-versus-comparisons)
+requires identical original frames across the two runs, then compares
+each native frame at 640×480 after conversion back to RGB565.
+A replay without the shadow correction fails first at tick 600,
+(423, 120), expected `0x4228` and observed `0x3a07`. Counts below
+are differing pixels from successive diagnostic builds. The first
+column predates the render-anchor correction in this audit.
+
+| Tick | Earlier render | After sorting and attachments | After smoke timing | After angle conversion | Final |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 540 | 112 | 28 | 28 | 0 | 0 |
+| 560 | 6435 | 136 | 21 | 0 | 0 |
+| 600 | 7406 | 10 | 10 | 2 | 0 |
+| 660 | 193 | 11 | 11 | 0 | 0 |
+| 1080 | 37 | 0 | 0 | 0 | 0 |
+| 2980 | 246 | 207 | 54 | 0 | 0 |
+| 3000 | 8742 | 278 | 8 | 3 | 0 |
+| 3020 | 5217 | 264 | 5 | 1 | 0 |
+| 3040 | 7578 | 35 | 9 | 0 | 0 |
+| 3060 | 9374 | 59 | 41 | 0 | 0 |
+| 3100 | 122 | 7 | 7 | 0 | 0 |
+
+### Eight-driver results
+
+The Hard [V16 comparison](MCR-14-CPU.md#v16-hard-rematch-with-seven-computers)
+finishes with P0 third. The original results at 404 s and rating
+at 416 s are 640×480 menu surfaces from the isolated display.
+After converting to RGB565, every pixel of rows 80–383 agrees with
+the native screens, including the eight names, numbers, emblems
+and backgrounds. Across the entire images, 95 and 146 pixels differ
+at the pointer. The driver numbers below are participant identities.
+
+| Place | Driver | Kills | Accidents | Extras | Rank credit | Total | Points |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 7 | 0 | 0 | 200 | 1600 | 1800 | 1000 |
+| 2 | 6 | 1 | 0 | 150 | 1400 | 1550 | 600 |
+| 3 | 0 | 0 | 0 | 0 | 1200 | 1200 | 400 |
+| 4 | 4 | 0 | 0 | 100 | 1000 | 1100 | 300 |
+| 5 | 5 | 0 | 0 | 0 | 800 | 800 | 200 |
+| 6 | 1 | 1 | 1 | 250 | 600 | 850 | 100 |
+| 7 | 3 | 0 | 0 | 0 | 400 | 400 | 0 |
+| 8 | 2 | 0 | 0 | 200 | 200 | 400 | 0 |
+
+The final attribution matrix `+0xb38` has a 1 in cells (1,1),
+(1,2) and (6,3). The last two zero-point drivers appear as 2 then 3
+in the rating, in participant order. The next start assigns places
+7 and 8 to drivers 3 and 2. Driver 5 has front item 3 at level 2.
+Drivers 1 and 6 each gain extra item 0. The check reads the second
+race's car records, independent of the displayed totals.
+
+### Driver identity and result layout
+
+`0x41bfbe..cf` reads the CPU profile and `0x41c085..b0` calls
+`FUN_0044f990` and copies the result to the participant name at
+`+0x58`. The selector at `0x44f99d..fbfd` maps the 64 profiles to
+the reverse order of the aligned strings in the pinned executable
+at file offsets `[0x6de28,0x6e1c4)`. The viewer reads those strings
+only from a locally verified image. Numbered labels remain available
+without the image. No table of names is shipped.
+
+`0x436ec7..efe` selects resource 138. `0x437531..592` indexes
+the sorted participant's paint at `+0x10`. `0x43fdaf..c4` draws
+the 16×16 frame. The rating template 0x87 uses the width-seven
+integer format at `0x437440..447`, anchored at X 419.
+Template 0x7c has eleven background plates including a blank
+column at 513. The accidents heading uses font 8. At
+`0x447611..657` even the small labels use font 0 to measure the
+string. When text width exceeds plate width by more than two,
+the left edge moves left by 5 plus half the excess and the new
+width is the text width plus 5. See also the darkening call at
+`0x447720` and placement at `0x43ef30/43f006`.
+
+On the two-driver grids, the original P0 win
+`20261212T164253Z-3110943` initially differed at 526 result and
+306 rating table pixels. The corrected replay has zero differences
+inside the tables. The full result, rating and menu differences are
+147, 166 and 118 pointer pixels. On the CPU win
+`20261212T190342Z-3210839`, both tables also agree with residuals
+of 193 and 194 pointer pixels on the full surfaces.
+
+The default `MCR_FRONTEND_CAPTURE_SEQUENCE` saves the canvas before
+the native pointer is drawn. `present_with_pointer` still displays the
+pointer. To test this separately, use `decode_frontend_pointer` on
+DAT 139 and `draw_frontend_pointer` on a copy of the native RGB565
+canvas. Keep the last scripted click fixed at (442, 449) on results
+and (319, 386) on rating. Trying the 16 animation phases gave these
+zero-based frame matches.
+
+| Race | Results | Rating | Remaining different pixels on either 640×480 screen |
+| --- | ---: | ---: | ---: |
+| Easy, P0 wins | 6 | 5 | 0 |
+| Easy, CPU wins | 15 | 14 | 0 |
+| Hard, eight drivers | 8 | 6 | 0 |
+
+This comparison fits only the pointer phase. It checks the entire
+menu at the selected phase. Independent live animation timing and
+pointer handling across the display transition remain unverified.
 
 ### Paired menu, lifecycle and effect checks
 
@@ -706,9 +977,10 @@ bytes positively, including refusal of any missing or additional flag.
 At 3000 the destroyed P0, nearby P1, second-place indicator and map
 agree visually. Flame count, palette and placement differ. Original
 post-HUD and native presentation clocks have different labels. The
-grid compares Original 409 to native 410. The nominal 3000 pair
-is not pixel-registered. Smoke overlap, effect timing and the audio
-mix remain separate questions.
+grid compares Original 409 to native 410. This early 3000 pair has no pixel registration.
+The [stride-20 comparison](#crash-and-hud-comparison) above repeats
+the Hard setup with matching presentation boundaries. Audio mix
+equivalence remains open.
 
 R44 dev binary SHA-256
 `440afb32512824795f1b0e944d0188ea8d6e4cc1db985a12d8b01594a81e074d`
@@ -719,8 +991,9 @@ displayed 3100 in the game menu, started a second race in the same
 process and cancelled. The first saved difficulty copy still had
 Medium selected. The later sequential frame 14 shows Easy before the
 slider edits. Paired captures agree in layout, score, order and credit
-balance. CPU naming and the second emblem differ. Native does not
-include the pointer overlay in all captures.
+balance. These earlier frames exposed the name and emblem errors
+corrected in [the layout pass](#driver-identity-and-result-layout).
+Native does not include the pointer overlay in all captures.
 
 R47/R50 dev executable SHA-256
 `9ea6c341032a030f480055b766bd1b2a54248e32838af1a9ab261b2a283254ce`

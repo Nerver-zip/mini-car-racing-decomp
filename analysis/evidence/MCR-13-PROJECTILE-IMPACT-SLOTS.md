@@ -254,7 +254,9 @@ Pinned build SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab2
 
 - Destroyed-driver loop of `FUN_004201b0`, `0x420501..0x4205f2`: per driver, `FUN_0040c840` (health below zero), then `FUN_0040d380` (`0x420537`), then `FUN_00410460` with `ecx = esi+0x2c2b0` and args (driver, car) at `0x420548`, then the explosion spawn at `0x42054d..0x42059d`.
 - Explosion spawn: `test $1, [esi+0x16d4]` (`0x42054d`). `[esi+0x16d4]` is the coordinator tick (`FUN-MODE` clock, see `MCR-10-VEHICLE-PHYSICS.md`). Odd ticks take the branch that passes slot `movswl 0x231e2(%esi)` with gate byte `0x23371`; even ticks take slot `0x231f6` with gate `0x2337b`. Both pass victim -1, flag 1, layer `[car+0x7b8]`, and countdown/frame from the slot definition. The gate byte must be 1 for `FUN_00407850` to add the record.
-- Position argument: `lea 0xa4(%ebx)` with `ebx = car+0xac4`, that is car `+0xb68`. This is the render anchor that `FUN_0040b9c0` writes at `0x40bada..0x40bb17` (see `MCR-13-LASER-PRESENTATION.md` and `MCR-10-ORIGINAL-CAMERA.md`): `anchor = pos - forward * field_7dc`. The physics position is not used.
+- Position argument: `lea 0xa4(%ebx)` with `ebx = car+0xac4`, that is car `+0xb68`. This is the render anchor that `FUN_0040b9c0` writes at `0x40bada..0x40bb17` (see `MCR-13-LASER-PRESENTATION.md` and `MCR-10-ORIGINAL-CAMERA.md`): `anchor = pos - forward * field_7dc`. The sprite reads the last rendered position. In [V14](MCR-14-CPU.md#v14-cosmetic-state-and-debris-on-a-crowded-grid)
+  the separate debris burst uses the current simulation position at
+  `0x410558..576`.
 - Burst `FUN_00410460` (`0x410460..0x410616`): constants read from the pinned file (`.rdata` VAs `0x45c5e0`, `0x45c5dc`, `0x45c5d8`, `0x45c5d4`, `0x45c5d0`, `0x45c3cc`, `0x45c5cc`, `0x45c580`, `0x45c5c8`, `0x45c3a8`, `0x45c5c4`). `0x45c5d8` is 1.570796251296997 (one binary32 ULP below the pi/2 constant at `0x45c5e8`, which `FUN_004106e0` uses). The native burst now uses the `0x45c5d8` value in the burst. The seed-zero A1 test still passes.
 
 ### Original RNG (observed; `fun_cosmetic_full_calls.bin`)
@@ -310,9 +312,15 @@ Pinned build SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab2
 - `FUN_00417950` (`0x417950..0x4179bf`) fills P from four integer fields of the model object (`+0x5c`, `+0x94`, `+0x60`, `+0x7c`) times `1/2560` (`0x45c628`), and Q from the header floats `+0x2b8` and `+0x2b4` times `0.1` (`0x45c60c`).
 - The model object comes from table `0x22de0`, indexed by the car model index at `+0x23ca4` (`0x4228b4..0x4228b9`; the `0x41fd..` caller uses the same field). The two `FUN_00408110` calls write the car-0 record at `0x234b8`. Car records are `0xbb8` apart (`lea 0x234b8(%esi,%eax,8)` at `0x421631`, `0x4217fd`). The producer of the four integer bounds (`+0x5c..+0x7c` in the model object) is not located in `0x417ae0..0x428200`, so the per-model derivation is inferred from the native formula (see the table).
 - `FUN_0040b9c0` writes the render anchor `+0xb68` at `0x40bada..0x40bb17`: `anchor_k = float(float(pos_k) - float(forward_k) * (+0x7dc))`, with the pairs `(+0x6f8+8k, +0x750+8k)` loaded at `0x40baed..0x40bb02`. The `fstps` of pos and forward before the multiply make the rounding explicit. The pairing (position at `+0x6f8` and forward at `+0x750`) is inferred from the readers and the nitro header.
-- Other `+0x7dc` readers that recompute the same anchor: `0x40e993..0x40e9cf` and the per-car loops at `0x421638..0x42165d` and `0x421804..0x421829`.
+- Other `+0x7dc` readers include `0x40e993..0x40e9cf` and the loops at
+  `0x421638..0x42165d` and `0x421804..0x421829`. The camera path overwrites
+  the local origin using the double inputs after the attachment pass.
 - Consumers that do not use the centre: the plume source (`0x4094c3..0x409508`, `0x40b0ff..0x40b3ee`) and the Nitro block (`0x40bebd..0x40c0f8`) read position `+0x6f8` and matrix columns 0 to 2 at `+0x56c..+0x574`. `FUN_004250e0` (`0x4250e0`) zeroes the matrix translation column (`+0x578`, `+0x588`, `+0x598` are 0; nothing later writes them). The Nitro origin is the position, not the anchor. The `fun_nitro_flame_emitter.hpp` note that column 3 is the render origin offset is wrong and is corrected in this round.
-- Native consumers of `field_7dc`: `fun_render_anchor` (destroyed-car burst and explosion), `original_attached_effect_position` (effects attached to a car, the same formula with the current pose), `original_race_shadow_pose` (shadow height), and the contact local points (`transform_original_vehicle_contact_anchors`). The attached-effect and shadow timing against the Original's stored anchor is not verified.
+- Native consumers of `field_7dc` include `fun_render_anchor` (explosion sprite),
+  `original_attached_effect_position`, `original_race_shadow_pose` (shadow
+  height) and `transform_original_vehicle_contact_anchors`. The [Versus comparison](MCR-14-RESULTS.md#crash-and-hud-comparison)
+  checks two attachments that retain the last rendered origin after
+  destruction. General shadow and Fun attachment timing remains open.
 
 ### Per-model centre (native, asset-pinned)
 

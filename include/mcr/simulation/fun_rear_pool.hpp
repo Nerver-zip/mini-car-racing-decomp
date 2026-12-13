@@ -36,11 +36,27 @@ public:
     static constexpr std::uint16_t first_eviction_kind_a = 1U;
     static constexpr std::uint16_t first_eviction_kind_b = 2U;
     static constexpr std::uint16_t protected_kind = 11U;
+    static constexpr std::int32_t pickup_lifetime = 0x40000000;
+
+    struct PickupAnimation {
+        std::uint8_t frame{};
+        std::uint8_t remaining{};
+    };
 
     struct Object {
         std::int32_t timer{-1};  // +0x10, negative means free
         std::uint16_t kind{};    // +0xc, definition id
         float x{}, y{}, z{};     // +0x0..+0x8, position
+
+        // FUN_0040f900 decrements +0x10 and +0x18 on the same updates,
+        // including the setup update. +0x17 cycles on countdown expiry.
+        [[nodiscard]] constexpr PickupAnimation pickup_animation() const noexcept {
+            if ((kind != 5 && kind != 9) || timer < 0 || timer > pickup_lifetime) return {};
+            const auto age = pickup_lifetime - timer;
+            const auto period = kind == 5 ? 5 : 6;
+            return {static_cast<std::uint8_t>(kind == 5 ? (age / period) % 30 : 0),
+                    static_cast<std::uint8_t>(period - age % period)};
+        }
     };
 
     struct Placement {

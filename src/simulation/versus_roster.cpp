@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -87,13 +88,6 @@ constexpr std::array<std::array<std::uint32_t, 5>, 2> kExtraPrices{{
 constexpr std::array<std::uint8_t, 8> kFrontSlots{1, 1, 2, 3, 3, 2, 2, 2};
 constexpr std::array<std::uint32_t, 10> kModelByParityAndChoice{0,1,2,2,3,4,5,6,7,7};
 
-struct Candidate {
-    // FUN_0041b4a0 stores these as a 12-byte (kind, id, level/count) row.
-    std::uint32_t kind{};
-    std::int32_t id{};
-    std::uint32_t level{};
-};
-
 [[nodiscard]] std::uint32_t front_cost(std::int32_t id, std::uint32_t level) noexcept {
     return (id >= 0 && id < static_cast<std::int32_t>(kFrontPrices.size()) && level < 5U)
         ? kFrontPrices[static_cast<std::size_t>(id)] : std::numeric_limits<std::uint32_t>::max();
@@ -104,10 +98,9 @@ struct Candidate {
         ? kRearPrices[static_cast<std::size_t>(id)] : std::numeric_limits<std::uint32_t>::max();
 }
 
-void execute_purchases(OriginalVersusCpuParticipant& cpu,
-                       std::span<const Candidate> queue,
-                       std::int64_t& balance) noexcept {
-    for (const auto& item : queue) {
+std::size_t execute_purchases(OriginalVersusCpuParticipant& cpu, std::int64_t& balance) noexcept {
+    for (std::size_t index = 0; index < cpu.pending_purchases.size(); ++index) {
+        const auto& item = cpu.pending_purchases[index];
         std::uint32_t cost = std::numeric_limits<std::uint32_t>::max();
         switch (item.kind) {
         case 1: {
@@ -127,7 +120,7 @@ void execute_purchases(OriginalVersusCpuParticipant& cpu,
                 cpu.front_ids[slot] = item.id;
                 cpu.front_levels[slot] = level + 1U;
                 balance -= cost;
-            } else return;
+            } else return index;
             break;
         }
         case 2: {
@@ -140,7 +133,7 @@ void execute_purchases(OriginalVersusCpuParticipant& cpu,
                 cpu.rear_id = item.id;
                 cpu.rear_level = level + 1U;
                 balance -= cost;
-            } else return;
+            } else return index;
             break;
         }
         case 3:
@@ -150,7 +143,7 @@ void execute_purchases(OriginalVersusCpuParticipant& cpu,
                 if (balance >= cost) {
                     cpu.special_id = item.id;
                     balance -= cost;
-                } else return;
+                } else return index;
             } else if (item.id == 2 || item.id == 3) {
                 const auto engine = static_cast<std::size_t>(item.id - 2);
                 const auto level = cpu.extra_id == static_cast<std::int32_t>(engine)
@@ -162,7 +155,7 @@ void execute_purchases(OriginalVersusCpuParticipant& cpu,
                     cpu.extra_id = static_cast<std::int32_t>(engine);
                     cpu.extra_level = level + 1U;
                     balance -= cost;
-                } else return;
+                } else return index;
             }
             break;
         case 4: {
@@ -176,16 +169,29 @@ void execute_purchases(OriginalVersusCpuParticipant& cpu,
             if (balance >= cost) {
                 ++*level;
                 balance -= cost;
-            } else return;
+            } else return index;
             break;
         }
         default:
             break;
         }
     }
+    return cpu.pending_purchases.size();
 }
 
 } // namespace
+
+void advance_versus_cpu(OriginalVersusCpuParticipant& cpu, std::int32_t award) noexcept {
+    // 0x419b33..4a adds credits as a wrapping DWORD. 0x41bdc6 and
+    // the other cost comparisons are signed. 0x41bf23..68 removes
+    // consumed entries and leaves the first unaffordable one in place.
+    std::int64_t balance = std::bit_cast<std::int32_t>(
+        static_cast<std::uint32_t>(cpu.credits) + static_cast<std::uint32_t>(award));
+    const auto consumed = execute_purchases(cpu, balance);
+    cpu.credits = static_cast<std::int32_t>(balance);
+    cpu.pending_purchases.erase(cpu.pending_purchases.begin(),
+                                cpu.pending_purchases.begin() + static_cast<std::ptrdiff_t>(consumed));
+}
 
 std::optional<OriginalVersusCpuRoster> original_versus_cpu_roster(
     const OriginalVersusCpuRosterRequest& request) {
@@ -268,9 +274,9 @@ std::optional<OriginalVersusCpuRoster> original_versus_cpu_roster(
         cpu.paint_variant = slot;
         cpu.vehicle_resource_id = kVehicleResources[model][slot % 13U];
 
-        std::int64_t balance = static_cast<std::int64_t>(request.initial_money) -
-                               static_cast<std::int64_t>(kCarPrices[model]);
-        std::vector<Candidate> candidates;
+        cpu.credits = static_cast<std::int32_t>(request.initial_money) -
+                      static_cast<std::int32_t>(kCarPrices[model]);
+        std::vector<VersusPurchase> candidates;
         const auto add = [&candidates](std::uint32_t kind, std::int32_t id,
                                        std::uint32_t level = 0U) {
             candidates.push_back({kind, id, level});
@@ -322,7 +328,7 @@ std::optional<OriginalVersusCpuRoster> original_versus_cpu_roster(
         // Expand each candidate into its five potential levels. The first
         // type-1 candidate is inserted deterministically; later entries use
         // the original per-row uniform selection at VA 0x41bb62.
-        std::vector<Candidate> queue;
+        auto& queue = cpu.pending_purchases;
         queue.reserve(candidates.size() * 5U);
         std::vector<bool> active(candidates.size(), true);
         std::size_t active_count = candidates.size();
@@ -331,7 +337,7 @@ std::optional<OriginalVersusCpuRoster> original_versus_cpu_roster(
             std::size_t selected = 0;
             if (first) {
                 auto it = std::find_if(candidates.begin(), candidates.end(),
-                    [](const Candidate& c) { return c.kind == 1U; });
+                    [](const VersusPurchase& c) { return c.kind == 1U; });
                 if (it != candidates.end()) selected = static_cast<std::size_t>(it - candidates.begin());
                 first = false;
             } else {
@@ -354,7 +360,7 @@ std::optional<OriginalVersusCpuRoster> original_versus_cpu_roster(
 
         // FUN_0041b4a0 moves the first tire-upgrade candidate into one of the
         // first five queue positions when it was randomized beyond position 4.
-        auto tire = std::find_if(queue.begin(), queue.end(), [](const Candidate& c) {
+        auto tire = std::find_if(queue.begin(), queue.end(), [](const VersusPurchase& c) {
             return c.kind == 4U && c.id == 1;
         });
         if (tire != queue.end() && static_cast<std::size_t>(tire - queue.begin()) >= 5U) {
@@ -364,7 +370,7 @@ std::optional<OriginalVersusCpuRoster> original_versus_cpu_roster(
                 random_index(draw.value, 5U)));
         }
 
-        execute_purchases(cpu, queue, balance);
+        advance_versus_cpu(cpu, 0);
         result.computers.push_back(std::move(cpu));
     }
     result.final_rng_state = rng.state;

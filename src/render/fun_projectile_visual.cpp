@@ -216,7 +216,7 @@ bool composite_original_weapon_sprite(
     std::span<std::uint16_t> pixels, std::int32_t width, std::int32_t height,
     const formats::Bm15SpriteFrame& frame, std::span<const std::uint16_t> palette,
     std::int32_t left, std::int32_t top, std::uint8_t layer,
-    const NativeVisibilityRuns* runs) noexcept {
+    const NativeVisibilityRuns* runs, bool shadow_palette) noexcept {
     if (width <= 0 || height <= 0 || (frame.width & 1U) != 0U ||
         static_cast<std::uint64_t>(width) * static_cast<std::uint64_t>(height) != pixels.size()) return false;
     const auto size = static_cast<std::size_t>(frame.width) * frame.height;
@@ -231,12 +231,24 @@ bool composite_original_weapon_sprite(
             const auto offset = static_cast<std::size_t>(y) * frame.width + x;
             const auto packed = std::to_integer<unsigned>(frame.alpha_nibbles[offset / 2U]);
             const auto alpha = (offset & 1U) ? packed & 15U : packed >> 4U;
-            if (!alpha || (runs && !native_sprite_pixel_visible(*runs, top,
-                    static_cast<std::int32_t>(px), static_cast<std::int32_t>(py), mask))) continue;
+            if (!alpha) continue;
+            std::uint16_t code = 0;
+            if (runs) {
+                const auto span = native_sprite_visibility_code(*runs, top,
+                    static_cast<std::int32_t>(px), static_cast<std::int32_t>(py));
+                if (!span || (*span & mask)) continue;
+                code = *span;
+            }
             const auto index = std::to_integer<std::size_t>(frame.color_indices[offset]);
             if (index >= palette.size()) continue;
             auto& dst = pixels[static_cast<std::size_t>(py) * width + static_cast<std::size_t>(px)];
-            const auto src = palette[index];
+            auto src = palette[index];
+            // DAT 357 flag bit 0 selects a second palette in shadow runs
+            // (0x401221..37). Divide each channel before blending (0x401549..b4).
+            if (shadow_palette && (code & 1U)) {
+                src = static_cast<std::uint16_t>((((src >> 11U) / 3U) << 11U) |
+                        ((((src >> 5U) & 63U) / 3U) << 5U) | ((src & 31U) / 3U));
+            }
             if (alpha >= 8U) { dst = src; continue; }
             const auto inv = 8U - alpha;
             dst = static_cast<std::uint16_t>(((((src >> 11U) & 31U) * alpha + ((dst >> 11U) & 31U) * inv) >> 3U) << 11U |

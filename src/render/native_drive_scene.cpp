@@ -1,9 +1,11 @@
 #include "mcr/render/native_drive_scene.hpp"
+#include "mcr/simulation/original_physics.hpp"
 
 #include <algorithm>
 #include <bit>
 #include <cmath>
 #include <limits>
+#include <utility>
 
 namespace mcr::render {
 namespace {
@@ -521,6 +523,43 @@ std::optional<NativeDriveShadowPose> pose_native_drive_shadow(
                      static_cast<std::int32_t>(right),
                      static_cast<std::int32_t>(bottom)};
     return result;
+}
+
+std::optional<NativeSkidWalk> NativeSkidTrails::emit(
+    const simulation::SkidMarkSegment& segment, const NativeVisibilityMap* visibility,
+    std::array<float, 2> offsets, std::uint32_t* cosmetic_rng) {
+    const auto matrix = original_race_camera_matrix();
+    const auto a = project_original_race_world_point({segment.x0, segment.y0, segment.z0}, matrix, offsets);
+    const auto b = project_original_race_world_point({segment.x1, segment.y1, segment.z1}, matrix, offsets);
+    if (!a || !b) return std::nullopt;
+    auto& trail = wheels.at(segment.participant_index).at(segment.wheel_index);
+    const NativeSkidRasterPoint projected{(*a)[0], (*a)[1]};
+    const auto start = trail.start(segment.created_tick, projected);
+    const NativeSkidRasterPoint end{(*b)[0], (*b)[1]};
+    const auto clip = [](std::int64_t value) {
+        return static_cast<std::int32_t>(std::clamp<std::int64_t>(value, -32768, 32767));
+    };
+    // 0x4395b5..615 uses the minima as the origin. Expanding the left
+    // edge by one can expose a previous tile's inclusive right endpoint.
+    const NativeVisibilityBounds bounds{
+        clip(std::min(start.x, end.x)), clip(std::min(start.y, end.y)),
+        clip(std::max(start.x, end.x) + 1LL), clip(std::max(start.y, end.y) + 1LL)};
+    NativeVisibilityRuns runs;
+    if (visibility) {
+        auto built = build_native_visibility_runs(visibility->grid(), bounds, 0, 0);
+        if (auto* decoded = std::get_if<NativeVisibilityRuns>(&built)) runs = std::move(*decoded);
+    }
+    const auto result = rasterize_native_skid_line(start, end, trail.pattern_state,
+        runs, bounds.top, native_skid_visibility_mode(segment.surface_material));
+    const auto* line = std::get_if<NativeSkidRasterLine>(&result);
+    if (!line) return std::nullopt;
+    trail.pattern_state = line->pattern_state;
+    trail.store(segment.created_tick, line->endpoint);
+    for (const auto& record : line->records) {
+        if (cosmetic_rng) pool.add_record(record, *cosmetic_rng);
+        else pool.add_record(record);
+    }
+    return NativeSkidWalk{projected, start, end, line->endpoint};
 }
 
 } // namespace mcr::render

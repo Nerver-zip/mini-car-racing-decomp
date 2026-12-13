@@ -306,7 +306,12 @@ supports the [offline P1 comparison](QA-HARNESS.md#recorded-versus-decisions)
 on Easy course 0. Repeat the gate on subsequent candidates.
 The [MCR-14 comparisons](../analysis/evidence/MCR-14-CPU.md) extend H6
 to offline and autonomous checks, including difficulty and front fire.
-V7–V9 check the course 4 holdout, seven-computer launch, purchases and rear activations separately. The full grid does not exercise late combat. Championship remains separate. Pixel equality, audio mix, every
+V7–V9 check the course 4 holdout, seven-computer launch, purchases and
+rear activations separately. The [same-seed checks](QA-HARNESS.md#same-seed-versus-comparisons)
+add late full-grid combat, destruction, respawn and the next grid after
+a CPU win. The [CI regression](CI.md#seeded-versus-regression) covers
+setup, launch and the fatal refresh with no original assets.
+Championship remains separate. Pixel equality, audio mix, every
 terrain combination and wider Unicorn coverage remain parallel work
 unless they alter a required gameplay result. Readiness applies to the
 declared scenarios only.

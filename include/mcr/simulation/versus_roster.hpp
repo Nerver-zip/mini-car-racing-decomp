@@ -24,6 +24,14 @@ struct OriginalVersusSetupDraw {
     std::uint32_t state_after{};
 };
 
+// A row of the 0x600-byte purchase queue. The third word counts
+// shuffled levels. Prices come from the participant's current levels.
+struct VersusPurchase {
+    std::uint32_t kind{};
+    std::int32_t id{};
+    std::uint32_t level{};
+};
+
 struct OriginalVersusCpuParticipant {
     std::uint32_t participant_slot{};
     std::uint32_t profile_id{};
@@ -33,6 +41,8 @@ struct OriginalVersusCpuParticipant {
     std::uint32_t paint_variant{};
     std::uint32_t vehicle_resource_id{};
     std::uint32_t initial_money{};
+    std::int32_t credits{};
+    std::vector<VersusPurchase> pending_purchases;
     std::array<std::int32_t, 3> front_ids{-1, -1, -1};
     std::array<std::uint32_t, 3> front_levels{};
     std::int32_t rear_id{-1};
@@ -46,6 +56,10 @@ struct OriginalVersusCpuParticipant {
     std::vector<OriginalVersusProfileDraw> profile_draws;
     std::vector<OriginalVersusSetupDraw> purchase_draws;
 };
+
+// Apply the award once on a completed race. The next grid uses the
+// remaining queue, without drawing another profile or reshuffling.
+void advance_versus_cpu(OriginalVersusCpuParticipant& cpu, std::int32_t award) noexcept;
 
 // Selector 6, 0x4191eb..214. Each unassigned row takes the first unused
 // positive paint. With just P0 already assigned, skip that index once.

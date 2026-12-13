@@ -360,7 +360,6 @@ while [[ $# -gt 0 ]]; do
       [[ $# -ge 2 ]] || { usage; exit 2; }
       capture_after="$2"
       [[ "$capture_after" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--capture-at delay must be a positive integer'
-      (( capture_after <= 240 )) || fail '--capture-at delay must be at most 240 seconds'
       CAPTURE_ACTIONS+=("$capture_after")
       shift 2
       ;;
@@ -419,6 +418,12 @@ if [[ -n "$QA_SHIM_CONFIG" || -n "$DRIVE_SCRIPT" ]]; then
 fi
 [[ ${#TIMEOUT_SECONDS} -le 3 && ${#CAPTURE_DELAY} -le 3 ]] || fail "runtime and capture delay must be at most $MAX_TIMEOUT_SECONDS seconds"
 (( TIMEOUT_SECONDS <= MAX_TIMEOUT_SECONDS && CAPTURE_DELAY <= MAX_TIMEOUT_SECONDS )) || fail "runtime and capture delay must be at most $MAX_TIMEOUT_SECONDS seconds"
+for capture_after in "${CAPTURE_ACTIONS[@]}"; do
+  # A traced eight-car race can reach the results panel after four minutes.
+  # Keep ordinary captures at 240s and honor the bounded QA session timeout.
+  [[ -n "$QA_SHIM_CONFIG" ]] || (( capture_after <= 240 )) || fail '--capture-at delay must be at most 240 seconds'
+  (( capture_after < TIMEOUT_SECONDS )) || fail '--capture-at delay must be before runtime timeout'
+done
 if [[ "$DISPLAY_MODE" == headless ]]; then
   DISPLAY_BACKEND=headless
   if [[ -n "${XDG_RUNTIME_DIR:-}" ]]; then
@@ -486,9 +491,6 @@ fi
 if [[ "$CAPTURE_SCREEN" == 1 ]]; then
   (( CAPTURE_DELAY <= TIMEOUT_SECONDS )) || fail 'capture delay must not exceed runtime'
 fi
-for capture_after in "${CAPTURE_ACTIONS[@]}"; do
-  (( capture_after < TIMEOUT_SECONDS )) || fail '--capture-at delay must be before runtime timeout'
-done
 for action in "${CAPTURE_BURST_ACTIONS[@]}"; do
   IFS=: read -r burst_after burst_count burst_interval_ms <<<"$action"
   (( burst_after * 1000 + (burst_count - 1) * burst_interval_ms < TIMEOUT_SECONDS * 1000 )) || fail '--capture-burst-after burst must finish before runtime timeout'

@@ -187,8 +187,11 @@ broadphase is retired: the anchor AABB is the original's.
   (0x40a599..0x40a5ab) grounds the car; the airborne path stores the
   pitch-rate gate `+0x7bc` and `+0x7a5 = 0`.
 - `FUN_00409ee0` port: the edge-crossing interpolation with the two-winding
-  parameter branches, the closed Y-range test, the horizontal-edge t = 0
-  sample, the two-crossing lerp at the query X and the n != 2 average path.
+  parameter branches, the closed Y-range test, the two-crossing lerp at
+  the query X and the n != 2 average path. [V15](MCR-14-CPU.md#v15-hard-jumpjets-and-course-9-slopes)
+  verifies the weight spills and the distinct projectile precision. A
+  horizontal edge retains the previous weight. For an initial horizontal
+  edge native approximates the original pointer word with zero.
 - `FUN_0044cf80` port: float32 world coordinates, one-rounded grid mapping
   `(coord + c) * dim / (2c)`, chop `FUN_00451f30` conversion, `[0, dim-1)`
   clamp with 0.0 outside, float32 remainders, row-axis-first bilinear.

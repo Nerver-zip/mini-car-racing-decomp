@@ -136,6 +136,12 @@ struct NativeSkidRasterLine {
     std::uint8_t pattern_state{};
 };
 
+// 0x4395a2..ae: SBB EAX,EAX sign-fills the entire register before
+// AND AL,0xfe and ADD EAX,6. A nonzero layer therefore gives 4.
+[[nodiscard]] constexpr std::uint16_t native_skid_visibility_mode(std::int32_t layer) noexcept {
+    return layer == 0 ? 6U : 4U;
+}
+
 enum class NativeSkidRasterError {
     step_limit_exceeded,
 };
@@ -187,6 +193,9 @@ struct NativeSkidWheelTrail {
 // Per-pixel gate of the type-1 sprite blitter FUN_00401120: a run covers
 // [left_x, right_x) and is skipped when its code meets the layer mask
 // (0x6 on the ground, 0x4 above it).
+[[nodiscard]] std::optional<std::uint16_t> native_sprite_visibility_code(
+    const NativeVisibilityRuns& runs, std::int32_t top, std::int32_t x,
+    std::int32_t y) noexcept;
 [[nodiscard]] bool native_sprite_pixel_visible(
     const NativeVisibilityRuns& runs, std::int32_t top, std::int32_t x,
     std::int32_t y, std::uint16_t mask) noexcept;

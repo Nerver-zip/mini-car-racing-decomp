@@ -34,6 +34,11 @@ struct VersusAward {
     [[nodiscard]] std::int32_t credits() const noexcept;
 };
 
+struct VersusResultRow {
+    VersusStanding standing;
+    VersusAward award;
+};
+
 // Versus finish classification and the race-exit delay reconstructed from
 // FUN_00421320 / FUN_0041efe0 in the pinned executable. This class is a small
 // state helper. It does not decide the driver order or infer placements for

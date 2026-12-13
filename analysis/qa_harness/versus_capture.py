@@ -63,7 +63,7 @@ def capture(name, out):
     capture_observation(out, *plan(name, digest(SHIM_DLL)))
 
 
-def capture_observation(out, contract, config):
+def capture_observation(out, contract, config, *, timeout=420):
     """Use the isolated runner with a synthetic single-player profile and entry gates."""
     require(out.resolve().parent == DIRECTORY.resolve(), "unexpected output location")
     require(digest(EXE) == fc.EXE_SHA and digest(DAT) == fc.DAT_SHA, "canonical media required")
@@ -82,8 +82,10 @@ def capture_observation(out, contract, config):
             args += ["--click-gated", *map(str, step), str(gates[i]), "60"]
         else:
             args += ["--click-after", *map(str, step)]
+    for when in contract.get("menu_frames", ()):
+        args += ["--capture-at", str(when)]
     env = {k: v for k, v in os.environ.items() if k not in UNSET_ENV}
-    env.update(MCR03_TIMEOUT_SECONDS="420", MCR03_CAPTURE_SCREEN="1", MCR03_CAPTURE_DELAY_SECONDS=str(contract["route"][-1][0]+44))
+    env.update(MCR03_TIMEOUT_SECONDS=str(timeout), MCR03_CAPTURE_SCREEN="1", MCR03_CAPTURE_DELAY_SECONDS=str(contract["route"][-1][0]+44))
     before = digest(PROFILE) if PROFILE.exists() else None
     backup = out / "profile-before.ini"
     if before:
@@ -96,7 +98,7 @@ def capture_observation(out, contract, config):
     try:
         PROFILE.write_bytes(load_seeded_profile(SEED))
         require(digest(PROFILE) == contract["profile_sha256"], "profile write failed")
-        run = subprocess.run([*args, "/mnt/asphalt"], env=env, cwd=ROOT, timeout=560,
+        run = subprocess.run([*args, "/mnt/asphalt"], env=env, cwd=ROOT, timeout=timeout+140,
                              text=True, capture_output=True)
         (out / "runner_stdout.log").write_text(run.stdout)
         (out / "runner_stderr.log").write_text(run.stderr)
@@ -145,21 +147,25 @@ def load(name, root):
         channels = (*channels, "fun_rear_objects.bin")
     m, io = validate_observation(name, root, plan, channels)
     end, _, spans = CASES[name]
+    return decode_race(m, io, end, spans, course=0, seed=10000, controller="controller.bin" in channels)
+
+
+def decode_race(m, io, end, spans, *, course, seed, controller):
     state = dict(s.split("=", 1) for s in (io / "step_state.txt").read_text().splitlines() if "=" in s)
-    require(state["STATE"] == "DONE" and int(state["COURSE_ID"]) == 0 and
+    require(state["STATE"] == "DONE" and int(state["COURSE_ID"]) == course and
             int(state["CALL_SEQ"]) == end + 10, "wrong course or incomplete Versus session")
     inputs = [[0, 0, 0] for _ in range(end+1)]
     for start, stop, mask in spans:
         for tick in range(start, stop):
             inputs[tick][0] |= mask
     with (io / "fun_oracle.bin").open("rb") as stream:
-        frames = list(fc.frames(stream, dict(end=end, world=0, roster=[0, 1]), inputs, mode=0))
+        frames = list(fc.frames(stream, dict(end=end, world=course, roster=[0, 1]), inputs, mode=0))
     draws = list(fc.rng_rows((io / "fun_oracle_rng.bin").read_bytes()))
-    require(draws[0][0][3:5] == (0, 0x4191a7) and draws[0][0][-1] == 10000
+    require(draws[0][0][3:5] == (0, 0x4191a7) and draws[0][0][-1] == seed
             and all(r[3] != 0 for r, _ in draws[1:]), "unexpected race seed or reseed")
     fc.verify_checkpoints(frames, draws, presentation_sites=(0x40bfda,))
     controls = [mask_to_original_input(row[0]) for row in inputs]
-    cpu = (io / "controller.bin").read_bytes() if name in ("cpu-lap", "cpu-gear") else None
+    cpu = (io / "controller.bin").read_bytes() if controller else None
     decisions = race_commands.decode((io / "commands.bin").read_bytes(), end, frames, controls, controller=cpu)
     return m, frames, decisions, controls
 

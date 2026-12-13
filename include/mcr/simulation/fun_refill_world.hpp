@@ -200,7 +200,7 @@ private:
     }
     bool add_item(FunInitialPickup item) {
         const auto& p = item.placement.position;
-        const auto handle = clock_->allocate({item.definition, p.x, p.y, p.z, 0x40000000});
+        const auto handle = clock_->allocate({item.definition, p.x, p.y, p.z, FunRearObjectPool::pickup_lifetime});
         if (!handle) return false;
         item.pool_slot = handle->slot;
         item.creation_order = handle->order;

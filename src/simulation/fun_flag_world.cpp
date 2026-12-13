@@ -113,12 +113,8 @@ void FunFlagWorld::stage_update(FunModeSession& session, std::span<const FunFlag
             continue;
         }
         const auto& car = *vehicles[i].state;
-        const float half = vehicles[i].probe_half_extent;
-        const float cx = std::cos(static_cast<float>(car.pitch)) * std::cos(static_cast<float>(car.yaw));
-        const float cy = std::cos(static_cast<float>(car.pitch)) * std::sin(static_cast<float>(car.yaw));
-        const float x = static_cast<float>(car.pos_x), y = static_cast<float>(car.pos_y);
-        const std::array<CoursePoint2D, 2> current{{{x + half * cx, y + half * cy},
-                                                    {x - half * cx, y - half * cy}}};
+        const auto xy = original_vehicle_probes(car, vehicles[i].probe_half_extent);
+        const std::array<CoursePoint2D, 2> current{{{xy[0][0], xy[0][1]}, {xy[1][0], xy[1][1]}}};
         probes_[i].previous = probes_[i].valid ? probes_[i].current : current;
         probes_[i].current = current;
         probes_[i].valid = true;

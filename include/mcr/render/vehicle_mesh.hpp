@@ -106,6 +106,8 @@ struct VehicleMesh {
     std::size_t triangle_count{};
     std::size_t quad_count{};
     std::size_t degenerate_triangle_count{};
+    // Mode-1 renderer +0x2b0, derived from the race paint before quantization.
+    std::array<std::uint8_t, 3> minimap_rgb{};
 };
 
 enum class VehicleMeshErrorCode {
@@ -138,8 +140,7 @@ using VehicleMeshResult = std::variant<VehicleMesh, VehicleMeshError>;
     VehicleMesh& mesh, const formats::AsphaltDuellMeshPayloadView& payload,
     std::uint32_t texture_mask, std::array<std::uint8_t, 3U> key) noexcept;
 
-// Reconstructs race-loader color keys for the directly verified model rows.
-// Other rows are left unchanged until their loader tables are verified.
+// Apply the model's race paint to matching faces and compute its HUD color.
 [[nodiscard]] bool apply_original_vehicle_race_face_colors(
     VehicleMesh& mesh, const formats::AsphaltDuellMeshPayloadView& payload,
     std::size_t model) noexcept;

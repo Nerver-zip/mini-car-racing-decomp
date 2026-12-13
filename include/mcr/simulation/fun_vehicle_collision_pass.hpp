@@ -123,6 +123,7 @@ struct FunVehicleUpdate {
     OriginalSmokePool* smoke{};
     bool advance_inactive_clock{};
     bool reapply_each_tick{}; // Versus computer latch at 0x403899 / 0x403ddd
+    WheelEffects wheels{WheelEffects::immediate};
 };
 
 enum class FunVehiclePhase { motion, pairs, contact, finalize };

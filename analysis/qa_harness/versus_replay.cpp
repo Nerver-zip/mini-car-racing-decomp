@@ -12,6 +12,7 @@
 #include <iostream>
 #include <limits>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -66,13 +67,15 @@ int main(int argc, char** argv) try {
     if ((argc != 2 && !script && !offline && !live) || !(std::cin >> end) || end < 0 || end > 4000)
         throw std::runtime_error("expected DAT path and bounded command stream");
     const bool holdout = argc == 4 && std::string_view(argv[3]) == "course4";
+    const bool jump = argc == 4 && std::string_view(argv[3]) == "jump";
     const bool gear = argc == 4 && std::string_view(argv[3]) == "gear";
-    const bool combat = argc == 4;
+    const bool rematch = live && argc == 4 && std::string_view(argv[3]) == "rematch";
+    const bool combat = argc == 4 && !rematch;
     CpuDifficulty difficulty = CpuDifficulty::easy;
     if (combat && !holdout && !gear) {
         const std::string_view level(argv[3]);
         if (level == "medium") difficulty = CpuDifficulty::medium;
-        else if (level == "hard") difficulty = CpuDifficulty::hard;
+        else if (level == "hard" || jump) difficulty = CpuDifficulty::hard;
         else throw std::runtime_error("unsupported combat difficulty");
     }
     std::ifstream dat(argv[1], std::ios::binary | std::ios::ate);
@@ -82,131 +85,120 @@ int main(int argc, char** argv) try {
     dat.seekg(0);
     dat.read(reinterpret_cast<char*>(header.data()), header.size());
     const auto index = std::get<formats::DatfileIndex>(formats::parse_datfile_index(header, size));
-    const auto track = load(dat, index, holdout ? 4 : 0, formats::asphalt_duell_course_max_payload_size);
+    const auto course_id = jump ? 9 : (holdout ? 4 : 0);
+    const auto track = load(dat, index, course_id, formats::asphalt_duell_course_max_payload_size);
     const auto course = std::get<formats::AsphaltDuellCoursePayloadView>(
         formats::decode_asphalt_duell_course_payload(track));
     auto world = CourseCollisionWorld::from_course_payload(course);
     std::cout << std::setprecision(std::numeric_limits<double>::max_digits10);
-    auto roster = make_versus_roster(1, gear ? 162000 : 11000, 10000);
-    const auto& cpu = roster.computers.at(0);
-    std::array<RaceDriverSetup, 2> grid{};
-    for (std::size_t i = 0; i < grid.size(); ++i) {
-        const auto resource = i ? cpu.vehicle_resource_id
-            : formats::asphalt_duell_vehicle_model_resource_id(0, 0).value();
-        const auto vehicle = load(dat, index, resource, formats::asphalt_duell_mesh_max_payload_size);
-        const auto mesh = std::get<formats::AsphaltDuellMeshPayloadView>(
-            formats::decode_asphalt_duell_mesh_payload(vehicle));
-        grid[i] = i ? make_versus_cpu(course, mesh, cpu, difficulty, 1)
-                    : make_race_driver(course, mesh, 0, 0, 0, 1,
-                                       OriginalVehicleParameters::from_model_index(0, 0, 0, 0));
-    }
-    Replay replay;
-    const auto profile = grid[1].controller.value();
+    auto roster = make_versus_roster(1, (gear || jump) ? 162000 : 11000, jump ? 18U : 10000U);
+    auto& cpu = roster.computers.at(0);
     const auto navigation = build_opponent_course_navigation(course, world);
-    if (!live) grid[1].controller.reset();
-    RaceDrivers race(world, grid, navigation);
-    if (offline || live) qa::trace_versus_setup(race, roster);
-    else race.initialize_objects(roster.final_rng_state);
-    CpuDriver original_shadow(profile, race.parameters(1));
-    CpuDriver native_shadow(profile, race.parameters(1));
-    const auto emit_equipment = [&](int tick) {
-        if (!offline && !live) return;
-        std::cout << "P," << tick;
+    VersusGridState starts;
+    FunCosmeticRng cosmetic_rng;
+    auto rng = roster.final_rng_state;
+    const auto run = [&](bool second) {
+        std::array<RaceDriverSetup, 2> grid{};
         for (std::size_t i = 0; i < grid.size(); ++i) {
-            const auto& inv = race.inventory(i);
-            const auto& row = grid[i];
-            for (std::size_t j = 0; j < row.front_ids.size(); ++j)
-                std::cout << ',' << row.front_ids[j] << ',' << inv.front[j].factor << ',' << inv.front[j].remaining;
-            std::cout << ',' << row.rear_id << ',' << inv.rear_factor << ',' << inv.rear_remaining
-                      << ',' << row.extra_id << ',' << inv.extra_capacity << ',' << inv.extra_remaining
-                      << ',' << race.car(i).fun_ram_booster_source << ',' << +inv.special_capacity
-                      << ',' << +inv.special_remaining << ',' << race.car(i).booster_timer
-                      << ',' << race.observe_cpu(i).tactics.vehicle_field_a38;
-            for (const bool repair : {false, true}) {
-                const auto& event = race.pickup_event(i, repair);
-                std::cout << ',' << event.count << ',' << event.combo << ',' << event.timer;
-            }
+            const auto resource = i ? cpu.vehicle_resource_id
+                : formats::asphalt_duell_vehicle_model_resource_id(0, 0).value();
+            const auto vehicle = load(dat, index, resource, formats::asphalt_duell_mesh_max_payload_size);
+            const auto mesh = std::get<formats::AsphaltDuellMeshPayloadView>(
+                formats::decode_asphalt_duell_mesh_payload(vehicle));
+            grid[i] = i ? make_versus_cpu(course, mesh, cpu, difficulty, 1, starts)
+                        : make_race_driver(course, mesh, 0, 0, 0, 1,
+                                           OriginalVehicleParameters::from_model_index(0, 0, 0, 0), starts);
         }
-        std::cout << '\n';
+        Replay replay;
+        const auto profile = grid[1].controller.value();
+        if (!live) grid[1].controller.reset();
+        RaceDrivers race(world, grid, navigation, &cosmetic_rng);
+        if (second) qa::trace_versus_objects(race, rng);
+        else if (offline || live) rng = qa::trace_versus_setup(race, roster);
+        else race.initialize_objects(rng);
+        CpuDriver original_shadow(profile, race.parameters(1));
+        CpuDriver native_shadow(profile, race.parameters(1));
+        const auto emit_equipment = [&](int tick) {
+            if (offline || live) qa::emit_versus_equipment(tick, race, grid);
+        };
+        emit_equipment(-2);
+        emit(-2, 0, race);
+        emit(-2, 1, race);
+        for (int t = -1; t <= end; ++t) {
+            std::array<RaceRequest, 2> requests{};
+            auto& human = requests[0].input;
+            if (!(std::cin >> human.steering >> human.throttle) ||
+                (!live && !(std::cin >> replay.next.steering >> replay.next.throttle)) ||
+                (combat && !live && !(std::cin >> replay.next.buttons >> requests[1].clear_contact)))
+                throw std::runtime_error("missing command");
+            if (offline || live) {
+                qa::CpuFrame native{};
+                native.observation = race.observe_cpu(1);
+                native.cars = {cpu_vehicle(race.car(0), race.parameters(0)), native.observation.car};
+                qa::emit_cpu_observation(t, native);
+                if (offline) {
+                    auto original = qa::read_cpu_frame();
+                    auto& setup = original.observation.tactics;
+                    setup.course_route_records_3e98 = navigation.route_records;
+                    if (setup.course_route_count_3f50 != static_cast<int>(navigation.links.size()))
+                        throw std::runtime_error("CPU route count differs from DAT");
+                    const bool refresh = t < 0 || t % 4 == 0;
+                    (void)original_shadow.decide(refresh, original.observation, original.cars, 1, navigation);
+                    (void)native_shadow.decide(refresh, native.observation, native.cars, 1, navigation);
+                    qa::emit_cpu_decision("R", t, original_shadow.state());
+                    qa::emit_cpu_decision("N", t, native_shadow.state());
+                }
+            }
+            if (script || live) {
+                requests[1].input = replay.next;
+                replay.seen = {t, 1, t < 0 || t % 4 == 0, race.car(1).car_active,
+                               race.car(1).forward_x, race.session(1).driver().checkpoint_progress};
+            } else {
+                requests[1].source = &replay;
+            }
+            if (rematch) qa::emit_versus_finish(t, race);
+            const auto events = race.step(requests);
+            if (rematch && race.results().race_finished() != (!second && t == end))
+                throw std::runtime_error("unexpected race finish at tick " + std::to_string(t));
+            if (live) qa::emit_cpu_decision("N", t, race.decision(1));
+            const auto& o = replay.seen;
+            std::cout << "D," << o.tick << ',' << +o.driver << ',' << o.refresh << ',' << o.active
+                      << ',' << o.forward_x << ',' << o.checkpoint << ',' << race.car(1).ctrl_steer_target << ','
+                      << race.car(1).ctrl_throttle_target << ',' << events.damage.size() + race.projectiles().hits().size() << '\n';
+            for (const auto& e : events.damage)
+                std::cout << "E," << t << ',' << +e.source << ',' << +e.victim << ',' << e.amount
+                          << ',' << e.blocked << '\n';
+            for (const auto& hit : race.projectiles().hits())
+                std::cout << "E," << t << ',' << +hit.attacker << ',' << +hit.victim << ','
+                          << fun_front_weapon_definition(hit.weapon_id)->damage << ',' << hit.blocked << '\n';
+            if (combat && t >= 0) qa::emit_versus_shots(t, race);
+            if ((gear || jump) && t >= 0) {
+                const auto& pool = race.rear_world().object_clock().pool;
+                std::array<int, FunRearObjectPool::capacity> owners;
+                owners.fill(255);
+                for (const auto& mine : race.rear_world().mines()) owners.at(mine.slot) = mine.deployer;
+                std::cout << "G," << t << ',' << pool.active_count() << '\n';
+                for (std::size_t i = 0; i < owners.size(); ++i) {
+                    const auto& object = pool.at(i);
+                    if (object.timer < 0) continue;
+                    const auto animation = object.pickup_animation();
+                    std::cout << "W," << t << ',' << i << ',' << object.x << ',' << object.y << ','
+                              << object.z << ',' << object.kind << ',' << object.timer << ','
+                              << owners[i] << ',' << +animation.frame << ',' << +animation.remaining << '\n';
+                }
+            }
+            emit_equipment(t);
+            emit(t, 0, race);
+            emit(t, 1, race);
+        }
+        if (rematch && !second) qa::settle_versus_race(race, roster, starts);
     };
-    emit_equipment(-2);
-    emit(-2, 0, race);
-    emit(-2, 1, race);
-    for (int t = -1; t <= end; ++t) {
-        std::array<RaceRequest, 2> requests{};
-        auto& human = requests[0].input;
-        if (!(std::cin >> human.steering >> human.throttle) ||
-            (!live && !(std::cin >> replay.next.steering >> replay.next.throttle)) ||
-            (combat && !live && !(std::cin >> replay.next.buttons >> requests[1].clear_contact)))
-            throw std::runtime_error("missing command");
-        if (offline || live) {
-            qa::CpuFrame native{};
-            native.observation = race.observe_cpu(1);
-            native.cars = {cpu_vehicle(race.car(0), race.parameters(0)), native.observation.car};
-            qa::emit_cpu_observation(t, native);
-            if (offline) {
-                auto original = qa::read_cpu_frame();
-                auto& setup = original.observation.tactics;
-                setup.course_route_records_3e98 = navigation.route_records;
-                if (setup.course_route_count_3f50 != static_cast<int>(navigation.links.size()))
-                    throw std::runtime_error("CPU route count differs from DAT");
-                const bool refresh = t < 0 || t % 4 == 0;
-                (void)original_shadow.decide(refresh, original.observation, original.cars, 1, navigation);
-                (void)native_shadow.decide(refresh, native.observation, native.cars, 1, navigation);
-                qa::emit_cpu_decision("R", t, original_shadow.state());
-                qa::emit_cpu_decision("N", t, native_shadow.state());
-            }
-        }
-        if (script || live) {
-            requests[1].input = replay.next;
-            replay.seen = {t, 1, t < 0 || t % 4 == 0, race.car(1).car_active,
-                           race.car(1).forward_x, race.session(1).driver().checkpoint_progress};
-        } else {
-            requests[1].source = &replay;
-        }
-        const auto events = race.step(requests);
-        if (live) qa::emit_cpu_decision("N", t, race.decision(1));
-        const auto& o = replay.seen;
-        std::cout << "D," << o.tick << ',' << +o.driver << ',' << o.refresh << ',' << o.active
-                  << ',' << o.forward_x << ',' << o.checkpoint << ',' << race.car(1).ctrl_steer_target << ','
-                  << race.car(1).ctrl_throttle_target << ',' << events.damage.size() + race.projectiles().hits().size() << '\n';
-        for (const auto& e : events.damage)
-            std::cout << "E," << t << ',' << +e.source << ',' << +e.victim << ',' << e.amount
-                      << ',' << e.blocked << '\n';
-        for (const auto& hit : race.projectiles().hits())
-            std::cout << "E," << t << ',' << +hit.attacker << ',' << +hit.victim << ','
-                      << fun_front_weapon_definition(hit.weapon_id)->damage << ',' << hit.blocked << '\n';
-        if (combat && t >= 0) {
-            const auto shots = race.projectiles().shots();
-            std::cout << "T," << t << ',' << shots.size() << '\n';
-            for (std::size_t slot = 0; slot < shots.size(); ++slot) {
-                const auto& shot = shots[slot];
-                const auto& pos = shot.motion.position;
-                const auto& dir = shot.motion.direction;
-                std::cout << "S," << t << ',' << slot << ',' << pos.x << ',' << pos.y << ',' << pos.z
-                          << ',' << dir.x << ',' << dir.y << ',' << dir.z << ',' << shot.motion.speed
-                          << ',' << shot.ground_height << ',' << shot.weapon_id << ',' << +shot.owner
-                          << ',' << +shot.owner_immunity << ',' << +shot.layer << ',' << +shot.hit_participant_mask << ',' << shot.lifetime
-                          << '\n';
-            }
-        }
-        if (gear && t >= 0) {
-            const auto& pool = race.rear_world().object_clock().pool;
-            std::array<int, FunRearObjectPool::capacity> owners;
-            owners.fill(255);
-            for (const auto& mine : race.rear_world().mines()) owners.at(mine.slot) = mine.deployer;
-            std::cout << "G," << t << ',' << pool.active_count() << '\n';
-            for (std::size_t i = 0; i < owners.size(); ++i) {
-                const auto& object = pool.at(i);
-                if (object.timer < 0) continue;
-                std::cout << "W," << t << ',' << i << ',' << object.x << ',' << object.y << ','
-                          << object.z << ',' << object.kind << ',' << object.timer << ','
-                          << owners[i] << '\n';
-            }
-        }
-        emit_equipment(t);
-        emit(t, 0, race);
-        emit(t, 1, race);
+    run(false);
+    if (rematch) {
+        if (!(std::cin >> end) || end < 0 || end > 4000)
+            throw std::runtime_error("invalid rematch range");
+        std::cout << "REMATCH\n";
+        run(true);
     }
     if (!(std::cin >> std::ws).eof()) throw std::runtime_error("trailing commands");
     return std::cout ? 0 : 2;

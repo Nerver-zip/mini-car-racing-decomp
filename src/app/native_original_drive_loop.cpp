@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <chrono>
 #include <sstream>
 #include <cmath>
@@ -499,8 +500,25 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     std::optional<simulation::RaceDrivers> versus;
     std::array<simulation::RaceRequest, 8> race_inputs{};
     const bool log_versus = std::getenv("MCR_QA_VERSUS_LOG") != nullptr;
+    const bool log_commands = log_versus && std::getenv("MCR_QA_VERSUS_COMMANDS");
     const auto publish_versus = [&] {
         state = versus->car(0);
+        // The just-completed coordinator step is -1 on initialization. Preserve
+        // command bits so a frontend replay can be compared without rounding.
+        if (log_commands) {
+            for (std::size_t i = 1; i < versus->size(); ++i) {
+                if (!options.versus_grid[i].controller) continue;
+                const auto& cpu = versus->decision(i);
+                const auto& car = versus->car(i);
+                std::cout << "versus_command " << versus->tick() - 1 << ' ' << i
+                          << ' ' << std::bit_cast<std::uint32_t>(cpu.command.steering)
+                          << ' ' << std::bit_cast<std::uint32_t>(cpu.command.throttle)
+                          << ' ' << cpu.command.buttons << ' ' << cpu.nearest
+                          << ' ' << car.current_health << ' ' << static_cast<int>(car.car_active)
+                          << ' ' << std::bit_cast<std::uint64_t>(car.pos_x)
+                          << ' ' << std::bit_cast<std::uint64_t>(car.pos_y) << '\n';
+            }
+        }
         if (log_versus && (versus->tick() % 120 == 0 || versus->results().race_finished())) {
             for (std::size_t i = 0; i < versus->size(); ++i) {
                 const auto& route = versus->session(i).driver();
@@ -542,10 +560,11 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
         if (callbacks.on_fun_projectiles) callbacks.on_fun_projectiles(versus->projectiles().shots());
     };
     const auto start_versus = [&] {
-        versus.emplace(context.collision_world, options.versus_grid, options.versus_navigation);
+        versus.emplace(context.collision_world, options.versus_grid, options.versus_navigation, &cosmetic_rng);
         versus->initialize_objects(*options.versus_objects_rng);
         race_inputs = {};
         (void)versus->step(std::span(race_inputs).first(versus->size())); // coordinator initialization
+        versus->publish_render_anchors();
         publish_versus();
     };
     if (!options.versus_grid.empty()) start_versus();
@@ -606,6 +625,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     std::uint64_t processed_steps{};
     const auto qa_script = (options.time_trial || options.fun_session || versus) && !options.playback_replay
         ? load_qa_input_script() : std::vector<ScriptedInputSpan>{};
+    const bool qa_grid_stride = versus && !qa_script.empty() &&
+        std::getenv("MCR_QA_VERSUS_STRIDE20") != nullptr;
     std::uint64_t qa_script_tick{};
     std::uint64_t qa_race{1U};
     const auto qa_captures = qa_script.empty()
@@ -945,7 +966,11 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
             std::getenv("MCR_QA_INPUT_PACED") == nullptr) {
             // Run ahead of real time; results depend only on the tick index.
             // MCR_QA_INPUT_PACED keeps real time for audio recordings.
-            step_count = simulation::FixedStepClock::maximum_steps_per_frame;
+            // The comparison runner draws after ticks 0, 20, 40, ...
+            // Extra requested captures still cut the current batch short.
+            step_count = qa_grid_stride
+                ? static_cast<std::uint32_t>(20 - (qa_script_tick + 19) % 20)
+                : simulation::FixedStepClock::maximum_steps_per_frame;
         }
 
         for (std::uint32_t step = 0; step < step_count; ++step) {
@@ -1174,19 +1199,15 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 if (extra) input.buttons |= 8U;
                 if (fun_rear_held) input.buttons |= 16U;
                 race_inputs[0].input = input;
-                (void)versus->step(std::span(race_inputs).first(versus->size()), &skidmarks, &smoke_pool);
+                (void)versus->step(std::span(race_inputs).first(versus->size()), &skidmarks,
+                                   &smoke_pool, callbacks.on_versus_skid);
                 const auto& shots = versus->projectiles();
                 laser_impacts.add(shots.hits());
                 emp_impacts.add(shots.hits());
-                projectile_impacts.add(shots.hits());
-                projectile_impacts.add_terrain(shots.expired());
-                for (const auto& spawn : versus->rear_update().impact_spawns)
-                    projectile_impacts.add_world(spawn.slot, spawn.position, spawn.layer);
                 for (const auto& attachment : versus->rear_update().emp_attachments)
                     emp_impacts.add_mine_start(attachment.victim, attachment.layer);
                 laser_impacts.step();
                 emp_impacts.step();
-                projectile_impacts.step();
                 publish_versus();
                 if (callbacks.on_fun_combat_cues && !versus->cues().empty())
                     callbacks.on_fun_combat_cues(versus->cues());
@@ -1803,47 +1824,38 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 hud_shadow_authoritative ? hud_shadow_state : state;
             if (qa_participants && callbacks.on_fun_qa_target)
                 callbacks.on_fun_qa_target(qa_participants->car(0));
+            const auto participant = [&](std::uint8_t id) {
+                std::pair<const simulation::OriginalVehicleState*,
+                          const simulation::OriginalVehicleParameters*> found{nullptr, nullptr};
+                if (id == kLocalParticipant) found = {&state, &context.parameters};
+                if (versus && id < versus->size())
+                    found = {&versus->car(id), &versus->parameters(id)};
+                if (qa_participants) for (std::size_t i = 0; i < qa_participants->size(); ++i)
+                    if (qa_participants->participant(i) == id)
+                        found = {&qa_participants->car(i), &qa_participants->params(i)};
+                if (extra_front) for (std::size_t i = 0; i < extra_front->size(); ++i)
+                    if (extra_front->spec(i).id == id)
+                        found = {&extra_front->car(i), &extra_front->spec(i).params};
+                return found;
+            };
+            const auto attached_point = [&](std::uint8_t id, const std::array<float, 3>& local)
+                    -> std::optional<std::array<float, 3>> {
+                const auto [car, params] = participant(id);
+                if (!car || !params || !params->model_contact_anchors) return std::nullopt;
+                const auto* previous = versus && id < versus->size() ? &versus->render_anchor(id) : nullptr;
+                return simulation::original_attached_effect_position(
+                    *car, params->model_contact_anchors->center_offset, local, previous);
+            };
             if (callbacks.on_fun_laser_impacts) {
                 std::vector<simulation::FunLaserImpactVisual> visuals;
                 for (const auto& effect : laser_impacts.effects()) {
-                    const simulation::OriginalVehicleState* car = nullptr;
-                    const simulation::OriginalVehicleParameters* params = nullptr;
-                    if (effect.victim == kLocalParticipant) { car = &state; params = &context.parameters; }
-                    if (versus && effect.victim < versus->size()) {
-                        car = &versus->car(effect.victim);
-                        params = &versus->parameters(effect.victim);
-                    }
-                    if (qa_participants) for (std::size_t i = 0; i < qa_participants->size(); ++i)
-                        if (qa_participants->participant(i) == effect.victim) {
-                            car = &qa_participants->car(i); params = &qa_participants->params(i);
-                        }
-                    if (extra_front) for (std::size_t i = 0; i < extra_front->size(); ++i)
-                        if (extra_front->spec(i).id == effect.victim) {
-                            car = &extra_front->car(i); params = &extra_front->spec(i).params;
-                        }
-                    if (!car || !params || !params->model_contact_anchors) continue;
-                    const auto& point = effect.local;
-                    visuals.push_back({simulation::original_attached_effect_position(
-                        *car, params->model_contact_anchors->center_offset, {point.x, point.y, point.z}),
-                        effect.frame, effect.layer});
+                    const auto& p = effect.local;
+                    if (const auto point = attached_point(effect.victim, {p.x, p.y, p.z}))
+                        visuals.push_back({*point, effect.frame, effect.layer});
                 }
                 callbacks.on_fun_laser_impacts(visuals);
             }
             if (callbacks.on_fun_emp_impacts) {
-                const auto participant = [&](std::uint8_t id) {
-                    std::pair<const simulation::OriginalVehicleState*,
-                              const simulation::OriginalVehicleParameters*> found{nullptr, nullptr};
-                    if (id == kLocalParticipant) found = {&state, &context.parameters};
-                    if (versus && id < versus->size())
-                        found = {&versus->car(id), &versus->parameters(id)};
-                    if (qa_participants) for (std::size_t i = 0; i < qa_participants->size(); ++i)
-                        if (qa_participants->participant(i) == id)
-                            found = {&qa_participants->car(i), &qa_participants->params(i)};
-                    if (extra_front) for (std::size_t i = 0; i < extra_front->size(); ++i)
-                        if (extra_front->spec(i).id == id)
-                            found = {&extra_front->car(i), &extra_front->spec(i).params};
-                    return found;
-                };
                 emp_impacts.remove_inactive_emp([&](std::uint8_t id) {
                     const auto [car, params] = participant(id);
                     (void)params;
@@ -1854,24 +1866,22 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     const auto& p = effect.position;
                     std::array<float, 3U> point{p.x, p.y, p.z};
                     if (effect.attached) {
-                        const auto [car, params] = participant(effect.victim);
-                        if (!car || !params || !params->model_contact_anchors) continue;
-                        point = simulation::original_attached_effect_position(
-                            *car, params->model_contact_anchors->center_offset, point);
+                        const auto world = attached_point(effect.victim, point);
+                        if (!world) continue;
+                        point = *world;
                     }
                     visuals.push_back({point, effect.effect_id, effect.frame, effect.layer});
                 }
                 // Accepted-hit effects of other IDs share the EMP visual path.
-                for (const auto& effect : projectile_impacts.effects()) {
+                for (const auto& effect : versus ? versus->impacts() : projectile_impacts.effects()) {
                     const auto& p = effect.position;
                     std::array<float, 3U> point{p.x, p.y, p.z};
                     if (effect.attached) {
-                        const auto [car, params] = participant(effect.victim);
-                        if (!car || !params || !params->model_contact_anchors) continue;
-                        point = simulation::original_attached_effect_position(
-                            *car, params->model_contact_anchors->center_offset, point);
+                        const auto world = attached_point(effect.victim, point);
+                        if (!world) continue;
+                        point = *world;
                     }
-                    visuals.push_back({point, effect.slot, effect.frame, effect.layer});
+                    visuals.push_back({point, effect.slot, effect.frame, effect.layer, effect.biased_depth});
                 }
                 callbacks.on_fun_emp_impacts(visuals);
             }
@@ -1903,6 +1913,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
             }
             (void)SDL_SetWindowTitle(window, title.str().c_str());
         }
+        if (versus) versus->publish_render_anchors();
         callbacks.render(hud_shadow_authoritative ? hud_shadow_state : state,
                          skidmarks);
         if (qa_capture_due && callbacks.on_qa_capture) {

@@ -88,7 +88,8 @@ void write_ppm(const std::filesystem::path& path,
     mcr::render::NativeRenderer& renderer,
     const mcr::render::NativePickerProjection& projection,
     const mcr::render::NativeVisibilityRuns* shadow_runs,
-    const std::vector<mcr::render::NativeProjectedVertex>& shadow_polygon) {
+    const std::vector<mcr::render::NativeProjectedVertex>& shadow_polygon,
+    mcr::render::NativeRaceHud hud = {}) {
     renderer.replace_race_projection(projection, true);
     if (shadow_runs != nullptr) {
         renderer.replace_race_ground_shadow(
@@ -97,6 +98,7 @@ void write_ppm(const std::filesystem::path& path,
         renderer.clear_race_ground_shadow();
     }
     mcr::render::NativeFrameOptions frame;
+    frame.race_hud = std::move(hud);
     frame.width = frame_width;
     frame.height = frame_height;
     frame.show_texture_atlas = false;
@@ -212,7 +214,8 @@ void write_ppm(const std::filesystem::path& path,
         }
         const mcr::render::DiagnosticMaterial target_material{};
         const std::array opponent_scenes{
-            mcr::render::NativeRaceOpponentScene{&target, &target_material}};
+            mcr::render::NativeRaceOpponentScene{&target, &target_material},
+            mcr::render::NativeRaceOpponentScene{&owner, &target_material}};
         renderer.replace_race_opponent_scenes(opponent_scenes);
         mcr::render::NativeRaceOpponent opponent;
         opponent.scene_index = 0U;
@@ -233,6 +236,61 @@ void write_ppm(const std::filesystem::path& path,
             std::cerr << "opponent ahead of the player did not draw over the player\n";
             return false;
         }
+        // Submit the nearer blue car first. A green sprite in between the
+        // two cars must disappear behind blue, then reappear at greater depth.
+        opponent.scene_depth = 30;
+        auto distant = opponent;
+        distant.scene_depth = -10;
+        distant.scene_index = 1;
+        renderer.replace_race_opponents({opponent, distant});
+        const std::array indices{std::byte{1}, std::byte{1}};
+        const std::array alpha{std::byte{0x88}};
+        mcr::render::NativeRaceEffectSprite sprite;
+        sprite.frame = {2, 1, 0, 0, indices, alpha};
+        sprite.palette = {0, 0x07e0};
+        sprite.left = sprite.top = 130;
+        sprite.vehicle_phase = 2;
+        sprite.scene_depth = 20;
+        renderer.replace_race_effect_sprites({sprite});
+        const auto between = capture_frame(renderer, make_projection(0.0, 130, 130), nullptr, {});
+        sprite.scene_depth = 40;
+        renderer.replace_race_effect_sprites({sprite});
+        const auto over = capture_frame(renderer, make_projection(0.0, 130, 130), nullptr, {});
+        if (between[overlap + 2] <= std::max(between[overlap], between[overlap + 1]) ||
+            over[overlap + 1] <= std::max(over[overlap], over[overlap + 2])) {
+            std::cerr << "effect sprite and two opponents ignored signed depth\n";
+            return false;
+        }
+        // A loose piece belongs between the blue car and the green
+        // plume. Moving it across the plume must blend against green.
+        mcr::render::NativeRaceDebris piece{
+            35, true, {{130 * frame_width + 130, {0xf800, 0, 0xf800, 0}}}};
+        renderer.replace_race_debris({piece});
+        const auto behind_sprite = capture_frame(renderer, make_projection(0.0, 130, 130), nullptr, {});
+        piece.scene_depth = 45;
+        renderer.replace_race_debris({piece});
+        bool blended = false;
+        (void)capture_frame(renderer, make_projection(0.0, 130, 130), nullptr, {},
+            [&](std::vector<std::uint16_t>& canvas) {
+                blended = canvas.at(130 * frame_width + 130) == 0x7be0;
+            });
+        renderer.replace_race_debris({});
+        if (behind_sprite != over || !blended) {
+            std::cerr << "debris edge resolved against the wrong scene layer\n";
+            return false;
+        }
+        bool saw_effect = false;
+        const auto hud = capture_frame(renderer, make_projection(0.0, 130, 130), nullptr, {},
+            [&](std::vector<std::uint16_t>& canvas) {
+                auto& pixel = canvas.at(130 * frame_width + 130);
+                saw_effect = pixel == 0x07e0;
+                pixel = 0xf800;
+            });
+        if (!saw_effect || hud[overlap] <= hud[overlap + 1]) {
+            std::cerr << "rank overlay was obscured by a race effect\n";
+            return false;
+        }
+        renderer.replace_race_effect_sprites({});
         // Reproduce the Hard course-0 frame, translated 20 rows upward
         // so this 460-row fixture can also hold the 20-row status strip.
         constexpr int road = frame_height - 20;

@@ -68,7 +68,8 @@ int main() {
     CHECK(destruction_visibility_run_shadowed(0x0001U));
     CHECK(destruction_visibility_run_shadowed(0x0005U));
     CHECK(destruction_texture_face_level(23U, 0x0000U) == 23U);
-    CHECK(destruction_texture_face_level(23U, 0x0001U) == 10U);
+    CHECK(destruction_texture_face_level(23U, 0x0001U) == 5U);
+    CHECK(destruction_texture_face_level(5U, 0x0001U) == 5U);
 
     CHECK(!destruction_fireball_frame_index(-1, 25U));
     CHECK(destruction_fireball_frame_index(0, 25U) == 0U);
@@ -197,6 +198,10 @@ int main() {
         11.694548606872559F, -11.694548606872559F, 6.019554615020752F, 0.0F,
         0.0F, 0.0F, 0.0F, 1.0F,
     }};
+    const auto object_5_matrix = destruction_object_base_view_matrix(main_matrix, 5U);
+    const auto object_6_matrix = destruction_object_base_view_matrix(main_matrix, 6U);
+    CHECK(std::bit_cast<std::uint32_t>(object_5_matrix[0]) == 0x42016dc7U);
+    CHECK(std::bit_cast<std::uint32_t>(object_6_matrix[8]) == 0x418c55a8U);
     const auto object_7_matrix =
         destruction_object_base_view_matrix(main_matrix, 7U);
     const auto object_8_matrix =

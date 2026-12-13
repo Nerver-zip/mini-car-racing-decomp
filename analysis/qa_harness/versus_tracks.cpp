@@ -52,6 +52,7 @@ struct Options {
     CpuDifficulty difficulty{CpuDifficulty::easy};
     std::uint32_t seed{10000}, money{11000}, model{}, laps{1}, upgrade{};
     std::uint32_t pilot_profile{24};
+    std::uint32_t pilot_start{};
     bool emit_input{};
     bool shim_format{};
 };
@@ -69,7 +70,7 @@ struct Options {
 
 [[nodiscard]] std::uint32_t parse_u32(std::string_view text, const char* name) {
     const auto value = parse_size(text, name);
-    if (value > static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max())) {
+    if (value > std::numeric_limits<std::uint32_t>::max()) {
         throw std::invalid_argument(std::string("out-of-range ") + name);
     }
     return static_cast<std::uint32_t>(value);
@@ -99,6 +100,8 @@ struct Options {
             options.money = parse_u32(value("--money"), "money");
         } else if (arg == "--pilot-profile") {
             options.pilot_profile = parse_u32(value("--pilot-profile"), "P0 key generator profile");
+        } else if (arg == "--pilot-start") {
+            options.pilot_start = parse_u32(value("--pilot-start"), "P0 first allowed input tick");
         } else if (arg == "--model") {
             options.model = parse_u32(value("--model"), "model");
         } else if (arg == "--upgrade") {
@@ -124,7 +127,8 @@ struct Options {
             std::cout
                 << "usage: versus_tracks DAT_PATH [--course N | --all-tracks] "
                    "[--computers 0..7] [--max-ticks N] [--difficulty easy|medium|hard] "
-                   "[--seed N] [--pilot-profile 0..63] [--money N] [--model 0..7] [--upgrade 0..5] [--laps 1..8] "
+                   "[--seed N] [--pilot-profile 0..63] [--pilot-start TICK] [--money N] "
+                   "[--model 0..7] [--upgrade 0..5] [--laps 1..8] "
                    "[--emit-input] [--format native|shim]\n"
                 << "native input lines are: start_tick end_tick mask; mask bits are "
                    "1=accelerate, 2=brake, 4=left, 8=right\n"
@@ -141,7 +145,7 @@ struct Options {
     if (options.courses.empty() || options.computers > kMaximumComputers ||
         options.money < 10000 || options.money > 162000 || options.model > 7 ||
         options.laps < 1 || options.laps > 8 || options.upgrade > 5 ||
-        options.pilot_profile > 63 || options.max_ticks == 0U ||
+        options.pilot_profile > 63 || options.pilot_start >= options.max_ticks ||
         options.max_ticks >= std::uint32_t(std::numeric_limits<std::int32_t>::max()) || (options.emit_input && options.courses.size() != 1U)) {
         throw std::invalid_argument("invalid track, roster, tick limit or input-output combination");
     }
@@ -296,7 +300,8 @@ struct RunSummary {
             navigation);
 
         if (tick >= 0 && (tick % 6) == 0) {
-            held_key_mask = race.session(0U).green() ? keyboard_mask(assisted) : 0U;
+            held_key_mask = race.session(0U).green() && std::uint32_t(tick) >= options.pilot_start
+                ? keyboard_mask(assisted) : 0U;
         }
         if (tick >= 0 && retain_input) summary.input_masks.push_back(held_key_mask);
         requests[0].input = original_input_from_drive_keys(

@@ -53,6 +53,21 @@ void test_driver() {
     o.segment = 0;
     require(step().steering == 0 && cpu.state().path[1] == 2, "two links");
     require(cpu.state().nearest == 0 && !cpu.state().eligible[0], "empty slot");
+    // Seed 42, CPU 1. Segment and commands reset, +0x1bc and the
+    // nearest participant remain visible until the first fresh scan.
+    CpuDriver rematch(profile, params, {cpu.state().path, 3, 6});
+    auto start = o;
+    start.started = false;
+    start.segment = -1;
+    std::array<CpuVehicle, 8> grid{};
+    grid[1] = o.car;
+    (void)rematch.decide(true, start, grid, 1, course);
+    require(rematch.state().segment == -1 && rematch.state().path == cpu.state().path &&
+            rematch.state().nearby_count == 3 && rematch.state().nearest == 6 &&
+            rematch.state().command.throttle == 0.F, "rematch before a segment");
+    (void)rematch.decide(true, o, grid, 1, course);
+    require(rematch.state().nearby_count == 0 && rematch.state().nearest == -1,
+            "first new forward scan replaces the previous shortlist");
     require(cpu.state().hit_steer_timer_22c == 0 && cpu.state().rear_pulse_200 == 0,
             "Easy course-0 disabled hit byte and empty rear slot remain inert");
     o.front[0] = {true, false, true, false, false};
@@ -76,6 +91,28 @@ void test_driver() {
         (void)step();
         throw std::runtime_error("unreachable checkpoint accepted");
     } catch (const std::invalid_argument&) {}
+}
+
+void test_stuck_damage() {
+    CpuDriver cpu(original_cpu_parameters(24, CpuDifficulty::easy).value(), test_vehicle_parameters());
+    CpuObservation o{};
+    o.car.active = true;
+    o.started = true;
+    const auto step = [&](float duration, double speed, float longitudinal) {
+        o.barrier_seconds = duration;
+        o.speed = speed;
+        o.barrier_longitudinal = longitudinal;
+        (void)cpu.decide(true, o, std::span(&o.car, 1), 0, {});
+        return cpu.state().stuck_damage;
+    };
+    require(!step(5.F, .1, -1.F) && step(std::nextafter(5.F, 6.F), .1, -1.F),
+            "stuck penalty requires strictly more than five seconds");
+    require(!cpu.state().reversing, "zero steering cancels reverse after the damage check");
+    require(!step(6.F, double(.3F), -1.F) && !step(6.F, .1, 0.F),
+            "speed and longitudinal guards are strict");
+    require(step(6.F, -1., -1.F), "recovery checks signed speed");
+    o.started = false;
+    require(!step(6.F, .1, -1.F), "no recovery penalty before green");
 }
 
 void test_booster_aim() {
@@ -338,6 +375,7 @@ void test_initial_score_memory() {
 int main() try {
     test_driver();
     test_booster_aim();
+    test_stuck_damage();
     test_recent_hit_steering();
     test_rear_pulse_and_contact();
     test_initial_score_memory();

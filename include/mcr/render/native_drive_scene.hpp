@@ -10,6 +10,8 @@
 #include <span>
 #include <vector>
 
+namespace mcr::simulation { struct SkidMarkSegment; }
+
 namespace mcr::render {
 
 struct NativeDriveShadowPose {
@@ -105,6 +107,40 @@ project_original_race_world_point(
     std::array<double, 3U> point,
     std::span<const float, 16U> matrix,
     std::array<float, 2U> course_offsets) noexcept;
+
+// Course-raster coordinates before viewport translation (FUN_00425010).
+struct NativeSkidWalk {
+    NativeSkidRasterPoint projected_start;
+    NativeSkidRasterPoint start;
+    NativeSkidRasterPoint projected_end;
+    NativeSkidRasterPoint end;
+};
+
+// Shared by the viewer and the headless race comparison. Each nonempty
+// four-pixel mask owns a lifetime draw and possibly an eviction draw.
+struct NativeSkidTrails {
+    NativeSkidRasterPool pool;
+    std::array<std::array<NativeSkidWheelTrail, 4>, 8> wheels{};
+
+    // FUN_004392d0 ages the whole list at composition, including records
+    // emitted since the previous view. A second view sees a zero delta.
+    void on_tick() noexcept { ++pending_ticks_; }
+    void begin_frame() {
+        pool.step_lifetimes(pending_ticks_);
+        pending_ticks_ = 0;
+    }
+    void clear() {
+        pool.clear();
+        wheels.fill({});
+        pending_ticks_ = 0;
+    }
+    [[nodiscard]] std::optional<NativeSkidWalk> emit(
+        const simulation::SkidMarkSegment& segment, const NativeVisibilityMap* visibility,
+        std::array<float, 2> offsets, std::uint32_t* cosmetic_rng = nullptr);
+
+private:
+    std::int32_t pending_ticks_{};
+};
 
 // Computes the view projection, integer truncation and viewport centering in
 // one call. The viewport is the original internal raster viewport, normally

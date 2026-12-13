@@ -21,6 +21,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -245,6 +246,31 @@ int main(int argc, char** argv) {
             course->checkpoint_segment_count == 0U ||
             course->minimap_rle_bytes().empty()) {
             return fail("a candidate did not match the recovered course payload layout");
+        }
+        if (resource_id == 30U) {
+            // Prepared at a fork. The front probe cuts two lines in one
+            // update. FUN_0044ce00 visits 163 before 89. See MCR-14-CPU.
+            using namespace mcr::simulation;
+            auto config = make_time_trial_config(*course, 0.0F, 1, 40);
+            config.start_stage = kCountdownGreenStage;
+            const auto corner = config.segments.at(89);
+            TimeTrialSession session(std::move(config));
+            OriginalVehicleState car{};
+            car.car_active = true;
+            car.rear_probe_offset = -0.245F;
+            auto& rotation = car.movement_rotation.emplace();
+            rotation[0][0] = 0.75F;
+            rotation[1][0] = 0.66F;
+            for (double t : {-0.01, 0.01}) {
+                car.pos_x = corner.x0 + 0.003 + 0.75 * t;
+                car.pos_y = corner.y0 - 0.003 + 0.66 * t;
+                (void)session.begin_tick();
+                (void)session.pre_step(car);
+                session.post_step(car);
+            }
+            if (session.driver().last_segment != 89 ||
+                std::bit_cast<std::uint32_t>(session.driver().last_segment_t) != 0x3bd201adU)
+                return fail("course 30 simultaneous checkpoint order or fraction changed");
         }
         {
             // Every course minimap slice decodes to a non-empty outline mask.

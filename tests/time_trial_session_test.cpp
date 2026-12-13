@@ -1,7 +1,9 @@
 #include "mcr/simulation/original_physics.hpp"
 #include "mcr/simulation/time_trial_session.hpp"
 
+#include <algorithm>
 #include <array>
+#include <bit>
 #include <stdexcept>
 #include <cmath>
 #include <cstdlib>
@@ -50,6 +52,66 @@ void tick(TimeTrialSession& s, OriginalVehicleState& car) {
     (void)s.begin_tick();
     (void)s.pre_step(car);
     s.post_step(car);
+}
+
+// Isolated FUN_0044ce00, including the mark left behind by the overflow
+// branch. The four-cell scan and the prepared course-30 pair are in MCR-14-CPU.
+void test_checkpoint_query() {
+    CheckpointGrid grid{2, 2.F, 2.F, {{0, 2}, {2, 2}, {4, 2}, {6, 1}},
+                        {2, 1, 1, 4, 4, 0, 3}, {0, 0, 0, 1, 0}};
+    CheckpointQuery query;
+    TimeTrialDriverState d{};
+    d.probe_prev[0] = {-0.25F, 0.25F};
+    d.probe_prev[1] = {0.25F, -0.25F};
+    d.probe_cur[0] = d.probe_cur[1] = {0.25F, 0.25F};
+    const std::array<std::uint16_t, 4> order{2, 1, 4, 0};
+    CHECK(std::ranges::equal(query.collect(grid, d), order));
+    CHECK(std::ranges::equal(query.collect(grid, d), order));
+    const auto at = [&](float xy) {
+        d.probe_prev.fill({xy, xy});
+        d.probe_cur = d.probe_prev;
+        return query.collect(grid, d);
+    };
+    // __ftol truncates -0.75 to 0. -1 stays outside the grid.
+    CHECK(std::ranges::equal(at(-3.5F), std::array{2U, 1U}));
+    CHECK(at(-4.F).empty());
+    CHECK(at(2.F).empty());
+    CHECK(at(0.F).empty()); // the stored mark on segment 3 is still set
+
+    CheckpointGrid full{1, 2.F, 1.F, {{0, 32}}, {}, {}};
+    for (std::uint16_t i = 0; i < 34; ++i) full.references.push_back(i);
+    full.initial_marks.resize(34);
+    CheckpointQuery shared;
+    CHECK(shared.collect(full, d).size() == 32);
+    CHECK(shared.collect(full, d).size() == 32);
+    full.cells[0].count = 34;
+    CHECK(shared.collect(full, d).empty());
+    CHECK(std::ranges::equal(shared.collect(full, d), std::array{33U}));
+    CheckpointQuery next_race;
+    CHECK(next_race.collect(full, d).empty());
+}
+
+void test_simultaneous_checkpoints() {
+    auto config = make_config();
+    config.start_stage = kCountdownGreenStage;
+    config.probe_half_extent = 0.F;
+    config.segments = {{0.005F, 1.F, 0.005F, -1.F}, {-0.005F, 1.F, -0.005F, -1.F}};
+    // The first record in the course is visited last.
+    config.checkpoint_grid = CheckpointGrid{1, 2.F, 1.F, {{0, 2}}, {1, 0}, {0, 0}};
+    const auto cross = [&] {
+        TimeTrialSession session(config);
+        auto car = make_car(-0.02);
+        car.rear_probe_offset = -0.25F;
+        tick(session, car);
+        car.pos_x = 0.02;
+        tick(session, car);
+        return session.driver().last_segment;
+    };
+    CHECK(cross() == 0);
+    config.checkpoint_grid->cells[0].count = 0;
+    CHECK(cross() == -1);
+    config.checkpoint_grid.reset();
+    CHECK(cross() == 1); // unindexed synthetic route
 }
 
 void test_countdown_stage_schedule() {
@@ -243,9 +305,11 @@ void test_recovery_uses_checkpoint_height_and_polls_inactive_input() {
     config.start_stage = 3;
     config.segments[0].z0 = 1.0F;
     config.segments[0].z1 = 3.0F;
+    config.initial_segment_t = 0.4642087519168854F;
     TimeTrialSession session(config);
     auto car = make_car(-0.5);
     tick(session, car);
+    CHECK(session.driver().last_segment == -1 && session.driver().last_segment_t == config.initial_segment_t);
     car.pos_x = 0.5;
     tick(session, car);
     CHECK(session.driver().last_segment == 0);
@@ -269,8 +333,62 @@ void test_recovery_uses_checkpoint_height_and_polls_inactive_input() {
     }
     ++car.tick;
     CHECK(session.pre_step(car, accelerate));
-    CHECK(car.ctrl_throttle_target == 1.0F && car.ctrl_throttle == 0.0F);
+    CHECK(car.ctrl_throttle_target == 1.0F && car.ctrl_throttle == 1.0F);
     CHECK(car.pos_z == 2.0 + static_cast<double>(kRespawnLift));
+}
+
+// MCR-14 holdout, P0 at ticks 530 and 531. CPU 4 changes both position
+// and yaw between motion and the route test on each tick.
+void test_contact_before_checkpoint() {
+    auto config = make_config();
+    config.start_stage = 3;
+    config.segments = {{-0.6208970547F, -1.078799963F, 0.3791029453F, -1.078799963F, 0, 0, 0}};
+    config.probe_half_extent = 0.0892138705F;
+    TimeTrialSession session(config);
+    auto car = make_car(0.19391984558856573);
+    car.pos_y = -1.0032029845422052;
+    car.movement_rotation = original_vehicle_rotation_matrix(1.570796327, 0.0, 0.0);
+    car.yaw = 1.5637122044514993;
+    tick(session, car);
+    car.pos_x = 0.19492746621778453;
+    car.pos_y = -0.9875616745670006;
+    car.movement_rotation = original_vehicle_rotation_matrix(1.567440744026062, 0.0, 0.0);
+    car.yaw = 1.5664665357543102;
+    tick(session, car);
+    const auto& driver = session.driver();
+    CHECK(driver.probe_prev[1][0] == 0.1939198523759842F);
+    CHECK(driver.probe_cur[1][0] == 0.19462810456752777F);
+    CHECK(driver.last_segment == 0 && driver.last_segment_t == 0.8154334425926208F);
+    car.current_health = -1;
+    tick(session, car);
+    for (int i = 0; i < 120; ++i) tick(session, car);
+    CHECK(car.car_active && driver.has_respawn_pose);
+    CHECK(std::abs(car.pos_x - 0.19453639182004193) < 1e-12);
+}
+
+void test_inactive_cpu_controls() {
+    auto config = make_config();
+    config.start_stage = 3;
+    TimeTrialSession session(config);
+    auto car = make_car(-1.0);
+    car.car_active = true;
+    car.contact_state = GroundContactState::on_ground;
+    car.current_health = -1;
+    car.ctrl_steer = car.ctrl_steer_target = std::bit_cast<float>(0x3b8045b2U);
+    car.ctrl_throttle = car.ctrl_throttle_target = 1.0F;
+    car.booster_timer = car.recovery_timer = car.push_ticks = 10;
+    car.booster_accel = 3.0F;
+    car.emp.mask = 1;
+    car.skidmark_active = 1;
+    session.post_step(car);
+    CHECK(!car.car_active && car.ctrl_steer == car.ctrl_steer_target && car.ctrl_throttle == 1.0F);
+    CHECK(!car.booster_timer && !car.recovery_timer && !car.push_ticks &&
+          car.booster_accel == 0.0F && !car.emp.mask && !car.skidmark_active);
+    // The first refresh after CPU2's destruction at 492 is not a human poll.
+    car.tick = 496;
+    CHECK(!session.pre_step(car, {}, true));
+    CHECK(car.ctrl_steer_target == 0 && car.ctrl_throttle_target == 0 &&
+          car.ctrl_steer == 0 && car.ctrl_throttle == 0);
 }
 
 void test_offmap_fall_triggers_destroyed_lifecycle() {
@@ -379,6 +497,19 @@ void test_finish_locks_controls() {
     CHECK(!t.controls_locked());
     for (int i = 0; i < 3; ++i) tick(t, car2);
     CHECK(t.controls_locked());
+    // Hard, seven computers, seed 42. CPU5 is destroyed after finishing
+    // at tick 3125. Polls still update the targets during the runout.
+    car2.current_health = -6;
+    t.post_step(car2);
+    CHECK(!car2.car_active);
+    for (car2.tick = 3126; car2.tick <= 3127; ++car2.tick) {
+        const OriginalVehicleInput held{std::bit_cast<float>(0x3f3643bcU), 1.F, 9U};
+        CHECK(!t.pre_step(car2, held, true));
+        CHECK(car2.ctrl_steer_target == held.steering && car2.ctrl_throttle_target == held.throttle &&
+              car2.ctrl_buttons_target == held.buttons);
+        CHECK(car2.finish_lock && car2.ctrl_steer == 0.F && car2.ctrl_throttle == 0.F &&
+              car2.ctrl_buttons == 0);
+    }
     c2.best_record_ticks = 0;
     TimeTrialSession slower(c2);
     auto car3 = make_car(-0.5);
@@ -417,7 +548,7 @@ void test_record_comparison_and_post_finish_run_out() {
     CHECK(s.post_finish_elapsed());
 }
 
-void test_reverse_input_triggers_wrong_way() {
+void test_reverse_input_alone_is_not_wrong_way() {
     auto config = make_config();
     config.start_stage = kCountdownGreenStage;
     TimeTrialSession session(config);
@@ -447,36 +578,37 @@ void test_reverse_input_triggers_wrong_way() {
         session.post_step(car);
     }
     CHECK(car.vel_x < -0.0001);
-    CHECK(session.driver().wrong_way);
+    CHECK(session.driver().wrong_way_ticks == 0);
 }
 
-void test_wrong_way_tracks_nearby_checkpoint_direction() {
+void test_wrong_way_requires_sustained_forward_motion_after_bad_crossing() {
     auto config = make_config();
     config.start_stage = kCountdownGreenStage;
-    // A second checkpoint points north: nearest segment should define direction.
-    config.segments.push_back({9.0F, 0.0F, 11.0F, 0.0F, 1, 1U, 0U});
     TimeTrialSession session(config);
-    auto car = make_car(-2.0);
-    car.vel_x = 0.02;
+    auto car = make_car(0.5);
     tick(session, car);
-    CHECK(!session.driver().wrong_way);
+    car.pos_x = -0.5;
+    car.forward_x = -1.0;
     car.vel_x = -0.02;
     tick(session, car);
-    CHECK(session.driver().wrong_way);
-    car.vel_x = 0;
+    CHECK(!session.driver().crossing_flag && session.driver().wrong_way_ticks == 1);
+    for (int k = 1; k < 240; ++k) tick(session, car);
+    CHECK(session.driver().wrong_way_ticks == 240 && !session.driver().wrong_way());
     tick(session, car);
-    CHECK(!session.driver().wrong_way);
-    car.pos_x = 10.0;
-    car.pos_y = -2.0;
-    car.vel_y = 0.02;
-    tick(session, car);
-    CHECK(!session.driver().wrong_way);
-    car.vel_y = -0.02;
-    tick(session, car);
-    CHECK(session.driver().wrong_way);
+    CHECK(session.driver().wrong_way());
     car.car_active = false;
     tick(session, car);
-    CHECK(!session.driver().wrong_way);
+    CHECK(session.driver().wrong_way_ticks == 241);
+    car.car_active = true;
+    car.vel_x = 0;
+    tick(session, car);
+    CHECK(!session.driver().wrong_way() && session.driver().wrong_way_ticks == 0);
+    car.vel_z = car.forward_z = 0.1;
+    tick(session, car);
+    CHECK(session.driver().wrong_way_ticks == 1);
+    car.pos_x = 0.5;
+    tick(session, car);
+    CHECK(session.driver().crossing_flag && session.driver().wrong_way_ticks == 0);
 }
 
 } // namespace
@@ -520,9 +652,11 @@ void test_movement_scale() {
 }
 
 int main() {
+    test_checkpoint_query();
+    test_simultaneous_checkpoints();
     test_movement_scale();
-    test_reverse_input_triggers_wrong_way();
-    test_wrong_way_tracks_nearby_checkpoint_direction();
+    test_reverse_input_alone_is_not_wrong_way();
+    test_wrong_way_requires_sustained_forward_motion_after_bad_crossing();
     test_record_comparison_and_post_finish_run_out();
     test_finish_locks_controls();
     test_lamps_and_time_format();
@@ -530,6 +664,8 @@ int main() {
     test_false_start_destroys_and_pins_respawn();
     test_false_start_respawn_delay_from_green();
     test_fatal_damage_uses_destroyed_lifecycle();
+    test_contact_before_checkpoint();
+    test_inactive_cpu_controls();
     test_offmap_fall_triggers_destroyed_lifecycle();
     test_recovery_uses_checkpoint_height_and_polls_inactive_input();
     test_green_start_stage();

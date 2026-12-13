@@ -37,6 +37,37 @@ void fill(FunRearObjectPool& pool, std::uint16_t kind) {
     }
 }
 
+void test_pickup_animation() {
+    FunRearObjectPool pool;
+    const auto money = pool.allocate(item(5, FunRearObjectPool::pickup_lifetime));
+    const auto repair = pool.allocate(item(9, FunRearObjectPool::pickup_lifetime));
+    if (!money || !repair) return check(false, "failed to allocate pickups");
+    const auto advance = [&](int ticks) {
+        while (ticks-- > 0) pool.tick([](auto, auto) {});
+    };
+    const auto expect = [&](int frame, int remaining, int repair_remaining) {
+        const auto a = pool.at(money->slot).pickup_animation();
+        const auto b = pool.at(repair->slot).pickup_animation();
+        check(a.frame == frame && a.remaining == remaining, "cash pickup phase");
+        check(b.frame == 0 && b.remaining == repair_remaining, "repair pickup phase");
+    };
+    expect(0, 5, 6);
+    advance(2); // setup and tick 0
+    expect(0, 3, 4);
+    advance(3);
+    expect(1, 5, 1);
+    advance(144);
+    expect(29, 1, 1);
+    advance(1);
+    expect(0, 5, 6);
+    advance(392); // tick 540
+    expect(18, 3, 4);
+    pool.release(money->slot);
+    check(pool.at(money->slot).pickup_animation().remaining == 0, "released pickup");
+    const auto other = pool.allocate(item(4));
+    check(other && pool.at(other->slot).pickup_animation().remaining == 0, "non-pickup reuse");
+}
+
 void test_capacity_and_free_slot_order() {
     FunRearObjectPool pool;
     check(FunRearObjectPool::capacity == 600U, "pool holds 600 entries (0x258)");
@@ -131,6 +162,7 @@ void test_expiry_hook_runs_before_free() {
 } // namespace
 
 int main() {
+    test_pickup_animation();
     test_capacity_and_free_slot_order();
     test_free_slot_before_eviction();
     test_pass_one_prefers_kinds_one_and_two();

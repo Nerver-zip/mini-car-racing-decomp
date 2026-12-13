@@ -1,8 +1,10 @@
 #pragma once
 
 #include "mcr/simulation/combat_cues.hpp"
+#include "mcr/simulation/fun_destruction_effects.hpp"
 #include "mcr/simulation/fun_vehicle_collision_pass.hpp"
 #include "mcr/simulation/fun_participant_combat.hpp"
+#include "mcr/simulation/fun_projectile_impact_effects.hpp"
 #include "mcr/simulation/fun_rear_mine_world.hpp"
 #include "mcr/simulation/cpu_driver.hpp"
 #include "mcr/simulation/time_trial_session.hpp"
@@ -10,6 +12,7 @@
 #include "mcr/simulation/versus_roster.hpp"
 
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <span>
 #include <vector>
@@ -40,7 +43,10 @@ struct RaceDriverSetup {
     bool computer_controlled{};
     FunRefillState inventory{};
     std::optional<OriginalCpuParameters> controller{};
+    CpuRouteMemory previous_route{};
+    std::array<double, 3> previous_render_anchor{};
     std::size_t model{}, paint{};
+    DestructionGroups debris_groups{true, true, true}; // model 0 in synthetic grids
     std::int32_t rear_id{-1}, extra_id{-1};
     std::array<std::int32_t, 3> front_ids{-1, -1, -1};
 };
@@ -49,8 +55,9 @@ struct RaceDriverSetup {
 // geometry, collision body, route and controller parameters.
 [[nodiscard]] RaceDriverSetup make_race_driver(
     const formats::AsphaltDuellCoursePayloadView& course,
-    const formats::AsphaltDuellMeshPayloadView& mesh, std::size_t slot, std::size_t model,
-    std::size_t paint, std::int32_t laps, OriginalVehicleParameters parameters);
+    const formats::AsphaltDuellMeshPayloadView& mesh, std::size_t participant, std::size_t model,
+    std::size_t paint, std::int32_t laps, OriginalVehicleParameters parameters,
+    const VersusGridState& starts = {});
 
 // Single local player in slot zero. Each later slot is built in draw order.
 [[nodiscard]] OriginalVersusCpuRoster make_versus_roster(
@@ -59,7 +66,7 @@ struct RaceDriverSetup {
 [[nodiscard]] RaceDriverSetup make_versus_cpu(
     const formats::AsphaltDuellCoursePayloadView& course,
     const formats::AsphaltDuellMeshPayloadView& mesh, const OriginalVersusCpuParticipant& row,
-    CpuDifficulty difficulty, std::int32_t laps);
+    CpuDifficulty difficulty, std::int32_t laps, const VersusGridState& starts = {});
 
 // Per-car entries at +980, +9a4 and +9c8, indexed by event number.
 struct VersusPickupEvent {
@@ -83,8 +90,10 @@ struct RaceRequest {
 // Shares the vehicle update with the runtime and the route pass with Time Trial.
 class RaceDrivers {
 public:
+    // The frontend owns the cosmetic stream across launches. Isolated
+    // races without an external stream start with the loader's zero word.
     RaceDrivers(const CourseCollisionWorld& world, std::span<const RaceDriverSetup> grid,
-                OpponentCourseNavigation navigation = {});
+                OpponentCourseNavigation navigation = {}, FunCosmeticRng* cosmetics = nullptr);
     RaceDrivers(const RaceDrivers&) = delete;
     RaceDrivers& operator=(const RaceDrivers&) = delete;
 
@@ -95,9 +104,22 @@ public:
     [[nodiscard]] const VersusPickupEvent& pickup_event(std::size_t i, bool repair) const {
         return actions_.at(i).events[repair];
     }
+    [[nodiscard]] const VersusPickupEvent& attack_bonus(std::size_t i) const { return actions_.at(i).attack; }
     [[nodiscard]] std::span<const CombatCueEvent> cues() const noexcept { return cues_.events(); }
+    // The course raster determines which skid samples use a random lifetime.
+    // Run that consumer in driver order before the low-health particle draws.
+    using SkidEmitter = std::function<void(const SkidMarkSegment&, std::uint32_t&)>;
+    [[nodiscard]] std::uint32_t cosmetic_state() const noexcept { return cosmetics_.state_value(); }
+    // One publication per rendered frame, independent of the 120 Hz clock.
+    void publish_render_anchors() noexcept;
+    [[nodiscard]] const auto& render_anchor(std::size_t i) const { return render_anchors_.at(i); }
+    [[nodiscard]] std::int32_t last_lap_timer(std::size_t i) const { return actions_.at(i).last_lap; }
     [[nodiscard]] FunVehicleCollisionReport step(std::span<const RaceRequest> requests,
-        SkidMarkPool* marks = nullptr, OriginalSmokePool* smoke = nullptr);
+        SkidMarkPool* marks = nullptr, OriginalSmokePool* smoke = nullptr,
+        const SkidEmitter& emit_skid = {});
+    // Settle a completed single-human race once, before returning to the menus.
+    [[nodiscard]] std::vector<VersusResultRow> settle_versus(
+        OriginalVersusCpuRoster& roster, VersusGridState& next) const;
     [[nodiscard]] const VersusResults& results() const noexcept { return results_; }
     [[nodiscard]] std::size_t size() const noexcept { return cars_.size(); }
     [[nodiscard]] std::size_t rank(std::size_t i) const { return results_.rank(i); }
@@ -105,6 +127,10 @@ public:
     [[nodiscard]] std::size_t paint(std::size_t i) const { return paints_.at(i); }
     [[nodiscard]] const FunRefillState& inventory(std::size_t i) const { return inventory_.at(i); }
     [[nodiscard]] const FunFrontProjectileWorld& projectiles() const { return combat_.front().world(); }
+    [[nodiscard]] std::span<const FunProjectileImpactEffect> impacts() const { return impacts_.effects(); }
+    [[nodiscard]] std::span<const render::DestructionParticle> debris(std::size_t i) const {
+        return debris_.at(i);
+    }
     [[nodiscard]] const FunRearMineWorld& rear_world() const noexcept { return rear_; }
     [[nodiscard]] const FunRearMineWorld::Update& rear_update() const noexcept { return rear_update_; }
     [[nodiscard]] CpuObservation observe_cpu(std::size_t i) const;
@@ -124,13 +150,18 @@ private:
     std::vector<FunParticipantFrontCombat> combat_;
     struct Actions {
         std::int32_t rear_id{-1}, extra_id{-1};
-        FunRearActionSampler rear{}, extra{};
         bool rear_ack{};
         std::array<VersusPickupEvent, 2> events{};
+        VersusPickupEvent attack{};
+        std::int32_t last_lap{-1}; // car+0x9e0
         std::array<std::int32_t, 3> front_ids{};
     };
     std::array<Actions, 8> actions_{};
-    FunCosmeticRng cosmetics_;
+    FunCosmeticRng local_cosmetics_;
+    FunCosmeticRng& cosmetics_;
+    FunProjectileImpactEffects impacts_;
+    std::vector<std::vector<render::DestructionParticle>> debris_;
+    std::array<std::array<double, 3>, 8> render_anchors_{};
     CombatCueLog cues_;
     FunRearMineWorld rear_;
     FunRefillWorld pickups_;
@@ -144,6 +175,7 @@ private:
     std::vector<OriginalVehicleState> cars_;
     std::vector<OriginalVehicleParameters> parameters_;
     std::vector<TimeTrialSession> sessions_;
+    CheckpointQuery checkpoint_query_;
     std::vector<FunRefillState> inventory_;
     std::vector<std::array<CpuFrontSlot, 3>> front_;
     std::vector<FunVehicleUpdate> updates_;

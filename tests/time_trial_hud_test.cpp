@@ -309,6 +309,16 @@ int main() {
         }
         CHECK(match);
         CHECK(painted == 21U);
+
+        // A black CPU marker still covers the player's marker. Corners
+        // outside the 21-pixel footprint must keep the underlying map.
+        std::fill(marker.begin(), marker.end(), 0xffffU);
+        hud_draw_minimap_marker(marker, 5U, 5U, 0, 0, {0, 0, 0});
+        CHECK(std::count(marker.begin(), marker.end(), 0U) == 21);
+        CHECK(marker[0] == 0xffffU && marker[24] == 0xffffU);
+        hud_draw_minimap_marker(marker, 5U, 5U, 0, 0, {191, 65, 231});
+        CHECK(marker[1] == hud_rgb565(167, 56, 202));
+        CHECK(marker[19] == hud_rgb565(23, 8, 28));
     }
 
     // Marker placement (RVA 0x3c390): rounding adds 0.5 and truncates toward
@@ -537,6 +547,24 @@ int main() {
         for (std::size_t d = 0U; d < 10U; ++d) {
             banners.small_digits[d] = mcr::formats::HudSprite{10U, 14U, std::vector<std::uint8_t>(10U * 14U, 8U)};
         }
+
+        // DAT 233 is 99 pixels across. At tick 560 its left edge is
+        // x=271. The slot still advances the cash banner at phase 60.
+        banners.last_lap = solid(99, 26);
+        banners.cash = solid(85, 36);
+        std::vector<std::uint16_t> race_frame(640U * 300U);
+        FunBannerState race_state{};
+        race_state.race_tick = 560;
+        race_state.last_lap_ticks = 40;
+        race_state.cash_ticks = 180;
+        hud_draw_fun_banners(race_frame, 640U, 300U, banners, race_state);
+        CHECK(race_frame[40U * 640U + 270U] == 0);
+        CHECK(race_frame[40U * 640U + 271U] == hud_rgb565(255, 0, 0));
+        CHECK(race_frame[68U * 640U + 278U] != 0);
+        std::fill(race_frame.begin(), race_frame.end(), 0);
+        race_state.race_tick = 660;
+        hud_draw_fun_banners(race_frame, 640U, 300U, banners, race_state);
+        CHECK(race_frame[40U * 640U + 271U] == 0 && race_frame[68U * 640U + 278U] != 0);
 
         // Armor Up + Ammo Up stack at y=40 and y=62 (40 + 20 + 2).
         std::vector<std::uint16_t> stack_frame(640U * 300U, 0U);

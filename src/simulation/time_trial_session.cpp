@@ -21,9 +21,24 @@ TimeTrialConfig make_time_trial_config(
     config.max_health = max_health;
     config.required_checkpoints =
         static_cast<std::int32_t>(course.required_checkpoints);
+    if (course.has_checkpoint_tail) {
+        auto& grid = config.checkpoint_grid.emplace();
+        grid.dimension = course.face_grid_dimension();
+        grid.half_extent = course.world_half_extent();
+        grid.cell_size = course.face_grid_cell_size();
+        const auto cells = static_cast<std::size_t>(grid.dimension) * grid.dimension;
+        grid.cells.reserve(cells);
+        for (std::size_t i = 0; i < cells; ++i)
+            grid.cells.push_back(course.checkpoint_grid_cell(i).value());
+        grid.references.reserve(course.checkpoint_grid_total_refs);
+        for (std::size_t i = 0; i < course.checkpoint_grid_total_refs; ++i)
+            grid.references.push_back(course.checkpoint_grid_ref_index(i).value());
+        grid.initial_marks.reserve(course.checkpoint_segment_count);
+    }
     for (std::size_t i = 0; i < course.checkpoint_segment_count; ++i) {
         const auto segment = course.checkpoint_segment(i);
-        if (!segment) break;
+        if (!segment) throw std::invalid_argument("missing checkpoint segment");
+        if (config.checkpoint_grid) config.checkpoint_grid->initial_marks.push_back(segment->scratch);
         config.segments.push_back({segment->p0.x, segment->p0.y,
                                    segment->p1.x, segment->p1.y,
                                    segment->checkpoint_index, segment->kind,
@@ -44,6 +59,7 @@ TimeTrialSession::TimeTrialSession(TimeTrialConfig config)
     // Race initializer 0x42294a..0x42298c: +0xad4 = +0xad8 = [+0x8424],
     // +0xac4 = -1, +0xad0 = 1, +0xad1 = 0, tick = stage = 0.
     driver_.checkpoint_progress = config_.required_checkpoints;
+    driver_.last_segment_t = config_.initial_segment_t;
     driver_.laps_started = -1;
     driver_.crossing_flag = true;
     driver_.start_line_flag = false;
@@ -65,7 +81,8 @@ bool TimeTrialSession::begin_tick() noexcept {
            stage_ < kCountdownGreenStage;
 }
 
-bool TimeTrialSession::pre_step(OriginalVehicleState& car, OriginalVehicleInput input) {
+bool TimeTrialSession::pre_step(OriginalVehicleState& car, OriginalVehicleInput input,
+                                bool reapply_each_tick) {
     if (driver_.hud_event_ticks > 0) --driver_.hud_event_ticks;
     if (driver_.false_start) ++driver_.false_start_ticks;
     if (!car.car_active && car.respawn_timer > 0) {
@@ -78,44 +95,83 @@ bool TimeTrialSession::pre_step(OriginalVehicleState& car, OriginalVehicleInput 
         driver_.lap_ticks > kRespawnDelayTicks / 2) {
         driver_.finish_lock = true;  // 0x4084e1..0x408506
     }
-    // Human controls are polled before the coordinator's active check.
+    // Human polls run every six ticks. CPUs reapply held controls even while inactive.
     // Active drivers consume their poll in the ordinary motion step.
-    if (!car.car_active && car.tick % 6U == 0U) latch_original_vehicle_controls(car, input);
+    if (!car.car_active && (reapply_each_tick || car.tick % 6U == 0U))
+        latch_original_vehicle_controls(car, input);
     car.finish_lock = driver_.finish_lock;
+    if (!car.car_active) apply_original_finish_lock(car);
     return car.car_active;
 }
 
-void TimeTrialSession::post_step(OriginalVehicleState& car) {
+std::span<const std::uint16_t> CheckpointQuery::collect(
+    const CheckpointGrid& grid, const TimeTrialDriverState& driver) {
+    // 0x40c94d..9db bounds both previous and both current XY projections.
+    // 0x44ce0d..e99 truncates toward zero before clipping the search range.
+    const int dim = static_cast<int>(grid.dimension);
+    if (dim <= 0 || !(grid.cell_size > 0) || !std::isfinite(grid.half_extent)) return {};
+    const auto cell = [&](float coordinate) {
+        const double index = (static_cast<double>(coordinate) + grid.half_extent) / grid.cell_size;
+        // Coordinates beyond the map need only preserve which side they fell on.
+        return static_cast<int>(std::clamp(index, -1.0, static_cast<double>(dim)));
+    };
+    int left = dim, top = dim, right = -1, bottom = -1;
+    for (const auto& point : {driver.probe_prev[0], driver.probe_prev[1],
+                              driver.probe_cur[0], driver.probe_cur[1]}) {
+        if (!std::isfinite(point[0]) || !std::isfinite(point[1])) return {};
+        const auto x = cell(point[0]), y = cell(point[1]);
+        left = std::min(left, x);
+        right = std::max(right, x);
+        top = std::min(top, y);
+        bottom = std::max(bottom, y);
+    }
+
+    if (marks_.empty()) marks_ = grid.initial_marks;
+    std::size_t count = 0;
+    for (int y = std::max(0, top); y <= std::min(dim - 1, bottom); ++y) {
+        for (int x = std::max(0, left); x <= std::min(dim - 1, right); ++x) {
+            const auto index = static_cast<std::size_t>(y) * grid.dimension + static_cast<std::size_t>(x);
+            const auto& range = grid.cells.at(index);
+            for (int j = 0; j < range.count; ++j) {
+                const auto id = grid.references.at(range.first_ref + static_cast<std::size_t>(j));
+                if (marks_.at(id)) continue;
+                marks_[id] = 1;
+                // 0x44cf06..11 marks the 33rd entry *before* the early
+                // return. Only the normal exit clears the visited marks.
+                if (count == candidates_.size()) return {};
+                candidates_[count++] = id;
+            }
+        }
+    }
+    const auto result = std::span(candidates_).first(count);
+    for (const auto id : result) marks_[id] = 0;
+    return result;
+}
+
+void TimeTrialSession::post_step(OriginalVehicleState& car, CheckpointQuery& query) {
     if (driver_.explosion_age >= 0) ++driver_.explosion_age;
     // Destroyed pass, 0x420512..0x420537: `+0x795 != 0 && health < 0`.
     if (car.car_active && car.current_health < 0) on_destroyed(car);
     update_probes(car);           // FUN_0040c8a0 (0x420666)
+    // 0x420676 queries even for a destroyed car.
+    const auto candidates = config_.checkpoint_grid
+        ? query.collect(*config_.checkpoint_grid, driver_) : std::span<const std::uint16_t>{};
     // FUN_0040c9f0 (0x420685): counters advance for every driver, the
     // intersection tests only for an alive one (0x40ca18).
     ++driver_.lap_ticks;
     if (driver_.laps_started < config_.laps) ++driver_.total_ticks;
-    if (car.car_active) test_checkpoint_crossings();
-    // The checkpoint line's left normal is the respawn heading (see
-    // respawn below). Use the nearest line to approximate the local road
-    // direction; exact original wrong-way detection remains unverified.
-    driver_.wrong_way = false;
-    double nearest_distance = INFINITY;
-    for (const auto& segment : config_.segments) {
-        if (segment.kind != 1U && segment.kind != 2U) continue;
-        const double dx = segment.x1 - segment.x0;
-        const double dy = segment.y1 - segment.y0;
-        const double length_sq = dx * dx + dy * dy;
-        if (length_sq <= 0.0) continue;
-        const double t = std::clamp(((car.pos_x - segment.x0) * dx +
-                                     (car.pos_y - segment.y0) * dy) / length_sq,
-                                    0.0, 1.0);
-        const double ex = car.pos_x - (segment.x0 + t * dx);
-        const double ey = car.pos_y - (segment.y0 + t * dy);
-        const double distance = ex * ex + ey * ey;
-        if (distance >= nearest_distance) continue;
-        nearest_distance = distance;
-        const double along = (-dy * car.vel_x + dx * car.vel_y) / std::sqrt(length_sq);
-        driver_.wrong_way = car.car_active && !finished() && along < -0.0001;
+    if (car.car_active) {
+        test_checkpoint_crossings(candidates);
+        // 0x40ce35..91 uses the most recent crossing side and the 3D
+        // forward velocity, evaluated in z, y, x order. Inactive cars
+        // return at 0x40ca22 without advancing or clearing the counter.
+        const auto forward_speed = static_cast<long double>(car.forward_z) * car.vel_z +
+                                   static_cast<long double>(car.forward_y) * car.vel_y +
+                                   static_cast<long double>(car.forward_x) * car.vel_x;
+        if (!driver_.crossing_flag && forward_speed > 0)
+            ++driver_.wrong_way_ticks;
+        else
+            driver_.wrong_way_ticks = 0;
     }
     update_countdown(car);        // FUN_00420fb0 (0x420b97)
     if (finished() && post_finish_ticks_ < kPostFinishTicks) ++post_finish_ticks_;
@@ -144,17 +200,7 @@ void TimeTrialSession::update_probes(const OriginalVehicleState& car) {
     // crossed_start first reads 1 at sim tick 35, which requires an extent of
     // 0.1460..0.1516 against |+0x80c| = 0.14995, i.e. NO 0.7 scale. (The 0.7
     // factor belongs to the FUN_00408230 model-point matrix only.)
-    const float h = config_.probe_half_extent;
-    const float pitch = static_cast<float>(car.pitch);
-    const float yaw = static_cast<float>(car.yaw);
-    const float cx = std::cos(pitch) * std::cos(yaw);
-    const float cy = std::cos(pitch) * std::sin(yaw);
-    const float px = static_cast<float>(car.pos_x);
-    const float py = static_cast<float>(car.pos_y);
-    const std::array<std::array<float, 2U>, 2U> world{{
-        {{px + h * cx, py + h * cy}},
-        {{px - h * cx, py - h * cy}},
-    }};
+    const auto world = original_vehicle_probes(car, config_.probe_half_extent);
     for (std::size_t p = 0; p < 2U; ++p) {
         // After a respawn FUN_0040ab00 writes the same value to both slots.
         driver_.probe_prev[p] = driver_.probes_valid ? driver_.probe_cur[p] : world[p];
@@ -163,12 +209,14 @@ void TimeTrialSession::update_probes(const OriginalVehicleState& car) {
     driver_.probes_valid = true;
 }
 
-void TimeTrialSession::test_checkpoint_crossings() {
+void TimeTrialSession::test_checkpoint_crossings(std::span<const std::uint16_t> candidates) {
+    const auto count = config_.checkpoint_grid ? candidates.size() : config_.segments.size();
     for (std::size_t p = 0; p < 2U; ++p) {
         const float px = driver_.probe_prev[p][0];
         const float py = driver_.probe_prev[p][1];
-        for (std::size_t i = 0; i < config_.segments.size(); ++i) {
-            const auto& s = config_.segments[i];
+        for (std::size_t j = 0; j < count; ++j) {
+            const std::size_t i = config_.checkpoint_grid ? candidates[j] : j;
+            const auto& s = config_.segments.at(i);
             const auto crossing = course_segment_crossing(
                 {s.x0, s.y0}, {s.x1, s.y1}, {px, py},
                 {driver_.probe_cur[p][0], driver_.probe_cur[p][1]});
@@ -215,8 +263,7 @@ void TimeTrialSession::apply_damage(OriginalVehicleState& car,
 }
 
 void TimeTrialSession::on_destroyed(OriginalVehicleState& car) {
-    // FUN_0040d380: +0x795 = 0, +0x90c = +0x8b8, input-latch fields cleared,
-    // FUN_0040eb50(7).
+    // FUN_0040d380 clears temporary effects, preserving the latched controls.
     driver_.destruction_x = car.pos_x;
     driver_.destruction_y = car.pos_y;
     driver_.destruction_z = car.pos_z;
@@ -225,8 +272,8 @@ void TimeTrialSession::on_destroyed(OriginalVehicleState& car) {
     driver_.destruction_vz = car.vel_z;
     car.car_active = false;
     car.respawn_timer = kRespawnDelayTicks;
-    car.ctrl_steer = 0.0F;
-    car.ctrl_throttle = 0.0F;
+    car.clear_destroyed_effects();
+    car.fun_self_damage_penalty = false;
     ++driver_.destroyed_count;
     emit_sound(audio::SoundId::destruction);
     driver_.explosion_age = 0;
@@ -278,9 +325,15 @@ void TimeTrialSession::respawn(OriginalVehicleState& car) {
     // 0x40ada4: Z += double(0.2f). The fallback when no segment was crossed
     // (face-centroid placement from +0xb60) is not reconstructed.
     car.pos_z += static_cast<double>(kRespawnLift);
-    car.ctrl_steer = 0.0F;
-    car.ctrl_throttle = 0.0F;
-    driver_.probes_valid = false;  // both probe slots are rewritten (0x40ae5d)
+    // 0x40ab43..72 preserves the last poll through reactivation.
+    car.emp.mask = 0;
+    car.push_ticks = car.smoke_suppress_ticks = 0;
+    car.skidmark_active = 0;
+    // 0x40add0..0x40aed8 rebuilds the matrix and both probe slots
+    // before this tick's motion, including any immediate contact.
+    car.movement_rotation = original_vehicle_rotation_matrix(car);
+    driver_.probes_valid = false;
+    update_probes(car);
     driver_.respawn_x = car.pos_x;
     driver_.respawn_y = car.pos_y;
     driver_.respawn_z = car.pos_z;
@@ -288,7 +341,6 @@ void TimeTrialSession::respawn(OriginalVehicleState& car) {
     driver_.respawn_forward_x = car.forward_x;
     driver_.respawn_forward_y = car.forward_y;
     driver_.has_respawn_pose = true;
-    update_probes(car);
 }
 
 void TimeTrialSession::update_countdown(OriginalVehicleState& car) {

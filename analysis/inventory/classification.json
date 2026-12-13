@@ -2,17 +2,17 @@
  "category_counts": {
   "compiler_runtime": 464,
   "external_import": 100,
-  "game_logic": 577,
+  "game_logic": 578,
   "import_thunk": 7,
   "platform_integration": 62,
   "third_party_library": 0,
-  "unclassified": 149
+  "unclassified": 148
  },
  "category_total": 1359,
  "confidence_counts": {
-  "high": 697,
-  "low": 149,
-  "medium": 513
+  "high": 715,
+  "low": 148,
+  "medium": 496
  },
  "functions": [
   {
@@ -38,21 +38,23 @@
   {
    "body_size": 61,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x00001010",
    "entry_va": "0x00401010",
    "id": "fn_00401010",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00401010",
    "outgoing_code_refs": 1,
    "primary_category": "game_logic",
    "qualified_name": "FUN_00401010",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "rendering"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -1793,21 +1795,23 @@
   {
    "body_size": 69,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x0000c850",
    "entry_va": "0x0040c850",
    "id": "fn_0040c850",
    "incoming_code_refs": 2,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040c850",
    "outgoing_code_refs": 1,
    "primary_category": "game_logic",
    "qualified_name": "FUN_0040c850",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "persistence"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -1827,7 +1831,9 @@
    "primary_category": "game_logic",
    "qualified_name": "FUN_0040c8a0",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "physics"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -2004,9 +2010,8 @@
    "region": "game_code",
    "subsystem_tags": [
     "hud",
-    "input",
-    "particles",
-    "race_lifecycle"
+    "race_lifecycle",
+    "vehicle_data"
    ],
    "unresolved_indirect_sites": 0
   },
@@ -2563,21 +2568,25 @@
   {
    "body_size": 253,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x000102a0",
    "entry_va": "0x004102a0",
    "id": "fn_004102a0",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004102a0",
    "outgoing_code_refs": 12,
    "primary_category": "game_logic",
    "qualified_name": "FUN_004102a0",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "persistence",
+    "race_lifecycle",
+    "startup"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -2622,7 +2631,6 @@
    "qualified_name": "FUN_00410460",
    "region": "game_code",
    "subsystem_tags": [
-    "particles",
     "physics",
     "race_lifecycle"
    ],
@@ -2631,15 +2639,15 @@
   {
    "body_size": 115,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x00010620",
    "entry_va": "0x00410620",
    "id": "fn_00410620",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00410620",
    "outgoing_code_refs": 0,
    "primary_category": "game_logic",
@@ -2847,21 +2855,24 @@
   {
    "body_size": 396,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x00012430",
    "entry_va": "0x00412430",
    "id": "fn_00412430",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00412430",
    "outgoing_code_refs": 10,
    "primary_category": "game_logic",
    "qualified_name": "FUN_00412430",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "collision",
+    "rendering"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -3000,21 +3011,25 @@
   {
    "body_size": 114,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x00012f50",
    "entry_va": "0x00412f50",
    "id": "fn_00412f50",
    "incoming_code_refs": 2,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00412f50",
    "outgoing_code_refs": 2,
    "primary_category": "game_logic",
    "qualified_name": "FUN_00412f50",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "particles",
+    "persistence",
+    "startup"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -4695,7 +4710,8 @@
     "audio",
     "persistence",
     "resources",
-    "startup"
+    "startup",
+    "vehicle_data"
    ],
    "unresolved_indirect_sites": 3
   },
@@ -5610,21 +5626,23 @@
   {
    "body_size": 363,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x00024900",
    "entry_va": "0x00424900",
    "id": "fn_00424900",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00424900",
    "outgoing_code_refs": 15,
    "primary_category": "game_logic",
    "qualified_name": "FUN_00424900",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "resources"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -5720,41 +5738,45 @@
   {
    "body_size": 309,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x00024ca0",
    "entry_va": "0x00424ca0",
    "id": "fn_00424ca0",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00424ca0",
    "outgoing_code_refs": 8,
    "primary_category": "game_logic",
    "qualified_name": "FUN_00424ca0",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "hud"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
    "body_size": 305,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x00024de0",
    "entry_va": "0x00424de0",
    "id": "fn_00424de0",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00424de0",
    "outgoing_code_refs": 4,
    "primary_category": "game_logic",
    "qualified_name": "FUN_00424de0",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "rendering"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -5774,9 +5796,7 @@
    "primary_category": "game_logic",
    "qualified_name": "FUN_00424f20",
    "region": "game_code",
-   "subsystem_tags": [
-    "resources"
-   ],
+   "subsystem_tags": [],
    "unresolved_indirect_sites": 0
   },
   {
@@ -5802,21 +5822,23 @@
   {
    "body_size": 178,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x00025010",
    "entry_va": "0x00425010",
    "id": "fn_00425010",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00425010",
    "outgoing_code_refs": 4,
    "primary_category": "game_logic",
    "qualified_name": "FUN_00425010",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "rendering"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -11256,15 +11278,15 @@
   {
    "body_size": 257,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x00036e60",
    "entry_va": "0x00436e60",
    "id": "fn_00436e60",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00436e60",
    "outgoing_code_refs": 13,
    "primary_category": "game_logic",
@@ -11867,41 +11889,46 @@
   {
    "body_size": 703,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x000392d0",
    "entry_va": "0x004392d0",
    "id": "fn_004392d0",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004392d0",
    "outgoing_code_refs": 27,
    "primary_category": "game_logic",
    "qualified_name": "FUN_004392d0",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "particles"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
    "body_size": 565,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x00039590",
    "entry_va": "0x00439590",
    "id": "fn_00439590",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00439590",
    "outgoing_code_refs": 26,
    "primary_category": "game_logic",
    "qualified_name": "FUN_00439590",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "particles",
+    "rendering"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -11927,21 +11954,24 @@
   {
    "body_size": 329,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x00039850",
    "entry_va": "0x00439850",
    "id": "fn_00439850",
    "incoming_code_refs": 2,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00439850",
    "outgoing_code_refs": 11,
    "primary_category": "game_logic",
    "qualified_name": "FUN_00439850",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "particles",
+    "rendering"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -14984,18 +15014,18 @@
   {
    "body_size": 703,
    "classification_basis": [
-    "game code region but not reachable from WinMain by direct call edges (candidate callback, virtual method, or undiscovered entry)"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "low",
-   "classification_rule": "R-GAME-UNREACHED",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x00047590",
    "entry_va": "0x00447590",
    "id": "fn_00447590",
    "incoming_code_refs": 5,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00447590",
    "outgoing_code_refs": 27,
-   "primary_category": "unclassified",
+   "primary_category": "game_logic",
    "qualified_name": "FUN_00447590",
    "region": "game_code",
    "subsystem_tags": [],
@@ -15531,21 +15561,23 @@
   {
    "body_size": 380,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x0004ce00",
    "entry_va": "0x0044ce00",
    "id": "fn_0044ce00",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044ce00",
    "outgoing_code_refs": 18,
    "primary_category": "game_logic",
    "qualified_name": "FUN_0044ce00",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "race_lifecycle"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -16568,21 +16600,23 @@
   {
    "body_size": 632,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x0004f990",
    "entry_va": "0x0044f990",
    "id": "fn_0044f990",
    "incoming_code_refs": 2,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044f990",
    "outgoing_code_refs": 0,
    "primary_category": "game_logic",
    "qualified_name": "FUN_0044f990",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "persistence"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -16630,15 +16664,15 @@
   {
    "body_size": 42,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x0004fcb0",
    "entry_va": "0x0044fcb0",
    "id": "fn_0044fcb0",
    "incoming_code_refs": 18,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044fcb0",
    "outgoing_code_refs": 0,
    "primary_category": "game_logic",
@@ -28101,29 +28135,29 @@
  ],
  "generated_by": "mcr_preservation_audit.py",
  "inventory_schema_version": "1.0.0",
- "mapped_function_count": 282,
+ "mapped_function_count": 300,
  "rules_version": "1.0.0",
  "subsystem_tag_counts": {
   "analysis/evidence/QA-STATE-ORACLE.md": 1,
   "audio": 42,
   "camera": 11,
-  "collision": 37,
-  "hud": 37,
-  "input": 16,
+  "collision": 38,
+  "hud": 38,
+  "input": 15,
   "menus": 32,
   "networking": 10,
-  "particles": 16,
-  "persistence": 53,
-  "physics": 37,
-  "race_lifecycle": 21,
-  "rendering": 113,
+  "particles": 18,
+  "persistence": 57,
+  "physics": 38,
+  "race_lifecycle": 23,
+  "rendering": 119,
   "resources": 50,
-  "startup": 60,
+  "startup": 62,
   "timing": 6,
-  "vehicle_data": 34,
+  "vehicle_data": 36,
   "windowing": 23
  },
- "unclassified_count": 149,
+ "unclassified_count": 148,
  "unclassified_sample": [
   {
    "body_size": 531,

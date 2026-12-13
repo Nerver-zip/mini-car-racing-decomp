@@ -77,6 +77,26 @@ void test_captured_attached_impact_position() {
           "captured original attached impact position");
 }
 
+void test_inactive_attachment_origin() {
+    // V14. CPU 2 was last rendered at 2980 and destroyed at 2993.
+    // Both slot-16 records retain this origin at 3000, 3020 and 3040.
+    OriginalVehicleState car{};
+    car.car_active = false;
+    car.movement_rotation = mcr::simulation::original_vehicle_rotation_matrix(1.3392051922998132, 0, 0);
+    const std::array<double, 3> last{-0.18337969481945038, -1.682786464691162, 0};
+    const auto first = mcr::simulation::original_attached_effect_position(
+        car, 0, {-0.095469475F, 0.039891496F, 0.04F}, &last);
+    const auto second = mcr::simulation::original_attached_effect_position(
+        car, 0, {-0.11669123F, -0.016556527F, 0.04F}, &last);
+    check(first == std::array{-0.24411896F, -1.766551F, 0.04F} &&
+          second == std::array{-0.19404891F, -1.8001624F, 0.04F},
+          "inactive effects use the saved movement rotation and last rendered origin");
+    car.car_active = true;
+    car.pos_x = 2;
+    check(mcr::simulation::original_attached_effect_position(car, 0, {}, &last) ==
+              std::array{2.F, 0.F, 0.F}, "active effect refreshes the origin");
+}
+
 void test_captured_emitter_source() {
     // r121 tick 518, before the contact pass changes the vehicle's Z.
     mcr::simulation::OriginalVehicleState state;
@@ -507,6 +527,7 @@ int main() {
     test_emitter_history_advances_with_physics();
     test_captured_emitter_source();
     test_captured_attached_impact_position();
+    test_inactive_attachment_origin();
     test_captured_particle_positions();
     test_set_below_thirty_only();
     test_presentation_only_while_alive_and_latched();

@@ -59,6 +59,20 @@ void check_seed_10000_max_roster() {
         expect(cpu.purchase_draws.size() == purchase_draw_counts[i],
                "purchase RNG draw count matches max-roster capture");
     }
+    auto cpu = roster->computers.front();
+    const auto pending = cpu.pending_purchases.size();
+    expect(cpu.credits == 100 && pending > 2, "the first unaffordable purchase survives setup");
+    mcr::simulation::advance_versus_cpu(cpu, 999);
+    expect(cpu.credits == 1099 && cpu.pending_purchases.size() == pending && cpu.front_levels[0] == 1,
+           "below the 1100 credit price the queue does not move");
+    mcr::simulation::advance_versus_cpu(cpu, 1);
+    expect(cpu.credits == 0 && cpu.pending_purchases.size() == pending - 1 && cpu.front_levels[0] == 2,
+           "the same front item upgrades with the accumulated balance");
+    mcr::simulation::advance_versus_cpu(cpu, 3600);
+    expect(cpu.credits == 0 && cpu.pending_purchases.size() == pending - 3 &&
+           cpu.tires == 1 && cpu.front_levels[0] == 3 && cpu.profile_id == 24 &&
+           cpu.purchase_draws.size() == purchase_draw_counts[0],
+           "tire and front upgrades resume without drawing a new queue");
     expect(roster->computers.front().profile_draws.size() == 1U,
            "first CPU accepts its first profile draw");
     if (!roster->computers.front().profile_draws.empty()) {

@@ -697,9 +697,9 @@ and failures in the [CPU matrix](../analysis/evidence/MCR-14-CPU.md).
 - [x] Connect single-human Versus through results and consecutive sessions on course 0.
 - [x] Finish all 35 native courses on each difficulty and compare a course 4 holdout.
 - [x] Exercise counts 0–7, model and upgrade samples, default and maximum settings.
-- [ ] Extend differential samples beyond seed 10000 and the early full-grid window.
+- [x] Compare [additional seeds](QA-HARNESS.md#same-seed-versus-comparisons), seven CPUs through tick 4000 and a CPU-winning rematch.
 - [x] Verify [Fun eligibility](../analysis/evidence/MCR-14-MODES.md#fun-modes-and-cpu-eligibility). The shared constructor has no CPU participants.
-- [x] Compare paired menu, race and result frames. Check [regressions and crowded runs](../analysis/evidence/MCR-14-CPU.md#candidate-validation).
+- [x] Compare paired menu, race and result frames. Check [regressions and crowded runs](../analysis/evidence/MCR-14-CPU.md#audit-validation).
 - [x] Verify unfiltered certification on the implementation commit (74/74, including 11 strict repeats).
 - [x] Prepare the draft review with paired evidence and owner play instructions. Verify publication and the exact head in the PR report.
 
@@ -716,9 +716,9 @@ and [suite](QA-HARNESS.md#run-a-comparison-suite) for the handoff.
 2. Preserve the Easy course-0 [recorded boundary](QA-HARNESS.md#recorded-versus-decisions)
    and recheck [offline and live decisions](QA-HARNESS.md#native-versus-controller)
    at all three levels. Keep recorded commands in control during diagnosis.
-3. Extend the full grid past the early race. Compare further seeds,
-   recovery, equipment and the next starting order before using
-   shared decisions in Championship. Track audio and rendering separately.
+3. Keep the late full-grid and rematch cases. Extend the natural
+   recovery, Jumpjet and repeated-purchase samples before using shared
+   decisions in Championship. Track audio and rendering separately.
 
 ## M2 — Native vertical slice (weeks)
 

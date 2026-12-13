@@ -49,6 +49,13 @@ using PinnedSmokeNoiseResult =
 using PinnedWeaponVisualResult =
     std::variant<OriginalWeaponVisualLookup, PinnedWheelTextureError>;
 
+// FUN_0044f990 selects one of 64 profile names in the local image.
+// Keep the same hash check and in-memory lifetime as the other UI assets.
+using PinnedCpuNames = std::array<std::string, 64>;
+using PinnedCpuNamesResult = std::variant<PinnedCpuNames, PinnedWheelTextureError>;
+[[nodiscard]] PinnedCpuNamesResult decode_pinned_cpu_names(std::span<const std::byte> region);
+[[nodiscard]] PinnedCpuNamesResult load_pinned_cpu_names(const std::filesystem::path& executable_path);
+
 // The region parser is exposed so its metadata, palette and bounds can be
 // regression-tested using synthetic bytes without storing game data.
 [[nodiscard]] PinnedWheelTextureResult decode_pinned_wheel_texture_region(

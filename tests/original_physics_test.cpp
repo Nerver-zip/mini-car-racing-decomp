@@ -302,6 +302,32 @@ void test_original_model_contact_anchors() {
                                                 std::move(faces), half_extent);
 }
 
+void test_triangle_height_rounding() {
+    // Identical synthetic input, distinct x87 spills in FUN_00409ee0
+    // and FUN_00412430. Values include the caller's final float store.
+    CourseTriangleFace ramp{};
+    ramp.vertices = {0, 1, 2};
+    const auto world = CourseCollisionWorld::from_triangles(
+        {{-1, -1, .02F}, {0, 2, .1F}, {2, 0, .07F}}, {ramp}, 4.F);
+    const auto& face = world.faces().front();
+    assert(std::bit_cast<std::uint32_t>(face.slope_azimuth) == 0xbff63ea4U);
+    assert(std::bit_cast<std::uint32_t>(face.slope_magnitude) == 0x3ccf581dU);
+    const auto sloped = CourseCollisionWorld::from_triangles(
+        {{.23F, -.54F, .1F}, {0, .92F, .44F}, {.57F, .39F, .76F}}, {ramp}, 4.F);
+    assert(std::bit_cast<std::uint32_t>(sloped.faces()[0].slope_azimuth) == 0xc02ffe56U);
+    assert(std::bit_cast<std::uint32_t>(sloped.faces()[0].slope_magnitude) == 0x3f7c7324U);
+    OriginalVehicleState car{};
+    car.pos_x = .5;
+    car.pos_y = .4;
+    car.pos_z = .1;
+    car.car_active = true;
+    const auto params = OriginalVehicleParameters::from_model_index(0, 0, 0, 0);
+    step_original_vehicle_contact(car, params, world);
+    assert(std::bit_cast<std::uint32_t>(static_cast<float>(car.ground_z)) == 0x3d87ef9dU);
+    const auto shot = original_projectile_ground(world, {.5F, .4F, .1F}, {.5F, .4F, .1F});
+    assert(shot.layer && std::bit_cast<std::uint32_t>(shot.height) == 0x3d87ef9eU);
+}
+
 void test_flat_face_signed_azimuth() {
     const auto heading = [](float x, float y, float u, float v) {
         CourseTriangleFace f{};
@@ -784,6 +810,25 @@ void test_steering_direction_forward_and_reverse_two_models() {
     }
 }
 
+// MCR-14-CPU, Easy rematch. Advance the CPU's observed end-of-tick 389
+// state one turn. The old combined drag scale gave 1.065594988549625.
+void test_versus_turn_rounding() {
+    auto car = canonical_a1_initial_state();
+    car.tick = 390;
+    car.pos_x = -0.02147820542886758;
+    car.pos_y = -2.302021087872071;
+    car.vel_x = -0.01091150751589865;
+    car.vel_y = 1.035896549176651;
+    car.speed = 1.0359540151919695;
+    car.yaw = 1.581329332237138;
+    car.forward_x = -0.010532810680671642;
+    car.forward_y = 0.999944528411034;
+    const auto params = OriginalVehicleParameters::from_model_index(0U, 0, 0, -1);
+    assert(step_original_vehicle_motion(car, {-0.36072641611099243F, 0.89F, 0U},
+                                        params, make_ground_world(8.0F)));
+    assert(car.speed == 1.0655949885496248);
+}
+
 void test_tiny_steer_uses_exact_zero_test() {
     // FUN_00408590 tests delta against 0.0 exactly (0x408f63 and 0x409148, `fcomp` with
     // 0.0 on the steering delta in [esp+0x18]), not against a tolerance. A steer of 1e-9
@@ -1222,18 +1267,23 @@ void test_offroad_themes_and_fatal_abyss() {
         wall_car.forward_x = -1.0;
         wall_car.forward_y = 0.0;
         wall_car.max_health = wall_car.current_health = 80;
+        // V11 driver 3 drew 19020 at 1044 and was eligible again at 1066.
+        wall_car.collision_spark_rng = 1690163435U;
         bool hit = false;
         for (int t = 0; t < 2400 && !hit; ++t) {
             assert(step_original_vehicle(wall_car, {0.0F, 1.0F, 0U}, params, wall_world));
             hit = wall_car.barrier_collided_this_tick;
-            if (!hit) assert(!wall_car.collision_spark_this_tick);
+            if (!hit) {
+                assert(!wall_car.collision_spark_this_tick);
+                assert(wall_car.collision_spark_cooldown == -t - 1);
+            }
             if (!hit && wall_car.current_health != 80) { std::cerr << "t=" << t << " hp=" << wall_car.current_health << " x=" << wall_car.pos_x << " y=" << wall_car.pos_y << "\n"; std::abort(); }
         }
         assert(hit);
         assert(wall_car.collision_spark_this_tick);
         assert(wall_car.barrier_sound_this_tick);
-        assert(wall_car.collision_spark_cooldown >= 20 &&
-               wall_car.collision_spark_cooldown < 40);
+        assert(wall_car.collision_spark_rng == 3394011138U);
+        assert(wall_car.collision_spark_cooldown == 21);
         assert(std::isfinite(wall_car.collision_spark_position[0]));
         assert(wall_car.current_health < 80 && wall_car.current_health >= 70);
         // Sound byte and damage share the strength s: damage = ftol(10s + .5),
@@ -1736,11 +1786,15 @@ int main() {
     {
         auto car = canonical_a1_initial_state();
         car.finish_lock = true;
+        car.booster_timer = 8;
+        car.booster_accel = 0.35F;
+        car.push_ticks = 8;
         car.tick = 6;
         const auto params = OriginalVehicleParameters::from_model_index(2U);
         assert(step_original_vehicle(car, {1.0F, 1.0F, 0U}, params, make_ground_world(8.0F)));
         assert(car.ctrl_steer_target == 1.0F && car.ctrl_throttle_target == 1.0F);
         assert(car.ctrl_steer == 0.0F && car.ctrl_throttle == 0.0F);
+        assert(car.booster_timer == 0 && car.booster_accel == 0.0F && car.push_ticks == 7);
     }
     test_emp_control_and_expiry_in_vehicle_step();
     test_original_course_start_initializer();
@@ -1748,6 +1802,7 @@ int main() {
     test_original_model_contact_anchors();
     test_wheel_anchors_keep_the_pre_contact_pose();
     test_original_model_wheel_radius();
+    test_triangle_height_rounding();
     test_flat_face_signed_azimuth();
     test_model_parameters_differ();
     test_drift_grip_loss_recovery_and_skid_marks();
@@ -1755,6 +1810,7 @@ int main() {
     test_airborne_landing_on_flat_plane();
     test_neutral_steer_yaw_snap_course4_recurrence();
     test_steering_direction_forward_and_reverse_two_models();
+    test_versus_turn_rounding();
     test_tiny_steer_uses_exact_zero_test();
     test_steer_mirror_and_drive_key_mapping();
     test_multilayer_and_jump_acceptance_cases();

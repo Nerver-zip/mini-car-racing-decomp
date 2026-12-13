@@ -230,7 +230,18 @@ project_native_race_vehicle_zero_angle(
 // 2*pi/65536 (0x45cfac).
 [[nodiscard]] float original_render_angle(double radians) noexcept;
 
-// FUN_0040bb80 publishes a wrapping byte and the scene reconstructs radians.
+struct NativeRaceBodyAngles {
+    float heading;
+    float pitch;
+    float roll;
+};
+
+// FUN_0040b9c0 publishes the same type-0 pose for every active driver.
+// Keep yaw and roll in double through the heading offset and drift lean.
+[[nodiscard]] NativeRaceBodyAngles original_race_body_angles(
+    double yaw, double pitch, double roll, float drift_lean) noexcept;
+
+// FUN_0040b9c0 publishes a wrapping byte and the scene reconstructs radians.
 // half_turn is 1.3f for steering or 2.0 for wheel spin.
 [[nodiscard]] double original_visual_wheel_angle(double value, double half_turn) noexcept;
 

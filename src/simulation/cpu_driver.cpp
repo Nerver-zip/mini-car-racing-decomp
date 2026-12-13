@@ -179,7 +179,8 @@ CpuObservation cpu_observation(const OriginalVehicleState& car, const OriginalVe
     return o;
 }
 
-CpuDriver::CpuDriver(OriginalCpuParameters profile, const OriginalVehicleParameters& vehicle)
+CpuDriver::CpuDriver(OriginalCpuParameters profile, const OriginalVehicleParameters& vehicle,
+                     CpuRouteMemory previous)
     : profile_(profile), steering_scale_(vehicle.steer_sensitivity * 0.125F),
       nominal_speed_(vehicle.nominal_speed) {
     if (!vehicle.model_contact_anchors || profile.value_114 < 1 ||
@@ -189,6 +190,11 @@ CpuDriver::CpuDriver(OriginalCpuParameters profile, const OriginalVehicleParamet
     const auto& anchors = *vehicle.model_contact_anchors;
     inset_ = 2.0F * anchors.lateral_field_7d8; // 0x4036b2
     front_ = anchors.longitudinal_field_7d0; // 0x404c3d
+    // 0x40358d resets +160. The no-segment path at 0x4038da bypasses
+    // the writes to +18c..+1a0 on the first refresh of a rematch.
+    state_.path = previous.path;
+    state_.nearby_count = previous.nearby_count;
+    state_.nearest = previous.nearest;
     state_.extra_timer = profile.interval_1ac * 4;
 }
 
@@ -435,6 +441,7 @@ OriginalVehicleInput CpuDriver::decide(bool refresh, const CpuObservation& o,
     auto& s = state_;
     if (!refresh) return s.command;
     if (cars.size() > 8 || self >= cars.size()) throw std::invalid_argument("invalid CPU roster");
+    s.stuck_damage = false;
     s.contact_latch_consumed = false;
     s.vehicle_field_a38_consumed = false;
     if (!s.tactic_memory_initialized) {
@@ -461,6 +468,9 @@ OriginalVehicleInput CpuDriver::decide(bool refresh, const CpuObservation& o,
             if (s.segment >= 0) steer(o, cars, self, course);
             else s.command.throttle = profile_.multiplier_1b8;
             if (o.barrier_seconds > 0.5F && o.speed < double(0.3F) && o.barrier_longitudinal < 0) {
+                // 0x404273..28a: before steering can cancel reverse, request
+                // one point of damage with no credited driver.
+                s.stuck_damage = o.barrier_seconds > 5.0F;
                 s.reversing = true;
                 s.reverse_count = 0;
             }

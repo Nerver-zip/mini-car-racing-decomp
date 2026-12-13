@@ -97,7 +97,7 @@ destruction_mesh_face_normal(std::array<std::int32_t, 3U> a,
     return result;
 }
 
-// One source slot from FUN_00410460's 14-entry burst. Values are stored as
+// One pretyped slot in a driver's FUN_00410460 burst. Values are stored as
 // floats because the original particle manager keeps them as IEEE-754 singles.
 struct DestructionParticle {
     float x{};
@@ -121,9 +121,9 @@ struct DestructionSpawnState {
     float x{};
     float y{};
     float z{};
-    float vx{};
-    float vy{};
-    float vz{};
+    double vx{};
+    double vy{};
+    double vz{};
     std::uint8_t layer{};
 };
 
@@ -202,7 +202,9 @@ inline constexpr std::array<std::uint16_t, 9U>
 }
 
 // FUN_004148e0 selects one of the two precomputed flat colors with run bit 0.
-// FUN_004142e0 uses the same bit to choose its fixed level-10 shadow table.
+// At 0x41452c..532 the shadow palette starts five rows into the table.
+// The factor of two is the RGB565 byte width. 0x414791..794 selects the
+// normal or shadow palette by bit zero of the visibility code.
 [[nodiscard]] constexpr bool destruction_visibility_run_shadowed(
     std::uint16_t run_code) noexcept {
     return (run_code & 0x0001U) != 0U;
@@ -210,7 +212,7 @@ inline constexpr std::array<std::uint16_t, 9U>
 
 [[nodiscard]] constexpr std::uint8_t destruction_texture_face_level(
     std::uint8_t lit_level, std::uint16_t run_code) noexcept {
-    return destruction_visibility_run_shadowed(run_code) ? 10U : lit_level;
+    return destruction_visibility_run_shadowed(run_code) ? 5U : lit_level;
 }
 
 [[nodiscard]] inline std::uint16_t next_destruction_random(
@@ -220,18 +222,18 @@ inline constexpr std::array<std::uint16_t, 9U>
 }
 
 // FUN_00410460 at 0x41048e..0x4105ef, for one driver. The active gate is one
-// RNG draw per slot, with the last three slots forced active if fewer than
-// three remain. An active slot consumes six further draws, in this order:
+// RNG draw per slot, with the final two slots forced active when fewer
+// than three remain. An active slot consumes six further draws, in order:
 // angle1 (0x4104c5), angle2 (0x4104dc), radius (0x4104f9), omega x (0x410583),
 // omega y (0x4105a5), omega z (0x4105c7). Angular rates are already divided by
 // the 120 Hz manager rate (`fidivl [mgr+0x1a94]`). Every spawned slot is
-// written; skipped slots stay inactive. The draws come from the shared cosmetic
+// written. Skipped slots are untouched. Draws come from the shared cosmetic
 // LCG (0x470c4c) that the caller passes in.
 enum class BurstDraw { gate, angle_x, angle_y, radius, omega_x, omega_y, omega_z };
 
 template<typename Draw>
 inline std::size_t spawn_fun_destruction_burst_with(
-    std::array<DestructionParticle, 14U>& particles,
+    std::span<DestructionParticle> particles,
     Draw draw,
     DestructionSpawnState spawn) noexcept {
     constexpr float angle_x_scale = 0.00019175343913957477F;
@@ -248,60 +250,36 @@ inline std::size_t spawn_fun_destruction_burst_with(
     // binary32 ULP below the pi/2 constant at 0x45c5e8 used by FUN_004106e0.
     constexpr float pi_over_two = 1.570796251296997F;
 
-    particles = {};
     std::size_t active_count = 0U;
     for (std::size_t slot = 0U; slot < particles.size(); ++slot) {
         const auto gate = draw(BurstDraw::gate);
-        const auto remaining = particles.size() - slot;
-        if (gate <= 0x3fffU && remaining >= 3U) continue;
-        const float angle_x =
-            static_cast<float>(draw(BurstDraw::angle_x)) *
-            angle_x_scale;
-        const float angle_y = pi_over_two -
-            static_cast<float>(draw(BurstDraw::angle_y)) *
-            angle_y_scale;
-        const float radius =
-            static_cast<float>(draw(BurstDraw::radius)) *
-                radius_scale +
-            radius_bias;
-        const float sin_y = std::sin(angle_y);
-        const float cos_y = std::cos(angle_y);
-        const float sin_x = std::sin(angle_x);
-        const float cos_x = std::cos(angle_x);
-
-        const float vx = spawn.vx * 0.25F + cos_y * cos_x * radius;
-        const float vy = spawn.vy * 0.25F + cos_y * sin_x * radius;
-        const float vz = spawn.vz * 0.25F + sin_y * radius;
-        const float omega_x =
-            (static_cast<float>(draw(BurstDraw::omega_x)) *
-                 omega_x_scale +
-             omega_x_bias) /
-            updates_per_second;
-        const float omega_y =
-            (static_cast<float>(draw(BurstDraw::omega_y)) *
-                 omega_y_scale +
-             other_omega_bias) /
-            updates_per_second;
-        const float omega_z =
-            (static_cast<float>(draw(BurstDraw::omega_z)) *
-                 omega_z_scale +
-             other_omega_bias) /
-            updates_per_second;
-        {
-            auto& particle = particles[slot];
-            particle.x = spawn.x;
-            particle.y = spawn.y;
-            particle.z = spawn.z;
-            particle.vx = vx;
-            particle.vy = vy;
-            particle.vz = vz;
-            particle.omega_x = omega_x;
-            particle.omega_y = omega_y;
-            particle.omega_z = omega_z;
-            particle.object_index = 0U;
-            particle.active = true;
-            particle.layer = spawn.layer;
-        }
+        if (gate <= 0x3fffU && particles.size() - slot >= 3U) continue;
+        // 0x4104d8/0x4104f5 round each angle to binary32. Radius stays
+        // on the x87 stack through all three components (0x41051a..550).
+        const double ax = static_cast<float>(double(draw(BurstDraw::angle_x)) * angle_x_scale);
+        const double ay = static_cast<float>(pi_over_two - double(draw(BurstDraw::angle_y)) * angle_y_scale);
+        const double radius = double(draw(BurstDraw::radius)) * radius_scale + radius_bias;
+        const auto velocity = [&](double parent, double direction) {
+            // The radial term is a float on the stack before adding a
+            // quarter of the binary64 vehicle velocity at +0x738.
+            return static_cast<float>(0.25 * parent + static_cast<float>(direction * radius));
+        };
+        const auto omega = [&](BurstDraw kind, float scale, float bias) {
+            return static_cast<float>((double(draw(kind)) * scale + bias) / updates_per_second);
+        };
+        auto& p = particles[slot];
+        p.x = spawn.x;
+        p.y = spawn.y;
+        p.z = spawn.z;
+        p.vx = velocity(spawn.vx, std::cos(ay) * std::cos(ax));
+        p.vy = velocity(spawn.vy, std::cos(ay) * std::sin(ax));
+        p.vz = velocity(spawn.vz, std::sin(ay));
+        p.angle_x = p.angle_y = p.angle_z = 0.0F;
+        p.omega_x = omega(BurstDraw::omega_x, omega_x_scale, omega_x_bias);
+        p.omega_y = omega(BurstDraw::omega_y, omega_y_scale, other_omega_bias);
+        p.omega_z = omega(BurstDraw::omega_z, omega_z_scale, other_omega_bias);
+        p.active = true;
+        p.layer = spawn.layer;
         ++active_count;
     }
     return active_count;
@@ -310,6 +288,7 @@ inline std::size_t spawn_fun_destruction_burst_with(
 inline std::size_t spawn_fun_destruction_burst(
     std::array<DestructionParticle, 14U>& particles, std::uint32_t& state,
     DestructionSpawnState spawn) noexcept {
+    particles = {};
     return spawn_fun_destruction_burst_with(particles, [&](BurstDraw) {
         return next_destruction_random(state);
     }, spawn);
@@ -339,21 +318,30 @@ inline std::size_t spawn_canonical_destruction_burst(
 // FUN_004103a0 calls FUN_00410620 for each active slot. At 0x410642..0x410645
 // the original updates vertical velocity before applying it to Z; X/Y use
 // their unchanged velocities. The manager rate at +0x1a94 is 120 and the
-// observed gravity-field product is 1.5. FUN_004106a0 retires a particle
-// after it falls more than 0.1 below the local ground height.
-inline void advance_destruction_particle(
-    DestructionParticle& particle, float ground_z) noexcept {
+// course factors come from FUN_0044d750/770, the latter halved at 0x4102c5.
+inline void integrate_destruction_particle(
+    DestructionParticle& particle, std::uint32_t theme) noexcept {
     if (!particle.active) return;
-    constexpr float updates_per_second = 120.0F;
-    constexpr float gravity = 1.5F;
-    particle.vz -= gravity / updates_per_second;
-    particle.x += particle.vx / updates_per_second;
-    particle.y += particle.vy / updates_per_second;
-    particle.z += particle.vz / updates_per_second;
+    const double mass = theme == 5U ? 0.2F : 0.6F;
+    particle.vz = static_cast<float>(particle.vz - mass * 2.5 / 120.0);
+    particle.x = static_cast<float>(particle.x + particle.vx / 120.0);
+    particle.y = static_cast<float>(particle.y + particle.vy / 120.0);
+    particle.z = static_cast<float>(particle.z + particle.vz / 120.0);
     particle.angle_x += particle.omega_x;
     particle.angle_y += particle.omega_y;
     particle.angle_z += particle.omega_z;
+}
+
+// FUN_004106a0 samples the heightfield at the *updated* X and Y.
+inline void retire_destruction_particle(
+    DestructionParticle& particle, double ground_z) noexcept {
     if (particle.z < ground_z - 0.1F) particle.active = false;
+}
+
+inline void advance_destruction_particle(
+    DestructionParticle& particle, float ground_z) noexcept {
+    integrate_destruction_particle(particle, 0U);
+    retire_destruction_particle(particle, ground_z);
 }
 
 [[nodiscard]] inline std::array<std::int16_t, 3U>
@@ -377,18 +365,27 @@ destruction_record_angles(const DestructionParticle& particle) noexcept {
             to_short(static_cast<double>(particle.angle_z))};
 }
 
-// FUN_00416e60 (RVA 0x16e60) composes each particle rotation with the
-// registered object's +0x184 base matrix. In the pinned A1 destruction
-// capture (AsphaltDuell.exe SHA-256
-// 75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af),
-// objects 7, 8 and 9 have distinct fixed matrices; objects 10..13 share the
-// captured A1 reference matrix. These values were stable across all 125
-// scene_objects snapshots from ticks 137..369. The caller supplies the
-// object-10..13 matrix so the helper stays scoped to that captured view.
+// FUN_00416e60 composes rotation with the registered +0x184 matrix.
+// These are the camera coefficients after FUN_00424900's 1.3, 1.5, 1.2,
+// 2 and 2 scales, sampled in the pinned A1 and Versus scene dumps. Using
+// an already rounded model matrix for the multiply loses an ULP on 6/7.
+// MCR-14-CPU documents the model-local numbering and capture scope.
 [[nodiscard]] inline std::array<float, 16U>
 destruction_object_base_view_matrix(
     std::span<const float, 16U> object_10_base_matrix,
     std::uint16_t object_index) noexcept {
+    constexpr std::array<std::uint32_t, 16U> object_5_bits{{
+        0x42016dc7U, 0x42016dc7U, 0U, 0U,
+        0xc09f5cb6U, 0x409f5cb6U, 0x419acd1bU, 0U,
+        0x41733f21U, 0xc1733f21U, 0x40fa69d9U, 0U,
+        0U, 0U, 0U, 0x3f800000U,
+    }};
+    constexpr std::array<std::uint32_t, 16U> object_6_bits{{
+        0x42155749U, 0x42155749U, 0U, 0U,
+        0xc0b7e121U, 0x40b7e121U, 0x41b29de5U, 0U,
+        0x418c55a8U, 0xc18c55a8U, 0x41107825U, 0U,
+        0U, 0U, 0U, 0x3f800000U,
+    }};
     constexpr std::array<std::uint32_t, 16U> object_7_bits{{
         0x41eef20eU, 0x41eef20eU, 0x00000000U, 0x00000000U,
         0xc0931a80U, 0x40931a80U, 0x418ee4b7U, 0x00000000U,
@@ -408,6 +405,8 @@ destruction_object_base_view_matrix(
         }
         return matrix;
     };
+    if (object_index == 5U) return from_bits(object_5_bits);
+    if (object_index == 6U) return from_bits(object_6_bits);
     if (object_index == 7U) return from_bits(object_7_bits);
     if (object_index == 8U || object_index == 9U) {
         return from_bits(object_8_9_bits);

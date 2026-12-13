@@ -83,7 +83,8 @@ temporary de-duplication mark. It tests the byte at VA `0x44cef8` and sets it
 at `0x44cf09`. Its ordinary return walks the collected records and clears the
 marks at `0x44cf52..0x44cf64`. The 32-entry overflow branch at `0x44cf70..0x44cf79`
 returns without that cleanup, so a full result list can leave marks set. The
-new portable data builder does not mutate the borrowed encoded resource.
+[native query](MCR-14-CPU.md#v17-simultaneous-checkpoint-crossings)
+stores marks in the race and leaves the borrowed resource unchanged.
 
 ## Native implementation
 

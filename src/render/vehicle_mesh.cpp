@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <numbers>
 #include <set>
+#include <span>
 
 namespace mcr::render {
 namespace {
@@ -138,9 +139,11 @@ NativeWheelAssembly pose_native_wheel_assembly(
     return result;
 }
 
-bool replace_vehicle_face_color_with_texture_average(
+namespace {
+
+bool apply_vehicle_paint(
     VehicleMesh& mesh, const formats::AsphaltDuellMeshPayloadView& payload,
-    std::uint32_t texture_mask, std::array<std::uint8_t, 3U> key) noexcept {
+    std::uint32_t texture_mask, std::span<const std::uint32_t> keys) noexcept {
     if (mesh.faces.size() != payload.face_count || texture_mask == 0U) return false;
     std::array<std::uint32_t, 3U> sums{};
     std::uint32_t count = 0U;
@@ -161,28 +164,54 @@ bool replace_vehicle_face_color_with_texture_average(
         static_cast<std::uint8_t>(std::min(sums[2] / count, 255U)),
         static_cast<std::uint8_t>(std::min(sums[1] / count, 255U)),
         static_cast<std::uint8_t>(std::min(sums[0] / count, 255U))};
-    for (auto& face : mesh.faces)
-        if (face.raw_color_components == key) face.raw_color_components = average;
+    for (auto& face : mesh.faces) {
+        const auto& rgb = face.raw_color_components;
+        const auto key = (std::uint32_t{rgb[0]} << 16U) | (std::uint32_t{rgb[1]} << 8U) | rgb[2];
+        if (std::find(keys.begin(), keys.end(), key) != keys.end())
+            face.raw_color_components = average;
+    }
+    // VA 0x417f33..0x417fb7 uses a binary32 factor in extended precision.
+    // Apply the contrast to the unsigned integer average, then truncate.
+    for (std::size_t i = 0; i < average.size(); ++i) {
+        const double value = (average[i] - 128 + 30) * static_cast<double>(2.2F) + 128;
+        mesh.minimap_rgb[i] = static_cast<std::uint8_t>(std::clamp(value, 0., 255.));
+    }
     return true;
+}
+
+} // namespace
+
+bool replace_vehicle_face_color_with_texture_average(
+    VehicleMesh& mesh, const formats::AsphaltDuellMeshPayloadView& payload,
+    std::uint32_t texture_mask, std::array<std::uint8_t, 3U> key) noexcept {
+    const auto rgb = (std::uint32_t{key[0]} << 16U) | (std::uint32_t{key[1]} << 8U) | key[2];
+    return apply_vehicle_paint(mesh, payload, texture_mask, {&rgb, 1});
 }
 
 bool apply_original_vehicle_race_face_colors(
     VehicleMesh& mesh, const formats::AsphaltDuellMeshPayloadView& payload,
     std::size_t model) noexcept {
-    if (model == 0U) {
-        // FUN_0041dd00: texture mask 0x85 and five packed RGB keys.
-        constexpr std::array<std::array<std::uint8_t, 3U>, 5U> keys{{
-            {255U, 255U, 0U}, {0U, 0U, 255U}, {0U, 255U, 255U},
-            {0U, 255U, 0U}, {146U, 146U, 0U},
-        }};
-        for (const auto key : keys)
-            if (!replace_vehicle_face_color_with_texture_average(mesh, payload, 0x85U, key))
-                return false;
-    } else if (model == 4U) {
-        return replace_vehicle_face_color_with_texture_average(mesh, payload, 0x9U,
-                                                              {200U, 200U, 200U});
-    }
-    return true;
+    // FUN_0041dd00 builds eight rows of mask, count and RGB keys on the
+    // stack at 0x41e111..0x41e3bb and indexes them by model at 0x41e479.
+    struct Paint {
+        std::uint32_t mask;
+        std::size_t count;
+        std::array<std::uint32_t, 10> keys;
+    };
+    static constexpr std::array<Paint, 8> paints{{
+        {0x85, 5, {0xffff00, 0x0000ff, 0x00ffff, 0x00ff00, 0x929200}},
+        {0x88, 10, {0x03ff06, 0xff0903, 0xff03c8, 0xfbff06, 0x87026a,
+                    0x017f02, 0xf0ede6, 0x070dff, 0x030787, 0x7d7f03}},
+        {0x18, 6, {0x206718, 0x800080, 0xfa96de, 0xfad587, 0x008000, 0xfcd08f}},
+        {0x51, 7, {0xfffb12, 0xffc903, 0x04ff13, 0x1507ff, 0x620000, 0xff0000, 0xd3c8b2}},
+        {0x09, 1, {0xc8c8c8}},
+        {0x03, 1, {0x462819}},
+        {0x19, 1, {0xc8c8c8}},
+        {0x03, 4, {0x8000ff, 0xe9a7b4, 0xc8c8c8, 0xaca6ea}},
+    }};
+    if (model >= paints.size()) return false;
+    const auto& paint = paints[model];
+    return apply_vehicle_paint(mesh, payload, paint.mask, std::span(paint.keys).first(paint.count));
 }
 
 VehicleMeshResult prepare_vehicle_mesh(

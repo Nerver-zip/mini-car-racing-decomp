@@ -3,6 +3,7 @@
 #include "mcr/simulation/cpu_parameters.hpp"
 #include "mcr/simulation/opponent_course_navigation.hpp"
 #include "mcr/simulation/original_physics.hpp"
+#include "mcr/simulation/versus_grid.hpp"
 
 #include <array>
 #include <cstddef>
@@ -74,6 +75,7 @@ struct CpuDrivingState {
     std::int32_t fork{-1};             // +1b0
     bool backward{};                   // +214, +218 on the driving path
     bool reversing{};
+    bool stuck_damage{}; // +0x8f8 > 5 during the recovery check, refresh only
     std::uint32_t reverse_count{};
     std::int32_t extra_timer{};
     std::int32_t nearby_count{};
@@ -97,7 +99,8 @@ struct CpuDrivingState {
 // No observations or course storage are retained between calls.
 class CpuDriver {
 public:
-    CpuDriver(OriginalCpuParameters profile, const OriginalVehicleParameters& vehicle);
+    CpuDriver(OriginalCpuParameters profile, const OriginalVehicleParameters& vehicle,
+              CpuRouteMemory previous = {});
     [[nodiscard]] OriginalVehicleInput decide(bool refresh, const CpuObservation& observation,
         std::span<const CpuVehicle> participants, std::size_t self, const OpponentCourseNavigation& course);
     [[nodiscard]] const CpuDrivingState& state() const noexcept { return state_; }

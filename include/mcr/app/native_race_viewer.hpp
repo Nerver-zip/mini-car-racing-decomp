@@ -4,11 +4,13 @@
 #include "mcr/simulation/fun_mode_session.hpp"
 #include "mcr/simulation/cpu_parameters.hpp"
 #include "mcr/simulation/versus_roster.hpp"
+#include "mcr/simulation/versus_grid.hpp"
 #include "mcr/simulation/versus_results.hpp"
 
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <vector>
 
 struct SDL_Window;
@@ -28,9 +30,8 @@ struct VersusSettings {
     simulation::OriginalVersusCpuRoster roster;
     std::uint32_t objects_rng;
     std::array<std::int32_t, 8> points{};
-    std::array<std::uint8_t, 8> start_slots{0, 1, 2, 3, 4, 5, 6, 7};
+    simulation::VersusGridState starts{};
     std::uint32_t races{};
-
 };
 
 // Course record shared with a frontend session. `best_ticks` is read at race
@@ -42,6 +43,7 @@ struct FrontendRaceRecord {
     struct VersusFinish {
         std::size_t participant{};
         simulation::VersusAward award{};
+        std::string cpu_name;
     };
     std::vector<VersusFinish> versus_finish;
     // Present only for an offline Fun practice session.

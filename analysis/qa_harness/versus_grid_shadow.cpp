@@ -4,6 +4,7 @@
 // into the simulated human row.
 #include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
 #include "mcr/formats/datfile_index.hpp"
+#include "mcr/render/native_drive_scene.hpp"
 #include "mcr/simulation/cpu_driver.hpp"
 #include "mcr/simulation/race_driver.hpp"
 #include "mcr/simulation/time_trial_session.hpp"
@@ -69,7 +70,7 @@ void emit_live_state(int tick, std::size_t slot, const RaceDrivers& race) {
     const auto& session = race.session(slot);
     const auto& driver = session.driver();
     const auto out = [](auto value) { std::cout << ',' << +value; };
-    std::cout << "S," << tick << ',' << slot;
+    std::cout << "V," << tick << ',' << slot;
     out(car.pos_x); out(car.pos_y); out(car.pos_z);
     out(car.vel_x); out(car.vel_y); out(car.vel_z);
     out(car.speed_negative ? -car.speed : car.speed); out(car.yaw);
@@ -155,7 +156,21 @@ void emit_live_damage(int tick, const FunVehicleCollisionReport& report,
             throw std::runtime_error("rear-contact damage event is outside this projection");
 }
 
-int run_live(const char* dat_path) {
+// Version 2 adds the checkpoint probe history. These values are inputs
+// to future intersections and respawns, even when the pose still agrees.
+void emit_probes(int tick, const RaceDrivers& race) {
+    std::cout << "Q," << tick;
+    for (std::size_t i = 0; i < race.size(); ++i) {
+        const auto& driver = race.session(i).driver();
+        std::cout << ',' << driver.last_segment_t;
+        for (const auto& point : driver.probe_prev) std::cout << ',' << point[0] << ',' << point[1];
+        for (const auto& point : driver.probe_cur) std::cout << ',' << point[0] << ',' << point[1];
+    }
+    std::cout << '\n';
+}
+
+int run_live(const char* dat_path, CpuDifficulty difficulty, std::uint32_t seed,
+             bool defaults, bool effects, bool rematch) {
     using namespace mcr;
     using namespace mcr::simulation;
     int end{};
@@ -172,52 +187,125 @@ int run_live(const char* dat_path) {
     const auto course = std::get<formats::AsphaltDuellCoursePayloadView>(
         formats::decode_asphalt_duell_course_payload(course_bytes));
     auto world = CourseCollisionWorld::from_course_payload(course);
-    auto roster = make_versus_roster(7, 11000, 10000);
-    std::array<RaceDriverSetup, 8> grid{};
-    for (std::size_t slot = 0; slot < grid.size(); ++slot) {
-        const auto cpu = slot == 0 ? nullptr : &roster.computers.at(slot - 1);
-        const auto resource_id = slot == 0
-            ? formats::asphalt_duell_vehicle_model_resource_id(0, 0)
-            : std::optional<std::size_t>(cpu->vehicle_resource_id);
-        if (!resource_id) throw std::runtime_error("invalid vehicle resource in Versus roster");
-        auto mesh_bytes = resource(dat, index, *resource_id,
-                                   formats::asphalt_duell_mesh_max_payload_size);
-        const auto mesh = std::get<formats::AsphaltDuellMeshPayloadView>(
-            formats::decode_asphalt_duell_mesh_payload(mesh_bytes));
-        if (slot == 0) {
-            // This capture's selected human car uses the base model-0 setup.
-            // The Time Trial defaults (+2 engine/+2 tires) are not the Versus
-            // setup observed in the Original roster.
-            auto parameters = OriginalVehicleParameters::from_model_index(0, 0, 0, 0);
-            parameters.model_contact_anchors = original_model_contact_anchors(mesh);
-            if (!parameters.model_contact_anchors ||
-                !apply_original_model_collision_ellipse(parameters, mesh))
-                throw std::runtime_error("invalid human model geometry");
-            grid[slot] = make_race_driver(course, mesh, slot, 0, 0, 1, parameters);
-        } else {
-            grid[slot] = make_versus_cpu(course, mesh, *cpu, CpuDifficulty::easy, 1);
-        }
-    }
+    const int laps = defaults ? 4 : 1;
+    auto roster = make_versus_roster(7, defaults ? 10000 : 11000, seed);
     const auto navigation = build_opponent_course_navigation(course);
-    RaceDrivers race(world, grid, navigation);
-    qa::trace_versus_setup(race, roster);
-    std::cout << std::setprecision(std::numeric_limits<double>::max_digits10);
-    emit_live_roster(race, grid, roster);
-    for (std::size_t slot = 0; slot < grid.size(); ++slot) emit_live_state(-2, slot, race);
-    for (int tick = -1; tick <= end; ++tick) {
-        float steering{}, throttle{};
-        if (!(std::cin >> steering >> throttle))
-            throw std::runtime_error("missing local-player control sample");
-        std::array<RaceRequest, 8> requests{};
-        requests[0].input.steering = steering;
-        requests[0].input.throttle = throttle;
-        for (std::size_t slot = 1; slot < grid.size(); ++slot)
-            emit_live_observation(tick, slot, race);
-        const auto report = race.step(requests);
-        for (std::size_t slot = 1; slot < grid.size(); ++slot)
-            emit_live_decision(tick, slot, race);
-        emit_live_damage(tick, report, race);
-        for (std::size_t slot = 0; slot < grid.size(); ++slot) emit_live_state(tick, slot, race);
+    VersusGridState starts;
+    FunCosmeticRng cosmetic_rng;
+    auto rng = roster.final_rng_state;
+    const auto run_race = [&](bool second) {
+        std::array<RaceDriverSetup, 8> grid{};
+        for (std::size_t slot = 0; slot < grid.size(); ++slot) {
+            const auto cpu = slot == 0 ? nullptr : &roster.computers.at(slot - 1);
+            const auto resource_id = slot == 0
+                ? formats::asphalt_duell_vehicle_model_resource_id(0, 0)
+                : std::optional<std::size_t>(cpu->vehicle_resource_id);
+            if (!resource_id) throw std::runtime_error("invalid vehicle resource in Versus roster");
+            auto mesh_bytes = resource(dat, index, *resource_id,
+                                       formats::asphalt_duell_mesh_max_payload_size);
+            const auto mesh = std::get<formats::AsphaltDuellMeshPayloadView>(
+                formats::decode_asphalt_duell_mesh_payload(mesh_bytes));
+            if (slot == 0) {
+                // This capture's selected human car uses the base model-0 setup.
+                // The Time Trial defaults (+2 engine/+2 tires) are not the Versus
+                // setup observed in the Original roster.
+                auto parameters = OriginalVehicleParameters::from_model_index(0, 0, 0, 0);
+                parameters.model_contact_anchors = original_model_contact_anchors(mesh);
+                if (!parameters.model_contact_anchors ||
+                    !apply_original_model_collision_ellipse(parameters, mesh))
+                    throw std::runtime_error("invalid human model geometry");
+                grid[slot] = make_race_driver(course, mesh, slot, 0, 0, laps, parameters, starts);
+            } else {
+                grid[slot] = make_versus_cpu(course, mesh, *cpu, difficulty, laps, starts);
+            }
+        }
+        RaceDrivers race(world, grid, navigation, &cosmetic_rng);
+        if (second) qa::trace_versus_objects(race, rng);
+        else rng = qa::trace_versus_setup(race, roster);
+        std::cout << std::setprecision(std::numeric_limits<double>::max_digits10);
+        // Use the production skid raster. Counting segments alone misses visibility
+        // rejection and the eviction draw when the 5000-record pool fills.
+        const bool trace_cosmetics = effects || rematch;
+        const auto visibility = trace_cosmetics ? render::decode_native_visibility_map(course_bytes) : std::nullopt;
+        if (trace_cosmetics && !visibility) throw std::runtime_error("missing skid visibility map");
+        render::NativeSkidTrails trails;
+        SkidMarkPool marks;
+        const RaceDrivers::SkidEmitter emit_skid = [&](const auto& segment, std::uint32_t& state) {
+            const std::array offsets{std::bit_cast<float>(course.metadata_words[0]),
+                                     std::bit_cast<float>(course.metadata_words[1])};
+            if (!trails.emit(segment, &*visibility, offsets, &state))
+                throw std::runtime_error("invalid skid segment");
+        };
+        emit_live_roster(race, grid, roster);
+        qa::emit_versus_equipment(-2, race, grid);
+        for (std::size_t slot = 0; slot < grid.size(); ++slot) emit_live_state(-2, slot, race);
+        for (int tick = -1; tick <= end; ++tick) {
+            float steering{}, throttle{};
+            if (!(std::cin >> steering >> throttle))
+                throw std::runtime_error("missing local-player control sample");
+            std::array<RaceRequest, 8> requests{};
+            requests[0].input.steering = steering;
+            requests[0].input.throttle = throttle;
+            for (std::size_t slot = 1; slot < grid.size(); ++slot)
+                emit_live_observation(tick, slot, race);
+            if (rematch) qa::emit_versus_finish(tick, race);
+            const auto report = trace_cosmetics ? race.step(requests, &marks, nullptr, emit_skid)
+                                                : race.step(requests);
+            if (trace_cosmetics) {
+                marks.step_lifetimes(1);
+                trails.on_tick();
+                std::cout << "J," << tick << ',' << race.cosmetic_state();
+                for (std::size_t slot = 0; slot < race.size(); ++slot)
+                    std::cout << ',' << race.car(slot).collision_spark_cooldown;
+                for (std::size_t slot = 0; slot < race.size(); ++slot)
+                    for (auto value : race.render_anchor(slot)) std::cout << ',' << value;
+                for (std::size_t slot = 0; slot < race.size(); ++slot)
+                    std::cout << ',' << race.last_lap_timer(slot)
+                              << ',' << race.session(slot).driver().wrong_way_ticks
+                              << ',' << race.attack_bonus(slot).timer << ',' << race.attack_bonus(slot).combo;
+                std::cout << '\n';
+                // Both protocols render the initialization. Only the effects
+                // observation publishes additional stride-20 anchors.
+                if (tick == -1 || (effects && tick % 20 == 0)) {
+                    trails.begin_frame();
+                    race.publish_render_anchors();
+                }
+            }
+            if (effects) {
+                // All models in this low-budget grid have three component
+                // groups. Scene handles 12..17 are shared, 18..41 are per car.
+                for (std::size_t i = 0; i < race.size(); ++i) {
+                    if (race.debris(i).size() != 14)
+                        throw std::runtime_error("unexpected fragment layout");
+                    for (const auto& p : race.debris(i)) {
+                        if (!p.active) continue;
+                        const auto id = p.object_index + 7 + (p.object_index >= 11 ? 3*i : 0);
+                        std::cout << "B," << tick << ',' << id << ',' << +p.layer
+                                  << ',' << p.x << ',' << p.y << ',' << p.z
+                                  << ',' << p.vx << ',' << p.vy << ',' << p.vz
+                                  << ',' << p.angle_x << ',' << p.angle_y << ',' << p.angle_z
+                                  << ',' << p.omega_x << ',' << p.omega_y << ',' << p.omega_z << '\n';
+                    }
+                }
+            }
+            for (std::size_t slot = 1; slot < grid.size(); ++slot)
+                emit_live_decision(tick, slot, race);
+            if (rematch && race.results().race_finished() != (!second && tick == end))
+                throw std::runtime_error("unexpected race finish at tick " + std::to_string(tick));
+            emit_live_damage(tick, report, race);
+            if ((defaults || effects || rematch) && tick >= 0) emit_probes(tick, race);
+            qa::emit_versus_equipment(tick, race, grid);
+            if (tick >= 0) qa::emit_versus_shots(tick, race);
+            for (std::size_t slot = 0; slot < grid.size(); ++slot) emit_live_state(tick, slot, race);
+        }
+        if (rematch && !second) qa::settle_versus_race(race, roster, starts);
+    };
+    run_race(false);
+    if (rematch) {
+        if (!(std::cin >> end) || end < 0 || end > 4000)
+            throw std::runtime_error("invalid second grid range");
+        std::cout << "REMATCH\n";
+        run_race(true);
     }
     if (!(std::cin >> std::ws).eof()) throw std::runtime_error("trailing live controls");
     return std::cout ? 0 : 2;
@@ -226,7 +314,14 @@ int run_live(const char* dat_path) {
 } // namespace
 
 int main(int argc, char** argv) try {
-    if (argc == 3 && std::string_view(argv[2]) == "--live") return run_live(argv[1]);
+    const auto selector = read_value<unsigned>();
+    if (selector > 2) throw std::runtime_error("invalid grid difficulty");
+    const auto difficulty = static_cast<CpuDifficulty>(selector);
+    const bool defaults = argc == 3 && std::string_view(argv[2]) == "--live-defaults";
+    const bool effects = argc == 3 && std::string_view(argv[2]) == "--live-effects";
+    const bool rematch = argc == 3 && std::string_view(argv[2]) == "--live-rematch";
+    if (argc == 3 && (std::string_view(argv[2]) == "--live" || defaults || effects || rematch))
+        return run_live(argv[1], difficulty, read_value<std::uint32_t>(), defaults, effects, rematch);
     if (argc != 2) throw std::runtime_error("expected canonical DAT path");
     std::ifstream dat(argv[1], std::ios::binary | std::ios::ate);
     dat.exceptions(std::ios::failbit | std::ios::badbit);
@@ -268,7 +363,7 @@ int main(int argc, char** argv) try {
     }
     std::array<std::optional<CpuDriver>, 8> drivers{};
     for (std::size_t i = 1; i < 8; ++i) {
-        const auto profile = original_cpu_parameters(profiles[i], CpuDifficulty::easy);
+        const auto profile = original_cpu_parameters(profiles[i], difficulty);
         if (!profile) throw std::runtime_error("invalid captured CPU profile");
         drivers[i].emplace(*profile, parameters[i]);
     }

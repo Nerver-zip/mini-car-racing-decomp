@@ -61,13 +61,22 @@ All claims below distinguish **observed** (directly verified in x86 disassembly,
 2. AI control generation (`FUN_00403870` for non-human drivers).
 3. Vehicle dynamics update (`FUN_00408470` -> `FUN_00408590` for each active driver; driver stride `0xbb8` = 3,000 bytes at `coordinator+0x234b8`).
 4. Pairwise inter-vehicle collision (`FUN_0040d9b0`).
-5. Ground/wall collision dispatch (`FUN_004117c0`).
+5. Barrier response (`FUN_00409650`), equipment and projectile dispatch
+   (`FUN_004117c0`), object updates and destruction. The CPU reads the
+   longitudinal response at `+0x8fc`. [V16](MCR-14-CPU.md#v16-hard-rematch-with-seven-computers)
+   observes it across the next launch.
 6. Per-driver post-collision finalization (`FUN_0040b460`, `FUN_0040c280`, `FUN_0040c8a0`, `FUN_0044ce00`, `FUN_0040c9f0`).
 7. Checkpoint/lap progression (`[edi+0xac8] - [edi+0xac4]`).
 
 **Observed input sampling (`FUN_00447f50` -> `FUN_0040d2b0`):**
 - `FUN_00447f50` runs every 6 simulation ticks (`+0x5b5 % 6 == 0`), reads slots `0, 2, 1, 3` via `FUN_0042aa70`, scales `(slot0 - slot2) * 0.01f` and `(slot1 - slot3) * 0.01f`, and passes them to `FUN_0040d2b0(driver, steer, throttle, buttons)`.
 - `FUN_0040d2b0` writes `[ecx+0x894]` and `[ecx+0x898]` directly when recovery timer `[ecx+0x878] <= 0`, or applies exponential smoothing with `alpha = [ecx+0x880]` when `[ecx+0x878] > 0`.
+
+The [Versus controller](MCR-14-CPU.md#v10-and-v11-late-hard-grids)
+calls the latch on every tick including held requests. The four-tick
+refresh controls decision generation. A finish lock at `0x40850d..21`
+clears applied inputs even for an inactive car. The destruction handler
+at `0x40d380` leaves them intact.
 
 ## Grip/sliding state (`+0x8b4`) and skid-mark trigger (`FUN_0040b460`)
 
@@ -243,9 +252,9 @@ IDs are included for reinspection.
   `FUN_00451f30` sets x87 rounding to chop before `FISTP`, so these conversions
   truncate toward zero. The per-record lifetime is therefore
   `3600 + floor(600*r/32767)`, where `r` is the 15-bit output of
-  `FUN_0044fcb0`, giving 3,600–4,200 ticks. The renderer-side raster pool now
-  implements this per-record range; its stream begins at zero but does not
-  include draws from the original RNG's other direct callers.
+  `FUN_0044fcb0`, giving 3,600–4,200 ticks. The standalone raster pool begins
+  at zero. [Versus](MCR-14-CPU.md#v14-cosmetic-state-and-debris-on-a-crowded-grid)
+  also consumes draws from other participants and effect emitters.
 - `FUN_0044fcb0` (RVA `0x4fcb0`; pseudo evidence
   `ev_5afe60bc4310d39bc42bff50b6114313805a62d2f0ca1e4bc4ca9c05cf2eb6ea`)
   advances global `DAT_00470c4c` by `state = state*214013 + 0x269ec3` modulo
@@ -257,9 +266,8 @@ IDs are included for reinspection.
   including skid emission `FUN_0040b460` and per-tick update `FUN_004201b0`
   (caller evidence
   `ev_99e15658fd7aa7d8c28a7e095664346b48d44ec28c3d189417366e2bf19816b3`).
-  The native pool retains a private fixed seed, so it does not reproduce this
-  shared draw sequence even though its recurrence and overflow transform now
-  match. Unresolved indirect callers remain outside the Ghidra caller list.
+  The standalone pool uses a private stream. The Versus viewer passes
+  the shared cosmetic word to the raster pool. Unresolved indirect callers remain outside the Ghidra caller list.
   The new REA records are retained in ignored bundle
   `analysis/raw/mcr10-start-grid/rea-mcr10-skid-pool-rng-20261114.json`
   (SHA-256 `d2ed52beda71270cf81c07ae64eb180ed3f0088b8d361f2ab5b4349aaa67b87b`).
@@ -290,9 +298,11 @@ iteration and renders through `FUN_004215c0` when due (see
 [MCR-09 vehicle dynamics evidence](MCR-09-VEHICLE-DYNAMICS.md)). This identifies
 the compositor input as race-loop update ticks: repeated redraws with an
 unchanged counter contribute zero age, while skipped renders accumulate the
-intervening tick delta. Native aging once per 120 Hz fixed step uses that same
-static tick unit. Runtime cadence and stall behavior remain unmeasured, and
-this does not establish visual parity.
+intervening tick delta. Native originally aged each record
+once per fixed step. That underestimated age for a mark created during a
+multi-step frame. The viewer now subtracts the full delta from all marks
+when composing the view. See the [Versus frame comparison](MCR-14-RESULTS.md#crash-and-hud-comparison)
+for the stride-20 observations. Other stall patterns remain unverified.
 
 The compositor destination and frame order are partly traced. In
 `FUN_004215c0` (RVA `0x215c0`; assembly evidence

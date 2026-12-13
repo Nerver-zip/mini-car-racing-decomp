@@ -1136,7 +1136,7 @@ struct FrontendArt {
         swap_icon;
     std::vector<std::vector<std::uint16_t>> equipment_icons, garage_items,
         garage_levels;
-    std::vector<std::vector<std::uint16_t>> emblems;
+    std::vector<std::vector<std::uint16_t>> emblems, rating_emblems;
     std::vector<std::uint8_t> new_league_title;
 
     explicit FrontendArt(const std::filesystem::path& dat)
@@ -1166,6 +1166,7 @@ struct FrontendArt {
         }
         for (std::size_t id = 125U; id <= 137U; ++id)
             emblems.push_back(load_art(dat, id, 62U, 44U));
+        rating_emblems = load_bank_art(dat, 138U, 13U, 16U, 16U);
         // The English title; DAT 156 is the German one.
         auto title = formats::decode_hud_sprite(
             load_dat_resource(dat, 155U, 64U * 1024U));
@@ -1198,6 +1199,8 @@ struct FrontendArt {
         result.swap_icon = swap_icon;
         for (std::size_t i = 0U; i < emblems.size(); ++i)
             result.emblems.at(i) = emblems[i];
+        for (std::size_t i = 0U; i < rating_emblems.size(); ++i)
+            result.rating_emblems.at(i) = rating_emblems[i];
         result.new_league_title = new_league_title;
         for (std::size_t i = 0U; i < equipment_icons.size(); ++i) {
             result.equipment_icons.at(i) = equipment_icons[i];
@@ -2790,7 +2793,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                     for (const auto& entry : record.versus_finish) {
                         PostRaceRow row;
                         row.name = entry.participant == 0 ? state.driver_names.at(state.selected_driver_slot)
-                                                         : "CPU " + std::to_string(entry.participant);
+                                                         : entry.cpu_name;
                         row.participant = entry.participant;
                         row.emblem = entry.participant == 0 ? state.player_emblems[0]
                             : static_cast<std::uint8_t>(versus_settings->roster.computers.at(
@@ -2807,10 +2810,13 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                         if (row.participant == 0)
                             state.championship_credits = std::bit_cast<std::int32_t>(
                                 std::uint32_t(state.championship_credits) + std::uint32_t(row.total));
-                        if (std::getenv("MCR_QA_VERSUS_LOG"))
+                        if (std::getenv("MCR_QA_VERSUS_LOG")) {
+                            const auto credits = row.participant == 0 ? state.championship_credits
+                                : versus_settings->roster.computers.at(row.participant - 1).credits;
                             std::cout << "versus_result id=" << row.participant << " extras=" << row.extras
                                       << " total=" << row.total << " points=" << points
-                                      << " credits=" << state.championship_credits << std::endl;
+                                      << " credits=" << credits << std::endl;
+                        }
                         state.post_race.rows.push_back(std::move(row));
                     }
                     state.screen = FrontendScreen::race_results;

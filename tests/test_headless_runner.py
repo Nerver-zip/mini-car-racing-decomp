@@ -29,8 +29,8 @@ class RunnerSafetyTest(unittest.TestCase):
             stub.chmod(0o755)
         self.env = {"PATH": str(self.bin), "HOME": self.temp.name, "MCR_TEST_MARKER": str(self.marker)}
 
-    def run_runner(self, *args, **env):
-        return subprocess.run([shutil.which("bash"), str(RUNNER), *args], env={**self.env, **env}, text=True, capture_output=True, timeout=10)
+    def run_runner(self, *args, runner=RUNNER, **env):
+        return subprocess.run([shutil.which("bash"), str(runner), *args], env={**self.env, **env}, text=True, capture_output=True, timeout=10)
 
     def test_missing_xvfb_fails_without_host_fallback_or_execution(self):
         result = self.run_runner("/not-a-disc", DISPLAY=":0", WAYLAND_DISPLAY="wayland-0", XDG_RUNTIME_DIR="/run/user/1000")
@@ -192,6 +192,28 @@ class RunnerSafetyTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("headless dependency not found: Xvfb", result.stderr)
         self.assertFalse(self.marker.exists())
+
+    def test_late_qa_capture_is_bounded_by_runtime_in_either_arg_order(self):
+        # Give the dependency checks readable test files. Missing Xvfb
+        # stops the runner before any display or game process can start.
+        runner = self.bin / RUNNER.relative_to(ROOT)
+        runner.parent.mkdir(parents=True)
+        shutil.copyfile(RUNNER, runner)
+        shim = self.bin / "analysis/raw/qa-harness/bin/dinput.dll"
+        shim.parent.mkdir(parents=True)
+        shim.touch()
+        config = self.bin / "qa.txt"
+        config.write_text("MODE=batch\n")
+        for delay, expected in (("416", "headless dependency not found: Xvfb"),
+                                ("720", "--capture-at delay must be before runtime timeout")):
+            qa, capture = ["--qa-shim-config", str(config)], ["--capture-at", delay]
+            for args in (qa + capture, capture + qa):
+                with self.subTest(args=args):
+                    result = self.run_runner(*args, "/not-a-disc", runner=runner,
+                                             MCR03_TIMEOUT_SECONDS="720")
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn(expected, result.stderr)
+                    self.assertFalse(self.marker.exists())
 
     def test_capture_burst_count_is_bounded_before_setup(self):
         result = self.run_runner(

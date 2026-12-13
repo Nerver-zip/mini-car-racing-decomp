@@ -225,7 +225,7 @@ class Frame:
         return struct.unpack_from("<"+kind, self.cars[who], offset-CAR_START)[0]
 
 
-def frames(stream, p, inputs, *, mode=2):
+def race_frames(stream, p, inputs, *, mode=2):
     for i in range(p["end"] + 3):
         phase, tick = min(i, 2), max(i-2, 0)
         b = stream.read(HEADER.size)
@@ -239,6 +239,10 @@ def frames(stream, p, inputs, *, mode=2):
         slots = stream.read(shots * SHOT_SIZE)
         require(len(cars[-1]) == CAR_SIZE and len(slots) == shots * SHOT_SIZE, f"short payload at {tick}")
         yield Frame(*h[:-3], tuple(h[-3:]), cars, slots)
+
+
+def frames(stream, p, inputs, *, mode=2):
+    yield from race_frames(stream, p, inputs, mode=mode)
     require(not stream.read(1), "unexpected trailing checkpoint")
 
 

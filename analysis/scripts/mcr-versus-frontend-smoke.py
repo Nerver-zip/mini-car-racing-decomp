@@ -10,6 +10,7 @@ from pathlib import Path
 import shutil
 import struct
 import subprocess
+import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location("scenario", Path(__file__).with_name("mcr-frontend-scenario.py"))
@@ -97,10 +98,45 @@ def main():
     parser.add_argument("--seed", type=int, default=10000)
     scenario_group = parser.add_mutually_exclusive_group()
     scenario_group.add_argument("--finish", type=Path, help="P0 key spans completing a lap")
+    scenario_group.add_argument("--compare-rematch", type=Path,
+                                help="P0 inputs for the Easy single-CPU or Hard seven-CPU rematch")
     scenario_group.add_argument("--idle", action="store_true", help="keep P0 still for the grid comparison")
+    scenario_group.add_argument("--compare-grid", action="store_true",
+                                help="compare every CPU command and position to the same-seed Original grid")
     scenario_group.add_argument("--observe", action="store_true", help="continue through the CPU lap")
+    parser.add_argument("--effects", action="store_true",
+                        help="compare full RGB565 frames at the Hard grid's 20-tick render cadence")
     args = parser.parse_args()
-    if args.stallion and (args.model != 7 or args.money != 162000 or args.finish or args.idle or args.observe):
+    if args.effects and (not args.compare_grid or args.level != "hard"):
+        parser.error("--effects requires --compare-grid --level hard")
+    if args.compare_rematch:
+        sys.path.insert(0, str(ROOT))
+        if args.computers == 7:
+            from analysis.qa_harness import versus_grid_rematch as versus_rematch
+            preset = (0, 0, "hard", 7, 11000, 1, 42)
+        else:
+            from analysis.qa_harness import versus_rematch
+            preset = (0, 0, "easy", 1, 11000, 1, 10000)
+        args.finish = args.compare_rematch
+        if ((args.model, args.emblem, args.level, args.computers, args.money, args.laps, args.seed)
+                != preset or scenario.sha256(args.finish) != versus_rematch.NATIVE_SHA256):
+            parser.error("rematch requires the pinned one- or seven-CPU grid and matching pilot script")
+    if not 0 <= args.seed < 2**32:
+        parser.error("--seed must fit in an unsigned 32-bit integer")
+    comparison_grid = None
+    if args.compare_grid:
+        sys.path.insert(0, str(ROOT))
+        from analysis.qa_harness import versus_grid
+        defaults = (args.level, args.money, args.laps) == ("medium", 10000, 4)
+        if ((args.model, args.emblem, args.computers) != (0, 0, 7) or not (defaults or
+                ((args.money, args.laps) == (11000, 1) and
+                 (args.level == "hard" or (args.level, args.seed) == ("easy", 10000))))):
+            parser.error("grid comparison requires seven CPUs and stock car/paint 0. "
+                         "Use Medium defaults, or $11k and one lap on Hard or Easy seed 10000")
+        if args.level != "easy":
+            comparison_grid = versus_grid.Grid(args.seed, defaults, args.effects)
+    if args.stallion and (args.model != 7 or args.money != 162000 or args.finish or args.idle
+                          or args.observe or args.compare_grid):
         parser.error("Stallion launch requires --model 7 --money 162000 and no other scenario")
     if args.observe and (args.computers, args.money, args.laps, args.seed) != (1, 11000, 1, 10000):
         parser.error("observation requires the two-car reference grid")
@@ -119,7 +155,7 @@ def main():
     profile.write_bytes(scenario.seeded_profile({"drivers": [["Alpha", args.emblem]], "players": [0]}))
     script = directory / "inputs.txt"
     script.write_text(args.finish.read_text() if args.finish else
-                      "0 1 0\n" if args.idle else "360 438 5\n438 540 1\n")
+                      "0 1 0\n" if args.idle or args.compare_grid else "360 438 5\n438 540 1\n")
     if args.stallion:
         script.write_text("360 550 1\n" + ("420 432 1024\n" if args.stallion == "nitro" else ""))
     audio_log = directory / "audio.csv"
@@ -131,6 +167,16 @@ def main():
                MCR_QA_RACE_CAPTURE_TICKS="1:100,1:380,1:410,1:480,1:1800,1:2950,1:3000,1:4010",
                MCR_QA_RACE_PAUSE_TICKS="1:200", MCR_FRONTEND_CAPTURE_SEQUENCE=str(directory),
                MCR_QA_VERSUS_LOG="1", MCR_QA_VERSUS_SEED=str(args.seed))
+    if args.compare_rematch:
+        env["MCR_QA_RACE_CAPTURE_TICKS"] += ",1:980"
+    if args.effects:
+        # The Original render publishes the position used by the next
+        # explosion. Extra renders change that position between checkpoints.
+        env["MCR_QA_VERSUS_STRIDE20"] = "1"
+        env["MCR_QA_RACE_CAPTURE_TICKS"] = ",".join(
+            f"1:{tick}" for tick in (100, 380, 480, *versus_grid.EFFECT_TICKS, 4010))
+    if args.compare_grid or args.compare_rematch:
+        env["MCR_QA_VERSUS_COMMANDS"] = "1"
     if args.stallion:
         env["MCR_QA_VERSUS_MOTION"] = "1"
         env["MCR_QA_RACE_CAPTURE_TICKS"] += ",1:419,1:420,1:421,1:422,1:423,1:424,1:430,1:450"
@@ -193,8 +239,9 @@ def main():
                 shutil.copyfile(directory / "output.raw", directory / "race1-start.raw")
                 if (args.model, args.computers, args.money, args.seed) == (7, 7, 162000, 10000):
                     check_stallion_idle(dat, directory / "race1-start.raw")
-            if args.observe:
+            if args.observe or comparison_grid is not None:
                 scenario.wait_race_frame(directory / "race1_4010.ppm", process)
+            if args.observe:
                 lines = process_log.read_text(errors="replace").splitlines()
                 def read_state(tick, slot):
                     row, = [s for s in lines if s.startswith(f"versus_state tick={tick} id={slot} ")]
@@ -252,25 +299,49 @@ def main():
             click(443, 449)
             scenario.wait_race_box(process_log, boxes + 1, process)
             scenario.wait_race_frame(directory / "race1_100.ppm", process)
+            if args.compare_rematch:
+                # Each selector launch starts a new drive loop at QA race 1.
+                (directory / "race1_980.ppm").unlink()
+                click(319, 296)
+                scenario.wait_race_frame(directory / "race1_980.ppm", process)
+                smoke.key("Escape", 320, 240, env)
+                scenario.wait_race_box(process_log, boxes + 2, process)
             checkpoint(319, 261, "course_selector")
             expected = f"versus_grid participants={1 + args.computers} difficulty={args.level} laps={args.laps} money={args.money}"
             lines = process_log.read_text(errors="replace").splitlines()
-            setup = [s for s in lines if s.startswith("versus_setup ")]
+            setup = [dict(pair.split("=") for pair in line.split()[1:])
+                     for line in lines if line.startswith("versus_setup ")]
             if not any(f"vehicle_model={args.model} vehicle_variant={args.emblem} " in line
                        for line in lines):
                 raise RuntimeError("wrong local car or paint")
-            if args.finish and args.model == 0 and scenario.sha256(script) == (
-                    "b553fb9225549da044d4ef3992a76c55b2af4b8aca6a985a70e314dde1e886ba"
+            expected_results = None
+            if args.compare_rematch and args.computers == 1:
+                expected_results = [
+                    "versus_result id=1 extras=100 total=1700 points=1000 credits=700",
+                    "versus_result id=0 extras=200 total=1600 points=600 credits=2800",
+                ]
+                expected_setup = ("2", "700", "0")
+            elif args.finish and args.model == 0 and scenario.sha256(script) in (
+                    "b553fb9225549da044d4ef3992a76c55b2af4b8aca6a985a70e314dde1e886ba",
+                    "2bc9588d457c6ca90a1c44831125d26aadb1d73bc92c817e04e04be76b86e7a6"
             ) and (args.level, args.computers, args.laps, args.seed, args.money) == (
                     "easy", 1, 1, 10000, 11000):
                 expected_results = [
                     "versus_result id=0 extras=300 total=1900 points=1000 credits=3100",
-                    "versus_result id=1 extras=0 total=1400 points=600 credits=3100",
+                    "versus_result id=1 extras=0 total=1400 points=600 credits=400",
                 ]
+                expected_setup = ("2", "400", "1")
+            if expected_results is not None:
                 if [s for s in lines if s.startswith("versus_result ")] != expected_results:
                     raise RuntimeError("wrong Versus result or post-race credits")
-            if len(setup) != 2 * args.computers or setup[:args.computers] != setup[args.computers:]:
-                raise RuntimeError("roster changed on course relaunch")
+                if len(setup) != 2 or (setup[1]["level"], setup[1]["credits"], setup[1]["grid"]) != expected_setup:
+                    raise RuntimeError("wrong CPU purchase or grid position after finish")
+            if len(setup) != 2 * args.computers:
+                raise RuntimeError("missing CPU setup on course relaunch")
+            for first, second in zip(setup[:args.computers], setup[args.computers:], strict=True):
+                for key in (("seed", "id", "profile", "model", "paint") if args.finish else first):
+                    if first[key] != second[key]:
+                        raise RuntimeError(f"CPU {first['id']} changed {key} on relaunch")
             if lines.count(expected) != 2:
                 raise RuntimeError("wrong roster, level, laps or relaunch")
             for slot in range(1, args.computers + 1):
@@ -286,6 +357,10 @@ def main():
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait()
+    if args.compare_rematch:
+        versus_rematch.check_frontend(process_log, dat)
+    if args.compare_grid:
+        versus_grid.check_frontend(process_log, dat, comparison_grid)
 
 
 if __name__ == "__main__":

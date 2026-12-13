@@ -863,29 +863,33 @@ void compose_race_results(Canvas& canvas, const FrontendComposeAssets& assets,
         }
         return;
     }
-    // Header plates as captured: the sixth and ninth template columns have
-    // none and the "Points" plate starts 15 pixels left of its control.
-    for (const Rect plate : {Rect{27, 148, 35, 12}, Rect{83, 148, 73, 12},
-                             Rect{163, 148, 350, 12}, Rect{548, 148, 65, 12}})
-        canvas.plate(plate);
+    // 0x447611..657 measures every static control in font 0, including
+    // those painted in the small font at 0x4477c3. An expanded control
+    // shades its whole rectangle, even where it overlaps another one.
+    const auto column = [&](int x, int y, std::string_view text) {
+        Rect rect{x, y, x == 27 ? 35 : x == 83 ? 73 : 50, 12};
+        const int width = Canvas::text_width(font, text);
+        if (width > rect.width + 2) {
+            rect.x = std::clamp(x - 5 - (width - rect.width) / 2, 0,
+                                std::max(0, 640 - (width + 5)));
+            rect.width = width + 5;
+        }
+        if (y == 148) canvas.plate(rect);
+        canvas.label(small(assets), text, rect);
+    };
+    // Template 0x7c includes blank static controls between the headings.
     for (const auto& [x, caption] :
-         {std::pair{213, "Kills"}, std::pair{263, "Accidents"},
-          std::pair{363, "Extras"}, std::pair{413, "Rank"},
-          std::pair{463, "Total"}, std::pair{563, "Points"}})
-        canvas.label(small(assets), caption, {x, 148, 50, 12});
-    const auto width = [](int x) { return x == 27 ? 35 : x == 83 ? 73 : 50; };
+         {std::pair{27, ""}, std::pair{83, ""}, std::pair{163, ""},
+          std::pair{213, "Kills"}, std::pair{263, "Accidents"},
+          std::pair{313, ""}, std::pair{363, "Extras"}, std::pair{413, "Rank"},
+          std::pair{463, "Total"}, std::pair{513, ""}, std::pair{563, "Points"}})
+        column(x, 148, caption);
     for (std::size_t i = 0U; i < state.post_race.rows.size() && i < 9U; ++i) {
         const auto& row = state.post_race.rows[i];
         const int y = 178 + 20 * static_cast<int>(i);
-        const auto cell = [&](int x, const std::string& text) {
-            canvas.label(small(assets), text, {x, y, width(x), 12});
-        };
+        const auto cell = [&](int x, const std::string& text) { column(x, y, text); };
         cell(27, std::to_string(i + 1U) + ".");
-        // A name that nearly fills its control sits two pixels further left
-        // (captured at 0..5 spare pixels; the exact threshold is inferred).
-        const int spare = 73 - Canvas::text_width(small(assets), row.name);
-        const bool tight = spare >= 0 && spare < 8;
-        canvas.label(small(assets), row.name, {tight ? 81 : 83, y, 73, 12});
+        cell(83, row.name);
         cell(213, std::to_string(row.kills));
         cell(263, std::to_string(row.accidents));
         cell(363, std::to_string(row.extras));
@@ -920,18 +924,16 @@ void compose_overall_rating(Canvas& canvas,
         canvas.label(font, std::to_string(i + 1U) + ".", {76, y, 60, 16},
                      color);
         canvas.label(font, row.name, {241, y, 160, 16}, color);
-        // Six pixels right of the template origin, as captured.
-        canvas.label(font, std::to_string(row.points), {425, y, 160, 16},
-                     color);
-        // The 62x44 emblem is stretched to the 16x16 control.
-        if (row.emblem >= assets.emblems.size()) continue;
-        const auto emblem = assets.emblems[row.emblem];
-        if (emblem.size() < 62U * 44U) continue;
-        for (int dy = 0; dy < 16; ++dy)
-            for (int dx = 0; dx < 16; ++dx)
-                canvas.put(162 + dx, y + dy,
-                           emblem[static_cast<std::size_t>(
-                               (dy * 44 + 22) / 16 * 62 + (dx * 62 + 31) / 16)]);
+        // 0x437440..447 uses "%7i" at 0x464044 before centering.
+        auto points = std::to_string(row.points);
+        if (points.size() < 7U) points.insert(0, 7U - points.size(), ' ');
+        canvas.label(font, points, {419, y, 160, 16}, color);
+        // 0x436ec7 selects bank 138. 0x43758a..bc passes the sorted
+        // participant's paint directly to the 16x16 frame reader.
+        if (row.emblem < assets.rating_emblems.size()) {
+            const auto icon = assets.rating_emblems[row.emblem];
+            if (icon.size() == 16U * 16U) canvas.blit(icon, 16, 16, 162, y);
+        }
     }
 }
 

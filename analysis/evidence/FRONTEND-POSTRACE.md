@@ -73,8 +73,10 @@ Observed:
   eight rows with place, 16x16 emblem, name and points. In the Easy runs the
   first four rows are green. A capture of 2026-11-26 whose difficulty is not
   recorded shows no green row.
-- The emblem icons match DAT 125..137 (62x44) sampled at
-  `((d + 0.5) * size / 16)`.
+- The initial image comparison fitted downsampled DAT 125..137 icons.
+  The [pinned rating routine](MCR-14-RESULTS.md#driver-identity-and-result-layout)
+  selects the 16×16 frames of DAT 138 at `0x436ec7..efe` and
+  `0x437531..592`. Mode 6 now uses that bank.
 - `Ok` returns to the game menu after races 1 to 9. The menu shows `Points 0`,
   `Rank 8/3. race` style place and next race, and the league.
 
@@ -153,6 +155,12 @@ with no routine traced: the header plates (one spans the template columns 163 to
 512, the `Points` plate starts at 548), a two-pixel left shift of result names
 that nearly fill their control, and rating points six pixels right of the
 template origin. The garage line region matches in all five hover checkpoints.
+
+The above measurements predate the [Versus comparison](MCR-14-RESULTS.md#eight-driver-results).
+For mode 6 the instruction trace identifies eleven plates, width expansion
+after measuring the label, and a width-seven points field anchored at X 419.
+The compared two- and eight-driver tables have no differing RGB565 pixels.
+Championship results have no new capture here.
 
 ## Not exercised
 

@@ -11,20 +11,30 @@ tags:
 
 # Project handoff
 
-**MCR-14 has a playable single-human Versus route.** [Opponent evidence and remaining work](../analysis/evidence/MCR-14-CPU.md)
-cover the three course-0 levels, a moving pair and a live Versus
-frontend. Use [the controller checks](QA-HARNESS.md#native-versus-controller)
-after every controller, motion or firing change. The reference lap has a
-stationary human after tick 540. The separate native frontend test drives
-P0 through results. The seven-CPU comparison covers setup, purchases and
-the first 400 updates. Course 4 exposed a layer and contact error.
-The 162,000-credit comparison covers Nitro, minelaying and slot reuse.
-All 35 tracks finish in native testing on each difficulty. Normal
+**MCR-14 has a playable single-human Versus route.** Start with the
+[seeded CTest](CI.md#seeded-versus-regression) and the
+[same-seed comparisons](QA-HARNESS.md#same-seed-versus-comparisons).
+The [controller evidence](../analysis/evidence/MCR-14-CPU.md#same-seed-grid-and-rematch-audit)
+covers late eight-car grids on course 0, a moving human through results
+and a second start with one and seven computers, cosmetic state, pickups
+and the Hard course-9 Jumpjet case. Course 4 exercises layer and contact
+handling. The [course 30 checkpoint test](../analysis/evidence/MCR-14-CPU.md#v17-simultaneous-checkpoint-crossings)
+covers two crossings in one update. The gear comparison covers Nitro, minelaying and slot reuse.
+The [results evidence](../analysis/evidence/MCR-14-RESULTS.md#eight-driver-results)
+covers CPU spending, finish order and the equal-points rating case.
+The [effects comparison](../analysis/evidence/MCR-14-RESULTS.md#crash-and-hud-comparison)
+checks eleven complete RGB565 race frames including both explosions.
+Native completion on 35 tracks per difficulty is a separate sweep.
+Remaining gaps include other course and roster combinations, a natural
+long stall, and full scene and audio equivalence. Normal
 [Fun setup](../analysis/evidence/MCR-14-MODES.md#fun-modes-and-cpu-eligibility)
-constructs only human drivers. Full-grid late-race differential evidence,
-additional seed comparisons and Jumpjet tactics remain open. Championship remains separate.
+constructs only human drivers. Championship remains separate.
 
-The [candidate validation](../analysis/evidence/MCR-14-CPU.md#candidate-validation) records build and test results for this implementation.
+The [audit validation](../analysis/evidence/MCR-14-CPU.md#audit-validation)
+records V10–V17, 29 local CPU comparisons per preset, 115 native
+races and the missing historical projection capture. The
+[earlier validation](../analysis/evidence/MCR-14-CPU.md#candidate-validation)
+covers V4–V9.
 The [readiness checklist](QA-OPPONENT-READINESS.md) links to the
 [suite](QA-HARNESS.md#run-a-comparison-suite) and [evidence](../analysis/evidence/QA-STATE-ORACLE.md).
 Use case filters while editing. Require unfiltered certification with
@@ -1127,8 +1137,10 @@ detail stays in [MCR-10-HISTORY.md](MCR-10-HISTORY.md).
 
 Next work, in priority order:
 
-1. Compare P1 decisions offline on the [recorded lap](QA-HARNESS.md#recorded-versus-decisions).
-   Off-map background repetition during the course-4 fall remains open.
+1. Reuse the [Versus comparisons](QA-HARNESS.md#same-seed-versus-comparisons)
+   for controller changes. Extend original coverage to another crowded course
+   or a natural long stall. Off-map background repetition during the course-4
+   fall remains open.
 2. Extend collision coverage beyond barriers: obstacles, high speed and
    height-aware cases.
 3. Reduce the visual approximations: explosion renderer,

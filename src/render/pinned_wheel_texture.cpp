@@ -154,6 +154,32 @@ read_pinned_executable_region(const std::filesystem::path& executable_path,
 
 } // namespace
 
+PinnedCpuNamesResult decode_pinned_cpu_names(std::span<const std::byte> region) {
+    // 0x44f99d..0x44fbfd initializes pointers in reverse address order.
+    // The pinned strings are NUL-terminated and aligned to four bytes.
+    PinnedCpuNames names;
+    const PinnedWheelTextureError invalid{PinnedWheelTextureErrorCode::invalid_descriptor, {}};
+    std::size_t offset = 0;
+    for (auto it = names.rbegin(); it != names.rend(); ++it) {
+        while (offset < region.size() && region[offset] != std::byte{}) {
+            const auto c = std::to_integer<unsigned char>(region[offset++]);
+            if (c < 32 || c > 126 || it->size() >= 19) return invalid; // participant +0x58..6b
+            it->push_back(static_cast<char>(c));
+        }
+        if (it->empty() || offset == region.size()) return invalid;
+        offset = (offset + 4U) & ~std::size_t{3};
+    }
+    if (offset != region.size()) return invalid;
+    return names;
+}
+
+PinnedCpuNamesResult load_pinned_cpu_names(const std::filesystem::path& executable_path) {
+    constexpr std::size_t start = 0x6de28, end = 0x6e1c4;
+    const auto bytes = read_pinned_executable_region(executable_path, start, end - start);
+    if (const auto* error = std::get_if<PinnedWheelTextureError>(&bytes)) return *error;
+    return decode_pinned_cpu_names(std::get<std::vector<std::byte>>(bytes));
+}
+
 PinnedWheelTextureResult decode_pinned_wheel_texture_region(
     std::span<const std::byte> region) {
     if (region.size() != pinned_wheel_texture_region_size) {
