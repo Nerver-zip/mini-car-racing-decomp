@@ -16,6 +16,19 @@ from analysis.qa_harness.scenario import load_scenario_file
 
 
 class SuiteTest(unittest.TestCase):
+    def test_championship_panels_require_identity_and_order(self):
+        from analysis.qa_harness.championship_finish import AWARDS, GARAGE, verify_panels
+        ranking = [(r[0], r[-1]) for r in AWARDS]
+        verify_panels(AWARDS, ranking, [GARAGE])
+        wrong = list(AWARDS)
+        wrong[0], wrong[1] = (6, *wrong[0][1:]), (7, *wrong[1][1:])
+        with self.assertRaisesRegex(ValueError, "ordered race awards"):
+            verify_panels(wrong, ranking, [GARAGE])
+        with self.assertRaisesRegex(ValueError, "rating order"):
+            verify_panels(AWARDS, ranking[:-2] + ranking[-2:][::-1], [GARAGE])
+        with self.assertRaisesRegex(ValueError, "next garage"):
+            verify_panels(AWARDS, ranking, [(3700, *GARAGE[1:])])
+
     def test_maneuver_must_occur_in_the_reference(self):
         row = argparse.Namespace(speed_f64=-0.25, throttle_target=1, throttle_smoothed=1,
                                  grip_state=1, steer_target=-1)

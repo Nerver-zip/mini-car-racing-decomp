@@ -26,14 +26,22 @@ GRID = ("n1", "n1-control", "moving-ram", "moving-ram-control",
 KEEP = ("n4-keep", "repeat-n4-keep")
 RESTART = ("mcr_fun_mode_session_tests", "mcr_fun_objective_candidates_tests")
 VERSUS = ("commands-versus", "p1-substitution", "computer-lap")
+CHAMPIONSHIP = {f"championship-{level}": (level, 0) for level in ("easy", "medium", "hard")}
+CHAMPIONSHIP.update({f"championship-easy-league{i}": ("easy", i) for i in (1, 7)})
+CHAMPIONSHIP_FINISH = "championship-easy-finish"
+CHAMPIONSHIP_DRIVE = "championship-easy-drive"
+CAMPAIGN_TESTS = tuple(f"mcr_championship_{case}_tests" for case in
+                       ("qualification", "rewards", "moon", "progress", "input", "session",
+                        "restore", "ending", "route", "viewports", "pickups"))
 SYNTHETIC = ("test_state_oracle.py", "test_fun_capture.py", "test_fun_pair_compare.py",
              "test_damage_oracle.py", "test_oracle_suite.py", "test_race_commands.py", "test_pool_oracle.py",
              "test_fun_shot_motion.py", "test_keep_oracle.py", "mcr_fun_vehicle_collision_pass_tests",
-             "mcr_combat_scenario_tests", *RESTART)
+             "mcr_combat_scenario_tests", *RESTART, *CAMPAIGN_TESTS)
 ROUTE_REPEAT = "repeat-route-c0_start_return"
 REPEATS = ("repeat", ROUTE_REPEAT, "repeat-n1", "repeat-n1-control", "repeat-r225",
            "repeat-n2-recovery", "repeat-n3-busy", "repeat-n3-persistent", "repeat-e1-layer", "repeat-computer-lap", KEEP[1])
-CACHED = (*CONTROLS, *BOUNDARIES, *ROUTES, *fun_cases.PREPARED, *GRID, *VERSUS, KEEP[0], "e2", "e3-branches", "e4-pool")
+CACHED = (*CONTROLS, *BOUNDARIES, *ROUTES, *fun_cases.PREPARED, *GRID, *VERSUS, KEEP[0], "e2", "e3-branches", "e4-pool",
+          *CHAMPIONSHIP, CHAMPIONSHIP_DRIVE, CHAMPIONSHIP_FINISH, "championship-flags", "championship-awards")
 PROFILES = {"synthetic": SYNTHETIC, "cached": CACHED,
             "certification": (*SYNTHETIC, *CACHED, *REPEATS)}
 
@@ -54,6 +62,11 @@ MATRIX = {
     "E2": ("e2",),
     "E3": ("e3-branches", "n2-recovery", "r13-parked", "r13-moving", "r20", "r225", "r227", "r228"),
     "E4": ("e4-pool", "n3-busy", "e1-fragments", "r225"),
+    "Championship launch": tuple(name for name, (_, league) in CHAMPIONSHIP.items() if not league),
+    "Championship restore": tuple(name for name, (_, league) in CHAMPIONSHIP.items() if league),
+    "Championship finish": (CHAMPIONSHIP_FINISH,),
+    "Championship collections": (CHAMPIONSHIP_DRIVE,),
+    "Championship rules": (*CAMPAIGN_TESTS, "championship-flags", "championship-awards"),
     "H6": (*VERSUS, "repeat-computer-lap", "test_race_commands.py"),
 }
 MATRIX["H5"] = tuple(dict.fromkeys(case for row in ("N1", "N2", "N3", "N4", "E1", "E2", "E3", "E4")
@@ -113,6 +126,22 @@ def evaluate(name, args):
         return synthetic(name, args.build)
     if name in CONTROLS + BOUNDARIES + ROUTES + ("repeat", ROUTE_REPEAT):
         return drive_case(name, args)
+    if name in CHAMPIONSHIP or name == CHAMPIONSHIP_DRIVE:
+        from . import championship_capture
+        driven = name == CHAMPIONSHIP_DRIVE
+        level, league = ("easy", 0) if driven else CHAMPIONSHIP[name]
+        return championship_capture.check(level, args.root / "readiness" / name,
+                                          args.build / "mcr_versus_tracks", drive.DEFAULT_DAT, league, driven)
+    if name == CHAMPIONSHIP_FINISH:
+        from . import championship_finish
+        return championship_finish.compare_pair(args.root / "readiness" / name,
+                                                  args.build / "mcr_versus_tracks", drive.DEFAULT_DAT)
+    if name == "championship-awards":
+        from . import championship_awards
+        return championship_awards.check()
+    if name == "championship-flags":
+        from . import championship_qualification
+        return championship_qualification.run(args.build / "mcr_championship_qualification_tests")
     if name in KEEP:
         root = args.root / "readiness"
         return keep_oracle.check(root / "keep-a", args.build / "mcr_fun_grid", drive.DEFAULT_DAT,
@@ -160,7 +189,7 @@ def run_suite(args):
         try:
             result = evaluate(name, args)
         except (OSError, TypeError, KeyError, ValueError, IndexError, OverflowError, struct.error,
-                subprocess.TimeoutExpired) as exc:
+                ImportError, subprocess.SubprocessError) as exc:
             result = dict(status="INVALID", reason=str(exc))
         result.update(case=name, seconds=round(time.monotonic() - start, 6))
         reports.append(result)

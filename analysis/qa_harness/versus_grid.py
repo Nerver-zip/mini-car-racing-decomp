@@ -575,7 +575,7 @@ def compare_live_roster(roster, frames, snapshots, models, paints):
             ("rear.multiplier", row[15], _car_value(car, 0x960, "I")),
             ("extra.id", row[16], _car_value(car, 0x970, "i")),
             ("extra.capacity", row[17], _car_value(car, 0x974, "I")),
-            ("special.capacity", row[18], _car_value(car, 0xb8c, "B")),
+            ("special.capacity", row[18], _car_value(car, 0xb09, "B")),
             ("top_speed", row[22], _car_value(car, 0x848, "d")),
             ("drag", row[23], _car_value(car, 0x850, "d")),
             ("rolling", row[24], _car_value(car, 0x858, "d")),

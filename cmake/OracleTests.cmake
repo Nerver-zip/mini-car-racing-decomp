@@ -54,6 +54,18 @@ endfunction()
 
 mcr_cpu_test(versus-max versus_max --native "$<TARGET_FILE:mcr_versus_tracks>")
 mcr_cpu_test(versus-forward-max versus_max_capture check --native "$<TARGET_FILE:mcr_versus_tracks>")
+foreach(level IN ITEMS easy medium hard)
+  mcr_cpu_test("championship-launch-${level}" championship_capture check "${level}"
+               --native "$<TARGET_FILE:mcr_versus_tracks>")
+endforeach()
+mcr_cpu_test(championship-finish championship_finish check
+             --native "$<TARGET_FILE:mcr_versus_tracks>")
+mcr_cpu_test(championship-drive championship_capture check easy --drive
+             --native "$<TARGET_FILE:mcr_versus_tracks>")
+foreach(league IN ITEMS 1 7)
+  mcr_cpu_test("championship-restore-${league}" championship_capture check easy
+               --league "${league}" --native "$<TARGET_FILE:mcr_versus_tracks>")
+endforeach()
 set(replay "$<TARGET_FILE:mcr_versus_replay>")
 foreach(case IN ITEMS versus-direction versus-forward)
   mcr_cpu_test("${case}" versus_direction "${case}" --native "${replay}")

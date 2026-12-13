@@ -1,0 +1,888 @@
+#!/usr/bin/env python3
+"""Drive normal Championship routes inside a private Xvfb display.
+
+The game receives ordinary mouse and keyboard events and a private copy of
+each profile. Local runs enable observation-only race logging. Use ``--probe-xvfb``
+to check the display isolation and screenshot path without launching the game.
+"""
+
+from __future__ import annotations
+
+import argparse
+import ctypes
+import ctypes.util
+import datetime
+import hashlib
+import importlib.util
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from typing import Iterable
+
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "analysis/scripts"))
+SMOKE_SCRIPT = ROOT / "analysis/scripts/mcr-native-frontend-smoke.py"
+SCENARIO_SCRIPT = ROOT / "analysis/scripts/mcr-frontend-scenario.py"
+CLICK_HELPER = ROOT / "analysis/scripts/mcr03-x11-click.py"
+KEY_HELPER = ROOT / "analysis/scripts/mcr03-x11-key.py"
+SNAPSHOT_GENERATOR = ROOT / "build/core/mcr_championship_route_tests"
+OUTPUT_ROOT = ROOT / "analysis/raw/mcr15/native-smoke"
+DISPLAY_VARS = ("DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET", "XAUTHORITY",
+                "SDL_VIDEODRIVER", "SDL_VIDEO_DRIVER")
+
+
+def load_module(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"cannot load helper module: {path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+smoke = load_module("mcr15_native_smoke", SMOKE_SCRIPT)
+scenario = load_module("mcr15_scenario", SCENARIO_SCRIPT)
+
+
+class XWindowAttributes(ctypes.Structure):
+    """The Xlib XWindowAttributes layout needed for visible root children."""
+
+    _fields_ = [
+        ("x", ctypes.c_int),
+        ("y", ctypes.c_int),
+        ("width", ctypes.c_int),
+        ("height", ctypes.c_int),
+        ("border_width", ctypes.c_int),
+        ("depth", ctypes.c_int),
+        ("visual", ctypes.c_void_p),
+        ("root", ctypes.c_ulong),
+        ("window_class", ctypes.c_int),
+        ("bit_gravity", ctypes.c_int),
+        ("win_gravity", ctypes.c_int),
+        ("backing_store", ctypes.c_int),
+        ("backing_planes", ctypes.c_ulong),
+        ("backing_pixel", ctypes.c_ulong),
+        ("save_under", ctypes.c_int),
+        ("colormap", ctypes.c_ulong),
+        ("map_installed", ctypes.c_int),
+        ("map_state", ctypes.c_int),
+        ("all_event_masks", ctypes.c_long),
+        ("your_event_mask", ctypes.c_long),
+        ("do_not_propagate_mask", ctypes.c_long),
+        ("override_redirect", ctypes.c_int),
+        ("screen", ctypes.c_void_p),
+    ]
+
+
+# PIL opens a separate X connection while holding the interpreter lock.
+# Do not start a grab while the monitor is inspecting the server, or vice versa.
+display_lock = threading.Lock()
+
+
+class X11Windows:
+    """Read mapped top-level windows directly from the private X server."""
+
+    def __init__(self) -> None:
+        lib = ctypes.util.find_library("X11")
+        if not lib:
+            raise RuntimeError("libX11 is required to verify native window identity")
+        self.x11 = ctypes.CDLL(lib)
+        self.x11.XOpenDisplay.argtypes = [ctypes.c_char_p]
+        self.x11.XOpenDisplay.restype = ctypes.c_void_p
+        self.x11.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+        self.x11.XDefaultRootWindow.restype = ctypes.c_ulong
+        self.x11.XQueryTree.argtypes = [
+            ctypes.c_void_p, ctypes.c_ulong,
+            ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_ulong),
+            ctypes.POINTER(ctypes.POINTER(ctypes.c_ulong)),
+            ctypes.POINTER(ctypes.c_uint),
+        ]
+        self.x11.XQueryTree.restype = ctypes.c_int
+        self.x11.XGetWindowAttributes.argtypes = [
+            ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(XWindowAttributes)]
+        self.x11.XGetWindowAttributes.restype = ctypes.c_int
+        for method in (self.x11.XGrabServer, self.x11.XUngrabServer, self.x11.XFlush):
+            method.argtypes = [ctypes.c_void_p]
+        self.x11.XFree.argtypes = [ctypes.c_void_p]
+        self.x11.XCloseDisplay.argtypes = [ctypes.c_void_p]
+        self.display = self.x11.XOpenDisplay(None)
+        if not self.display:
+            raise RuntimeError("cannot connect to the private Xvfb display")
+        self.root = self.x11.XDefaultRootWindow(self.display)
+
+    def mapped_root_children(self) -> list[int]:
+        # Inspect one consistent snapshot. SDL may otherwise destroy an
+        # unmapped helper between XQueryTree and XGetWindowAttributes.
+        with display_lock:
+            self.x11.XGrabServer(self.display)
+            try:
+                return self._mapped_snapshot()
+            finally:
+                self.x11.XUngrabServer(self.display)
+                self.x11.XFlush(self.display)
+
+    def _mapped_snapshot(self) -> list[int]:
+        root_return = ctypes.c_ulong()
+        parent_return = ctypes.c_ulong()
+        children = ctypes.POINTER(ctypes.c_ulong)()
+        count = ctypes.c_uint()
+        if not self.x11.XQueryTree(
+                self.display, self.root, ctypes.byref(root_return),
+                ctypes.byref(parent_return), ctypes.byref(children), ctypes.byref(count)):
+            raise RuntimeError("XQueryTree failed on the private Xvfb root")
+        windows: list[int] = []
+        try:
+            for index in range(count.value):
+                window = int(children[index])
+                attrs = XWindowAttributes()
+                if self.x11.XGetWindowAttributes(self.display, window, ctypes.byref(attrs)) and \
+                        attrs.map_state == 2:
+                    windows.append(window)
+        finally:
+            if children:
+                self.x11.XFree(children)
+        return sorted(windows)
+
+    def close(self) -> None:
+        if self.display:
+            self.x11.XCloseDisplay(self.display)
+            self.display = None
+
+
+class WindowMonitor:
+    """Sample visible XIDs throughout each route and reject any replacement."""
+
+    def __init__(self, windows: X11Windows, expected: int, output: Path) -> None:
+        self.windows = windows
+        self.expected = expected
+        self.started = time.monotonic()
+        self.output = output
+        self.failures: list[str] = []
+        self.stop_event = threading.Event()
+        self.thread = threading.Thread(target=self._run, name="mcr15-window-monitor", daemon=True)
+        self.thread.start()
+
+    def _run(self) -> None:
+        with self.output.open("w", encoding="ascii") as stream:
+            stream.write("elapsed_seconds,mapped_root_window_ids\n")
+            while not self.stop_event.is_set():
+                try:
+                    ids = self.windows.mapped_root_children()
+                except Exception as error:  # preserve monitor errors for the main thread
+                    self.failures.append(f"X11 window query failed: {error}")
+                    break
+                stream.write(f"{time.monotonic() - self.started:.3f},{' '.join(hex(i) for i in ids)}\n")
+                stream.flush()
+                if ids != [self.expected]:
+                    self.failures.append(
+                        f"mapped top-level windows changed: expected {[hex(self.expected)]}, "
+                        f"observed {[hex(i) for i in ids]}")
+                    break
+                self.stop_event.wait(0.05)
+
+    def check(self) -> None:
+        if self.failures:
+            raise RuntimeError(self.failures[0])
+
+    def close(self) -> None:
+        self.stop_event.set()
+        self.thread.join(timeout=2)
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def clean_environment() -> dict[str, str]:
+    return {key: value for key, value in os.environ.items() if key not in DISPLAY_VARS}
+
+
+def wait_until_window(windows: X11Windows, process: subprocess.Popen,
+                      timeout: float = 15.0) -> int:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise RuntimeError("native game exited before creating its window")
+        ids = windows.mapped_root_children()
+        if len(ids) == 1:
+            return ids[0]
+        if len(ids) > 1:
+            raise RuntimeError(f"native game created multiple mapped top-level windows: {ids}")
+        time.sleep(0.05)
+    raise TimeoutError("native game did not map an X11 window")
+
+
+def private_display() -> dict[str, str]:
+    return smoke.private_display_environment()
+
+
+def assert_xid(output: str, expected: int, monitor: WindowMonitor) -> None:
+    match = re.search(r"window (0x[0-9a-fA-F]+) stable", output)
+    if not match:
+        raise RuntimeError(f"input helper did not report its target XID: {output.strip()}")
+    found = int(match.group(1), 16)
+    monitor.check()
+    if found != expected:
+        raise RuntimeError(f"input reached XID {found:#x}; original window is {expected:#x}")
+
+
+def send_click(x: int, y: int, environment: dict[str, str],
+               xid: int, monitor: WindowMonitor) -> None:
+    result = subprocess.run(
+        [sys.executable, str(CLICK_HELPER), str(x), str(y)], cwd=ROOT,
+        env=environment, check=True, capture_output=True, text=True, timeout=12)
+    assert_xid(result.stdout, xid, monitor)
+
+
+def send_key(name: str, environment: dict[str, str],
+             xid: int, monitor: WindowMonitor, hold_ms: int = 0) -> None:
+    command = [sys.executable, str(KEY_HELPER), name, "320", "240"]
+    if hold_ms:
+        command.extend(("--hold-ms", str(hold_ms)))
+    result = subprocess.run(command, cwd=ROOT, env=environment, check=True,
+                            capture_output=True, text=True, timeout=hold_ms / 1000 + 12)
+    assert_xid(result.stdout, xid, monitor)
+
+
+def record_action(path: Path, action: str, xid: int, extra: dict | None = None) -> None:
+    row = {"wall_time": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+           "action": action, "window_xid": hex(xid)}
+    if extra:
+        row.update(extra)
+    with path.open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(row, sort_keys=True) + "\n")
+
+
+def latest_state_lines(path: Path) -> list[str]:
+    return path.read_text(errors="replace").splitlines() if path.exists() else []
+
+
+def wait_state(path: Path, expected: Iterable[str], after: int,
+               process: subprocess.Popen, monitor: WindowMonitor,
+               timeout: float = 20.0) -> tuple[str, int]:
+    expected = set(expected)
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise RuntimeError("native process exited before state " + "/".join(sorted(expected)))
+        monitor.check()
+        lines = latest_state_lines(path)
+        for index in range(after, len(lines)):
+            fields = lines[index].split()
+            if fields and fields[0] in expected:
+                return fields[0], len(lines)
+        time.sleep(0.05)
+    raise TimeoutError("native frontend did not reach state " + "/".join(sorted(expected)))
+
+
+def wait_race_started(path: Path, after_size: int, process: subprocess.Popen,
+                      monitor: WindowMonitor, timeout: float = 45.0) -> None:
+    """The menu state logger stops while the native race view owns rendering."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise RuntimeError("native game exited before its race view started")
+        monitor.check()
+        if path.is_file() and path.stat().st_size > after_size:
+            with path.open("rb") as stream:
+                stream.seek(after_size)
+                appended = stream.read().decode("utf-8", errors="replace")
+            if "original_drive_controls=" in appended:
+                return
+        time.sleep(0.05)
+    raise TimeoutError("native game did not log entry to the race view")
+
+
+def wait_for_startup(process: subprocess.Popen, environment: dict[str, str],
+                        state_path: Path, monitor: WindowMonitor, initial="main_menu") -> int:
+    # The first native intro screen is present before ordinary menu input.
+    time.sleep(1.0)
+    if process.poll() is not None:
+        raise RuntimeError(f"native process exited during startup with code {process.returncode}")
+    monitor.check()
+    send_key("Escape", environment, monitor.expected, monitor)
+    state, count = wait_state(state_path, (initial,), 0, process, monitor)
+    return count
+
+
+def capture_screen(environment: dict[str, str], path: Path) -> None:
+    from PIL import ImageGrab
+
+    with display_lock:
+        image = ImageGrab.grab(bbox=(0, 0, 640, 480), xdisplay=environment["DISPLAY"])
+    if image.size != (640, 480):
+        raise RuntimeError(f"unexpected private display screenshot size: {image.size}")
+    image.convert("RGB").save(path)
+
+
+def wait_visible(seconds: float, monitor: WindowMonitor, process: subprocess.Popen) -> None:
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise RuntimeError("native process exited during gameplay")
+        monitor.check()
+        time.sleep(min(0.1, deadline - time.monotonic()))
+
+
+def screenshot_checkpoint(name: str, out: Path, environment: dict[str, str],
+                          process: subprocess.Popen, monitor: WindowMonitor) -> Path:
+    wait_visible(0.35, monitor, process)
+    path = out / f"{name}.png"
+    capture_screen(environment, path)
+    return path
+
+
+def wait_race_frame(menu: str, frame: str, out: Path, environment: dict[str, str],
+                    process: subprocess.Popen, monitor: WindowMonitor) -> None:
+    """Reject a stale game menu or blank buffer on a slow software GL launch."""
+    from PIL import Image, ImageChops
+
+    with Image.open(out / f"{menu}.png") as image:
+        baseline = image.convert("RGB")
+    deadline = time.monotonic() + 90
+    while time.monotonic() < deadline:
+        candidate = screenshot_checkpoint(frame, out, environment, process, monitor)
+        with Image.open(candidate) as image:
+            pixels = image.convert("RGB")
+        diff = ImageChops.difference(baseline, pixels).convert("L").histogram()
+        if sum(diff[24:]) > baseline.width * baseline.height // 4 and pixels.entropy() > 4:
+            return
+    raise TimeoutError(f"no visible race after {menu}")
+
+
+def wait_pause_frame(name, expected, out, environment, process, monitor):
+    """Wait for the Pause heading and dark title band on the 640x480 display."""
+    from PIL import Image
+
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        path = screenshot_checkpoint(name, out, environment, process, monitor)
+        with Image.open(path) as image:
+            title = image.crop((294, 176, 342, 192))
+            band = image.crop((200, 172, 435, 196))
+            paused = (sum(min(c) > 210 for c in title.get_flattened_data()) > 90 and
+                      sum(max(c) < 60 for c in band.get_flattened_data()) > 4900)
+            if paused == expected:
+                return
+    raise TimeoutError(f"did not see {name}")
+
+
+def wait_for_start(out, process, xid, monitor):
+    # Wait for the coordinator, which runs even when a car is stationary.
+    deadline = time.monotonic() + 210
+    while time.monotonic() < deadline:
+        wait_visible(0.25, monitor, process)
+        if "versus_state tick=360 id=0 " in (out / "process.log").read_text():
+            record_action(out / "actions.jsonl", "start", xid)
+            return
+    raise TimeoutError("no race tick after start signal")
+
+
+LOCAL_LOGS = ("MCR_QA_VERSUS_LOG", "MCR_QA_VERSUS_MOTION")
+
+
+def startup(executable: Path, dat: Path, font8: Path, profile: Path,
+            out: Path, environment: dict[str, str]) -> tuple[subprocess.Popen, X11Windows,
+                                                             WindowMonitor, int]:
+    environment = environment.copy()
+    environment["SDL_AUDIODRIVER"] = "dummy"
+    environment["LIBGL_ALWAYS_SOFTWARE"] = "1"
+    environment["MCR_FRONTEND_STATE_LOG"] = str(out / "states.txt")
+    # Discard inherited overrides. Inputs always come through the private X server.
+    for key in tuple(environment):
+        if key.startswith("MCR_QA_"):
+            environment.pop(key)
+    if out.name.startswith("local-"):
+        environment.update(dict.fromkeys(LOCAL_LOGS, "1"))
+    environment["MCR_WINDOW_TRACE"] = "1"
+    log = (out / "process.log").open("wb")
+    process = subprocess.Popen(
+        ["stdbuf", "-oL", str(executable), "--frontend", "--dat", str(dat), "--font8", str(font8),
+         "--profile", str(profile)], cwd=ROOT, env=environment, stdout=log, stderr=log)
+    # Keep the process log open until the child is reaped.
+    process._mcr15_log = log  # type: ignore[attr-defined]
+    windows = X11Windows()
+    try:
+        xid = wait_until_window(windows, process)
+        monitor = WindowMonitor(windows, xid, out / "window-ids.csv")
+        return process, windows, monitor, xid
+    except Exception:
+        if process.poll() is None:
+            process.terminate()
+            process.wait(timeout=4)
+        windows.close()
+        log.close()
+        raise
+
+
+def finish_process(process: subprocess.Popen, monitor: WindowMonitor | None,
+                   windows: X11Windows | None) -> None:
+    if monitor:
+        if process.poll() is None and not monitor.failures:
+            monitor.check()
+        monitor.close()
+    if process.poll() is None:
+        process.terminate()
+        try:
+            process.wait(timeout=4)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(timeout=3)
+    if windows:
+        windows.close()
+    log = getattr(process, "_mcr15_log", None)
+    if log:
+        log.close()
+
+
+def run_probe(out: Path) -> None:
+    environment = private_display()
+    windows = X11Windows()
+    try:
+        before = windows.mapped_root_children()
+        if before:
+            raise RuntimeError(f"Xvfb began with mapped application windows: {before}")
+        from PIL import ImageGrab
+
+        image = ImageGrab.grab(bbox=(0, 0, 640, 480), xdisplay=environment["DISPLAY"])
+        if image.size != (640, 480):
+            raise RuntimeError(f"private Xvfb capture returned {image.size}")
+        image.convert("RGB").save(out / "xvfb-probe.png")
+        (out / "probe.json").write_text(json.dumps({
+            "status": "pass", "display": environment["DISPLAY"],
+            "xauthority_private": str(Path(environment["XAUTHORITY"]).resolve()).startswith(
+                "/tmp/xvfb-run."), "image_size": image.size,
+            "mapped_windows_before_capture": before,
+        }, indent=2) + "\n")
+    finally:
+        windows.close()
+
+
+def cancel_and_rate(prefix, states, count, out, environment, process, xid, monitor):
+    send_key("Escape", environment, xid, monitor)
+    wait_pause_frame(f"{prefix}_pause2", True, out, environment, process, monitor)
+    send_key("Up", environment, xid, monitor)  # initial focus is Ok; Up selects Cancel race.
+    send_key("Return", environment, xid, monitor)
+    _, count = wait_state(states, ("race_results",), count, process, monitor, timeout=45)
+    screenshot_checkpoint(f"{prefix}_race_results", out, environment, process, monitor)
+    send_click(320, 389, environment, xid, monitor)
+    _, count = wait_state(states, ("overall_rating",), count, process, monitor)
+    screenshot_checkpoint(f"{prefix}_overall_rating", out, environment, process, monitor)
+    send_click(320, 388, environment, xid, monitor)
+    next_state, count = wait_state(
+        states, ("championship_menu", "new_league", "not_qualified", "main_menu"),
+        count, process, monitor, timeout=30)
+    if next_state == "new_league":
+        screenshot_checkpoint(f"{prefix}_new_league", out, environment, process, monitor)
+        send_click(320, 450, environment, xid, monitor)
+        next_state, count = wait_state(states, ("championship_menu",), count,
+                                       process, monitor)
+    if next_state != "championship_menu":
+        raise RuntimeError(f"post-rating route did not return to a Championship game menu: {next_state}")
+    screenshot_checkpoint(f"{prefix}_game_menu_race2", out, environment, process, monitor)
+    return count
+
+
+def single_new_route(executable: Path, dat: Path, font8: Path, out: Path,
+                     environment: dict[str, str], profile_bytes: bytes,
+                     difficulty: str) -> None:
+    profile = out / "profile.ini"
+    profile.write_bytes(profile_bytes)
+    original_profile_hash = sha256_bytes(profile_bytes)
+    process = windows = monitor = None
+    try:
+        process, windows, monitor, xid = startup(executable, dat, font8, profile, out, environment)
+        states = out / "states.txt"
+        count = wait_for_startup(process, environment, states, monitor)
+        record_action(out / "actions.jsonl", "skip_intro", xid)
+
+        send_click(82, 111, environment, xid, monitor)
+        _, count = wait_state(states, ("driver_picker",), count, process, monitor)
+        screenshot_checkpoint("driver_picker", out, environment, process, monitor)
+        send_click(90, 398, environment, xid, monitor)
+        _, count = wait_state(states, ("single_player_setup",), count, process, monitor)
+        screenshot_checkpoint("single_player_setup", out, environment, process, monitor)
+        send_click(444, 449, environment, xid, monitor)
+        _, count = wait_state(states, ("championship_options",), count, process, monitor)
+        screenshot_checkpoint("new_championship_options", out, environment, process, monitor)
+        send_click(320, {"easy": 190, "medium": 220, "hard": 250}[difficulty],
+                   environment, xid, monitor)
+        send_click(245, 300, environment, xid, monitor)
+        _, count = wait_state(states, ("vehicle_selector",), count, process, monitor)
+        send_click(440, 432, environment, xid, monitor)  # Buy the first car through the UI.
+        _, count = wait_state(states, ("championship_menu",), count, process, monitor)
+        screenshot_checkpoint("single_game_menu_race1", out, environment, process, monitor)
+        race_log = out / "process.log"
+        race_log_offset = race_log.stat().st_size if race_log.exists() else 0
+        send_click(55, 440, environment, xid, monitor)
+        wait_race_started(race_log, race_log_offset, process, monitor)
+        wait_race_frame("single_game_menu_race1", "single_race1", out, environment, process, monitor)
+
+        # Pause -> resume -> pause -> cancel, through normal keyboard input.
+        send_key("Escape", environment, xid, monitor)
+        wait_pause_frame("single_pause1", True, out, environment, process, monitor)
+        send_key("Return", environment, xid, monitor)
+        wait_pause_frame("single_resumed", False, out, environment, process, monitor)
+        count = cancel_and_rate("single", states, count, out, environment, process, xid, monitor)
+        race_log_offset = race_log.stat().st_size if race_log.exists() else 0
+        send_click(55, 440, environment, xid, monitor)
+        wait_race_started(race_log, race_log_offset, process, monitor)
+        wait_race_frame("single_game_menu_race2", "single_race2", out, environment, process, monitor)
+        record_action(out / "actions.jsonl", "single_race2_started", xid)
+        if process.poll() is not None:
+            raise RuntimeError("native game exited after the second Championship launch")
+        (out / "profile-hashes.json").write_text(json.dumps({
+            "isolated_profile_before_sha256": original_profile_hash,
+            "isolated_profile_after_sha256": hashlib.sha256(profile.read_bytes()).hexdigest(),
+            "source_profile_touched": False,
+        }, indent=2) + "\n")
+    finally:
+        finish_process(process, monitor, windows)
+
+
+def ending_route(executable, dat, font8, out, environment, profile_bytes):
+    """Prepare one winner, then exercise the production acknowledgement and movie."""
+    profile = out / "profile.ini"
+    profile.write_bytes(profile_bytes)
+    trace = out / "timing.log"
+    environment = dict(environment, MCR_FRONTEND_INTRO_LOG=str(trace),
+                       MCR_FRONTEND_POST_RACE="screen=overall_rating;race=10;qualifying=1;"
+                                              "outcome=winner;rows=Alpha,0,0,0,0,0,6000,0")
+    process = windows = monitor = None
+    try:
+        process, windows, monitor, xid = startup(executable, dat, font8, profile, out, environment)
+        states = out / "states.txt"
+        count = wait_for_startup(process, environment, states, monitor, "overall_rating")
+        screenshot_checkpoint("prepared_rating", out, environment, process, monitor)
+        send_click(320, 388, environment, xid, monitor)
+        wait_state(states, ("main_menu",), count, process, monitor, timeout=180)
+        lines = [line.split() for line in trace.read_text().splitlines()]
+        frames = [int(n) for kind, n, _ in lines if kind in ("drop", "present")]
+        if (not lines or lines[-1][0] != "completed" or frames != list(range(2079))
+                or not any(row[0] == "present" for row in lines)):
+            raise RuntimeError("incomplete Championship playback")
+        screenshot_checkpoint("returned_to_menu", out, environment, process, monitor)
+    finally:
+        finish_process(process, monitor, windows)
+
+
+def moon_load_route(executable: Path, dat: Path, font8: Path, out: Path,
+                    environment: dict[str, str], moon_bytes: bytes, source: str) -> None:
+    profile = out / "profile.ini"
+    profile.write_bytes(moon_bytes)
+    source_hash = sha256_bytes(moon_bytes)
+    process = windows = monitor = None
+    try:
+        process, windows, monitor, xid = startup(executable, dat, font8, profile, out, environment)
+        states = out / "states.txt"
+        count = wait_for_startup(process, environment, states, monitor)
+        send_click(82, 111, environment, xid, monitor)
+        _, count = wait_state(states, ("driver_picker",), count, process, monitor)
+        send_click(90, 398, environment, xid, monitor)
+        _, count = wait_state(states, ("single_player_setup",), count, process, monitor)
+        lines = latest_state_lines(states)
+        setup_line = next(line for line in reversed(lines) if line.startswith("single_player_setup "))
+        if int(setup_line.split()[4]) != 3:
+            raise RuntimeError("Moon profile did not select Load Championship in the UI")
+        screenshot_checkpoint("moon_load_setup", out, environment, process, monitor)
+        send_click(444, 449, environment, xid, monitor)
+        _, count = wait_state(states, ("championship_menu",), count, process, monitor)
+        screenshot_checkpoint("moon_game_menu", out, environment, process, monitor)
+        send_click(55, 440, environment, xid, monitor)
+        race_log = out / "process.log"
+        race_log_offset = race_log.stat().st_size if race_log.exists() else 0
+        wait_race_started(race_log, race_log_offset, process, monitor)
+        wait_race_frame("moon_game_menu", "moon_race", out, environment, process, monitor)
+        (out / "profile-hashes.json").write_text(json.dumps({
+            "source_sha256": source_hash,
+            "isolated_copy_before_sha256": source_hash,
+            "isolated_copy_after_sha256": hashlib.sha256(profile.read_bytes()).hexdigest(),
+            "source": source,
+        }, indent=2) + "\n")
+    finally:
+        finish_process(process, monitor, windows)
+
+
+def exercise_local_motion(out, environment, process, xid, monitor, throttles):
+    """Use the private X server and coordinate releases with observed game ticks."""
+    from ctypes import c_char_p, c_int, c_uint, c_ulong, c_void_p
+
+    private_display()
+    connection = X11Windows()
+    display, x11 = connection.display, connection.x11
+    xtest = ctypes.CDLL(ctypes.util.find_library("Xtst"))
+    x11.XGetInputFocus.argtypes = [c_void_p, ctypes.POINTER(c_ulong), ctypes.POINTER(c_int)]
+    x11.XStringToKeysym.argtypes = [c_char_p]
+    x11.XStringToKeysym.restype = c_ulong
+    x11.XKeysymToKeycode.argtypes = [c_void_p, c_ulong]
+    xtest.XTestFakeKeyEvent.argtypes = [c_void_p, c_uint, c_int, c_ulong]
+    held = []
+    prefix = f"local{len(throttles)}"
+
+    def release(keep):
+        while len(held) > keep:
+            if not xtest.XTestFakeKeyEvent(display, held.pop(), 0, 0):
+                raise RuntimeError("XTEST rejected key release")
+        x11.XFlush(display)
+
+    def wait_for_inputs(active):
+        deadline = time.monotonic() + 70
+        while time.monotonic() < deadline:
+            wait_visible(0.15, monitor, process)
+            rows = {}
+            for line in (out / "process.log").read_text().splitlines():
+                if not line.startswith("versus_motion ") or " hp=" not in line:
+                    continue
+                row = dict(field.split("=", 1) for field in line.split()[1:])
+                tick, driver = int(row["tick"]), int(row["id"])
+                if tick > 360 and driver < len(throttles):
+                    rows.setdefault(tick, {})[driver] = (float(row["speed"]), float(row["throttle"]))
+            for tick, samples in rows.items():
+                if len(samples) == len(throttles) and all(
+                        (speed > 0 and throttle > 0) if i < active else throttle == 0
+                        for i, (speed, throttle) in samples.items()):
+                    return {"tick": tick, "samples": samples}
+        raise TimeoutError(f"no simultaneous motion sample for {active} active drivers")
+
+    try:
+        focused, revert = c_ulong(), c_int()
+        x11.XGetInputFocus(display, ctypes.byref(focused), ctypes.byref(revert))
+        if focused.value != xid or connection.mapped_root_children() != [xid]:
+            raise RuntimeError("private game lost keyboard focus")
+        for name, _ in throttles:
+            code = x11.XKeysymToKeycode(display, x11.XStringToKeysym(name.encode("ascii")))
+            if not code or not xtest.XTestFakeKeyEvent(display, code, 1, 0):
+                raise RuntimeError(f"XTEST rejected throttle {name}")
+            held.append(code)
+        x11.XFlush(display)
+        together = wait_for_inputs(len(throttles))
+        screenshot_checkpoint(f"{prefix}_held", out, environment, process, monitor)
+        release(1)
+        separate = wait_for_inputs(1) if len(throttles) > 1 else None
+        (out / "motion.json").write_text(json.dumps({
+            "simultaneous": together, "first_only": separate}, indent=2) + "\n")
+    finally:
+        release(0)
+        connection.close()
+
+
+def local_route(count_players: int, executable: Path, dat: Path, font8: Path,
+                out: Path, environment: dict[str, str], difficulty: str) -> None:
+    drivers = [[name, emblem] for name, emblem in zip(
+        ("Alpha", "Bravo", "Charlie", "Delta"), (0, 1, 2, 3))]
+    players = list(range(count_players)) + [-1] * (4 - count_players)
+    # File binding 1 is throttle. Exercise simultaneous keyboard events with
+    # four distinct DirectInput codes and staggered releases.
+    throttles = (("Up", 0xc8), ("w", 0x11), ("i", 0x17), ("t", 0x14))[:count_players]
+    profile_bytes = scenario.seeded_profile({
+        "drivers": drivers, "players": players,
+        "bindings": [[i, 1, code] for i, (_, code) in enumerate(throttles)]})
+    profile = out / "profile.ini"
+    profile.write_bytes(profile_bytes)
+    process = windows = monitor = None
+    try:
+        process, windows, monitor, xid = startup(executable, dat, font8, profile, out, environment)
+        states = out / "states.txt"
+        count = wait_for_startup(process, environment, states, monitor)
+        send_click(82, 155, environment, xid, monitor)
+        _, count = wait_state(states, ("multiplayer_entry",), count, process, monitor)
+        screenshot_checkpoint(f"local{count_players}_player_setup", out,
+                              environment, process, monitor)
+        send_click(78, 399, environment, xid, monitor)
+        _, count = wait_state(states, ("split_screen",), count, process, monitor)
+        # Select Championship from the visible mode row, then confirm.
+        send_click(90, 410, environment, xid, monitor)
+        send_click(444, 449, environment, xid, monitor)
+        _, count = wait_state(states, ("championship_options",), count, process, monitor)
+        send_click(320, {"easy": 190, "medium": 220, "hard": 250}[difficulty],
+                   environment, xid, monitor)
+        send_click(245, 300, environment, xid, monitor)
+        _, count = wait_state(states, ("vehicle_selector",), count, process, monitor)
+        for player in range(count_players):
+            send_click(440, 432, environment, xid, monitor)  # buy the player's initial car
+            if player + 1 < count_players:
+                _, count = wait_state(states, ("championship_menu",), count, process, monitor)
+                send_click(55, 440, environment, xid, monitor)
+                _, count = wait_state(states, ("vehicle_selector",), count, process, monitor)
+            else:
+                _, count = wait_state(states, ("championship_menu",), count, process, monitor)
+                screenshot_checkpoint(f"local{count_players}_game_menu", out,
+                                      environment, process, monitor)
+                race_log = out / "process.log"
+                race_log_offset = race_log.stat().st_size if race_log.exists() else 0
+                send_click(55, 440, environment, xid, monitor)
+                wait_race_started(race_log, race_log_offset, process, monitor)
+        wait_race_frame(f"local{count_players}_game_menu", f"local{count_players}_race",
+                        out, environment, process, monitor)
+        prefix = f"local{count_players}"
+        wait_for_start(out, process, xid, monitor)
+        screenshot_checkpoint(f"{prefix}_ready", out, environment, process, monitor)
+        exercise_local_motion(out, environment, process, xid, monitor, throttles)
+        screenshot_checkpoint(f"{prefix}_released", out, environment, process, monitor)
+        cancel_and_rate(prefix, states, count, out, environment, process, xid, monitor)
+        (out / "profile-hashes.json").write_text(json.dumps({
+            "isolated_profile_before_sha256": sha256_bytes(profile_bytes),
+            "isolated_profile_after_sha256": hashlib.sha256(profile.read_bytes()).hexdigest(),
+            "local_player_slots": players,
+            "source_profile_touched": False,
+        }, indent=2) + "\n")
+    finally:
+        finish_process(process, monitor, windows)
+
+
+def worker(args: argparse.Namespace) -> None:
+    out = args.output.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    environment = private_display()
+    executable, dat, font8 = args.exe.resolve(), args.dat.resolve(), args.font8.resolve()
+    for path, label in ((executable, "native executable"), (dat, "canonical local DAT"),
+                        (font8, "system font")):
+        if args.route != "probe" and not path.is_file():
+            raise RuntimeError(f"missing {label}: {path}")
+    (out / "metadata.json").write_text(json.dumps({
+        "route": args.route, "difficulty": "easy" if args.route == "moon-load" else args.difficulty,
+        "backend": "private xvfb-run X11",
+        "display": environment["DISPLAY"], "xauthority": "xvfb-run private temp",
+        "qa_flags": (LOCAL_LOGS if args.route.startswith("local-") else
+                     ["MCR_FRONTEND_POST_RACE", "MCR_FRONTEND_INTRO_LOG"] if args.route == "ending" else []),
+        "capture_size": [640, 480],
+        "native_executable": str(executable) if args.route != "probe" else None,
+        "native_executable_sha256": sha256_file(executable) if args.route != "probe" else None,
+        "dat_sha256": sha256_file(dat) if args.route != "probe" else None,
+        "font8_sha256": sha256_file(font8) if args.route != "probe" else None,
+    }, indent=2) + "\n")
+    if args.route == "probe":
+        run_probe(out)
+        print(f"PASS: isolated Xvfb probe; captures {out}")
+        return
+    if args.route in ("single-new", "ending"):
+        profile_bytes = scenario.seeded_profile(
+            {"drivers": [["Alpha", 0]], "players": [0]})
+        if args.route == "ending":
+            ending_route(executable, dat, font8, out, environment, profile_bytes)
+        else:
+            single_new_route(executable, dat, font8, out, environment, profile_bytes,
+                             args.difficulty)
+    elif args.route == "moon-load":
+        if args.moon_profile:
+            prepared = args.moon_profile.read_bytes()
+            source = "external profile copy"
+        else:
+            prepared = subprocess.check_output([SNAPSHOT_GENERATOR, "--snapshot", "7"], timeout=60)
+            source = "route test --snapshot 7"
+        if len(prepared) != 0x1a54 or prepared[0x3ae:0x3b0] != bytes((7, 0)):
+            raise RuntimeError("expected an Easy Moon checkpoint")
+        moon_load_route(executable, dat, font8, out, environment, prepared, source)
+    elif args.route.startswith("local-"):
+        local_route(int(args.route.removeprefix("local-")), executable, dat, font8,
+                    out, environment, args.difficulty)
+    else:
+        raise RuntimeError(f"unsupported route: {args.route}")
+    print(f"PASS: {args.route}; native window XID unchanged; captures {out}")
+
+
+def run_xvfb(args: argparse.Namespace) -> int:
+    xvfb_run = shutil.which("xvfb-run")
+    if xvfb_run is None:
+        raise RuntimeError("xvfb-run was not found")
+    if args.route == "all":
+        routes = ("single-new", "moon-load", "local-1", "local-2", "local-3", "local-4")
+    elif args.probe_xvfb:
+        routes = ("probe",)
+    else:
+        routes = (args.route,)
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
+    root = args.output.resolve() if args.output else OUTPUT_ROOT / stamp
+    root.mkdir(parents=True, exist_ok=False)
+    for index, route in enumerate(routes):
+        out = root / route
+        out.mkdir()
+        command = [xvfb_run, "-a", "-n", str(140 + index * 4),
+                   "-e", str(out / "xvfb.log"), "-s", "-screen 0 640x480x24",
+                   sys.executable, str(Path(__file__).resolve()), "--worker",
+                   "--route", route, "--output", str(out),
+                   "--exe", str(args.exe.resolve()), "--dat", str(args.dat.resolve()),
+                   "--font8", str(args.font8.resolve()), "--difficulty", args.difficulty]
+        if route == "moon-load" and args.moon_profile:
+            command.extend(["--moon-profile", str(args.moon_profile.resolve())])
+        if args.timeout:
+            timeout = args.timeout
+        else:
+            timeout = 900 if route == "single-new" else 420
+        log_path = out / "runner.log"
+        with log_path.open("wb") as log:
+            try:
+                result = subprocess.run(command, cwd=ROOT, env=clean_environment(),
+                                        stdout=log, stderr=log, timeout=timeout)
+            except subprocess.TimeoutExpired:
+                log.write(f"\nFAIL: route exceeded {timeout}s timeout\n".encode())
+                result = subprocess.CompletedProcess(command, 124)
+        if result.returncode:
+            lines = log_path.read_text(errors="replace").splitlines()
+            excerpt = "\n".join(lines[-30:])
+            process_log = out / "process.log"
+            if process_log.is_file() and process_log.stat().st_size:
+                process_lines = process_log.read_text(errors="replace").splitlines()
+                excerpt += "\nNative process log:\n" + "\n".join(process_lines[-25:])
+            raise RuntimeError(f"{route} failed with exit {result.returncode}:\n{excerpt}")
+        print(log_path.read_text(errors="replace").strip())
+    print(f"captures and isolated profile copies: {root}")
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--route", choices=("all", "probe", "single-new", "moon-load", "ending",
+                                               "local-1", "local-2", "local-3", "local-4"),
+                        default="all")
+    parser.add_argument("--difficulty", choices=("easy", "medium", "hard"), default="medium",
+                        help="difficulty selected through the Championship options screen")
+    parser.add_argument("--probe-xvfb", action="store_true",
+                        help="test the private Xvfb and screenshot infrastructure only")
+    parser.add_argument("--exe", type=Path, default=ROOT / "build/dev/mini-car-racing")
+    parser.add_argument("--dat", type=Path,
+                        default=ROOT / "extracted/asphalt-duell/datfile.dat")
+    parser.add_argument("--font8", type=Path, default=ROOT /
+                        "extracted/asphalt-duell/resources/GDATA_CGSYSTEMFONT8.bin")
+    parser.add_argument("--moon-profile", type=Path,
+                        help="use a copy of an existing Easy H promotion for the Moon route")
+    parser.add_argument("--output", type=Path,
+                        help="fresh output directory under analysis/raw/mcr15/native-smoke")
+    parser.add_argument("--timeout", type=int,
+                        help="override the per-route process timeout in seconds")
+    parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
+    args = parser.parse_args()
+    if args.worker:
+        worker(args)
+        return 0
+    if args.probe_xvfb:
+        args.route = "probe"
+    if args.output:
+        output = args.output.resolve()
+        if not output.is_relative_to(ROOT / "analysis/raw"):
+            parser.error("store evidence under analysis/raw")
+        args.output = output
+    try:
+        return run_xvfb(args)
+    except (OSError, RuntimeError, TimeoutError, subprocess.SubprocessError) as error:
+        print(f"FAIL: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

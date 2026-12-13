@@ -7,6 +7,12 @@
 //   build/core/mcr_versus_tracks /mnt/asphalt/datfile.dat --course 0 --computers 1 --emit-input
 //   build/core/mcr_versus_tracks /mnt/asphalt/datfile.dat --all-tracks --computers 7
 
+#include "versus_setup.hpp"
+#include "mcr/simulation/championship_restore.hpp"
+#include "mcr/app/championship_session.hpp"
+#include "mcr/app/frontend_profile.hpp"
+#include "mcr/app/frontend_navigation.hpp"
+#include "mcr/app/race_session.hpp"
 #include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
 #include "mcr/formats/datfile_index.hpp"
 #include "mcr/simulation/cpu_driver.hpp"
@@ -19,6 +25,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
@@ -55,7 +62,16 @@ struct Options {
     std::uint32_t pilot_start{};
     std::optional<std::uint32_t> armor;
     std::optional<std::uint32_t> sample_direction;
+    bool championship{};
+    bool season{};
+    std::size_t local_seats{};
+    std::size_t moon_trade{};
+    bool sample_objects{};
+    std::string promotion;
+    std::filesystem::path checkpoints;
     bool trace_direction{};
+    bool prepared_lunar_resource{};
+    bool trace_finish{};
     bool emit_input{};
     bool shim_format{};
 };
@@ -95,6 +111,14 @@ struct Options {
             options.courses = {parse_size(value("--course"), "course id")};
         } else if (arg == "--all-tracks") {
             all_tracks = true;
+        } else if (arg == "--record-promotions") {
+            options.checkpoints = value("--record-promotions");
+        } else if (arg == "--load-promotion") {
+            options.promotion = value("--load-promotion");
+        } else if (arg == "--sample-objects") {
+            options.sample_objects = true;
+        } else if (arg == "--championship") {
+            options.championship = true;
         } else if (arg == "--computers") {
             options.computers = parse_size(value("--computers"), "computer count");
         } else if (arg == "--seed") {
@@ -123,6 +147,19 @@ struct Options {
             options.armor = parse_u32(value("--armor"), "armor");
         } else if (arg == "--sample-direction") {
             options.sample_direction = parse_u32(value("--sample-direction"), "direction tick");
+        } else if (arg == "--trade-at-moon") {
+            options.moon_trade = parse_size(value("--trade-at-moon"), "trade-in model");
+        } else if (arg == "--local-season") {
+            options.championship = options.season = true;
+            options.local_seats = parse_size(value("--local-season"), "local seats");
+            if (!options.local_seats || options.local_seats > app::frontend_local_player_limit)
+                throw std::invalid_argument("expected one through four local players");
+        } else if (arg == "--season") {
+            options.championship = options.season = true;
+        } else if (arg == "--prepared-lunar-resource") {
+            options.prepared_lunar_resource = true;
+        } else if (arg == "--trace-finish") {
+            options.trace_finish = true;
         } else if (arg == "--trace-direction") {
             options.trace_direction = true;
         } else if (arg == "--emit-input") {
@@ -135,10 +172,11 @@ struct Options {
         } else if (arg == "--help" || arg == "-h") {
             std::cout
                 << "usage: versus_tracks DAT_PATH [--course N | --all-tracks] "
-                   "[--computers 0..7] [--max-ticks N] [--difficulty easy|medium|hard] "
+                   "[--record-promotions NEW_DIR] [--load-promotion PROFILE] "
+                   "[--championship | --season | --local-season 1..4] [--trade-at-moon 1..7] [--computers 0..7] [--max-ticks N] [--difficulty easy|medium|hard] "
                    "[--seed N] [--pilot-profile 0..63] [--pilot-start TICK] [--money N] "
                    "[--model 0..7] [--upgrade 0..5] [--armor 0..5] [--laps 1..8] "
-                   "[--trace-direction] [--sample-direction THROUGH_TICK] [--emit-input] [--format native|shim]\n"
+                   "[--prepared-lunar-resource] [--trace-direction] [--trace-finish] [--sample-direction THROUGH_TICK] [--emit-input] [--format native|shim]\n"
                 << "native input lines are: start_tick end_tick mask; mask bits are "
                    "1=accelerate, 2=brake, 4=left, 8=right\n"
                 << "shim input lines are: KEY=start:end:0xMASK\n";
@@ -147,10 +185,30 @@ struct Options {
             throw std::invalid_argument("unknown option: " + std::string(arg));
         }
     }
-    if (all_tracks) {
-        options.courses.resize(kCourseCount);
-        for (std::size_t i = 0; i < kCourseCount; ++i) options.courses[i] = i;
+    const auto count = options.championship ? championship_leagues * 5 : kCourseCount;
+    if (options.championship) {
+        options.computers = 7;
+        options.laps = app::ChampionshipSession::laps;
     }
+    if (all_tracks) {
+        options.courses.resize(count);
+        for (std::size_t i = 0; i < count; ++i) options.courses[i] = i;
+    }
+    if (options.prepared_lunar_resource &&
+        (!options.championship || options.promotion.empty() || !options.sample_direction ||
+         options.courses.size() != 1 || options.courses.front() < 36))
+        throw std::invalid_argument("prepared resource requires League H and course 36..39");
+    if (!options.checkpoints.empty() && (!options.season || options.local_seats || options.emit_input))
+        throw std::invalid_argument("record promotions only for Single Player seasons");
+    if (options.moon_trade > 7 || (options.moon_trade && !options.season))
+        throw std::invalid_argument("trade-in is available only in season runs");
+    if (options.season && (options.courses != std::vector<std::size_t>{0U} || options.model ||
+                           options.upgrade || options.armor ||
+                           (!options.promotion.empty() && (options.local_seats || options.emit_input)) ||
+                           (options.sample_direction && (!options.local_seats || options.moon_trade ||
+                                                         *options.sample_direction >= options.max_ticks)) ||
+                           (options.emit_input && options.local_seats)))
+        throw std::invalid_argument("--season owns course, stock purchase and upgrade progression");
     if (options.courses.empty() || options.computers > kMaximumComputers ||
         options.money < 10000 || options.money > 162000 || options.model > 7 ||
         options.laps < 1 || options.laps > 8 || options.upgrade > 5 || options.armor > 5 ||
@@ -159,7 +217,7 @@ struct Options {
         throw std::invalid_argument("invalid track, roster, tick limit or input-output combination");
     }
     for (const auto course : options.courses)
-        if (course >= kCourseCount) throw std::invalid_argument("course id must be in 0..34");
+        if (course >= count) throw std::invalid_argument("course outside selected mode");
     return options;
 }
 
@@ -236,7 +294,7 @@ struct Span {
 
 struct RunSummary {
     std::size_t course{};
-    std::size_t computers{};
+    std::size_t computers{}, humans{1};
     std::int32_t exit_tick{-1};
     bool race_finished{};
     std::size_t human_place{};
@@ -248,8 +306,17 @@ struct RunSummary {
     std::vector<unsigned> input_masks;
 };
 
+void load_promotion(const std::string& path, app::FrontendNavigationState& state) {
+    std::ifstream file(path, std::ios::binary);
+    formats::AsphaltDuellSaveFile::Bytes bytes;
+    if (!file.read(reinterpret_cast<char*>(bytes.data()), bytes.size()) || file.peek() != EOF)
+        throw std::runtime_error("invalid promotion profile");
+    app::load_frontend_profile(formats::AsphaltDuellSaveFile::load(bytes).value(), state);
+}
+
 [[nodiscard]] RunSummary run_course(DatReader& dat, std::size_t course_id,
-                                    const Options& options) {
+                                    const Options& options, app::RaceLaunch* launch = nullptr,
+                                    std::span<const unsigned> replay = {}) {
     const auto computers = options.computers;
     const auto difficulty = options.difficulty;
     const auto max_ticks = options.max_ticks;
@@ -264,60 +331,137 @@ struct RunSummary {
 
     const std::size_t participants = computers + 1U;
     std::array<RaceDriverSetup, kMaximumParticipants> grid{};
-    auto roster = make_versus_roster(computers, options.money, options.seed);
+    OriginalVersusCpuRoster roster;
+    VersusGridState starts;
+    const bool trace_setup = options.championship && options.sample_direction.has_value() && !launch;
+    std::vector<OriginalVersusSetupDraw> provisional;
+    auto* campaign = launch ? &launch->record.championship.value() : nullptr;
+    if (campaign) {
+        starts = campaign->starts;
+        roster.final_rng_state = campaign->objects_rng;
+    } else if (options.championship) {
+        app::FrontendNavigationState state;
+        state.player_emblems[0] = 0;
+        state.championship_difficulty = static_cast<app::ChampionshipDifficulty>(
+            static_cast<unsigned>(difficulty) + 1);
+        if (!options.promotion.empty()) load_promotion(options.promotion, state);
+        auto game = options.promotion.empty()
+            ? app::ChampionshipSession::create(state, options.seed)
+            : app::ChampionshipSession::restore(state, options.seed);
+        if (!options.promotion.empty() &&
+            (game.course() != (options.prepared_lunar_resource ? 35U : course_id) ||
+             game.progress.difficulty != difficulty ||
+             app::championship_car(game.participants[0].car, 0) != formats::AsphaltDuellSavedCar{} || game.participants[0].paint != 0))
+            throw std::runtime_error("expected a stock model-0 promotion from the route fixture");
+        if (trace_setup && !options.promotion.empty()) {
+            // Production retains only the loaded roster. Recover the temporary
+            // rows for the setup trace without consuming the live RNG again.
+            auto loaded = original_championship_restore(
+                *state.saved_championships.at(state.selected_driver_slot).roster, options.seed);
+            if (!loaded || loaded->rng_state_after != game.objects_rng)
+                throw std::runtime_error("inconsistent provisional CPU setup");
+            provisional = std::move(loaded->provisional_setup_draws);
+        }
+        starts = game.starts;
+        game.prepare_cpus();
+        for (const auto& participant : game.participants)
+            if (participant.cpu) roster.computers.push_back(*participant.cpu);
+        roster.final_rng_state = game.objects_rng;
+    } else {
+        roster = make_versus_roster(computers, options.money, options.seed);
+    }
     const auto controller_profile = original_cpu_parameters(options.pilot_profile, difficulty);
     if (!controller_profile) throw std::runtime_error("pilot profile is unavailable");
     for (std::size_t i = 0; i < participants; ++i) {
-        const auto resource = i ? roster.computers.at(i - 1).vehicle_resource_id
-            : formats::asphalt_duell_vehicle_model_resource_id(options.model, 0).value();
+        const auto* row = campaign ? &campaign->participants[i] : nullptr;
+        const auto* cpu = row ? (row->cpu ? &*row->cpu : nullptr)
+                              : (i ? &roster.computers.at(i - 1) : nullptr);
+        const auto paint = row ? row->paint : 0U;
+        const auto model = row ? row->car.model : options.model;
+        const auto resource = cpu ? cpu->vehicle_resource_id
+            : formats::asphalt_duell_vehicle_model_resource_id(model, paint).value();
+        if (options.championship && options.sample_direction)
+            std::cout << "driver=" << i << " resource=" << resource << " profile="
+                      << (cpu ? int(cpu->profile_id) : -1)
+                      << " laps=" << options.laps << '\n';
         auto storage = dat.load(resource, formats::asphalt_duell_mesh_max_payload_size);
         const auto decoded = formats::decode_asphalt_duell_mesh_payload(storage);
         const auto* mesh = std::get_if<formats::AsphaltDuellMeshPayloadView>(&decoded);
         if (!mesh) throw std::runtime_error("vehicle mesh failed to decode");
-        if (i) {
-            grid[i] = make_versus_cpu(*course, *mesh, roster.computers[i - 1], difficulty, options.laps);
+        if (cpu) {
+            grid[i] = make_versus_cpu(*course, *mesh, *cpu, difficulty, options.laps, starts);
         } else {
             const auto u = options.upgrade;
-            grid[i] = make_race_driver(*course, *mesh, 0, options.model, 0, options.laps,
-                OriginalVehicleParameters::from_model_index(options.model, u, u,
-                                                            options.armor.value_or(u)));
+            const auto* car = row ? &row->car : nullptr;
+            grid[i] = make_race_driver(*course, *mesh, i, model, paint, options.laps,
+                OriginalVehicleParameters::from_model_index(model, car ? car->motor : u,
+                    car ? car->tires : u, car ? car->armor : options.armor.value_or(u),
+                    course->course_theme()), starts);
         }
     }
     RaceDrivers race(world, std::span(grid).first(participants), navigation);
-    race.initialize_objects(roster.final_rng_state);
+    if (trace_setup) {
+        for (const auto& draw : provisional) qa::emit_setup_draw(draw);
+        roster.final_rng_state = qa::trace_versus_setup(race, roster);
+        std::cout << std::setprecision(17);
+        qa::emit_live_roster(race, grid, roster);
+        qa::emit_versus_equipment(-2, race, grid);
+    } else {
+        race.initialize_objects(roster.final_rng_state);
+    }
     std::array<bool, kMaximumParticipants> moved{};
     std::array<FunRefillState, kMaximumParticipants> prior{};
-    CpuDriver pilot_assist(*controller_profile, race.parameters(0U));
+    std::array<std::optional<CpuDriver>, kMaximumParticipants> pilots;
+    std::size_t first_human = participants;
+    for (std::size_t i = 0; i < participants; ++i) {
+        if (grid[i].controller) continue;
+        first_human = std::min(first_human, i);
+        pilots[i].emplace(*controller_profile, race.parameters(i));
+    }
     std::array<RaceRequest, kMaximumParticipants> requests{};
     std::array<CpuVehicle, kMaximumParticipants> vehicles{};
     RunSummary summary{};
     summary.course = course_id;
-    summary.computers = computers;
+    summary.humans = std::count_if(pilots.begin(), pilots.end(),
+                                   [](const auto& pilot) { return pilot.has_value(); });
+    summary.computers = participants - summary.humans;
     if (retain_input) summary.input_masks.reserve(max_ticks);
 
-    unsigned held_key_mask = 0U;
+    std::array<unsigned, kMaximumParticipants> held_keys{};
     for (std::int32_t tick = -1; tick < static_cast<std::int32_t>(max_ticks); ++tick) {
         for (std::size_t i = 0; i < participants; ++i)
             vehicles[i] = cpu_vehicle(race.car(i), race.parameters(i));
         const bool refresh = tick < 0 || (tick % 4) == 0;
-        // P0 receives keys only. A human has no controller to consume +a39,
-        // so the keyboard generator must not react to that persistent byte.
-        // Leave the actual P0 car and all opponent observations untouched.
-        auto keyboard_view = race.observe_cpu(0U);
-        keyboard_view.tactics.positive_contact_latched = false;
-        const auto assisted = pilot_assist.decide(
-            refresh, keyboard_view, std::span(vehicles).first(participants), 0U,
-            navigation);
-
-        if (tick >= 0 && (tick % 6) == 0) {
-            held_key_mask = race.session(0U).green() && std::uint32_t(tick) >= options.pilot_start
-                ? keyboard_mask(assisted) : 0U;
+        // A keyboard driver has no controller to consume +a39. Clear it
+        // only in the pilot observation, leaving the live car untouched.
+        for (std::size_t i = 0; i < participants; ++i) {
+            if (!pilots[i]) continue;
+            auto view = race.observe_cpu(i);
+            view.tactics.positive_contact_latched = false;
+            const auto assisted = pilots[i]->decide(
+                refresh, view, std::span(vehicles).first(participants), i, navigation);
+            if (!app::championship_input_sample_tick(tick)) continue;
+            const auto mask = tick >= 0 && static_cast<std::size_t>(tick) < replay.size()
+                ? replay[tick]
+                : race.session(i).green() && std::uint32_t(tick) >= options.pilot_start
+                      ? keyboard_mask(assisted) : 0U;
+            held_keys[i] = mask;
+            requests[i].input = original_input_from_drive_keys(
+                (mask & 0x04U) != 0U, (mask & 0x08U) != 0U,
+                (mask & 0x01U) != 0U, (mask & 0x02U) != 0U);
         }
-        if (tick >= 0 && retain_input) summary.input_masks.push_back(held_key_mask);
-        requests[0].input = original_input_from_drive_keys(
-            (held_key_mask & 0x04U) != 0U, (held_key_mask & 0x08U) != 0U,
-            (held_key_mask & 0x01U) != 0U, (held_key_mask & 0x02U) != 0U);
+        if (tick >= 0 && retain_input) summary.input_masks.push_back(held_keys[0]);
+        if (options.trace_finish) qa::emit_versus_finish(tick, race);
         const auto collisions = race.step(std::span(requests).first(participants));
+        if (trace_setup) {
+            for (std::size_t i = 1; i < participants; ++i)
+                qa::emit_circuit_decision(tick, i, race.decision(i));
+            qa::emit_versus_equipment(tick, race, grid);
+            if (options.sample_objects && tick >= 0) {
+                std::cout << std::setprecision(17);
+                qa::emit_circuit_objects(tick, race);
+            }
+        }
         const bool sample = tick >= 0 && options.sample_direction >= std::uint32_t(tick);
         if (options.trace_direction || sample) {
             for (std::size_t i = 0; i < participants; ++i) {
@@ -334,7 +478,7 @@ struct RunSummary {
                 std::cerr << std::setprecision(17) << "course=" << course_id
                           << " tick=" << tick << " driver=" << i << " count=" << d.wrong_way_ticks
                           << " segment=" << d.last_segment << " cp=" << d.checkpoint_progress
-                          << " lap=" << d.laps_started << " keys=" << (i ? 0 : held_key_mask)
+                          << " lap=" << d.laps_started << " keys=" << held_keys[i]
                           << " xyz=" << car.pos_x << ',' << car.pos_y << ',' << car.pos_z
                           << " vx=" << car.vel_x << " vy=" << car.vel_y
                           << " flag=" << d.crossing_flag << " yaw=" << car.yaw
@@ -343,7 +487,8 @@ struct RunSummary {
         }
         summary.damage += collisions.damage.size() + race.projectiles().hits().size();
         summary.pickups += race.collected().total();
-        for (std::size_t i = 1; i < participants; ++i) {
+        for (std::size_t i = 0; i < participants; ++i) {
+            if (pilots[i]) continue;
             const auto& car = race.car(i);
             if (!std::isfinite(car.pos_x) || !std::isfinite(car.pos_y) || !std::isfinite(car.pos_z))
                 throw std::runtime_error("nonfinite CPU position");
@@ -357,7 +502,7 @@ struct RunSummary {
             prior[i] = current;
         }
 
-        if (options.sample_direction &&
+        if (options.championship && options.sample_direction &&
             tick == static_cast<std::int32_t>(*options.sample_direction)) break;
         if (tick >= 0 && race.results().race_finished()) {
             summary.exit_tick = tick;
@@ -366,10 +511,15 @@ struct RunSummary {
         }
     }
 
-    summary.human_finished = race.results().place(0U).has_value();
-    summary.human_place = race.results().place(0U).value_or(0U);
-    for (std::size_t i = 1U; i < participants; ++i)
-    {
+    if (campaign && summary.race_finished) {
+        campaign->objects_rng = roster.final_rng_state;
+        for (const auto& [standing, award] : race.circuit_results(campaign->starts))
+            launch->record.circuit_finish.push_back({standing.participant, award, "CPU"});
+    }
+    summary.human_finished = race.results().place(first_human).has_value();
+    summary.human_place = race.results().place(first_human).value_or(0U);
+    for (std::size_t i = 0; i < participants; ++i) {
+        if (pilots[i]) continue;
         summary.computers_moved += moved[i];
         if (race.results().place(i)) ++summary.computer_finishers;
     }
@@ -379,7 +529,7 @@ struct RunSummary {
 void print_summary(std::ostream& out, const RunSummary& summary) {
     out << "course=" << summary.course
         << " computers=" << summary.computers
-        << " participants=" << summary.computers + 1U
+        << " participants=" << summary.computers + summary.humans
         << " human_finished=" << (summary.human_finished ? 1 : 0)
         << " human_place=";
     if (summary.human_finished) out << summary.human_place + 1U;
@@ -406,11 +556,164 @@ void emit_spans(const RunSummary& summary, bool shim_format) {
     }
 }
 
+// Campaign endurance check. The only aid is the same keyboard pilot
+// used by the course sweep. No injected finishes, car levels or balances.
+bool run_season(DatReader& dat, const Options& options) {
+    using namespace app;
+    using A = FrontendAction;
+    using S = FrontendScreen;
+    FrontendNavigationState state;
+    state.driver_names = {"Alpha", "Bravo", "Charlie", "Delta"};
+    state.selected_driver_slot = 0;
+    state.player_emblems = {0, 1, 2, 3};
+    state.split_championship = options.local_seats != 0U;
+    state.local_player_count = static_cast<std::uint8_t>(std::max<std::size_t>(1, options.local_seats));
+    for (std::uint8_t i = 1; i < state.local_player_count; ++i)
+        state.other_player_slots.at(i - 1) = i;
+    state.screen = S::championship_options;
+    const auto act = [&](A action) { (void)apply_frontend_action(state, action); };
+    constexpr std::array levels{A::select_championship_easy, A::select_championship_medium,
+                                A::select_championship_hard};
+    const auto level = static_cast<std::size_t>(options.difficulty);
+    if (options.promotion.empty()) {
+        act(levels.at(level));
+        act(A::confirm_championship_options);
+    } else {
+        load_promotion(options.promotion, state);
+        state.screen = S::main_menu;
+        act(A::open_single_player);
+        act(A::confirm_selected_driver);
+        if (state.single_player_choice != SinglePlayerChoice::load_championship)
+            throw std::runtime_error("expected driver 0 promotion");
+        act(A::confirm_single_player_setup);
+        if (state.screen != S::championship_menu || state.championship_league == 0 ||
+            static_cast<std::size_t>(state.championship_difficulty) != level + 1)
+            throw std::runtime_error("mismatched promotion or difficulty");
+    }
+    if (!options.checkpoints.empty() && !std::filesystem::create_directory(options.checkpoints))
+        throw std::runtime_error("expected a new checkpoint directory");
+    RaceSession session;
+    session.begin_championship(state, options.seed);
+    for (unsigned index = state.championship_league * 10U; index < championship_leagues * 10U; ++index) {
+        for (unsigned seat = 0; seat < state.local_player_count; ++seat) {
+            if (!index) act(A::buy_selected_vehicle);
+            if (state.screen != S::championship_menu || state.local_turn != seat)
+                throw std::runtime_error("expected the next Championship garage");
+            // Use normal selector and garage actions. No injected purchases.
+            const bool trade = options.moon_trade && state.championship_race == 0 &&
+                               state.championship_league == championship_leagues - 1;
+            if (trade) {
+                act(A::open_championship_car_selector);
+                for (std::size_t model = 0; model < options.moon_trade; ++model)
+                    act(A::vehicle_next);
+                act(A::buy_selected_vehicle);
+                if (state.screen != S::championship_menu || state.loadout.model != options.moon_trade)
+                    throw std::runtime_error("Moon trade-in failed");
+            }
+            act(A::open_championship_garage);
+            for (int purchase = 0; purchase < (trade ? 15 : 1); ++purchase) {
+                const auto prior = state.championship_credits;
+                act(state.loadout.motor < 5 ? A::garage_slot_motor
+                    : state.loadout.tires < 5 ? A::garage_slot_tire : A::garage_slot_armor);
+                if (state.funds_dialog_open) act(A::dismiss_funds_dialog);
+                if (state.championship_credits == prior) break;
+            }
+            act(A::close_garage);
+            act(A::start_championship);
+        }
+        if (state.screen != S::championship_race) throw std::runtime_error("season launch failed");
+        auto launch = session.prepare(state);
+        if (options.sample_direction) {
+            // Probe the first local launch through the same setup actions.
+            (void)run_course(dat, launch.course, options, &launch);
+            return true;
+        }
+        const auto first = launch.record.local_inputs[0].race_row;
+        const auto& campaign = launch.record.championship.value();
+        const auto& player = campaign.participants.at(first);
+        if (!options.emit_input)
+            std::cout << "race=" << index + 1 << " humans=" << +state.local_player_count
+                  << " first_human_id=" << +first << " profile=" << +player.driver_slot
+                  << " credits=" << campaign.progress.ledger[first].credits
+                  << " model=" << +player.car.model << " motor=" << +player.car.motor << " tires=" << +player.car.tires
+                  << " armor=" << +player.car.armor << " " << std::flush;
+        auto result = run_course(dat, launch.course, options, &launch);
+        if (!options.emit_input) print_summary(std::cout, result);
+        if (!result.complete()) return false;
+        (void)session.complete(state, std::move(launch), RaceExit::finished);
+        if (options.emit_input) {
+            // Publish both panels before continuing to the next launch.
+            emit_spans(result, options.shim_format);
+            for (const auto &row : state.post_race.rows)
+                std::cout << "R," << row.participant << ',' << row.kills << ',' << row.accidents
+                          << ',' << row.extras << ',' << row.rank << ',' << row.total
+                          << ',' << row.points << '\n';
+            act(A::championship_results_ok);
+            for (const auto &row : state.post_race.rows)
+                std::cout << "P," << row.participant << ',' << row.rating_points << '\n';
+            act(A::overall_rating_ok);
+            std::cout << "G," << state.championship_credits << ',' << state.championship_points[0]
+                      << ',' << +state.championship_rank[0] << ',' << +state.championship_race << '\n';
+            if (state.screen != S::championship_menu) return false;
+            // The shim restarts the same key stream on the second launch.
+            // Advance through the ordinary Start action without shopping.
+            act(A::start_championship);
+            auto next = session.prepare(state);
+            auto probe = options;
+            probe.sample_direction = 480;
+            probe.emit_input = false;
+            probe.trace_finish = false;
+            if (next.course != 1 || result.input_masks.size() <= *probe.sample_direction)
+                throw std::runtime_error("incomplete second launch");
+            (void)run_course(dat, next.course, probe, &next, result.input_masks);
+            std::cout << "S," << next.course << ',' << *probe.sample_direction << '\n';
+            return true;
+        }
+        act(A::championship_results_ok);
+        if (index % 10 == 9)
+            for (const auto& rating : state.post_race.rows)
+                std::cout << "rating id=" << rating.participant << " owner=" << rating.name
+                          << " points=" << rating.points << '\n';
+        act(A::overall_rating_ok);
+        for (unsigned i = 0; i < frontend_local_player_limit && state.screen == S::not_qualified; ++i)
+            act(A::not_qualified_ok);
+        if (state.screen == S::main_menu) break;
+        if (state.screen == S::new_league) {
+            const auto& saved = state.saved_championships[0];
+            if (!options.local_seats) {
+                auto file = formats::AsphaltDuellSaveFile::defaults(0);
+                store_frontend_profile(state, file);
+                if (saved.league != index / 10 + 1 || !saved.roster ||
+                    file.championship(0) != saved.roster)
+                    throw std::runtime_error("invalid promotion checkpoint");
+                if (!options.checkpoints.empty()) {
+                    const auto name = "league-" + std::to_string(saved.league) + ".ini";
+                    std::ofstream output(options.checkpoints / name, std::ios::binary);
+                    const auto& bytes = file.bytes();
+                    output.write(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+                    output.close();
+                    if (!output) throw std::runtime_error("failed to save checkpoint");
+                }
+            } else if (saved.present) {
+                throw std::runtime_error("local Championship wrote a save");
+            }
+            act(A::new_league_ok);
+        }
+    }
+    return state.screen == S::main_menu && state.post_race.ending_playbacks > 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv) try {
     const auto options = parse_options(argc, argv);
     DatReader dat(options.dat_path);
+    if (options.season) {
+        const bool passed = run_season(dat, options);
+        if (!options.emit_input && !options.sample_direction)
+            std::cout << "championship_won=" << passed << '\n';
+        return passed ? 0 : 1;
+    }
     std::vector<RunSummary> summaries;
     summaries.reserve(options.courses.size());
     for (const auto course : options.courses) {
@@ -423,7 +726,7 @@ int main(int argc, char** argv) try {
     const bool all_passed = std::all_of(summaries.begin(), summaries.end(), [](const auto& run) {
         return run.complete();
     });
-    return (all_passed || (options.sample_direction &&
+    return (all_passed || (options.championship && options.sample_direction &&
                            *options.sample_direction < options.max_ticks)) ? 0 : 1;
 } catch (const std::exception& error) {
     std::cerr << "versus_tracks: " << error.what() << '\n';
