@@ -191,10 +191,10 @@ block eleven terrain cells.
   tracks route. The native RNG lifetime is now one process-level stream
   (`simulation::FunGameplayRng`): seeded once at the first Fun launch, then
   continued by every race, in-race restart and mode switch. The consecutive
-  session test in `tests/fun_mode_session_test.cpp` (`Deathmatch -> CTF -> Keep ->
+  session test in `tests/fun/fun_mode_session_test.cpp` (`Deathmatch -> CTF -> Keep ->
   Restart`) does not exercise the RNG stream; RNG continuity is covered by
-  the asset-gated lifecycle block in `tests/fun_objective_candidates_asset_test.cpp`
-  and the seed-once check in `tests/fun_objective_candidates_test.cpp`.
+  the asset-gated lifecycle block in `tests/fun/fun_objective_candidates_asset_test.cpp`
+  and the seed-once check in `tests/fun/fun_objective_candidates_test.cpp`.
   See [candidate evidence](../analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md#repeated-launches-and-consecutive-matches)
   and [pause evidence](../analysis/evidence/MCR-12-FUN-PAUSE-CANCEL.md#capture-the-flag-pause-and-cancellation).
 
@@ -238,7 +238,7 @@ block eleven terrain cells.
   pulls (`60 -> 20` at tick `564`, `20 -> -20` at tick `577`, `source = 0`,
   `score[0] = 1`, exact `120`-tick respawn at tick `697`, `id=398`/`399`/`364`
   audio, `Attack Bonus!` split-screen frame `orig-2p-dm-laser-kill.png`), with
-  a matching deterministic regression in `tests/fun_mode_session_test.cpp`.
+  a matching deterministic regression in `tests/fun/fun_mode_session_test.cpp`.
   Narrow open items remain: natural 2P/multiplayer EMP slowdown, natural
   weapon-ID-8 multi-hit persistence, non-default multi-level garage upgrade
   matrices, and worlds `44–51` runtime samples. See
@@ -250,7 +250,7 @@ block eleven terrain cells.
   health `60 -> 20` (`source = 0`, tick 569), then `20 -> -20` (`active = 0`,
   `score[0] = 1`, tick 581), with respawn 120 updates later (tick 701,
   `health = 60`). A deterministic native regression in
-  `tests/fun_mode_session_test.cpp` replays both shots, attribution, scoring,
+  `tests/fun/fun_mode_session_test.cpp` replays both shots, attribution, scoring,
   combat matrix `[0][1] = 1`, and 120-update respawn. Moving targets, additional
   weapons, and multi-player result screens remain open. See
   [natural duel evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#natural-two-participant-deathmatch-missile-kill-and-respawn).
@@ -479,7 +479,7 @@ original Missile pickup path remains unobserved.
 - Standings (`FunModeSession::standings()`) rank by score and carry eliminations,
   self-destructions and a positional rank. Equal-score order and shared rank
   are inferred, not verified against the original.
-- The deterministic two-participant test (`tests/fun_mode_session_test.cpp`)
+- The deterministic two-participant test (`tests/fun/fun_mode_session_test.cpp`)
   drives kills, self-destruction with the penalty floor, 120-update respawn,
   the score limit and the 600-update runout through the session rules. Its hits
   are direct fixtures, not projectile physics.
@@ -750,7 +750,7 @@ approved-capture task.
   - Barrier collision in `CourseCollisionWorld::resolve_barrier_collision` (`src/simulation/original_physics.cpp`) now reconstructs canonical `FUN_00409650`: transforms the vehicle into an oriented bounding ellipse (1.5 longitudinal aspect stretch along forward heading `(fy, fx)`), evaluates candidate barrier edges (`neighbor < 0`), accumulates inward unit normal vectors, restores world-space normal, performs composite penetration correction, evaluates speed-dependent restitution `0.99 + 0.5 * clamp(vn / speed, -1.0, 0.0)`, damps tangential velocity, and resets grip state to drift (`+0x8b4 = 0`, `+0x8b0 = 1`).
   - Vehicle scenery occlusion in `native_race_viewer.cpp` decodes the visibility grid across all 35 Liga courses (removing the A1-only restriction). Viewport bounds passed to `build_native_visibility_runs` are converted to 640-pixel screen coordinates (`{bounds.x_origin, bounds.y_origin, bounds.x_origin + bounds.width / 2, bounds.y_origin + bounds.height}`, matching `course.camera[0]`), restoring scenery and bridge occlusion runs.
   - Layer codes from `FUN_004137a0` and `FUN_00413a10` are ported: vehicle visibility uses `surface_material == 0 ? 0x6 : 0x4` and ground shadow uses `surface_material == 0 ? 0x7 : 0x5`.
-  - Ground shadows across all 35 courses and 8 vehicle models now use the x86-reconstructed `project_native_race_ground_shadow` pipeline (`src/render/native_projection.cpp`, `src/app/native_race_viewer.cpp`) matching `FUN_004176d0` (`+0x2bc`), `FUN_00417830`, `FUN_00416f50` (`+0x11c`), `FUN_004138d0`, and `FUN_00413a60(mode=0)`, removing the canonical A1 hardcode and bounds-centered fallback. On canonical A1 it preserves exact vertices, `{286,214,374,242}` bounds, and the 539-pixel FNV-1a mask (`0x74a67a716043d250`); all 8 models (`0..7`) project valid in-viewport shadows, and `compare_mcr10_body_captures.py` passes `15/15` (`0x424278` captures, `bounds=eq`, `dy=[0,0]`, `max_abs_dx <= 0.013px`). **Airborne parity is now frame-verified** on the dense course-4 jump capture (2026-11-19): the original's body path consumes no height-above-ground state (the inferred `*119.0` anchor shift was removed; body centroid error 0 px at every sampled airborne tick), and the shadow's only height term is the instruction-verified `v118 = trunc((-voff*0.1 - h)*2560 + 0.5)` sun displacement applied equally to x and y (`2560*v118`; renderer scalars `[+0x10c]=2560`, `[+0x110]=0`, `[+0x114]=2560` from `FUN_00413450`); the apex frame diff dropped 5248 -> 55 px (84.8% over all 140 frames, tick 1040 frame-identical), with a focused height-step regression test in `tests/native_race_projection_asset_test.cpp`. Bounded residual (D-10 in `DEVIATIONS.md`): at mid-flight negative-pitch ticks the original's shadow quad is up to ~14 px taller than the native's (offset up to (19,10) px at tick 1090), apex and touchdown match; suspected shadow-mesh bounds difference under pitch, unverified. Remaining limits: static `(0, +pi/4)` sun configuration on a local flat ground plane; sloped terrain and frame-locked turning motion remain unverified against runtime captures. `native_renderer.cpp` scanline coordinates operate in 1280-pixel intermediate space aligning with `run.right_x * 2`. See [course-4 airborne render evidence](../analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md).
+  - Ground shadows across all 35 courses and 8 vehicle models now use the x86-reconstructed `project_native_race_ground_shadow` pipeline (`src/render/native_projection.cpp`, `src/app/native_race_viewer.cpp`) matching `FUN_004176d0` (`+0x2bc`), `FUN_00417830`, `FUN_00416f50` (`+0x11c`), `FUN_004138d0`, and `FUN_00413a60(mode=0)`, removing the canonical A1 hardcode and bounds-centered fallback. On canonical A1 it preserves exact vertices, `{286,214,374,242}` bounds, and the 539-pixel FNV-1a mask (`0x74a67a716043d250`); all 8 models (`0..7`) project valid in-viewport shadows, and `compare_mcr10_body_captures.py` passes `15/15` (`0x424278` captures, `bounds=eq`, `dy=[0,0]`, `max_abs_dx <= 0.013px`). **Airborne parity is now frame-verified** on the dense course-4 jump capture (2026-11-19): the original's body path consumes no height-above-ground state (the inferred `*119.0` anchor shift was removed; body centroid error 0 px at every sampled airborne tick), and the shadow's only height term is the instruction-verified `v118 = trunc((-voff*0.1 - h)*2560 + 0.5)` sun displacement applied equally to x and y (`2560*v118`; renderer scalars `[+0x10c]=2560`, `[+0x110]=0`, `[+0x114]=2560` from `FUN_00413450`); the apex frame diff dropped 5248 -> 55 px (84.8% over all 140 frames, tick 1040 frame-identical), with a focused height-step regression test in `tests/render/native_race_projection_asset_test.cpp`. Bounded residual (D-10 in `DEVIATIONS.md`): at mid-flight negative-pitch ticks the original's shadow quad is up to ~14 px taller than the native's (offset up to (19,10) px at tick 1090), apex and touchdown match; suspected shadow-mesh bounds difference under pitch, unverified. Remaining limits: static `(0, +pi/4)` sun configuration on a local flat ground plane; sloped terrain and frame-locked turning motion remain unverified against runtime captures. `native_renderer.cpp` scanline coordinates operate in 1280-pixel intermediate space aligning with `run.right_x * 2`. See [course-4 airborne render evidence](../analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md).
   - Subtle drifting wheel effect reconstructed from `FUN_0040bb80` (`0x40bba3`) and `0x423fe5`: visual steering angle is quantized to 8-bit angular units divided by `1.3 * pi`, then reconstructed with `2*pi/256`, producing the canonical `2.0 / 1.3 = 1.538x` front-wheel steer amplification during cornering and drift.
   - Model-derived wheelbase recovered from `FUN_00408590` at VA `0x408b39` (`field_7d0 - field_7cc`): populated from DAT mesh contact anchors (`OriginalVehicleContactAnchors::wheelbase`) and used by bicycle-model yaw integration. Together with Quick Race default upgrade levels `(0, 0)`, this achieves 100% grip agreement (0 slide samples) and reduces heading RMSE to `0.0386` rad on `flash2_row0_left_turn`.
 

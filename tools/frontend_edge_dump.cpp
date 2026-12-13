@@ -44,7 +44,7 @@ FrontendTransitionResult recorded_set_frontend_sound_volume(
 #define set_frontend_option_slider recorded_set_frontend_option_slider
 #define set_frontend_sound_volume recorded_set_frontend_sound_volume
 #define main frontend_navigation_test_main
-#include "../tests/frontend_navigation_test.cpp"
+#include "../tests/app/frontend_navigation_test.cpp"
 #undef main
 #undef apply_frontend_action
 #undef frontend_escape_action

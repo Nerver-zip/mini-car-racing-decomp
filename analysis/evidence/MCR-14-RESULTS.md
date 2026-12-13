@@ -151,7 +151,7 @@ Asset-free standalone regression:
 
 ```sh
 c++ -std=c++20 -Wall -Wextra -Wpedantic -Iinclude \
-  src/simulation/versus_results.cpp tests/versus_results_test.cpp \
+  src/simulation/versus_results.cpp tests/versus/versus_results_test.cpp \
   -o /tmp/mcr14-versus-results-test
 /tmp/mcr14-versus-results-test
 ```
@@ -312,7 +312,7 @@ health bar while hiding the Time Trial `BT:` label and both timing rows. The
 ordinal helper supports the eight legal places, right-aligns the digit at
 x=160, and places the suffix at `(160,9)`.
 
-`tests/time_trial_hud_test.cpp` covers the 2nd- and 8th-place sprite selection,
+`tests/render/time_trial_hud_test.cpp` covers the 2nd- and 8th-place sprite selection,
 color, placement and invalid-place guard, plus the Versus HUD timing-field
 suppression while retaining lap and ordinal content. The R31 eight-car frame at native tick 410 showed the same fourth-place
 ordinal as the Original terminal frame 409 in `20261212T142852Z-3033857`,
@@ -773,7 +773,7 @@ At RVA `0x20e80`, VA `0x420ec3` updates active car origins before
 At `0x407b73` the local point passes through `FUN_0040c850`.
 The matrix at `+0x56c` comes from the movement update. The rotation
 result rounds to float at `0x40c88c`. The addition of `+0xb68` at
-`0x407ba3..bad` rounds again. The [attachment test](../../tests/fun_low_health_latch_test.cpp)
+`0x407ba3..bad` rounds again. The [attachment test](../../tests/fun/fun_low_health_latch_test.cpp)
 checks both transformed positions from the scene dump. With the
 previous origin and sorted drawing, the 3020 frame improved from
 463 different RGB565 pixels to 264 before checking smoke. The test
@@ -863,7 +863,7 @@ All 2,016 rows matched. The first-row words concatenated in mode
 order 1, 0, increasing left, right and split, then codes (0,4),
 (4,0), (0,0), (4,4), have SHA-256
 `7857a5fe5e1b182f12d868ce556738ce20aaeb9eb6d0c5d1042805ca16e59dcb`.
-The [render tests](../../tests/vehicle_render_data_test.cpp)
+The [render tests](../../tests/render/vehicle_render_data_test.cpp)
 retain synthetic edge cases, batched aging and the captured
 angle and smoke-coordinate checks.
 

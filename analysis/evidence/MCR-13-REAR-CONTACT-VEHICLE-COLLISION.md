@@ -209,9 +209,9 @@ Ram-Booster is not added as a bonus. The only effect on a victim comes from
 
 | Target | Source | Checks |
 | --- | --- | --- |
-| `mcr_fun_rear_contact_tests` (`fun-rear-contact`) | `tests/fun_rear_contact_test.cpp` | Full-pool eviction through the world (600 deploys; pass 1 glue then oil by index; pass 2 lowest index; cluster eviction without fragments; consumption and expiry freeing a slot for reuse; the `object_slot_available` override). Non-deployer hit without latch, attribution, consumption; deployer latch before and after separation; oil and glue on a non-deployer with the deployer gated; EMP on a non-deployer and under protection; mine blocked by protection; target order; natural cluster expiry credited to the deployer (tick 109); hit-consumed cluster creates no fragments; 600-record shared cap. |
-| `mcr_combat_scenario_tests` (`combat-scenario`) | `tests/combat_scenario_test.cpp` (extended) | Mine vs a moving non-owner (30 damage, deployer untouched, attribution); oil and glue on a car driving through (recovery 180 and glue flag, object persists); EMP mine vs a moving non-owner; protected non-owner on a mine; cluster fragments vs a protected non-owner (the first fragment is blocked and spends the charge). |
-| `mcr_combat_vehicle_collision_tests` (`combat-vehicle-collision`) | `tests/combat_vehicle_collision_test.cpp` (new) | Default off (no events, no damage); head-on at 0.4, 0.8 and 1.2 with and without the source flag (boosted victim damage is higher and non-decreasing, the flagged car's own damage unchanged); stationary target; stationary overlap (zero amounts reported); Active armor blocks a boosted request in (15, 45] and lets a plain one through; attribution; validation of mass and extents. |
+| `mcr_fun_rear_contact_tests` (`fun-rear-contact`) | `tests/fun/fun_rear_contact_test.cpp` | Full-pool eviction through the world (600 deploys; pass 1 glue then oil by index; pass 2 lowest index; cluster eviction without fragments; consumption and expiry freeing a slot for reuse; the `object_slot_available` override). Non-deployer hit without latch, attribution, consumption; deployer latch before and after separation; oil and glue on a non-deployer with the deployer gated; EMP on a non-deployer and under protection; mine blocked by protection; target order; natural cluster expiry credited to the deployer (tick 109); hit-consumed cluster creates no fragments; 600-record shared cap. |
+| `mcr_combat_scenario_tests` (`combat-scenario`) | `tests/fun/combat_scenario_test.cpp` (extended) | Mine vs a moving non-owner (30 damage, deployer untouched, attribution); oil and glue on a car driving through (recovery 180 and glue flag, object persists); EMP mine vs a moving non-owner; protected non-owner on a mine; cluster fragments vs a protected non-owner (the first fragment is blocked and spends the charge). |
+| `mcr_combat_vehicle_collision_tests` (`combat-vehicle-collision`) | `tests/fun/combat_vehicle_collision_test.cpp` (new) | Default off (no events, no damage); head-on at 0.4, 0.8 and 1.2 with and without the source flag (boosted victim damage is higher and non-decreasing, the flagged car's own damage unchanged); stationary target; stationary overlap (zero amounts reported); Active armor blocks a boosted request in (15, 45] and lets a plain one through; attribution; validation of mass and extents. |
 
 Existing owner-only tests are unchanged: `fun-mode-session` (the owner-only
 `step()` results) and `combat-scenario` (the original cases) pass without edits.
@@ -309,7 +309,7 @@ P0 keys and equips the rear item; `fun_pair_replay` prints the glue flag and the
   identical on every tick through 700; position within 5e-9. P0 velocity within 1e-8.
 - No native change was needed in `fun_rear_mine_world.hpp`, `fun_rear_pool.hpp`,
   `fun_emp_state.hpp` or `fun_front_projectile_world.hpp` for these rows.
-- Regression: `tests/fun_rear_pair_asset_test.cpp` (ctest `fun-rear-pair-local-asset`, status 77
+- Regression: `tests/fun/fun_rear_pair_asset_test.cpp` (ctest `fun-rear-pair-local-asset`, status 77
   when the DAT is absent) checks the EMP mine rows, the cluster expiry and eight fragments, and the
   Ram-Booster pair below.
 
@@ -390,8 +390,8 @@ native results are from the offline replay (no Wine in this round).
 - **Decision.** D-31 is removed from `docs/DEVIATIONS.md`: the native routine and pair order
   match the original, and the gap was a reference-replay setup error (kept in
   `docs/QA-HARNESS.md`). The routine was not changed. The only native change is the probe gate,
-  with a test in `tests/combat_vehicle_collision_test.cpp` (no event or damage before the first tick). Regression for the
-  overlap: `test_captured_original_cluster_overlap` in `tests/vehicle_collision_test.cpp`,
+  with a test in `tests/fun/combat_vehicle_collision_test.cpp` (no event or damage before the first tick). Regression for the
+  overlap: `test_captured_original_cluster_overlap` in `tests/simulation/vehicle_collision_test.cpp`,
   asset-free, with the tick-499 pre-call and post-call bodies.
 - **Limits.** One overlap, one speed, zero relative velocity. The spark is not compared. The
   `FUN_0040d9b0` displacement with a nonzero approach speed is covered only by the two-driver

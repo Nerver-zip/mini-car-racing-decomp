@@ -1,0 +1,58 @@
+find_package(SDL3 3.2 CONFIG REQUIRED)
+find_package(OpenGL REQUIRED)
+
+add_library(mcr_native_renderer STATIC src/render/native_renderer.cpp)
+target_include_directories(mcr_native_renderer
+  PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_link_libraries(mcr_native_renderer
+  PUBLIC mcr_vehicle_render_data SDL3::SDL3
+  PRIVATE OpenGL::GL)
+target_compile_features(mcr_native_renderer PUBLIC cxx_std_20)
+
+add_executable(mcr_vehicle_viewer src/app/native_vehicle_viewer.cpp)
+target_link_libraries(mcr_vehicle_viewer PRIVATE mcr_native_renderer)
+
+add_library(mcr_native_race_app STATIC
+  src/app/native_race_viewer.cpp
+  src/platform/sdl_audio_backend.cpp
+  src/app/native_drive_loop.cpp
+  src/app/native_original_drive_loop.cpp)
+target_link_libraries(mcr_native_race_app
+  PUBLIC mcr_native_renderer mcr_vehicle_simulation)
+target_compile_features(mcr_native_race_app PUBLIC cxx_std_20)
+
+add_executable(mcr_race_viewer src/app/native_race_viewer_entry.cpp)
+target_link_libraries(mcr_race_viewer PRIVATE mcr_native_race_app)
+
+if(MCR_BUILD_TESTS)
+  add_executable(mcr_sdl_audio_backend_tests tests/audio/sdl_audio_backend_test.cpp
+    src/platform/sdl_audio_backend.cpp)
+  target_link_libraries(mcr_sdl_audio_backend_tests PRIVATE mcr_core SDL3::SDL3)
+  add_test(NAME sdl-audio-dummy COMMAND "${CMAKE_COMMAND}" -E env
+    SDL_AUDIO_DRIVER=dummy "$<TARGET_FILE:mcr_sdl_audio_backend_tests>")
+  add_test(NAME sdl-audio-unavailable COMMAND "${CMAKE_COMMAND}" -E env
+    SDL_AUDIO_DRIVER=mcr-invalid-driver "$<TARGET_FILE:mcr_sdl_audio_backend_tests>" fail)
+endif()
+
+add_library(mcr_native_track_renderer STATIC src/render/native_track_renderer.cpp)
+target_include_directories(mcr_native_track_renderer
+  PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_link_libraries(mcr_native_track_renderer
+  PUBLIC mcr_vehicle_render_data SDL3::SDL3
+  PRIVATE OpenGL::GL)
+target_compile_features(mcr_native_track_renderer PUBLIC cxx_std_20)
+
+add_executable(mcr_track_viewer src/app/native_track_viewer.cpp)
+target_link_libraries(mcr_track_viewer PRIVATE mcr_native_track_renderer)
+
+mcr_enable_warnings(mcr_native_renderer mcr_native_track_renderer mcr_vehicle_viewer
+  mcr_race_viewer mcr_track_viewer mcr_native_race_app)
+
+target_sources(mini-car-racing PRIVATE src/app/native_frontend.cpp src/app/native_vehicle_preview.cpp)
+target_link_libraries(mini-car-racing
+  PRIVATE mcr_frontend_compose mcr_native_race_app SDL3::SDL3)
+target_compile_definitions(mini-car-racing PRIVATE MCR_HAS_NATIVE_FRONTEND=1)
+add_executable(mcr_frontend_preview_states
+  tools/frontend_preview_states.cpp src/app/native_vehicle_preview.cpp)
+target_link_libraries(mcr_frontend_preview_states
+  PRIVATE mcr_frontend_compose mcr_native_race_app SDL3::SDL3)

@@ -127,7 +127,7 @@ and Jumpjet startup": original run `20261206T190810Z-1924040`, one level each of
 motor, tire and armor on the first (model 0) car. Tick 504 values: `+0x848 =
 5.849999785423279` (double), `+0x868 = 9.409500122070312` (float),
 `+0x904 = 80`. The generator reproduces all three exactly (anchor test in
-`tests/original_upgrade_formula_test.cpp`).
+`tests/simulation/original_upgrade_formula_test.cpp`).
 
 ## Native comparison
 
@@ -216,7 +216,7 @@ through `analysis/qa_harness/upgrade_native_dump.cpp`.
 
 Drag `+0x850` and roll `+0x858` (double) also equal native in every run. The
 1/1/1 row reproduces the captured anchor. The asset-free regression values are in
-`tests/original_upgrade_formula_test.cpp` (`test_runtime_rows`, 14 rows: the twelve
+`tests/simulation/original_upgrade_formula_test.cpp` (`test_runtime_rows`, 14 rows: the twelve
 rows above and the two Time Trial rows below).
 
 Level 4 is now covered for each category (motor 4 on model 1, tire 4 on model 3,
@@ -307,7 +307,7 @@ python3 analysis/qa_harness/upgrade_runtime_compare.py mcr13-upgrade-m0-222
 
 ## Tests
 
-- `tests/original_upgrade_formula_test.cpp` (new; registered in `CMakeLists.txt`
+- `tests/simulation/original_upgrade_formula_test.cpp` (new; registered in `CMakeLists.txt`
   as `original-upgrade-formula`). 144 golden rows (8 models x engine/tire/armor x
   levels 0..5, other categories at 0) carry the top, accel, health and nominal bit
   patterns. A reference re-implementation then checks all 1728 engine x tire x

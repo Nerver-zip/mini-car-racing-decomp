@@ -310,7 +310,7 @@ earned fourteenth periodic award.
 
 ## Native comparison
 
-`tests/fun_flag_world_test.cpp` replays the first run's original tick-828/829
+`tests/fun/fun_flag_world_test.cpp` replays the first run's original tick-828/829
 contact boundary through `FunFlagWorld` and `original_object_contact()`, using
 the captured initial objective and vehicle geometry. Native contact rejects
 tick 828 and acquires at tick 829, producing score 1 and carrier 0. The test

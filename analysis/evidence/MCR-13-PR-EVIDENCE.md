@@ -35,7 +35,7 @@ is written by the QA runner and is not committed.
   `feat(combat): opt-in race-loop car collision and scripted hosted shooters; ...`).
   Uncommitted at the time of this package:
   - new `include/mcr/simulation/vehicle_collision_extents.hpp` and
-    `tests/vehicle_collision_extents_test.cpp` (ctest `vehicle-collision-extents`,
+    `tests/simulation/vehicle_collision_extents_test.cpp` (ctest `vehicle-collision-extents`,
     asset-gated `vehicle-collision-extents-local-asset`);
   - `src/simulation/original_physics.cpp` (three functions beside the model bounds helpers);
   - `src/app/native_race_viewer.cpp` (opt-in `MCR_FUN_VEHICLE_COLLISIONS=1`);
@@ -45,8 +45,8 @@ is written by the QA runner and is not committed.
   - Other agent's uncommitted edits in the same tree (not part of this evidence and not
     reviewed here): `analysis/qa_harness/fun_pair_compare.py`, `fun_pair_replay.cpp`,
     `fun_prepared_pose_run.py`, `include/mcr/simulation/combat_scenario.hpp`,
-    `src/simulation/combat_scenario.cpp`, `tests/combat_vehicle_collision_test.cpp`,
-    `tests/vehicle_collision_test.cpp`.
+    `src/simulation/combat_scenario.cpp`, `tests/fun/combat_vehicle_collision_test.cpp`,
+    `tests/simulation/vehicle_collision_test.cpp`.
 - **Draft PR URL.** None. No `gh` command was run in this session, and no PR is recorded in
   the repository. Open the Draft PR with the body in section 9.
 - **Round 11 (uncommitted, 2026-12-08).** Terrain impact cues are emitted by the live drive loop and routed by the

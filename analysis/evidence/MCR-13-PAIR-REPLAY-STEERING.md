@@ -1,6 +1,6 @@
 ---
 title: "MCR-13 two-car replay steering: contact-anchor wheelbase, half-open key spans and P1 yaw quantization"
-summary: "Cause of the P0 lateral-velocity error under steering in the two-car replay: CombatScenario did not bind the model's contact anchors, so the steering yaw used the 0.4 m axle fallback instead of the model wheelbase 0.19542 m. Also records the original's keyboard-to-steer path (input poll, key query, latch), the half-open key-span mapping of the replay tool, and the P1 heading quantization. Asset-free per-tick regression in tests/combat_scenario_test.cpp."
+summary: "Cause of the P0 lateral-velocity error under steering in the two-car replay: CombatScenario did not bind the model's contact anchors, so the steering yaw used the 0.4 m axle fallback instead of the model wheelbase 0.19542 m. Also records the original's keyboard-to-steer path (input poll, key query, latch), the half-open key-span mapping of the replay tool, and the P1 heading quantization. Asset-free per-tick regression in tests/fun/combat_scenario_test.cpp."
 category: evidence
 status: current
 tags:
@@ -131,7 +131,7 @@ which matches the implied 0.19542 (probe program, not committed).
 
 ## Regression
 
-`tests/combat_scenario_test.cpp`, block "MCR-13 steering" (target `combat-scenario`):
+`tests/fun/combat_scenario_test.cpp`, block "MCR-13 steering" (target `combat-scenario`):
 - The embedded 42 rows (`kOriginalSteerTrace`, ticks 504..545: position x/y and planar
   vx/vy from the capture) are reproduced to `< 1e-6`. Observed worst difference: 1.2e-9.
   The fixture is the model 4 ellipse and anchors, with a flat test course. No DAT asset is
@@ -200,7 +200,7 @@ grid pose at tick 0; manifest `p0_keys` `[500,540,5]`, `[540,546,129]`, `[546,70
   (x) and 5.1e-9 (vx); ticks 546..700 within 1.2e-7 (x) and 5.6e-8 (vx); ticks 701..809 within
   1.1e-7 (x). The error grows smoothly through the right window and has no step at the 546 poll.
   No sign-dependent discontinuity appears; a sign error would give differences of order 0.1.
-- Embedded regression: `tests/combat_scenario_test.cpp`, `kOriginalRightSteerTrace` (ticks
+- Embedded regression: `tests/fun/combat_scenario_test.cpp`, `kOriginalRightSteerTrace` (ticks
   504..623, planar position and velocity), with the model 0 fixture `micro_right_steer_capture_car`
   on a flat course. The trace stops at tick 624: the original's P0 takes 8 health damage there
   (60 to 52) and its velocity jumps by about 2.7. The flat fixture has no course barrier, so the
@@ -263,7 +263,7 @@ ticks 499..700):
 Result: **native matches the Original for reverse from rest and for brake through zero, for both
 drivers.** No native change was needed.
 
-Embedded regression: `tests/combat_scenario_test.cpp`, `kOriginalReverseTrace` (P0 of
+Embedded regression: `tests/fun/combat_scenario_test.cpp`, `kOriginalReverseTrace` (P0 of
 `rev-both-a`, ticks 520..640) and `kOriginalBrakeTrace` (P0 of `rev-both-b`, ticks 520..620), on the
 model 0 flat fixture with the start yaw written as the shim writes it (1570796 micro-radians). The
 tolerance is 1e-6 on planar position and velocity. The flat fixture reproduces the full-course replay,

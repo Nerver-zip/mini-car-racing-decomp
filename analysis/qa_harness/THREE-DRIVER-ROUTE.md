@@ -43,7 +43,7 @@ against the Original trace, exact field values listed in the run record).
   through two aligned parked cars. P1 goes 60 to 20 at tick 528, P2 goes 60 to 20 at tick
   548, and P0 is not hit. The native three-car replay matches health, EMP, position and
   velocity of all three cars on 402 ticks each, and the projectile slots within 4.9e-9.
-- The portable test `tests/combat_three_car_disruptor_test.cpp` still proves the rule on
+- The portable test `tests/fun/combat_three_car_disruptor_test.cpp` still proves the rule on
   the production code without Wine. This run is the first Original evidence for the
   two-victim case.
 
@@ -206,7 +206,7 @@ round-7 build `f129c92c…` (the previous DLL is not kept in the repository).
   `weapon:5`, `weapon:6` with model 4, `defense:1`, `special:2`, control) are unchanged.
 - `analysis/qa_harness/fun_purchase_contact_run.py`: `--drivers 3`, `--buy1`, `--p2-key`,
   the three-driver seed, and per-driver summaries in the manifest.
-- `CombatScenario` (`combat_scenario.hpp`): **no change**. `tests/combat_three_car_disruptor_test.cpp`
+- `CombatScenario` (`combat_scenario.hpp`): **no change**. `tests/fun/combat_three_car_disruptor_test.cpp`
   (CTest `combat-three-car-disruptor`) is unchanged and still passes.
 
 ## Native and tool changes (round 10)

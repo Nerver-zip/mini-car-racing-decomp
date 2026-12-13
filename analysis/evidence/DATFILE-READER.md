@@ -121,7 +121,7 @@ contiguous partition, and skips with return code 77 if the ignored local
 explicit little-endian reads, validates that the table fits and that each
 payload stays outside the index and within the supplied file size, and widens
 arithmetic before checking the end offset. It does not read game files or
-assume all later builds share this layout. `tests/datfile_index_test.cpp`
+assume all later builds share this layout. `tests/formats/datfile_index_test.cpp`
 covers valid extents, little-endian values, out-of-range IDs, a truncated
 table, an extent starting before the payload, out-of-bounds extents, widened
 end calculations and zero-length compatibility.

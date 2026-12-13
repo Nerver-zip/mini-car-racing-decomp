@@ -104,7 +104,7 @@ tags:
 
 - `fun_weapon_muzzle` (`include/mcr/simulation/fun_projectile.hpp`) already builds `rotate(1,0,0)` from roll,
   `-pitch` and yaw, which equals the decode above. No change was needed.
-- Added test: `tests/fun_projectile_expiry_test.cpp`, block "Pitched muzzle direction" (pitch 0.17, roll 0.31, yaw
+- Added test: `tests/fun/fun_projectile_expiry_test.cpp`, block "Pitched muzzle direction" (pitch 0.17, roll 0.31, yaw
   0.4): direction equals `(cos p cos y, cos p sin y, sin p)` to 1e-6, roll does not change it, and a pitched
   Missile moves in z by `step * dz`, with `|dz| > 0.1`.
 
@@ -132,7 +132,7 @@ Native-only gaps closed this round (static decode, asset-free tests):
 - **Barrier damage float chain.** `original_barrier_impact` (`include/mcr/simulation/fun_damage.hpp`) stores the head-on
   term, `u`, the planar speed, `v.n/|v|` and the strength as float, as the x87 code does. The native had used double
   throughout. Search result: nominal speed `1.7640000581741333f` with forward (0.6, 0.8), normal (-0.8, 0.6) and velocity
-  (0.36, -0.15) gives amount 1 in the double chain and 2 in the float chain. Test: `tests/fun_damage_effects_test.cpp`.
+  (0.36, -0.15) gives amount 1 in the double chain and 2 in the float chain. Test: `tests/fun/fun_damage_effects_test.cpp`.
 - **Zero-speed case.** The x87 clamp stores -1 for an unordered `v.n/|v|` (speed 0). The helper does the same, so zero
   speed gives amount 0 as before.
 
@@ -189,9 +189,9 @@ No instruction writes 40. The reads include the `cmp` against 7 (`0x419bb9`, `0x
 | `src/simulation/original_physics.cpp` | `f_mag` stored as float (`0x408bd0`) | covered by the physics regression set (no new asset test) |
 | `src/simulation/original_physics.cpp` | Barrier damage and sound use `original_barrier_impact` (float chain) | `fun-damage-effects` (float case) |
 | `include/mcr/simulation/fun_damage.hpp` | New `original_barrier_impact` and `OriginalBarrierImpact` | `fun-damage-effects` |
-| `tests/original_physics_test.cpp` | New test | runs in `original-physics` |
-| `tests/fun_damage_effects_test.cpp` | Barrier float case, zero speed, clamp | runs in `fun-damage-effects` |
-| `tests/fun_projectile_expiry_test.cpp` | Pitched muzzle direction block | runs in `fun-projectile-expiry` |
+| `tests/simulation/original_physics_test.cpp` | New test | runs in `original-physics` |
+| `tests/fun/fun_damage_effects_test.cpp` | Barrier float case, zero speed, clamp | runs in `fun-damage-effects` |
+| `tests/fun/fun_projectile_expiry_test.cpp` | Pitched muzzle direction block | runs in `fun-projectile-expiry` |
 
 No inventory file, generated JSON or function-map row was changed. The new comment in `original_physics.cpp` refers to
 section 3 of this note.

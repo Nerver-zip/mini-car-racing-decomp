@@ -43,5 +43,5 @@ the earlier inferred `x_offset` interpretation. The RGB565 text blend at
 ## Implementation
 
 `mcr::formats::decode_system_font` (`include/mcr/formats/asphalt_duell_system_font.hpp`) parses a blob
-that the user extracts locally into the ignored `extracted/asphalt-duell/resources/`; `tests/system_font_test.cpp`
+that the user extracts locally into the ignored `extracted/asphalt-duell/resources/`; `tests/formats/system_font_test.cpp`
 checks it with a synthetic font and, when present, the local resource. Fonts are not committed.

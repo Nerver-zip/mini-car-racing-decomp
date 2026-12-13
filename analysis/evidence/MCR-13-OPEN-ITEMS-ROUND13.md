@@ -57,7 +57,7 @@ tags:
   `K_v = -w_v c |rel|`. The source's `+0xaa8` is not read. The velocity update (`avg + dv`, `e`, `c`, `w`) has no mass term.
 - **Inferred.** Momentum is not conserved: both victims get an equal-mass velocity update, and only damage depends on mass.
 - Native: `VehicleCollisionBody::nominal_mass` is per body and used only for `victim.nominal_mass` (the same reading).
-  Test `test_unequal_mass` (`tests/vehicle_collision_test.cpp`) checks the relation `J + 0.3 = K/(M/2)` for the second car
+  Test `test_unequal_mass` (`tests/simulation/vehicle_collision_test.cpp`) checks the relation `J + 0.3 = K/(M/2)` for the second car
   (light 6, heavy 1), the first car unchanged by the second car's mass, a heavier first car taking 0, and velocities identical
   across the mass choices (`1e-12`).
 
@@ -211,7 +211,7 @@ first dword is the kind (`0x14..0x17`), and the contact key is at row `+0x18`:
 | --- | --- | --- |
 | `include/mcr/simulation/vehicle_collision.hpp` | `original_restitution_term` (`x = -1` for `c < -1`), `original_spark_volume_byte` | `vehicle-collision` (`test_restitution_term`, `test_spark_volume_byte`) |
 | `src/simulation/vehicle_collision.cpp` | uses `original_restitution_term` (the only behaviour change is `c < -1`) | `vehicle-collision` |
-| `tests/vehicle_collision_test.cpp` | `test_separating_contact` (c > 0, zero damage, no spark, reflected normal speed), `test_unequal_mass`, `test_restitution_term`, `test_spark_volume_byte` | `vehicle-collision` |
+| `tests/simulation/vehicle_collision_test.cpp` | `test_separating_contact` (c > 0, zero damage, no spark, reflected normal speed), `test_unequal_mass`, `test_restitution_term`, `test_spark_volume_byte` | `vehicle-collision` |
 | `include/mcr/simulation/combat_cues.hpp`, `src/simulation/combat_cues.cpp` | `CombatCueEvent::volume`, `emit_collision_spark_cue`, `collision_spark_gain` | `combat-cues` (`test_collision_spark_event_and_gain`) |
 | `src/app/native_original_drive_loop.cpp` | sparks emitted with `emit_collision_spark_cue` (intensity kept) | `fun-vehicle-collision-pass` (unchanged), build |
 | `include/mcr/audio/combat_cues.hpp`, `src/audio/combat_cues.cpp` | `segment_tracked_volume_byte` (key 362 rule, not wired) | `combat-cues` (`test_segment_tracked_volume`) |

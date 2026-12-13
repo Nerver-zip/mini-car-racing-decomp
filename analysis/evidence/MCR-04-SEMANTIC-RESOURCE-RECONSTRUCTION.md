@@ -396,9 +396,9 @@ variant, and rejected bounds. The optional archive test resolves each table
 entry through `DatfileIndex::entry()` before parsing the corresponding local
 payload.
 
-`tests/mesh_payload_test.cpp` covers modes 0 and 1, integer vertex access,
+`tests/formats/mesh_payload_test.cpp` covers modes 0 and 1, integer vertex access,
 face fields, bounds, and truncated/oversized inputs. The optional local
-archive test `tests/mesh_payload_asset_test.cpp` verifies all 104 candidate
+archive test `tests/formats/mesh_payload_asset_test.cpp` verifies all 104 candidate
 payloads, signed-coordinate bounds, face-index bounds, triangle/quad shape,
 texture selectors and samples, pre-palette family differences, and palette
 variation. CTest invokes asset tests through

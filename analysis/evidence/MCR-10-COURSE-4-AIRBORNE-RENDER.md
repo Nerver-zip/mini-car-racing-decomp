@@ -143,7 +143,7 @@ max-channel > 24; per-tick connected components over the whole frame.
 
 ## Focused regression test (observed)
 
-`tests/native_race_projection_asset_test.cpp` now pins the airborne rule
+`tests/render/native_race_projection_asset_test.cpp` now pins the airborne rule
 after the canonical zero-height A1 checks: heights 0.25 and 0.5 must keep
 the shadow a pure translation of `(-25, +25)` px per step (bounds
 `{261,239,349,267}` and `{236,264,324,292}` from the canonical

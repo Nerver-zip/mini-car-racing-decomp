@@ -52,12 +52,12 @@ Only two Original audio logs exist in the checkout, both from the type-2 hazard 
 
 ### Tests added (both pass locally)
 
-- `combat-audio-playback` (asset-free, `tests/combat_audio_playback_test.cpp`): synthetic clips
+- `combat-audio-playback` (asset-free, `tests/audio/combat_audio_playback_test.cpp`): synthetic clips
   with one distinct waveform per key, output rate 22050 Hz (one clip frame per output frame,
   so the expected samples are exact). Each chain runs emitter, routing, policy, `AudioMixer::play`
   and `AudioMixer::mix`. The gain is also checked against an independent evaluation of the
   FUN_004429e0 table.
-- `combat-audio-local-asset` (asset-gated, `tests/combat_audio_asset_test.cpp`, through
+- `combat-audio-local-asset` (asset-gated, `tests/audio/combat_audio_asset_test.cpp`, through
   `run_canonical_dat_asset_test.py`): the eight keys 362, 368, 382, 397, 400, 409, 417 and 421
   are read through the portable index parser. Each is pinned by length and FNV-1a 64 hash of its
   raw bytes (regression values for the canonical archive), decoded as 22050 Hz mono U8, and mixed
@@ -95,7 +95,7 @@ observed, and no Original record of keys 362, 368, 421 or the terrain keys exist
   `include/mcr/simulation/fun_vehicle_collision_pass.hpp`): unset means on, `1` means on, `0` and
   any other value mean off. The viewer uses it for every Fun sandbox session with equipment, so
   the QA fixture now runs the pass by default.
-- `test_viewer_default_policy` in `tests/fun_vehicle_collision_pass_test.cpp` checks the five
+- `test_viewer_default_policy` in `tests/fun/fun_vehicle_collision_pass_test.cpp` checks the five
   cases above.
 
 ### Behaviour change to be aware of
@@ -182,7 +182,7 @@ variants and sprites are not played).
 ## 6. Validation (2026-12-08, this round)
 
 - `cmake --preset dev` and `cmake --build --preset dev`: built, with no new warnings
-  (one warning in `tests/fun_damage_effects_test.cpp`, which predates this round).
+  (one warning in `tests/fun/fun_damage_effects_test.cpp`, which predates this round).
 - `cmake --preset core` and `cmake --build --preset core`: built.
 - `ctest --preset dev` excluding the display-backed tests (`native-renderer-smoke`,
   `native-renderer-ghosting`, `native-track-renderer-texture-smoke`, `mcr06-canonical-appearance-validation`,

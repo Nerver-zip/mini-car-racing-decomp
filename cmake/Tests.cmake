@@ -1,0 +1,324 @@
+# A conventional unit test has one source under tests/, a target named
+# mcr_<stem>_tests and a dashed CTest name. Special commands, fixtures
+# and historical target names stay explicit below.
+function(mcr_unit_test source)
+  get_filename_component(stem "${source}" NAME)
+  string(REPLACE "_" "-" name "${stem}")
+  set(target "mcr_${stem}_tests")
+  add_executable(${target} "tests/${source}_test.cpp")
+  target_link_libraries(${target} PRIVATE ${ARGN})
+  mcr_enable_warnings(${target})
+  add_test(NAME "${name}" COMMAND ${target})
+endfunction()
+
+# Vehicle motion and replay
+add_executable(mcr_vehicle_simulation_tests
+  tests/simulation/vehicle_simulation_test.cpp)
+target_link_libraries(mcr_vehicle_simulation_tests
+  PRIVATE mcr_vehicle_simulation mcr_vehicle_render_data)
+mcr_enable_warnings(mcr_vehicle_simulation_tests)
+add_test(NAME vehicle-simulation
+  COMMAND mcr_vehicle_simulation_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/mcr09-drive-coherence.mcrtrace)
+add_test(NAME mcr09-drive-replay-fixture
+  COMMAND mcr_vehicle_replay
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/mcr09-drive-60s.mcrtrace)
+add_test(NAME mcr09-drive-coherence-replay-fixture
+  COMMAND mcr_vehicle_replay
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/mcr09-drive-coherence.mcrtrace)
+
+mcr_unit_test(simulation/vehicle_attributes mcr_vehicle_simulation)
+mcr_unit_test(simulation/original_physics mcr_vehicle_simulation mcr_vehicle_render_data)
+mcr_unit_test(simulation/original_upgrade_formula mcr_vehicle_simulation)
+
+# HUD and session rules
+mcr_unit_test(formats/course_minimap mcr_core)
+
+add_executable(mcr_system_font_tests tests/formats/system_font_test.cpp)
+target_link_libraries(mcr_system_font_tests PRIVATE mcr_core)
+mcr_enable_warnings(mcr_system_font_tests)
+add_test(NAME system-font COMMAND mcr_system_font_tests
+  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+
+add_executable(mcr_hud_sprite_tests tests/formats/hud_sprite_test.cpp)
+target_link_libraries(mcr_hud_sprite_tests PRIVATE mcr_core)
+mcr_enable_warnings(mcr_hud_sprite_tests)
+add_test(NAME hud-sprite COMMAND mcr_hud_sprite_tests
+  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+
+add_executable(mcr_texture_bank_tests tests/formats/texture_bank_test.cpp)
+target_link_libraries(mcr_texture_bank_tests PRIVATE mcr_core)
+mcr_enable_warnings(mcr_texture_bank_tests)
+add_test(NAME texture-bank COMMAND mcr_texture_bank_tests
+  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+
+mcr_unit_test(render/time_trial_hud mcr_core)
+mcr_unit_test(render/destruction_effect mcr_vehicle_render_data)
+mcr_unit_test(simulation/time_trial_session mcr_vehicle_simulation)
+mcr_unit_test(simulation/course_segment_crossing mcr_vehicle_simulation)
+
+# Fun and combat
+mcr_unit_test(fun/fun_mode_limit mcr_vehicle_simulation)
+mcr_unit_test(fun/fun_objective_candidates mcr_vehicle_simulation)
+mcr_unit_test(fun/fun_mode_session mcr_vehicle_simulation)
+mcr_unit_test(fun/fun_projectile_owner mcr_vehicle_simulation)
+mcr_unit_test(fun/fun_projectile_impact mcr_vehicle_simulation)
+mcr_unit_test(fun/fun_destruction_effects mcr_vehicle_simulation)
+mcr_unit_test(simulation/original_point_containment mcr_vehicle_simulation)
+mcr_unit_test(fun/fun_projectile_expiry mcr_vehicle_simulation)
+mcr_unit_test(fun/fun_tracer_line mcr_vehicle_render_data)
+
+# Replays the ignored local Original capture; skips (exit 77) when it is absent.
+add_executable(mcr_fun_line_pixels_verify analysis/qa_harness/fun_line_pixels_verify.cpp)
+target_link_libraries(mcr_fun_line_pixels_verify PRIVATE mcr_vehicle_render_data)
+mcr_enable_warnings(mcr_fun_line_pixels_verify)
+set(mcr_line_capture "${CMAKE_CURRENT_SOURCE_DIR}/analysis/raw/qa-harness/mcr13-v4-mg-line-c/qa-io")
+add_test(NAME fun-tracer-line-capture
+  COMMAND mcr_fun_line_pixels_verify "${mcr_line_capture}/fun_line_pixels.bin"
+          "${mcr_line_capture}/fun_line_dda.bin")
+set_tests_properties(fun-tracer-line-capture PROPERTIES SKIP_RETURN_CODE 77)
+
+# MCR-13 pass V6: original rear-object blits against the native sprite compositor. Each
+# test reads an ignored local Original capture and a local DAT 357 copy; it skips (77) when
+# either is absent.
+add_executable(mcr_fun_rear_sprite_verify analysis/qa_harness/fun_rear_sprite_verify.cpp)
+target_link_libraries(mcr_fun_rear_sprite_verify PRIVATE mcr_vehicle_render_data)
+mcr_enable_warnings(mcr_fun_rear_sprite_verify)
+set(mcr_rear_sprite_dat357 "${CMAKE_CURRENT_SOURCE_DIR}/analysis/raw/qa-harness/mcr13-r201-plasma-draw/dat357.bin")
+foreach(mcr_rear_run IN ITEMS mcr13-v1-mine-m4-a mcr13-v1-oil-m4-a
+     mcr13-v1-glue-m4-a mcr13-v1-emp-m4-a mcr13-v1-cluster-m6-a)
+  set(mcr_rear_dir "${CMAKE_CURRENT_SOURCE_DIR}/analysis/raw/qa-harness/${mcr_rear_run}/qa-io")
+  add_test(NAME fun-rear-sprite-${mcr_rear_run}
+    COMMAND mcr_fun_rear_sprite_verify "${mcr_rear_dir}/fun_rear_sprite_pixels.bin"
+            "${mcr_rear_sprite_dat357}" "${mcr_rear_dir}/fun_rear_sprite_visibility.bin")
+  set_tests_properties(fun-rear-sprite-${mcr_rear_run} PROPERTIES SKIP_RETURN_CODE 77)
+endforeach()
+
+mcr_unit_test(fun/fun_qa_stationary_participant mcr_vehicle_simulation)
+mcr_unit_test(fun/combat_scenario mcr_vehicle_simulation)
+mcr_unit_test(fun/combat_three_car_disruptor mcr_vehicle_simulation)
+mcr_unit_test(fun/combat_emp_latched_special mcr_vehicle_simulation)
+mcr_unit_test(audio/combat_cues mcr_vehicle_simulation)
+mcr_unit_test(audio/combat_audio_playback mcr_vehicle_simulation)
+mcr_unit_test(fun/fun_participant_combat mcr_vehicle_simulation)
+mcr_unit_test(fun/fun_vehicle_collision_pass mcr_vehicle_simulation)
+mcr_unit_test(simulation/original_object_contact mcr_vehicle_simulation)
+mcr_unit_test(fun/fun_flag_world mcr_vehicle_simulation)
+mcr_unit_test(simulation/vehicle_collision mcr_vehicle_simulation)
+mcr_unit_test(simulation/vehicle_collision_extents mcr_vehicle_simulation)
+mcr_unit_test(fun/fun_rear_contact mcr_vehicle_simulation)
+mcr_unit_test(fun/fun_damage_effects mcr_vehicle_simulation)
+mcr_unit_test(fun/combat_vehicle_collision mcr_vehicle_simulation)
+mcr_unit_test(fun/fun_garage_transfer mcr_vehicle_simulation)
+mcr_unit_test(fun/fun_session_lifecycle mcr_vehicle_simulation)
+mcr_unit_test(fun/fun_rear_pool mcr_vehicle_simulation)
+mcr_unit_test(fun/fun_low_health_latch mcr_vehicle_simulation)
+mcr_unit_test(fun/fun_nitro_flame_emitter mcr_vehicle_simulation)
+mcr_unit_test(fun/fun_mode_score mcr_vehicle_simulation)
+mcr_unit_test(fun/fun_flag_rule_order mcr_vehicle_simulation)
+mcr_unit_test(fun/fun_course_objects mcr_vehicle_simulation)
+mcr_unit_test(fun/fun_object_pass mcr_vehicle_simulation)
+
+# Ghosts and recordings
+add_executable(mcr_ghost_track_tests tests/simulation/ghost_track_test.cpp)
+target_link_libraries(mcr_ghost_track_tests PRIVATE mcr_vehicle_simulation)
+add_test(NAME ghost-track COMMAND mcr_ghost_track_tests)
+mcr_unit_test(simulation/original_vehicle_replay mcr_vehicle_simulation)
+mcr_unit_test(app/native_drive_loop_diagnostics mcr_vehicle_simulation)
+
+# Frontend and profiles
+add_executable(mcr_core_tests tests/app/version_test.cpp)
+target_link_libraries(mcr_core_tests PRIVATE mcr_core)
+add_test(NAME core-version COMMAND mcr_core_tests)
+
+add_executable(mcr_frontend_navigation_tests
+  tests/app/frontend_navigation_test.cpp)
+target_link_libraries(mcr_frontend_navigation_tests PRIVATE mcr_core)
+add_test(NAME frontend-navigation COMMAND mcr_frontend_navigation_tests)
+
+# Behaviour-edge enumeration; compiles the navigation test into the tool.
+add_executable(mcr_frontend_edge_dump tools/frontend_edge_dump.cpp)
+target_link_libraries(mcr_frontend_edge_dump PRIVATE mcr_core)
+if(NOT MSVC)
+  target_compile_options(mcr_frontend_edge_dump PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+if(Python3_Interpreter_FOUND)
+  add_test(NAME frontend-transition-coverage
+    COMMAND "${Python3_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/analysis/scripts/mcr_frontend_transition_coverage.py"
+      --check --dumper "$<TARGET_FILE:mcr_frontend_edge_dump>")
+endif()
+
+add_executable(mcr_frontend_garage_tests tests/app/frontend_garage_test.cpp)
+target_link_libraries(mcr_frontend_garage_tests PRIVATE mcr_core)
+add_test(NAME frontend-garage COMMAND mcr_frontend_garage_tests)
+
+add_executable(mcr_frontend_skin_tests tests/app/frontend_skin_test.cpp)
+target_link_libraries(mcr_frontend_skin_tests PRIVATE mcr_core)
+add_test(NAME frontend-skin COMMAND mcr_frontend_skin_tests)
+
+add_executable(mcr_frontend_compose_tests tests/app/frontend_compose_test.cpp)
+target_link_libraries(mcr_frontend_compose_tests PRIVATE mcr_frontend_compose)
+add_test(NAME frontend-compose COMMAND mcr_frontend_compose_tests)
+
+add_executable(mcr_datfile_index_tests tests/formats/datfile_index_test.cpp)
+target_link_libraries(mcr_datfile_index_tests PRIVATE mcr_core)
+add_test(NAME datfile-index COMMAND mcr_datfile_index_tests)
+
+add_executable(mcr_intro_playback_tests tests/app/intro_playback_test.cpp)
+target_link_libraries(mcr_intro_playback_tests PRIVATE mcr_core)
+add_test(NAME intro-playback COMMAND mcr_intro_playback_tests)
+
+# Resource formats
+add_executable(mcr_msd_tests tests/formats/asphalt_duell_msd_test.cpp)
+target_link_libraries(mcr_msd_tests PRIVATE mcr_core)
+add_test(NAME asphalt-duell-msd COMMAND mcr_msd_tests)
+
+add_executable(mcr_msd_decoder_tests tests/formats/asphalt_duell_msd_decoder_test.cpp)
+target_link_libraries(mcr_msd_decoder_tests PRIVATE mcr_core)
+add_test(NAME asphalt-duell-msd-decoder COMMAND mcr_msd_decoder_tests)
+
+add_executable(mcr_frontend_image_tests
+  tests/formats/asphalt_duell_frontend_image_test.cpp)
+target_link_libraries(mcr_frontend_image_tests PRIVATE mcr_core)
+add_test(NAME asphalt-duell-frontend-image COMMAND mcr_frontend_image_tests)
+
+add_executable(mcr_frontend_profile_tests tests/app/frontend_profile_test.cpp)
+target_link_libraries(mcr_frontend_profile_tests PRIVATE mcr_core)
+add_test(NAME frontend-profile COMMAND mcr_frontend_profile_tests)
+add_executable(mcr_profile_tests tests/formats/asphalt_duell_profile_test.cpp)
+target_link_libraries(mcr_profile_tests PRIVATE mcr_core)
+add_test(NAME asphalt-duell-profile COMMAND mcr_profile_tests)
+
+add_executable(mcr_destruction_mesh_tests
+  tests/formats/asphalt_duell_destruction_mesh_test.cpp)
+target_link_libraries(mcr_destruction_mesh_tests PRIVATE mcr_core)
+add_test(NAME asphalt-duell-destruction-mesh
+  COMMAND mcr_destruction_mesh_tests)
+
+add_executable(mcr_bm15_tests tests/formats/asphalt_duell_bm15_test.cpp)
+target_link_libraries(mcr_bm15_tests PRIVATE mcr_core)
+add_test(NAME asphalt-duell-bm15 COMMAND mcr_bm15_tests)
+
+add_executable(mcr_audio_clip_tests tests/audio/audio_clip_test.cpp)
+target_link_libraries(mcr_audio_clip_tests PRIVATE mcr_core)
+add_test(NAME audio-clip COMMAND mcr_audio_clip_tests)
+
+add_executable(mcr_datfile_catalog_tests tests/formats/datfile_catalog_test.cpp)
+target_link_libraries(mcr_datfile_catalog_tests PRIVATE mcr_core)
+add_test(NAME datfile-catalog-analysis COMMAND mcr_datfile_catalog_tests)
+
+add_executable(mcr_resource139_tests tests/formats/resource139_test.cpp)
+target_link_libraries(mcr_resource139_tests PRIVATE mcr_core)
+add_test(NAME resource139-decoder COMMAND mcr_resource139_tests)
+
+add_executable(mcr_mesh_payload_tests tests/formats/mesh_payload_test.cpp)
+target_link_libraries(mcr_mesh_payload_tests PRIVATE mcr_core)
+add_test(NAME asphalt-duell-mesh-payload COMMAND mcr_mesh_payload_tests)
+
+add_executable(mcr_course_payload_tests tests/formats/course_payload_test.cpp)
+target_link_libraries(mcr_course_payload_tests
+  PRIVATE mcr_vehicle_render_data)
+mcr_enable_warnings(mcr_course_payload_tests)
+add_test(NAME asphalt-duell-course-payload COMMAND mcr_course_payload_tests)
+
+add_executable(mcr_course_tile_pattern_tests
+  tests/formats/course_tile_pattern_test.cpp)
+target_link_libraries(mcr_course_tile_pattern_tests PRIVATE mcr_core)
+mcr_enable_warnings(mcr_course_tile_pattern_tests)
+add_test(NAME asphalt-duell-course-tile-pattern
+  COMMAND mcr_course_tile_pattern_tests)
+
+add_executable(mcr_course_tile_renderer_tests
+  tests/render/course_tile_renderer_test.cpp)
+target_link_libraries(mcr_course_tile_renderer_tests
+  PRIVATE mcr_vehicle_render_data)
+mcr_enable_warnings(mcr_course_tile_renderer_tests)
+add_test(NAME asphalt-duell-course-tile-renderer
+  COMMAND mcr_course_tile_renderer_tests)
+
+add_executable(mcr_course_tile_map_renderer_tests
+  tests/render/course_tile_map_renderer_test.cpp)
+target_link_libraries(mcr_course_tile_map_renderer_tests
+  PRIVATE mcr_vehicle_render_data)
+mcr_enable_warnings(mcr_course_tile_map_renderer_tests)
+add_test(NAME asphalt-duell-course-tile-map-renderer
+  COMMAND mcr_course_tile_map_renderer_tests)
+
+mcr_unit_test(app/course_viewer_navigation mcr_core)
+
+# Rendering and vehicle data
+add_executable(mcr_vehicle_resource_map_tests tests/formats/vehicle_resource_map_test.cpp)
+target_link_libraries(mcr_vehicle_resource_map_tests PRIVATE mcr_core)
+add_test(NAME asphalt-duell-vehicle-resource-map
+  COMMAND mcr_vehicle_resource_map_tests)
+mcr_unit_test(render/vehicle_mesh_obj_export mcr_vehicle_mesh_obj_export Threads::Threads)
+mcr_unit_test(render/vehicle_render_data mcr_vehicle_render_data)
+
+mcr_unit_test(render/scene_state mcr_vehicle_render_data)
+
+if(MCR_BUILD_VIEWER)
+  add_executable(mcr_native_renderer_smoke_tests
+    tests/render/native_renderer_smoke_test.cpp)
+  target_link_libraries(mcr_native_renderer_smoke_tests
+    PRIVATE mcr_native_renderer)
+  add_executable(mcr_native_renderer_ghosting_tests
+    tests/render/native_renderer_ghosting_test.cpp)
+  target_link_libraries(mcr_native_renderer_ghosting_tests
+    PRIVATE mcr_native_renderer)
+  add_executable(mcr_native_track_renderer_smoke_tests
+    tests/render/native_track_renderer_smoke_test.cpp)
+  target_link_libraries(mcr_native_track_renderer_smoke_tests
+    PRIVATE mcr_native_track_renderer)
+  mcr_enable_warnings(mcr_native_track_renderer_smoke_tests)
+  find_program(MCR_XVFB_RUN xvfb-run)
+  if(MCR_XVFB_RUN)
+    function(mcr_xvfb_test name target)
+      add_test(NAME "${name}"
+        COMMAND "${CMAKE_COMMAND}" -E env
+                --unset=WAYLAND_DISPLAY SDL_VIDEODRIVER=x11 SDL_VIDEO_DRIVER=x11
+                LIBGL_ALWAYS_SOFTWARE=1
+                SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip
+                "${MCR_XVFB_RUN}" -a
+                -s "-screen 0 800x600x24 +extension GLX +render -noreset"
+                "$<TARGET_FILE:${target}>")
+    endfunction()
+    mcr_xvfb_test(native-renderer-smoke mcr_native_renderer_smoke_tests)
+    mcr_xvfb_test(native-renderer-ghosting mcr_native_renderer_ghosting_tests)
+    mcr_xvfb_test(native-track-renderer-texture-smoke mcr_native_track_renderer_smoke_tests)
+  else()
+    message(WARNING "xvfb-run not found; native renderer smoke tests will not be registered")
+  endif()
+endif()
+
+add_executable(mcr_record_chain_tests tests/formats/record_chain_test.cpp)
+target_link_libraries(mcr_record_chain_tests PRIVATE mcr_core)
+add_test(NAME asphalt-duell-record-chain COMMAND mcr_record_chain_tests)
+
+include(cmake/AssetBinaries.cmake)
+
+# Differential harness and CPU tests
+foreach(component IN ITEMS cpu_parameters opponent_course_navigation cpu_driver
+                           versus_results versus_roster versus_seed_regression)
+  add_executable(mcr_${component}_tests tests/versus/${component}_test.cpp)
+  target_link_libraries(mcr_${component}_tests PRIVATE mcr_vehicle_simulation)
+  string(REPLACE "_" "-" test_name "${component}")
+  add_test(NAME ${test_name} COMMAND mcr_${component}_tests)
+endforeach()
+
+add_executable(mcr_fun_grid analysis/qa_harness/fun_grid.cpp)
+target_link_libraries(mcr_fun_grid PRIVATE mcr_vehicle_simulation mcr_vehicle_render_data)
+add_executable(mcr_fun_pair_replay analysis/qa_harness/fun_pair_replay.cpp)
+target_link_libraries(mcr_fun_pair_replay PRIVATE mcr_vehicle_simulation)
+add_executable(mcr_versus_grid_shadow analysis/qa_harness/versus_grid_shadow.cpp)
+target_link_libraries(mcr_versus_grid_shadow PRIVATE mcr_vehicle_simulation mcr_vehicle_render_data)
+add_executable(mcr_versus_tracks analysis/qa_harness/versus_tracks.cpp)
+target_link_libraries(mcr_versus_tracks PRIVATE mcr_vehicle_simulation)
+add_executable(mcr_versus_replay analysis/qa_harness/versus_replay.cpp)
+target_link_libraries(mcr_versus_replay PRIVATE mcr_vehicle_simulation mcr_vehicle_render_data)
+add_executable(mcr_pool_oracle analysis/qa_harness/pool_oracle.cpp)
+target_link_libraries(mcr_pool_oracle PRIVATE mcr_vehicle_simulation)
+add_executable(mcr_damage_oracle analysis/qa_harness/damage_oracle.cpp)
+target_link_libraries(mcr_damage_oracle PRIVATE mcr_vehicle_simulation)
+add_executable(mcr_state_oracle analysis/qa_harness/state_oracle.cpp)
+target_link_libraries(mcr_state_oracle PRIVATE mcr_vehicle_simulation)

@@ -97,7 +97,7 @@ decisions live in `frontend_navigation` (`frontend_focus_direction`,
 `frontend_step_focus`, `frontend_escape_action`, `frontend_combo_key`,
 `frontend_restores_focus`); `native_frontend.cpp` maps SDL keys and lists the
 controls in template order. Tests: `test_keyboard_rules` in
-`tests/frontend_navigation_test.cpp` and scenario
+`tests/app/frontend_navigation_test.cpp` and scenario
 `analysis/qa_harness/scenarios/frontend-keyboard.json` (native only; it is not
 a pixel or recorded-sound comparison).
 

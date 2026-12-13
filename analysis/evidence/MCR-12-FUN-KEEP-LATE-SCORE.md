@@ -55,7 +55,7 @@ awards; see [natural Keep evidence](MCR-12-FUN-NATURAL-KEEP.md).
 
 ## Native comparison
 
-`tests/fun_flag_world_test.cpp` starts from the sampled natural world-41 Keep
+`tests/fun/fun_flag_world_test.cpp` starts from the sampled natural world-41 Keep
 pickup, holds the carrier pose, and checks fourteen periodic intervals. The
 native sequence reaches score 15 at relative update 3,374; its fourteenth
 interval is bounded by this original prepared-score sample. This exercises the

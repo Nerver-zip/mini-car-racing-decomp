@@ -58,7 +58,7 @@ Activation by a mouse release over the pressed button was observed in the
 ## Native
 
 `app::FrontendRaceBox` (portable, `test_race_box_input` in
-`tests/frontend_navigation_test.cpp`) holds these rules; `run_race_dialog`
+`tests/app/frontend_navigation_test.cpp`) holds these rules; `run_race_dialog`
 feeds it, draws DAT 112 for a held button and still drains queued events and
 presents once per batch. Key repeats move the focus again (inferred from the
 untested repeat bit, as for menus). Before this change native wrapped the

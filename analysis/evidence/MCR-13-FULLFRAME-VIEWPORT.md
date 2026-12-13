@@ -431,7 +431,7 @@ This round supersedes the olive-object and Laser statements of rounds 3 and 4 an
 
 - The Original P1 is prepared at tick 499 with z = 0.04 m (`FUN_PREPARE_POSE` z 40000 micro-units, `FUN_PREPARE_CAR=1`). Rows 499 to 517 of `fun_duel_pose.bin` (n = t - 498) fit `z(n) = 0.04 - (0.04/192) n(n+1)/2` to float precision (n = 1: 0.0397917; n = 19: 0.0004167). Row 518 (the laser hit, health 60 to 20) has z = 0. Forward y falls from 1.0 to 0.997218 by 518 and returns to 1.0 at 519. The post-hit rise (0.00109 at 519) and the touchdown clamp at 518 are not explained.
 - Native QA-only change (default off): `MCR_QA_FUN_TARGET_DROP=1`, which requires `MCR_QA_FUN_TARGET_PHYSICS=1`. It calls `FunQaStationaryParticipants::prepare_original_drop_height(0.04)` at native tick 396 (`src/app/native_original_drive_loop.cpp`), and the target then runs the production vehicle physics. The native target's z, forward y and hit match Original rows 499 to 524 with the offset native N = Original N + 104 (max |dz| 3.1e-10 over native 394 to 420; `target=` sidecar lines against `fun_duel_pose.bin`).
-- Regression: the new block in `tests/fun_qa_stationary_participant_test.cpp` (CTest `fun-qa-stationary-participant`) checks z(1..19) on a flat world against the formula to 1e-6. Touchdown is not asserted: the flat world does not clamp at n = 20 (z = -0.00375), so the course run's z = 0 at the hit is not isolated.
+- Regression: the new block in `tests/fun/fun_qa_stationary_participant_test.cpp` (CTest `fun-qa-stationary-participant`) checks z(1..19) on a flat world against the formula to 1e-6. Touchdown is not asserted: the flat world does not clamp at n = 20 (z = -0.00375), so the course run's z = 0 at the hit is not isolated.
 
 ### Laser post-kill camera (observed; QA-only fix)
 

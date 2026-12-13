@@ -49,7 +49,7 @@ Original: `observed` (captured or traced input with its result), `static`
 citation; the default). Observed means at least once in some folded context,
 and says nothing about pixels, timing or sound.
 
-Native: `unit` means `tests/frontend_navigation_test.cpp` executes the edge
+Native: `unit` means `tests/app/frontend_navigation_test.cpp` executes the edge
 (not that it asserts every field). `scenario` means a script in
 `analysis/qa_harness/scenarios/` reaches it when its inputs are replayed through the portable
 model and its expected screens match. The SDL frontend is not run by this

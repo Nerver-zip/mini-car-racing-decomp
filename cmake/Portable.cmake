@@ -1,0 +1,91 @@
+add_library(mcr_core STATIC
+  src/app/frontend_navigation.cpp
+  src/app/frontend_garage.cpp
+  src/app/frontend_profile.cpp
+  src/audio/audio_clip.cpp
+  src/audio/audio_mixer.cpp
+  src/audio/combat_cues.cpp
+  src/audio/race_audio_controls.cpp
+  src/audio/race_voice.cpp
+  src/core/version.cpp
+  src/formats/asphalt_duell_record_chain.cpp
+  src/formats/asphalt_duell_resource139.cpp
+  src/formats/asphalt_duell_mesh_payload.cpp
+  src/formats/asphalt_duell_course.cpp
+  src/formats/asphalt_duell_frontend_image.cpp
+  src/formats/asphalt_duell_bm15_sprite_bank.cpp
+  src/formats/asphalt_duell_destruction_mesh.cpp
+  src/formats/asphalt_duell_minimap.cpp
+  src/formats/asphalt_duell_msd.cpp
+  src/formats/asphalt_duell_msd_decoder.cpp
+  src/formats/asphalt_duell_profile.cpp
+  src/formats/asphalt_duell_tile_pattern.cpp
+  src/formats/asphalt_duell_vehicle_resource_map.cpp
+  src/formats/datfile_catalog.cpp
+  src/formats/datfile_index.cpp
+)
+target_include_directories(mcr_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_compile_features(mcr_core PUBLIC cxx_std_20)
+
+add_library(mcr_vehicle_simulation STATIC
+  src/simulation/original_physics.cpp
+  src/simulation/original_object_contact.cpp
+  src/simulation/time_trial_session.cpp
+  src/simulation/fun_mode_score.cpp
+  src/simulation/fun_mode_limit.cpp
+  src/simulation/fun_mode_session.cpp
+  src/simulation/fun_flag_world.cpp
+  src/simulation/fun_objective_candidates.cpp
+  src/simulation/combat_scenario.cpp
+  src/simulation/combat_cues.cpp
+  src/simulation/fun_participant_combat.cpp
+  src/simulation/fun_vehicle_collision_pass.cpp
+  src/simulation/race_driver.cpp
+  src/simulation/versus_results.cpp
+  src/simulation/versus_roster.cpp
+  src/simulation/cpu_driver.cpp
+  src/simulation/cpu_parameters.cpp
+  src/simulation/opponent_course_navigation.cpp
+  src/simulation/course_segment_crossing.cpp
+  src/simulation/ghost_track.cpp
+  src/simulation/original_vehicle_replay.cpp
+  src/simulation/vehicle_attributes.cpp
+  src/simulation/vehicle_simulation.cpp
+  src/simulation/vehicle_collision.cpp
+  src/simulation/vehicle_replay.cpp
+  src/simulation/vehicle_replay_codec.cpp
+)
+target_include_directories(mcr_vehicle_simulation
+  PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_link_libraries(mcr_vehicle_simulation PUBLIC mcr_core)
+target_compile_features(mcr_vehicle_simulation PUBLIC cxx_std_20)
+
+# Portable software composition of the frontend screens (no SDL or files).
+add_library(mcr_frontend_compose STATIC src/app/frontend_compose.cpp)
+target_link_libraries(mcr_frontend_compose PUBLIC mcr_vehicle_simulation)
+
+add_library(mcr_vehicle_render_data STATIC
+  src/render/catalog_selection.cpp
+  src/render/asphalt_duell_course_tile_map_renderer.cpp
+  src/render/asphalt_duell_tile_renderer.cpp
+  src/render/material_diagnostic.cpp
+  src/render/native_scanline.cpp
+  src/render/native_projection.cpp
+  src/render/native_drive_scene.cpp
+  src/render/fun_projectile_visual.cpp
+  src/render/fun_tracer_line.cpp
+  src/render/native_visibility_runs.cpp
+  src/render/free_camera.cpp
+  src/render/course_map_projection.cpp
+  src/render/track_world_mesh.cpp
+  src/render/scene_state.cpp
+  src/render/orbit_camera.cpp
+  src/render/pinned_wheel_texture.cpp
+  src/render/vehicle_mesh.cpp
+)
+target_include_directories(mcr_vehicle_render_data
+  PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_link_libraries(mcr_vehicle_render_data PUBLIC mcr_core)
+target_compile_features(mcr_vehicle_render_data PUBLIC cxx_std_20)
+
+mcr_enable_warnings(mcr_core mcr_vehicle_simulation mcr_vehicle_render_data)

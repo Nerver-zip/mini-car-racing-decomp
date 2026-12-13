@@ -185,7 +185,7 @@ previous) is evaluated on every body tick, and while EMP is active the call retu
 copy to `previous`. The five call sites pass `emp.mask != 0`: the drive loop (extra and rear), `CombatScenario`
 (extra and rear) and the hosted rear deployment (`fun_participant_combat.cpp`). The rear sampler has the same
 deferral, because `FUN_0040aef0` returns before its rear branch too, and the native rear deployment is blocked by EMP
-(`owner.emp.mask == 0U`). Asset-free tests in `tests/fun_mode_session_test.cpp`: a press latched during EMP fires at
+(`owner.emp.mask == 0U`). Asset-free tests in `tests/fun/fun_mode_session_test.cpp`: a press latched during EMP fires at
 the first body tick after EMP clears; a press released before the clear does not; a press held through EMP is not a
 new edge; a Nitro activation at that edge spends one charge.
 

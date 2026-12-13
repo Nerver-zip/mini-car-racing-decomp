@@ -260,7 +260,7 @@ theme-9 capture.
 100% tests passed out of 1
 ```
 
-The added case in `tests/original_physics_test.cpp` uses the theme-9 fixture
+The added case in `tests/simulation/original_physics_test.cpp` uses the theme-9 fixture
 world (`CourseCollisionWorld::from_triangles(..., 9U)`), drives `vel_x + vel_y =
 1.25` so `u = 0`, and asserts `surface_index == 1`, health `80 → 78`,
 `oil_spin_timer == 8`, `oil_spin_dir == -0.064`, `vel_z > 0` and

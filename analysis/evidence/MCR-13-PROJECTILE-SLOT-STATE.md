@@ -399,7 +399,7 @@ ctest `core`: 98 tests, the same audit-check failure, `msd-local-asset` disabled
 `fun-projectile-original-trace-local-asset` pass in both presets against the canonical DAT
 (`extracted/asphalt-duell/datfile.dat`, SHA-256 beginning `0ee5d9ef`).
 
-Regression pins added to `tests/fun_projectile_owner_test.cpp` (asset-free, ctest
+Regression pins added to `tests/fun/fun_projectile_owner_test.cpp` (asset-free, ctest
 `fun-projectile-owner`):
 
 - D-28 advance: position `0x1.b92ep-5`, direction `-0x1.636ep-1`, speed `0x1.0069p+3`; the stored

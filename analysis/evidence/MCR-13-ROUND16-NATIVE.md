@@ -76,7 +76,7 @@ approach contact with a boosted car to the car-to-car evidence. It does not reac
 
 ### 1.4 Controls and the test
 
-- `tests/combat_emp_latched_special_test.cpp` (ctest name `combat-emp-latched-special`, asset-free: synthetic cruiser
+- `tests/fun/combat_emp_latched_special_test.cpp` (ctest name `combat-emp-latched-special`, asset-free: synthetic cruiser
   model on flat ground, the same fixture pattern as `combat_scenario_test.cpp`). It runs `CombatScenario` with a P1
   EMP-Missile (weapon 6, one round) and a P0 Nitro charge:
   - `latched`: P1 fires 504 to 509, P0 holds the extra key 700 to 1010. Checks: the hit sets EMP after the fire and

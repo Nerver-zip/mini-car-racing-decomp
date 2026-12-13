@@ -67,7 +67,7 @@ remains unverified.
 
 ## Native comparison
 
-`tests/fun_objective_candidates_asset_test.cpp` rebuilds the list from each
+`tests/fun/fun_objective_candidates_asset_test.cpp` rebuilds the list from each
 canonical DAT course and asserts all eleven original counts and FNV-1a64
 payload digests. The test also compares every decoded face-grid cell's ordered
 references on worlds 41-51. A direct run prints one count and digest per world;
@@ -172,8 +172,8 @@ the first Fun launch, from wall-clock milliseconds (`std::chrono::steady_clock`,
 see DEVIATIONS) with the optional `MCR_QA_FUN_RNG_SEED` override. Per-race
 setup, in-race restarts and mode switches continue the same state, and flag
 placement shares it with pickup refills. Headless coverage is in
-`tests/fun_objective_candidates_test.cpp` (seed-once semantics) and the
-asset-gated lifecycle block in `tests/fun_objective_candidates_asset_test.cpp`.
+`tests/fun/fun_objective_candidates_test.cpp` (seed-once semantics) and the
+asset-gated lifecycle block in `tests/fun/fun_objective_candidates_asset_test.cpp`.
 
 The QA config is:
 

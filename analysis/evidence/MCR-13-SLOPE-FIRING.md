@@ -156,7 +156,7 @@ already observed and are not counted. Observed cells: 28 to 62 of 120.
 
 ## 6. Regression test
 
-`tests/fun_slope_firing_asset_test.cpp` (CMake target `mcr_fun_slope_firing_asset_tests`, ctest `fun-slope-firing-local-asset`) uses the
+`tests/fun/fun_slope_firing_asset_test.cpp` (CMake target `mcr_fun_slope_firing_asset_tests`, ctest `fun-slope-firing-local-asset`) uses the
 canonical DAT, exits 77 when it is absent, and replays the static flat-car poses above through `FunFrontProjectileWorld` with vehicle
 model 0. It pins the Original tick and position values: corner Plasma at 533 (y 4.0916) and Quantumtorpedo at 562 (y 4.0732),
 open-gate Plasma at 521 (y 4.3264), closed-gate Plasma with no reflection and alive for 397 ticks, plateau Quantumtorpedo at 620,

@@ -66,7 +66,7 @@ Notes:
 
 ## 3. Replacement placement against the original (observed and native)
 
-`tests/fun_pickup_replacement_asset_test.cpp` (CTest `fun-pickup-replacement-local-asset`; asset-gated, status 77 skip when the DAT is absent) runs `place_fun_refill` on the canonical world-41 course from each captured pre-state RNG and car set. Its seven vectors are:
+`tests/fun/fun_pickup_replacement_asset_test.cpp` (CTest `fun-pickup-replacement-local-asset`; asset-gated, status 77 skip when the DAT is absent) runs `place_fun_refill` on the canonical world-41 course from each captured pre-state RNG and car set. Its seven vectors are:
 
 | Vector | Face | x bits | y bits | RNG after | Draws |
 | --- | ---: | --- | --- | --- | ---: |

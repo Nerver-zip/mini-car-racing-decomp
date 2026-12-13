@@ -202,7 +202,7 @@ DEVIATIONS entry is updated to say so.
 | `include/mcr/audio/sound_event.hpp` | `segment_tracked = 362`, `hazard_loop = 417` | `combat-cues` |
 | `include/mcr/simulation/combat_cues.hpp`, `src/simulation/combat_cues.cpp` | `emit_segment_tracked_cue`, `route_cue_events_with_volume`, `HazardLoopPresenter` | `combat-cues` (`test_segment_tracked_emission_and_volume_routing`, `test_spark_volume_reaches_recording_sink`, `test_hazard_loop_presenter_window`) |
 | `src/app/native_race_viewer.cpp` | spark and segment volumes to the record; queue gate in `play_sound`; hazard loop slot at the car; segment emission from the time-trial lap state; pass on by default (env rules) | build; the paths are not run (no window) |
-| `tests/fun_vehicle_collision_pass_test.cpp` | solo no-op; two-car equivalence with CombatScenario and Ram-Booster | `fun-vehicle-collision-pass` |
+| `tests/fun/fun_vehicle_collision_pass_test.cpp` | solo no-op; two-car equivalence with CombatScenario and Ram-Booster | `fun-vehicle-collision-pass` |
 | `docs/DEVIATIONS.md` | D-25 and D-30 rows; course-24 drift entry | (documentation; `check_docs.py`) |
 
 No inventory file, generated JSON or manual-review adjudication changed by hand.

@@ -41,7 +41,7 @@ cmake --build --preset dev --target mcr_versus_seed_regression_tests
 ctest --preset dev --no-tests=error -R '^versus-seed-regression$' --output-on-failure
 ```
 
-The [fixture](../tests/versus_seed_regression_test.cpp) checks profile order
+The [fixture](../tests/versus/versus_seed_regression_test.cpp) checks profile order
 and the gameplay RNG state immediately before the first pickup. It runs
 seven autonomous controllers through the countdown and launch on a flat
 synthetic course for Easy seed 10000 and Hard seed 25743. The first
