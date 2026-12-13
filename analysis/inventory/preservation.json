@@ -1446,11 +1446,12 @@
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/MCR-14-RESULTS.md",
+    "analysis/evidence/MCR-15-DIRECTION.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
     "docs/COMPARISON.md"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Lap/finish behavior is exercised by the 3,468-tick one-lap course-0 MATCH; other lap combinations remain open. RTE1 compares the current segment index and kind on courses 0 and 10. The Versus lap checks the signed remaining-distance update. Versus finish keys 362 and 363 use static rank and crossing evidence only. Original audio parity remains unverified. V11 matches the rear crossing fraction after contact. V16 verifies the prior fraction survives into the next grid. V17 checks ordered segment selection and the exact fraction in a prepared double crossing on course 30.",
+   "fidelity_scope": "Lap/finish behavior is exercised by the 3,468-tick one-lap course-0 MATCH; other lap combinations remain open. RTE1 compares the current segment index and kind on courses 0 and 10. The Versus lap checks the signed remaining-distance update. Versus finish keys 362 and 363 use static rank and crossing evidence only. Original audio parity remains unverified. V11 matches the rear crossing fraction after contact. V16 verifies the prior fraction survives into the next grid. V17 checks ordered segment selection and the exact fraction in a prepared double crossing on course 30. MCR-15 isolates the crossing flag and signed warning counter on a prepared forward return. The Easy two-driver direction protocol matches the original signed warning counter and crossing flag through the first eligible tick.",
    "id": "fn_0040c9f0",
    "implementation": "partial",
    "known_divergences": [],
@@ -1498,6 +1499,7 @@
     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#23-course-hazard-oil-capture-flag-and-object-contact-formula-round-211",
     "analysis/evidence/MCR-14-CPU.md",
+    "analysis/evidence/MCR-15-SETUP.md",
     "src/simulation/original_object_contact.cpp",
     "src/simulation/original_physics.cpp",
     "src/simulation/physics/contact.cpp",
@@ -1603,11 +1605,13 @@
     "analysis/evidence/MCR-10-START-GRID-QA.md",
     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
     "analysis/evidence/MCR-14-CPU.md",
+    "analysis/evidence/MCR-15-MOON.md",
+    "analysis/evidence/MCR-15-SETUP.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
     "src/simulation/physics/vehicle.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "35-course start-grid matrix; position correction matches within 4.95e-9. A purchased original Fun car and a native garage fixture match power, acceleration and health for one motor/tire/armor level; a second purchased-car run matches fourteen sampled upgraded motion states; other combinations and trajectories remain unverified. N1 verifies the setup solver iterate before the first dynamics step on fresh world-41 models 4 and 0. The isolated x86 upgrade blocks match six parameter fields at every model and level tuple on the normal theme. V16 checks the model-dependent grid offsets through the recovered starting coordinates.",
+   "fidelity_scope": "35-course start-grid matrix; position correction matches within 4.95e-9. A purchased original Fun car and a native garage fixture match power, acceleration and health for one motor/tire/armor level; a second purchased-car run matches fourteen sampled upgraded motion states; other combinations and trajectories remain unverified. N1 verifies the setup solver iterate before the first dynamics step on fresh world-41 models 4 and 0. The isolated x86 upgrade blocks match six parameter fields at every model and level tuple on the normal theme. V16 checks the model-dependent grid offsets through the recovered starting coordinates. MCR-15 checks the final theme 5 setup and 481 ticks of motion on prepared League H course 35.",
    "id": "fn_0040d440",
    "implementation": "partial",
    "known_divergences": [],
@@ -1672,14 +1676,17 @@
    "entry_rva": "0x0000e480",
    "entry_va": "0x0040e480",
    "evidence": [
-    "analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md"
+    "analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md",
+    "analysis/evidence/MCR-15-MOON.md",
+    "analysis/evidence/MCR-15-SETUP.md",
+    "src/simulation/original_physics.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Booster push exercised by course-4 ramp jump (push counter exact) and courses 20/23.",
+   "fidelity_scope": "Booster push exercised by course-4 ramp jump (push counter exact) and courses 20/23. Theme 5 has static and unit coverage only.",
    "id": "fn_0040e480",
    "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040e480",
    "primary_category": "game_logic"
   },
@@ -1778,6 +1785,7 @@
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
     "analysis/evidence/MCR-14-CPU.md",
+    "analysis/evidence/MCR-15-SETUP.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
     "include/mcr/render/time_trial_hud.hpp",
     "src/simulation/fun_mode_limit.cpp",
@@ -1950,6 +1958,7 @@
     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md",
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/MCR-14-RESULTS.md",
+    "analysis/evidence/MCR-15-SETUP.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
     "include/mcr/simulation/fun_rear_mine_world.hpp",
     "include/mcr/simulation/fun_rear_pool.hpp",
@@ -1996,6 +2005,7 @@
     "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
     "analysis/evidence/MCR-14-CPU.md",
+    "analysis/evidence/MCR-15-SETUP.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
     "include/mcr/simulation/fun_refill_world.hpp",
     "src/simulation/fun_flag_world.cpp"
@@ -3361,7 +3371,8 @@
    "evidence": [
     "analysis/evidence/MCR-10-START-GRID-DATA.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
-    "analysis/evidence/MCR-14-CPU.md"
+    "analysis/evidence/MCR-14-CPU.md",
+    "analysis/evidence/MCR-15-SETUP.md"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Initializes the selector owner; it tests `+0x3034` at VA `0x41930a`. Value 2 selects the profile path, stores 1, and calls `FUN_0041c220`; otherwise it writes `[0..7]` to `+0x337c` at `0x419326\u20130x419337` before calling `FUN_00419580` at `0x419347`. Selector 6 chooses unique Versus profiles between purchase sequences at 0x419254..2b2.",
@@ -3395,10 +3406,15 @@
     "analysis/evidence/MCR-10-START-GRID-QA.md",
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/MCR-14-SETUP.md",
+    "analysis/evidence/MCR-15-ACCOUNTING.md",
+    "analysis/evidence/MCR-15-PROGRESSION.md",
+    "analysis/evidence/MCR-15-SETUP.md",
+    "include/mcr/simulation/championship_progress.hpp",
+    "src/app/frontend/ending.cpp",
     "src/app/race_session.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "V12 and V16 observe mode-6 return, awards, purchases and relaunch. The remaining CPU balance is inferred.",
+   "fidelity_scope": "V12 and V16 observe mode-6 return, awards, purchases and relaunch. The remaining CPU balance is inferred. MCR-15 verifies the eight flags in 240 prepared qualification vectors. Budget and replacement flow have static evidence only.",
    "id": "fn_00419580",
    "implementation": "partial",
    "known_divergences": [],
@@ -3459,7 +3475,8 @@
     "analysis/evidence/MCR-03-RECORD-LINEAGE.md",
     "analysis/evidence/MCR-07-TRACK-INVENTORY.md",
     "analysis/evidence/MCR-10-START-GRID-DATA.md",
-    "analysis/evidence/MCR-10-START-GRID-QA.md"
+    "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "analysis/evidence/MCR-15-SETUP.md"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Dispatches coordinator selector `+0x3034` through a jump table at VA `0x41b0cc`. Value 3 reaches `FUN_00422290`; modes 1, 5 and 6 reach `FUN_00421f10`; values 7, 8 and 9 reach `FUN_004229f0`.",
@@ -3508,10 +3525,12 @@
     "analysis/evidence/MCR-10-START-GRID-DATA.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
     "analysis/evidence/MCR-14-CPU.md",
-    "analysis/evidence/MCR-14-SETUP.md"
+    "analysis/evidence/MCR-14-SETUP.md",
+    "analysis/evidence/MCR-15-ACCOUNTING.md",
+    "analysis/evidence/MCR-15-SETUP.md"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "V12 and V16 verify awards and place-based starting slots, including equal ratings. Nonzero lap-lead awards remain synthetic.",
+   "fidelity_scope": "V12 and V16 verify awards and place-based starting slots, including equal ratings. Nonzero lap-lead awards remain synthetic. MCR-15 also checks 32 prepared rows against the original x86 including cancellation and event-matrix attribution. Easy course 0 input-only Championship matched all eight visible awards and the human balance at race two. Natural cancellation remains unverified.",
    "id": "fn_0041b1c0",
    "implementation": "partial",
    "known_divergences": [],
@@ -3526,10 +3545,13 @@
    "evidence": [
     "analysis/evidence/MCR-10-START-GRID-QA.md",
     "analysis/evidence/MCR-14-CPU.md",
+    "analysis/evidence/MCR-15-RESTORE.md",
+    "analysis/evidence/MCR-15-ROSTER.md",
+    "analysis/evidence/MCR-15-SETUP.md",
     "src/simulation/versus_roster.cpp"
    ],
-   "fidelity": "not_compared",
-   "fidelity_scope": "Builds per-participant vehicle/configuration choices and updates participant records and the `+0x3000` selection-output count.",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "MCR-15 verifies setup RNG sites and resulting equipment on three fresh launches and two prepared restores. Internal pending queues and later purchases remain unverified.",
    "id": "fn_0041b4a0",
    "implementation": "partial",
    "known_divergences": [],
@@ -3544,10 +3566,12 @@
    "evidence": [
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/MCR-14-SETUP.md",
+    "analysis/evidence/MCR-15-ROSTER.md",
+    "analysis/evidence/MCR-15-SETUP.md",
     "src/simulation/versus_roster.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "V12 and V16 verify the successor equipment after a win and a crowded race. Queue removal and balances follow instruction evidence.",
+   "fidelity_scope": "V12 and V16 verify the successor equipment after a win and a crowded race. Queue removal and balances follow instruction evidence. MCR-15 compares first-race equipment across three Single Player difficulties. No direct capture of the purchase queue.",
    "id": "fn_0041bcc0",
    "implementation": "partial",
    "known_divergences": [],
@@ -3560,7 +3584,8 @@
    "entry_rva": "0x0001bfa0",
    "entry_va": "0x0041bfa0",
    "evidence": [
-    "analysis/evidence/MCR-14-CPU.md"
+    "analysis/evidence/MCR-14-CPU.md",
+    "analysis/evidence/MCR-15-SETUP.md"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Initialize new CPU participant and invoke vehicle selection.",
@@ -3590,12 +3615,13 @@
    "entry_rva": "0x0001c130",
    "entry_va": "0x0041c130",
    "evidence": [
-    "analysis/evidence/FRONTEND-LOAD-CHAMPIONSHIP.md"
+    "analysis/evidence/FRONTEND-LOAD-CHAMPIONSHIP.md",
+    "analysis/evidence/MCR-15-SETUP.md"
    ],
    "fidelity": "not_compared",
-   "fidelity_scope": "Writes the saved championship into the human driver's record after a promotion: league, difficulty, name cursor, and money, name index, car block and rank of eight participants.",
+   "fidelity_scope": "Writes the saved championship into the human driver's record after a promotion: league, difficulty, name cursor, and money, name index, car block and start slots of eight participants.",
    "id": "fn_0041c130",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_0041c130",
@@ -3608,6 +3634,7 @@
    "evidence": [
     "analysis/evidence/FRONTEND-LOAD-CHAMPIONSHIP.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "analysis/evidence/MCR-15-SETUP.md",
     "src/app/frontend/setup_actions.cpp"
    ],
    "fidelity": "verified_bounded",
@@ -3620,16 +3647,18 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0001c360",
    "entry_va": "0x0041c360",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-15-SETUP.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Game menu rank, race number and points needed.",
    "id": "fn_0041c360",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0041c360",
    "primary_category": "game_logic"
   },
@@ -3817,7 +3846,8 @@
    "evidence": [
     "analysis/evidence/MCR-10-ORIGINAL-CAMERA.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
-    "src/app/race/scene/other_cars.cpp"
+    "src/app/race/scene/other_cars.cpp",
+    "src/app/race/scene/presentation.cpp"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Sets the active renderer viewport, prepares a 13-dword view configuration, and passes renderer buffer base coordinator `+0x16c0` to `FUN_004234f0`; stores its returned pointer at coordinator `+0x16c8`. Reads the car graphics and shadow settings, overriding them in the Time Trial ([car graphics](../analysis/evidence/FRONTEND-CAR-GRAPHICS.md)).",
@@ -3868,12 +3898,14 @@
    "entry_va": "0x0041f960",
    "evidence": [
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
-    "analysis/evidence/MCR-10-START-GRID-QA.md"
+    "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "analysis/evidence/MCR-15-SETUP.md",
+    "src/app/drive/events.cpp"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Pause-dialog handler. Its in-race branch (`DAT_0046f164+0x5e68 != 0`) runs the Pause dialog (template `0x85`); result `0x430` (inferred Cancel race) calls `FUN_004231b0(this,0)` (rank order only), sets event result 2 and returns false; result `1` (Ok) resumes. The other branch opens frontend dialogs.",
    "id": "fn_0041f960",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_0041f960",
@@ -3905,6 +3937,7 @@
     "analysis/evidence/MCR-04-SEMANTIC-RESOURCE-RECONSTRUCTION.md",
     "analysis/evidence/MCR-10-START-GRID-DATA.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "analysis/evidence/MCR-15-SETUP.md",
     "formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md"
    ],
    "fidelity": "not_compared",
@@ -4112,6 +4145,7 @@
     "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
     "analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md",
     "analysis/evidence/MCR-14-CPU.md",
+    "analysis/evidence/MCR-15-SETUP.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
     "include/mcr/simulation/fun_initial_pickups.hpp",
     "include/mcr/simulation/fun_refill_placement.hpp"
@@ -4152,7 +4186,9 @@
     "analysis/evidence/MCR-10-START-GRID-DATA.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
     "analysis/evidence/MCR-14-CPU.md",
-    "formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md"
+    "analysis/evidence/MCR-15-SETUP.md",
+    "formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md",
+    "src/app/race/callbacks/versus.cpp"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Consumer of mode 1, 5 and 6 bundles. Walks 108-byte records, uses loop ordinal `i` as driver row, and copies descriptor sidecar `param_1+0x370` into an eight-element local start-slot array before calling `FUN_0041fce0`.",
@@ -4247,10 +4283,12 @@
    "entry_va": "0x004231b0",
    "evidence": [
     "analysis/evidence/MCR-10-START-GRID-QA.md",
-    "analysis/evidence/MCR-14-CPU.md"
+    "analysis/evidence/MCR-14-CPU.md",
+    "analysis/evidence/MCR-15-ACCOUNTING.md",
+    "analysis/evidence/MCR-15-SETUP.md"
    ],
-   "fidelity": "not_compared",
-   "fidelity_scope": "Rebuilds participant ordering at `+0x4148c` from active count `+0x40ffc`, arrays `+0x41018/+0x41038`, and flags at `+0x2af9c`; called with parameter 1 by `FUN_0041b1c0` and parameter 0 by `FUN_0041f960`.",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Four prepared eight-driver original x86 scenarios exercise the cached order and unfinished grouping. Natural interrupted races remain open.",
    "id": "fn_004231b0",
    "implementation": "partial",
    "known_divergences": [],
@@ -8488,6 +8526,7 @@
    "evidence": [
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/MCR-14-RESULTS.md",
+    "analysis/evidence/MCR-15-SETUP.md",
     "src/app/frontend/screens/results.cpp"
    ],
    "fidelity": "verified_bounded",
@@ -8504,7 +8543,8 @@
    "entry_rva": "0x000372c0",
    "entry_va": "0x004372c0",
    "evidence": [
-    "analysis/evidence/MCR-14-CPU.md"
+    "analysis/evidence/MCR-14-CPU.md",
+    "analysis/evidence/MCR-15-SETUP.md"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Sort rating by cumulative points for mode 6.",
@@ -9285,11 +9325,12 @@
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/MCR-14-RESULTS.md",
+    "analysis/evidence/MCR-15-DIRECTION.md",
     "include/mcr/render/time_trial_hud.hpp",
     "tests/render/time_trial_hud_test.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "V14 observes the last-lap banner visible at 560 and absent at 600 and 660.",
+   "fidelity_scope": "V14 observes the last-lap banner visible at 560 and absent at 600 and 660. MCR-15 traces viewport ownership and warning eligibility statically. Original warning pixels remain open.",
    "id": "fn_0043d5a0",
    "implementation": "implemented",
    "known_divergences": [],
@@ -11845,11 +11886,13 @@
    "evidence": [
     "analysis/evidence/FRONTEND-INTRO-DECODER.md",
     "analysis/evidence/FRONTEND-INVESTIGATION.md",
+    "analysis/evidence/MCR-15-SETUP.md",
     "src/app/frontend/assets.cpp",
+    "src/app/frontend/ending.cpp",
     "src/app/frontend/intro.cpp"
    ],
    "fidelity": "not_compared",
-   "fidelity_scope": "Selects its supplied archive resource and reads its header; startup supplies entry 358 during intro playback.",
+   "fidelity_scope": "Selects its supplied archive resource and reads its header; startup supplies entry 358 during intro playback and the Championship finale uses 359.",
    "id": "fn_0044e580",
    "implementation": "partial",
    "known_divergences": [],
@@ -12003,7 +12046,8 @@
    "evidence": [
     "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
     "analysis/evidence/MCR-07-COURSE-WORLD.md",
-    "analysis/evidence/MCR-07-TRACK-INVENTORY.md"
+    "analysis/evidence/MCR-07-TRACK-INVENTORY.md",
+    "analysis/evidence/MCR-15-SETUP.md"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Selector-table getter. Reads 12-byte triples from the ordinary table at VA `0x46cbb8` for rows 0\u20137, or from VA `0x46cf78` for row `-1`; the first dword yields the candidate resource ID.",
@@ -12323,16 +12367,20 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0004f7c0",
    "entry_va": "0x0044f7c0",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-15-ACCOUNTING.md",
+    "analysis/evidence/MCR-15-PROGRESSION.md",
+    "analysis/evidence/MCR-15-SETUP.md"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "All 24 valid threshold cells checked in prepared x86. No claim for invalid indices.",
    "id": "fn_0044f7c0",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044f7c0",
    "primary_category": "game_logic"
   },

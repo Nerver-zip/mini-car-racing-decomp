@@ -1,6 +1,6 @@
 ---
 title: "Project handoff"
-summary: "Playable modes, evidence limits, local verification and where to begin Championship work."
+summary: "Playable modes, evidence limits, local verification and Championship integration."
 category: handoff
 status: current
 tags:
@@ -11,10 +11,14 @@ tags:
 
 # Project handoff
 
-**Championship is next.** The English frontend has routes for setup, saved
-entries, buying a car, the garage and results. Race execution and progression
-are still open. The latest playable milestone is single-human Versus with
-native CPU drivers, merged in PR #25.
+**Offline Championship is in integration.** The campaign uses the circuit
+simulation and results shared with Versus. Evidence for individual stages
+varies. The [goal report](MCR-15-CHAMPIONSHIP-REPORT.md) separates the
+80-race keyboard pilot runs from route tests with prepared placings.
+A native Easy pilot advanced through eight leagues and won the title, and an earned
+Moon checkpoint loaded through the release menu. A [prepared winner](../analysis/evidence/MCR-15-ENDING.md#prepared-native-playback)
+exercised the release movie and returned to the menu without dropped frames.
+The first Easy original finish has [published results and a second launch](../analysis/evidence/MCR-15-ACCOUNTING.md#input-only-finish-and-settlement).
 
 Read the [code map](ARCHITECTURE.md) for ownership and entry points,
 [roadmap](ROADMAP.md) for scope and [comparison rules](COMPARISON.md) before
@@ -28,9 +32,10 @@ preserve previous milestones and historical test counts.
 | English frontend | Intro, drivers, bindings, options, mapped menu routes and local profile I/O. Use `--no-profile` for a disposable session. | [Routes](FRONTEND-STATE-GRAPH.md), [coverage](FRONTEND-TRANSITION-COVERAGE.md), [gaps](FRONTEND-GAPS.md) |
 | Time Trial | In-process race, countdown, laps, pause, restart, cancellation and course records. | [Time Trial report](MCR-10-TIME-TRIAL-REPORT.md), [contact and recovery](../analysis/evidence/QA-STATE-ORACLE.md) |
 | Versus | One human, zero to seven computers, three difficulties, equipment, awards, rating and rematches. | [CPU evidence](../analysis/evidence/MCR-14-CPU.md), [results and presentation](../analysis/evidence/MCR-14-RESULTS.md) |
+| Championship | Single Player New and Load, local turns and simultaneous controls, CPU grid, results, promotion and terminal handling. | [Setup](../analysis/evidence/MCR-15-SETUP.md), [advancement](../analysis/evidence/MCR-15-PROGRESSION.md), [views](../analysis/evidence/MCR-15-VIEWS.md) |
 | Fun | Solo Deathmatch, Capture the Flag and Keep the Flag on 11 selectable worlds. The ordinary setup creates no CPU opponents. | [Eligibility](../analysis/evidence/MCR-14-MODES.md#fun-modes-and-cpu-eligibility), [combat and equipment](../analysis/evidence/MCR-13-PARITY-MATRIX.md) |
 
-Split-screen and network race execution, full Championship saves,
+Network play, multi-human Versus and Fun,
 and general visual and audio equivalence remain open. Prepared QA
 participants and poses are fixtures. Keep their results separate from
 natural races.
@@ -46,24 +51,21 @@ paths still need individual comparisons.
 
 ## Where to start Championship
 
-1. Follow the [existing cases](../tests/app/navigation/championship.cpp)
-   through [setup](../src/app/frontend/setup_actions.cpp),
-   [garage](../src/app/frontend/garage_actions.cpp) and
-   [race navigation](../src/app/frontend/race_actions.cpp).
-   [SavedChampionship](../include/mcr/app/frontend_state.hpp) describes
-   the fields available today. Starting Championship from the game
-   menu returns `launch_unsupported_championship`. The course selector
-   shares this effect for unsupported rosters. [Menu events](../src/app/frontend/events.cpp)
-   currently launch Time Trial, Versus or Fun.
-2. Trace one original entry through the first race and the return to the
-   menu. Record what survives cancel, restart and finish. Establish the
-   participant order, economy, grid, points, qualification and save timing
-   from the pinned build before sharing any Versus rules.
-3. Use [RaceSession](../include/mcr/app/race_session.hpp) for state that
-   crosses the menu boundary. Keep per-tick rules in
-   [simulation](../src/simulation/) and cover them with [headless tests](../tests/).
-   The [existing session tests](../tests/app/race_session_test.cpp) exercise
-   a complete round trip without a window or game data.
+1. [RaceSession](../src/app/race_session.cpp) transfers the active campaign
+   between the menus and race. [ChampionshipSession](../src/app/championship_session.cpp)
+   binds cars and driver records to participant IDs. Grid slots and surviving
+   local seats have separate maps.
+2. [Circuit settlement](../src/simulation/race_driver.cpp) projects one award
+   per participant. Check [accounting](../analysis/evidence/MCR-15-ACCOUNTING.md)
+   and [qualification](../analysis/evidence/MCR-15-PROGRESSION.md) before changing
+   the shared calculation. The [route test](../tests/championship/route_test.cpp)
+   crosses seven promotions, reloads the profile and exercises elimination.
+3. Compare [initial grids](../analysis/evidence/MCR-15-ROSTER.md) with
+   `python3 -m analysis.qa_harness.championship_capture check easy`. Repeat
+   for Medium and Hard. Report prepared promotion loads separately. Whole
+   campaigns, all local seats, [Moon](../analysis/evidence/MCR-15-MOON.md)
+   trajectories and [endings](../analysis/evidence/MCR-15-ENDING.md) still
+   need natural original comparisons.
 
 ## Verify a change
 

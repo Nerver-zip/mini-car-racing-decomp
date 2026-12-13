@@ -30,9 +30,9 @@ tags:
 | `compiler_runtime` | 464 | 1 | 1 | 0 | 0 | 0 | 1 |
 | `platform_integration` | 62 | 17 | 3 | 0 | 0 | 0 | 3 |
 | `third_party_library` | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `game_logic` | 578 | 264 | 158 | 32 | 0 | 5 | 190 |
+| `game_logic` | 578 | 268 | 161 | 32 | 0 | 5 | 193 |
 | `unclassified` | 148 | 0 | 0 | 0 | 0 | 0 | 0 |
-| **Total** | **1359** | **282** | **162** | **32** | **0** | **5** | **194** |
+| **Total** | **1359** | **286** | **165** | **32** | **0** | **5** | **197** |
 
 ## Fidelity evidence bands
 
@@ -51,35 +51,35 @@ tags:
 
 ## Dimension totals (whole executable)
 
-**binary_understanding**: `uninvestigated` 480, `identified` 1, `analyzed` 308, `unresolved` 0, `not_applicable` 570
+**binary_understanding**: `uninvestigated` 478, `identified` 1, `analyzed` 310, `unresolved` 0, `not_applicable` 570
 
-**implementation**: `not_implemented` 507, `partial` 234, `implemented` 38, `replaced` 10, `outside_scope` 0, `not_applicable` 570
+**implementation**: `not_implemented` 503, `partial` 237, `implemented` 39, `replaced` 10, `outside_scope` 0, `not_applicable` 570
 
-**fidelity**: `not_compared` 590, `verified_bounded` 147, `verified_indirect` 32, `strong_equivalence` 0, `runtime_observational` 15, `known_divergence` 5, `not_applicable` 570
+**fidelity**: `not_compared` 587, `verified_bounded` 150, `verified_indirect` 32, `strong_equivalence` 0, `runtime_observational` 15, `known_divergence` 5, `not_applicable` 570
 
 ## Denominators and metrics
 
 | Scope | Functions | Investigated | Implemented (any) | Direct (bounded/runtime) | Indirect only | Strong eq. | Known divergence | Verified (any) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `whole_executable` | 1359 | 309 (22.7%) | 282 (20.8%) | 162 (11.9%) | 32 (2.4%) | 0 (0.0%) | 5 (0.4%) | 194 (14.3%) |
-| `internal_functions` | 1259 | 309 (24.5%) | 282 (22.4%) | 162 (12.9%) | 32 (2.5%) | 0 (0.0%) | 5 (0.4%) | 194 (15.4%) |
-| `application_functions` | 640 | 308 (48.1%) | 281 (43.9%) | 161 (25.2%) | 32 (5.0%) | 0 (0.0%) | 5 (0.8%) | 193 (30.2%) |
-| `game_logic_functions` | 578 | 286 (49.5%) | 264 (45.7%) | 158 (27.3%) | 32 (5.5%) | 0 (0.0%) | 5 (0.9%) | 190 (32.9%) |
-| `mapped_functions` | 300 | 300 (100.0%) | 275 (91.7%) | 161 (53.7%) | 32 (10.7%) | 0 (0.0%) | 5 (1.7%) | 193 (64.3%) |
+| `whole_executable` | 1359 | 311 (22.9%) | 286 (21.0%) | 165 (12.1%) | 32 (2.4%) | 0 (0.0%) | 5 (0.4%) | 197 (14.5%) |
+| `internal_functions` | 1259 | 311 (24.7%) | 286 (22.7%) | 165 (13.1%) | 32 (2.5%) | 0 (0.0%) | 5 (0.4%) | 197 (15.6%) |
+| `application_functions` | 640 | 310 (48.4%) | 285 (44.5%) | 164 (25.6%) | 32 (5.0%) | 0 (0.0%) | 5 (0.8%) | 196 (30.6%) |
+| `game_logic_functions` | 578 | 288 (49.8%) | 268 (46.4%) | 161 (27.9%) | 32 (5.5%) | 0 (0.0%) | 5 (0.9%) | 193 (33.4%) |
+| `mapped_functions` | 303 | 303 (100.0%) | 280 (92.4%) | 165 (54.5%) | 32 (10.6%) | 0 (0.0%) | 5 (1.7%) | 197 (65.0%) |
 | `race_path_functions` | 61 | 61 (100.0%) | 51 (83.6%) | 39 (63.9%) | 4 (6.6%) | 0 (0.0%) | 2 (3.3%) | 43 (70.5%) |
 
 ## Reconciliation
 
-- FUNCTION_MAP rows: 285
-- Unique addresses in the map: 304
-- Linked recognized functions: 300
-- Native implementation paths: 156 (69 shared by multiple original functions)
+- FUNCTION_MAP rows: 288
+- Unique addresses in the map: 307
+- Linked recognized functions: 303
+- Native implementation paths: 160 (71 shared by multiple original functions)
 - Addresses contained in a larger recognized function: 0
 - Addresses outside any recognized function: 4
 - Missing addresses: 0
-- Addresses mentioned only in FUNCTION_MAP prose: 26
+- Addresses mentioned only in FUNCTION_MAP prose: 25
 - Evidence-note addresses without a FUNCTION_MAP row: 6
-- Unique FUN_ addresses in evidence notes: 456 (438 exact, 13 contained, 5 in code gaps, 0 stale)
+- Unique FUN_ addresses in evidence notes: 462 (444 exact, 13 contained, 5 in code gaps, 0 stale)
 - Duplicate addresses: 7
 - Conflicting status addresses: 4 (4 adjudicated, 0 unresolved)
 

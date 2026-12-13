@@ -22,6 +22,7 @@ tracked `.md` file is listed here, has valid frontmatter, and has working links.
 | [README.md](../README.md) | Human-facing introduction, status, quick start. |
 | [AGENTS.md](../AGENTS.md) | Mandatory agent rules and safety invariants (current). |
 | [HANDOFF.md](HANDOFF.md) | Current state, open questions, next step, reproduction commands. |
+| [MCR-15-CHAMPIONSHIP-REPORT.md](MCR-15-CHAMPIONSHIP-REPORT.md) | Campaign coverage, validation and remaining checks. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Find the source files and tests for a change. Follow a race from menu selection through simulation and rendering to results. |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | PR requirements and test categories with commands. |
 
@@ -236,13 +237,24 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/MCR-10-START-GRID-COMPARISON.md](../analysis/evidence/MCR-10-START-GRID-COMPARISON.md) | Automated original-vs-native start-grid pixel comparison across all 35 courses, 8 models, and 7 start directions (44 retained in-race pairs). |
 | [analysis/evidence/MCR-10-ORIGINAL-CAMERA.md](../analysis/evidence/MCR-10-ORIGINAL-CAMERA.md) | Pinned-binary camera path, C2 numeric transform, bounded static-background pixel comparison, native helper integration, and unresolved full camera parity. |
 | [analysis/evidence/MCR-07-TRACK-INVENTORY.md](../analysis/evidence/MCR-07-TRACK-INVENTORY.md) | Static selector-table candidate matrix and per-resource evidence coverage; full UI inventory remains open. |
+| [analysis/evidence/MCR-15-DIRECTION.md](../analysis/evidence/MCR-15-DIRECTION.md) | Versus warning history, prepared turn and three-lap coverage. |
+| [analysis/evidence/MCR-15-SETUP.md](../analysis/evidence/MCR-15-SETUP.md) | Championship entry, roster and course schedule evidence. |
+| [analysis/evidence/MCR-15-ACCOUNTING.md](../analysis/evidence/MCR-15-ACCOUNTING.md) | Championship award and qualification investigation. |
+| [analysis/evidence/MCR-15-ROSTER.md](../analysis/evidence/MCR-15-ROSTER.md) | CPU profiles, initial garage budgets and purchase order. |
+| [analysis/evidence/MCR-15-PROGRESSION.md](../analysis/evidence/MCR-15-PROGRESSION.md) | Advancement, replacement budget and promotion save intent. |
+| [analysis/evidence/MCR-15-LOCAL.md](../analysis/evidence/MCR-15-LOCAL.md) | Local driver mapping, simultaneous input and viewport evidence. |
+| [analysis/evidence/MCR-15-MOON.md](../analysis/evidence/MCR-15-MOON.md) | Moon resources and vehicle setup adjustments. |
+| [analysis/evidence/MCR-15-RESTORE.md](../analysis/evidence/MCR-15-RESTORE.md) | Saved roster and CPU queue setup during a load. |
+| [analysis/evidence/MCR-15-ENDING.md](../analysis/evidence/MCR-15-ENDING.md) | Terminal qualification sequence and DAT 359 playback. |
+| [analysis/evidence/MCR-15-VIEWS.md](../analysis/evidence/MCR-15-VIEWS.md) | Split-screen viewport geometry and per-seat rendering. |
+| [analysis/evidence/MCR-15-PICKUPS.md](../analysis/evidence/MCR-15-PICKUPS.md) | Cash placement, contested contact, consumption and award timing. |
+| [analysis/evidence/MCR-15-SMOKE.md](../analysis/evidence/MCR-15-SMOKE.md) | Isolated native Championship gameplay checks. |
 | [analysis/evidence/MCR-14-CPU.md](../analysis/evidence/MCR-14-CPU.md) | Opponent baseline, decision protocol, parity matrix and iteration history. |
 | [analysis/evidence/MCR-14-RESULTS.md](../analysis/evidence/MCR-14-RESULTS.md) | Versus live rank, ties, runout, awards, HUD and results-panel evidence. |
 | [analysis/evidence/MCR-14-SETUP.md](../analysis/evidence/MCR-14-SETUP.md) | Controller setup, profile parameters and difficulty transforms. |
 | [analysis/evidence/MCR-14-TACTICS.md](../analysis/evidence/MCR-14-TACTICS.md) | Rear-item and reaction gates. |
 | [analysis/evidence/MCR-14-ROUTE.md](../analysis/evidence/MCR-14-ROUTE.md) | Course route links, vectors and interaction records. |
 | [analysis/evidence/MCR-15-WINDOW-LIFECYCLE.md](../analysis/evidence/MCR-15-WINDOW-LIFECYCLE.md) | Native window ownership, renderer handoff checks and remaining desktop verification. |
-| [analysis/evidence/MCR-15-DIRECTION.md](../analysis/evidence/MCR-15-DIRECTION.md) | Versus warning history, prepared turn and three-lap coverage. |
 | [analysis/evidence/MCR-14-MODES.md](../analysis/evidence/MCR-14-MODES.md) | Versus and Fun mode settings, roster and difficulty evidence. |
 | [analysis/evidence/QA-STATE-ORACLE.md](../analysis/evidence/QA-STATE-ORACLE.md) | Deterministic original repeats, closed-loop physics, paired Fun exports and single-step RNG evidence. |
 | [analysis/evidence/QA-DIFFERENTIAL-HARNESS.md](../analysis/evidence/QA-DIFFERENTIAL-HARNESS.md) | Canonical `75df2508...` PE hook signatures, telemetry offsets, and differential QA validation. |

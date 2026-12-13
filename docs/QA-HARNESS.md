@@ -288,13 +288,96 @@ inputs include a controlled collision amount and elapsed updates.
 A missing emulator or unrecognized executable invalidates that case.
 The normal builds and synthetic tests have no emulator dependency.
 `certification` adds strict repeats and all mandatory readiness checks.
-The registry currently has 13 synthetic checks, 50 cached cases
-and 11 independent repeats. Only a complete 74-case run with
+The registry currently has 24 synthetic checks, 59 cached cases
+and 11 independent repeats. Only a complete 94-case run with
 `certified=true` closes the [readiness checklist](QA-OPPONENT-READINESS.md).
 Read `coverage` by work package and scenario row. A shared case contributes
 once to the total. Exit 2 denotes invalid or missing evidence. Exit 1 denotes a valid comparison with a divergence. A
 filtered pass returns 0 and always sets `certified` to false. A local
 CTest skip (77) is a separate result.
+
+### Championship
+
+The unfiltered suite includes the three new Single Player launch pairs, a
+driven first race through tick 1800, an input-only four-lap finish, Easy promotion loads for Leagues B
+and H, prepared x86 qualification and accounting, and eleven asset-free
+native tests. The launch cases include independent original repeats in
+their own reports. These are additional to the eleven standalone repeats.
+The two x86 cases require the local Unicorn environment and pinned EXE.
+
+```sh
+cmake --build --preset core --target mcr_versus_tracks mcr_championship_route_tests
+for level in easy medium hard; do
+  python3 -m analysis.qa_harness.championship_capture check "$level"
+done
+python3 -m analysis.qa_harness.championship_capture check easy --drive
+python3 -m analysis.qa_harness.championship_finish check
+for league in 1 7; do
+  python3 -m analysis.qa_harness.championship_capture check easy --league "$league"
+done
+```
+
+The [grid projection](../analysis/qa_harness/championship_capture.py)
+uses the same circuit, CPU, object, setup RNG and equipment comparisons
+as Versus. For new traces substitute `capture` for `check` and make a
+second independent capture with `--second`. Use the isolated runner
+requirements above with a dedicated prefix. Run serially and keep
+each output directory new. The load protocol obtains a native save
+from the route test using scripted race results. The original reads
+the isolated profile via the normal picker. These loads are prepared
+evidence. The first-race controls use no memory writes to place cars.
+
+The finish check uses a pair of isolated original runs. For new evidence run
+`python3 -m analysis.qa_harness.championship_finish capture` once and again
+with `--second`. Each can take 15 minutes. The finish count, tick and runout
+are compared for every published sample. The visible result rows and the
+next balance use a [manual reference](../analysis/evidence/MCR-15-ACCOUNTING.md#input-only-finish-and-settlement).
+Verify all four private menu frames separately. The second launch validates
+the selected course, P0 inputs, vehicle resources, lap counts and 481
+samples of all eight cars' motion. The first race's full event stream
+and the second race's internal CPU decisions are outside this check.
+
+For a prepared resource check append `--lunar-course 36` through
+`--lunar-course 39` to the Easy League H capture, repeat and check commands.
+The existing QA hook substitutes a single DAT ID immediately before loading.
+The plan and log must show exactly one substitution from 35. This verifies
+a resource on the prepared H grid, independent of schedule progression.
+
+Optional native endurance runs need only the DAT. The release build
+is faster for multi-league playback. The pilot steers each local car
+using discrete key states. These tests bypass display and audio.
+A tick limit, elimination or a stalled pilot can end a run without a win.
+
+```sh
+cmake --preset release
+cmake --build --preset release --target mcr_versus_tracks
+track=build/release/mcr_versus_tracks
+dat=extracted/asphalt-duell/datfile.dat
+"$track" "$dat" --season --max-ticks 60000
+"$track" "$dat" --local-season 2 --max-ticks 60000
+"$track" "$dat" --local-season 4 --difficulty easy --max-ticks 60000
+"$track" "$dat" --season --trade-at-moon 5 --max-ticks 60000
+"$track" "$dat" --championship --all-tracks --upgrade 5 --max-ticks 60000
+python3 -m analysis.qa_harness.championship_smoke --route all
+```
+
+For an earned Single Player promotion, append `--record-promotions DIR`
+to a `--season` command. Use a new directory under ignored local storage.
+The driver saves the ordinary profile bytes after each successful league.
+To resume, use `--season --load-promotion DIR/league-7.ini --max-ticks 60000`
+with the matching difficulty. These QA options are independent of the
+production game's automatic promotion save and normal Load menu.
+
+To inspect a copy of the saved Moon promotion, pass `--route moon-load
+--moon-profile DIR/league-7.ini` to the desktop smoke. To check full movie
+playback separately, use `--route ending`. This explicit diagnostic
+prepares a winning rating. The ordinary OK action must play DAT 359
+through completion and return to the menu. The timing log records
+dropped frames. The six standard desktop routes do not use this shortcut.
+
+The last track sweep starts each course with a fresh grid. The desktop
+smoke uses a private Xvfb server and normal events. See the
+[smoke evidence](../analysis/evidence/MCR-15-SMOKE.md) for route limits.
 
 ### Recorded Versus decisions
 

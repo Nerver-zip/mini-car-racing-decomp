@@ -83,12 +83,18 @@ mini-car-racing                           mcr_race_viewer
    reports whether to persist the profile. A finished Time Trial attempt
    can improve a record before a later attempt is cancelled.
 
-For a new mode, trace the original start and return paths first. Keep
-cross-race data in the session, per-update rules in simulation and on-disk
-translation in the profile adapter. The current
-[Championship screens](../src/app/frontend/screens/championship.cpp) and
-[garage actions](../src/app/frontend/garage_actions.cpp) are useful starting
-points. An existing menu name alone does not establish shared mode rules.
+[ChampionshipSession](../src/app/championship_session.cpp) owns the eight
+participants across races. `RaceSession::prepare` transfers the active session
+to the race record and maps each local driver's controls to a stable row.
+[RaceDrivers](../src/simulation/race_driver.cpp) runs the shared Versus and
+Championship grid. Both use the same `VersusResults` award calculation and
+next-grid carry path, keeping per-race accounting in one implementation. The
+[ledger](../include/mcr/simulation/championship_rewards.hpp) and
+[qualification](../include/mcr/simulation/championship_progress.hpp) run
+without SDL or profile I/O. Rating acknowledgement stages an eligible Single
+Player promotion through the [profile adapter](../src/app/frontend_profile.cpp).
+[Viewport layout](../include/mcr/app/championship_viewports.hpp) maps seats
+to cameras and HUDs. The simulation advances once for the whole grid.
 
 ### Tick and frame lifetime
 

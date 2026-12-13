@@ -40,7 +40,7 @@ dims is one `disabled` edge.
 - Seeds: one driver, four drivers with one, two and four players, no driver,
   usable and unusable saved championship. Post-race and network-panel states
   exist only through diagnostic variables; edges found only from them are
-  marked `diagnostic` (35 edges).
+  marked `diagnostic` (27 edges).
 - The exploration is breadth-first over a coarse state key, so the list is
   the edges it found, not a proof that no other context exists.
 
@@ -52,7 +52,7 @@ and says nothing about pixels, timing or sound.
 A `unit` edge runs in `tests/app/navigation/`. Assertions can cover
 a subset of its fields. A `scenario` edge counts when the portable
 model replays a step from `analysis/qa_harness/scenarios/` and reaches the expected
-screen. 78 of 90 scripts replay completely. The others
+screen. 74 of 90 scripts replay completely. The others
 stop at the first mismatch, which receives no credit. The replay
 does not run SDL, enter names or simulate keyboard focus.
 25 unit-test calls match no enumerated edge (states the test
@@ -64,13 +64,13 @@ Native edges: **503**.
 
 | Original \ native | scenario and unit | scenario only | unit only | neither | Total |
 | --- | --- | --- | --- | --- | --- |
-| observed | 175 | 140 | 35 | 63 | 413 |
+| observed | 172 | 140 | 38 | 63 | 413 |
 | static | 0 | 0 | 0 | 14 | 14 |
 | inferred | 0 | 0 | 0 | 14 | 14 |
-| unobserved | 3 | 3 | 3 | 53 | 62 |
-| Total | 178 | 143 | 38 | 144 | 503 |
+| unobserved | 2 | 2 | 3 | 55 | 62 |
+| Total | 174 | 142 | 41 | 146 | 503 |
 
-Outside the 503: 19 original transitions native lacks and 22 hand-listed edges the model cannot see. Both lists are
+Outside the 503: 16 original transitions native lacks and 22 hand-listed edges the model cannot see. Both lists are
 known items, not complete denominators.
 
 ## Per screen
@@ -113,51 +113,47 @@ known items, not complete denominators.
 | `split_screen` | 9 | 9 | 0 | 0 | 0 | 9 | 0 |
 | `time_trial_pause` | 4 | 4 | 0 | 0 | 0 | 3 | 1 |
 | `time_trial_race` | 2 | 2 | 0 | 0 | 0 | 2 | 0 |
-| `unsupported_mode_notice` | 4 | 0 | 0 | 0 | 4 | 3 | 1 |
+| `unsupported_mode_notice` | 4 | 0 | 0 | 0 | 4 | 1 | 3 |
 | `vehicle_selector` | 49 | 33 | 3 | 0 | 13 | 30 | 19 |
 | `versus_options` | 9 | 9 | 0 | 0 | 0 | 9 | 0 |
 
 ## Most important gaps
 
-1. No race exists behind Championship, Versus, Fun or network Start, so post-race screens are diagnostic-only and no native path reaches them (M01 to M06).
-2. Network client side, sessions, ready, kick, chat and message boxes are absent (M07 to M17); panel buttons other than Quit do nothing.
+1. Four-player local Versus and two-player local Fun course-selector race starts remain unsupported (M01–M02). Network race starts and session features remain outside this implementation (M03–M15).
+2. Network session discovery, clients, ready, kick, chat and message boxes are absent (M05–M15); panel buttons other than Quit do nothing.
 3. Keyboard Escape is unexamined on network and session screens (later PR).
 4. Network contexts of the game menu, car selector and exit boxes are mostly unobserved or inferred (later PR).
-5. In scope, 4 edges cannot be observed: the native unsupported notice; see the edge walks in FRONTEND-LOCAL-EDGES.md.
-6. A save native cannot decode keeps Load dimmed; the original still offers it.
-7. No check runs the SDL frontend here: hit areas, focus, name field, race-viewer boxes and return codes are outside the matrix.
+5. In scope, four native unsupported-notice edges remain unobserved; see the edge walks in FRONTEND-LOCAL-EDGES.md.
+6. A save the native reader cannot decode keeps Load dimmed, while the original still offers it.
+7. Private-Xvfb smoke covers selected Single Player, Load and local Championship routes. The edge matrix does not measure every SDL hit area, focus transition, real-controller input or race-viewer box.
 
 ## Original transitions native lacks
 
 | ID | Transition | Original | Source |
 | --- | --- | --- | --- |
-| M01 | Championship game menu Start (last player) -> Championship race; native shows the unsupported notice | observed | [note](FRONTEND-STATE-GRAPH.md) |
-| M02 | Championship race end -> race results, with no diagnostic variable (observed after a surrender and after Cancel race) | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
-| M03 | Versus course selector Ok -> Versus race | observed | [note](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) |
-| M04 | Fun tracks Ok -> Fun race | observed | [note](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) |
-| M05 | Network Versus game menu Start -> course selector with chat panel -> race | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
-| M06 | Network Championship game menu Start -> race | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
-| M07 | Session list shows a host's session and enables Join | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
-| M08 | Join -> client lobby (modes dimmed, Ready! instead of Ok) | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
-| M09 | Host lobby on client join: join line, Kick, dimmed Ok; client Ready! enables it | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
-| M10 | Client view of the host's options (read-only, Cancel only) | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
-| M11 | Host Kick -> Really kick Player? box | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
-| M12 | Kicked client -> message box -> Main menu | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
-| M13 | Host leaves -> client message Host has quit the game! | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
-| M14 | Host Start before the client -> waiting panel 0x8A | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
-| M15 | Network race Escape -> panel 0x85; Ok or Ready! -> race | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
-| M16 | Session connection failure -> Cannot connect to host! | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
-| M17 | Lobby chat field click adds a chat line | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
-| M18 | Race promotion writes a saved championship that Load later offers | observed | [note](../analysis/evidence/FRONTEND-LOAD-CHAMPIONSHIP.md) |
-| M19 | Launcher language selection and Start -> intro | observed | [note](FRONTEND-STATE-GRAPH.md) |
+| M01 | Four-player local Versus course selector Ok -> Versus race | observed | [note](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) |
+| M02 | Two-player local Fun tracks Ok -> Fun race | observed | [note](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) |
+| M03 | Network Versus game menu Start -> course selector with chat panel -> race | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
+| M04 | Network Championship game menu Start -> race | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
+| M05 | Session list shows a host's session and enables Join | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
+| M06 | Join -> client lobby (modes dimmed, Ready! instead of Ok) | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
+| M07 | Host lobby on client join: join line, Kick, dimmed Ok; client Ready! enables it | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
+| M08 | Client view of the host's options (read-only, Cancel only) | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
+| M09 | Host Kick -> Really kick Player? box | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
+| M10 | Kicked client -> message box -> Main menu | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
+| M11 | Host leaves -> client message Host has quit the game! | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
+| M12 | Host Start before the client -> waiting panel 0x8A | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
+| M13 | Network race Escape -> panel 0x85; Ok or Ready! -> race | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
+| M14 | Session connection failure -> Cannot connect to host! | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
+| M15 | Lobby chat field click adds a chat line | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
+| M16 | Launcher language selection and Start -> intro | observed | [note](FRONTEND-STATE-GRAPH.md) |
 
 ## Native results that differ from the evidence
 
 | Edges | Difference | Source |
 | --- | --- | --- |
 | `course_selector confirm_selected_course[selector=versus] -> unsupported_mode_notice:transitioned+launch_unsupported_championship` | Four local players still stop at the native unsupported notice. | [note](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) |
-| `course_selector confirm_selected_course[selector=fun] -> unsupported_mode_notice:transitioned+launch_unsupported_championship` | Original starts the Fun race; native shows the unsupported notice. | [note](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) |
-| `championship_menu start_championship[game=single_championship,turn=last] -> unsupported_mode_notice:transitioned+launch_unsupported_championship`; `championship_menu start_championship[game=split_championship,turn=last] -> unsupported_mode_notice:transitioned+launch_unsupported_championship` | Original starts the Championship race; native shows the unsupported notice. | [note](FRONTEND-STATE-GRAPH.md) |
+| `course_selector confirm_selected_course[selector=fun] -> unsupported_mode_notice:transitioned+launch_unsupported_championship` | Two-player local Fun still shows the unsupported notice; the single-player Fun route is supported. | [note](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) |
 | `championship_menu start_championship[game=network_championship,turn=last] -> unsupported_mode_notice:transitioned+launch_unsupported_championship` | Original starts the network race; native shows the unsupported notice. | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
 | `championship_menu start_championship[game=network_versus,turn=last] -> unsupported_mode_notice:transitioned+launch_unsupported_championship` | Original opens the course selector with chat; native shows the unsupported notice. | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
 | `network_race_panel network_panel_unsupported[role=host] -> network_race_panel:unresolved` | Original Surrender, Ok and Kick act (chat line, resume, confirmation); native does nothing. | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
@@ -606,7 +602,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | quit_championship | game=network_championship | exit_confirmation | transitioned | unobserved | - | neither |
 | quit_championship | game=network_fun | exit_confirmation | transitioned | unobserved | - | neither |
 | quit_championship | game=network_versus | exit_confirmation | transitioned | unobserved | - | neither |
-| quit_championship | game=single_championship | exit_confirmation | transitioned | observed | 144 | 5 scen. |
+| quit_championship | game=single_championship | exit_confirmation | transitioned | observed | 144 | 4 scen. |
 | quit_championship | game=split_championship | exit_confirmation | transitioned | observed | 144 | 3 scen. |
 | quit_championship | game=versus | exit_confirmation | transitioned | observed | 144 | unit, 2 scen. |
 | start_championship | game=fun,turn=last | course_selector | transitioned | observed | 131 | unit, 3 scen. |
@@ -614,8 +610,8 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | start_championship | game=network_championship,turn=last | unsupported_mode_notice | transitioned, launch_unsupported_championship | observed | 134 | 1 scen. |
 | start_championship | game=network_fun,turn=last | unsupported_mode_notice | transitioned, launch_unsupported_championship | unobserved | - | 1 scen. |
 | start_championship | game=network_versus,turn=last | unsupported_mode_notice | transitioned, launch_unsupported_championship | observed | 135 | neither |
-| start_championship | game=single_championship,turn=last | unsupported_mode_notice | transitioned, launch_unsupported_championship | observed | 133 | unit, 2 scen. |
-| start_championship | game=split_championship,turn=last | unsupported_mode_notice | transitioned, launch_unsupported_championship | observed | 133 | unit, 2 scen. |
+| start_championship | game=single_championship,turn=last | championship_race | transitioned, launch_championship | observed | 133 | unit |
+| start_championship | game=split_championship,turn=last | championship_race | transitioned, launch_championship | observed | 133 | unit |
 | start_championship | game=split_championship,turn=not_last | vehicle_selector | transitioned | observed | 259 | unit, 4 scen. |
 | start_championship | game=versus,turn=last | course_selector | transitioned | observed | 132 | unit, 4 scen. |
 | start_championship | game=versus,turn=not_last | vehicle_selector | transitioned | observed | 130 | unit, 2 scen. |
@@ -660,15 +656,15 @@ Each row is one cited statement; the quote is checked to exist in its file.
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| championship_pause_cancel_race `d` | - | race_results | transitioned | observed | 196 | neither |
-| championship_pause_resume `d` | - | championship_race | transitioned | observed | 197 | unit |
-| key_escape `d` | - | (same) | unresolved | observed | 259 | neither |
+| championship_pause_cancel_race | - | race_results | transitioned | observed | 196 | neither |
+| championship_pause_resume | - | championship_race | transitioned | observed | 197 | unit |
+| key_escape | - | (same) | unresolved | observed | 259 | neither |
 
 ### championship_race
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| championship_race_escape `d` | - | championship_pause | transitioned | observed | 195 | neither |
+| championship_race_escape | - | championship_pause | transitioned | observed | 195 | neither |
 
 ### course_selector
 
@@ -816,7 +812,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | confirm_prompt_yes | return=championship_menu,game=network_championship | main_menu | transitioned | unobserved | - | neither |
 | confirm_prompt_yes | return=championship_menu,game=network_fun | main_menu | transitioned | unobserved | - | neither |
 | confirm_prompt_yes | return=championship_menu,game=network_versus | main_menu | transitioned | unobserved | - | neither |
-| confirm_prompt_yes | return=championship_menu,game=single_championship | main_menu | transitioned | observed | 181 | 3 scen. |
+| confirm_prompt_yes | return=championship_menu,game=single_championship | main_menu | transitioned | observed | 181 | 2 scen. |
 | confirm_prompt_yes | return=championship_menu,game=split_championship | main_menu | transitioned | observed | 181 | 3 scen. |
 | confirm_prompt_yes | return=championship_menu,game=versus | main_menu | transitioned | observed | 181 | 1 scen. |
 | confirm_prompt_yes | return=championship_options,game=network | main_menu | transitioned | inferred | 172 | neither |
@@ -1023,25 +1019,25 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
 | key_escape `d` | outcome=new_league | (same) | ignored | static | 205 | neither |
-| key_escape `d` | outcome=none | (same) | ignored | static | 205 | neither |
+| key_escape | outcome=none | (same) | ignored | static | 205 | neither |
 | key_escape `d` | outcome=not_qualified | (same) | ignored | static | 205 | neither |
 | overall_rating_ok `d` | outcome=new_league | new_league | transitioned | observed | 201 | unit |
-| overall_rating_ok `d` | outcome=none | championship_menu | transitioned | observed | 199 | unit |
+| overall_rating_ok | outcome=none | championship_menu | transitioned | observed | 199 | unit |
 | overall_rating_ok `d` | outcome=not_qualified | not_qualified | transitioned | observed | 200 | unit, 1 scen. |
 
 ### race_results
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| championship_results_ok `d` | - | overall_rating | transitioned | observed | 198 | unit, 2 scen. |
-| key_escape `d` | - | (same) | ignored | static | 204 | neither |
+| championship_results_ok | - | overall_rating | transitioned | observed | 198 | unit, 2 scen. |
+| key_escape | - | (same) | ignored | static | 204 | neither |
 
 ### savegame_lost_confirmation
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
 | confirm_prompt_no | - | single_player_setup | transitioned | observed | 66 | unit, 2 scen. |
-| confirm_prompt_yes | - | championship_options | transitioned | observed | 67 | unit, 1 scen. |
+| confirm_prompt_yes | - | championship_options | transitioned | observed | 67 | unit |
 | key_escape | - | (same) | ignored | observed | 263 | 1 scen. |
 
 ### single_player_setup
@@ -1098,9 +1094,9 @@ Each row is one cited statement; the quote is checked to exist in its file.
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| confirm_unsupported_boundary | return=championship_menu | championship_menu | transitioned | unobserved | - | unit, 2 scen. |
+| confirm_unsupported_boundary | return=championship_menu | championship_menu | transitioned | unobserved | - | neither |
 | confirm_unsupported_boundary | return=course_selector | course_selector | transitioned | unobserved | - | unit, 2 scen. |
-| key_escape | return=championship_menu | (same) | not_modelled | unobserved | - | 1 scen. |
+| key_escape | return=championship_menu | (same) | not_modelled | unobserved | - | neither |
 | key_escape | return=course_selector | (same) | not_modelled | unobserved | - | neither |
 
 ### vehicle_selector

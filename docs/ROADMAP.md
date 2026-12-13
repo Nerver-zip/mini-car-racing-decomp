@@ -18,9 +18,10 @@ below are ranges for one committed developer/agent workflow, not commitments.
 Compatibility with the eGames Mini Car Racing edition is not a milestone gate.
 See [ADR-0001](decisions/0001-ASPHALT-DUELL-REFERENCE.md).
 
-**Current direction.** Single-human Versus is playable. The next increment is
-[Championship](#championship), starting with the first race and return.
-See the [handoff](HANDOFF.md) for current limitations and commands.
+**Current direction.** Single-human Versus is playable, and MCR-15 has connected
+Single Player and local split-screen Championship routes to the shared race
+runtime. Work continues on campaign progression, original comparisons and the
+ending. See the [handoff](HANDOFF.md) for current limitations and commands.
 
 ## M0 — Preserve and identify (static baseline)
 
@@ -723,13 +724,31 @@ and [suite](QA-HARNESS.md#run-a-comparison-suite) for the handoff.
 
 ## Championship
 
-The existing menu and garage routes stop before a Championship race.
-Follow the [entry points](HANDOFF.md#where-to-start-championship) and
-[session contract](../include/mcr/app/race_session.hpp). The first
-comparison should follow one driver from selection through race setup,
-finish and return, with cancel and restart checked separately. Verify
-grid rules, standings, qualification, purchases and profile writes against
-the canonical reference before implementing progression.
+MCR-15 is in progress. The native Single Player New/Load and local split-screen
+routes now share the Championship session and race coordinator. A
+private-Xvfb Single Player New smoke canceled a race and reached results,
+rating and the next-race menu. The native campaign can stage its next race,
+and local setup supports one through four selected drivers. Core accounting,
+qualification, roster carry and Moon course loading are implemented in bounded
+slices. The [direction-warning investigation](../analysis/evidence/MCR-15-DIRECTION.md)
+records the earlier false-warning path and current checks. The user's exact
+full-grid warning has not been reproduced. A paired Easy capture with seven
+CPUs and the maximum money, motor and tire settings matched no P0 warning
+through tick 480. The historical build, course and input remain unknown. Native
+race and menu routes share one SDL window, and private-Xvfb checks retained the
+same X11 ID on the sampled routes. Real multi-monitor behavior remains open.
+Network transport remains outside this milestone.
+
+The evidence includes direct rule checks, prepared first-race captures at
+three difficulties, a prepared League H launch, and private-Xvfb frontend
+smokes. This covers specific setup and route behavior. Natural promotion into
+Moon, complete original/native accounting through a normal finish, independent
+input parity for every local seat, all Moon courses, and the final ending are
+still unverified or partial. See the [MCR-15 handoff](HANDOFF.md#where-to-start-championship)
+and [session contract](../include/mcr/app/race_session.hpp) for current entry
+points and constraints. Detailed comparisons live in the
+[Championship evidence](../analysis/evidence/MCR-15-ROSTER.md) and the
+[comparison guide](COMPARISON.md).
 
 ## M2 — Native vertical slice (weeks)
 
@@ -745,10 +764,12 @@ Check the [handoff](HANDOFF.md) for the current implementation and the
       decoding plus private-Xvfb skip/natural-end checks. The native English
       UI implements the mapped menu routes and same-process Time Trial
       pause/cancel/re-entry. The [UML route map](FRONTEND-STATE-GRAPH.md)
-      records observed routes and unresolved original controls. Drivers, options and
-      course records persist locally. Championship races, full progression
-      saves, complete route coverage, and original picture, sound and timing
-      comparisons remain open. See the
+      records observed routes and unresolved original controls. Drivers, options
+      and course records persist locally. The MCR-15 native Single Player and
+      split-screen routes now enter Championship races. Single Player has reached
+      results, rating and the next-race menu in the private-Xvfb smoke. Full
+      campaign evidence, natural progression saves, complete route coverage, and
+      original picture, sound and timing comparisons remain open. See the
       [investigation evidence](../analysis/evidence/FRONTEND-INVESTIGATION.md)
       and [intro decoder evidence](../analysis/evidence/FRONTEND-INTRO-DECODER.md).
 - [x] Add SDL3 window, event, keyboard, and mouse handling for the MCR-05

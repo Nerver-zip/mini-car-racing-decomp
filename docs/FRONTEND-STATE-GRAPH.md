@@ -633,11 +633,13 @@ Fun and split-screen Championship cases are inferred from the Versus and single
 player observations. Their game-menu routes were later observed for two players
 ([local players](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md#game-menu-routes-in-split-screen-championship-and-fun-2026-11-30));
 the coverage matrix has not been reclassified. Single-human Versus enters a live CPU race, and single-human Fun enters
-a solo session. The last player's Championship Start and multiple-human
-race launches still show the unsupported notice. Versus finish opens Race results, then Overall Rating, then
-the game menu with credits added. [Original UI evidence](../analysis/evidence/MCR-14-RESULTS.md#natural-versus-results)
-covers one race. Cancelling a native Versus race returns to course selection.
-The corresponding Original cancellation remains unverified. Keyboard input follows the
+a solo session. The last player's Championship Start launches the scheduled
+race for one to four local players. Multiple-human Versus and Fun remain
+unsupported. Finishing or cancelling an offline circuit race opens Race
+results and Overall Rating. Versus then returns to its game menu.
+[Original UI evidence](../analysis/evidence/MCR-14-RESULTS.md#natural-versus-results)
+covers one Versus finish. The [cancellation path](../analysis/evidence/MCR-15-ACCOUNTING.md)
+is instruction-derived. Keyboard input follows the
 [keyboard note](../analysis/evidence/FRONTEND-KEYBOARD.md) (Enter moves a slider
 to its minimum; arrows only move the focus); the sliders add no release sound.
 

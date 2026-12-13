@@ -195,8 +195,7 @@ emblem for `charlie` and set a course 0 record (SHA-256 of the file
 - One native error was corrected: native had written `0xff` at `+0x7d` of the
   vacated record.
 
-The previous prefix profile was restored afterwards. The saved championship is
-not covered, because native never writes one.
+The previous prefix profile was restored afterwards. This run did not exercise a promotion save.
 
 ## Native implementation
 
@@ -221,7 +220,7 @@ byte-identical to the frame rendered with the expected explicit centisecond
 value (1000, 1400, 1500 and 4400).
 
 `mcr::formats::AsphaltDuellSaveFile` is the read-modify-write view used for
-persistence. `has_championship`, `championship` and `erase_championship` cover
+persistence. `has_championship`, `championship`, `set_championship` and `erase_championship` cover
 the saved championship. It rebuilds the default buffer of `FUN_0044fdf0`, edits the fields
 above and preserves every other byte. For each captured one-driver profile,
 default records plus one added driver of the same name reproduce the whole
@@ -230,8 +229,9 @@ completed a Time Trial setup.
 
 ## Limitations
 
-- Header bytes `+0x8` and `+0xf` are preserved but not interpreted. Native
-  never creates a saved championship; its only write there clears byte `0x7e`.
+- Header bytes `+0x8` and `+0xf` are preserved but not interpreted. The
+  [snapshot encoder](../analysis/evidence/MCR-15-SETUP.md#save-adapter) validates the entire
+  record before changing it. Automatic writes at promotion remain open.
 - The mapping from the five non-direction bindings to named controls has not
   been verified against the original's control dispatch.
 - The name editor keeps at most 16 characters, and only while the name is

@@ -1,6 +1,6 @@
 ---
 title: "Fidelity Verification Methodology"
-summary: "Defines evidence levels for original comparison and current MCR-06, MCR-07, MCR-09, MCR-10, and MCR-12 fidelity boundaries. Consult it before claiming that anything matches the original."
+summary: "Defines evidence levels for original comparison and current MCR-06, MCR-07, MCR-09, MCR-10, MCR-12, and MCR-15 fidelity boundaries. Consult it before claiming that anything matches the original."
 category: methodology
 status: current
 tags:
@@ -124,6 +124,52 @@ Put the method, inputs, binary hashes, run identity and result in an
 Update the row in [FUNCTION_MAP.md](FUNCTION_MAP.md) and any
 [deviation](DEVIATIONS.md) the comparison reveals. Report divergences; do not
 hide them.
+
+## MCR-15 Championship evidence boundary
+
+The Championship route is implemented across Single Player and local
+split-screen. Code coverage and menu reachability establish implementation,
+while original comparison remains case-bounded. See the current
+[roster and launch matrix](../analysis/evidence/MCR-15-ROSTER.md),
+[prepared restore comparison](../analysis/evidence/MCR-15-RESTORE.md),
+[Moon findings](../analysis/evidence/MCR-15-MOON.md), and
+[frontend smoke record](../analysis/evidence/MCR-15-SMOKE.md).
+
+The prepared first-race matrix compares Easy, Medium and Hard across an
+independent original repeat and the native candidate for 481 ticks. The
+projection covers 80 motion fields per tick, with separate comparisons for
+roster setup, CPU decisions and controls, RNG, and 483 by 232 equipment and
+event fields. The prepared League H fixture likewise passes two strict
+original repeats and a 481-tick native comparison on DAT course 35. These
+results cover only the stated profiles, course and tick window. They do not
+establish natural league progression or all-course Moon behavior.
+
+Native frontend smoke routes cover Single Player New and prepared Load, the
+post-race results/rating path, a next-race menu, and one-to-four-player local
+entry. Private-Xvfb checks observe the same X11 top-level window ID on tested
+routes. They establish native route reachability and window identity. Separate RGB565 comparisons cover two game menus and their
+repeats. The stats regions match. Preview and control differences remain,
+as does the physical multi-monitor check. A smoke result must name its route and executable hash. A failed
+or still-running route is not evidence of completion.
+
+The early Versus false-warning report was reproduced in an earlier
+nearest-segment predicate replay. Static analysis of the pinned executable
+and controlled state captures establish the current direction-counter gate;
+a multi-course native sweep did not reproduce the owner's specific full-grid
+case. The [direction note](../analysis/evidence/MCR-15-DIRECTION.md) records
+the build and input bounds. It does not establish a visible HUD blink match
+for that unknown scenario. The Moon setup and booster rules are supported by
+instruction analysis and unit tests. Only the prepared course-35 window has a
+runtime motion comparison so far, and a natural pad-contact comparison remains
+open.
+
+The [input-only Easy finish](../analysis/evidence/MCR-15-ACCOUNTING.md#input-only-finish-and-settlement)
+matched the visible table, human balance, runout and 481 motion samples
+of the next race. A full original championship through the last Moon
+race and ending has yet to be observed.
+The final media path, natural accounting events, local-player qualification,
+save-write lifecycle, and broad course-by-course parity therefore remain
+unverified or partial, even where native state-machine tests pass.
 
 ## MCR-10 skid raster record boundary
 

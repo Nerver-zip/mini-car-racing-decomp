@@ -64,15 +64,34 @@ validation passed, including the MSD intro validation. The core CTest run
 completed with 235 tests registered: 145 passed, 90 skipped, and none failed;
 the core preset disables the MSD asset test. Capture and oracle skips reflect
 missing local reference captures or DAT inputs. The docs checker also passed.
-Xvfb does not test
-interactive focus, display changes, fullscreen, menu and race rendering on
-each playable mode, or a physical multi-monitor desktop.
 
-The code also includes optional `MCR_WINDOW_TRACE` logging at race entry and
-return with SDL ID, native handle, display, position, size and flags. Real
-multi-monitor behavior and interactive transitions for every mode remain
-unverified. No Weston executable was available for a Wayland runtime test.
+### Release application checks
 
-The native window remains windowed by default. A physical multi-monitor check
-is still required before claiming that placement is preserved on the owner's
-desktop. Do not report Xvfb evidence as proving monitor stability.
+On the subsequent release executable SHA-256
+`5926d04327f77577fbe8b8b3dfe96d86132129ef23436b67b2676660f97e017e`
+the optional `MCR_WINDOW_TRACE=1` records in
+`analysis/raw/mcr15/window-{native,versus,fun}.log` showed SDL ID 2,
+display 1, position (0,0), size 640×480 and flags 1570 at each handoff.
+The following are separate processes. Window IDs can repeat between servers.
+
+| Isolated frontend runner | Tested transition | X11 ID throughout |
+| --- | --- | --- |
+| Time Trial | Cancel and re-enter twice | 2097210 |
+| Versus | Easy with seven CPUs, cancel, results, relaunch | 4194362 |
+| Fun | Deathmatch, Capture and Keep on DAT 41 | 4194362 in each run |
+
+Reproduce each command on a fresh virtual display. The recorded runs used
+a wrapper to tee the game output into the private logs.
+
+```sh
+game=build/release/mini-car-racing
+export MCR_WINDOW_TRACE=1
+xvfb-run -a -s '-screen 0 640x480x24 -nolisten tcp' python3 analysis/scripts/mcr-native-frontend-smoke.py --exe "$game"
+xvfb-run -a -s '-screen 0 640x480x24 -nolisten tcp' python3 analysis/scripts/mcr-versus-frontend-smoke.py analysis/raw/mcr15/versus-fresh --computers 7 --exe "$game"
+xvfb-run -a -s '-screen 0 640x480x24 -nolisten tcp' python3 analysis/scripts/mcr-fun-frontend-smoke.py --track-count 1 --exe "$game"
+```
+
+See [Championship desktop coverage](MCR-15-SMOKE.md) for both offline
+selectors. Xvfb cannot establish physical multi-monitor placement, compositor
+focus behavior or fullscreen transitions. The native window is windowed by
+default. No Weston executable was available for Wayland verification.

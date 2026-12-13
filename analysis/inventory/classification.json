@@ -10,9 +10,9 @@
  },
  "category_total": 1359,
  "confidence_counts": {
-  "high": 715,
+  "high": 717,
   "low": 148,
-  "medium": 496
+  "medium": 494
  },
  "functions": [
   {
@@ -2115,7 +2115,7 @@
    "entry_va": "0x0040e480",
    "id": "fn_0040e480",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040e480",
    "outgoing_code_refs": 3,
    "primary_category": "game_logic",
@@ -4472,21 +4472,23 @@
   {
    "body_size": 163,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x0001c360",
    "entry_va": "0x0041c360",
    "id": "fn_0041c360",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0041c360",
    "outgoing_code_refs": 5,
    "primary_category": "game_logic",
    "qualified_name": "FUN_0041c360",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "menus"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -16537,15 +16539,15 @@
   {
    "body_size": 178,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x0004f7c0",
    "entry_va": "0x0044f7c0",
    "id": "fn_0044f7c0",
    "incoming_code_refs": 3,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044f7c0",
    "outgoing_code_refs": 0,
    "primary_category": "game_logic",
@@ -28135,7 +28137,7 @@
  ],
  "generated_by": "mcr_preservation_audit.py",
  "inventory_schema_version": "1.0.0",
- "mapped_function_count": 300,
+ "mapped_function_count": 303,
  "rules_version": "1.0.0",
  "subsystem_tag_counts": {
   "analysis/evidence/QA-STATE-ORACLE.md": 1,
@@ -28144,7 +28146,7 @@
   "collision": 38,
   "hud": 38,
   "input": 15,
-  "menus": 32,
+  "menus": 33,
   "networking": 10,
   "particles": 18,
   "persistence": 57,

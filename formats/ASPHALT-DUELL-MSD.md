@@ -16,13 +16,17 @@ It is not a complete media format or playback specification.
 
 The original first-payload frame decoder is partly mapped at the instruction
 and call-dataflow level. A native decoder and player now cover pinned English
-entry 358, but transform rounding, the original display masks, input timing,
+entries 358 and 359. Transform rounding, the original display masks, input timing,
 and original/native audiovisual parity remain unverified; see the
 [intro decoder evidence](../analysis/evidence/FRONTEND-INTRO-DECODER.md).
 
-Entries 358 and 359 start with a 40-byte header beginning `MSD0`. The
-remaining header is retained as opaque bytes: several values are plausible
-metadata, but their complete meaning and validity rules are not established.
+Entries 358 and 359 start with a 40-byte header beginning `MSD0`.
+The parser preserves all header bytes. The native player reads the
+little-endian frame rate at offset `0x0a` (u16) and frame count at
+`0x14` (u32). The [ending check](../analysis/evidence/MCR-15-ENDING.md)
+reads the width at `0x06` and height at `0x08` as u16 values. The word
+at `0x04` is zero in resource 359. These checks apply to the pinned
+media. The general validity rules for other headers remain unresolved.
 After the header, each observed record contains two little-endian `u32` lengths
 A and B, followed by B bytes and then A bytes. Both entries terminate exactly
 at the end of the resource with a pair of zero lengths. Entry 358 has 183

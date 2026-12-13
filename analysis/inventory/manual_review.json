@@ -648,7 +648,7 @@
   },
   "fn_0040e480": {
    "implementation": "partial",
-   "scope": "Booster push is inlined in step_original_vehicle; the +0xa10==5 doubled-amplitude variant is not modelled."
+   "scope": "step_original_vehicle_motion implements both pad signs and the theme-5 impulse and timer. Lunar pad contact lacks a runtime comparison."
   },
   "fn_0040d190": {
    "implementation": "partial",
@@ -1024,8 +1024,9 @@
   },
   "fn_0040c9f0": {
    "fidelity": "verified_bounded",
-   "scope": "Lap/finish behavior is exercised by the 3,468-tick one-lap course-0 MATCH; other lap combinations remain open. RTE1 compares the current segment index and kind on courses 0 and 10. The Versus lap checks the signed remaining-distance update. Versus finish keys 362 and 363 use static rank and crossing evidence only. Original audio parity remains unverified. V11 matches the rear crossing fraction after contact. V16 verifies the prior fraction survives into the next grid. V17 checks ordered segment selection and the exact fraction in a prepared double crossing on course 30.",
+   "scope": "Lap/finish behavior is exercised by the 3,468-tick one-lap course-0 MATCH; other lap combinations remain open. RTE1 compares the current segment index and kind on courses 0 and 10. The Versus lap checks the signed remaining-distance update. Versus finish keys 362 and 363 use static rank and crossing evidence only. Original audio parity remains unverified. V11 matches the rear crossing fraction after contact. V16 verifies the prior fraction survives into the next grid. V17 checks ordered segment selection and the exact fraction in a prepared double crossing on course 30. MCR-15 isolates the crossing flag and signed warning counter on a prepared forward return. The Easy two-driver direction protocol matches the original signed warning counter and crossing flag through the first eligible tick.",
    "evidence": [
+    "analysis/evidence/MCR-15-DIRECTION.md",
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
     "docs/COMPARISON.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
@@ -1050,12 +1051,13 @@
   },
   "fn_0040d440": {
    "fidelity": "verified_bounded",
-   "scope": "35-course start-grid matrix; position correction matches within 4.95e-9. A purchased original Fun car and a native garage fixture match power, acceleration and health for one motor/tire/armor level; a second purchased-car run matches fourteen sampled upgraded motion states; other combinations and trajectories remain unverified. N1 verifies the setup solver iterate before the first dynamics step on fresh world-41 models 4 and 0. The isolated x86 upgrade blocks match six parameter fields at every model and level tuple on the normal theme. V16 checks the model-dependent grid offsets through the recovered starting coordinates.",
+   "scope": "35-course start-grid matrix; position correction matches within 4.95e-9. A purchased original Fun car and a native garage fixture match power, acceleration and health for one motor/tire/armor level; a second purchased-car run matches fourteen sampled upgraded motion states; other combinations and trajectories remain unverified. N1 verifies the setup solver iterate before the first dynamics step on fresh world-41 models 4 and 0. The isolated x86 upgrade blocks match six parameter fields at every model and level tuple on the normal theme. V16 checks the model-dependent grid offsets through the recovered starting coordinates. MCR-15 checks the final theme 5 setup and 481 ticks of motion on prepared League H course 35.",
    "evidence": [
     "analysis/evidence/MCR-10-START-GRID-DATA.md",
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
-    "analysis/evidence/MCR-14-CPU.md"
+    "analysis/evidence/MCR-14-CPU.md",
+    "analysis/evidence/MCR-15-MOON.md"
    ]
   },
   "fn_0044edf0": {
@@ -1145,8 +1147,9 @@
   },
   "fn_0040e480": {
    "fidelity": "verified_bounded",
-   "scope": "Booster push exercised by course-4 ramp jump (push counter exact) and courses 20/23.",
+   "scope": "Booster push exercised by course-4 ramp jump (push counter exact) and courses 20/23. Theme 5 has static and unit coverage only.",
    "evidence": [
+    "analysis/evidence/MCR-15-MOON.md",
     "analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md"
    ]
   },
@@ -1461,23 +1464,35 @@
   },
   "fn_00419580": {
    "fidelity": "verified_bounded",
-   "scope": "V12 and V16 observe mode-6 return, awards, purchases and relaunch. The remaining CPU balance is inferred.",
+   "scope": "V12 and V16 observe mode-6 return, awards, purchases and relaunch. The remaining CPU balance is inferred. MCR-15 verifies the eight flags in 240 prepared qualification vectors. Budget and replacement flow have static evidence only.",
    "evidence": [
-    "analysis/evidence/MCR-14-SETUP.md"
+    "analysis/evidence/MCR-14-SETUP.md",
+    "analysis/evidence/MCR-15-PROGRESSION.md",
+    "analysis/evidence/MCR-15-ACCOUNTING.md"
+   ]
+  },
+  "fn_0041b4a0": {
+   "fidelity": "verified_bounded",
+   "scope": "MCR-15 verifies setup RNG sites and resulting equipment on three fresh launches and two prepared restores. Internal pending queues and later purchases remain unverified.",
+   "evidence": [
+    "analysis/evidence/MCR-15-RESTORE.md",
+    "analysis/evidence/MCR-15-ROSTER.md"
    ]
   },
   "fn_0041bcc0": {
    "fidelity": "verified_bounded",
-   "scope": "V12 and V16 verify the successor equipment after a win and a crowded race. Queue removal and balances follow instruction evidence.",
+   "scope": "V12 and V16 verify the successor equipment after a win and a crowded race. Queue removal and balances follow instruction evidence. MCR-15 compares first-race equipment across three Single Player difficulties. No direct capture of the purchase queue.",
    "evidence": [
-    "analysis/evidence/MCR-14-SETUP.md"
+    "analysis/evidence/MCR-14-SETUP.md",
+    "analysis/evidence/MCR-15-ROSTER.md"
    ]
   },
   "fn_0041b1c0": {
    "fidelity": "verified_bounded",
-   "scope": "V12 and V16 verify awards and place-based starting slots, including equal ratings. Nonzero lap-lead awards remain synthetic.",
+   "scope": "V12 and V16 verify awards and place-based starting slots, including equal ratings. Nonzero lap-lead awards remain synthetic. MCR-15 also checks 32 prepared rows against the original x86 including cancellation and event-matrix attribution. Easy course 0 input-only Championship matched all eight visible awards and the human balance at race two. Natural cancellation remains unverified.",
    "evidence": [
-    "analysis/evidence/MCR-14-SETUP.md"
+    "analysis/evidence/MCR-14-SETUP.md",
+    "analysis/evidence/MCR-15-ACCOUNTING.md"
    ]
   },
   "fn_00444d30": {
@@ -1587,8 +1602,9 @@
   },
   "fn_0043d5a0": {
    "fidelity": "verified_bounded",
-   "scope": "V14 observes the last-lap banner visible at 560 and absent at 600 and 660.",
+   "scope": "V14 observes the last-lap banner visible at 560 and absent at 600 and 660. MCR-15 traces viewport ownership and warning eligibility statically. Original warning pixels remain open.",
    "evidence": [
+    "analysis/evidence/MCR-15-DIRECTION.md",
     "analysis/evidence/MCR-14-RESULTS.md"
    ]
   },
@@ -1647,6 +1663,21 @@
    "evidence": [
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/MCR-14-ROUTE.md"
+   ]
+  },
+  "fn_0044f7c0": {
+   "fidelity": "verified_bounded",
+   "scope": "All 24 valid threshold cells checked in prepared x86. No claim for invalid indices.",
+   "evidence": [
+    "analysis/evidence/MCR-15-PROGRESSION.md",
+    "analysis/evidence/MCR-15-ACCOUNTING.md"
+   ]
+  },
+  "fn_004231b0": {
+   "fidelity": "verified_bounded",
+   "scope": "Four prepared eight-driver original x86 scenarios exercise the cached order and unfinished grouping. Natural interrupted races remain open.",
+   "evidence": [
+    "analysis/evidence/MCR-15-ACCOUNTING.md"
    ]
   }
  },
@@ -2144,19 +2175,24 @@
    ],
    "native_entries": [
     "src/render/native_drive_scene.cpp",
-    "src/app/race/scene/drive.cpp"
+    "src/app/race/scene/drive.cpp",
+    "include/mcr/app/championship_viewports.hpp",
+    "src/app/race/scene/presentation.cpp"
    ],
-   "call_order": "FUN_004215c0 per-frame camera -> FUN_0041ed10 viewport -> FUN_004234f0 matrix -> FUN_00423590 biases -> FUN_00424bf0/FUN_00424c30 projection -> FUN_00441740 raster origin/delta.",
+   "call_order": "FUN_00421f10 setup -> FUN_0041ed10 viewport -> FUN_004234f0 matrix -> FUN_00423590 biases. FUN_004215c0 per-frame camera -> FUN_00424bf0/FUN_00424c30 projection -> FUN_00441740 raster origin/delta.",
    "evidence": [
     "analysis/evidence/MCR-10-ORIGINAL-CAMERA.md",
-    "analysis/evidence/MCR-10-START-GRID-QA.md"
+    "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "analysis/evidence/MCR-15-VIEWS.md"
    ],
    "verification": "verified_bounded",
    "unresolved": [
-    "C2 numeric transform/origin only; continuous camera motion and full-frame parity unverified."
+    "C2 numeric transform/origin only; continuous camera motion and full-frame parity unverified.",
+    "Split bounds instruction-backed. Mode-5 quadrant presentation unverified."
    ],
    "deviations": [
-    "D-08"
+    "D-08",
+    "D-46"
    ]
   },
   {
