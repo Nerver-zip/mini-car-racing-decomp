@@ -2048,7 +2048,8 @@
    ],
    "native_entries": [
     "src/simulation/time_trial_session.cpp",
-    "src/app/native_original_drive_loop.cpp",
+    "src/app/drive/loop.cpp",
+    "src/app/drive/time_trial.cpp",
     "src/app/race/callbacks/session.cpp",
     "include/mcr/render/destruction_effect.hpp"
    ],

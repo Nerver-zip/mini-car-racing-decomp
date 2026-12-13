@@ -97,7 +97,7 @@ after setup. No post-step pose, health, target, RNG or slot corrections.
 If the reference requires a state write, retain it as a prepared case.
 
 Expose one portable per-update path used by the
-[runtime](../src/app/native_original_drive_loop.cpp) and the headless
+[runtime](../src/app/drive/loop.cpp) and the headless
 producer. Reuse [CombatScenario](../include/mcr/simulation/combat_scenario.hpp)
 and the existing hosted participant code where they agree. First compare
 their outputs to locate real differences. Share the differing production

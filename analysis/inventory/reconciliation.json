@@ -9159,7 +9159,7 @@
       "include/mcr/render/destruction_effect.hpp",
       "src/app/race/scene/explosion.cpp",
       "src/app/race/scene/debris.cpp",
-      "src/app/native_original_drive_loop.cpp"
+      "src/app/drive/time_trial.cpp"
      ],
      "responsibility": "Appends active destruction-particle objects to the type-0 scene-record array: for each of the 14 active slots it writes a `0x2c`-byte record at `scene+0xa54` (position pointer, layer, active byte, object pointer at `+0x14`, three angle words), selecting the object through `scene+0x1a9a4[particle.type]`.",
      "row_index": 169,
@@ -9620,7 +9620,7 @@
       "analysis/evidence/MCR-14-CPU.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` on `c3_drift_lean` and `c8_offroad_dust` (called once per step in `step_original_vehicle` and post-death in `native_original_drive_loop.cpp`)",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` on `c3_drift_lean` and `c8_offroad_dust` (called once per step in `step_original_vehicle` and post-death in `src/app/drive/loop.cpp`)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
      "limitations": "Gate after coordinator tick `g` observed as `(-g) mod 3` (2026-11-30); other interactive countdown schedules remain open. Wheel trails initialize with flags `0` (`0x41ff2d`); the writer for rise-flag bit `0x10` remains unlocated. The sort position matches 102 recorded emitter positions, and the viewer uses it for projectile smoke sorting ([round 148](../analysis/evidence/MCR-13-SWARMER-VISUAL.md#sorted-smoke-path-and-sort-position-round-148)). V14 observes all 4,010 gate values. Versus enters numbered tick 0 with inferred gate 1.",
      "mapping": "one_to_one",
@@ -11118,7 +11118,8 @@
      "limitations": "`--drive` advances one `OriginalVehicleState` for input, reset, telemetry, replay checkpoints, scene and render updates. Native tests cover reset, collision, grip/skids and contact/landing, not original comparison. Legacy v2 remains behind `--legacy-drive`; its verified VehicleState differs from the state rendered by its callback. Original catch-up behavior, displayed-window pacing, same-run tick sequence, and differential gameplay parity remain open.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/native_original_drive_loop.cpp",
+      "src/app/drive/loop.cpp",
+      "src/app/drive/replay.cpp",
       "src/simulation/original_vehicle_replay.cpp"
      ],
      "responsibility": "Active race loop; computes the target update count as elapsed milliseconds \u00d7 120 / 1000, calls `FUN_004201b0`, and renders through `FUN_004215c0` when the clock allows.",
@@ -16163,10 +16164,6 @@
    "fn_0044f300",
    "fn_0044f360"
   ],
-  "src/app/native_original_drive_loop.cpp": [
-   "fn_004106e0",
-   "fn_0041efe0"
-  ],
   "src/app/race/assets/destruction.cpp": [
    "fn_004153d0",
    "fn_00416a30",
@@ -16620,6 +16617,15 @@
    "fn_0040d850",
    "fn_0040d9b0"
   ],
+  "src/app/drive/loop.cpp": [
+   "fn_0041efe0"
+  ],
+  "src/app/drive/replay.cpp": [
+   "fn_0041efe0"
+  ],
+  "src/app/drive/time_trial.cpp": [
+   "fn_004106e0"
+  ],
   "src/app/frontend/assets.cpp": [
    "fn_00402df0",
    "fn_0044e580"
@@ -16656,10 +16662,6 @@
    "fn_0044f1b0",
    "fn_0044f300",
    "fn_0044f360"
-  ],
-  "src/app/native_original_drive_loop.cpp": [
-   "fn_004106e0",
-   "fn_0041efe0"
   ],
   "src/app/native_track_viewer.cpp": [
    "fn_0044bd80"
@@ -17134,6 +17136,9 @@
   "include/mcr/simulation/fun_refill_world.hpp": 2,
   "include/mcr/simulation/original_physics.hpp": 1,
   "include/mcr/simulation/vehicle_collision.hpp": 2,
+  "src/app/drive/loop.cpp": 1,
+  "src/app/drive/replay.cpp": 1,
+  "src/app/drive/time_trial.cpp": 1,
   "src/app/frontend/assets.cpp": 2,
   "src/app/frontend/driver_actions.cpp": 1,
   "src/app/frontend/events.cpp": 1,
@@ -17143,7 +17148,6 @@
   "src/app/frontend/setup_actions.cpp": 1,
   "src/app/frontend_compose.cpp": 7,
   "src/app/frontend_garage.cpp": 2,
-  "src/app/native_original_drive_loop.cpp": 2,
   "src/app/native_track_viewer.cpp": 1,
   "src/app/native_vehicle_preview.cpp": 1,
   "src/app/race/assets/destruction.cpp": 4,
@@ -17277,6 +17281,9 @@
   "include/mcr/simulation/fun_refill_world.hpp": true,
   "include/mcr/simulation/original_physics.hpp": true,
   "include/mcr/simulation/vehicle_collision.hpp": true,
+  "src/app/drive/loop.cpp": true,
+  "src/app/drive/replay.cpp": true,
+  "src/app/drive/time_trial.cpp": true,
   "src/app/frontend/assets.cpp": true,
   "src/app/frontend/driver_actions.cpp": true,
   "src/app/frontend/events.cpp": true,
@@ -17286,7 +17293,6 @@
   "src/app/frontend/setup_actions.cpp": true,
   "src/app/frontend_compose.cpp": true,
   "src/app/frontend_garage.cpp": true,
-  "src/app/native_original_drive_loop.cpp": true,
   "src/app/native_track_viewer.cpp": true,
   "src/app/native_vehicle_preview.cpp": true,
   "src/app/race/assets/destruction.cpp": true,

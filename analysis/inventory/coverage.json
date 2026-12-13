@@ -588,8 +588,8 @@
   "mentioned_only_addresses": 26,
   "merged_addresses": 0,
   "missing_addresses": 0,
-  "multi_function_native_paths": 62,
-  "native_implementation_paths": 141,
+  "multi_function_native_paths": 61,
+  "native_implementation_paths": 143,
   "resolved_status_conflicts": 4,
   "unrecognized_addresses": 4,
   "unresolved_status_conflicts": 0
@@ -728,8 +728,8 @@
  "validation": {
   "deterministic_inputs": {
    "curated": {
-    "function_map": "a4c64fe619223ebdf46bb2c9b350960e2035bb898d918d9623e9b999006479e2",
-    "manual_review": "63abc93546faf7fb8eb0b22d0188a2f504f0b62138c95f0009e8e7bc74cdc6df"
+    "function_map": "748ba61844b5857d50c75efe1daa29641d5eb174033ac751852a382a6f2b95d8",
+    "manual_review": "5c2f71bae1a39fc6920df236a2b8ee0b4535bc26da26266644c81e52bf88dd2f"
    },
    "inventory": {
     "callgraph.json": "db9cfc1c49558f1d5d2b7d46a8dc08000101625556467c49d5f4665758a2e3c3",

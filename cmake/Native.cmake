@@ -47,6 +47,20 @@ add_library(mcr_native_race_app STATIC
   src/app/race/scene/presentation.cpp
   src/app/race/scene/projectiles.cpp
   src/app/race/scene/projection.cpp
+
+  src/app/drive/effects.cpp
+  src/app/drive/events.cpp
+  src/app/drive/fixtures.cpp
+  src/app/drive/fun.cpp
+  src/app/drive/fun_actions.cpp
+  src/app/drive/fun_step.cpp
+  src/app/drive/loop.cpp
+  src/app/drive/presentation.cpp
+  src/app/drive/replay.cpp
+  src/app/drive/script.cpp
+  src/app/drive/time_trial.cpp
+  src/app/drive/versus.cpp
+
   src/platform/sdl_audio_backend.cpp
   src/app/native_drive_loop.cpp
   src/app/native_original_drive_loop.cpp)

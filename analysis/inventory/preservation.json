@@ -2148,7 +2148,7 @@
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/MCR-14-RESULTS.md",
     "include/mcr/render/destruction_effect.hpp",
-    "src/app/native_original_drive_loop.cpp",
+    "src/app/drive/time_trial.cpp",
     "src/app/race/scene/debris.cpp",
     "src/app/race/scene/explosion.cpp"
    ],
@@ -3831,7 +3831,8 @@
    "evidence": [
     "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
-    "src/app/native_original_drive_loop.cpp",
+    "src/app/drive/loop.cpp",
+    "src/app/drive/replay.cpp",
     "src/simulation/original_vehicle_replay.cpp"
    ],
    "fidelity": "not_compared",
