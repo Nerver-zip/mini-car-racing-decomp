@@ -18,6 +18,10 @@ below are ranges for one committed developer/agent workflow, not commitments.
 Compatibility with the eGames Mini Car Racing edition is not a milestone gate.
 See [ADR-0001](decisions/0001-ASPHALT-DUELL-REFERENCE.md).
 
+**Current direction.** Single-human Versus is playable. The next increment is
+[Championship](#championship), starting with the first race and return.
+See the [handoff](HANDOFF.md) for current limitations and commands.
+
 ## M0 — Preserve and identify (static baseline)
 
 - [x] Identify the Asphalt Duell ISO, game executable, launcher and archive;
@@ -685,10 +689,9 @@ reconstruction remains explicitly partial.
 See the [parity matrix](../analysis/evidence/MCR-13-PARITY-MATRIX.md)
 for the acceptance items still open and the later oracle windows.
 
-## MCR-14 — Native CPU opponents and Versus (in progress)
+## MCR-14 — Native CPU opponents and Versus
 
-Record individual successes
-and failures in the [CPU matrix](../analysis/evidence/MCR-14-CPU.md).
+Merged in PR #25. See individual successes and failures in the [CPU matrix](../analysis/evidence/MCR-14-CPU.md).
 
 - [x] Identify baseline, prior certification and scripted P1 substitution.
 - [x] Verify normal setup, difficulty consumers and the finish return path. Original cancel remains open.
@@ -702,8 +705,6 @@ and failures in the [CPU matrix](../analysis/evidence/MCR-14-CPU.md).
 - [x] Compare paired menu, race and result frames. Check [regressions and crowded runs](../analysis/evidence/MCR-14-CPU.md#audit-validation).
 - [x] Verify unfiltered certification on the implementation commit (74/74, including 11 strict repeats).
 - [x] Prepare the draft review with paired evidence and owner play instructions. Verify publication and the exact head in the PR report.
-
-Championship orchestration and progression are reserved for a later milestone.
 
 ### Simulation verification priority
 
@@ -720,7 +721,21 @@ and [suite](QA-HARNESS.md#run-a-comparison-suite) for the handoff.
    recovery, Jumpjet and repeated-purchase samples before using shared
    decisions in Championship. Track audio and rendering separately.
 
+## Championship
+
+The existing menu and garage routes stop before a Championship race.
+Follow the [entry points](HANDOFF.md#where-to-start-championship) and
+[session contract](../include/mcr/app/race_session.hpp). The first
+comparison should follow one driver from selection through race setup,
+finish and return, with cancel and restart checked separately. Verify
+grid rules, standings, qualification, purchases and profile writes against
+the canonical reference before implementing progression.
+
 ## M2 — Native vertical slice (weeks)
+
+These early planning categories overlap the detailed milestones above.
+Check the [handoff](HANDOFF.md) for the current implementation and the
+[comparison guide](COMPARISON.md) for the evidence required to close them.
 
 - [ ] Reconstruct the canonical intro and complete frontend, then connect it
       to the native race lifecycle. A hash-pinned isolated run selects English
@@ -730,19 +745,18 @@ and [suite](QA-HARNESS.md#run-a-comparison-suite) for the handoff.
       decoding plus private-Xvfb skip/natural-end checks. The native English
       UI implements the mapped menu routes and same-process Time Trial
       pause/cancel/re-entry. The [UML route map](FRONTEND-STATE-GRAPH.md)
-      records observed routes and unresolved original controls. Profile
-      persistence, Championship race execution, original pixel/audio parity,
-      complete original route exploration, Time Trial post-finish UI/return,
-      and original audiovisual timing remain open. A native route pass does
-      not establish original/native behavioral or audiovisual parity; see the
+      records observed routes and unresolved original controls. Drivers, options and
+      course records persist locally. Championship races, full progression
+      saves, complete route coverage, and original picture, sound and timing
+      comparisons remain open. See the
       [investigation evidence](../analysis/evidence/FRONTEND-INVESTIGATION.md)
       and [intro decoder evidence](../analysis/evidence/FRONTEND-INTRO-DECODER.md).
 - [x] Add SDL3 window, event, keyboard, and mouse handling for the MCR-05
-      vehicle viewer. Game timing and audio services remain open.
+      vehicle viewer. The race loop now uses a fixed clock and SDL audio.
 - [x] Select OpenGL 3.3 Core for the MCR-05 viewer in ADR-0002; full native
       frame-render parity remains unverified.
-- [x] Add viewer camera/projection and direct DAT vehicle display. Game scene
-      reconstruction and track rendering remain open.
+- [x] Add viewer camera/projection and direct DAT vehicle display. Track and
+      scene rendering are implemented with known [gaps](DEVIATIONS.md).
 - [ ] Reconstruct car controls, collision, steering and track boundaries.
 - [ ] Build deterministic, fixed-timestep replays for matching reference runs.
 

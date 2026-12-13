@@ -20,6 +20,21 @@ The current milestone is recorded in [docs/HANDOFF.md](docs/HANDOFF.md).
 [docs/GOAL-00.md](docs/GOAL-00.md) is the historical MCR-00 research brief, not
 the active plan; follow `docs/HANDOFF.md` and `docs/ROADMAP.md` for current work.
 
+## Finding code and tests
+
+The [code map](docs/ARCHITECTURE.md#where-to-change-something) connects
+features to owners and checks. Keep shared C++ interfaces in `include/mcr/`
+and private headers with the sources that use them. Find the corresponding
+target and test registrations in [cmake/](cmake/).
+
+C++ tests are grouped under `tests/app/`, `tests/audio/`, `tests/formats/`,
+`tests/fun/`, `tests/render/`, `tests/simulation/` and `tests/versus/`.
+For a conventional unit test, `mcr_unit_test(app/race_session mcr_race_session)`
+builds `tests/app/race_session_test.cpp` as `mcr_race_session_tests` and
+registers `race-session`. Preserve existing test names and skip conditions
+when moving files. The [focused commands](docs/ARCHITECTURE.md#focused-tests)
+help during iteration.
+
 ## Test categories
 
 Run every command from the repository root. Normal local verification needs no
@@ -28,25 +43,31 @@ ignored default paths; when those files are absent they exit with code 77,
 which CTest reports as *Skipped*. A present file that fails its hash or size
 check fails the test instead of skipping.
 
-Run both presets before committing, and the documentation check:
+Run both presets and the documentation and inventory checks before committing.
 
 ```sh
 cmake --preset dev  && cmake --build --preset dev  && ctest --preset dev  --output-on-failure
 cmake --preset core && cmake --build --preset core && ctest --preset core --output-on-failure
-python3 analysis/scripts/check_docs.py    # prints "documentation check passed"
+python3 analysis/scripts/check_docs.py
+python3 analysis/scripts/mcr_preservation_audit.py --check
 ```
 
 CTest's "100% tests passed" line also counts *Skipped* tests, so read the
 skipped list printed after the summary.
 
-| Category | CTest tests (`dev` preset) | Needs |
+| Category | Example CTest tests (`dev` preset) | Needs |
 | --- | --- | --- |
 | Pure unit: one module, in-memory or temporary inputs | `core-version`, `datfile-catalog-analysis`, `asphalt-duell-vehicle-resource-map`, `inventory-tool`, `mcr03-dat-read-trace` | C++ tests: nothing. Python tests: Python 3 |
 | Synthetic binary-format: decoders fed with byte fixtures built by the test | `datfile-index`, `resource139-decoder`, `asphalt-duell-mesh-payload`, `asphalt-duell-record-chain`, `vehicle-resource-map-verifier`, `mcr06-visibility-resource-decoder` | C++ tests: nothing. Python tests: Python 3 |
 | Graphics-free integration: runs a built executable, a tool entry point or a multi-module pipeline | `vehicle-render-data`, `vehicle-mesh-obj-export`, `datfile-catalog-cli`, `headless-runner-safety` | C++ tests: nothing. `datfile-catalog-cli`: Python 3. `headless-runner-safety`: Python 3, bash, Linux; it runs the runner with stub binaries (no Wine, no display) |
+| Race session and navigation | `race-session`, `race-options`, `frontend-controls`, `frontend-navigation`, `frontend-compose` | Synthetic data in either preset |
+| Native event loop | `native-drive-loop` | Dev preset with SDL's dummy video driver, synthetic world and a tick script |
+| Deferred Versus HUD | `native-race-hud` | Dev preset with synthetic sprites and an in-memory canvas |
+| Seeded CPU regression | [`versus-seed-regression`](docs/CI.md#seeded-versus-regression) | Synthetic course in either preset |
 | Headless renderer | `native-renderer-smoke` | `dev` preset only: SDL3 3.2+, OpenGL (software via Mesa), `xvfb-run`. Without `xvfb-run` CMake warns and does not register the test |
 | Canonical-asset dependent | `datfile-index-local-asset`, `record-chain-local-asset`, `mesh-payload-local-asset` (`extracted/asphalt-duell/datfile.dat`); `mcr06-canonical-appearance-validation` (that file, `original/asphalt-duell/AsphaltDuell.exe`, the viewer and `xvfb-run`; Linux, `dev` preset only) | Python 3 for the hash gate; skip with 77 when the files are absent |
-| Original-runtime comparison | none in CTest | Authorized, isolated Wine runs through `analysis/scripts/run-mcr03-wine.sh` (headless by default); see `docs/WORKFLOW.md` and `docs/MCR-06-APPEARANCE-VALIDATION.md` |
+| Saved original comparisons | `state-oracle-local-*` | Verified private captures and applicable canonical inputs. [Oracle procedure](docs/QA-HARNESS.md#differential-state-oracle). |
+| Launching the original | none in CTest | Authorized, isolated Wine runs through `analysis/scripts/run-mcr03-wine.sh` (headless by default); see `docs/WORKFLOW.md` and `docs/MCR-06-APPEARANCE-VALIDATION.md` |
 | Documentation | `docs-validation`, `docs-validator-unit`, `mcr06-stage-matrix-preservation` | Python 3; matrix safeguards use synthetic inputs and the tracked document, not historical raw reports |
 
 The stage-matrix preservation tests protect marker ownership and manually
@@ -58,10 +79,10 @@ sidecars and duplicates the synthetic ownership checks. The historical report an
 its other trace evidence remain available locally; see the timing limitation in
 [MCR-06 stage matrix](analysis/evidence/MCR-06-STAGE-MATRIX.md).
 
-The `core` preset sets `MCR_BUILD_VIEWER=OFF`, so it omits
-`native-renderer-smoke` and `mcr06-canonical-appearance-validation`. It still
-registers the three `*-local-asset` tests (they skip without `datfile.dat`) and
-the documentation tests.
+The `core` preset sets `MCR_BUILD_VIEWER=OFF`. It omits native viewer
+and loop tests and keeps portable unit tests, local DAT checks and saved
+reference comparisons. The full intro decode (`msd-local-asset`) runs in
+`dev` and is disabled in `core`.
 
 Run one category with `-R` (or exclude the asset tests with `-E`):
 
@@ -98,32 +119,22 @@ cmake --build build-noassets
 ctest --test-dir build-noassets --output-on-failure
 ```
 
-Verified on Linux (Ninja, Xvfb): 22 tests, 18 passed, 4 skipped, 0 failed. The
-skipped tests are `datfile-index-local-asset`, `record-chain-local-asset`,
-`mesh-payload-local-asset` and `mcr06-canonical-appearance-validation`. The
-same check with `-DMCR_BUILD_VIEWER=OFF` (the `core` shape) gives 20 tests: 17
-passed, 3 skipped. When the canonical files are present, the four asset tests
-run instead of skipping; that path was not exercised by this check.
+The cache paths affect the [canonical asset checks](cmake/AssetTests.cmake).
+Saved comparisons have their own inputs. Use a clean checkout without
+local media or private traces to reproduce CI. List the registered tests with
+`ctest --test-dir build-noassets -N`. Review the run in
+`build-noassets/Testing/Temporary/LastTest.log`.
 
-### Python tests not registered with CTest
+### Python tests
 
-Six `tests/test_mcr06_*.py` files are not registered with CTest under any name.
-(`tests/test_mcr06_visibility_decoder.py` is registered, as
-`mcr06-visibility-resource-decoder`.) Run each directly from the repository
-root. All six pass without local assets (75 tests in total). Five import Pillow
-(`pip install Pillow`) and fail at import without it;
-`test_mcr06_runtime_mesh_count_audit.py` does not need Pillow.
+[PythonTests.cmake](cmake/PythonTests.cmake) and
+[OracleTests.cmake](cmake/OracleTests.cmake) register individual checks.
+For broader discovery, including additional MCR-06 tests, install Pillow
+and run this from the repository root.
 
 ```sh
-python3 tests/test_mcr06_picker_geometry.py
-python3 tests/test_mcr06_picker_face_metadata.py
-python3 tests/test_mcr06_picker_sweep_validation.py
-python3 tests/test_mcr06_race_visibility.py
-python3 tests/test_mcr06_race_wheel_geometry.py
-python3 tests/test_mcr06_runtime_mesh_count_audit.py
+python3 -m unittest discover -s tests
 ```
-
-Registering them with CTest is deferred future work.
 
 A pass in any category establishes only what that category tests; see
 `docs/COMPARISON.md` for what counts as fidelity evidence.

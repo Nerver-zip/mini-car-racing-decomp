@@ -13,7 +13,7 @@ tags:
 
 ## Baseline
 
-The [milestone](../../docs/ROADMAP.md#mcr-14--native-cpu-opponents-and-versus-in-progress) starts at main `649743576f4ed592857318a9d2bea104618cf783`.
+The [milestone](../../docs/ROADMAP.md#mcr-14--native-cpu-opponents-and-versus) starts at main `649743576f4ed592857318a9d2bea104618cf783`.
 On 2026-12-12, `git ls-remote --heads origin` showed main and the combat branch.
 `gh issue list -s all` and the all-state milestones API returned no entries.
 The all-state PR list ends with merged #22 (MCR-12), #23 (MCR-13) and #24

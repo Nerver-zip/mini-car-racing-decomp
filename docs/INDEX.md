@@ -22,6 +22,7 @@ tracked `.md` file is listed here, has valid frontmatter, and has working links.
 | [README.md](../README.md) | Human-facing introduction, status, quick start. |
 | [AGENTS.md](../AGENTS.md) | Mandatory agent rules and safety invariants (current). |
 | [HANDOFF.md](HANDOFF.md) | Current state, open questions, next step, reproduction commands. |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Find the source files and tests for a change. Follow a race from menu selection through simulation and rendering to results. |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | PR requirements and test categories with commands. |
 
 Agent reading order: `AGENTS.md` → `HANDOFF.md` → this index → the documents
@@ -55,7 +56,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 
 | Document | Purpose |
 | --- | --- |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Evidence-supported architecture and implementation boundaries. |
+| [Code map](ARCHITECTURE.md#where-to-change-something) | Source ownership, [build targets](ARCHITECTURE.md#build-boundaries) and [focused checks](ARCHITECTURE.md#focused-tests). |
 | [CI.md](CI.md) | Automatic M910q self-hosted CI, pinned container and dependencies, ccache, security gates, and validation limits. |
 | [ROADMAP.md](ROADMAP.md) | Milestones and exit gates. |
 | [MCR-05-NATIVE-VEHICLE-VIEWER.md](MCR-05-NATIVE-VEHICLE-VIEWER.md) | Viewer usage, controls and catalog-validation command. |
@@ -256,6 +257,8 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 
 | Document | Purpose |
 | --- | --- |
+| [HANDOFF-HISTORY.md](HANDOFF-HISTORY.md) | Earlier milestone notes and historical validation results through MCR-14. |
+| [ARCHITECTURE-HISTORY.md](ARCHITECTURE-HISTORY.md) | Early platform observations, subsystem design and alternatives through MCR-12. |
 | [GOAL-00.md](GOAL-00.md) | Original MCR-00 brief (historical). |
 | [MCR-06-HANDOFF.md](MCR-06-HANDOFF.md) | MCR-06 milestone record (historical; current state is in [HANDOFF.md](HANDOFF.md)). |
 
