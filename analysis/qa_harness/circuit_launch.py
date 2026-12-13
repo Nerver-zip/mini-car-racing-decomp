@@ -31,11 +31,12 @@ def opening_frames(io, end, streams, course):
     return frames, inputs
 
 
-def decode_launch(io, end, spans, difficulty, course=0, *, applied_inputs=None):
-    frames, inputs = opening_frames(io, end, (spans,), course)
-    controls = [mask_to_original_input(row[0]) for row in inputs]
-    decisions = race_commands.decode_grid((io / "commands.bin").read_bytes(), end, frames, controls,
-                                          players=8, controller=(io / "controller.bin").read_bytes())
+def decode_launch(io, end, spans, difficulty, course=0, *, applied_inputs=None, additional=()):
+    streams = (spans, *additional)
+    frames, inputs = opening_frames(io, end, streams, course)
+    controls = [[mask_to_original_input(row[i]) for row in inputs] for i in range(len(streams))]
+    decisions = race_commands.decode_grid((io / "commands.bin").read_bytes(), end, frames, controls[0],
+                                          additional_controls=controls[1:], players=8, controller=(io / "controller.bin").read_bytes())
     snapshots, applied = controller_samples(decisions, difficulty)
     if applied_inputs is not None:
         applied_inputs.update(applied)

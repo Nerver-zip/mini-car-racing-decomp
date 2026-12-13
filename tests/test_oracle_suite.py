@@ -16,6 +16,20 @@ from analysis.qa_harness.scenario import load_scenario_file
 
 
 class SuiteTest(unittest.TestCase):
+    def test_lunar_and_local_windows_are_required(self):
+        from analysis.qa_harness import championship_local
+        required = suite.PROFILES["certification"]
+        self.assertEqual(set(suite.LUNAR.values()), {36, 37, 38, 39})
+        self.assertEqual(suite.CHAMPIONSHIP_LOCAL, championship_local.NAME)
+        for group in ("Championship Moon", "Championship local"):
+            for case in suite.MATRIX[group]:
+                self.assertEqual(required.count(case), 1)
+        first, second = championship_local.STREAMS
+        def keys(spans, tick):
+            return next((m for start, stop, m in spans if start <= tick < stop), 0)
+        self.assertEqual(next(t for t in range(championship_local.END + 1)
+                              if keys(first, t) != keys(second, t)), 390)
+
     def test_championship_panels_require_identity_and_order(self):
         from analysis.qa_harness.championship_finish import AWARDS, GARAGE, verify_panels
         ranking = [(r[0], r[-1]) for r in AWARDS]

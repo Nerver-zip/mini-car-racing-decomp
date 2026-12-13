@@ -139,12 +139,18 @@ The prepared first-race matrix compares Easy, Medium and Hard across an
 independent original repeat and the native candidate for 481 ticks. The
 projection covers 80 motion fields per tick, with separate comparisons for
 roster setup, CPU decisions and controls, RNG, and 483 by 232 equipment and
-event fields. The prepared League H fixture likewise passes two strict
-original repeats and a 481-tick native comparison on DAT course 35. These
-results cover only the stated profiles, course and tick window. They do not
-establish natural league progression or all-course Moon behavior.
+event fields. [Prepared League H comparisons](../analysis/evidence/MCR-15-MOON.md)
+passed on DAT 35–39. Each includes one independent strict original repeat
+and a 481-tick native comparison. For 36–39 the original loader substituted
+one resource on the same grid. These launches do not establish natural
+original progression, later laps or long airborne trajectories.
 
-Native frontend smoke routes cover Single Player New and prepared Load, the
+The [local Easy launch](../analysis/evidence/MCR-15-LOCAL.md#two-driver-opening)
+checks two independent keyboard streams, six CPU slots and the same 80
+motion fields through tick 480. Original three- and four-seat motion,
+settlement and visual comparisons remain open.
+
+Native frontend smoke routes cover Single Player New, prepared and earned Load, the
 post-race results/rating path, a next-race menu, and one-to-four-player local
 entry. Private-Xvfb checks observe the same X11 top-level window ID on tested
 routes. They establish native route reachability and window identity. Separate RGB565 comparisons cover two game menus and their

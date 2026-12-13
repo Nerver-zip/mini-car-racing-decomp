@@ -288,8 +288,8 @@ inputs include a controlled collision amount and elapsed updates.
 A missing emulator or unrecognized executable invalidates that case.
 The normal builds and synthetic tests have no emulator dependency.
 `certification` adds strict repeats and all mandatory readiness checks.
-The registry currently has 24 synthetic checks, 59 cached cases
-and 11 independent repeats. Only a complete 94-case run with
+The registry currently has 24 synthetic checks, 64 cached cases
+and 11 independent repeats. Only a complete 99-case run with
 `certified=true` closes the [readiness checklist](QA-OPPONENT-READINESS.md).
 Read `coverage` by work package and scenario row. A shared case contributes
 once to the total. Exit 2 denotes invalid or missing evidence. Exit 1 denotes a valid comparison with a divergence. A
@@ -300,7 +300,8 @@ CTest skip (77) is a separate result.
 
 The unfiltered suite includes the three new Single Player launch pairs, a
 driven first race through tick 1800, an input-only four-lap finish, Easy promotion loads for Leagues B
-and H, prepared x86 qualification and accounting, and eleven asset-free
+and H, four additional lunar resources, a two-driver local launch,
+prepared x86 qualification and accounting, and eleven asset-free
 native tests. The launch cases include independent original repeats in
 their own reports. These are additional to the eleven standalone repeats.
 The two x86 cases require the local Unicorn environment and pinned EXE.
@@ -342,6 +343,14 @@ For a prepared resource check append `--lunar-course 36` through
 The existing QA hook substitutes a single DAT ID immediately before loading.
 The plan and log must show exactly one substitution from 35. This verifies
 a resource on the prepared H grid, independent of schedule progression.
+
+The additional two-driver comparison uses
+`python3 -m analysis.qa_harness.championship_local check`. It reuses
+the paired launch admission and motion projection. Capture with `capture`
+and `capture --second`, serially. The two keyboard streams diverge at
+tick 390. The profile binds the second driver to WASD. The projection
+checks two local players, six opponents and 481 samples of eight cars.
+CPU decision internals and results are outside this local comparison.
 
 Optional native endurance runs need only the DAT. The release build
 is faster for multi-league playback. The pilot steers each local car

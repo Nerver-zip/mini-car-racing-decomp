@@ -20,15 +20,15 @@ tags:
   `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`.
 - Addresses below are virtual addresses in the PE image at `0x400000`.
 - Static disassembly used GNU `objdump` 2.47 with Intel syntax.
-- No new original-game run or runtime capture was made for this note. It combines
-  pinned instructions with prior isolated captures documented in
+- The [two-driver opening](#two-driver-opening) below extends the pinned
+  instructions and prior isolated captures documented in
   [local players](FRONTEND-LOCAL-PLAYERS.md), [multiplayer routes](FRONTEND-MULTIPLAYER-ROUTES.md),
   and [split viewport comparisons](MCR-13-FULLFRAME-VIEWPORT.md).
 
 This note maps the local Championship path far enough to inform the native
-runtime. The exact menu callback into race startup, a complete mode-5 first-tick
-capture, independent original inputs for each local player, and a
-mode-5-specific viewport comparison remain outstanding.
+runtime. The exact menu callback into race startup, independent inputs
+for three or four original players and a mode-5-specific viewport
+comparison remain outstanding.
 
 See the [native runs](MCR-15-SMOKE.md) for separate input tests on all four roster sizes.
 
@@ -81,8 +81,8 @@ separate random-candidate path at `0x41986a–0x4198a7`.
 The established selector-5 static path therefore points to a roster of eight
 race rows with the configured local rows followed by computer rows filling the
 remaining count. One through four humans imply four through seven generated
-computers respectively. This is static control flow and has not yet been
-checked against mode-5 memory at race start. The shared constructor then reads
+computers respectively. The two-human case has runtime evidence below.
+The other counts are static inferences. The shared constructor then reads
 each row's controller profile and difficulty and initializes a CPU controller
 for rows with a nonnegative profile at `0x421fd4–0x422008`. Existing
 MCR-14 CPU evidence describes that shared controller setup. It does not
@@ -127,8 +127,8 @@ participant entries in ascending participant ordinal. For each entry it maps
 to a driver row, tests flag bit 2, skips CPU-controlled rows, and calls
 `FUN_0040d2b0` for human-controlled rows (`0x44806c–0x4480c8`). Thus the
 separate local drivers' input is sampled through a shared race session and
-the per-participant map, with six-tick sampling cadence. A mode-5 trace is
-needed to verify the command values and release behavior for each player.
+the per-participant map, with six-tick sampling cadence. The Easy
+two-player trace checks both command writes through tick 480.
 
 Within `FUN_004201b0`, the original increments one shared tick, visits CPU
 controller rows in ascending race-row order, then runs vehicle motion for all
@@ -192,10 +192,10 @@ sequence through a promotion boundary has not been captured in mode 5.
 | Topic | Established | Still open |
 | --- | --- | --- |
 | Local route | One original two-player Championship reached a split-screen race. The menu supports one to four local profiles. | Exact menu callback and coordinator value at race entry. |
-| Opponents | Selector-5 static path fills absent rows to the eight-row race roster. | Mode-5 runtime roster count, generated profiles, names and difficulty effects. |
-| Input | Mapped human rows receive controls every six ticks; CPU rows use a separate controller pass. | Independent actual controls, key release behavior and player-to-binding identity. |
+| Opponents | Selector-5 static path fills absent rows to the eight-row race roster. | Other counts, names and local difficulty effects beyond the Easy pair. |
+| Input | Mapped human rows receive controls every six ticks; CPU rows use a separate controller pass. | Three or four human commands in the original and remapping after elimination. |
 | Viewports | Camera state is computed per participant ordinal from its mapped driver row. | Mode-5 camera identity, HUD and three/four-player runtime frames. |
-| Order | One shared coordinator performs CPU passes and then physics passes in row order. | Mode-5 update and event trace at a natural race tick. |
+| Order | One shared coordinator performs CPU passes and then physics passes in row order. | Events and contact order beyond the opening command and pose projection. |
 | Schedule | The common selector 1/5/6 race path resolves `league*10 + race` through the 80-row table, whose first word repeats five course resources every five races. | Natural course sequence, course changes after results, and Moon race/ending path. |
 
 ## Reproduction
@@ -216,3 +216,45 @@ objdump -d -M intel --start-address=0x441740 --stop-address=0x4418b9 original/as
 
 The 80 table records can be checked from file offset `0x6cbb8` with the script
 in [MCR-15 setup evidence](MCR-15-SETUP.md#league-preview-table-and-schedule-boundary).
+
+## Two-driver opening
+
+Run `20261213T144940Z-3948092` used ordinary local Championship menus,
+Easy, seed 10000 and two isolated keyboard layouts. The profile selects
+Alpha and Bravo. At 182 and 203 seconds the respective garage screens
+show 1700 credits, zero points, Needed 1400 and League A after each
+model-0 purchase. Both drivers accepted Start. There were no prepared
+placements, rewards or driving states.
+
+The harness rejected the first attempt at reading the trace because it
+expected only 481 telemetry records. Batch mode uses MAX_SIM_TICKS 490.
+FUN_ORACLE_END 480 limits the motion channel, leaving nine additional
+telemetry records. The corrected checker requires all 490 telemetry
+records and 481 motion samples. No trace bytes were edited.
+
+In the command records the count at coordinator `+0x40ffc` is 8.
+The participant count is 2. Slots 0 and 1 have role 1 and the following
+six have role 2 at `+0x2af9c + 4*row`. Human input polls reach the
+latch from VA `0x4480c8`. Every six ticks beginning at zero the two
+polls precede the CPU pass. Both drivers accelerate at 360. At tick
+390 the first still steers left and the second releases left. The
+checker validates each driver's arguments, post-latch fields, CPU
+controller bindings and Easy profile IDs 0 through 5. It uses the
+same command decoder as the Versus and Single Player comparisons.
+
+```sh
+python3 -m analysis.qa_harness.championship_local check
+```
+
+The native replay enters the first two-player garage sequence via
+`--local-season 2 --sample-direction 480`. Both vehicles use the
+ordinary stock buy and Start actions. Native key states must match the
+frozen streams independently. The first motion bit difference was P0
+VX at tick 360. The largest absolute difference was P2 VX at
+1.9722312248736985e-21. All 481 × 80 motion fields passed. This
+does not compare camera pixels or local settlement.
+
+The independent repeat `20261213T145529Z-3952475` passed exact motion
+comparison under `mcr.championship-local.v1`. Both runs passed the
+per-seat command checks, resource and lap checks, and profile restoration.
+These observations cover the contiguous initial human slots only.

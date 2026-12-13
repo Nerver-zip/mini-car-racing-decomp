@@ -28,6 +28,8 @@ RESTART = ("mcr_fun_mode_session_tests", "mcr_fun_objective_candidates_tests")
 VERSUS = ("commands-versus", "p1-substitution", "computer-lap")
 CHAMPIONSHIP = {f"championship-{level}": (level, 0) for level in ("easy", "medium", "hard")}
 CHAMPIONSHIP.update({f"championship-easy-league{i}": ("easy", i) for i in (1, 7)})
+LUNAR = {f"championship-easy-league7-resource{i}": i for i in range(36, 40)}
+CHAMPIONSHIP_LOCAL = "championship-local-2"
 CHAMPIONSHIP_FINISH = "championship-easy-finish"
 CHAMPIONSHIP_DRIVE = "championship-easy-drive"
 CAMPAIGN_TESTS = tuple(f"mcr_championship_{case}_tests" for case in
@@ -41,7 +43,8 @@ ROUTE_REPEAT = "repeat-route-c0_start_return"
 REPEATS = ("repeat", ROUTE_REPEAT, "repeat-n1", "repeat-n1-control", "repeat-r225",
            "repeat-n2-recovery", "repeat-n3-busy", "repeat-n3-persistent", "repeat-e1-layer", "repeat-computer-lap", KEEP[1])
 CACHED = (*CONTROLS, *BOUNDARIES, *ROUTES, *fun_cases.PREPARED, *GRID, *VERSUS, KEEP[0], "e2", "e3-branches", "e4-pool",
-          *CHAMPIONSHIP, CHAMPIONSHIP_DRIVE, CHAMPIONSHIP_FINISH, "championship-flags", "championship-awards")
+          *CHAMPIONSHIP, CHAMPIONSHIP_DRIVE, CHAMPIONSHIP_FINISH, *LUNAR, CHAMPIONSHIP_LOCAL,
+          "championship-flags", "championship-awards")
 PROFILES = {"synthetic": SYNTHETIC, "cached": CACHED,
             "certification": (*SYNTHETIC, *CACHED, *REPEATS)}
 
@@ -64,6 +67,8 @@ MATRIX = {
     "E4": ("e4-pool", "n3-busy", "e1-fragments", "r225"),
     "Championship launch": tuple(name for name, (_, league) in CHAMPIONSHIP.items() if not league),
     "Championship restore": tuple(name for name, (_, league) in CHAMPIONSHIP.items() if league),
+    "Championship Moon": ("championship-easy-league7", *LUNAR),
+    "Championship local": (CHAMPIONSHIP_LOCAL,),
     "Championship finish": (CHAMPIONSHIP_FINISH,),
     "Championship collections": (CHAMPIONSHIP_DRIVE,),
     "Championship rules": (*CAMPAIGN_TESTS, "championship-flags", "championship-awards"),
@@ -126,12 +131,18 @@ def evaluate(name, args):
         return synthetic(name, args.build)
     if name in CONTROLS + BOUNDARIES + ROUTES + ("repeat", ROUTE_REPEAT):
         return drive_case(name, args)
-    if name in CHAMPIONSHIP or name == CHAMPIONSHIP_DRIVE:
+    if name in CHAMPIONSHIP or name in LUNAR or name == CHAMPIONSHIP_DRIVE:
         from . import championship_capture
         driven = name == CHAMPIONSHIP_DRIVE
-        level, league = ("easy", 0) if driven else CHAMPIONSHIP[name]
+        course = LUNAR.get(name)
+        level, league = CHAMPIONSHIP.get(name, ("easy", 7 if course else 0))
         return championship_capture.check(level, args.root / "readiness" / name,
-                                          args.build / "mcr_versus_tracks", drive.DEFAULT_DAT, league, driven)
+                                          args.build / "mcr_versus_tracks", drive.DEFAULT_DAT,
+                                          league, driven, course)
+    if name == CHAMPIONSHIP_LOCAL:
+        from . import championship_local
+        return championship_local.check(args.root / "readiness" / name,
+                                        args.build / "mcr_versus_tracks", drive.DEFAULT_DAT)
     if name == CHAMPIONSHIP_FINISH:
         from . import championship_finish
         return championship_finish.compare_pair(args.root / "readiness" / name,

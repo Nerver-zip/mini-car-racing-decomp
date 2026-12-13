@@ -242,6 +242,29 @@ def check(frames, rows):
 
 
 class CommandsTest(unittest.TestCase):
+    def test_two_human_latches_precede_computer_decisions(self):
+        frames, source = fixture()
+        for frame in frames:
+            frame.cars = (frame.cars[0], *frame.cars)
+        rows = []
+        for original in source[:6] + source[4:]:
+            row = original.copy()
+            row[0], row[4], row[5] = len(rows), 3, 2
+            row[6] = int(len(rows) >= 6) if row[8] == rc.HUMAN else 2
+            rows.append(row)
+        idle = [(0, 0, 0)] * 5
+
+        def load(p1):
+            return rc.decode_grid(b"".join(rc.ROW.pack(*row) for row in rows),
+                                  4, frames, idle, players=3, additional_controls=(p1,))
+
+        self.assertEqual(list(load(idle)), [2])
+        with self.assertRaisesRegex(ValueError, "P1 poll"):
+            load([(0, 1, 0)] * 5)
+        rows[6][6] = 0
+        with self.assertRaisesRegex(ValueError, "order"):
+            load(idle)
+
     def test_three_car_grid_checks_each_slot_and_process_sequence(self):
         frames, source = fixture()
         for frame in frames:

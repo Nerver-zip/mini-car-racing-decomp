@@ -55,16 +55,16 @@ these two offline selectors.
 | FIX-W | Versus, courses 0–4 and full-grid controls | [Direction evidence](../analysis/evidence/MCR-15-DIRECTION.md). Reproduced the historical nearest-line error. The current crossing logic was already in main. Original and native agree on a bounded reverse/recovery quirk. The max-money, full motor and tires, seven-CPU course 0 opening pair matched for 481 ticks without a P0 warning. The owner's exact incident is unresolved. |
 | FIX-D | X11, renderer handoff and desktop races | [Lifecycle](../analysis/evidence/MCR-15-WINDOW-LIFECYCLE.md) and [route checks](../analysis/evidence/MCR-15-SMOKE.md). Window replacement reproduced and corrected. Physical multi-monitor and Wayland placement remain open. |
 | C1 | New Single Player, one human and seven CPUs, course 0, Easy/Medium/Hard | [Original launch pairs](../analysis/evidence/MCR-15-ROSTER.md). Strict repeats and native comparison through 480. Native Medium desktop cancellation to race two. Easy input-only finish and 481 samples of DAT 1. Medium and Hard normal original finishes remain open. |
-| C2 | Local, one to four seats with CPU fill | [Ownership](../analysis/evidence/MCR-15-LOCAL.md), [views](../analysis/evidence/MCR-15-VIEWS.md) and [desktop runs](../analysis/evidence/MCR-15-SMOKE.md). The x86 jump table confirms the three- and four-seat rectangles. Narrow HUD placement remains approximate. No original full local campaign replay. |
+| C2 | Local, one to four seats with CPU fill | [Ownership](../analysis/evidence/MCR-15-LOCAL.md), [views](../analysis/evidence/MCR-15-VIEWS.md) and [desktop runs](../analysis/evidence/MCR-15-SMOKE.md). The two-player Easy trace checks both command latches and 481 motion samples for all eight cars. The x86 jump table confirms the three- and four-seat rectangles. Narrow HUD placement remains approximate. No original full local campaign replay. |
 | C3 | Easy, course 0, seed 10000, eight cars | [Pickup comparison](../analysis/evidence/MCR-15-PICKUPS.md). Ordered objects and row 7 collection at 776. Contention has native test coverage. Other seeds and same-tick contention in the original remain open. |
 | C4 | Both offline selectors and shared circuit results | [Accounting](../analysis/evidence/MCR-15-ACCOUNTING.md). 32 prepared x86 rows including cancellation. On Easy, the eight visible result rows, rating and next balance agree after a four-lap race. The internal event ledger and local settlement need separate captures. |
 | C5 | Fresh and restored CPUs | [Roster](../analysis/evidence/MCR-15-ROSTER.md). Launches on all difficulties plus Easy B and H restores. Observed RNG sites and resulting equipment. Internal pending queues have partial evidence. |
 | C6 | All eight leagues, both modes and all three difficulties | [240 prepared qualification vectors](../analysis/evidence/MCR-15-PROGRESSION.md). Native tests cover replacements, flags, ties, elimination and terminal ordering. Natural original transitions remain partial. |
 | C7 | Single Player native saves loaded in original | [Restore](../analysis/evidence/MCR-15-RESTORE.md). Promotion fixtures use supplied finishing orders. Both original pairs match 481 ticks, including 509 and 684 setup draws. Native restarts from earned B and H saves reached wins. Full natural save lifecycle remains open. |
 | C8 | 40 course resources and 80 scheduled starts | Independent native sweep finished 40/40 with seven CPUs, maximum upgrades and 60000 tick cap. Course pairs in one persistent season are reported separately below. |
-| C9 | Final league, DAT 35–39 | [Moon](../analysis/evidence/MCR-15-MOON.md). Prepared original DAT 35 pair, native all five. Remaining original tracks and natural unlock in original are unverified. |
-| C10 | Theme 5, all models and upgrade combinations | 1728 native setup checks. Prepared DAT 35 maximum motion error 1.78e−15. Pads have instruction and contact tests. Long trajectories, falls and pad contacts in the original are open. |
-| C11 | Both terminal policies | [Ending](../analysis/evidence/MCR-15-ENDING.md). Native scripted standings exercise winner and loss branches. 256 survivor masks check notice and film ordering. A prepared desktop winner now reaches the end of the film and returns to the menu. The first run caught a wrong header offset. Original full playback, sound and modal timing remain open. |
+| C9 | Final league, DAT 35–39 | [Moon](../analysis/evidence/MCR-15-MOON.md). Independent pairs for all five. DAT 36–39 each use a single logged loader substitution on the DAT 35 roster. The original natural unlock is unverified. |
+| C10 | Theme 5, all models and upgrade combinations | 1728 native setup checks. Prepared DAT 35–39 maximum motion error 1.78e−15 over each opening 481 ticks. Pads have instruction and contact tests. Long trajectories, falls and pad contacts in the original are open. |
+| C11 | Both terminal policies | [Ending](../analysis/evidence/MCR-15-ENDING.md). Native scripted standings exercise winner and loss branches. 256 survivor masks check notice and film ordering. A prepared release winner presented all 2079 frames and returned to the menu. The first run caught a wrong header offset. Original full playback, sound and modal timing remain open. |
 | C12 | Retained modes and oracle | Use the unfiltered [suite](QA-HARNESS.md#run-a-comparison-suite). The desktop and asset tests cover separate behavior. No certification result implies universal parity. |
 
 ## Reproduction
@@ -98,6 +98,15 @@ the local Unicorn 2.1.4 module on `PYTHONPATH`. The unfiltered suite
 uses the documented virtual environment directly. These CTest and
 [desktop results](../analysis/evidence/MCR-15-SMOKE.md) are separate
 from the readiness matrix.
+
+The first draft at `6bbbe49` passed the 94-case unfiltered
+`mcr.oracle-suite.v1` registry with `certified=true`. The expanded
+registry requires 99 cases. Its five additions cover the Easy two-player
+opening and the four prepared resource probes for DAT 36–39.
+The complete run includes H1–H6, N1–N4, E1–E4 and Championship
+launch, restore, Moon, local, finish, collections and rules rows.
+Independent original pairs in those rows are additional to the eleven
+standalone strict repeats. See the PR for the final SHA and outcome.
 
 ### Native endurance runs
 
