@@ -1,5 +1,12 @@
 add_library(mcr_core STATIC
   src/app/frontend_navigation.cpp
+  src/app/frontend/driver_actions.cpp
+  src/app/frontend/garage_actions.cpp
+  src/app/frontend/input.cpp
+  src/app/frontend/menu_actions.cpp
+  src/app/frontend/multiplayer_actions.cpp
+  src/app/frontend/race_actions.cpp
+  src/app/frontend/setup_actions.cpp
   src/app/frontend_garage.cpp
   src/app/frontend_profile.cpp
   src/audio/audio_clip.cpp
@@ -60,8 +67,22 @@ target_include_directories(mcr_vehicle_simulation
 target_link_libraries(mcr_vehicle_simulation PUBLIC mcr_core)
 target_compile_features(mcr_vehicle_simulation PUBLIC cxx_std_20)
 
+# Menu-to-race state and result publication. No window or input backend.
+add_library(mcr_race_session STATIC src/app/race_session.cpp)
+target_link_libraries(mcr_race_session PUBLIC mcr_vehicle_simulation)
+mcr_enable_warnings(mcr_race_session)
+
+# Viewer options are also built headlessly for the menu/CLI comparison.
+add_library(mcr_race_options STATIC src/app/race/options.cpp)
+target_link_libraries(mcr_race_options PUBLIC mcr_race_session)
+mcr_enable_warnings(mcr_race_options)
+
 # Portable software composition of the frontend screens (no SDL or files).
-add_library(mcr_frontend_compose STATIC src/app/frontend_compose.cpp)
+add_library(mcr_frontend_compose STATIC
+  src/app/frontend_compose.cpp
+  src/app/frontend/controls.cpp
+  src/app/frontend/focus.cpp
+)
 target_link_libraries(mcr_frontend_compose PUBLIC mcr_vehicle_simulation)
 
 add_library(mcr_vehicle_render_data STATIC

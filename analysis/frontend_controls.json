@@ -11,7 +11,7 @@
     "garage": "analysis/evidence/FRONTEND-GARAGE-ROUTES.md",
    "gaps": "docs/FRONTEND-GAPS.md",
    "postrace": "analysis/evidence/FRONTEND-POSTRACE.md",
-   "controls": "src/app/native_frontend.cpp",
+   "controls": "src/app/frontend/controls.cpp",
    "nav": "src/app/frontend_navigation.cpp",
     "network": "analysis/evidence/FRONTEND-NETWORK.md",
     "emblem": "analysis/evidence/FRONTEND-EMBLEM.md",

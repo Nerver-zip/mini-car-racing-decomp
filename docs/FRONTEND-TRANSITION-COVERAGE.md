@@ -166,33 +166,33 @@ known items, not complete denominators.
 
 ## Edges outside the portable model
 
-Listed by hand from `src/app/native_frontend.cpp` and the race viewer. They
+Listed by hand from the SDL frontend and the race viewer. They
 are not in the totals above.
 
 | ID | Edge | Native source | Original | Native check |
 | --- | --- | --- | --- | --- |
-| O01 | Intro: key press or left release -> Main or first-driver prompt | `src/app/native_frontend.cpp:1364` | observed ([note](FRONTEND-STATE-GRAPH.md)) | mcr_frontend_intro_check.py |
-| O02 | Intro: natural end -> Main or first-driver prompt | `src/app/native_frontend.cpp:1433`, `src/app/native_frontend.cpp:2052` | observed ([note](FRONTEND-STATE-GRAPH.md)) | mcr_frontend_intro_check.py --natural |
-| O03 | Intro or any screen: window close -> exit | `src/app/native_frontend.cpp:1359`, `src/app/native_frontend.cpp:2144` | unobserved | not established |
-| O04 | Startup with a profile without drivers -> first-driver prompt; unreadable profile is copied aside | `src/app/native_frontend.cpp:1557` | observed ([note](../analysis/evidence/FRONTEND-NETWORK.md)) | not established |
-| O05 | Pointer hit areas: click on a control rectangle -> action (mirrored by the dumper for scripts) | `src/app/native_frontend.cpp:2385` | observed ([note](../analysis/evidence/FRONTEND-LOCAL-EDGES.md)) | scenario scripts |
-| O06 | Pointer motion moves focus; list rows do not take it | `src/app/native_frontend.cpp:2307` | observed ([note](../analysis/evidence/FRONTEND-AUDIO.md)) | not established |
-| O07 | Keyboard focus movement (Up/Down/Left/Right/Tab, no wrap) | `src/app/native_frontend.cpp:2166` | observed ([note](../analysis/evidence/FRONTEND-KEYBOARD.md)) | test_keyboard_rules (portable helper), frontend-keyboard |
-| O08 | Enter activates the focused control on release | `src/app/native_frontend.cpp:2275` | observed ([note](../analysis/evidence/FRONTEND-KEYBOARD.md)) | frontend-keyboard |
-| O09 | Focus restored when a child panel closes; initial focus per screen | `src/app/native_frontend.cpp:639` | observed ([note](../analysis/evidence/FRONTEND-KEYBOARD.md)) | test_keyboard_rules |
-| O10 | Open combo list: keys move, Enter accepts, other keys close | `src/app/native_frontend.cpp:2182` | observed ([note](../analysis/evidence/FRONTEND-KEYBOARD.md)) | test_keyboard_rules (portable helper) |
-| O11 | Outside click closes an open combo list | `src/app/native_frontend.cpp:2385` | observed ([note](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md)) | not established |
-| O12 | Name field typing, Backspace, width and length limits | `src/app/native_frontend.cpp:2152` | observed ([note](../analysis/evidence/FRONTEND-INVESTIGATION.md)) | test_driver_name_editing, frontend-name-box |
-| O13 | Binding capture: next key press replaces the binding | `src/app/native_frontend.cpp:2166` | observed ([note](FRONTEND-STATE-GRAPH.md)) | frontend-controls-cancel |
-| O14 | Slider drag and release (volume preview, release sound) | `src/app/native_frontend.cpp:2422` | observed ([note](../analysis/evidence/FRONTEND-AUDIO.md)) | frontend-menu-sounds |
-| O15 | Garage description line follows the pointer; click on empty space blanks it | `src/app/native_frontend.cpp:2327` | observed ([note](../analysis/evidence/FRONTEND-POSTRACE.md)) | test_garage_hover_line, frontend-garage-hover |
-| O16 | Left panel slide-in on opening | `src/app/native_frontend.cpp:1767` | observed ([note](../analysis/evidence/FRONTEND-AUDIO.md)) | mcr_frontend_sequence.py |
-| O17 | Time Trial Escape -> pause box inside the race viewer | `src/app/native_race_viewer.cpp:4624` | observed ([note](FRONTEND-STATE-GRAPH.md)) | time-trial scenarios (screen captures only) |
-| O18 | Pause box Start again / Cancel race / Ok inside the race viewer | `src/app/native_race_viewer.cpp:4630` | observed ([note](FRONTEND-STATE-GRAPH.md)) | time-trial scenarios (screen captures only) |
-| O19 | Finish -> Race again? box; Yes restarts, No -> course selector | `src/app/native_race_viewer.cpp:4665`, `src/app/native_frontend.cpp:2500` | observed ([note](../analysis/evidence/FRONTEND-TIME-TRIAL-FINISH.md)) | frontend-time-trial-finish |
-| O20 | Race return codes: cancel, finish, or window close -> frontend screen or exit | `src/app/native_frontend.cpp:2495` | observed ([note](../analysis/evidence/FRONTEND-AUDIO.md)) | not established |
-| O21 | Escape or other keys inside race pause and finish boxes | `src/app/native_race_viewer.cpp:705` | observed ([note](../analysis/evidence/FRONTEND-RACE-BOXES.md)) | test_race_box_input, frontend-race-box-input |
-| O22 | Diagnostic variables open post-race screens and network panels | `src/app/native_frontend.cpp:823`, `src/app/native_frontend.cpp:882` | unobserved | frontend-postrace-*, frontend-network-panel-* |
+| O01 | Intro: key press or left release -> Main or first-driver prompt | `src/app/frontend/intro.cpp:intro_input` | observed ([note](FRONTEND-STATE-GRAPH.md)) | mcr_frontend_intro_check.py |
+| O02 | Intro: natural end -> Main or first-driver prompt | `src/app/frontend/intro.cpp:play_native_intro`, `src/app/frontend/menu.cpp:run` | observed ([note](FRONTEND-STATE-GRAPH.md)) | mcr_frontend_intro_check.py --natural |
+| O03 | Intro or any screen: window close -> exit | `src/app/frontend/intro.cpp:intro_input`, `src/app/frontend/menu.cpp:run` | unobserved | not established |
+| O04 | Startup with a profile without drivers -> first-driver prompt; unreadable profile is copied aside | `src/app/native_frontend.cpp:run_native_frontend` | observed ([note](../analysis/evidence/FRONTEND-NETWORK.md)) | not established |
+| O05 | Pointer hit areas: click on a control rectangle -> action (shared with the dumper for scripts) | `src/app/frontend/controls.cpp:frontend_controls`, `src/app/frontend/events.cpp:mouse_down` | observed ([note](../analysis/evidence/FRONTEND-LOCAL-EDGES.md)) | scenario scripts |
+| O06 | Pointer motion moves focus; list rows do not take it | `src/app/frontend/events.cpp:mouse_motion` | observed ([note](../analysis/evidence/FRONTEND-AUDIO.md)) | not established |
+| O07 | Keyboard focus movement (Up/Down/Left/Right/Tab, no wrap) | `src/app/frontend/events.cpp:key_down`, `src/app/frontend/input.cpp:frontend_focus_direction` | observed ([note](../analysis/evidence/FRONTEND-KEYBOARD.md)) | test_keyboard_rules (portable helper), frontend-keyboard |
+| O08 | Enter activates the focused control on release | `src/app/frontend/events.cpp:release_enter` | observed ([note](../analysis/evidence/FRONTEND-KEYBOARD.md)) | frontend-keyboard |
+| O09 | Focus restored when a child panel closes; initial focus per screen | `src/app/frontend/drawing.cpp:update_focus`, `src/app/frontend/focus.cpp:frontend_default_focus` | observed ([note](../analysis/evidence/FRONTEND-KEYBOARD.md)) | test_keyboard_rules |
+| O10 | Open combo list: keys move, Enter accepts, other keys close | `src/app/frontend/events.cpp:key_down` | observed ([note](../analysis/evidence/FRONTEND-KEYBOARD.md)) | test_keyboard_rules (portable helper) |
+| O11 | Outside click closes an open combo list | `src/app/frontend/events.cpp:mouse_down` | observed ([note](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md)) | not established |
+| O12 | Name field typing, Backspace, width and length limits | `src/app/frontend/events.cpp:edit_name` | observed ([note](../analysis/evidence/FRONTEND-INVESTIGATION.md)) | test_driver_name_editing, frontend-name-box |
+| O13 | Binding capture: next key press replaces the binding | `src/app/frontend/events.cpp:key_down` | observed ([note](FRONTEND-STATE-GRAPH.md)) | frontend-controls-cancel |
+| O14 | Slider drag and release (volume preview, release sound) | `src/app/frontend/events.cpp:mouse_motion`, `src/app/frontend/events.cpp:mouse_up` | observed ([note](../analysis/evidence/FRONTEND-AUDIO.md)) | frontend-menu-sounds |
+| O15 | Garage description line follows the pointer; click on empty space blanks it | `src/app/frontend/events.cpp:mouse_motion`, `src/app/frontend/events.cpp:mouse_down` | observed ([note](../analysis/evidence/FRONTEND-POSTRACE.md)) | test_garage_hover_line, frontend-garage-hover |
+| O16 | Left panel slide-in on opening | `src/app/frontend/drawing.cpp:draw_slide` | observed ([note](../analysis/evidence/FRONTEND-AUDIO.md)) | mcr_frontend_sequence.py |
+| O17 | Time Trial Escape -> pause box inside the race viewer | `src/app/native_race_viewer.cpp:on_pause` | observed ([note](FRONTEND-STATE-GRAPH.md)) | time-trial scenarios (screen captures only) |
+| O18 | Pause box Start again / Cancel race / Ok inside the race viewer | `src/app/native_race_viewer.cpp:on_pause`, `src/app/native_race_viewer.cpp:run_race_dialog` | observed ([note](FRONTEND-STATE-GRAPH.md)) | time-trial scenarios (screen captures only) |
+| O19 | Finish -> Race again? box; Yes restarts, No -> course selector | `src/app/native_race_viewer.cpp:on_finish`, `src/app/race_session.cpp:complete` | observed ([note](../analysis/evidence/FRONTEND-TIME-TRIAL-FINISH.md)) | frontend-time-trial-finish |
+| O20 | Race return codes: cancel, finish, or window close -> frontend screen or exit | `src/app/race_session.cpp:complete` | observed ([note](../analysis/evidence/FRONTEND-AUDIO.md)) | not established |
+| O21 | Escape or other keys inside race pause and finish boxes | `src/app/native_race_viewer.cpp:run_race_dialog` | observed ([note](../analysis/evidence/FRONTEND-RACE-BOXES.md)) | test_race_box_input, frontend-race-box-input |
+| O22 | Diagnostic variables open post-race screens and network panels | `src/app/frontend/diagnostics.cpp:configure_diagnostics` | unobserved | frontend-postrace-*, frontend-network-panel-* |
 
 ## Evidence rules
 

@@ -1,0 +1,74 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+#include <vector>
+
+namespace mcr::app {
+struct RaceLaunch;
+}
+
+namespace mcr::app::race {
+
+inline constexpr std::uint32_t canonical_course_resource = 0U;
+inline constexpr std::size_t canonical_vehicle_model = 2U;
+inline constexpr std::int32_t canonical_vehicle_variant = 8;
+
+struct DriveCaptureRequest {
+    std::uint64_t tick{};
+    std::filesystem::path path;
+    bool captured{};
+    bool operator==(const DriveCaptureRequest &) const = default;
+};
+
+struct Options {
+    std::filesystem::path dat_path{"extracted/asphalt-duell/datfile.dat"};
+    std::filesystem::path executable_path{"original/asphalt-duell/AsphaltDuell.exe"};
+    std::filesystem::path system_font8_path{
+        "extracted/asphalt-duell/resources/GDATA_CGSYSTEMFONT8.bin"};
+    bool executable_explicit{};
+    bool frontend_session{};
+    bool sandbox_course{};
+    bool course_explicit{};
+    std::size_t initial_course{canonical_course_resource};
+    std::size_t initial_model{canonical_vehicle_model};
+    std::int32_t initial_variant{canonical_vehicle_variant};
+    std::optional<std::filesystem::path> capture_path;
+    std::optional<std::filesystem::path> original_record_trace_path;
+    std::optional<std::filesystem::path> original_replay_path;
+    std::optional<std::filesystem::path> original_live_replay_path;
+    std::optional<std::filesystem::path> legacy_record_trace_path;
+    std::optional<std::filesystem::path> legacy_replay_path;
+    std::optional<std::filesystem::path> legacy_live_replay_path;
+    std::optional<std::filesystem::path> drive_diagnostic_trace_path;
+    std::vector<DriveCaptureRequest> drive_captures;
+    std::int32_t projected_culling_mode{1};
+    // Options "Car Graphics": 0 Normal, 1 Good, 2 Excellent. The Time Trial
+    // draws Normal as Good (0x41eed3..0x41eeee).
+    std::size_t car_graphics{1U};
+    bool realistic_car_shadow{};
+    bool drive_mode{};
+    bool no_audio{};
+    unsigned master_volume{100U}; // original 0..100 Sound-Volume
+    bool time_trial{};
+    std::size_t time_trial_laps{1}; // observed in the original Time Trial: [coord+0x41420] = 1
+    std::size_t time_trial_start_stage{0}; // QA: retained green-start replays
+    int best_time_centis{};                // --best-time-centis (profile record, see HUD evidence)
+    bool best_time_centis_set{};
+    std::optional<std::int32_t> best_record_ticks;
+    std::optional<std::filesystem::path> profile_path; // AsphaltDuell.ini
+    bool legacy_drive_mode{};
+    bool drive_diagnostics{};
+    int width{1280};
+    int height{800};
+
+    bool operator==(const Options &) const = default;
+};
+
+[[nodiscard]] Options parse_options(int argc, char **argv);
+[[nodiscard]] Options frontend_options(const RaceLaunch &race, const std::filesystem::path &dat,
+                                       const std::filesystem::path &font);
+
+} // namespace mcr::app::race

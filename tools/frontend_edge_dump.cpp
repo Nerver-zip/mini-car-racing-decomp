@@ -3,11 +3,12 @@
 // Used by analysis/scripts/mcr_frontend_transition_coverage.py; needs no SDL
 // and no game data. Three passes share one edge identity:
 //   1. breadth-first exploration from the seed states below;
-//   2. the frontend navigation unit test, compiled into this tool with its
+//   2. the frontend navigation checks, shared with the test binary, with
 //      calls recorded (records execution, not what the test asserts);
 //   3. native scenario scripts read from stdin and replayed through the model.
-// The control table mirrors controls_for() in src/app/native_frontend.cpp and
-// must be updated with it.
+// The menu and this tool share their control definitions.
+#include "frontend_navigation_checks.hpp"
+#include "mcr/app/frontend_controls.hpp"
 #include "mcr/app/frontend_navigation.hpp"
 #include "mcr/app/frontend_vehicle_tables.hpp"
 #include "mcr/audio/original_volume.hpp"
@@ -18,38 +19,12 @@
 #include <deque>
 #include <iostream>
 #include <map>
-#include <sstream>
 #include <optional>
 #include <set>
 #include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
-
-namespace mcr::app {
-FrontendTransitionResult recorded_apply_frontend_action(
-    FrontendNavigationState& state, FrontendAction action);
-std::optional<FrontendAction> recorded_frontend_escape_action(
-    const FrontendNavigationState& state);
-FrontendTransitionResult recorded_set_frontend_option_slider(
-    FrontendNavigationState& state, FrontendSlider slider, int relative_x,
-    int width);
-FrontendTransitionResult recorded_set_frontend_sound_volume(
-    FrontendNavigationState& state, std::uint8_t volume);
-}  // namespace mcr::app
-
-// The unit test, with its calls into the model redirected to the recorders.
-#define apply_frontend_action recorded_apply_frontend_action
-#define frontend_escape_action recorded_frontend_escape_action
-#define set_frontend_option_slider recorded_set_frontend_option_slider
-#define set_frontend_sound_volume recorded_set_frontend_sound_volume
-#define main frontend_navigation_test_main
-#include "../tests/app/frontend_navigation_test.cpp"
-#undef main
-#undef apply_frontend_action
-#undef frontend_escape_action
-#undef set_frontend_option_slider
-#undef set_frontend_sound_volume
 
 namespace {
 
@@ -61,28 +36,7 @@ using A = FrontendAction;
     case type::value: return #value
 
 std::string screen_name(S screen) {
-    switch (screen) {
-        NAME(S, main_menu); NAME(S, drivers); NAME(S, options); NAME(S, about);
-        NAME(S, multiplayer_entry); NAME(S, split_screen);
-        NAME(S, driver_picker); NAME(S, single_player_setup);
-        NAME(S, championship_options); NAME(S, vehicle_selector);
-        NAME(S, course_selector); NAME(S, exit_confirmation);
-        NAME(S, driver_name_editor); NAME(S, driver_configuration);
-        NAME(S, driver_delete_confirmation); NAME(S, first_run_driver_prompt);
-        NAME(S, first_run_name_editor);
-        NAME(S, first_run_driver_configuration); NAME(S, championship_menu);
-        NAME(S, championship_garage); NAME(S, championship_car_selector);
-        NAME(S, championship_options_menu); NAME(S, championship_race);
-        NAME(S, championship_pause); NAME(S, race_results);
-        NAME(S, overall_rating); NAME(S, unsupported_mode_notice);
-        NAME(S, time_trial_race); NAME(S, time_trial_pause);
-        NAME(S, versus_options); NAME(S, fun_options); NAME(S, not_qualified);
-        NAME(S, new_league); NAME(S, network_sessions);
-        NAME(S, network_lobby); NAME(S, network_race_panel);
-        NAME(S, network_status_panel); NAME(S, binding_cancel_confirmation);
-        NAME(S, savegame_lost_confirmation);
-    }
-    return "?";
+    return std::string(frontend_screen_name(screen));
 }
 
 // Action names, with equivalent controls folded into one family.
@@ -370,315 +324,12 @@ std::string guard_of(const FrontendNavigationState& s, A action) {
     }
 }
 
-struct Control {
-    A action{A::close_panel};
-    int x{}, y{}, width{}, height{};
-    bool enabled{true};
-    std::optional<FrontendSlider> slider{};
-    std::optional<std::size_t> binding{};
-};
-
-A offset(A first, std::size_t index) {
-    return static_cast<A>(static_cast<int>(first) + static_cast<int>(index));
-}
-
-// Mirror of controls_for() in src/app/native_frontend.cpp, in its order.
-std::vector<Control> controls_for(const FrontendNavigationState& s) {
-    std::vector<Control> c;
-    const auto add = [&c](A action, int x, int y, int w, int h,
-                          bool enabled = true) {
-        c.push_back({action, x, y, w, h, enabled, {}, {}});
-    };
-    const auto driver_rows = [&](int top) {
-        for (std::size_t i = 0U; i < 8U; ++i)
-            add(i == 0U ? A::select_existing_driver
-                        : offset(A::select_empty_driver_1, i - 1U),
-                12, top + 16 * static_cast<int>(i), 148, 16);
-    };
-    const auto bindings = [&] {
-        constexpr std::array<std::array<int, 3U>, 9U> rects{
-            {{130, 125, 115}, {20, 180, 115}, {230, 180, 115},
-             {130, 235, 115}, {31, 300, 115}, {234, 300, 115},
-             {402, 122, 128}, {402, 184, 128}, {402, 244, 128}}};
-        for (const std::size_t i : {3U, 1U, 0U, 2U, 6U, 7U, 8U, 4U, 5U}) {
-            add(A::capture_driver_binding, rects[i][0], rects[i][1],
-                rects[i][2], 25);
-            c.back().binding = i;
-        }
-    };
-    const auto options = [&](A cancel, A done) {
-        add(A::options_normal, 7, 115, 170, 25);
-        add(A::options_good, 7, 143, 170, 25);
-        add(A::options_excellent, 7, 171, 170, 25);
-        add(A::options_toggle_shadow, 7, 216, 170, 25);
-        add(A::options_volume_set, 7, 303, 170, 25);
-        add(cancel, 7, 347, 170, 25);
-        add(done, 7, 381, 170, 25);
-    };
-    const auto vehicle = [&](bool buy_enabled, A cancel) {
-        add(A::vehicle_previous, 439, 357, 57, 31);
-        add(A::vehicle_next, 503, 357, 57, 31);
-        add(A::buy_selected_vehicle, 383, 421, 112, 23, buy_enabled);
-        add(cancel, 505, 421, 112, 23);
-    };
-    const auto message_ok = [&](A action) { add(action, 261, 282, 118, 23); };
-    switch (s.screen) {
-    case S::main_menu:
-        add(A::open_single_player, 7, 100, 150, 25);
-        add(A::open_multiplayer, 7, 143, 150, 25);
-        add(A::open_drivers, 7, 186, 150, 25);
-        add(A::open_options, 7, 229, 150, 25);
-        add(A::open_about, 7, 272, 150, 25);
-        add(A::quit_main_menu, 7, 401, 150, 22);
-        break;
-    case S::driver_picker:
-        driver_rows(128);
-        add(A::cancel_driver_picker, 7, 342, 179, 29);
-        add(A::confirm_selected_driver, 7, 388, 179, 31);
-        break;
-    case S::single_player_setup:
-        add(A::cycle_emblem, 205, 137, 60, 44);
-        add(A::select_new_championship, 5, 399, 199, 24);
-        add(A::select_load_championship, 218, 399, 199, 24,
-            frontend_can_load_championship(s));
-        add(A::select_time_trial, 434, 399, 199, 24);
-        add(A::confirm_single_player_setup, 388, 437, 112, 24);
-        add(A::cancel_single_player_setup, 512, 437, 112, 24);
-        break;
-    case S::vehicle_selector:
-        if (s.funds_dialog_open) message_ok(A::dismiss_funds_dialog);
-        else vehicle(true, A::cancel_vehicle_selector);
-        break;
-    case S::championship_car_selector:
-        if (s.funds_dialog_open) message_ok(A::dismiss_funds_dialog);
-        else
-            vehicle(s.selected_vehicle != s.loadout.model,
-                    A::close_championship_car_selector);
-        break;
-    case S::championship_options:
-        add(A::select_championship_easy, 257, 180, 126, 21);
-        add(A::select_championship_medium, 257, 210, 126, 21);
-        add(A::select_championship_hard, 257, 240, 126, 21);
-        add(A::confirm_championship_options, 183, 285, 125, 31);
-        add(A::cancel_championship_options, 331, 285, 125, 31);
-        break;
-    case S::course_selector: {
-        const bool leagues = !frontend_fun_course_selector(s);
-        add(A::course_previous_league, 357, 224, 57, 31, leagues);
-        add(A::course_previous_stage, 426, 224, 57, 31);
-        add(A::course_next_stage, 485, 224, 57, 31);
-        add(A::course_next_league, 554, 224, 57, 31, leagues);
-        add(A::confirm_selected_course, 387, 438, 112, 22);
-        add(A::cancel_course_selector, 511, 438, 112, 22);
-        add(A::course_random, 426, 260, 116, 22);
-        break;
-    }
-    case S::exit_confirmation:
-    case S::savegame_lost_confirmation:
-    case S::binding_cancel_confirmation:
-        add(A::confirm_prompt_yes, 174, 289, 118, 23);
-        add(A::confirm_prompt_no, 347, 289, 118, 23);
-        break;
-    case S::driver_delete_confirmation:
-        add(A::confirm_driver_delete_yes, 174, 289, 118, 23);
-        add(A::confirm_driver_delete_no, 347, 289, 118, 23);
-        break;
-    case S::time_trial_pause:
-        add(A::pause_start_again, 225, 215, 188, 23);
-        add(A::pause_cancel_race, 225, 250, 188, 23);
-        add(A::pause_resume, 225, 285, 188, 23);
-        break;
-    case S::about: add(A::close_panel, 255, 431, 131, 29); break;
-    case S::options: options(A::options_cancel, A::options_done); break;
-    case S::championship_options_menu:
-        options(A::championship_options_cancel, A::championship_options_done);
-        break;
-    case S::drivers:
-        driver_rows(115);
-        add(A::open_new_driver, 7, 303, 158, 25);
-        add(A::open_driver_configuration, 7, 335, 158, 25);
-        add(A::open_driver_delete_confirmation, 7, 366, 158, 25);
-        add(A::close_panel, 7, 405, 158, 25);
-        break;
-    case S::multiplayer_entry:
-        if (s.multiplayer_error != MultiplayerError::none) {
-            message_ok(A::dismiss_multiplayer_error);
-            break;
-        }
-        if (s.open_player_combo < 4U) {
-            const int top = 114 + 42 * s.open_player_combo + 22;
-            const auto rows = frontend_driver_count(s) + 1U;
-            for (std::size_t row = 0U; row < rows; ++row)
-                add(offset(A::select_player_row_1, row), 28,
-                    top + 16 * static_cast<int>(row), 123, 16);
-        }
-        if (s.network_combo_open) {
-            add(A::select_no_network, 28, 322, 123, 16);
-            add(A::select_tcp_ip, 28, 338, 123, 16);
-        }
-        for (std::size_t player = 0U; player < 4U; ++player)
-            add(offset(A::toggle_player_combo_1, player), 7,
-                114 + 42 * static_cast<int>(player), 149, 25);
-        add(A::toggle_network_combo, 7, 300, 149, 25);
-        add(A::close_panel, 7, 354, 149, 22);
-        add(A::confirm_multiplayer_entry, 7, 389, 149, 24);
-        break;
-    case S::network_sessions:
-        add(A::close_panel, 7, 386, 125, 23);
-        add(A::join_network_session, 158, 386, 125, 23, false);
-        add(A::create_network_session, 309, 386, 125, 23);
-        break;
-    case S::network_race_panel:
-    case S::network_status_panel: {
-        const bool client = s.network_panel.client;
-        const bool race = s.screen == S::network_race_panel;
-        if (race) {
-            add(A::network_panel_unsupported, 91, client ? 90 : 65, 87, 20,
-                !s.network_panel.surrendered);
-            add(A::network_panel_unsupported, 116, 395, 125, 23);
-        }
-        if (!client && s.network_panel.rows.size() > 1U &&
-            !s.network_panel.rows[1].status.empty())
-            add(A::network_panel_unsupported, 128, 90, 50, 20);
-        add(A::quit_network_panel, race ? 398 : 391, 395, 125, 23);
-        break;
-    }
-    case S::split_screen:
-    case S::network_lobby: {
-        const bool lobby = s.screen == S::network_lobby;
-        const auto types = [&] {
-            add(A::select_championship_mode, lobby ? 6 : 7, 400, 199, 24);
-            add(A::select_versus_mode, 220, 400, 199, 24);
-            add(A::select_fun_mode, 435, 400, 199, 24);
-        };
-        if (lobby) {
-            add(A::cycle_emblem, 239, 90, 60, 44);
-            types();
-        } else {
-            constexpr std::array<std::pair<int, int>, 4U> emblem{
-                {{256, 77}, {190, 112}, {256, 146}, {190, 181}}};
-            for (std::size_t p = 0U; p < s.local_player_count && p < 4U; ++p)
-                add(offset(A::cycle_emblem, p), emblem[p].first,
-                    emblem[p].second, 60, 44);
-        }
-        add(A::confirm_split_screen, 388, 437, 112, 24);
-        add(A::close_panel, 512, 437, 112, 24);
-        if (!lobby) types();
-        break;
-    }
-    case S::versus_options:
-    case S::fun_options: {
-        const bool versus = s.screen == S::versus_options;
-        const auto slider = [&](int x, int y, FrontendSlider id) {
-            add(A::option_slider, x, y, 148, 20);
-            c.back().slider = id;
-        };
-        if (versus) {
-            add(A::select_championship_easy, 258, 89, 124, 22);
-            add(A::select_championship_medium, 258, 118, 124, 22);
-            add(A::select_championship_hard, 258, 150, 124, 22);
-            slider(362, 191, FrontendSlider::versus_laps);
-            slider(362, 224, FrontendSlider::versus_computer);
-            slider(362, 257, FrontendSlider::versus_money);
-        } else {
-            add(A::select_fun_deathmatch, 200, 86, 240, 23);
-            add(A::select_fun_capture_flag, 200, 116, 240, 23);
-            add(A::select_fun_keep_flag, 200, 146, 240, 23);
-            add(A::select_fun_score_limit, 141, 183, 117, 22);
-            add(A::select_fun_time_limit, 141, 214, 117, 22);
-            slider(429, 202, FrontendSlider::fun_limit);
-            slider(429, 249, FrontendSlider::fun_money);
-        }
-        add(A::confirm_mode_options, versus ? 184 : 183, versus ? 289 : 287,
-            125, 31);
-        add(A::close_panel, versus ? 332 : 331, versus ? 289 : 287, 125, 31);
-        break;
-    }
-    case S::driver_name_editor:
-        add(A::save_driver_name, 7, 126, 150, 25);
-        add(A::cancel_driver_name, 7, 367, 150, 25);
-        add(A::save_driver_name, 7, 401, 150, 25);
-        break;
-    case S::first_run_name_editor:
-        add(A::complete_first_run_name, 7, 126, 150, 25);
-        add(A::unresolved_control, 7, 367, 150, 25, false);
-        add(A::complete_first_run_name, 7, 401, 150, 25);
-        break;
-    case S::driver_configuration:
-        add(A::confirm_driver_configuration, 22, 397, 150, 25);
-        add(A::restore_driver_defaults, 196, 397, 150, 25);
-        add(A::cancel_driver_configuration, 370, 397, 150, 25);
-        bindings();
-        break;
-    case S::first_run_driver_configuration:
-        add(A::confirm_first_run_driver_configuration, 22, 397, 150, 25);
-        add(A::restore_driver_defaults, 196, 397, 150, 25);
-        add(A::cancel_driver_configuration, 370, 397, 150, 25);
-        bindings();
-        break;
-    case S::first_run_driver_prompt:
-        message_ok(A::confirm_first_run_driver_prompt);
-        break;
-    case S::championship_menu:
-        add(A::start_championship, 2, 430, 112, 24);
-        add(A::open_championship_garage, 115, 430, 112, 24);
-        add(A::open_championship_car_selector, 228, 430, 112, 24);
-        add(A::open_championship_options, 341, 430, 111, 24);
-        add(A::open_driver_configuration, 453, 430, 112, 24);
-        add(A::quit_championship, 577, 430, 57, 31);
-        break;
-    case S::championship_garage: {
-        if (s.funds_dialog_open) {
-            message_ok(A::dismiss_funds_dialog);
-            break;
-        }
-        constexpr std::array<std::array<int, 3U>, 12U> parts{
-            {{81, 106, 0}, {81, 169, 1}, {81, 234, 2}, {498, 170, 3},
-             {260, 273, 4}, {334, 273, 5}, {171, 169, 6}, {298, 73, 7},
-             {152, 82, 8}, {428, 82, 8}, {428, 263, 8}, {152, 263, 8}}};
-        for (const auto& part : parts) {
-            if (!garage_has_slot(s.loadout.model,
-                                 static_cast<GarageSlot>(part[2])))
-                continue;
-            add(offset(A::garage_slot_front_1,
-                       static_cast<std::size_t>(part[2])),
-                part[0], part[1], 64, 48);
-        }
-        for (std::size_t i = 0U;
-             i + 1U < frontend_vehicle_front_mounts.at(s.loadout.model); ++i)
-            add(offset(A::garage_swap_1, i), 59,
-                153 + 64 * static_cast<int>(i), 18, 22);
-        for (std::size_t i = 0U; i < garage_list_cells; ++i)
-            add(offset(A::garage_list_cell_1, i),
-                22 + 66 * static_cast<int>(i), 378, 64, 48);
-        add(A::garage_begin_buy, 10, 327, 57, 31);
-        add(A::garage_begin_sell, 75, 327, 57, 31);
-        add(A::garage_weapons, 293, 347, 111, 22);
-        add(A::garage_defense, 405, 347, 111, 22);
-        add(A::garage_special, 517, 347, 111, 22);
-        add(A::close_garage, 571, 440, 57, 31);
-        break;
-    }
-    case S::unsupported_mode_notice:
-        message_ok(A::confirm_unsupported_boundary);
-        break;
-    case S::championship_pause:
-        add(A::championship_pause_cancel_race, 225, 250, 188, 23);
-        add(A::championship_pause_resume, 225, 285, 188, 23);
-        break;
-    case S::race_results:
-        add(A::championship_results_ok, 257, 376, 125, 27);
-        break;
-    case S::overall_rating:
-        add(A::overall_rating_ok, 258, 375, 125, 27);
-        break;
-    case S::not_qualified: add(A::not_qualified_ok, 239, 441, 162, 32); break;
-    case S::new_league: add(A::new_league_ok, 254, 434, 133, 39); break;
-    // Race screens belong to the race viewer, not to menu controls.
-    case S::time_trial_race:
-    case S::championship_race: break;
-    }
-    return c;
+// In-race screens have no menu actions. Their keys and finish box are
+// modelled separately by explore() and replay_step().
+std::vector<FrontendControl> controls_for(const FrontendNavigationState& state) {
+    if (state.screen == S::time_trial_race || state.screen == S::championship_race)
+        return {};
+    return frontend_controls(state);
 }
 
 struct Edge {
@@ -1000,35 +651,35 @@ void explore(const std::vector<FrontendNavigationState>& seeds,
             auto next = state;
             if (!control.enabled) {
                 record(next,
-                       control.action == A::unresolved_control
+                       control.activation() == A::unresolved_control
                            ? std::string("cancel_name_disabled")
-                           : action_name(control.action),
-                       guard_of(next, control.action), next.screen, "disabled",
+                           : action_name(control.activation()),
+                       guard_of(next, control.activation()), next.screen, "disabled",
                        FrontendEffect::none);
                 continue;
             }
             if (control.slider) {
-                for (const int x : {0, control.width}) {
+                for (const int x : {0, control.bounds.width}) {
                     next = state;
-                    run_slider(next, *control.slider, x, control.width);
+                    run_slider(next, *control.slider, x, control.bounds.width);
                     push(next);
                 }
                 continue;
             }
-            if (control.action == A::options_volume_set) {
+            if (control.activation() == A::options_volume_set) {
                 run_volume(next, 128U);
                 push(next);
                 continue;
             }
-            if (control.binding) {
+            if (control.binding_index) {
                 next.binding_capture_index =
-                    static_cast<std::uint8_t>(*control.binding);
+                    static_cast<std::uint8_t>(*control.binding_index);
             }
-            run_action(next, control.action);
+            run_action(next, control.activation());
             push(next);
-            if (control.binding) {
+            if (control.binding_index) {
                 // The key press that follows is handled by the SDL layer.
-                next.driver_bindings[*control.binding] ^= 1U;
+                next.driver_bindings[*control.binding_index] ^= 1U;
                 next.binding_capture_index = 0xffU;
                 push(next);
             }
@@ -1104,23 +755,21 @@ std::string replay_step(FrontendNavigationState& s,
         const int x = std::stoi(f[1]);
         const int y = std::stoi(f[2]);
         for (const auto& control : controls_for(s)) {
-            if (!control.enabled || x < control.x || y < control.y ||
-                x >= control.x + control.width ||
-                y >= control.y + control.height)
+            if (!control.enabled || !control.bounds.contains(x, y))
                 continue;
             if (control.slider) {
-                run_slider(s, *control.slider, x - control.x, control.width);
-            } else if (control.action == A::options_volume_set) {
-                run_volume(s, frontend_volume_slider_value(x - control.x,
-                                                           control.width));
+                run_slider(s, *control.slider, x - control.bounds.x, control.bounds.width);
+            } else if (control.activation() == A::options_volume_set) {
+                run_volume(s, frontend_volume_slider_value(x - control.bounds.x,
+                                                           control.bounds.width));
             } else if (!((s.screen == S::driver_name_editor ||
                           s.screen == S::first_run_name_editor) &&
-                         control.y == 126)) {
+                         control.bounds.y == 126)) {
                 // A click in the name field only focuses it.
-                if (control.binding)
+                if (control.binding_index)
                     s.binding_capture_index =
-                        static_cast<std::uint8_t>(*control.binding);
-                run_action(s, control.action);
+                        static_cast<std::uint8_t>(*control.binding_index);
+                run_action(s, control.activation());
             }
             break;
         }
@@ -1231,10 +880,6 @@ std::string list(const std::set<std::string>& values) {
     return out + ']';
 }
 
-}  // namespace
-
-namespace mcr::app {
-
 FrontendTransitionResult recorded_apply_frontend_action(
     FrontendNavigationState& state, FrontendAction action) {
     return run_action(state, action);
@@ -1267,7 +912,7 @@ FrontendTransitionResult recorded_set_frontend_sound_volume(
     return result;
 }
 
-}  // namespace mcr::app
+}  // namespace
 
 int main() {
     std::set<std::string> visited;
@@ -1278,7 +923,9 @@ int main() {
     g_pass = Pass::unit;
     // Keep the test's messages off the JSON stream.
     auto* const out = std::cout.rdbuf(std::cerr.rdbuf());
-    const int test_result = frontend_navigation_test_main();
+    const int test_result = mcr::app::test::run_navigation_checks({
+        recorded_apply_frontend_action, recorded_frontend_escape_action,
+        recorded_set_frontend_option_slider, recorded_set_frontend_sound_volume});
     std::cout.rdbuf(out);
     if (test_result != EXIT_SUCCESS) return test_result;
 

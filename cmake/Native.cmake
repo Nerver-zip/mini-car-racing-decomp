@@ -18,7 +18,8 @@ add_library(mcr_native_race_app STATIC
   src/app/native_drive_loop.cpp
   src/app/native_original_drive_loop.cpp)
 target_link_libraries(mcr_native_race_app
-  PUBLIC mcr_native_renderer mcr_vehicle_simulation)
+  PUBLIC mcr_native_renderer mcr_race_session
+  PRIVATE mcr_race_options)
 target_compile_features(mcr_native_race_app PUBLIC cxx_std_20)
 
 add_executable(mcr_race_viewer src/app/native_race_viewer_entry.cpp)
@@ -48,7 +49,17 @@ target_link_libraries(mcr_track_viewer PRIVATE mcr_native_track_renderer)
 mcr_enable_warnings(mcr_native_renderer mcr_native_track_renderer mcr_vehicle_viewer
   mcr_race_viewer mcr_track_viewer mcr_native_race_app)
 
-target_sources(mini-car-racing PRIVATE src/app/native_frontend.cpp src/app/native_vehicle_preview.cpp)
+target_sources(mini-car-racing PRIVATE
+  src/app/native_frontend.cpp
+  src/app/frontend/assets.cpp
+  src/app/frontend/diagnostics.cpp
+  src/app/frontend/drawing.cpp
+  src/app/frontend/events.cpp
+  src/app/frontend/intro.cpp
+  src/app/frontend/menu.cpp
+  src/app/frontend/race.cpp
+  src/app/native_vehicle_preview.cpp
+)
 target_link_libraries(mini-car-racing
   PRIVATE mcr_frontend_compose mcr_native_race_app SDL3::SDL3)
 target_compile_definitions(mini-car-racing PRIVATE MCR_HAS_NATIVE_FRONTEND=1)

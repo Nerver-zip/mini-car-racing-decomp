@@ -72,9 +72,8 @@ struct NetworkPanelReport {
     bool surrendered{};
 };
 
-// Post-race screens 0x7C, 0x87, 0x91 and 0x93. Native has no Championship race,
-// so this report stays empty in normal play: only the diagnostic route
-// (MCR_FRONTEND_POST_RACE) fills it, with values read from original captures.
+// Post-race screens 0x7C, 0x87, 0x91 and 0x93. Versus and Fun populate rows
+// on return. Qualification and league changes still require diagnostic input.
 enum class PostRaceOutcome : std::uint8_t {
     none,           // The rating returns to the game menu.
     not_qualified,  // The rating leads to 0x91.

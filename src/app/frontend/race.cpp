@@ -1,0 +1,87 @@
+#include "race.hpp"
+
+#include "mcr/app/native_race_viewer.hpp"
+
+#include <SDL3/SDL.h>
+
+#include <charconv>
+#include <chrono>
+#include <cstdlib>
+#include <iostream>
+#include <stdexcept>
+#include <string_view>
+#include <utility>
+
+namespace mcr::app::frontend {
+namespace {
+
+// Keep environment overrides and diagnostic output out of the portable session.
+void set_fun_fixture(simulation::FunModeSessionConfig &game) {
+    if (!std::getenv("MCR_QA_FUN_FINISH_FIXTURE")) return;
+    game.limit = 1;
+    if (game.mode == simulation::FunMode::deathmatch ||
+        std::getenv("MCR_QA_FUN_TIMED_FINISH_FIXTURE"))
+        game.limit_kind = simulation::FunLimitKind::minutes;
+}
+
+void log_standings(const FrontendRaceRecord &record) {
+    if (!std::getenv("MCR_QA_FUN_FINISH_FIXTURE") && !std::getenv("MCR_QA_FUN_TELEMETRY")) return;
+    for (const auto &standing : record.fun_standings) {
+        if (standing.participant == 0)
+            std::cout << "fun_qa_result score=" << standing.score
+                      << " self_destructions=" << standing.self_destructions << std::endl;
+        std::cout << "fun_qa_standing participant=" << standing.participant
+                  << " rank=" << standing.rank << " score=" << standing.score
+                  << " eliminations=" << standing.eliminations
+                  << " self_destructions=" << standing.self_destructions << std::endl;
+    }
+}
+
+void log_awards(const FrontendNavigationState &state, const VersusSettings &session) {
+    if (!std::getenv("MCR_QA_VERSUS_LOG")) return;
+    for (const auto &row : state.post_race.rows) {
+        const auto credits = row.participant == 0
+                                 ? state.championship_credits
+                                 : session.roster.computers.at(row.participant - 1).credits;
+        std::cout << "versus_result id=" << row.participant << " extras=" << row.extras
+                  << " total=" << row.total << " points=" << row.rating_points
+                  << " credits=" << credits << std::endl;
+    }
+}
+
+} // namespace
+
+std::uint32_t versus_seed() {
+    if (const auto *text = std::getenv("MCR_QA_VERSUS_SEED")) {
+        const auto *end = text + std::char_traits<char>::length(text);
+        std::uint32_t seed{};
+        const auto parsed = std::from_chars(text, end, seed);
+        if (parsed.ec != std::errc{} || parsed.ptr != end)
+            throw std::invalid_argument("invalid QA Versus seed");
+        return seed;
+    }
+    return static_cast<std::uint32_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                          std::chrono::steady_clock::now().time_since_epoch())
+                                          .count());
+}
+
+RaceReturn play_race(FrontendNavigationState &state, RaceSession &races,
+                     const std::filesystem::path &dat_path, const std::filesystem::path &font_path,
+                     SDL_Window *window) {
+    auto race = races.prepare(state);
+    if (race.fun()) {
+        set_fun_fixture(*race.record.fun_session);
+        (void)SDL_SetWindowTitle(window, "Asphalt Duell - Fun practice (partial rules)");
+    }
+    const auto exit = run_frontend_race(dat_path, font_path, race, window);
+    if (race.fun()) {
+        (void)SDL_SetWindowTitle(window, "Asphalt Duell");
+        if (exit == RaceExit::finished || exit == RaceExit::cancelled) log_standings(race.record);
+    }
+    const bool awards = race.record.versus && exit == RaceExit::finished;
+    const auto outcome = races.complete(state, std::move(race), exit);
+    if (awards) log_awards(state, *races.versus());
+    return outcome;
+}
+
+} // namespace mcr::app::frontend

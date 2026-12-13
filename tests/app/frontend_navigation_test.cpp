@@ -1,5 +1,5 @@
 #include "mcr/audio/original_volume.hpp"
-#include "mcr/app/frontend_navigation.hpp"
+#include "frontend_navigation_checks.hpp"
 
 #include <array>
 #include <cstdlib>
@@ -8,14 +8,14 @@
 
 namespace {
 
-int g_failures = 0;
+using mcr::app::test::NavigationChecks;
 
 #define CHECK(condition)                                                      \
     do {                                                                       \
         if (!(condition)) {                                                    \
             std::cerr << __FILE__ << ':' << __LINE__                           \
                       << " CHECK failed: " #condition << '\n';                 \
-            ++g_failures;                                                      \
+            ++checks.failures;                                                  \
         }                                                                      \
     } while (false)
 
@@ -27,7 +27,7 @@ using mcr::app::FrontendTransitionStatus;
 using mcr::app::CarGraphicsQuality;
 using mcr::app::SinglePlayerChoice;
 
-void test_main_menu_routes() {
+void test_main_menu_routes(NavigationChecks& checks) {
     for (const auto [action, destination] : {
              std::pair{FrontendAction::open_drivers, FrontendScreen::drivers},
              std::pair{FrontendAction::open_options, FrontendScreen::options},
@@ -35,90 +35,90 @@ void test_main_menu_routes() {
              std::pair{FrontendAction::open_multiplayer,
                        FrontendScreen::multiplayer_entry}}) {
         FrontendNavigationState state;
-        const auto transition = mcr::app::apply_frontend_action(state, action);
+        const auto transition = checks.apply(state, action);
         CHECK(transition.status == FrontendTransitionStatus::transitioned);
         CHECK(transition.to == destination);
-        const auto returned = mcr::app::apply_frontend_action(
+        const auto returned = checks.apply(
             state, FrontendAction::close_panel);
         CHECK(returned.to == FrontendScreen::main_menu);
     }
     FrontendNavigationState state;
-    const auto quit = mcr::app::apply_frontend_action(
+    const auto quit = checks.apply(
         state, FrontendAction::quit_main_menu);
     CHECK(quit.effect == FrontendEffect::quit_application);
     CHECK(state.screen == FrontendScreen::main_menu);
 }
 
-void test_observed_single_player_time_trial_entry() {
+void test_observed_single_player_time_trial_entry(NavigationChecks& checks) {
     FrontendNavigationState state;
     CHECK(state.screen == FrontendScreen::main_menu);
 
-    auto transition = mcr::app::apply_frontend_action(
+    auto transition = checks.apply(
         state, FrontendAction::open_single_player);
     CHECK(transition.status == FrontendTransitionStatus::transitioned);
     CHECK(transition.to == FrontendScreen::driver_picker);
 
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         state, FrontendAction::confirm_selected_driver);
     CHECK(transition.to == FrontendScreen::single_player_setup);
     CHECK(state.single_player_choice == SinglePlayerChoice::new_championship);
 
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         state, FrontendAction::select_time_trial);
     CHECK(transition.status == FrontendTransitionStatus::selection_updated);
     CHECK(state.screen == FrontendScreen::single_player_setup);
 
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         state, FrontendAction::confirm_single_player_setup);
     CHECK(transition.to == FrontendScreen::vehicle_selector);
 
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         state, FrontendAction::buy_selected_vehicle);
     CHECK(transition.to == FrontendScreen::course_selector);
 
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         state, FrontendAction::confirm_selected_course);
     CHECK(transition.to == FrontendScreen::time_trial_race);
     CHECK(transition.effect == FrontendEffect::launch_time_trial);
 }
 
-void test_vehicle_selection_bounds_and_default_mapping() {
+void test_vehicle_selection_bounds_and_default_mapping(NavigationChecks& checks) {
     FrontendNavigationState state;
     state.screen = FrontendScreen::vehicle_selector;
     state.vehicle_purchase_return = FrontendScreen::championship_menu;
     CHECK(state.selected_vehicle == 0U);
-    auto transition = mcr::app::apply_frontend_action(
+    auto transition = checks.apply(
         state, FrontendAction::vehicle_previous);
     CHECK(transition.status == FrontendTransitionStatus::selection_updated);
     CHECK(state.selected_vehicle == 7U);
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         state, FrontendAction::vehicle_next);
     CHECK(transition.status == FrontendTransitionStatus::selection_updated);
     CHECK(state.selected_vehicle == 0U);
     state.selected_vehicle = 7U;
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         state, FrontendAction::vehicle_next);
     CHECK(transition.status == FrontendTransitionStatus::selection_updated);
     CHECK(state.selected_vehicle == 0U);
 
     state.vehicle_purchase_return = FrontendScreen::course_selector;
     state.selected_vehicle = 0U;
-    transition = mcr::app::apply_frontend_action(state, FrontendAction::vehicle_next);
+    transition = checks.apply(state, FrontendAction::vehicle_next);
     CHECK(transition.status == FrontendTransitionStatus::selection_updated);
     CHECK(state.selected_vehicle == 1U);
-    transition = mcr::app::apply_frontend_action(state, FrontendAction::vehicle_next);
+    transition = checks.apply(state, FrontendAction::vehicle_next);
     CHECK(state.selected_vehicle == 2U);
-    transition = mcr::app::apply_frontend_action(state, FrontendAction::vehicle_previous);
+    transition = checks.apply(state, FrontendAction::vehicle_previous);
     CHECK(state.selected_vehicle == 1U);
-    transition = mcr::app::apply_frontend_action(state, FrontendAction::cancel_vehicle_selector);
+    transition = checks.apply(state, FrontendAction::cancel_vehicle_selector);
     CHECK(transition.to == FrontendScreen::exit_confirmation);
     CHECK(state.confirmation_return == FrontendScreen::vehicle_selector);
-    transition = mcr::app::apply_frontend_action(state, FrontendAction::confirm_prompt_no);
+    transition = checks.apply(state, FrontendAction::confirm_prompt_no);
     CHECK(transition.to == FrontendScreen::vehicle_selector);
     CHECK(state.selected_vehicle == 1U);
 }
 
-void test_first_car_purchase_charges_the_price() {
+void test_first_car_purchase_charges_the_price(NavigationChecks& checks) {
     FrontendNavigationState state;
     state.screen = FrontendScreen::vehicle_selector;
     state.vehicle_purchase_return = FrontendScreen::championship_menu;
@@ -126,26 +126,26 @@ void test_first_car_purchase_charges_the_price() {
     state.selected_vehicle = 2U;
 
     // 15000 with 11500: the "Not enough money!" box.
-    auto transition = mcr::app::apply_frontend_action(
+    auto transition = checks.apply(
         state, FrontendAction::buy_selected_vehicle);
     CHECK(transition.status == FrontendTransitionStatus::transitioned);
     CHECK(state.funds_dialog_open);
     CHECK(state.championship_credits == 11500);
-    (void)mcr::app::apply_frontend_action(state,
+    (void)checks.apply(state,
                                           FrontendAction::dismiss_funds_dialog);
 
     state.selected_vehicle = 1U;
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         state, FrontendAction::buy_selected_vehicle);
     CHECK(transition.to == FrontendScreen::championship_menu);
     CHECK(state.championship_credits == 1500);
     CHECK(state.loadout.model == 1U);
 }
 
-void test_split_screen_championship_buys_a_car() {
+void test_split_screen_championship_buys_a_car(NavigationChecks& checks) {
     FrontendNavigationState state;
-    const auto act = [&state](FrontendAction action) {
-        return mcr::app::apply_frontend_action(state, action);
+    const auto act = [&state, &checks](FrontendAction action) {
+        return checks.apply(state, action);
     };
     (void)act(FrontendAction::open_multiplayer);
     (void)act(FrontendAction::confirm_multiplayer_entry);
@@ -157,16 +157,16 @@ void test_split_screen_championship_buys_a_car() {
     CHECK(state.championship_credits == 1700);
 }
 
-void test_game_menu_routes_of_a_versus_session() {
+void test_game_menu_routes_of_a_versus_session(NavigationChecks& checks) {
     using A = FrontendAction;
     using S = FrontendScreen;
     FrontendNavigationState state;
-    const auto act = [&state](A action) {
-        return mcr::app::apply_frontend_action(state, action);
+    const auto act = [&state, &checks](A action) {
+        return checks.apply(state, action);
     };
     state.screen = S::versus_options;
     state.versus_money_step = 100U;
-    (void)mcr::app::set_frontend_option_slider(
+    (void)checks.slider(
         state, mcr::app::FrontendSlider::versus_money, 124, 148);
     (void)act(A::confirm_mode_options);
     CHECK(state.championship_credits == 162000);
@@ -229,12 +229,12 @@ void test_game_menu_routes_of_a_versus_session() {
     CHECK(act(A::confirm_prompt_yes).to == S::main_menu);
 }
 
-void test_not_enough_money_boxes_block_other_input() {
+void test_not_enough_money_boxes_block_other_input(NavigationChecks& checks) {
     using A = FrontendAction;
     using S = FrontendScreen;
     FrontendNavigationState state;
-    const auto act = [&state](A action) {
-        return mcr::app::apply_frontend_action(state, action);
+    const auto act = [&state, &checks](A action) {
+        return checks.apply(state, action);
     };
     state.screen = S::championship_menu;
     state.championship_credits = 200;
@@ -259,118 +259,118 @@ void test_not_enough_money_boxes_block_other_input() {
     CHECK(state.selected_vehicle == 1U);
 }
 
-void test_time_trial_selector_takes_every_car() {
+void test_time_trial_selector_takes_every_car(NavigationChecks& checks) {
     for (std::uint8_t model = 0U; model < 8U; ++model) {
         FrontendNavigationState state;
         state.screen = FrontendScreen::vehicle_selector;
         state.vehicle_purchase_return = FrontendScreen::course_selector;
         for (std::uint8_t i = 0U; i < model; ++i)
-            (void)mcr::app::apply_frontend_action(state,
+            (void)checks.apply(state,
                                                   FrontendAction::vehicle_next);
-        const auto transition = mcr::app::apply_frontend_action(
+        const auto transition = checks.apply(
             state, FrontendAction::buy_selected_vehicle);
         CHECK(transition.to == FrontendScreen::course_selector);
         CHECK(state.selected_vehicle == model);
     }
 }
 
-void test_course_cancel_dialog_destinations() {
+void test_course_cancel_dialog_destinations(NavigationChecks& checks) {
     FrontendNavigationState state;
     state.screen = FrontendScreen::course_selector;
 
-    auto transition = mcr::app::apply_frontend_action(
+    auto transition = checks.apply(
         state, FrontendAction::cancel_course_selector);
     CHECK(transition.to == FrontendScreen::exit_confirmation);
 
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         state, FrontendAction::confirm_prompt_no);
     CHECK(transition.to == FrontendScreen::course_selector);
 
-    (void)mcr::app::apply_frontend_action(
+    (void)checks.apply(
         state, FrontendAction::cancel_course_selector);
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         state, FrontendAction::confirm_prompt_yes);
     CHECK(transition.to == FrontendScreen::main_menu);
     CHECK(state.screen == FrontendScreen::main_menu);
 }
 
-void test_setup_cancel_dialog_destinations() {
+void test_setup_cancel_dialog_destinations(NavigationChecks& checks) {
     FrontendNavigationState state;
     state.screen = FrontendScreen::single_player_setup;
     state.single_player_choice = SinglePlayerChoice::time_trial;
 
-    auto transition = mcr::app::apply_frontend_action(
+    auto transition = checks.apply(
         state, FrontendAction::cancel_single_player_setup);
     CHECK(transition.to == FrontendScreen::exit_confirmation);
 
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         state, FrontendAction::confirm_prompt_no);
     CHECK(transition.to == FrontendScreen::single_player_setup);
     CHECK(state.single_player_choice == SinglePlayerChoice::time_trial);
 
-    (void)mcr::app::apply_frontend_action(
+    (void)checks.apply(
         state, FrontendAction::cancel_single_player_setup);
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         state, FrontendAction::confirm_prompt_yes);
     CHECK(transition.to == FrontendScreen::main_menu);
 }
 
-void test_pause_resume_retry_cancel_and_unresolved_quit() {
+void test_pause_resume_retry_cancel_and_unresolved_quit(NavigationChecks& checks) {
     FrontendNavigationState state;
     state.screen = FrontendScreen::time_trial_race;
 
-    auto transition = mcr::app::apply_frontend_action(
+    auto transition = checks.apply(
         state, FrontendAction::escape_from_time_trial);
     CHECK(transition.to == FrontendScreen::time_trial_pause);
 
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         state, FrontendAction::pause_resume);
     CHECK(transition.to == FrontendScreen::time_trial_race);
     CHECK(transition.effect == FrontendEffect::resume_time_trial);
 
-    (void)mcr::app::apply_frontend_action(
+    (void)checks.apply(
         state, FrontendAction::escape_from_time_trial);
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         state, FrontendAction::pause_start_again);
     CHECK(transition.to == FrontendScreen::time_trial_race);
     CHECK(transition.effect == FrontendEffect::restart_time_trial);
 
-    (void)mcr::app::apply_frontend_action(
+    (void)checks.apply(
         state, FrontendAction::escape_from_time_trial);
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         state, FrontendAction::pause_quit);
     CHECK(transition.status == FrontendTransitionStatus::unresolved);
     CHECK(transition.from == FrontendScreen::time_trial_pause);
     CHECK(transition.to == FrontendScreen::time_trial_pause);
 
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         state, FrontendAction::pause_cancel_race);
     CHECK(transition.to == FrontendScreen::course_selector);
     CHECK(transition.effect == FrontendEffect::abandon_time_trial);
 }
 
-void test_unverified_default_and_disabled_route_are_not_guessed() {
+void test_unverified_default_and_disabled_route_are_not_guessed(NavigationChecks& checks) {
     FrontendNavigationState state;
     state.screen = FrontendScreen::single_player_setup;
 
-    auto transition = mcr::app::apply_frontend_action(
+    auto transition = checks.apply(
         state, FrontendAction::confirm_single_player_setup);
     CHECK(transition.status == FrontendTransitionStatus::unresolved);
     CHECK(transition.to == FrontendScreen::single_player_setup);
 
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         state, FrontendAction::select_load_championship);
     CHECK(transition.status == FrontendTransitionStatus::ignored);
     CHECK(transition.to == FrontendScreen::single_player_setup);
 }
 
 // Behaviour observed on the original (FRONTEND-LOCAL-EDGES.md).
-void test_observed_local_edges() {
+void test_observed_local_edges(NavigationChecks& checks) {
     using A = FrontendAction;
     using S = FrontendScreen;
     FrontendNavigationState state;
-    const auto act = [&state](A action) {
-        return mcr::app::apply_frontend_action(state, action);
+    const auto act = [&state, &checks](A action) {
+        return checks.apply(state, action);
     };
 
     // Controls and Delete do nothing on an empty driver row.
@@ -407,19 +407,19 @@ void test_observed_local_edges() {
         FrontendNavigationState full;
         for (std::size_t i = 0; i < full.driver_names.size(); ++i)
             full.driver_names[i] = "Driver" + std::to_string(i);
-        (void)mcr::app::apply_frontend_action(full, A::open_drivers);
+        (void)checks.apply(full, A::open_drivers);
         CHECK(full.drivers_row == mcr::app::frontend_no_player);
         for (const auto action : {A::open_new_driver, A::open_driver_configuration,
                                   A::open_driver_delete_confirmation}) {
-            CHECK(mcr::app::apply_frontend_action(full, action).status ==
+            CHECK(checks.apply(full, action).status ==
                   FrontendTransitionStatus::ignored);
             CHECK(full.screen == S::drivers);
         }
-        (void)mcr::app::apply_frontend_action(full, A::select_empty_driver_7);
+        (void)checks.apply(full, A::select_empty_driver_7);
         CHECK(full.drivers_row == 7U);
-        CHECK(mcr::app::apply_frontend_action(full, A::open_new_driver).status ==
+        CHECK(checks.apply(full, A::open_new_driver).status ==
               FrontendTransitionStatus::ignored);
-        CHECK(mcr::app::apply_frontend_action(full, A::open_driver_configuration).status ==
+        CHECK(checks.apply(full, A::open_driver_configuration).status ==
               FrontendTransitionStatus::transitioned);
     }
 
@@ -438,7 +438,7 @@ void test_observed_local_edges() {
     CHECK(act(A::buy_selected_vehicle).status ==
           FrontendTransitionStatus::transitioned);
     CHECK(state.screen == S::vehicle_selector && state.funds_dialog_open);
-    CHECK(!mcr::app::frontend_escape_action(state));
+    CHECK(!checks.escape(state));
     CHECK(act(A::vehicle_next).status == FrontendTransitionStatus::ignored);
     (void)act(A::dismiss_funds_dialog);
     CHECK(!state.funds_dialog_open && state.selected_vehicle == 2U);
@@ -457,11 +457,11 @@ void test_observed_local_edges() {
     CHECK(state.championship_credits == 4250);
 }
 
-void test_saved_championship_routes() {
+void test_saved_championship_routes(NavigationChecks& checks) {
     using mcr::app::ChampionshipDifficulty;
-    const auto act = [](FrontendNavigationState& target,
+    const auto act = [&checks](FrontendNavigationState& target,
                         FrontendAction action) {
-        static_cast<void>(mcr::app::apply_frontend_action(target, action));
+        static_cast<void>(checks.apply(target, action));
     };
     FrontendNavigationState state;
     auto& save = state.saved_championships[0];
@@ -519,7 +519,7 @@ void test_saved_championship_routes() {
     FrontendNavigationState broken;
     broken.screen = FrontendScreen::single_player_setup;
     broken.saved_championships[0].present = true;
-    CHECK(mcr::app::apply_frontend_action(
+    CHECK(checks.apply(
               broken, FrontendAction::select_load_championship)
               .status == FrontendTransitionStatus::ignored);
     act(broken, FrontendAction::select_new_championship);
@@ -527,102 +527,102 @@ void test_saved_championship_routes() {
     CHECK(broken.screen == FrontendScreen::savegame_lost_confirmation);
 }
 
-void test_course_selector_controls_and_resource_bounds() {
+void test_course_selector_controls_and_resource_bounds(NavigationChecks& checks) {
     FrontendNavigationState state;
     state.screen = FrontendScreen::course_selector;
 
-    auto transition = mcr::app::apply_frontend_action(
+    auto transition = checks.apply(
         state, FrontendAction::course_previous_stage);
     CHECK(transition.status == FrontendTransitionStatus::ignored);
     CHECK(state.selected_course == 0U);
 
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         state, FrontendAction::course_next_stage);
     CHECK(transition.status == FrontendTransitionStatus::selection_updated);
     CHECK(state.selected_course == 1U);
 
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         state, FrontendAction::course_next_league);
     CHECK(transition.status == FrontendTransitionStatus::selection_updated);
     CHECK(state.selected_course == 5U);
 
     state.selected_course = 6U;
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         state, FrontendAction::course_previous_league);
     CHECK(transition.status == FrontendTransitionStatus::selection_updated);
     CHECK(state.selected_course == 0U);
 
     state.selected_course = 34U;
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         state, FrontendAction::course_next_league);
     CHECK(transition.status == FrontendTransitionStatus::selection_updated);
     CHECK(state.selected_course == 30U);
     state.selected_course = 34U;
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         state, FrontendAction::course_next_stage);
     CHECK(transition.status == FrontendTransitionStatus::ignored);
     CHECK(state.selected_course == 34U);
     state.selected_course = 1U;
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         state, FrontendAction::course_previous_league);
     CHECK(transition.status == FrontendTransitionStatus::selection_updated);
     CHECK(state.selected_course == 0U);
     // C runtime generator from seed 1: 41, 18467 -> stage 1, league 1.
     state.course_random_state = 1U;
     const auto restarts = state.course_preview_restarts;
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         state, FrontendAction::course_random);
     CHECK(transition.status == FrontendTransitionStatus::selection_updated);
     CHECK(state.selected_course == 1U + 5U * (18467U % 7U));
     CHECK(state.course_preview_restarts == restarts + 1U);
     state.selected_course = 0U;
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         state, FrontendAction::course_previous_league);
     CHECK(transition.status == FrontendTransitionStatus::selection_updated);
     CHECK(state.course_preview_restarts == restarts + 2U);
 }
 
-void test_options_preview_cancel_and_commit() {
+void test_options_preview_cancel_and_commit(NavigationChecks& checks) {
     FrontendNavigationState state;
     CHECK(state.car_graphics_quality == CarGraphicsQuality::good);
     CHECK(!state.realistic_car_shadow);
     CHECK(state.sound_volume == 255U);
 
-    auto transition = mcr::app::apply_frontend_action(
+    auto transition = checks.apply(
         state, FrontendAction::open_options);
     CHECK(transition.to == FrontendScreen::options);
-    (void)mcr::app::apply_frontend_action(state, FrontendAction::options_normal);
-    (void)mcr::app::apply_frontend_action(state,
+    (void)checks.apply(state, FrontendAction::options_normal);
+    (void)checks.apply(state,
                                           FrontendAction::options_toggle_shadow);
-    (void)mcr::app::set_frontend_sound_volume(state, 32U);
-    transition = mcr::app::apply_frontend_action(state,
+    (void)checks.volume(state, 32U);
+    transition = checks.apply(state,
                                                  FrontendAction::options_cancel);
     CHECK(transition.to == FrontendScreen::main_menu);
     CHECK(state.car_graphics_quality == CarGraphicsQuality::good);
     CHECK(!state.realistic_car_shadow);
     CHECK(state.sound_volume == 255U);
 
-    (void)mcr::app::apply_frontend_action(state, FrontendAction::open_options);
-    (void)mcr::app::apply_frontend_action(state,
+    (void)checks.apply(state, FrontendAction::open_options);
+    (void)checks.apply(state,
                                           FrontendAction::options_excellent);
-    (void)mcr::app::apply_frontend_action(state,
+    (void)checks.apply(state,
                                           FrontendAction::options_toggle_shadow);
-    (void)mcr::app::set_frontend_sound_volume(state, 64U);
-    transition = mcr::app::apply_frontend_action(state,
+    (void)checks.volume(state, 64U);
+    transition = checks.apply(state,
                                                  FrontendAction::options_done);
     CHECK(transition.to == FrontendScreen::main_menu);
     CHECK(state.car_graphics_quality == CarGraphicsQuality::excellent);
     CHECK(state.realistic_car_shadow);
     CHECK(state.sound_volume == 64U);
 
-    (void)mcr::app::apply_frontend_action(state, FrontendAction::open_options);
+    (void)checks.apply(state, FrontendAction::open_options);
     CHECK(state.pending_car_graphics_quality == CarGraphicsQuality::excellent);
     CHECK(state.pending_realistic_car_shadow);
     CHECK(state.pending_sound_volume == 64U);
 }
 
 // Original volume law, slider scale and release order (FRONTEND-AUDIO.md).
-void test_original_volume_and_focus_sound_rules() {
+void test_original_volume_and_focus_sound_rules(NavigationChecks& checks) {
     const auto near = [](float value, float expected) {
         return value > expected * 0.999F && value < expected * 1.001F;
     };
@@ -652,13 +652,13 @@ void test_original_volume_and_focus_sound_rules() {
     CHECK(mcr::app::frontend_volume_slider_value(169, 170) == 255U);
 
     FrontendNavigationState state;
-    (void)mcr::app::apply_frontend_action(state, FrontendAction::open_options);
+    (void)checks.apply(state, FrontendAction::open_options);
     mcr::app::release_frontend_volume_slider(state, std::uint8_t{61U});
     CHECK(mcr::app::frontend_audible_volume(state) == 255U);
     CHECK(state.pending_sound_volume == 61U);
     mcr::app::release_frontend_volume_slider(state, std::uint8_t{209U});
     CHECK(mcr::app::frontend_audible_volume(state) == 61U);
-    (void)mcr::app::apply_frontend_action(state, FrontendAction::options_done);
+    (void)checks.apply(state, FrontendAction::options_done);
     CHECK(mcr::app::frontend_audible_volume(state) == 209U);
 
     // Returning to a control after the keyboard moved the focus sounds again.
@@ -667,30 +667,30 @@ void test_original_volume_and_focus_sound_rules() {
     CHECK(!mcr::app::frontend_pointer_focus_sounds(false, true, true));
 }
 
-void test_driver_create_bind_and_first_run_recovery() {
+void test_driver_create_bind_and_first_run_recovery(NavigationChecks& checks) {
     FrontendNavigationState state;
-    (void)mcr::app::apply_frontend_action(state, FrontendAction::open_drivers);
-    (void)mcr::app::apply_frontend_action(state, FrontendAction::open_new_driver);
+    (void)checks.apply(state, FrontendAction::open_drivers);
+    (void)checks.apply(state, FrontendAction::open_new_driver);
     CHECK(state.screen == FrontendScreen::driver_name_editor);
     state.edited_driver_name = "RacerX";
-    (void)mcr::app::apply_frontend_action(state, FrontendAction::save_driver_name);
+    (void)checks.apply(state, FrontendAction::save_driver_name);
     CHECK(state.screen == FrontendScreen::driver_configuration);
-    (void)mcr::app::apply_frontend_action(state,
+    (void)checks.apply(state,
                                           FrontendAction::restore_driver_defaults);
     CHECK(state.driver_bindings[0] == 0x52U);
-    (void)mcr::app::apply_frontend_action(
+    (void)checks.apply(
         state, FrontendAction::confirm_driver_configuration);
     CHECK(state.screen == FrontendScreen::drivers);
     CHECK(state.selected_driver_slot == 1U);
     CHECK(state.driver_names[1] == "RacerX");
 
-    (void)mcr::app::apply_frontend_action(state, FrontendAction::close_panel);
-    auto transition = mcr::app::apply_frontend_action(
+    (void)checks.apply(state, FrontendAction::close_panel);
+    auto transition = checks.apply(
         state, FrontendAction::open_single_player);
     CHECK(transition.to == FrontendScreen::driver_picker);
-    (void)mcr::app::apply_frontend_action(
+    (void)checks.apply(
         state, FrontendAction::select_empty_driver_1);
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         state, FrontendAction::confirm_selected_driver);
     CHECK(transition.to == FrontendScreen::single_player_setup);
 
@@ -699,11 +699,11 @@ void test_driver_create_bind_and_first_run_recovery() {
     FrontendNavigationState emptied;
     emptied.driver_names[0] = "bravo";
     emptied.selected_driver_slot = 1U;
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         emptied, FrontendAction::open_single_player);
     CHECK(transition.to == FrontendScreen::driver_picker);
     CHECK(emptied.selected_driver_slot == 1U);
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         emptied, FrontendAction::confirm_selected_driver);
     CHECK(transition.to == FrontendScreen::driver_picker);
 
@@ -711,30 +711,30 @@ void test_driver_create_bind_and_first_run_recovery() {
     FrontendNavigationState stale;
     stale.screen = FrontendScreen::championship_car_selector;
     stale.selected_vehicle = stale.loadout.model;
-    (void)mcr::app::apply_frontend_action(
+    (void)checks.apply(
         stale, FrontendAction::close_championship_car_selector);
     stale.screen = FrontendScreen::vehicle_selector;
     stale.vehicle_purchase_return = FrontendScreen::championship_menu;
     stale.championship_credits = 11500;
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         stale, FrontendAction::buy_selected_vehicle);
     CHECK(transition.to == FrontendScreen::vehicle_selector);
-    (void)mcr::app::apply_frontend_action(stale, FrontendAction::vehicle_next);
+    (void)checks.apply(stale, FrontendAction::vehicle_next);
     CHECK(!stale.buy_car_stays_dimmed);
 
     FrontendNavigationState first_run;
-    (void)mcr::app::apply_frontend_action(first_run, FrontendAction::open_drivers);
-    (void)mcr::app::apply_frontend_action(
+    (void)checks.apply(first_run, FrontendAction::open_drivers);
+    (void)checks.apply(
         first_run, FrontendAction::open_driver_delete_confirmation);
-    (void)mcr::app::apply_frontend_action(
+    (void)checks.apply(
         first_run, FrontendAction::confirm_driver_delete_yes);
     CHECK(first_run.screen == FrontendScreen::first_run_driver_prompt);
-    (void)mcr::app::apply_frontend_action(
+    (void)checks.apply(
         first_run, FrontendAction::confirm_first_run_driver_prompt);
     first_run.edited_driver_name = "NewPlayer";
-    (void)mcr::app::apply_frontend_action(
+    (void)checks.apply(
         first_run, FrontendAction::complete_first_run_name);
-    (void)mcr::app::apply_frontend_action(
+    (void)checks.apply(
         first_run, FrontendAction::confirm_first_run_driver_configuration);
     CHECK(first_run.screen == FrontendScreen::main_menu);
     CHECK(first_run.driver_names[0] == "NewPlayer");
@@ -742,64 +742,64 @@ void test_driver_create_bind_and_first_run_recovery() {
 
 // The original never seeds its generator (zero-initialised word 0x470c4c);
 // these are the courses eight Random presses gave in a headless run.
-void test_course_random_follows_unseeded_original() {
+void test_course_random_follows_unseeded_original(NavigationChecks& checks) {
     FrontendNavigationState state;
     state.screen = FrontendScreen::course_selector;
     for (const unsigned course : {28U, 8U, 10U, 5U, 5U, 13U, 7U, 17U}) {
-        (void)mcr::app::apply_frontend_action(state,
+        (void)checks.apply(state,
                                               FrontendAction::course_random);
         CHECK(state.selected_course == course);
     }
 }
 
-void test_startup_first_run() {
+void test_startup_first_run(NavigationChecks& checks) {
     FrontendNavigationState state;
     mcr::app::begin_first_run(state);
     CHECK(state.screen == FrontendScreen::first_run_driver_prompt);
     CHECK(state.startup_driver_prompt && state.pending_new_driver);
     CHECK(state.edited_driver_name == "Player");
-    (void)mcr::app::apply_frontend_action(
+    (void)checks.apply(
         state, FrontendAction::confirm_first_run_driver_prompt);
     CHECK(state.screen == FrontendScreen::first_run_name_editor);
     CHECK(!state.startup_driver_prompt);
 }
 
-void test_driver_selection_and_first_run_recovery() {
+void test_driver_selection_and_first_run_recovery(NavigationChecks& checks) {
     FrontendNavigationState state;
-    (void)mcr::app::apply_frontend_action(state,
+    (void)checks.apply(state,
                                           FrontendAction::open_single_player);
-    auto transition = mcr::app::apply_frontend_action(
+    auto transition = checks.apply(
         state, FrontendAction::select_empty_driver_3);
     CHECK(transition.status == FrontendTransitionStatus::selection_updated);
     CHECK(state.selected_driver_slot == 3U);
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         state, FrontendAction::confirm_selected_driver);
     CHECK(transition.status == FrontendTransitionStatus::ignored);
     CHECK(state.screen == FrontendScreen::driver_picker);
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         state, FrontendAction::select_existing_driver);
     CHECK(state.selected_driver_slot == 0U);
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         state, FrontendAction::confirm_selected_driver);
     CHECK(transition.to == FrontendScreen::single_player_setup);
 
     state.screen = FrontendScreen::driver_delete_confirmation;
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         state, FrontendAction::confirm_driver_delete_yes);
     CHECK(transition.to == FrontendScreen::first_run_driver_prompt);
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         state, FrontendAction::confirm_first_run_driver_prompt);
     CHECK(transition.to == FrontendScreen::first_run_name_editor);
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         state, FrontendAction::complete_first_run_name);
     CHECK(transition.to == FrontendScreen::first_run_driver_configuration);
-    transition = mcr::app::apply_frontend_action(
+    transition = checks.apply(
         state, FrontendAction::confirm_first_run_driver_configuration);
     CHECK(transition.to == FrontendScreen::main_menu);
 }
 
 // 0x4440d0 distance fading in the turned, 0.6-squashed 16.16 space.
-void test_positional_voice_fading() {
+void test_positional_voice_fading(NavigationChecks& checks) {
     using mcr::audio::original_attenuated_level;
     CHECK(original_attenuated_level(240U, 1.0F, 5.0F, 1.0F, 5.0F) == 240U);
     CHECK(original_attenuated_level(240U, 9.0F, 5.0F, 1.0F, 5.0F) == 0U);
@@ -810,16 +810,16 @@ void test_positional_voice_fading() {
 }
 
 // Observed: an empty name opens an "n/a" configuration and keeps no driver.
-void test_empty_driver_name() {
+void test_empty_driver_name(NavigationChecks& checks) {
     FrontendNavigationState state;
     state.driver_names = {};
     begin_first_run(state);
-    (void)apply_frontend_action(state,
+    (void)checks.apply(state,
         FrontendAction::confirm_first_run_driver_prompt);
     state.edited_driver_name.clear();
-    (void)apply_frontend_action(state, FrontendAction::complete_first_run_name);
+    (void)checks.apply(state, FrontendAction::complete_first_run_name);
     CHECK(state.driver_bindings[0] == 0U);
-    const auto back = apply_frontend_action(
+    const auto back = checks.apply(
         state, FrontendAction::confirm_first_run_driver_configuration);
     CHECK(back.to == FrontendScreen::first_run_driver_prompt);
     CHECK(frontend_driver_count(state) == 0U);
@@ -829,12 +829,12 @@ void test_empty_driver_name() {
     FrontendNavigationState later;
     later.driver_names[0] = "a";
     later.screen = FrontendScreen::drivers;
-    (void)apply_frontend_action(later, FrontendAction::open_new_driver);
+    (void)checks.apply(later, FrontendAction::open_new_driver);
     later.edited_driver_name.clear();
-    (void)apply_frontend_action(later, FrontendAction::save_driver_name);
+    (void)checks.apply(later, FrontendAction::save_driver_name);
     CHECK(later.screen == FrontendScreen::driver_configuration);
     CHECK(later.driver_bindings[0] == 0U);
-    (void)apply_frontend_action(later,
+    (void)checks.apply(later,
         FrontendAction::confirm_driver_configuration);
     CHECK(later.screen == FrontendScreen::drivers);
     CHECK(frontend_driver_count(later) == 1U);
@@ -845,9 +845,7 @@ void test_empty_driver_name() {
     CHECK(typed == "a\xe9\x80?");
 }
 
-}  // namespace
-
-void test_menu_sound_rules() {
+void test_menu_sound_rules(NavigationChecks& checks) {
     using mcr::app::FrontendAction;
     using mcr::app::FrontendScreen;
     using mcr::app::frontend_panel_slides_in;
@@ -881,12 +879,12 @@ void test_menu_sound_rules() {
         mcr::app::frontend_garage_sound(1700, 950) != 194U ||
         mcr::app::frontend_garage_sound(950, 1325) != 195U ||
         mcr::app::frontend_garage_sound(950, 950) != 0U) {
-        ++g_failures;
+        ++checks.failures;
         std::cerr << "menu sound rules\n";
     }
 }
 
-void test_fun_course_selector() {
+void test_fun_course_selector(NavigationChecks& checks) {
     using A = FrontendAction;
     using S = FrontendScreen;
     using mcr::app::FrontendTransitionStatus;
@@ -898,8 +896,8 @@ void test_fun_course_selector() {
                             A::select_fun_capture_flag,
                             A::select_fun_keep_flag}) {
         FrontendNavigationState state;
-        const auto act = [&state](A action) {
-            return mcr::app::apply_frontend_action(state, action);
+        const auto act = [&state, &checks](A action) {
+            return checks.apply(state, action);
         };
         (void)act(A::open_multiplayer);
         (void)act(A::confirm_multiplayer_entry);
@@ -952,14 +950,14 @@ void test_fun_course_selector() {
     }
 }
 
-void test_versus_and_fun_routes() {
+void test_versus_and_fun_routes(NavigationChecks& checks) {
     using A = FrontendAction;
     using S = FrontendScreen;
     using mcr::app::FrontendSlider;
     for (const bool versus : {true, false}) {
         FrontendNavigationState state;
-        const auto act = [&state](A action) {
-            return mcr::app::apply_frontend_action(state, action);
+        const auto act = [&state, &checks](A action) {
+            return checks.apply(state, action);
         };
         const auto options = versus ? S::versus_options : S::fun_options;
         (void)act(A::open_multiplayer);
@@ -972,7 +970,7 @@ void test_versus_and_fun_routes() {
                          : A::select_fun_keep_flag);
         const auto money = versus ? FrontendSlider::versus_money
                                   : FrontendSlider::fun_money;
-        (void)mcr::app::set_frontend_option_slider(state, money, 147, 148);
+        (void)checks.slider(state, money, 147, 148);
         CHECK(act(A::close_panel).to == S::exit_confirmation);
         CHECK(act(A::confirm_prompt_no).to == options);
         CHECK(versus ? state.versus_money_step == 100U
@@ -1025,8 +1023,8 @@ void test_versus_and_fun_routes() {
     // Original click points relative to the 148-pixel sliders.
     FrontendNavigationState state;
     state.screen = S::versus_options;
-    const auto set = [&state](FrontendSlider slider, int x) {
-        (void)mcr::app::set_frontend_option_slider(state, slider, x, 148);
+    const auto set = [&state, &checks](FrontendSlider slider, int x) {
+        (void)checks.slider(state, slider, x, 148);
     };
     CHECK(mcr::app::frontend_option_slider_position(
               state, FrontendSlider::versus_laps, 148) == 42);
@@ -1047,39 +1045,39 @@ void test_versus_and_fun_routes() {
     CHECK(mcr::app::frontend_mode_money(state.fun_money_step) == 160000);
 }
 
-void test_post_race_routes() {
+void test_post_race_routes(NavigationChecks& checks) {
     using mcr::app::PostRaceOutcome;
     using S = FrontendScreen;
     using A = FrontendAction;
     FrontendNavigationState state;
     state.screen = S::championship_pause;
-    static_cast<void>(apply_frontend_action(state, A::championship_pause_resume));
+    static_cast<void>(checks.apply(state, A::championship_pause_resume));
     CHECK(state.screen == S::championship_race);
     const auto after_rating = [&](PostRaceOutcome outcome) {
         state.screen = S::overall_rating;
         state.post_race.outcome = outcome;
-        static_cast<void>(apply_frontend_action(state, A::overall_rating_ok));
+        static_cast<void>(checks.apply(state, A::overall_rating_ok));
         return state.screen;
     };
     CHECK(after_rating(PostRaceOutcome::none) == S::championship_menu);
     CHECK(after_rating(PostRaceOutcome::not_qualified) == S::not_qualified);
-    static_cast<void>(apply_frontend_action(state, A::not_qualified_ok));
+    static_cast<void>(checks.apply(state, A::not_qualified_ok));
     CHECK(state.screen == S::main_menu);
     CHECK(after_rating(PostRaceOutcome::new_league) == S::new_league);
-    static_cast<void>(apply_frontend_action(state, A::new_league_ok));
+    static_cast<void>(checks.apply(state, A::new_league_ok));
     CHECK(state.screen == S::championship_menu);
     state.screen = S::race_results;
     state.post_race.fun_result = true;
-    static_cast<void>(apply_frontend_action(state, A::championship_results_ok));
+    static_cast<void>(checks.apply(state, A::championship_results_ok));
     CHECK(state.screen == S::overall_rating);
-    static_cast<void>(apply_frontend_action(state, A::overall_rating_ok));
+    static_cast<void>(checks.apply(state, A::overall_rating_ok));
     CHECK(state.screen == S::course_selector);
     CHECK(!state.post_race.fun_result);
     // A fresh frontend has no report until a race supplies one.
     CHECK(FrontendNavigationState{}.post_race.rows.empty());
 }
 
-void test_garage_hover_line() {
+void test_garage_hover_line(NavigationChecks& checks) {
     using A = FrontendAction;
     FrontendNavigationState state;
     CHECK(!mcr::app::hover_frontend_garage(state, A::garage_slot_motor));
@@ -1098,12 +1096,12 @@ void test_garage_hover_line() {
     CHECK(state.championship_credits == 11500);
 }
 
-void test_network_routes() {
+void test_network_routes(NavigationChecks& checks) {
     using A = FrontendAction;
     using S = FrontendScreen;
     FrontendNavigationState state;
-    const auto act = [&state](A action) {
-        return apply_frontend_action(state, action);
+    const auto act = [&state, &checks](A action) {
+        return checks.apply(state, action);
     };
     (void)act(A::open_multiplayer);
     (void)act(A::toggle_network_combo);
@@ -1142,7 +1140,7 @@ void test_network_routes() {
 }
 
 // WM_CHAR handler RVA 0x290c0; the widths are those of CGSYSTEMFONT8.
-void test_driver_name_editing() {
+void test_driver_name_editing(NavigationChecks& checks) {
     const auto width = [](const std::string& name) {
         int total = 0;
         for (const char c : name) total += c == 'w' ? 13 : c == 'i' ? 3 : 8;
@@ -1171,7 +1169,7 @@ void test_driver_name_editing() {
     CHECK(name.size() == 15U);
 }
 
-void test_binding_cancel_asks_only_after_a_change() {
+void test_binding_cancel_asks_only_after_a_change(NavigationChecks& checks) {
     using A = FrontendAction;
     using S = FrontendScreen;
     for (const auto screen : {S::driver_configuration,
@@ -1185,17 +1183,17 @@ void test_binding_cancel_asks_only_after_a_change() {
             state.pending_new_driver = true;
         }
         auto unchanged = state;
-        CHECK(apply_frontend_action(unchanged, A::cancel_driver_configuration)
+        CHECK(checks.apply(unchanged, A::cancel_driver_configuration)
                   .to == left);
         CHECK(unchanged.driver_names[0] == "Player");
 
         state.driver_bindings[0] = 0x14U;
-        CHECK(apply_frontend_action(state, A::cancel_driver_configuration).to ==
+        CHECK(checks.apply(state, A::cancel_driver_configuration).to ==
               S::binding_cancel_confirmation);
-        CHECK(apply_frontend_action(state, A::confirm_prompt_no).to == screen);
+        CHECK(checks.apply(state, A::confirm_prompt_no).to == screen);
         CHECK(state.driver_bindings[0] == 0x14U);
-        (void)apply_frontend_action(state, A::cancel_driver_configuration);
-        CHECK(apply_frontend_action(state, A::confirm_prompt_yes).to == left);
+        (void)checks.apply(state, A::cancel_driver_configuration);
+        CHECK(checks.apply(state, A::confirm_prompt_yes).to == left);
         CHECK(state.driver_names[0] == "Player");
         CHECK(state.driver_binding_sets[0] ==
               mcr::app::default_driver_bindings);
@@ -1203,12 +1201,12 @@ void test_binding_cancel_asks_only_after_a_change() {
     }
 }
 
-void test_multiplayer_championship_cancel_and_split_screen_exit() {
+void test_multiplayer_championship_cancel_and_split_screen_exit(NavigationChecks& checks) {
     using A = FrontendAction;
     using S = FrontendScreen;
     FrontendNavigationState state;
-    const auto act = [&state](A action) {
-        return apply_frontend_action(state, action);
+    const auto act = [&state, &checks](A action) {
+        return checks.apply(state, action);
     };
     (void)act(A::open_multiplayer);
     (void)act(A::confirm_multiplayer_entry);
@@ -1227,23 +1225,23 @@ void test_multiplayer_championship_cancel_and_split_screen_exit() {
     CHECK(act(A::confirm_prompt_yes).to == S::main_menu);
 }
 
-void test_network_panels_stay_bounded() {
+void test_network_panels_stay_bounded(NavigationChecks& checks) {
     using A = FrontendAction;
     using S = FrontendScreen;
     for (const auto panel : {S::network_race_panel, S::network_status_panel}) {
         FrontendNavigationState state;
         state.screen = panel;
-        CHECK(apply_frontend_action(state, A::network_panel_unsupported)
+        CHECK(checks.apply(state, A::network_panel_unsupported)
                   .status == FrontendTransitionStatus::unresolved);
         CHECK(state.screen == panel);
-        (void)apply_frontend_action(state, A::quit_network_panel);
+        (void)checks.apply(state, A::quit_network_panel);
         CHECK(state.screen == S::exit_confirmation);
-        (void)apply_frontend_action(state, A::confirm_prompt_no);
+        (void)checks.apply(state, A::confirm_prompt_no);
         CHECK(state.screen == panel);
     }
 }
 
-void test_driver_emblem() {
+void test_driver_emblem(NavigationChecks& checks) {
     using mcr::app::next_frontend_emblem;
     // A click always moves on, wraps after twelve and skips taken values.
     const std::array<std::uint8_t, 1U> own{12U};
@@ -1260,30 +1258,30 @@ void test_driver_emblem() {
     state.screen = FrontendScreen::driver_picker;
     const auto open_setup = [&] {
         state.screen = FrontendScreen::driver_picker;
-        (void)apply_frontend_action(state,
+        (void)checks.apply(state,
                                     FrontendAction::confirm_selected_driver);
     };
     open_setup();
     CHECK(state.player_emblems[0] == 8U && state.emblem_hint);
-    (void)apply_frontend_action(state, FrontendAction::cycle_emblem);
+    (void)checks.apply(state, FrontendAction::cycle_emblem);
     CHECK(state.player_emblems[0] == 9U && !state.emblem_hint);
 
     // Cancel discards the choice; No keeps it on the screen.
-    (void)apply_frontend_action(state,
+    (void)checks.apply(state,
                                 FrontendAction::cancel_single_player_setup);
-    (void)apply_frontend_action(state, FrontendAction::confirm_prompt_no);
+    (void)checks.apply(state, FrontendAction::confirm_prompt_no);
     CHECK(state.player_emblems[0] == 9U);
-    (void)apply_frontend_action(state,
+    (void)checks.apply(state,
                                 FrontendAction::cancel_single_player_setup);
-    (void)apply_frontend_action(state, FrontendAction::confirm_prompt_yes);
+    (void)checks.apply(state, FrontendAction::confirm_prompt_yes);
     open_setup();
     CHECK(state.player_emblems[0] == 8U && state.emblem_hint);
     CHECK(state.driver_emblems[0] == 0xffU);
 
     // Going on stores it.
-    (void)apply_frontend_action(state, FrontendAction::cycle_emblem);
-    (void)apply_frontend_action(state, FrontendAction::select_time_trial);
-    (void)apply_frontend_action(state,
+    (void)checks.apply(state, FrontendAction::cycle_emblem);
+    (void)checks.apply(state, FrontendAction::select_time_trial);
+    (void)checks.apply(state,
                                 FrontendAction::confirm_single_player_setup);
     CHECK(state.driver_emblems[0] == 9U);
     open_setup();
@@ -1291,34 +1289,34 @@ void test_driver_emblem() {
 
     // Split screen shows no hint and stores at the mode options' Ok.
     state.screen = FrontendScreen::multiplayer_entry;
-    (void)apply_frontend_action(state,
+    (void)checks.apply(state,
                                 FrontendAction::confirm_multiplayer_entry);
     CHECK(state.screen == FrontendScreen::split_screen && !state.emblem_hint);
-    (void)apply_frontend_action(state, FrontendAction::cycle_emblem);
-    (void)apply_frontend_action(state, FrontendAction::confirm_split_screen);
+    (void)checks.apply(state, FrontendAction::cycle_emblem);
+    (void)checks.apply(state, FrontendAction::confirm_split_screen);
     CHECK(state.driver_emblems[0] == 9U);
-    (void)apply_frontend_action(state,
+    (void)checks.apply(state,
                                 FrontendAction::confirm_championship_options);
     CHECK(state.driver_emblems[0] == 10U);
 
     // Leaving an options box by Cancel and Yes stores them too; No does not.
     state.screen = FrontendScreen::split_screen;
-    (void)apply_frontend_action(state, FrontendAction::confirm_split_screen);
+    (void)checks.apply(state, FrontendAction::confirm_split_screen);
     state.player_emblems[0] = 4U;
-    (void)apply_frontend_action(state,
+    (void)checks.apply(state,
                                 FrontendAction::cancel_championship_options);
-    (void)apply_frontend_action(state, FrontendAction::confirm_prompt_no);
+    (void)checks.apply(state, FrontendAction::confirm_prompt_no);
     CHECK(state.driver_emblems[0] == 10U);
-    (void)apply_frontend_action(state,
+    (void)checks.apply(state,
                                 FrontendAction::cancel_championship_options);
-    (void)apply_frontend_action(state, FrontendAction::confirm_prompt_yes);
+    (void)checks.apply(state, FrontendAction::confirm_prompt_yes);
     CHECK(state.driver_emblems[0] == 4U);
     for (const auto options :
          {FrontendScreen::versus_options, FrontendScreen::fun_options}) {
         state.screen = options;
         state.player_emblems[0] = options == FrontendScreen::fun_options ? 6U : 5U;
-        (void)apply_frontend_action(state, FrontendAction::close_panel);
-        (void)apply_frontend_action(state, FrontendAction::confirm_prompt_yes);
+        (void)checks.apply(state, FrontendAction::close_panel);
+        (void)checks.apply(state, FrontendAction::confirm_prompt_yes);
         CHECK(state.driver_emblems[0] == state.player_emblems[0]);
     }
     CHECK(mcr::app::frontend_screen_stinger(FrontendScreen::not_qualified) ==
@@ -1331,13 +1329,13 @@ void test_driver_emblem() {
     state.driver_emblems[1] = 2U;
     state.deleted_driver_slot = 0U;
     state.screen = FrontendScreen::driver_delete_confirmation;
-    (void)apply_frontend_action(state,
+    (void)checks.apply(state,
                                 FrontendAction::confirm_driver_delete_yes);
     CHECK(state.driver_emblems[0] == 2U && state.driver_emblems[1] == 0xffU);
 }
 
 // Up to four local players (analysis/evidence/FRONTEND-LOCAL-PLAYERS.md).
-void test_local_players() {
+void test_local_players(NavigationChecks& checks) {
     using A = FrontendAction;
     using S = FrontendScreen;
     using mcr::app::MultiplayerError;
@@ -1348,7 +1346,7 @@ void test_local_players() {
     state.driver_emblems = {0xffU, 0xffU, 3U, 3U,
                             0xffU, 0xffU, 0xffU, 0xffU};
     const auto act = [&](A action) {
-        return mcr::app::apply_frontend_action(state, action);
+        return checks.apply(state, action);
     };
     const auto pick = [&](A combo, A row) {
         (void)act(combo);
@@ -1473,7 +1471,7 @@ void test_local_players() {
 }
 
 // Evidence: analysis/evidence/FRONTEND-RACE-BOXES.md.
-void test_race_box_input() {
+void test_race_box_input(NavigationChecks& checks) {
     using K = mcr::app::FrontendKey;
     mcr::app::FrontendRaceBox box{3, 2};
     // Escape and Space (K::other) do nothing; movement does not wrap.
@@ -1518,7 +1516,7 @@ void test_race_box_input() {
 }
 
 // Evidence: analysis/evidence/FRONTEND-KEYBOARD.md.
-void test_keyboard_rules() {
+void test_keyboard_rules(NavigationChecks& checks) {
     using namespace mcr::app;
     using K = FrontendKey;
     using S = FrontendScreen;
@@ -1541,21 +1539,21 @@ void test_keyboard_rules() {
     CHECK(frontend_step_focus({}, -1, 1) == -1);
 
     FrontendNavigationState state;
-    CHECK(frontend_escape_action(state) == A::quit_main_menu);
+    CHECK(checks.escape(state) == A::quit_main_menu);
     state.screen = S::options;
-    CHECK(frontend_escape_action(state) == A::options_cancel);
+    CHECK(checks.escape(state) == A::options_cancel);
     state.screen = S::course_selector;
-    CHECK(frontend_escape_action(state) == A::cancel_course_selector);
+    CHECK(checks.escape(state) == A::cancel_course_selector);
     for (const S screen : {S::drivers, S::about, S::exit_confirmation,
                            S::driver_delete_confirmation,
                            S::first_run_name_editor, S::championship_garage}) {
         state.screen = screen;
-        CHECK(!frontend_escape_action(state));
+        CHECK(!checks.escape(state));
     }
     state.screen = S::multiplayer_entry;
-    CHECK(frontend_escape_action(state) == A::close_panel);
+    CHECK(checks.escape(state) == A::close_panel);
     state.multiplayer_error = MultiplayerError::no_driver;
-    CHECK(!frontend_escape_action(state));
+    CHECK(!checks.escape(state));
 
     int row = 0;
     CHECK(frontend_combo_key(K::up, 2, row) == FrontendComboResult::move);
@@ -1584,56 +1582,58 @@ void test_keyboard_rules() {
     CHECK(!frontend_restores_focus(S::drivers, S::main_menu));
 }
 
-int main() {
-    test_network_routes();
-    test_network_panels_stay_bounded();
-    test_first_car_purchase_charges_the_price();
-    test_split_screen_championship_buys_a_car();
-    test_driver_name_editing();
-    test_binding_cancel_asks_only_after_a_change();
-    test_multiplayer_championship_cancel_and_split_screen_exit();
-    test_game_menu_routes_of_a_versus_session();
-    test_not_enough_money_boxes_block_other_input();
-    test_time_trial_selector_takes_every_car();
-    test_versus_and_fun_routes();
-    test_fun_course_selector();
-    test_main_menu_routes();
-    test_observed_single_player_time_trial_entry();
-    test_course_cancel_dialog_destinations();
-    test_setup_cancel_dialog_destinations();
-    test_pause_resume_retry_cancel_and_unresolved_quit();
-    test_unverified_default_and_disabled_route_are_not_guessed();
-    test_observed_local_edges();
-    test_saved_championship_routes();
-    test_course_selector_controls_and_resource_bounds();
-    test_driver_selection_and_first_run_recovery();
-    test_startup_first_run();
-    test_course_random_follows_unseeded_original();
+} // namespace
+
+int mcr::app::test::run_navigation_checks(NavigationChecks checks) {
+    test_network_routes(checks);
+    test_network_panels_stay_bounded(checks);
+    test_first_car_purchase_charges_the_price(checks);
+    test_split_screen_championship_buys_a_car(checks);
+    test_driver_name_editing(checks);
+    test_binding_cancel_asks_only_after_a_change(checks);
+    test_multiplayer_championship_cancel_and_split_screen_exit(checks);
+    test_game_menu_routes_of_a_versus_session(checks);
+    test_not_enough_money_boxes_block_other_input(checks);
+    test_time_trial_selector_takes_every_car(checks);
+    test_versus_and_fun_routes(checks);
+    test_fun_course_selector(checks);
+    test_main_menu_routes(checks);
+    test_observed_single_player_time_trial_entry(checks);
+    test_course_cancel_dialog_destinations(checks);
+    test_setup_cancel_dialog_destinations(checks);
+    test_pause_resume_retry_cancel_and_unresolved_quit(checks);
+    test_unverified_default_and_disabled_route_are_not_guessed(checks);
+    test_observed_local_edges(checks);
+    test_saved_championship_routes(checks);
+    test_course_selector_controls_and_resource_bounds(checks);
+    test_driver_selection_and_first_run_recovery(checks);
+    test_startup_first_run(checks);
+    test_course_random_follows_unseeded_original(checks);
     {
         FrontendNavigationState state;
         state.screen = FrontendScreen::time_trial_race;
         state.selected_course = 7U;
-        const auto left = apply_frontend_action(
+        const auto left = checks.apply(
             state, FrontendAction::finish_time_trial);
         CHECK(left.status == FrontendTransitionStatus::transitioned);
         CHECK(state.screen == FrontendScreen::course_selector);
         CHECK(state.selected_course == 7U);
     }
-    test_options_preview_cancel_and_commit();
-    test_original_volume_and_focus_sound_rules();
-    test_driver_create_bind_and_first_run_recovery();
-    test_vehicle_selection_bounds_and_default_mapping();
-    test_menu_sound_rules();
-    test_post_race_routes();
-    test_garage_hover_line();
-    test_driver_emblem();
-    test_local_players();
-    test_keyboard_rules();
-    test_race_box_input();
-    test_empty_driver_name();
-    test_positional_voice_fading();
-    if (g_failures != 0) {
-        std::cerr << g_failures << " frontend navigation checks failed\n";
+    test_options_preview_cancel_and_commit(checks);
+    test_original_volume_and_focus_sound_rules(checks);
+    test_driver_create_bind_and_first_run_recovery(checks);
+    test_vehicle_selection_bounds_and_default_mapping(checks);
+    test_menu_sound_rules(checks);
+    test_post_race_routes(checks);
+    test_garage_hover_line(checks);
+    test_driver_emblem(checks);
+    test_local_players(checks);
+    test_keyboard_rules(checks);
+    test_race_box_input(checks);
+    test_empty_driver_name(checks);
+    test_positional_voice_fading(checks);
+    if (checks.failures != 0) {
+        std::cerr << checks.failures << " frontend navigation checks failed\n";
         return EXIT_FAILURE;
     }
     std::cout << "frontend navigation checks passed\n";

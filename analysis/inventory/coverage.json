@@ -589,7 +589,7 @@
   "merged_addresses": 0,
   "missing_addresses": 0,
   "multi_function_native_paths": 51,
-  "native_implementation_paths": 119,
+  "native_implementation_paths": 126,
   "resolved_status_conflicts": 4,
   "unrecognized_addresses": 4,
   "unresolved_status_conflicts": 0
@@ -728,7 +728,7 @@
  "validation": {
   "deterministic_inputs": {
    "curated": {
-    "function_map": "116a3b244d550acc0a055d67be9d0f02452f2d703ec1e61f4f2f0588d6b8d8e3",
+    "function_map": "8993e40c19680843ab280edb7a73dcde307995d0755b7debf937229cce7d2f45",
     "manual_review": "620e300ee46dd08563d1b03c24af2d4a349da8fd044a462c25249287ebb6a5f9"
    },
    "inventory": {

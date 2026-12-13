@@ -1,3 +1,4 @@
+#include "race/options.hpp"
 #include "mcr/app/frontend_navigation.hpp"
 #include "mcr/app/course_viewer_navigation.hpp"
 #include "mcr/app/native_race_viewer.hpp"
@@ -82,6 +83,7 @@ namespace {
 
 using namespace mcr;
 
+using namespace mcr::app::race;
 constexpr std::size_t raster_width = 640U;
 constexpr std::size_t raster_height = 460U;
 
@@ -96,9 +98,6 @@ constexpr std::array<std::array<std::int16_t, 3U>, 16U>
         {{38, 0, -77}},  {{-38, 0, -77}}, {{38, 54, -55}},
         {{-38, 54, -55}},
     }};
-constexpr std::uint32_t canonical_course_resource = 0U;
-constexpr std::size_t canonical_vehicle_model = 2U;
-constexpr std::int32_t canonical_vehicle_variant = 8;
 constexpr std::int32_t captured_a1_viewport_offset_x = 320;
 constexpr std::int32_t captured_a1_viewport_offset_y = 230;
 // Analyst-selected conversion between the reconstructed plane and the DAT
@@ -129,54 +128,6 @@ constexpr std::array<std::uint32_t, 16U> captured_a1_face_orientation_matrix_bit
 struct PreparedRaceBodySource {
     render::NativeRaceBodyPreparedVertices prepared_vertices;
     std::int32_t z_alignment_reference{};
-};
-
-struct DriveCaptureRequest {
-    std::uint64_t tick{};
-    std::filesystem::path path;
-    bool captured{};
-};
-
-struct Options {
-    std::filesystem::path dat_path{"extracted/asphalt-duell/datfile.dat"};
-    std::filesystem::path executable_path{"original/asphalt-duell/AsphaltDuell.exe"};
-    std::filesystem::path system_font8_path{
-        "extracted/asphalt-duell/resources/GDATA_CGSYSTEMFONT8.bin"};
-    bool executable_explicit{};
-    bool frontend_session{};
-    bool sandbox_course{};
-    bool course_explicit{};
-    std::size_t initial_course{canonical_course_resource};
-    std::size_t initial_model{canonical_vehicle_model};
-    std::int32_t initial_variant{canonical_vehicle_variant};
-    std::optional<std::filesystem::path> capture_path;
-    std::optional<std::filesystem::path> original_record_trace_path;
-    std::optional<std::filesystem::path> original_replay_path;
-    std::optional<std::filesystem::path> original_live_replay_path;
-    std::optional<std::filesystem::path> legacy_record_trace_path;
-    std::optional<std::filesystem::path> legacy_replay_path;
-    std::optional<std::filesystem::path> legacy_live_replay_path;
-    std::optional<std::filesystem::path> drive_diagnostic_trace_path;
-    std::vector<DriveCaptureRequest> drive_captures;
-    std::int32_t projected_culling_mode{1};
-    // Options "Car Graphics": 0 Normal, 1 Good, 2 Excellent. The Time Trial
-    // draws Normal as Good (0x41eed3..0x41eeee).
-    std::size_t car_graphics{1U};
-    bool realistic_car_shadow{};
-    bool drive_mode{};
-    bool no_audio{};
-    unsigned master_volume{100U};  // original 0..100 Sound-Volume
-    bool time_trial{};
-    std::size_t time_trial_laps{1};  // observed in the original Time Trial: [coord+0x41420] = 1
-    std::size_t time_trial_start_stage{0};  // QA: retained green-start replays
-    int best_time_centis{};  // --best-time-centis (profile record, see HUD evidence)
-    bool best_time_centis_set{};
-    std::optional<std::int32_t> best_record_ticks;
-    std::optional<std::filesystem::path> profile_path;  // AsphaltDuell.ini
-    bool legacy_drive_mode{};
-    bool drive_diagnostics{};
-    int width{1280};
-    int height{800};
 };
 
 struct LoadedCourse {
@@ -250,278 +201,6 @@ struct NativeDriveSceneProfile {
     return true;
 }
 
-[[nodiscard]] bool parse_size(std::string_view text, std::size_t& value) {
-    if (text.empty()) return false;
-    std::size_t parsed{};
-    const auto result = std::from_chars(text.data(), text.data() + text.size(), parsed);
-    if (result.ec != std::errc{} || result.ptr != text.data() + text.size()) return false;
-    value = parsed;
-    return true;
-}
-
-[[nodiscard]] bool parse_positive_int(std::string_view text, int& value) {
-    std::size_t parsed{};
-    if (!parse_size(text, parsed) || parsed == 0U || parsed > 16384U) return false;
-    value = static_cast<int>(parsed);
-    return true;
-}
-
-void print_usage(std::ostream& out, const char* executable) {
-    out << "Usage: " << executable
-        << " [--dat PATH] [--exe PATH] [--course 0-34 | --sandbox-course 41-51] [--model 0-7]"
-        << " [--variant 0-12] [--capture PATH.ppm] [--size WIDTH HEIGHT]\n"
-        << " [--projected-culling off|normal|reversed] [--drive]"
-        << " [--record-original-trace PATH.mcrtrace]"
-        << " [--original-drive-replay PATH.mcrtrace]"
-        << " [--original-drive-live-replay PATH.mcrtrace]\n"
-        << " [--legacy-drive] [--legacy-record-trace PATH.mcrtrace]"
-        << " [--legacy-drive-replay PATH.mcrtrace]"
-        << " [--legacy-drive-live-replay PATH.mcrtrace]\n"
-        << " [--time-trial] [--time-trial-laps N] [--time-trial-start-stage 0..3]"
-        << " [--drive-diagnostics] [--drive-diagnostic-trace PATH.csv]"
-        << " [--drive-capture-at TICK PATH.ppm]... [--no-audio] [--master-volume 0..100]\n"
-        << "Displays the decoded original course raster with an original DAT vehicle.\n"
-        << "Default reference: A1 resource 0, vehicle row 2 variant 8 (DAT 261).\n"
-        << "Mode-1 vehicles default to the captured A1 matrix projection; exact vertex replay is verified only for the A1 reference.\n"
-        << "Other vehicle rows and courses use this matrix diagnostically; P toggles the inspection orbit.\n"
-        << "Diagnostic controls: 0-7 select vehicle row; Left/Right select variant;"
-        << " comma/period select course; left-drag orbits the vehicle; wheel zooms;"
-        << " R restores the A1 reference; Escape exits.\n"
-        << "The A1 vehicle uses captured zero-angle body and wheel projection vertices."
-        << " Non-A1 selections retain the A1 matrix as a diagnostic preview; their"
-        << " original pose and Z alignment are unverified. P shows the centered"
-        << " inspection orbit.\n"
-        << "A1 background uses the observed raster camera (5143,1925). Other observed"
-        << " states are A2 (5751,2261) and A3 (5914,1463); remaining course starts"
-        << " are tile-coverage navigation positions.\n"
-        << "--capture renders one hidden diagnostic frame and writes a PPM.\n"
-        << "--sandbox-course loads a candidate DAT course for exploration; "
-        << "its start slot and Fun-mode behavior are unverified. Requires --drive.\n"
-        << "--drive starts keyboard driving on the selected course and vehicle"
-        << " (W/Up, S/Down, A/Left, D/Right, R reset, Escape exit; 0-7 model,"
-        << " [/] or PageUp/PageDown variant, comma/period course).\n"
-        << "--record-original-trace writes an OriginalVehicleState replay.\n"
-        << "--original-drive-replay plays an original-state tick trace as fast as rendering allows.\n"
-        << "--original-drive-live-replay schedules original-state inputs on the live 120 Hz clock.\n"
-        << "--legacy-drive explicitly selects the old VehicleState viewer path. Its v2 options are prefixed --legacy-.\n"
-        << "--drive-diagnostics reports fixed-step, motion and render timings.\n"
-        << "--drive-diagnostic-trace writes per-tick motion diagnostics to CSV.\n"
-        << "--drive-capture-at captures a replay/live pose once its tick is reached.\n"
-        << "--profile <AsphaltDuell.ini> reads the persisted 200-entry best-time table;\n"
-        << "  course N uses tick index 160+N and ticks*100/120 centiseconds.\n";
-}
-
-[[nodiscard]] formats::AsphaltDuellProfile read_asphalt_duell_profile(
-    const std::filesystem::path& path);
-
-[[nodiscard]] Options parse_options(int argc, char** argv) {
-    Options options;
-    for (int i = 1; i < argc; ++i) {
-        const std::string_view arg(argv[i]);
-        const auto take = [&](const char* name) -> std::string_view {
-            if (i + 1 >= argc) throw std::runtime_error(std::string("missing value for ") + name);
-            return argv[++i];
-        };
-        if (arg == "--help" || arg == "-h") {
-            print_usage(std::cout, argv[0]);
-            std::exit(0);
-        } else if (arg == "--frontend-session") {
-            options.frontend_session = true;
-        } else if (arg == "--font8") {
-            options.system_font8_path = take("--font8");
-        } else if (arg == "--drive") {
-            options.drive_mode = true;
-        } else if (arg == "--master-volume") {
-            std::size_t master{};
-            if (!parse_size(take("--master-volume"), master) || master > 100U)
-                throw std::runtime_error("--master-volume must be 0..100");
-            options.master_volume = static_cast<unsigned>(master);
-        } else if (arg == "--no-audio") {
-            options.no_audio = true;
-        } else if (arg == "--time-trial") {
-            options.time_trial = true;
-        } else if (arg == "--time-trial-laps") {
-            std::size_t laps{};
-            if (!parse_size(take("--time-trial-laps"), laps) || laps == 0U || laps > 99U)
-                throw std::runtime_error("--time-trial-laps must be 1..99");
-            options.time_trial_laps = laps;
-        } else if (arg == "--time-trial-start-stage") {
-            std::size_t stage{};
-            if (!parse_size(take("--time-trial-start-stage"), stage) || stage > 3U)
-                throw std::runtime_error(
-                    "--time-trial-start-stage must be 0..3");
-            options.time_trial_start_stage = stage;
-        } else if (arg == "--best-time-centis") {
-            std::size_t centis{};
-            if (!parse_size(take("--best-time-centis"), centis) || centis > 9'999'999U)
-                throw std::runtime_error("--best-time-centis must be 0..9999999");
-            options.best_time_centis = static_cast<int>(centis);
-            options.best_time_centis_set = true;
-        } else if (arg == "--profile") {
-            options.profile_path = std::filesystem::path(take("--profile"));
-        } else if (arg == "--legacy-drive") {
-            options.legacy_drive_mode = true;
-        } else if (arg == "--record-original-trace") {
-            options.original_record_trace_path =
-                std::filesystem::path(take("--record-original-trace"));
-        } else if (arg == "--original-drive-replay") {
-            options.original_replay_path =
-                std::filesystem::path(take("--original-drive-replay"));
-        } else if (arg == "--original-drive-live-replay") {
-            options.original_live_replay_path =
-                std::filesystem::path(take("--original-drive-live-replay"));
-        } else if (arg == "--legacy-record-trace") {
-            options.legacy_record_trace_path =
-                std::filesystem::path(take("--legacy-record-trace"));
-        } else if (arg == "--legacy-drive-replay") {
-            options.legacy_replay_path =
-                std::filesystem::path(take("--legacy-drive-replay"));
-        } else if (arg == "--legacy-drive-live-replay") {
-            options.legacy_live_replay_path =
-                std::filesystem::path(take("--legacy-drive-live-replay"));
-        } else if (arg == "--drive-diagnostics") {
-            options.drive_diagnostics = true;
-        } else if (arg == "--drive-diagnostic-trace") {
-            options.drive_diagnostic_trace_path =
-                std::filesystem::path(take("--drive-diagnostic-trace"));
-        } else if (arg == "--drive-capture-at") {
-            std::size_t tick{};
-            if (!parse_size(take("--drive-capture-at"), tick))
-                throw std::runtime_error("--drive-capture-at tick must be an unsigned integer");
-            options.drive_captures.push_back({
-                static_cast<std::uint64_t>(tick),
-                std::filesystem::path(take("--drive-capture-at")), false});
-        } else if (arg == "--dat") {
-            options.dat_path = take("--dat");
-        } else if (arg == "--exe") {
-            options.executable_path = take("--exe");
-            options.executable_explicit = true;
-        } else if (arg == "--sandbox-course") {
-            options.sandbox_course = true;
-            if (!parse_size(take("--sandbox-course"), options.initial_course) ||
-                options.initial_course < 41U || options.initial_course > 51U)
-                throw std::runtime_error("--sandbox-course must be a candidate resource in 41..51");
-        } else if (arg == "--course") {
-            options.course_explicit = true;
-            if (!parse_size(take("--course"), options.initial_course) ||
-                options.initial_course >= app::confirmed_liga_stage_count)
-                throw std::runtime_error("--course must select a confirmed Liga A-G resource (0-34)");
-        } else if (arg == "--model") {
-            if (!parse_size(take("--model"), options.initial_model) ||
-                options.initial_model >= formats::asphalt_duell_vehicle_model_count)
-                throw std::runtime_error("--model must be in the range 0-7");
-        } else if (arg == "--car-graphics") {
-            if (!parse_size(take("--car-graphics"), options.car_graphics) ||
-                options.car_graphics > 2U)
-                throw std::runtime_error("--car-graphics must be 0, 1 or 2");
-        } else if (arg == "--realistic-car-shadow") {
-            options.realistic_car_shadow = true;
-        } else if (arg == "--variant") {
-            std::size_t parsed{};
-            if (!parse_size(take("--variant"), parsed) ||
-                parsed >= formats::asphalt_duell_vehicle_variant_count)
-                throw std::runtime_error("--variant must be in the range 0-12");
-            options.initial_variant = static_cast<std::int32_t>(parsed);
-        } else if (arg == "--capture") {
-            options.capture_path = std::filesystem::path(take("--capture"));
-        } else if (arg == "--projected-culling") {
-            const auto mode = take("--projected-culling");
-            if (mode == "off") options.projected_culling_mode = 0;
-            else if (mode == "normal") options.projected_culling_mode = 1;
-            else if (mode == "reversed") options.projected_culling_mode = 2;
-            else throw std::runtime_error(
-                "--projected-culling must be off, normal, or reversed");
-        } else if (arg == "--size") {
-            const auto width = take("--size");
-            const auto height = take("--size");
-            if (!parse_positive_int(width, options.width) ||
-                !parse_positive_int(height, options.height))
-                throw std::runtime_error("--size dimensions must be in the range 1-16384");
-        } else {
-            print_usage(std::cerr, argv[0]);
-            throw std::runtime_error("unknown argument: " + std::string(arg));
-        }
-    }
-    const bool original_trace = options.original_record_trace_path ||
-                                options.original_replay_path ||
-                                options.original_live_replay_path;
-    const bool legacy_trace = options.legacy_record_trace_path ||
-                              options.legacy_replay_path ||
-                              options.legacy_live_replay_path;
-    if (options.sandbox_course &&
-        (!options.drive_mode || options.course_explicit || options.time_trial ||
-         options.profile_path)) {
-        throw std::runtime_error(
-            "--sandbox-course requires --drive and cannot be combined with "
-            "--course, --time-trial or --profile");
-    }
-    if (options.drive_mode && options.legacy_drive_mode) {
-        throw std::runtime_error("--drive and --legacy-drive are mutually exclusive");
-    }
-    if (options.time_trial && !options.drive_mode) {
-        throw std::runtime_error("--time-trial requires --drive");
-    }
-    if (original_trace && !options.drive_mode) {
-        throw std::runtime_error("original trace options require --drive");
-    }
-    if (legacy_trace && !options.legacy_drive_mode) {
-        throw std::runtime_error("legacy v2 trace options require --legacy-drive");
-    }
-    if (options.original_record_trace_path &&
-        (options.original_replay_path || options.original_live_replay_path)) {
-        throw std::runtime_error("original replay cannot be combined with recording");
-    }
-    if (options.original_replay_path && options.original_live_replay_path) {
-        throw std::runtime_error("original replay modes are mutually exclusive");
-    }
-    if (options.legacy_record_trace_path &&
-        (options.legacy_replay_path || options.legacy_live_replay_path)) {
-        throw std::runtime_error("legacy replay cannot be combined with recording");
-    }
-    if (options.legacy_replay_path && options.legacy_live_replay_path) {
-        throw std::runtime_error("legacy replay modes are mutually exclusive");
-    }
-    if ((options.drive_diagnostics || options.drive_diagnostic_trace_path ||
-         !options.drive_captures.empty()) &&
-        !(options.drive_mode || options.legacy_drive_mode)) {
-        throw std::runtime_error("drive diagnostics and captures require a drive mode");
-    }
-    if ((options.drive_mode || options.legacy_drive_mode) && options.capture_path) {
-        throw std::runtime_error("--capture cannot be combined with drive mode");
-    }
-    for (const auto* path : {&options.original_record_trace_path,
-                             &options.original_replay_path,
-                             &options.original_live_replay_path,
-                             &options.legacy_record_trace_path,
-                             &options.legacy_replay_path,
-                             &options.legacy_live_replay_path}) {
-        if (*path && (*path)->empty()) {
-            throw std::runtime_error("replay/record path must not be empty");
-        }
-    }
-    if (options.drive_diagnostic_trace_path &&
-        options.drive_diagnostic_trace_path->empty()) {
-        throw std::runtime_error("--drive-diagnostic-trace requires a non-empty path");
-    }
-    for (const auto& capture : options.drive_captures) {
-        if (capture.path.empty()) {
-            throw std::runtime_error("--drive-capture-at requires a non-empty path");
-        }
-    }
-    if (options.profile_path) {
-        const auto profile = read_asphalt_duell_profile(*options.profile_path);
-        options.best_record_ticks = formats::asphalt_duell_profile_course_tick(
-            profile, options.initial_course);
-        if (!options.best_time_centis_set) {
-            if (const auto best = formats::asphalt_duell_profile_best_centis(
-                    profile, options.initial_course)) {
-                options.best_time_centis = *best;
-            }
-        }
-    }
-    return options;
-}
-
 [[nodiscard]] simulation::VehicleReplay read_vehicle_replay(
     const std::filesystem::path& path) {
     constexpr std::uintmax_t maximum_replay_bytes = 16U * 1024U * 1024U;
@@ -568,38 +247,6 @@ void print_usage(std::ostream& out, const char* executable) {
         std::get<simulation::OriginalVehicleReplayParseError>(parsed);
     throw std::runtime_error("original replay rejected at line " +
         std::to_string(error.line) + ": " + error.message);
-}
-
-[[nodiscard]] formats::AsphaltDuellProfile read_asphalt_duell_profile(
-    const std::filesystem::path& path) {
-    constexpr std::uintmax_t maximum_profile_bytes = 64U * 1024U;
-    const auto size = std::filesystem::file_size(path);
-    if (size > maximum_profile_bytes) {
-        throw std::runtime_error("profile exceeds the 64 KiB input limit: " +
-                                 path.string());
-    }
-    std::ifstream file(path, std::ios::binary);
-    if (!file) throw std::runtime_error("could not open profile: " + path.string());
-    std::vector<std::byte> bytes(static_cast<std::size_t>(size));
-    if (!bytes.empty()) {
-        file.read(reinterpret_cast<char*>(bytes.data()),
-                  static_cast<std::streamsize>(bytes.size()));
-    }
-    if (!file) throw std::runtime_error("could not read profile: " + path.string());
-
-    const auto parsed = formats::parse_asphalt_duell_profile(bytes);
-    if (const auto* profile =
-            std::get_if<formats::AsphaltDuellProfile>(&parsed)) {
-        return *profile;
-    }
-    const auto& error = std::get<formats::AsphaltDuellProfileError>(parsed);
-    if (error.code == formats::AsphaltDuellProfileErrorCode::too_small) {
-        throw std::runtime_error("profile is smaller than the 0x1a54-byte "
-                                 "AsphaltDuell.ini format: " + path.string());
-    }
-    throw std::runtime_error("unsupported profile version " +
-                             std::to_string(error.version) + " (expected 2): " +
-                             path.string());
 }
 
 [[nodiscard]] formats::DatfileIndex read_dat_index(
@@ -7007,9 +6654,26 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
 int mcr::app::run_native_race_viewer(int argc, char** argv,
                                      FrontendRaceRecord* record, SDL_Window* window) {
     try {
-        return run(parse_options(argc, argv), record, window);
+        return run(race::parse_options(argc, argv), record, window);
     } catch (const std::exception& error) {
         std::cerr << "mcr_race_viewer: " << error.what() << '\n';
         return 1;
+    }
+}
+
+mcr::app::RaceExit mcr::app::run_frontend_race(const std::filesystem::path& dat_path,
+                                                const std::filesystem::path& font_path,
+                                                RaceLaunch& launch, SDL_Window* window) {
+    try {
+        const auto options = race::frontend_options(launch, dat_path, font_path);
+        switch (run(options, &launch.record, window)) {
+        case native_race_frontend_cancelled: return RaceExit::cancelled;
+        case native_race_frontend_finished: return RaceExit::finished;
+        case native_race_frontend_window_closed: return RaceExit::window_closed;
+        default: return RaceExit::failed;
+        }
+    } catch (const std::exception& error) {
+        std::cerr << "mcr_race_viewer: " << error.what() << '\n';
+        return RaceExit::failed;
     }
 }

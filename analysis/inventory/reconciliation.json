@@ -6386,7 +6386,9 @@
      "implementation_status": "PARTIALLY_IMPLEMENTED",
      "limitations": "Remaining resources and initialization behavior are not reproduced by this path.",
      "mapping": "one_to_one",
-     "native_paths": [],
+     "native_paths": [
+      "src/app/frontend/assets.cpp"
+     ],
      "responsibility": "Loads the shared frontend skin resources, including DAT 111, 112, 113, 114 and 115.",
      "row_index": 7,
      "section": "Archive and resources (MCR-01 to MCR-03)"
@@ -10714,7 +10716,7 @@
      "limitations": "Static code has a row-7 branch and row-8 boundary, but does not establish a visible selection or unlock condition. Its caller's pre-setup vtables resolve to UI/dialog handlers; no direct write to `+0x337c` or the copied descriptor is identified in those bodies. Direct helpers at `0x4196ff` (`FUN_0041bcc0`) and `0x4198c7` (`FUN_0041bfa0`) show no direct `+0x337c` store; `FUN_0041b4a0`, called by participant setup, writes participant-choice data but no start-map or descriptor field. The discovered `WM 0x465` path reaches WndProc RVA `0x26050`; inspected direct stores target `+0xc3b0`, `+0xc5cc`, `+0x11a4`, and `+0xcb38`, not `+0x337c` or `+0x335c`. A follow-up identifies the jump-table target at `0x426216` as `WM_DESTROY` (`uMsg=2`); `WM_CREATE` falls through to `DefWindowProcA` at `0x426570`. For the two pre-copy selector vtables, inspected `0x465`, `0x467`, and `0x469` branches route to paint/repaint, selector-pointer scanning, or UI redraw; no direct start-map/descriptor write was found. The inspected direct bodies of the three destroy helpers and selected custom callbacks contain no direct map/descriptor writes; indirect COM-release, child-control and global alias effects remain unresolved. Its direct `+0x2c/+0x90` `WM_PAINT` targets show no direct map/descriptor store. In the CourseSelect dialog path, control `0x451` dispatches to UI rendering code at `0x405970`; controls `0x57a`, `0x520`, and `0x521` fall through to `0x447590`, whose `+0xb4` target is UI helper `0x447a40`. The inspected `0x447a40` code range uses renderer state and contains no direct reference to `+0x337c` or `+0x335c`. The `+0xb0` event path through `0x4479f0` is traced to queue `+0x1274` and its DirectSound manager/buffer records; its computed calls are not selector-child callbacks. The `+0x3c` CourseSelect dispatch for `0x451` reaches `0x405970`; controls `0x520/0x521/0x57a` reach `0x447590`, whose `+0xb4` target `0x447a40` is a surface helper. The inspected bodies show no direct map/descriptor writes. This bounds those controls only; other control IDs and global alias effects remain unverified. Ghidra reports no procedure boundary for `0x405380/0x405970`. The later `+0x335c` display path is after setup and does not establish the copied C2 descriptor. V12 and V16 observe mode-6 return, awards, purchases and relaunch. The remaining CPU balance is inferred.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/native_frontend.cpp"
+      "src/app/race_session.cpp"
      ],
      "responsibility": "Updates the selector owner's row/slot fields; event values 1 and 5 advance the ten-slot index and can increment the row. Versus adds results to session totals, awards credits and enters both result panels (0x419aa5..b59, 0x419e47..ed5).",
      "row_index": 52,
@@ -10985,7 +10987,9 @@
      "implementation_status": "PARTIALLY_IMPLEMENTED",
      "limitations": "Computer participants and start slots are decoded but unused natively. Three original saves hold permutations in the start-slot field; their effect on a race grid was not observed.",
      "mapping": "one_to_one",
-     "native_paths": [],
+     "native_paths": [
+      "src/app/frontend/setup_actions.cpp"
+     ],
      "responsibility": "Loads the saved championship when the state-2 branch runs: league, difficulty, name cursor and, for eight participants, money, name index, car block and the start-slot indices (record `+0x2c4..+0x2e3` to `+0x337c`).",
      "row_index": 42,
      "section": "Archive and resources (MCR-01 to MCR-03)"
@@ -12243,7 +12247,8 @@
      "limitations": "Garage order, pause and network screens not examined; mouse behaviour of lists not revisited.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/native_frontend.cpp",
+      "src/app/frontend/input.cpp",
+      "src/app/frontend/events.cpp",
       "tests/app/frontend_navigation_test.cpp"
      ],
      "responsibility": "Dialog key handling: Tab/arrows move along template-order links without wrap, Enter activates on release, Escape clicks control 2; sound 192 through the `+0xb0` filter.",
@@ -12344,7 +12349,7 @@
      "limitations": "The action records' roles are not stated by the table; the original keyboard configuration screen is not decoded. No second-player default exists in the original defaults.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/native_frontend.cpp"
+      "include/mcr/app/frontend_navigation.hpp"
      ],
      "responsibility": "Initialises the keyboard binding records of four player slots (inferred from the record layout: `{0, key, enabled}`, 12 bytes). The defaults at `0x42a000` set slot 0 only: arrow keys for the four directions, and LCtrl, LAlt, LShift, Z and X for the five action records. Slots 1-3 start unbound (key `0xfffff2fb`, flag 0).",
      "row_index": 201,
@@ -12589,7 +12594,7 @@
      "limitations": "Native passes the present players only; a value held by an earlier absent player was reachable in the capture.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/frontend_navigation.cpp",
+      "src/app/frontend/driver_actions.cpp",
       "tests/app/frontend_navigation_test.cpp"
      ],
      "responsibility": "Next emblem: wraps after 12 and skips values held by any of the eight player records.",
@@ -12619,7 +12624,9 @@
      "implementation_status": "ANALYZED",
      "limitations": "Static reading; no DirectPlay behaviour is implemented.",
      "mapping": "one_to_one",
-     "native_paths": [],
+     "native_paths": [
+      "src/app/frontend/multiplayer_actions.cpp"
+     ],
      "responsibility": "Returns the index of the selected DirectPlay provider GUID (table at RVA `0x5e598`: IPX, TCP/IP, serial, modem).",
      "row_index": 2,
      "section": "Archive and resources (MCR-01 to MCR-03)"
@@ -15093,7 +15100,10 @@
      "implementation_status": "PARTIALLY_IMPLEMENTED",
      "limitations": "Native bounds and full entry loading are implemented; header rate and frame count drive native pacing; original object ownership, loader thread and other callers remain unresolved.",
      "mapping": "one_to_one",
-     "native_paths": [],
+     "native_paths": [
+      "src/app/frontend/assets.cpp",
+      "src/app/frontend/intro.cpp"
+     ],
      "responsibility": "Selects its supplied archive resource and reads its header; startup supplies entry 358 during intro playback.",
      "row_index": 4,
      "section": "Archive and resources (MCR-01 to MCR-03)"
@@ -16124,6 +16134,10 @@
    "fn_0040d850",
    "fn_0040d9b0"
   ],
+  "src/app/frontend/assets.cpp": [
+   "fn_00402df0",
+   "fn_0044e580"
+  ],
   "src/app/frontend_compose.cpp": [
    "fn_00436e60",
    "fn_0043f080",
@@ -16138,11 +16152,6 @@
    "fn_0044f1b0",
    "fn_0044f300",
    "fn_0044f360"
-  ],
-  "src/app/native_frontend.cpp": [
-   "fn_00419580",
-   "fn_00427300",
-   "fn_00429c10"
   ],
   "src/app/native_original_drive_loop.cpp": [
    "fn_004106e0",
@@ -16406,6 +16415,9 @@
   ]
  },
  "native_implementation_groups": {
+  "include/mcr/app/frontend_navigation.hpp": [
+   "fn_00429c10"
+  ],
   "include/mcr/app/intro_playback.hpp": [
    "fn_0044e900"
   ],
@@ -16571,6 +16583,28 @@
    "fn_0040d850",
    "fn_0040d9b0"
   ],
+  "src/app/frontend/assets.cpp": [
+   "fn_00402df0",
+   "fn_0044e580"
+  ],
+  "src/app/frontend/driver_actions.cpp": [
+   "fn_0042fda0"
+  ],
+  "src/app/frontend/events.cpp": [
+   "fn_00427300"
+  ],
+  "src/app/frontend/input.cpp": [
+   "fn_00427300"
+  ],
+  "src/app/frontend/intro.cpp": [
+   "fn_0044e580"
+  ],
+  "src/app/frontend/multiplayer_actions.cpp": [
+   "fn_00431400"
+  ],
+  "src/app/frontend/setup_actions.cpp": [
+   "fn_0041c220"
+  ],
   "src/app/frontend_compose.cpp": [
    "fn_00436e60",
    "fn_0043f080",
@@ -16585,14 +16619,6 @@
    "fn_0044f1b0",
    "fn_0044f300",
    "fn_0044f360"
-  ],
-  "src/app/frontend_navigation.cpp": [
-   "fn_0042fda0"
-  ],
-  "src/app/native_frontend.cpp": [
-   "fn_00419580",
-   "fn_00427300",
-   "fn_00429c10"
   ],
   "src/app/native_original_drive_loop.cpp": [
    "fn_004106e0",
@@ -16639,6 +16665,9 @@
   ],
   "src/app/native_vehicle_preview.cpp": [
    "fn_004176d0"
+  ],
+  "src/app/race_session.cpp": [
+   "fn_00419580"
   ],
   "src/audio/combat_cues.cpp": [
    "fn_00410860"
@@ -16988,6 +17017,7 @@
   ]
  },
  "native_path_references": {
+  "include/mcr/app/frontend_navigation.hpp": 1,
   "include/mcr/app/intro_playback.hpp": 1,
   "include/mcr/audio/combat_cues.hpp": 2,
   "include/mcr/formats/asphalt_duell_bm15_sprite_bank.hpp": 1,
@@ -17028,14 +17058,20 @@
   "include/mcr/simulation/fun_refill_world.hpp": 2,
   "include/mcr/simulation/original_physics.hpp": 1,
   "include/mcr/simulation/vehicle_collision.hpp": 2,
+  "src/app/frontend/assets.cpp": 2,
+  "src/app/frontend/driver_actions.cpp": 1,
+  "src/app/frontend/events.cpp": 1,
+  "src/app/frontend/input.cpp": 1,
+  "src/app/frontend/intro.cpp": 1,
+  "src/app/frontend/multiplayer_actions.cpp": 1,
+  "src/app/frontend/setup_actions.cpp": 1,
   "src/app/frontend_compose.cpp": 7,
   "src/app/frontend_garage.cpp": 2,
-  "src/app/frontend_navigation.cpp": 1,
-  "src/app/native_frontend.cpp": 3,
   "src/app/native_original_drive_loop.cpp": 2,
   "src/app/native_race_viewer.cpp": 32,
   "src/app/native_track_viewer.cpp": 1,
   "src/app/native_vehicle_preview.cpp": 1,
+  "src/app/race_session.cpp": 1,
   "src/audio/combat_cues.cpp": 1,
   "src/audio/race_audio_controls.cpp": 1,
   "src/audio/race_voice.cpp": 1,
@@ -17109,6 +17145,7 @@
   "tests/simulation/vehicle_attributes_test.cpp": 2
  },
  "native_paths_present": {
+  "include/mcr/app/frontend_navigation.hpp": true,
   "include/mcr/app/intro_playback.hpp": true,
   "include/mcr/audio/combat_cues.hpp": true,
   "include/mcr/formats/asphalt_duell_bm15_sprite_bank.hpp": true,
@@ -17149,14 +17186,20 @@
   "include/mcr/simulation/fun_refill_world.hpp": true,
   "include/mcr/simulation/original_physics.hpp": true,
   "include/mcr/simulation/vehicle_collision.hpp": true,
+  "src/app/frontend/assets.cpp": true,
+  "src/app/frontend/driver_actions.cpp": true,
+  "src/app/frontend/events.cpp": true,
+  "src/app/frontend/input.cpp": true,
+  "src/app/frontend/intro.cpp": true,
+  "src/app/frontend/multiplayer_actions.cpp": true,
+  "src/app/frontend/setup_actions.cpp": true,
   "src/app/frontend_compose.cpp": true,
   "src/app/frontend_garage.cpp": true,
-  "src/app/frontend_navigation.cpp": true,
-  "src/app/native_frontend.cpp": true,
   "src/app/native_original_drive_loop.cpp": true,
   "src/app/native_race_viewer.cpp": true,
   "src/app/native_track_viewer.cpp": true,
   "src/app/native_vehicle_preview.cpp": true,
+  "src/app/race_session.cpp": true,
   "src/audio/combat_cues.cpp": true,
   "src/audio/race_audio_controls.cpp": true,
   "src/audio/race_voice.cpp": true,

@@ -1,0 +1,51 @@
+#pragma once
+
+#include "mcr/app/frontend_compose.hpp"
+
+#include <cstddef>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace mcr::app {
+
+// Logical screen coordinates are integers on the 640x480 menu canvas.
+// Native event handling and the coverage tool use the same template order.
+struct FrontendControl {
+    std::string label;
+    render::FrontendRect bounds{};
+    FrontendAction action{FrontendAction::close_panel};
+    bool enabled{true};
+    std::optional<FrontendAction> selection_action;
+    std::optional<std::size_t> binding_index;
+    FrontendWidgetKind kind{FrontendWidgetKind::button};
+    std::optional<FrontendSlider> slider{};
+    // False for the extra hit areas of one control (list and combo rows).
+    bool tab_stop{true};
+
+    // A radio button can have its own selection action.
+    [[nodiscard]] FrontendAction activation() const noexcept {
+        return selection_action.value_or(action);
+    }
+};
+
+[[nodiscard]] std::string_view frontend_screen_name(FrontendScreen screen) noexcept;
+[[nodiscard]] std::vector<FrontendControl> frontend_controls(const FrontendNavigationState &state);
+
+[[nodiscard]] bool frontend_emblem_control(const FrontendControl &control) noexcept;
+[[nodiscard]] bool frontend_activates_on_release(const FrontendControl &control) noexcept;
+[[nodiscard]] bool frontend_box_open(const FrontendNavigationState &state) noexcept;
+[[nodiscard]] bool frontend_list_row(const FrontendNavigationState &state,
+                                     const FrontendControl &control) noexcept;
+[[nodiscard]] int step_frontend_control_focus(const std::vector<FrontendControl> &controls,
+                                              int focused, int direction);
+[[nodiscard]] int frontend_default_focus(const FrontendNavigationState &state,
+                                         const std::vector<FrontendControl> &controls);
+
+// The strings in the widget list borrow storage from controls.
+[[nodiscard]] std::vector<FrontendWidget>
+frontend_widgets(const FrontendNavigationState &state, const std::vector<FrontendControl> &controls,
+                 int focused, int pressed = -1);
+
+} // namespace mcr::app

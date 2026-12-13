@@ -127,21 +127,28 @@ mcr_unit_test(simulation/original_vehicle_replay mcr_vehicle_simulation)
 mcr_unit_test(app/native_drive_loop_diagnostics mcr_vehicle_simulation)
 
 # Frontend and profiles
+mcr_unit_test(app/race_session mcr_race_session)
+mcr_unit_test(app/race_options mcr_race_options)
+target_include_directories(mcr_race_options_tests PRIVATE src/app)
+mcr_unit_test(app/frontend_controls mcr_frontend_compose)
+
 add_executable(mcr_core_tests tests/app/version_test.cpp)
 target_link_libraries(mcr_core_tests PRIVATE mcr_core)
 add_test(NAME core-version COMMAND mcr_core_tests)
 
-add_executable(mcr_frontend_navigation_tests
-  tests/app/frontend_navigation_test.cpp)
-target_link_libraries(mcr_frontend_navigation_tests PRIVATE mcr_core)
+# One test suite with two callers. The edge dumper records the actions
+# exercised by the assertions without redefining production symbols or main.
+add_library(mcr_navigation_checks STATIC tests/app/frontend_navigation_test.cpp)
+target_include_directories(mcr_navigation_checks PUBLIC tests/app)
+target_link_libraries(mcr_navigation_checks PUBLIC mcr_core)
+
+add_executable(mcr_frontend_navigation_tests tests/app/frontend_navigation_main.cpp)
+target_link_libraries(mcr_frontend_navigation_tests PRIVATE mcr_navigation_checks)
 add_test(NAME frontend-navigation COMMAND mcr_frontend_navigation_tests)
 
-# Behaviour-edge enumeration; compiles the navigation test into the tool.
 add_executable(mcr_frontend_edge_dump tools/frontend_edge_dump.cpp)
-target_link_libraries(mcr_frontend_edge_dump PRIVATE mcr_core)
-if(NOT MSVC)
-  target_compile_options(mcr_frontend_edge_dump PRIVATE -Wall -Wextra -Wpedantic)
-endif()
+target_link_libraries(mcr_frontend_edge_dump PRIVATE mcr_frontend_compose mcr_navigation_checks)
+mcr_enable_warnings(mcr_frontend_edge_dump mcr_navigation_checks)
 if(Python3_Interpreter_FOUND)
   add_test(NAME frontend-transition-coverage
     COMMAND "${Python3_EXECUTABLE}"

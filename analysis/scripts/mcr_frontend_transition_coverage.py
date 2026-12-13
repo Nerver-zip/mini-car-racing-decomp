@@ -309,7 +309,7 @@ def render(curated: dict, dump: dict) -> str:
         lines.append("None recorded.")
     lines += [
         "", "## Edges outside the portable model", "",
-        "Listed by hand from `src/app/native_frontend.cpp` and the race viewer. They",
+        "Listed by hand from the SDL frontend and the race viewer. They",
         "are not in the totals above.",
         "",
     ]
