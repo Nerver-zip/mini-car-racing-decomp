@@ -581,6 +581,40 @@ void test_reverse_input_alone_is_not_wrong_way() {
     CHECK(session.driver().wrong_way_ticks == 0);
 }
 
+// Prepared FUN_0040c9f0 control in analysis/qa_harness/direction_latch.py.
+// Heading and velocity turn together before the next checkpoint crossing.
+void test_direction_latch_on_forward_return() {
+    auto config = make_config();
+    config.start_stage = kCountdownGreenStage;
+    config.probe_half_extent = 0;
+    config.segments.front().kind = 0;
+    TimeTrialSession session(config);
+    auto car = make_car(0.5);
+    tick(session, car);
+    car.pos_x = -0.5;
+    car.forward_x = -1;
+    car.vel_x = -0.02;
+    for (int k = 1; k <= 240; ++k) {
+        tick(session, car);
+        CHECK(!session.driver().crossing_flag && session.driver().wrong_way_ticks == k);
+        CHECK(!session.driver().wrong_way());
+    }
+    car.pos_x = -0.4;
+    car.forward_x = 1;
+    car.vel_x = 0.02;
+    tick(session, car);
+    CHECK(session.driver().wrong_way() && session.driver().wrong_way_ticks == 241);
+    car.car_active = false;
+    car.vel_x = 0;
+    tick(session, car);
+    CHECK(session.driver().wrong_way_ticks == 241);
+    car.car_active = true;
+    car.pos_x = 0.5;
+    car.vel_x = 0.02;
+    tick(session, car);
+    CHECK(session.driver().crossing_flag && session.driver().wrong_way_ticks == 0);
+}
+
 void test_wrong_way_requires_sustained_forward_motion_after_bad_crossing() {
     auto config = make_config();
     config.start_stage = kCountdownGreenStage;
@@ -656,6 +690,7 @@ int main() {
     test_simultaneous_checkpoints();
     test_movement_scale();
     test_reverse_input_alone_is_not_wrong_way();
+    test_direction_latch_on_forward_return();
     test_wrong_way_requires_sustained_forward_motion_after_bad_crossing();
     test_record_comparison_and_post_finish_run_out();
     test_finish_locks_controls();

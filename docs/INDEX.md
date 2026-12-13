@@ -242,6 +242,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/MCR-14-TACTICS.md](../analysis/evidence/MCR-14-TACTICS.md) | Rear-item and reaction gates. |
 | [analysis/evidence/MCR-14-ROUTE.md](../analysis/evidence/MCR-14-ROUTE.md) | Course route links, vectors and interaction records. |
 | [analysis/evidence/MCR-15-WINDOW-LIFECYCLE.md](../analysis/evidence/MCR-15-WINDOW-LIFECYCLE.md) | Native window ownership, renderer handoff checks and remaining desktop verification. |
+| [analysis/evidence/MCR-15-DIRECTION.md](../analysis/evidence/MCR-15-DIRECTION.md) | Versus warning history, prepared turn and three-lap coverage. |
 | [analysis/evidence/MCR-14-MODES.md](../analysis/evidence/MCR-14-MODES.md) | Versus and Fun mode settings, roster and difficulty evidence. |
 | [analysis/evidence/QA-STATE-ORACLE.md](../analysis/evidence/QA-STATE-ORACLE.md) | Deterministic original repeats, closed-loop physics, paired Fun exports and single-step RNG evidence. |
 | [analysis/evidence/QA-DIFFERENTIAL-HARNESS.md](../analysis/evidence/QA-DIFFERENTIAL-HARNESS.md) | Canonical `75df2508...` PE hook signatures, telemetry offsets, and differential QA validation. |

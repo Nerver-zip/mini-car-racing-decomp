@@ -63,7 +63,8 @@ int main(int argc, char** argv) try {
     int end;
     const bool script = argc == 3 && std::string_view(argv[2]) == "--script";
     const bool offline = (argc == 3 || argc == 4) && std::string_view(argv[2]) == "--offline";
-    const bool live = (argc == 3 || argc == 4) && std::string_view(argv[2]) == "--live";
+    const bool direction = argc == 3 && std::string_view(argv[2]) == "--direction";
+    const bool live = direction || ((argc == 3 || argc == 4) && std::string_view(argv[2]) == "--live");
     if ((argc != 2 && !script && !offline && !live) || !(std::cin >> end) || end < 0 || end > 4000)
         throw std::runtime_error("expected DAT path and bounded command stream");
     const bool holdout = argc == 4 && std::string_view(argv[3]) == "course4";
@@ -158,6 +159,14 @@ int main(int argc, char** argv) try {
             }
             if (rematch) qa::emit_versus_finish(t, race);
             const auto events = race.step(requests);
+            if (direction) {
+                std::cout << "W," << t;
+                for (int id : {0, 1}) {
+                    const auto& driver = race.session(id).driver();
+                    std::cout << ',' << driver.wrong_way_ticks << ',' << driver.wrong_way();
+                }
+                std::cout << '\n';
+            }
             if (rematch && race.results().race_finished() != (!second && t == end))
                 throw std::runtime_error("unexpected race finish at tick " + std::to_string(t));
             if (live) qa::emit_cpu_decision("N", t, race.decision(1));

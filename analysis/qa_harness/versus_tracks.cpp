@@ -53,6 +53,9 @@ struct Options {
     std::uint32_t seed{10000}, money{11000}, model{}, laps{1}, upgrade{};
     std::uint32_t pilot_profile{24};
     std::uint32_t pilot_start{};
+    std::optional<std::uint32_t> armor;
+    std::optional<std::uint32_t> sample_direction;
+    bool trace_direction{};
     bool emit_input{};
     bool shim_format{};
 };
@@ -116,6 +119,12 @@ struct Options {
             else if (level == "medium") options.difficulty = CpuDifficulty::medium;
             else if (level == "hard") options.difficulty = CpuDifficulty::hard;
             else throw std::invalid_argument("difficulty must be easy, medium or hard");
+        } else if (arg == "--armor") {
+            options.armor = parse_u32(value("--armor"), "armor");
+        } else if (arg == "--sample-direction") {
+            options.sample_direction = parse_u32(value("--sample-direction"), "direction tick");
+        } else if (arg == "--trace-direction") {
+            options.trace_direction = true;
         } else if (arg == "--emit-input") {
             options.emit_input = true;
         } else if (arg == "--format") {
@@ -128,8 +137,8 @@ struct Options {
                 << "usage: versus_tracks DAT_PATH [--course N | --all-tracks] "
                    "[--computers 0..7] [--max-ticks N] [--difficulty easy|medium|hard] "
                    "[--seed N] [--pilot-profile 0..63] [--pilot-start TICK] [--money N] "
-                   "[--model 0..7] [--upgrade 0..5] [--laps 1..8] "
-                   "[--emit-input] [--format native|shim]\n"
+                   "[--model 0..7] [--upgrade 0..5] [--armor 0..5] [--laps 1..8] "
+                   "[--trace-direction] [--sample-direction THROUGH_TICK] [--emit-input] [--format native|shim]\n"
                 << "native input lines are: start_tick end_tick mask; mask bits are "
                    "1=accelerate, 2=brake, 4=left, 8=right\n"
                 << "shim input lines are: KEY=start:end:0xMASK\n";
@@ -144,7 +153,7 @@ struct Options {
     }
     if (options.courses.empty() || options.computers > kMaximumComputers ||
         options.money < 10000 || options.money > 162000 || options.model > 7 ||
-        options.laps < 1 || options.laps > 8 || options.upgrade > 5 ||
+        options.laps < 1 || options.laps > 8 || options.upgrade > 5 || options.armor > 5 ||
         options.pilot_profile > 63 || options.pilot_start >= options.max_ticks ||
         options.max_ticks >= std::uint32_t(std::numeric_limits<std::int32_t>::max()) || (options.emit_input && options.courses.size() != 1U)) {
         throw std::invalid_argument("invalid track, roster, tick limit or input-output combination");
@@ -270,7 +279,8 @@ struct RunSummary {
         } else {
             const auto u = options.upgrade;
             grid[i] = make_race_driver(*course, *mesh, 0, options.model, 0, options.laps,
-                OriginalVehicleParameters::from_model_index(options.model, u, u, u));
+                OriginalVehicleParameters::from_model_index(options.model, u, u,
+                                                            options.armor.value_or(u)));
         }
     }
     RaceDrivers race(world, std::span(grid).first(participants), navigation);
@@ -308,6 +318,29 @@ struct RunSummary {
             (held_key_mask & 0x04U) != 0U, (held_key_mask & 0x08U) != 0U,
             (held_key_mask & 0x01U) != 0U, (held_key_mask & 0x02U) != 0U);
         const auto collisions = race.step(std::span(requests).first(participants));
+        const bool sample = tick >= 0 && options.sample_direction >= std::uint32_t(tick);
+        if (options.trace_direction || sample) {
+            for (std::size_t i = 0; i < participants; ++i) {
+                const auto& d = race.session(i).driver();
+                const auto& car = race.car(i);
+                if (!sample && (!options.trace_direction || !car.car_active ||
+                    (d.wrong_way_ticks != 1 && d.wrong_way_ticks != 241)))
+                    continue;
+                double along = 0.;
+                if (d.last_segment >= 0) {
+                    const auto& line = race.session(i).config().segments.at(d.last_segment);
+                    along = (line.x1 - line.x0) * car.vel_y - (line.y1 - line.y0) * car.vel_x;
+                }
+                std::cerr << std::setprecision(17) << "course=" << course_id
+                          << " tick=" << tick << " driver=" << i << " count=" << d.wrong_way_ticks
+                          << " segment=" << d.last_segment << " cp=" << d.checkpoint_progress
+                          << " lap=" << d.laps_started << " keys=" << (i ? 0 : held_key_mask)
+                          << " xyz=" << car.pos_x << ',' << car.pos_y << ',' << car.pos_z
+                          << " vx=" << car.vel_x << " vy=" << car.vel_y
+                          << " flag=" << d.crossing_flag << " yaw=" << car.yaw
+                          << " along=" << along << '\n';
+            }
+        }
         summary.damage += collisions.damage.size() + race.projectiles().hits().size();
         summary.pickups += race.collected().total();
         for (std::size_t i = 1; i < participants; ++i) {
@@ -324,6 +357,8 @@ struct RunSummary {
             prior[i] = current;
         }
 
+        if (options.sample_direction &&
+            tick == static_cast<std::int32_t>(*options.sample_direction)) break;
         if (tick >= 0 && race.results().race_finished()) {
             summary.exit_tick = tick;
             summary.race_finished = true;
@@ -388,7 +423,8 @@ int main(int argc, char** argv) try {
     const bool all_passed = std::all_of(summaries.begin(), summaries.end(), [](const auto& run) {
         return run.complete();
     });
-    return all_passed ? 0 : 1;
+    return (all_passed || (options.sample_direction &&
+                           *options.sample_direction < options.max_ticks)) ? 0 : 1;
 } catch (const std::exception& error) {
     std::cerr << "versus_tracks: " << error.what() << '\n';
     return 2;
