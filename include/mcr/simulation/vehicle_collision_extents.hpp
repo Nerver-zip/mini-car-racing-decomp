@@ -10,7 +10,7 @@
 //   from FUN_004229f0 at 0x4228e2, both with scale 17.6f) stores them as
 //   s*minX, s*maxX, s*minY - mid, s*maxY - mid, where s = 17.6f/25.6f*0.88f and
 //   mid = float((minY+maxY)/2 * s). The bounds come from FUN_00417950 as
-//   float(int * 1/2560) over the model's vertices (see original_physics.cpp).
+//   float(int * 1/2560) over the model's vertices (see src/simulation/physics/vehicle.cpp).
 //   The longitudinal midpoint cancels, so only the span depends on the model.
 //
 // * +0xaa8 is NOT a mass. FUN_0040d440 writes it as the nominal speed (the

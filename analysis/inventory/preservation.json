@@ -1011,7 +1011,7 @@
     "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
     "formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md",
-    "src/simulation/original_physics.cpp"
+    "src/simulation/physics/vehicle.cpp"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "Per-driver model record. Reads the 28-byte static record for the model index through `FUN_0044edf0`, resolves the resource ID with `FUN_0044ee10` and stores it at driver record `+0xb00`. A per-model float from `FUN_0044ee80` goes to `+0xb04`.",
@@ -1033,7 +1033,7 @@
     "analysis/evidence/MCR-10-START-GRID-QA.md",
     "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md",
     "analysis/evidence/MCR-14-CPU.md",
-    "src/simulation/original_physics.cpp"
+    "src/simulation/physics/vehicle.cpp"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "35-course start-grid matrix matches corrected extent/centre arithmetic. Round 23: +0x7dc is the per-model centre (s*(P2+P3)/2) that FUN_0040b9c0 subtracts for the render anchor; model 0 matches the Original slot-14 implied centre exactly, models 1 to 7 are asset-pinned native values. V11 and V14 check the signed probe extents through their coordinates. Model 1 has a one-ULP difference in magnitude.",
@@ -1052,7 +1052,8 @@
     "analysis/evidence/MCR-10-COURSE-CONTACT.md",
     "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
-    "src/simulation/original_physics.cpp"
+    "src/simulation/original_physics.cpp",
+    "src/simulation/physics/vehicle.cpp"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "Builds four local vehicle anchors from `[+0x7cc..+0x7dc]` (`FUN_00417950` uses `.rdata 0x45c61c = 0.00390625f = 1/256` recenter scale), applies X(roll), Y(-pitch), Z(yaw), `0.7` scale, and driver XYZ translation; `FUN_004083f0` queries course faces and `FUN_0040b460` emits skids/smoke/dust at them.",
@@ -1143,7 +1144,7 @@
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
     "docs/COMPARISON.md",
-    "src/simulation/original_physics.cpp",
+    "src/simulation/physics/contact.cpp",
     "tests/simulation/original_physics_test.cpp"
    ],
    "fidelity": "runtime_observational",
@@ -1162,7 +1163,7 @@
    "evidence": [
     "analysis/evidence/MCR-10-COURSE-CONTACT.md",
     "analysis/evidence/MCR-14-CPU.md",
-    "src/simulation/original_physics.cpp"
+    "src/simulation/physics/height.hpp"
    ],
    "fidelity": "verified_indirect",
    "fidelity_scope": "One-lap course-0 ground snaps match to 8e-7 over 3,468 ticks; no direct per-sample output capture. V15 compares the isolated vehicle height word 0x3d87ef9d and the course-9 trajectory. A horizontal first edge still assumes zero initial weight.",
@@ -1181,7 +1182,7 @@
     "analysis/evidence/MCR-10-COURSE-CONTACT.md",
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
-    "src/simulation/original_physics.cpp",
+    "src/simulation/physics/contact.cpp",
     "tests/simulation/original_physics_test.cpp"
    ],
    "fidelity": "runtime_observational",
@@ -1203,7 +1204,7 @@
     "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md",
     "include/mcr/simulation/fun_front_projectile_world.hpp",
     "include/mcr/simulation/fun_projectile.hpp",
-    "src/simulation/original_physics.cpp"
+    "src/simulation/physics/vehicle.cpp"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "Owner-contact predicate called by `FUN_004117c0` (`0x4118f8`). True when the shot is in the vertical band `0 <= dot(shot - car, up) <= 0.05` and the previous-to-current segment comes within the car's ellipse in mapped planar coordinates (forward scaled by the aspect; the previous point's lateral term divided by 1.3 and the current point's left undivided, `0x40a78f..0x40a7a7` vs `0x40a7f3..0x40a805`). A true result leaves the owner immunity byte unchanged; a false result decrements it while it is above zero.",
@@ -1273,7 +1274,7 @@
     "analysis/evidence/QA-STATE-ORACLE.md",
     "src/app/race/scene/drive.cpp",
     "src/render/native_visibility_runs.cpp",
-    "src/simulation/original_physics.cpp"
+    "src/simulation/physics/effects.cpp"
    ],
    "fidelity": "runtime_observational",
    "fidelity_scope": "c3_drift_lean and c8_offroad_dust frame captures; the private LCG limitation applies outside Versus. A call-site trace confirms two low-health cosmetic RNG draws every four ticks in one machine-gun encounter; the native countdown matches the captured ten-impact sequence; original car-local sprite draws and particle positions are isolated in one Laser encounter; native 26-slot emission and age state matches that capture, pre-contact emitter history is produced in native physics, and a bounded local/controlled-target plume draw reduces two Laser image differences; general ordering and other RNG callers remain open. The independent N1 grid replay matches 98 skid lifetime draws with the shared cosmetic state. The viewer retains its private stream. The moving Ram-Booster scenario matches all twelve low-health particle draws through tick 640. N2 checks the inactive skid gate and the end of low-health draws after activation. R54 checks separate endpoint and phase storage per driver in the native viewer. The V14 skid pass consumes the shared cosmetic stream per participant before its low-health emissions. Wheel smoke follows the shared pool update in V14, including ticks after P0 is destroyed.",
@@ -1293,7 +1294,7 @@
    "evidence": [
     "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
-    "src/simulation/original_physics.cpp"
+    "src/simulation/physics/effects.cpp"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "Computes the unit planar velocity direction (`+0x738/+0x740` over the planar hypot) and a perpendicular vector from the full velocity triple for the drift-smoke puff orientation.",
@@ -1335,7 +1336,7 @@
    "evidence": [
     "analysis/evidence/MCR-10-START-GRID-DATA.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
-    "src/simulation/original_physics.cpp"
+    "src/simulation/physics/vehicle.cpp"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Seeds driver position from selected course-slot float32 XYZ values, storing them as doubles at driver `+0x6f8/+0x700/+0x708`.",
@@ -1498,6 +1499,8 @@
     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#23-course-hazard-oil-capture-flag-and-object-contact-formula-round-211",
     "analysis/evidence/MCR-14-CPU.md",
     "src/simulation/original_object_contact.cpp",
+    "src/simulation/original_physics.cpp",
+    "src/simulation/physics/contact.cpp",
     "tests/fun/fun_flag_world_test.cpp",
     "tests/simulation/original_object_contact_test.cpp"
    ],
@@ -1601,7 +1604,7 @@
     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
-    "src/simulation/original_physics.cpp"
+    "src/simulation/physics/vehicle.cpp"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "35-course start-grid matrix; position correction matches within 4.95e-9. A purchased original Fun car and a native garage fixture match power, acceleration and health for one motor/tire/armor level; a second purchased-car run matches fourteen sampled upgraded motion states; other combinations and trajectories remain unverified. N1 verifies the setup solver iterate before the first dynamics step on fresh world-41 models 4 and 0. The isolated x86 upgrade blocks match six parameter fields at every model and level tuple on the normal theme. V16 checks the model-dependent grid offsets through the recovered starting coordinates.",
@@ -1688,7 +1691,7 @@
     "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
-    "src/simulation/original_physics.cpp"
+    "src/simulation/physics/contact.cpp"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "One prepared world-46 hazard contact matches 60 to 40 health at tick 539. Attribution after a prior opponent hit follows the push of +0xaa4 at 0x40e55d..0x40e563 and a native regression. The mixed case is unobserved. E3 checks a fresh type-2 hazard after a hit by another driver, with and without protection.",
@@ -1868,6 +1871,7 @@
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
     "src/simulation/original_physics.cpp",
+    "src/simulation/physics/damage.hpp",
     "src/simulation/time_trial_session.cpp"
    ],
    "fidelity": "verified_bounded",
@@ -2217,7 +2221,7 @@
     "analysis/evidence/MCR-14-RESULTS.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
     "include/mcr/simulation/fun_front_projectile_world.hpp",
-    "src/simulation/original_physics.cpp"
+    "src/simulation/physics/course.cpp"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "Original Laser and machine-gun projectiles, edge removal, prepared self-hit, one prepared two-participant hit, and one ID-3 world-41 trajectory plus edge-handler expiry have bounded runtime evidence. Native matches ID-3 ticks 504-510; at tick 570 the post-call lifetime changes from 32701 to -1 inside FUN_00412ad0 as the manager count falls to zero. The post-call XYZ is inferred to be the edge contact; canonical-world replay matches tick and XY, while Z, edge identity, impact and damage attribution remain open. An original ID-2 direction change matches native samples; a follow-up pre/post hook observes the change inside FUN_00412ad0; the selected edge remains unobserved. One prepared ID-8 self-impact matches native health, source, both masks and projectile persistence; natural and opponent impacts remain unverified. A prepared ID-3 self-hit matches native health, source, shot removal and post-impact Y velocity on canonical geometry; other impulse components remain unverified. A prepared ID-9 self-hit matches health, source, count and impact XY; the first two fragments also match five XYZ/lifetime/immunity samples through tick 649. One removed slot matches the original last-record replacement; simultaneous removals and other impacts remain open. N3 observes 1,222 calls in the busy case and the ordered predicate, immunity and mask gates in the three-driver contacts. V14 exercises projectile smoke written before shared aging at 0x420618.",
@@ -2280,7 +2284,7 @@
     "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md",
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
-    "src/simulation/original_physics.cpp"
+    "src/simulation/physics/course.cpp"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "World-41 Laser ground height and layer have bounded original samples through tick 544. Other projectile layers and courses remain unverified. Prepared world-47 Quantumtorpedo crest, boundary reflection and subsequent descent and a world-43 Missile climb to ground 0.75 match native samples; other geometries remain open. E1 observes selected triangle vertex triples across the prepared track-10 layer transition. V15 verifies the isolated projectile height word 0x3d87ef9e and the course-9 flight samples.",
@@ -2297,7 +2301,7 @@
    "entry_va": "0x00412430",
    "evidence": [
     "analysis/evidence/MCR-14-CPU.md",
-    "src/simulation/original_physics.cpp"
+    "src/simulation/physics/height.hpp"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "Compute the projectile intersection height using extended crossing weights. For the isolated x86 sample and V15 flight. Initial horizontal weight and degenerate geometry remain approximate.",
@@ -2459,7 +2463,7 @@
     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/MCR-14-RESULTS.md",
-    "src/simulation/original_physics.cpp",
+    "src/simulation/physics/effects.cpp",
     "tests/simulation/original_physics_test.cpp"
    ],
    "fidelity": "runtime_observational",
@@ -2481,7 +2485,7 @@
     "analysis/evidence/MCR-13-SWARMER-VISUAL.md",
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/MCR-14-RESULTS.md",
-    "src/simulation/original_physics.cpp"
+    "src/simulation/physics/effects.cpp"
    ],
    "fidelity": "runtime_observational",
    "fidelity_scope": "c3/c8 pool aging and r141 smoke sort-position capture parity; projectile scene sorting has two aligned gameplay samples; general scene integration remains open. V14 observes all 4,010 gate values. Versus enters numbered tick 0 with inferred gate 1.",
@@ -2500,7 +2504,7 @@
     "analysis/evidence/MCR-07-COURSE-WORLD.md",
     "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
-    "src/simulation/original_physics.cpp",
+    "src/simulation/physics/effects.cpp",
     "tests/simulation/original_physics_test.cpp"
    ],
    "fidelity": "runtime_observational",
@@ -2606,7 +2610,7 @@
     "include/mcr/render/native_projection.hpp",
     "src/app/race/scene/projection.cpp",
     "src/render/native_projection.cpp",
-    "src/simulation/original_physics.cpp",
+    "src/simulation/physics/vehicle.cpp",
     "tests/render/native_race_projection_asset_test.cpp",
     "tests/render/vehicle_render_data_test.cpp"
    ],
@@ -3193,7 +3197,7 @@
     "include/mcr/render/native_projection.hpp",
     "src/app/race/scene/projection.cpp",
     "src/render/native_projection.cpp",
-    "src/simulation/original_physics.cpp",
+    "src/simulation/physics/vehicle.cpp",
     "tests/render/native_race_projection_asset_test.cpp",
     "tests/render/vehicle_render_data_test.cpp"
    ],
@@ -3215,7 +3219,7 @@
    "evidence": [
     "analysis/evidence/MCR-10-START-GRID-DATA.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
-    "src/simulation/original_physics.cpp"
+    "src/simulation/physics/vehicle.cpp"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "35-course start-grid matrix; model extent and camera center.",
@@ -11508,7 +11512,7 @@
    "evidence": [
     "analysis/evidence/MCR-07-COURSE-WORLD.md",
     "analysis/evidence/MCR-10-COURSE-CONTACT.md",
-    "src/simulation/original_physics.cpp"
+    "src/simulation/physics/course.cpp"
    ],
    "fidelity": "verified_indirect",
    "fidelity_scope": "Cached capture battery and bridge round trip; candidate ordering is not directly observed.",
@@ -11527,7 +11531,7 @@
     "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
     "analysis/evidence/MCR-07-COURSE-WORLD.md",
     "include/mcr/simulation/original_physics.hpp",
-    "src/simulation/original_physics.cpp"
+    "src/simulation/physics/course.cpp"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Spatial face-grid query: maps the first two coordinates to a bounded cell and expands its ordered 16-bit face references through the 28-byte face table. The original returns count zero if the cell contains more than 400 references.",
@@ -11606,7 +11610,7 @@
    "evidence": [
     "analysis/evidence/MCR-07-COURSE-WORLD.md",
     "analysis/evidence/MCR-10-COURSE-CONTACT.md",
-    "src/simulation/original_physics.cpp"
+    "src/simulation/physics/course.cpp"
    ],
    "fidelity": "verified_indirect",
    "fidelity_scope": "17 cached captures exercise the heightfield fallback; no direct per-sample original output.",
@@ -11623,7 +11627,7 @@
    "entry_va": "0x0044d070",
    "evidence": [
     "analysis/evidence/MCR-10-COURSE-CONTACT.md",
-    "src/simulation/original_physics.cpp"
+    "src/simulation/physics/course.cpp"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Copies 6 `float` surface parameters into `[course+0x3830..+0x3844]` when called from `FUN_0044c6f0`.",

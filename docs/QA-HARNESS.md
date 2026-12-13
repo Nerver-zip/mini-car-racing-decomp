@@ -2643,7 +2643,7 @@ Gate timeouts: none in the gated launches. Calibration references: `analysis/raw
   Original run): a pose 1.0 unit before the footprint, heading +Y, with throttle from tick 0, passes over it and takes the hit;
   a parked car on the footprint hits every 24 ticks.
 - The contact test is the type-2 record's point (radius 0): `original_object_contact` with radius 0 in
-  `src/simulation/original_physics.cpp` (the native code, not changed in this round). The damage path is `self_damage(20)` with
+  `src/simulation/physics/contact.cpp` (the native code, not changed in this round). The damage path is `self_damage(20)` with
   `hazard_cooldown = 24`. The Original damage source is 0 (the own participant, `a0c` 0xFFFFFFFF to 0), as the native does.
 - **Sound (observed request, inferred meaning).** `AUDIO_TRACE` logs one enqueue at `0x004100f5` on the contact tick. The
   call is in the per-record loop: the sound id is read from a per-kind table (`movsx edx, word [edi+0xc]`, then `[edx+esi+0x18]`)

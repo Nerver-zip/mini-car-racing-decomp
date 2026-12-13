@@ -36,6 +36,10 @@ target_compile_features(mcr_core PUBLIC cxx_std_20)
 
 add_library(mcr_vehicle_simulation STATIC
   src/simulation/original_physics.cpp
+  src/simulation/physics/contact.cpp
+  src/simulation/physics/course.cpp
+  src/simulation/physics/effects.cpp
+  src/simulation/physics/vehicle.cpp
   src/simulation/original_object_contact.cpp
   src/simulation/time_trial_session.cpp
   src/simulation/fun_mode_score.cpp

@@ -21,7 +21,7 @@
    "evidence": [
     "analysis/evidence/MCR-07-COURSE-WORLD.md",
     "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
-    "src/simulation/original_physics.cpp"
+    "src/simulation/physics/effects.cpp"
    ]
   },
   "0x004142e0": {
@@ -2019,7 +2019,7 @@
     "fn_0044fc20"
    ],
    "native_entries": [
-    "src/simulation/original_physics.cpp (make_original_race_start_state)",
+    "src/simulation/physics/vehicle.cpp (make_original_race_start_state)",
     "src/simulation/vehicle_attributes.cpp",
     "src/simulation/time_trial_session.cpp"
    ],
@@ -2074,7 +2074,7 @@
     "fn_0040d2b0"
    ],
    "native_entries": [
-    "src/simulation/original_physics.cpp (control latch in step_original_vehicle)"
+    "src/simulation/original_physics.cpp (latch_original_vehicle_controls)"
    ],
    "call_order": "FUN_00447f50 every 6 race ticks -> FUN_0040d2b0 latches steering target/throttle and updates smoothed values when grounded.",
    "evidence": [
@@ -2106,7 +2106,10 @@
     "fn_0040c9f0"
    ],
    "native_entries": [
-    "src/simulation/original_physics.cpp (step_original_vehicle, CourseCollisionWorld)",
+    "src/simulation/original_physics.cpp (step_original_vehicle)",
+    "src/simulation/physics/course.cpp (CourseCollisionWorld)",
+    "src/simulation/physics/contact.cpp (step_original_vehicle_contact)",
+    "src/simulation/physics/effects.cpp (emit_original_wheel_effects)",
     "src/simulation/time_trial_session.cpp"
    ],
    "call_order": "FUN_004201b0 -> FUN_00408470 activation/booster -> FUN_00408590 movement -> FUN_0040a0a0 contact -> FUN_004117c0 candidates -> FUN_00412190 ground / FUN_00412ad0 edges / FUN_00409650 barriers -> FUN_0040b460 skids/dust -> FUN_0040c9f0 checkpoints.",
