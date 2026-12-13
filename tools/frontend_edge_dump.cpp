@@ -10,6 +10,7 @@
 #include "frontend_navigation_checks.hpp"
 #include "mcr/app/frontend_controls.hpp"
 #include "mcr/app/frontend_navigation.hpp"
+#include "mcr/app/race_session.hpp"
 #include "mcr/app/frontend_vehicle_tables.hpp"
 #include "mcr/audio/original_volume.hpp"
 
@@ -725,6 +726,9 @@ std::string replay_step(FrontendNavigationState& s,
         // Drawn by the race viewer and not checked by the scenario: no edge is
         // credited; leaving the race only moves the replay along.
         if (expect == "course_selector") s.screen = S::course_selector;
+        else if (frontend_fun_course_selector(s) && f[0] == "key" && f[1] == "Escape" &&
+                 expect == "time_trial_pause")
+            (void)apply_frontend_action(s, A::escape_from_time_trial);
         else if (expect != "time_trial_race" && expect != "time_trial_pause")
             return "unchecked race step ends outside the model's screen";
         return "";
@@ -757,7 +761,14 @@ std::string replay_step(FrontendNavigationState& s,
         for (const auto& control : controls_for(s)) {
             if (!control.enabled || !control.bounds.contains(x, y))
                 continue;
-            if (control.slider) {
+            if (control.activation() == A::pause_cancel_race && frontend_fun_course_selector(s)) {
+                // The viewer returns solo standings on cancel. Exercise the session
+                // handoff without crediting a Time Trial return to the selector.
+                RaceSession session;
+                auto launch = session.prepare(s);
+                launch.record.fun_standings.push_back({});
+                (void)session.complete(s, std::move(launch), RaceExit::cancelled);
+            } else if (control.slider) {
                 run_slider(s, *control.slider, x - control.bounds.x, control.bounds.width);
             } else if (control.activation() == A::options_volume_set) {
                 run_volume(s, frontend_volume_slider_value(x - control.bounds.x,

@@ -52,7 +52,7 @@ and says nothing about pixels, timing or sound.
 A `unit` edge runs in `tests/app/navigation/`. Assertions can cover
 a subset of its fields. A `scenario` edge counts when the portable
 model replays a step from `analysis/qa_harness/scenarios/` and reaches the expected
-screen. 77 of 90 scripts replay completely. The others
+screen. 78 of 90 scripts replay completely. The others
 stop at the first mismatch, which receives no credit. The replay
 does not run SDL, enter names or simulate keyboard focus.
 25 unit-test calls match no enumerated edge (states the test
@@ -64,11 +64,11 @@ Native edges: **503**.
 
 | Original \ native | scenario and unit | scenario only | unit only | neither | Total |
 | --- | --- | --- | --- | --- | --- |
-| observed | 169 | 139 | 41 | 64 | 413 |
+| observed | 175 | 140 | 35 | 63 | 413 |
 | static | 0 | 0 | 0 | 14 | 14 |
 | inferred | 0 | 0 | 0 | 14 | 14 |
 | unobserved | 3 | 3 | 3 | 53 | 62 |
-| Total | 172 | 142 | 44 | 145 | 503 |
+| Total | 178 | 143 | 38 | 144 | 503 |
 
 Outside the 503: 19 original transitions native lacks and 22 hand-listed edges the model cannot see. Both lists are
 known items, not complete denominators.
@@ -96,7 +96,7 @@ known items, not complete denominators.
 | `first_run_driver_configuration` | 10 | 10 | 0 | 0 | 0 | 7 | 3 |
 | `first_run_driver_prompt` | 2 | 2 | 0 | 0 | 0 | 1 | 1 |
 | `first_run_name_editor` | 3 | 3 | 0 | 0 | 0 | 2 | 1 |
-| `fun_options` | 10 | 10 | 0 | 0 | 0 | 8 | 2 |
+| `fun_options` | 10 | 10 | 0 | 0 | 0 | 9 | 1 |
 | `main_menu` | 7 | 7 | 0 | 0 | 0 | 7 | 0 |
 | `multiplayer_entry` | 14 | 14 | 0 | 0 | 0 | 13 | 1 |
 | `network_lobby` | 9 | 8 | 1 | 0 | 0 | 6 | 3 |
@@ -676,11 +676,11 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | --- | --- | --- | --- | --- | --- | --- |
 | cancel_course_selector | selector=fun | exit_confirmation | transitioned | observed | 125 | unit, 2 scen. |
 | cancel_course_selector | selector=time_trial | exit_confirmation | transitioned | observed | 121 | unit, 3 scen. |
-| cancel_course_selector | selector=versus | exit_confirmation | transitioned | observed | 125 | unit, 1 scen. |
+| cancel_course_selector | selector=versus | exit_confirmation | transitioned | observed | 125 | unit, 2 scen. |
 | confirm_selected_course | selector=fun | time_trial_race | transitioned, launch_fun_sandbox | unobserved | - | unit, 1 scen. |
 | confirm_selected_course | selector=fun | unsupported_mode_notice | transitioned, launch_unsupported_championship | observed | 129 | 1 scen. |
 | confirm_selected_course | selector=time_trial | time_trial_race | transitioned, launch_time_trial | observed | 120 | unit, 9 scen. |
-| confirm_selected_course | selector=versus | time_trial_race | transitioned, launch_versus | observed | 124 | unit |
+| confirm_selected_course | selector=versus | time_trial_race | transitioned, launch_versus | observed | 124 | unit, 1 scen. |
 | confirm_selected_course | selector=versus | unsupported_mode_notice | transitioned, launch_unsupported_championship | observed | 123 | unit, 1 scen. |
 | course_next_league | selector=fun | (same) | disabled | observed | 126 | unit |
 | course_next_league | selector=time_trial | (same) | selection_updated | observed | 117 | unit, 6 scen. |
@@ -824,8 +824,8 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | confirm_prompt_yes | return=championship_options,game=split_championship | main_menu | transitioned | observed | 171 | unit, 1 scen. |
 | confirm_prompt_yes | return=course_selector,game=fun | main_menu | transitioned | observed | 178 | unit, 2 scen. |
 | confirm_prompt_yes | return=course_selector,game=time_trial | main_menu | transitioned | observed | 176 | unit, 1 scen. |
-| confirm_prompt_yes | return=course_selector,game=versus | main_menu | transitioned | observed | 229 | unit |
-| confirm_prompt_yes | return=fun_options | main_menu | transitioned | observed | 185 | unit |
+| confirm_prompt_yes | return=course_selector,game=versus | main_menu | transitioned | observed | 229 | unit, 1 scen. |
+| confirm_prompt_yes | return=fun_options | main_menu | transitioned | observed | 185 | unit, 1 scen. |
 | confirm_prompt_yes | return=network_lobby | main_menu | transitioned | inferred | 187 | neither |
 | confirm_prompt_yes `d` | return=network_race_panel | main_menu | transitioned | observed | 188 | neither |
 | confirm_prompt_yes `d` | return=network_status_panel | main_menu | transitioned | unobserved | - | neither |
@@ -903,16 +903,16 @@ Each row is one cited statement; the quote is checked to exist in its file.
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| close_panel | - | exit_confirmation | transitioned | observed | 104 | unit |
+| close_panel | - | exit_confirmation | transitioned | observed | 104 | unit, 1 scen. |
 | confirm_mode_options | - | vehicle_selector | transitioned | observed | 105 | unit, 6 scen. |
-| drag_slider_fun_limit | - | (same) | selection_updated | observed | 102 | unit |
-| drag_slider_fun_money | - | (same) | selection_updated | observed | 103 | unit |
+| drag_slider_fun_limit | - | (same) | selection_updated | observed | 102 | unit, 1 scen. |
+| drag_slider_fun_money | - | (same) | selection_updated | observed | 103 | unit, 1 scen. |
 | key_escape | - | exit_confirmation | transitioned | observed | 260 | 1 scen. |
 | select_fun_capture_flag | - | (same) | selection_updated | observed | 100 | unit, 1 scen. |
 | select_fun_deathmatch | - | (same) | selection_updated | observed | 100 | unit, 1 scen. |
-| select_fun_keep_flag | - | (same) | selection_updated | observed | 100 | unit, 1 scen. |
+| select_fun_keep_flag | - | (same) | selection_updated | observed | 100 | unit, 2 scen. |
 | select_fun_score_limit | - | (same) | selection_updated | observed | 101 | neither |
-| select_fun_time_limit | - | (same) | selection_updated | observed | 101 | neither |
+| select_fun_time_limit | - | (same) | selection_updated | observed | 101 | 1 scen. |
 
 ### main_menu
 
@@ -1033,7 +1033,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| championship_results_ok `d` | - | overall_rating | transitioned | observed | 198 | unit, 1 scen. |
+| championship_results_ok `d` | - | overall_rating | transitioned | observed | 198 | unit, 2 scen. |
 | key_escape `d` | - | (same) | ignored | static | 204 | neither |
 
 ### savegame_lost_confirmation
@@ -1070,12 +1070,12 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | --- | --- | --- | --- | --- | --- | --- |
 | close_panel | - | exit_confirmation | transitioned | observed | 92 | unit, 4 scen. |
 | confirm_split_screen | type=championship | championship_options | transitioned | observed | 91 | unit, 8 scen. |
-| confirm_split_screen | type=fun | fun_options | transitioned | observed | 90 | unit, 5 scen. |
+| confirm_split_screen | type=fun | fun_options | transitioned | observed | 90 | unit, 6 scen. |
 | confirm_split_screen | type=versus | versus_options | transitioned | observed | 90 | unit, 14 scen. |
 | cycle_emblem | - | (same) | selection_updated | observed | 87 | unit, 3 scen. |
 | key_escape | - | exit_confirmation | transitioned | observed | 259 | 1 scen. |
 | select_championship_mode | - | (same) | selection_updated | observed | 89 | 1 scen. |
-| select_fun_mode | - | (same) | selection_updated | observed | 88 | unit, 5 scen. |
+| select_fun_mode | - | (same) | selection_updated | observed | 88 | unit, 6 scen. |
 | select_versus_mode | - | (same) | selection_updated | observed | 88 | unit, 14 scen. |
 
 ### time_trial_pause

@@ -84,13 +84,11 @@ python3 analysis/scripts/mcr_preservation_audit.py --check
   protocol, inputs or shim change. The [opponent handoff](QA-OPPONENT-READINESS.md)
   needs the [unfiltered suite](QA-HARNESS.md#run-a-comparison-suite) on
   the candidate commit with `certified=true`, including strict repeats.
-- For Fun cancellation, use the [native Fun smoke test](../analysis/scripts/mcr-fun-frontend-smoke.py)
-  on a private display. It follows results and overall rating back to the
-  track selector. The historical [Fun tracks scenario](../analysis/qa_harness/scenarios/frontend-parity-fun-tracks.json)
-  expects the selector immediately after cancellation.
-- For Versus, use the [native Versus smoke test](../analysis/scripts/mcr-versus-frontend-smoke.py)
-  on a private display. The [older Versus and Fun scenario](../analysis/qa_harness/scenarios/frontend-parity-versus-fun.json)
-  expects an unavailable-mode notice where Versus now starts a race.
+- On a private display, run the [Fun tracks scenario](../analysis/qa_harness/scenarios/frontend-parity-fun-tracks.json)
+  to check that cancelling a solo race shows results and overall rating
+  before returning to the selector. The [Versus and Fun scenario](../analysis/qa_harness/scenarios/frontend-parity-versus-fun.json)
+  checks that cancelling Versus returns directly to the selector.
+  Both use the [native scenario runner](../analysis/scripts/mcr-frontend-scenario.py).
 - Report skips separately. The historical `native-race-projection-local-capture`
   needs archived inputs beyond the current DAT. `msd-local-asset` runs in
   dev and is disabled in core.

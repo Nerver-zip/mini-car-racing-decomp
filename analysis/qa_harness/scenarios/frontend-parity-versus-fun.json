@@ -119,15 +119,25 @@
       "action": "click",
       "x": 442,
       "y": 449,
-      "expect": "unsupported_mode_notice",
-      "capture": "versus_unsupported"
+      "expect": "time_trial_race",
+      "capture": "versus_race",
+      "screen_capture": true,
+      "sleep": 5
+    },
+    {
+      "action": "key",
+      "key": "Escape",
+      "expect": "time_trial_pause",
+      "capture": "versus_pause",
+      "screen_capture": true,
+      "await_race_box": 1
     },
     {
       "action": "click",
-      "x": 320,
-      "y": 293,
+      "x": 319,
+      "y": 261,
       "expect": "course_selector",
-      "capture": "versus_after_notice"
+      "capture": "versus_return"
     },
     {
       "action": "click",
@@ -215,5 +225,8 @@
     }
   ],
   "expected_final_state": "main_menu",
-  "cleanup": "terminate native process and private Xvfb session"
+  "cleanup": "terminate native process and private Xvfb session",
+  "env": {
+    "MCR_QA_RACE_BOX_LOG": "1"
+  }
 }
