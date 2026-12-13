@@ -1,11 +1,9 @@
 #include "mcr/app/frontend_controls.hpp"
 
-#include "mcr/app/frontend_vehicle_tables.hpp"
-#include "mcr/render/frontend_skin.hpp"
+#include "mcr/app/frontend_garage.hpp"
+#include "mcr/app/frontend_navigation.hpp"
 
-#include <algorithm>
-#include <array>
-#include <utility>
+#include <cstdint>
 
 namespace mcr::app {
 // The original's emblem takes the pointer's focus (so the previous button loses

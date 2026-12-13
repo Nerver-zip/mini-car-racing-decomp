@@ -1,9 +1,10 @@
 #include "mcr/app/frontend_controls.hpp"
 
+#include "mcr/app/frontend_garage.hpp"
+#include "mcr/app/frontend_navigation.hpp"
 #include "mcr/app/frontend_vehicle_tables.hpp"
-#include "mcr/render/frontend_skin.hpp"
+#include "mcr/render/frontend_canvas.hpp"
 
-#include <algorithm>
 #include <array>
 #include <utility>
 

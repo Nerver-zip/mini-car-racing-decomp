@@ -1,20 +1,15 @@
 #include "original.hpp"
 
-#include "mcr/app/fun_loadout.hpp"
-#include "mcr/render/explosion_overlay.hpp"
-#include "mcr/simulation/fun_destruction_effects.hpp"
-#include "mcr/simulation/vehicle_attributes.hpp"
+#include "mcr/audio/sound_event.hpp"
+#include "mcr/render/destruction_effect.hpp"
+#include "mcr/render/time_trial_hud.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
-#include <limits>
-#include <stdexcept>
-#include <string>
-#include <utility>
-#include <variant>
+#include <optional>
 
 namespace mcr::app::race {
 

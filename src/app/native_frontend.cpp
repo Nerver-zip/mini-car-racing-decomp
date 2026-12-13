@@ -2,7 +2,10 @@
 #include "frontend/diagnostics.hpp"
 #include "frontend/menu.hpp"
 #include "frontend/race.hpp"
+
 #include "mcr/app/frontend_profile.hpp"
+#include "mcr/formats/asphalt_duell_profile.hpp"
+#include "mcr/render/frontend_canvas.hpp"
 #include "mcr/render/native_gl_config.hpp"
 
 #include <SDL3/SDL.h>

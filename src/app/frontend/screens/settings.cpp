@@ -1,5 +1,7 @@
 #include "screens.hpp"
 
+#include "mcr/app/frontend_state.hpp"
+
 #include <array>
 
 namespace mcr::app::frontend::screens {

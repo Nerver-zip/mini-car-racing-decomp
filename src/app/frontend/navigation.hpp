@@ -2,6 +2,9 @@
 
 #include "mcr/app/frontend_navigation.hpp"
 
+#include <cstddef>
+#include <cstdint>
+
 namespace mcr::app::frontend {
 
 inline FrontendTransitionResult result_for(FrontendScreen from,

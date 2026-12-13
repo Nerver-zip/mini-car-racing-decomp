@@ -1,23 +1,18 @@
 #include "original.hpp"
 
-#include "mcr/app/fun_loadout.hpp"
-#include "mcr/simulation/fun_destruction_effects.hpp"
+#include "mcr/render/native_drive_scene.hpp"
 #include "mcr/simulation/fun_low_health_particle_position.hpp"
-#include "mcr/simulation/vehicle_attributes.hpp"
+#include "mcr/simulation/original_physics.hpp"
 
+#include <SDL3/SDL.h>
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstdlib>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
-#include <limits>
-#include <sstream>
-#include <stdexcept>
+#include <optional>
 #include <string>
-#include <utility>
-#include <variant>
 
 namespace mcr::app::race {
 

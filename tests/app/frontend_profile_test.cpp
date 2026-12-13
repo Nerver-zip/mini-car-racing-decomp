@@ -1,5 +1,7 @@
 #include "mcr/app/frontend_profile.hpp"
 
+#include "mcr/app/frontend_navigation.hpp"
+
 #include <filesystem>
 
 namespace {

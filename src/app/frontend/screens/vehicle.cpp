@@ -1,6 +1,7 @@
 #include "screens.hpp"
 
 #include "mcr/app/frontend_garage.hpp"
+#include "mcr/app/frontend_state.hpp"
 #include "mcr/app/frontend_vehicle_tables.hpp"
 #include "mcr/simulation/vehicle_attributes.hpp"
 

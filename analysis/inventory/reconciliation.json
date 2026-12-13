@@ -12362,7 +12362,7 @@
      "limitations": "The action records' roles are not stated by the table; the original keyboard configuration screen is not decoded. No second-player default exists in the original defaults.",
      "mapping": "one_to_one",
      "native_paths": [
-      "include/mcr/app/frontend_navigation.hpp"
+      "include/mcr/app/frontend_state.hpp"
      ],
      "responsibility": "Initialises the keyboard binding records of four player slots (inferred from the record layout: `{0, key, enabled}`, 12 bytes). The defaults at `0x42a000` set slot 0 only: arrow keys for the four directions, and LCtrl, LAlt, LShift, Z and X for the five action records. Slots 1-3 start unbound (key `0xfffff2fb`, flag 0).",
      "row_index": 201,
@@ -13411,7 +13411,9 @@
      "limitations": "Split-screen branches and countdown-banner/resource-227 path are not reconstructed; the banner blink phase is bounded by a 6-tick capture; status-strip dither and minimap edges are bounded residuals (D-11). 2026-11-30: race messages draw while tick modulo 120 exceeds 60 and the destroyed driver has no minimap marker ([note](../analysis/evidence/FRONTEND-CAR-GRAPHICS.md#remaining-time-trial-pixels-recovered-2026-11-30)). V14 shows the correct place after the last pickup is drawn behind the HUD and matches the map region.",
      "mapping": "one_to_one",
      "native_paths": [
-      "include/mcr/render/time_trial_hud.hpp"
+      "include/mcr/render/time_trial_hud.hpp",
+      "src/app/race/scene/hud.cpp",
+      "src/app/race/scene/hud_frame.cpp"
      ],
      "responsibility": "Race-HUD renderer for the 640x480 surface: locks the back buffer, draws the lap/best/running labels and timers, minimap, false-start event banner and bottom status area, then unlocks. The hidden-vehicle marker is composited by `FUN_004215c0` at `0x4218b3` before this HUD pass.",
      "row_index": 162,
@@ -16219,6 +16221,7 @@
   ],
   "src/app/race/scene/hud.cpp": [
    "fn_0043ab10",
+   "fn_0043c390",
    "fn_0043e4c0"
   ],
   "src/app/race/scene/other_cars.cpp": [
@@ -16469,7 +16472,7 @@
   ]
  },
  "native_implementation_groups": {
-  "include/mcr/app/frontend_navigation.hpp": [
+  "include/mcr/app/frontend_state.hpp": [
    "fn_00429c10"
   ],
   "include/mcr/app/intro_playback.hpp": [
@@ -16749,7 +16752,11 @@
   ],
   "src/app/race/scene/hud.cpp": [
    "fn_0043ab10",
+   "fn_0043c390",
    "fn_0043e4c0"
+  ],
+  "src/app/race/scene/hud_frame.cpp": [
+   "fn_0043c390"
   ],
   "src/app/race/scene/other_cars.cpp": [
    "fn_0040e6c0",
@@ -17143,7 +17150,7 @@
   ]
  },
  "native_path_references": {
-  "include/mcr/app/frontend_navigation.hpp": 1,
+  "include/mcr/app/frontend_state.hpp": 1,
   "include/mcr/app/intro_playback.hpp": 1,
   "include/mcr/audio/combat_cues.hpp": 2,
   "include/mcr/formats/asphalt_duell_bm15_sprite_bank.hpp": 1,
@@ -17211,7 +17218,8 @@
   "src/app/race/scene/effects.cpp": 5,
   "src/app/race/scene/explosion.cpp": 3,
   "src/app/race/scene/frame.cpp": 7,
-  "src/app/race/scene/hud.cpp": 2,
+  "src/app/race/scene/hud.cpp": 3,
+  "src/app/race/scene/hud_frame.cpp": 1,
   "src/app/race/scene/other_cars.cpp": 2,
   "src/app/race/scene/presentation.cpp": 1,
   "src/app/race/scene/projectiles.cpp": 2,
@@ -17300,7 +17308,7 @@
   "tests/simulation/vehicle_attributes_test.cpp": 2
  },
  "native_paths_present": {
-  "include/mcr/app/frontend_navigation.hpp": true,
+  "include/mcr/app/frontend_state.hpp": true,
   "include/mcr/app/intro_playback.hpp": true,
   "include/mcr/audio/combat_cues.hpp": true,
   "include/mcr/formats/asphalt_duell_bm15_sprite_bank.hpp": true,
@@ -17369,6 +17377,7 @@
   "src/app/race/scene/explosion.cpp": true,
   "src/app/race/scene/frame.cpp": true,
   "src/app/race/scene/hud.cpp": true,
+  "src/app/race/scene/hud_frame.cpp": true,
   "src/app/race/scene/other_cars.cpp": true,
   "src/app/race/scene/presentation.cpp": true,
   "src/app/race/scene/projectiles.cpp": true,

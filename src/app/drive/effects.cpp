@@ -1,8 +1,10 @@
 #include "fun.hpp"
 
-#include "mcr/simulation/fun_destruction_effects.hpp"
+#include "mcr/simulation/fun_emp_impact_effects.hpp"
+#include "mcr/simulation/fun_laser_impact_effects.hpp"
+#include "mcr/simulation/original_physics.hpp"
+#include "mcr/simulation/race_driver.hpp"
 
-#include <algorithm>
 #include <array>
 #include <optional>
 #include <utility>

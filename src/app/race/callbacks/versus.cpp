@@ -1,21 +1,22 @@
 #include "original.hpp"
 
 #include "mcr/app/fun_loadout.hpp"
-#include "mcr/simulation/fun_destruction_effects.hpp"
-#include "mcr/simulation/vehicle_attributes.hpp"
-#include "mcr/simulation/vehicle_collision_extents.hpp"
+#include "mcr/render/native_renderer.hpp"
+#include "mcr/render/pinned_wheel_texture.hpp"
+#include "mcr/simulation/opponent_course_navigation.hpp"
 #include "mcr/simulation/versus_grid.hpp"
 #include "mcr/simulation/versus_results.hpp"
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstdlib>
 #include <iostream>
+#include <iterator>
 #include <stdexcept>
 #include <string>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace mcr::app::race {
 

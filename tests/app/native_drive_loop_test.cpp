@@ -1,7 +1,12 @@
 // A real SDL event queue and the public drive loop, with no display, GL or game files.
 #include "mcr/app/native_original_drive_loop.hpp"
 
+#include "mcr/audio/combat_cues.hpp"
+#include "mcr/simulation/fun_gameplay_rng.hpp"
+#include "mcr/simulation/fun_objective_candidates.hpp"
+
 #include <cstdint>
+#include <exception>
 #include <iostream>
 #include <stdexcept>
 #include <utility>
@@ -23,7 +28,9 @@ void run(SDL_Window *window) {
     context.parameters = OriginalVehicleParameters::from_model_index(2U);
     context.collision_world = CourseCollisionWorld::flat_plane(40.0F);
 
+    FunGameplayRng gameplay;
     NativeOriginalDriveLoopOptions options;
+    options.fun_rng = &gameplay;
     options.fun_session.emplace();
     options.fun_equipment.emplace();
     FunExtraFrontSpec second;
@@ -40,6 +47,7 @@ void run(SDL_Window *window) {
         NativeOriginalDriveLoopOptions::LocalFireParticipant{second.id, {SDL_SCANCODE_F, 0, 0}};
 
     std::vector<std::uint64_t> sessions, scenes, frames, fires, resets;
+    std::vector<std::uint32_t> start_states;
     using Capture = std::pair<std::uint64_t, std::uint64_t>;
     std::vector<Capture> captures;
     unsigned pauses{};
@@ -47,6 +55,7 @@ void run(SDL_Window *window) {
     NativeOriginalDriveLoopCallbacks callbacks;
     callbacks.on_fun_session = [&](const FunModeSession &session) {
         sessions.push_back(session.ticks());
+        if (session.ticks() == 0) start_states.push_back(gameplay.state_value());
     };
     callbacks.on_step = [&](const auto &state, auto &) {
         require(++steps == state.tick && steps <= 10,
@@ -64,6 +73,9 @@ void run(SDL_Window *window) {
         require(!frames.empty() && state.tick == frames.back(), "capture preceded the draw");
         captures.emplace_back(race, tick);
         if (captures.size() == 1) {
+            // This flat world has no pickup candidates. Consume one draw through the
+            // caller to distinguish continuing the stream from seeding it again.
+            (void)next_fun_objective_random(gameplay.state());
             SDL_Event event{};
             event.type = SDL_EVENT_KEY_DOWN;
             event.key.key = SDLK_F;
@@ -89,6 +101,10 @@ void run(SDL_Window *window) {
             "pause or cancel changed");
     require(sessions == decltype(sessions){0, 1, 2, 3, 4, 5, 6, 7, 8, 0, 1, 2},
             "Fun session restart changed");
+    // With MCR_QA_FUN_RNG_SEED=42 the initial advance and the caller's draw
+    // give these two states in the pre-refactor drive loop.
+    require(gameplay.seeded() && start_states == decltype(start_states){11519557U, 26255348U},
+            "the gameplay random stream was not shared across restart");
     require(scenes == decltype(scenes){0, 1, 8, 10}, "scene updates changed");
     require(frames == decltype(frames){1, 8, 10}, "render cadence changed");
     require(captures == decltype(captures){{1, 0}, {1, 7}, {2, 1}},

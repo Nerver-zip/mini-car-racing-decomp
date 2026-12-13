@@ -1,12 +1,10 @@
 #include "fun.hpp"
 
-#include <algorithm>
+#include "mcr/simulation/fun_mode_score.hpp"
+
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
-#include <stdexcept>
-#include <string>
-#include <utility>
 
 namespace mcr::app::drive {
 

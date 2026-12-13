@@ -1,7 +1,9 @@
 #include "face_rasterizer.hpp"
 #include "renderer_impl.hpp"
 
+#include "mcr/render/fun_projectile_visual.hpp"
 #include "mcr/render/native_ghost_blend.hpp"
+#include "mcr/render/orbit_camera.hpp"
 
 #include <algorithm>
 #include <array>

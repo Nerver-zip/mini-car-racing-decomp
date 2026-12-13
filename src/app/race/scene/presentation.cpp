@@ -1,19 +1,12 @@
 #include "drive.hpp"
 #include "projection.hpp"
 
-#include "mcr/render/native_scanline.hpp"
+#include "mcr/render/time_trial_hud.hpp"
 
-#include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <cstdlib>
-#include <fstream>
 #include <iomanip>
 #include <iostream>
-#include <stdexcept>
-#include <string>
-#include <utility>
-#include <variant>
 
 namespace mcr::app::race {
 

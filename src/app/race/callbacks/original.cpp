@@ -1,20 +1,22 @@
 #include "original.hpp"
 #include "race/random.hpp"
 
+#include "mcr/app/frontend_garage.hpp"
 #include "mcr/app/fun_loadout.hpp"
+#include "mcr/app/native_race_viewer.hpp"
+#include "mcr/simulation/fun_flag_world.hpp"
+#include "mcr/simulation/fun_mode_score.hpp"
+#include "mcr/simulation/fun_objective_candidates.hpp"
 #include "mcr/simulation/fun_vehicle_collision_pass.hpp"
-#include "mcr/simulation/vehicle_attributes.hpp"
+#include "mcr/simulation/ghost_track.hpp"
+#include "mcr/simulation/original_physics.hpp"
 #include "mcr/simulation/vehicle_collision_extents.hpp"
 
-#include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstdlib>
 #include <iostream>
-#include <stdexcept>
-#include <string>
+#include <optional>
 #include <utility>
-#include <variant>
 
 namespace mcr::app::race {
 

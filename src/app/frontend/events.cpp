@@ -1,6 +1,10 @@
 #include "menu.hpp"
 #include "race.hpp"
 
+#include "mcr/app/frontend_compose.hpp"
+#include "mcr/app/frontend_navigation.hpp"
+#include "mcr/render/frontend_canvas.hpp"
+
 #include <algorithm>
 #include <utility>
 
@@ -225,7 +229,7 @@ bool Menu::release_enter() {
     const int pressed = std::exchange(enter_pressed, -1);
     if (pressed >= 0) redraw = true;
     if (pressed >= 0 && pressed == focused && static_cast<std::size_t>(pressed) < controls.size()) {
-        const auto control = controls[static_cast<std::size_t>(pressed)];
+        const auto &control = controls[static_cast<std::size_t>(pressed)];
         if (control.slider) {
             // The click lands at the left end: minimum value.
             activate_control(control, control.bounds.x);
@@ -421,7 +425,7 @@ bool Menu::mouse_up(SDL_Event &event) {
         redraw = true;
         if (static_cast<std::size_t>(released) < controls.size() &&
             pointer_in_control(point, controls[static_cast<std::size_t>(released)].bounds)) {
-            const auto control = controls[static_cast<std::size_t>(released)];
+            const auto &control = controls[static_cast<std::size_t>(released)];
             activate_control(control, event.button.x);
         }
     }

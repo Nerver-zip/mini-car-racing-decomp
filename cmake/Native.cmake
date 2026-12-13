@@ -50,6 +50,7 @@ add_library(mcr_native_race_app STATIC
   src/app/race/scene/explosion.cpp
   src/app/race/scene/frame.cpp
   src/app/race/scene/hud.cpp
+  src/app/race/scene/hud_frame.cpp
   src/app/race/scene/other_cars.cpp
   src/app/race/scene/presentation.cpp
   src/app/race/scene/projectiles.cpp

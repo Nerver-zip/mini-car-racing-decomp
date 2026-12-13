@@ -1,7 +1,9 @@
 #include "race/options.hpp"
 
+#include "mcr/app/frontend_state.hpp"
 #include "mcr/app/race_session.hpp"
 
+#include <exception>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -44,7 +46,7 @@ void compare(const RaceLaunch &launch) {
     if (parsed != typed) throw std::runtime_error("different viewer options from frontend launch");
 }
 
-void reject(RaceLaunch launch, const std::string &argument) {
+void reject(const RaceLaunch &launch, const std::string &argument) {
     try {
         (void)race::frontend_options(launch, {}, {});
     } catch (const std::runtime_error &error) {

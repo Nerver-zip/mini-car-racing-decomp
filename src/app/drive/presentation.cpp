@@ -1,5 +1,9 @@
 #include "loop.hpp"
 
+#include "mcr/app/native_original_drive_loop.hpp"
+#include "mcr/simulation/time_trial_session.hpp"
+
+#include <SDL3/SDL.h>
 #include <algorithm>
 #include <chrono>
 #include <iomanip>

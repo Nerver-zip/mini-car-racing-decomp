@@ -1,0 +1,318 @@
+#pragma once
+
+#include "mcr/app/frontend_garage.hpp"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace mcr::app {
+
+// Portable English post-intro navigation. This model contains no SDL,
+// renderer, audio, or filesystem dependencies; platform behavior is supplied
+// by the native frontend adapter.
+enum class FrontendScreen : std::uint8_t {
+    main_menu,
+    drivers,
+    options,
+    about,
+    multiplayer_entry,
+    split_screen,
+    driver_picker,
+    single_player_setup,
+    championship_options,
+    vehicle_selector,
+    course_selector,
+    exit_confirmation,
+    driver_name_editor,
+    driver_configuration,
+    driver_delete_confirmation,
+    first_run_driver_prompt,
+    first_run_name_editor,
+    first_run_driver_configuration,
+    championship_menu,
+    championship_garage,
+    championship_car_selector,
+    championship_options_menu,
+    championship_race,
+    championship_pause,
+    race_results,
+    overall_rating,
+    unsupported_mode_notice,
+    time_trial_race,
+    time_trial_pause,
+    versus_options,
+    fun_options,
+    not_qualified,
+    new_league,
+    network_sessions,
+    network_lobby,
+    network_race_panel,
+    network_status_panel,
+    // "Cancel changes?" box over a configuration screen.
+    binding_cancel_confirmation,
+    // "Savegame will be lost! Continue?" over Single Player setup.
+    savegame_lost_confirmation,
+};
+
+// Players of the in-race (0x85) and waiting (0x8A) network panels. Native has
+// no network race, so this stays empty in normal play: only the diagnostic
+// route (MCR_FRONTEND_NETWORK_PANEL) fills it from original captures.
+struct NetworkPanelRow {
+    std::string name;
+    std::string status;
+};
+
+struct NetworkPanelReport {
+    std::vector<NetworkPanelRow> rows;
+    bool client{};
+    bool surrendered{};
+};
+
+// Post-race screens 0x7C, 0x87, 0x91 and 0x93. Versus and Fun populate rows
+// on return. Qualification and league changes still require diagnostic input.
+enum class PostRaceOutcome : std::uint8_t {
+    none,           // The rating returns to the game menu.
+    not_qualified,  // The rating leads to 0x91.
+    new_league,     // The rating leads to 0x93.
+};
+
+struct PostRaceRow {
+    std::string name;
+    std::int32_t kills{};
+    std::int32_t accidents{};
+    std::int32_t extras{};
+    std::int32_t rank{};
+    std::int32_t total{};
+    std::int32_t points{};
+    std::uint8_t emblem{};  // 0..12 for DAT 125..137.
+    std::int32_t rating_points{};
+    std::size_t participant{};
+};
+
+struct PostRaceReport {
+    bool versus_result{};
+    bool fun_result{};
+    bool fun_deathmatch_result{};
+    std::vector<PostRaceRow> rows;
+    std::uint32_t race{1U};
+    std::uint8_t qualifying_places{};  // Rating rows drawn in green.
+    PostRaceOutcome outcome{PostRaceOutcome::none};
+};
+
+enum class SinglePlayerChoice : std::uint8_t {
+    unknown,
+    new_championship,
+    time_trial,
+    load_championship,
+};
+
+enum class ChampionshipDifficulty : std::uint8_t {
+    unknown,
+    easy,
+    medium,
+    hard,
+};
+
+// Split screen game type; the English capture preselects Championship.
+enum class SplitScreenMode : std::uint8_t {
+    championship,
+    versus,
+    fun,
+};
+
+enum class FunGameType : std::uint8_t {
+    deathmatch,
+    capture_the_flag,
+    keep_the_flag,
+};
+
+// The sliders of the Versus (0x7E) and Fun-mode (0x79) options templates.
+enum class FrontendSlider : std::uint8_t {
+    versus_laps,
+    versus_computer,
+    versus_money,
+    fun_limit,
+    fun_money,
+};
+
+enum class CarGraphicsQuality : std::uint8_t {
+    normal,
+    good,
+    excellent,
+};
+
+enum class GarageTransactionMode : std::uint8_t {
+    buy,
+    sell,
+};
+
+// Frontend binding order: up, left, right, down, Space, left Alt, left Ctrl,
+// left Shift, Caps Lock (SDL scancodes).
+inline constexpr std::array<std::uint16_t, 9U> default_driver_bindings{
+    0x52U, 0x50U, 0x4fU, 0x51U, 0x2cU, 0xe2U, 0xe0U, 0xe1U, 0x39U};
+
+[[nodiscard]] constexpr std::array<std::array<std::uint16_t, 9U>, 8U>
+default_driver_binding_sets() noexcept {
+    std::array<std::array<std::uint16_t, 9U>, 8U> sets{};
+    for (auto& set : sets) set = default_driver_bindings;
+    return sets;
+}
+
+// Original template 0x67 has four local players (profile bytes +0xb..+0xe).
+inline constexpr std::size_t frontend_local_player_limit = 4U;
+inline constexpr std::uint8_t frontend_no_player = 0xffU;
+
+// The two refusals of 0x67 Ok (strings 0x3ed and 0x3ee, RVA 0x30a77..0x30b17).
+enum class MultiplayerError : std::uint8_t {
+    none,
+    no_driver,
+    duplicate_driver,
+};
+
+// What a driver's saved championship restores. `present` follows record byte
+// +0x7e; `usable` is false when the record could not be decoded, which keeps
+// Load Championship dimmed natively.
+struct SavedChampionship {
+    bool present{};
+    bool usable{};
+    // The player confirmed losing it; the platform clears the byte.
+    bool erase{};
+    std::uint8_t league{};
+    ChampionshipDifficulty difficulty{ChampionshipDifficulty::unknown};
+    std::int32_t credits{};
+    std::uint8_t emblem{};
+    VehicleLoadout loadout{};
+};
+
+// Car and money of a local player while another one has the turn.
+struct LocalPlayerSetup {
+    bool owns_car{};
+    std::uint8_t vehicle{};
+    std::int32_t credits{};
+    VehicleLoadout loadout{};
+};
+
+struct FrontendNavigationState {
+    // Normal navigation begins at Main after the intro.
+    FrontendScreen screen{FrontendScreen::main_menu};
+    // The original Single Player default selection has not been established.
+    SinglePlayerChoice single_player_choice{SinglePlayerChoice::unknown};
+    // Used only while Really exit game? or Cancel changes? is open.
+    FrontendScreen confirmation_return{FrontendScreen::main_menu};
+    FrontendScreen vehicle_purchase_return{FrontendScreen::course_selector};
+    FrontendScreen configuration_return{FrontendScreen::drivers};
+    std::uint8_t selected_driver_slot{};
+    // Highlighted row of the Drivers panel; not the stored pilot. The full
+    // eight-driver list opens without a highlight (frontend_no_player).
+    std::uint8_t drivers_row{};
+    std::uint8_t selected_vehicle{};
+    // Stored emblem of each driver (record byte +0x7d), and the working value
+    // of each player in the current game (original player record +0x10), which
+    // is also the car paint in the selector and race.
+    std::array<std::uint8_t, 8U> driver_emblems{
+        0xffU, 0xffU, 0xffU, 0xffU, 0xffU, 0xffU, 0xffU, 0xffU};
+    std::array<std::uint8_t, frontend_local_player_limit> player_emblems{
+        8U, 8U, 8U, 8U};
+    // Players 2..4 as stored; player 1 is the pilot selected_driver_slot.
+    std::array<std::uint8_t, frontend_local_player_limit - 1U>
+        other_player_slots{frontend_no_player, frontend_no_player,
+                           frontend_no_player};
+    // Working selections of 0x67, its open list (player index) and refusal.
+    std::array<std::uint8_t, frontend_local_player_limit> player_combos{
+        0U, frontend_no_player, frontend_no_player, frontend_no_player};
+    std::uint8_t open_player_combo{frontend_no_player};
+    MultiplayerError multiplayer_error{MultiplayerError::none};
+    // Players of the current game and the one at the selector or game menu.
+    std::uint8_t local_player_count{1U};
+    std::uint8_t local_turn{};
+    std::array<LocalPlayerSetup, frontend_local_player_limit> local_players{};
+    // Screen the unsupported-mode notice was opened over.
+    FrontendScreen notice_return{FrontendScreen::championship_menu};
+    // Blinking "Click here!" of Single Player setup for a driver who never
+    // chose an emblem.
+    bool emblem_hint{};
+    ChampionshipDifficulty championship_difficulty{ChampionshipDifficulty::unknown};
+    // Network Connection of 0x67 and its open list.
+    bool network_tcp_ip{};
+    bool network_combo_open{};
+    // Row marked by the keyboard in the open combo; unset: the stored value.
+    std::optional<std::uint8_t> combo_highlight{};
+    // Inside a hosted network game. It is local only: nothing is sent.
+    bool network_session{};
+    NetworkPanelReport network_panel{};
+    SplitScreenMode split_screen_mode{SplitScreenMode::championship};
+    // The car selector and game menu were entered from Versus or Fun options.
+    bool local_mode_session{};
+    ChampionshipDifficulty versus_difficulty{ChampionshipDifficulty::medium};
+    std::uint8_t versus_laps{4U};
+    // The slider maximum is 8 minus the local players.
+    std::uint8_t versus_computer{7U};
+    // Money sliders keep the slider value; see frontend_mode_money.
+    std::uint8_t versus_money_step{};
+    FunGameType fun_game{FunGameType::deathmatch};
+    bool fun_time_limit{};
+    std::uint8_t fun_limit{10U};
+    std::uint8_t fun_money_step{};
+    std::int32_t championship_credits{11500};
+    // Saved championship of each driver and the league (0..7) of the current
+    // game. Native has no championship race, so it never creates a save.
+    std::array<SavedChampionship, 8U> saved_championships{};
+    std::uint8_t championship_league{};
+    // The championship came from the split screen: its game menu shows the
+    // points needed instead of the rank (RVA 0x1c513).
+    bool split_championship{};
+    // The owned car and its garage; selected_vehicle is the car shown.
+    VehicleLoadout loadout{};
+    GarageCategory garage_category{GarageCategory::weapons};
+    GarageTransactionMode garage_transaction_mode{GarageTransactionMode::buy};
+    GarageLine garage_line{};
+    PostRaceReport post_race{};
+    bool funds_dialog_open{};
+    // "Buy car" keeps the dimmed look it had when the game menu's car selector
+    // closed: the next player's first selector opens with it until an arrow
+    // is used (observed in split-screen Championship and Fun).
+    bool buy_car_stays_dimmed{};
+    bool first_run_configuration{};
+    std::uint8_t selected_course{};
+    // Track of the Fun-mode selector, 0..10; each new session starts at 0.
+    std::uint8_t selected_fun_track{};
+    // Random draws use the C runtime generator, which the original never
+    // seeds. Its other callers (race code) are not modelled, so the sequence
+    // matches only until the original runs one of them.
+    std::uint32_t course_random_state{0U};
+    // Incremented whenever the original restarts the course preview.
+    std::uint32_t course_preview_restarts{};
+    CarGraphicsQuality car_graphics_quality{CarGraphicsQuality::good};
+    CarGraphicsQuality pending_car_graphics_quality{CarGraphicsQuality::good};
+    bool realistic_car_shadow{};
+    bool pending_realistic_car_shadow{};
+    std::uint8_t sound_volume{255U};
+    std::uint8_t pending_sound_volume{255U};
+    // Level the Options screen is audible at; it trails the slider by one
+    // button release (FUN_00436df0).
+    std::uint8_t preview_sound_volume{255U};
+    std::array<std::string, 8U> driver_names{{"Player"}};
+    std::string edited_driver_name{"Player"};
+    // Working copy edited by the configuration screens; confirmed copies live
+    // per driver slot.
+    std::array<std::uint16_t, 9U> driver_bindings{default_driver_bindings};
+    std::array<std::array<std::uint16_t, 9U>, 8U> driver_binding_sets{
+        default_driver_binding_sets()};
+    std::uint8_t binding_capture_index{0xffU};
+    bool pending_new_driver{};
+    // A driver confirmed with an empty name: the first unused record is zeroed.
+    bool blank_driver_record{};
+    // The first-run prompt reached from startup, before the Drivers list is
+    // filled; `OK` ends it.
+    bool startup_driver_prompt{};
+    std::uint8_t deleted_driver_slot{};
+    // Per-course Time Trial records; ticks <= 0 means no record yet.
+    std::array<std::int32_t, 35U> course_record_ticks{};
+    std::array<std::string, 35U> course_record_drivers{};
+};
+
+}  // namespace mcr::app

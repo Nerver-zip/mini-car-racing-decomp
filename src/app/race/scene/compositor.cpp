@@ -1,17 +1,19 @@
 #include "compositor.hpp"
 #include "projection.hpp"
 
+#include "mcr/render/destruction_effect.hpp"
+#include "mcr/render/fun_projectile_visual.hpp"
+#include "mcr/render/native_drive_scene.hpp"
 #include "mcr/render/native_scanline.hpp"
-#include "mcr/simulation/fun_destruction_effects.hpp"
 #include "mcr/simulation/time_trial_session.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdlib>
-#include <iostream>
+#include <limits>
 #include <stdexcept>
-#include <utility>
 #include <variant>
 
 namespace mcr::app::race {

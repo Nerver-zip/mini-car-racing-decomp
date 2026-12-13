@@ -1,19 +1,17 @@
 #include "compositor.hpp"
 #include "projection.hpp"
 
+#include "mcr/formats/asphalt_duell_bm15_sprite_bank.hpp"
+#include "mcr/render/destruction_effect.hpp"
+#include "mcr/render/fun_projectile_visual.hpp"
 #include "mcr/render/fun_tracer_line.hpp"
-#include "mcr/simulation/fun_destruction_effects.hpp"
+#include "mcr/render/native_drive_scene.hpp"
+#include "mcr/render/scene_state.hpp"
+#include "mcr/simulation/fun_front_projectile_world.hpp"
 
 #include <algorithm>
 #include <array>
-#include <bit>
-#include <cmath>
 #include <cstdlib>
-#include <iostream>
-#include <limits>
-#include <numbers>
-#include <stdexcept>
-#include <tuple>
 #include <utility>
 #include <variant>
 

@@ -2,12 +2,8 @@
 
 #include "mcr/formats/asphalt_duell_mesh_payload.hpp"
 
-#include <algorithm>
-#include <bit>
-#include <cmath>
 #include <exception>
 #include <iostream>
-#include <limits>
 #include <span>
 #include <tuple>
 #include <utility>

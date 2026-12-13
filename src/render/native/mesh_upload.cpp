@@ -1,5 +1,8 @@
 #include "renderer_impl.hpp"
 
+#include "mcr/formats/asphalt_duell_mesh_payload.hpp"
+#include "mcr/render/vehicle_mesh.hpp"
+
 #include <algorithm>
 #include <array>
 #include <bit>

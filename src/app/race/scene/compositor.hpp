@@ -3,6 +3,7 @@
 #include "drive.hpp"
 
 #include <array>
+#include <cstdint>
 #include <optional>
 #include <vector>
 

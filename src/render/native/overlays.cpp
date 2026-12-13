@@ -1,5 +1,6 @@
 #include "renderer_impl.hpp"
 
+#include <SDL3/SDL.h>
 #include <algorithm>
 #include <array>
 #include <cmath>

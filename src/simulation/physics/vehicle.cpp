@@ -1,6 +1,10 @@
 #include "numeric.hpp"
 
+#include "mcr/formats/asphalt_duell_course.hpp"
+#include "mcr/formats/asphalt_duell_mesh_payload.hpp"
+#include "mcr/simulation/fun_vehicle_collision_pass.hpp"
 #include "mcr/simulation/original_physics.hpp"
+#include "mcr/simulation/vehicle_attributes.hpp"
 #include "mcr/simulation/vehicle_collision_extents.hpp"
 
 #include <algorithm>

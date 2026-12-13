@@ -1,6 +1,11 @@
 #include "menu.hpp"
 #include "intro.hpp"
+
+#include "mcr/app/frontend_navigation.hpp"
+#include "mcr/audio/audio_clip.hpp"
+#include "mcr/audio/audio_mixer.hpp"
 #include "mcr/audio/original_volume.hpp"
+#include "mcr/render/frontend_canvas.hpp"
 
 #include <algorithm>
 #include <fstream>

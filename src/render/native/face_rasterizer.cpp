@@ -1,6 +1,11 @@
 #include "face_rasterizer.hpp"
 
+#include "mcr/render/material_diagnostic.hpp"
 #include "mcr/render/native_ghost_blend.hpp"
+#include "mcr/render/native_projection.hpp"
+#include "mcr/render/native_renderer.hpp"
+#include "mcr/render/native_scanline.hpp"
+#include "mcr/render/native_visibility_runs.hpp"
 
 #include <algorithm>
 #include <array>

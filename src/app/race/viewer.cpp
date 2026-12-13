@@ -1,14 +1,17 @@
 #include "viewer.hpp"
 #include "race/scene/projection.hpp"
 
+#include "mcr/app/race_session.hpp"
 #include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
+#include "mcr/render/fun_projectile_visual.hpp"
+#include "mcr/render/pinned_wheel_texture.hpp"
 
 #include <SDL3/SDL.h>
 #include <cstdlib>
-#include <exception>
 #include <iostream>
 #include <stdexcept>
 #include <utility>
+#include <variant>
 
 namespace mcr::app::race {
 

@@ -5779,7 +5779,7 @@
    "entry_rva": "0x00029c10",
    "entry_va": "0x00429c10",
    "evidence": [
-    "include/mcr/app/frontend_navigation.hpp"
+    "include/mcr/app/frontend_state.hpp"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Initialises the keyboard binding records of four player slots (inferred from the record layout: `{0, key, enabled}`, 12 bytes). The defaults at `0x42a000` set slot 0 only: arrow keys for the four directions, and LCtrl, LAlt, LShift, Z and X for the five action records. Slots 1-3 start unbound (key `0xfffff2fb`, flag 0).",
@@ -9250,7 +9250,9 @@
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/MCR-14-RESULTS.md",
     "docs/COMPARISON.md",
-    "include/mcr/render/time_trial_hud.hpp"
+    "include/mcr/render/time_trial_hud.hpp",
+    "src/app/race/scene/hud.cpp",
+    "src/app/race/scene/hud_frame.cpp"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "Time Trial HUD layout and selected hidden-arrow captures are compared. One solo Fun first-place overlay has matching visible bounds and 418 shared thresholded green pixels in original/native screenshots. Multiplayer ranking and full-frame parity remain unverified. Arrow rendering is composited by FUN_004215c0; its internal pivot and general viewport-edge behavior remain unverified. V14 shows the correct place after the last pickup is drawn behind the HUD and matches the map region.",

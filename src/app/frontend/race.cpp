@@ -1,15 +1,20 @@
 #include "race.hpp"
 
+#include "mcr/app/frontend_state.hpp"
 #include "mcr/app/native_race_viewer.hpp"
+#include "mcr/simulation/fun_mode_limit.hpp"
+#include "mcr/simulation/fun_mode_score.hpp"
+#include "mcr/simulation/fun_mode_session.hpp"
 
 #include <SDL3/SDL.h>
-
 #include <charconv>
 #include <chrono>
+#include <cstdint>
 #include <cstdlib>
 #include <iostream>
 #include <stdexcept>
-#include <string_view>
+#include <string>
+#include <system_error>
 #include <utility>
 
 namespace mcr::app::frontend {

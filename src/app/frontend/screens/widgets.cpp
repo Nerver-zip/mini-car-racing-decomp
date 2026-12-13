@@ -1,5 +1,8 @@
 #include "screens.hpp"
 
+#include "mcr/app/frontend_navigation.hpp"
+#include "mcr/formats/asphalt_duell_system_font.hpp"
+#include "mcr/render/frontend_canvas.hpp"
 #include "mcr/render/frontend_skin.hpp"
 
 #include <algorithm>

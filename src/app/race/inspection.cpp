@@ -4,10 +4,8 @@
 #include "mcr/render/catalog_selection.hpp"
 
 #include <SDL3/SDL.h>
-#include <algorithm>
 #include <cstdlib>
 #include <iostream>
-#include <stdexcept>
 
 namespace mcr::app::race {
 

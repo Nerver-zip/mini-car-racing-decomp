@@ -2,9 +2,8 @@
 #include "projection.hpp"
 
 #include "mcr/app/course_viewer_navigation.hpp"
+#include "mcr/app/frontend_garage.hpp"
 #include "mcr/app/fun_loadout.hpp"
-#include "mcr/simulation/vehicle_attributes.hpp"
-#include "mcr/simulation/vehicle_collision_extents.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -13,7 +12,6 @@
 #include <iomanip>
 #include <iostream>
 #include <stdexcept>
-#include <utility>
 #include <variant>
 
 namespace mcr::app::race {
@@ -70,6 +68,11 @@ DriveScene::DriveScene(Viewer &viewer)
     drive_captures = viewer.options.drive_captures;
     std::stable_sort(drive_captures.begin(), drive_captures.end(),
                      [](const auto &left, const auto &right) { return left.tick < right.tick; });
+}
+
+DriveScene::~DriveScene() {
+    // Viewer owns the frame and outlives the HUD resources borrowed by it.
+    viewer.frame.race_hud = {};
 }
 
 simulation::OriginalVehicleParameters DriveScene::make_vehicle_parameters() const {

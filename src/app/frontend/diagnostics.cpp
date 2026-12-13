@@ -1,7 +1,8 @@
 #include "diagnostics.hpp"
-#include "mcr/app/frontend_controls.hpp"
-#include "mcr/app/frontend_profile.hpp"
 
+#include "mcr/app/frontend_controls.hpp"
+
+#include <cstdint>
 #include <cstdlib>
 #include <fstream>
 #include <sstream>

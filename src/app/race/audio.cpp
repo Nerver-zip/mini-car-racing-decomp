@@ -2,11 +2,13 @@
 
 #include "mcr/audio/combat_cues.hpp"
 #include "mcr/audio/original_volume.hpp"
+#include "mcr/audio/sound_event.hpp"
 #include "mcr/simulation/vehicle_attributes.hpp"
 
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <cstdlib>
+#include <exception>
 #include <iostream>
 #include <string_view>
 

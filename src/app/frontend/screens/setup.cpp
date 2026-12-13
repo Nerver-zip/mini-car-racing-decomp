@@ -1,5 +1,7 @@
 #include "screens.hpp"
 
+#include "mcr/app/frontend_navigation.hpp"
+#include "mcr/formats/asphalt_duell_system_font.hpp"
 #include "mcr/simulation/time_trial_session.hpp"
 
 namespace mcr::app::frontend::screens {

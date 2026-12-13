@@ -1,20 +1,26 @@
 #include "compositor.hpp"
+#include "hud_frame.hpp"
 #include "projection.hpp"
 
+#include "mcr/formats/asphalt_duell_hud_sprite.hpp"
+#include "mcr/formats/asphalt_duell_minimap.hpp"
+#include "mcr/formats/asphalt_duell_texture_bank.hpp"
 #include "mcr/render/frontend_canvas.hpp"
-#include "mcr/simulation/time_trial_session.hpp"
+#include "mcr/render/time_trial_hud.hpp"
+#include "mcr/simulation/fun_mode_score.hpp"
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <cstdlib>
+#include <exception>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
-#include <sstream>
-#include <stdexcept>
 #include <string>
 #include <utility>
-#include <variant>
 
 namespace mcr::app::race {
 
@@ -115,24 +121,14 @@ void RaceCompositor::upload_with_hud() {
                       << viewer.course.raster.height
                       << " composited=" << composited_raster_pixels.size() << "\n";
         }
-        constexpr std::size_t full_width = 640U;
-        constexpr std::size_t full_height = 480U;
+        constexpr std::size_t full_width = HudFrame::width;
+        constexpr std::size_t full_height = HudFrame::height;
         full_frame_pixels.assign(full_width * full_height, 0U);
         std::copy(composited_raster_pixels.begin(),
                   composited_raster_pixels.begin() + static_cast<std::ptrdiff_t>(full_width * 460U),
                   full_frame_pixels.begin());
-        render::TimeTrialHudSprites sprites;
-        sprites.lap_label = hud.lap_label;
-        sprites.best_label = hud.bt_label;
-        sprites.ordinal_suffixes = hud.ordinal_suffixes;
-        sprites.false_start_banner = hud.false_start_banner;
-        sprites.wrong_way_banner = hud.wrong_way_banner;
-        sprites.colon = hud.colon;
-        sprites.status_strip = hud.status_strip;
-        sprites.health_frames = hud.health_frames;
-        sprites.big_digits = hud.big_digits;
-        sprites.small_digits = hud.small_digits;
-        render::TimeTrialHudState hud_state;
+        HudFrame draw_hud(hud);
+        auto &hud_state = draw_hud.state;
         hud_state.lap = hud.lap;
         hud_state.time_centis = hud.time_centis;
         hud_state.best_centis = viewer.record_centis;
@@ -167,67 +163,34 @@ void RaceCompositor::upload_with_hud() {
         hud_state.wrong_way_banner_visible = !viewer.versus_session && hud.wrong_way_banner_visible;
         hud_state.false_start_banner_visible =
             !viewer.versus_session && hud.false_start_banner_visible;
-        auto draw_hud = [&, hud_state,
-                         sprites = std::move(sprites)](std::vector<std::uint16_t> &canvas) {
-            render::draw_time_trial_hud(canvas, full_width, full_height, sprites, hud_state,
-                                        hud.minimap ? &*hud.minimap : nullptr);
-            if (viewer.versus_session) {
-                const render::FunBannerSprites banners{art.fun_attack_bonus_banner,
-                                                       art.fun_combo_x_sprite,
-                                                       art.fun_armor_banner,
-                                                       {},
-                                                       hud.small_digits,
-                                                       hud.wrong_way_banner,
-                                                       hud.last_lap_banner,
-                                                       hud.false_start_banner,
-                                                       hud.cash_banner};
-                render::hud_draw_fun_banners(canvas, full_width, full_height, banners,
-                                             hud.versus_banners);
-                if (hud.fun_weapon_icons)
-                    render::hud_draw_fun_front_equipment(canvas, full_width, full_height,
-                                                         *hud.fun_weapon_icons, hud.fun_ammo_frames,
-                                                         hud.fun_weapon_ids, hud.fun_ammo);
-                if (hud.fun_rear_icons)
-                    render::hud_draw_fun_rear_equipment(canvas, full_width, full_height,
-                                                        *hud.fun_rear_icons, hud.fun_ammo_frames,
-                                                        hud.fun_rear_id, hud.fun_rear_ammo);
-                if (hud.fun_extra_icons)
-                    render::hud_draw_fun_extra_equipment(canvas, full_width, full_height,
-                                                         *hud.fun_extra_icons, hud.fun_ammo_frames,
-                                                         hud.fun_extra_id, hud.fun_extra_ammo);
-            }
-            if (viewer.versus_session && hud.minimap) {
-                for (std::size_t i = 0; i < fleet.states.size(); ++i) {
-                    const auto &driver = fleet.states[i];
-                    if (!driver.car_active) continue;
-                    const auto &model =
-                        i == 0 ? viewer.vehicle : fleet.scenes[fleet.scene_for_driver[i]];
-                    const auto marker = formats::course_minimap_marker_pixel(
-                        driver.pos_x, driver.pos_y, viewer.course.payload.minimap_world_scale());
-                    render::hud_draw_minimap_marker(canvas, full_width, full_height, marker.x,
-                                                    marker.y, model.mesh.minimap_rgb);
-                }
-            }
-            if (std::getenv("MCR_DEBUG_HUD_FRAME_DUMP") != nullptr) {
-                {
-                    std::vector<std::uint8_t> rgba(full_width * full_height * 4U);
-                    for (std::size_t i = 0; i < canvas.size(); ++i) {
-                        const auto v = canvas[i];
-                        rgba[i * 4U + 0U] = static_cast<std::uint8_t>(((v >> 11) & 31U) << 3);
-                        rgba[i * 4U + 1U] = static_cast<std::uint8_t>(((v >> 5) & 63U) << 2);
-                        rgba[i * 4U + 2U] = static_cast<std::uint8_t>((v & 31U) << 3);
-                        rgba[i * 4U + 3U] = 255U;
-                    }
-                    write_ppm(std::filesystem::path(std::getenv("MCR_DEBUG_HUD_FRAME_DUMP")),
-                              static_cast<int>(full_width), static_cast<int>(full_height), rgba);
-                }
-            }
-        };
         if (viewer.versus_session) {
             // FUN_0043c390 runs after the sorted scene. At V14
             // tick 540 a rotating pickup passes behind the rank.
             viewer.frame.race_hud = {};
-            if (!std::getenv("MCR_QA_CAPTURE_PRE_HUD")) viewer.frame.race_hud = std::move(draw_hud);
+            if (!std::getenv("MCR_QA_CAPTURE_PRE_HUD")) {
+                draw_hud.versus = render::FunBannerSprites{art.fun_attack_bonus_banner,
+                                                           art.fun_combo_x_sprite,
+                                                           art.fun_armor_banner,
+                                                           {},
+                                                           hud.small_digits,
+                                                           hud.wrong_way_banner,
+                                                           hud.last_lap_banner,
+                                                           hud.false_start_banner,
+                                                           hud.cash_banner};
+                if (hud.minimap) {
+                    for (std::size_t i = 0; i < fleet.states.size(); ++i) {
+                        const auto &driver = fleet.states[i];
+                        if (!driver.car_active) continue;
+                        const auto &model =
+                            i == 0 ? viewer.vehicle : fleet.scenes[fleet.scene_for_driver[i]];
+                        const auto marker = formats::course_minimap_marker_pixel(
+                            driver.pos_x, driver.pos_y,
+                            viewer.course.payload.minimap_world_scale());
+                        draw_hud.markers.push_back({marker, model.mesh.minimap_rgb});
+                    }
+                }
+                viewer.frame.race_hud = std::move(draw_hud);
+            }
         } else {
             draw_hud(full_frame_pixels);
         }

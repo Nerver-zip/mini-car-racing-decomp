@@ -2,15 +2,15 @@
 #include "drive.hpp"
 #include "projection.hpp"
 
-#include "mcr/render/native_scanline.hpp"
-#include "mcr/simulation/fun_destruction_effects.hpp"
+#include "mcr/render/scene_state.hpp"
+#include "mcr/render/time_trial_hud.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
-#include <fstream>
+#include <iomanip>
 #include <iostream>
-#include <limits>
+#include <iterator>
 #include <stdexcept>
 #include <utility>
 #include <variant>

@@ -4,12 +4,12 @@
 
 #include <SDL3/SDL.h>
 #include <algorithm>
-#include <array>
+#include <cstddef>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
-#include <string>
 #include <utility>
 #include <vector>
 

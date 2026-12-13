@@ -1,7 +1,11 @@
 #include "mcr/app/race_session.hpp"
 
+#include "mcr/app/frontend_navigation.hpp"
+#include "mcr/simulation/fun_mode_limit.hpp"
+
 #include <array>
 #include <cstdint>
+#include <exception>
 #include <iostream>
 #include <limits>
 #include <stdexcept>
@@ -68,7 +72,8 @@ void fun_return() {
     state.loadout.back = {3, 2};
     auto race = session.prepare(state);
     check(race.fun() && race.course == 51 && !race.record.best_ticks &&
-              race.record.fun_session->participants == 1 &&
+              race.record.fun_session->participants == 1 && race.record.fun_loadout &&
+              race.record.fun_equipment &&
               race.record.fun_session->limit_kind == FunLimitKind::minutes &&
               race.record.fun_session->limit == 3 && race.record.fun_loadout->motor == 2 &&
               race.record.fun_equipment->rear_remaining == 2,
@@ -104,6 +109,8 @@ void versus_rematch() {
     session.begin_versus(state, 10000);
     state.loadout.armor = 4; // bought after the roster was selected
     auto race = session.prepare(state);
+    check(!session.versus() && race.record.versus && race.record.fun_loadout,
+          "the active race owns the Versus roster and player loadout");
     auto &settings = *race.record.versus;
     check(!race.fun() && !race.time_trial() && settings.money == 11000 &&
               settings.difficulty == CpuDifficulty::easy && settings.laps == 3 &&
@@ -127,15 +134,16 @@ void versus_rematch() {
               state.post_race.versus_result && state.post_race.rows.size() == 2 &&
               state.post_race.rows[0].name == "CPU 1" && state.post_race.rows[0].emblem == 2 &&
               state.post_race.rows[1].accidents == 1 && state.post_race.rows[1].kills == 2 &&
-              state.championship_credits == 2900 &&
-              session.versus()->roster.computers[0].credits == 27,
+              state.championship_credits == 2900 && session.versus() &&
+              session.versus()->roster.computers.at(0).credits == 27,
           "per-participant results, pay player once");
     (void)apply_frontend_action(state, FrontendAction::championship_results_ok);
     (void)apply_frontend_action(state, FrontendAction::overall_rating_ok);
     check(state.screen == FrontendScreen::championship_menu && state.post_race.rows.empty(),
           "Versus ratings return to the game menu");
     auto again = session.prepare(state);
-    check(again.record.versus->points[1] == 1000 && again.record.versus->points[0] == 600 &&
+    check(again.record.versus && again.record.versus->points[1] == 1000 &&
+              again.record.versus->points[0] == 600 &&
               again.record.versus->objects_rng == 0x12345678 &&
               again.record.versus->starts.slots[0] == 1 && again.record.versus_finish.empty(),
           "rematch carries grid, scores and object RNG but clears result rows");
@@ -143,22 +151,22 @@ void versus_rematch() {
                                   {1, {0, 0, 0, 1400, 600}, "CPU 1"}};
     (void)session.complete(state, std::move(again), RaceExit::finished);
     (void)apply_frontend_action(state, FrontendAction::championship_results_ok);
-    check(state.post_race.race == 2 && state.post_race.rows[0].participant == 0 &&
-              state.post_race.rows[0].points == 1600 && state.post_race.rows[1].points == 1600 &&
-              state.championship_credits == 4500,
+    check(state.post_race.race == 2 && state.post_race.rows.size() == 2 &&
+              state.post_race.rows[0].participant == 0 && state.post_race.rows[0].points == 1600 &&
+              state.post_race.rows[1].points == 1600 && state.championship_credits == 4500,
           "cumulative rating");
     (void)apply_frontend_action(state, FrontendAction::overall_rating_ok);
     (void)session.complete(state, session.prepare(state), RaceExit::cancelled);
-    check(state.screen == FrontendScreen::course_selector && session.versus()->races == 2 &&
-              state.championship_credits == 4500,
+    check(state.screen == FrontendScreen::course_selector && session.versus() &&
+              session.versus()->races == 2 && state.championship_credits == 4500,
           "cancel leaves session intact without awards");
 
     state.versus_computer = 0;
     state.championship_credits = std::numeric_limits<std::int32_t>::max();
     session.begin_versus(state, 0);
     auto fresh = session.prepare(state);
-    check(fresh.record.versus->seed == 0 && fresh.record.versus->races == 0 &&
-              fresh.record.versus->roster.computers.empty(),
+    check(fresh.record.versus && fresh.record.versus->seed == 0 &&
+              fresh.record.versus->races == 0 && fresh.record.versus->roster.computers.empty(),
           "fresh roster with literal zero seed");
     fresh.record.versus_finish = {{0, {0, 0, 1, 0, 0}, ""}};
     (void)session.complete(state, std::move(fresh), RaceExit::finished);

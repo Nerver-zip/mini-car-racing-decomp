@@ -1,10 +1,11 @@
 #include "diagnostics.hpp"
-#include "mcr/app/frontend_vehicle_tables.hpp"
-#include "mcr/render/frontend_skin.hpp"
-#include "mcr/simulation/vehicle_attributes.hpp"
 #include "menu.hpp"
 
-#include <algorithm>
+#include "mcr/app/frontend_compose.hpp"
+#include "mcr/render/frontend_canvas.hpp"
+#include "mcr/render/frontend_course_preview.hpp"
+#include "mcr/render/frontend_pointer.hpp"
+
 #include <stdexcept>
 #include <string>
 

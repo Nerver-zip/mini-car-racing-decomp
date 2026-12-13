@@ -287,6 +287,10 @@ if(MCR_BUILD_VIEWER)
     "$<TARGET_FILE:mcr_native_drive_loop_tests>")
   set_tests_properties(native-drive-loop PROPERTIES TIMEOUT 15)
 
+  # Versus draws the HUD after the per-frame compositor has gone out of scope.
+  mcr_unit_test(app/native_race_hud mcr_native_race_app)
+  target_include_directories(mcr_native_race_hud_tests PRIVATE src/app)
+
   add_executable(mcr_native_renderer_smoke_tests
     tests/render/native_renderer_smoke_test.cpp)
   target_link_libraries(mcr_native_renderer_smoke_tests

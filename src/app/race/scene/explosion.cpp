@@ -1,20 +1,18 @@
 #include "compositor.hpp"
 #include "projection.hpp"
 
+#include "mcr/render/destruction_effect.hpp"
 #include "mcr/render/explosion_overlay.hpp"
-#include "mcr/simulation/fun_destruction_effects.hpp"
+#include "mcr/render/native_drive_scene.hpp"
 
-#include <algorithm>
 #include <array>
-#include <bit>
 #include <cmath>
+#include <cstddef>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
-#include <iomanip>
 #include <iostream>
-#include <limits>
-#include <numbers>
-#include <stdexcept>
+#include <string>
 #include <utility>
 #include <variant>
 

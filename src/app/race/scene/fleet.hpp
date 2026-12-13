@@ -6,7 +6,6 @@
 #include "mcr/simulation/original_physics.hpp"
 
 #include <cstddef>
-#include <cstdint>
 #include <optional>
 #include <vector>
 

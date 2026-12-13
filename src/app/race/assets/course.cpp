@@ -1,6 +1,9 @@
 #include "course.hpp"
 
+#include "mcr/render/asphalt_duell_tile_renderer.hpp"
+
 #include <stdexcept>
+#include <string>
 #include <variant>
 
 namespace mcr::app::race {

@@ -1,19 +1,9 @@
 #include "original.hpp"
 
-#include "mcr/app/fun_loadout.hpp"
 #include "mcr/render/frontend_canvas.hpp"
-#include "mcr/simulation/vehicle_attributes.hpp"
 
 #include <SDL3/SDL.h>
-#include <algorithm>
 #include <array>
-#include <cmath>
-#include <cstdlib>
-#include <iostream>
-#include <stdexcept>
-#include <string>
-#include <utility>
-#include <variant>
 
 namespace mcr::app::race {
 

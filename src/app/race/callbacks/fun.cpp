@@ -1,20 +1,26 @@
 #include "original.hpp"
 
-#include "mcr/app/fun_loadout.hpp"
+#include "mcr/audio/sound_event.hpp"
 #include "mcr/simulation/combat_cues.hpp"
-#include "mcr/simulation/fun_low_health_particle_position.hpp"
-#include "mcr/simulation/vehicle_attributes.hpp"
+#include "mcr/simulation/fun_emp_impact_effects.hpp"
+#include "mcr/simulation/fun_flag_world.hpp"
+#include "mcr/simulation/fun_front_projectile_world.hpp"
+#include "mcr/simulation/fun_laser_impact_effects.hpp"
+#include "mcr/simulation/fun_mode_limit.hpp"
+#include "mcr/simulation/fun_mode_score.hpp"
+#include "mcr/simulation/fun_mode_session.hpp"
+#include "mcr/simulation/fun_rear_mine_world.hpp"
+#include "mcr/simulation/fun_refill.hpp"
+#include "mcr/simulation/fun_refill_placement.hpp"
+#include "mcr/simulation/fun_refill_world.hpp"
+#include "mcr/simulation/original_physics.hpp"
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstdlib>
-#include <iostream>
-#include <sstream>
-#include <stdexcept>
+#include <optional>
+#include <span>
 #include <string>
-#include <utility>
-#include <variant>
 
 namespace mcr::app::race {
 

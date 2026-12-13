@@ -2,6 +2,7 @@
 
 #include "mcr/app/race_session.hpp"
 
+#include <cstdint>
 #include <filesystem>
 
 struct SDL_Window;

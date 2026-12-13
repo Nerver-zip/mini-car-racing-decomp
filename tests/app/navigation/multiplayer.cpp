@@ -1,10 +1,9 @@
 #include "sections.hpp"
 
+#include "mcr/app/frontend_navigation.hpp"
+
 #include <array>
-#include <cstddef>
 #include <cstdint>
-#include <optional>
-#include <string>
 #include <utility>
 
 namespace mcr::app::test {

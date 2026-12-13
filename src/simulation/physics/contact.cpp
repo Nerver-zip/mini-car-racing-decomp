@@ -2,6 +2,7 @@
 #include "height.hpp"
 #include "numeric.hpp"
 
+#include "mcr/audio/sound_event.hpp"
 #include "mcr/simulation/original_object_contact.hpp"
 #include "mcr/simulation/original_physics.hpp"
 

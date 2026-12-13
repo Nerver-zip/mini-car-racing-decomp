@@ -1,5 +1,7 @@
 #include "sections.hpp"
 
+#include "mcr/app/frontend_garage.hpp"
+#include "mcr/app/frontend_navigation.hpp"
 #include "mcr/audio/original_volume.hpp"
 
 #include <array>

@@ -2,6 +2,8 @@
 
 #include "mcr/render/native_gl_config.hpp"
 
+#include <SDL3/SDL.h>
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstddef>

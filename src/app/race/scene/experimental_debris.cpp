@@ -1,21 +1,16 @@
 #include "compositor.hpp"
 #include "projection.hpp"
 
+#include "mcr/formats/asphalt_duell_destruction_mesh.hpp"
 #include "mcr/render/explosion_overlay.hpp"
+#include "mcr/render/native_drive_scene.hpp"
 
 #include <algorithm>
 #include <array>
-#include <bit>
 #include <cmath>
 #include <cstdlib>
-#include <fstream>
-#include <iomanip>
 #include <iostream>
-#include <limits>
-#include <numbers>
-#include <stdexcept>
 #include <utility>
-#include <variant>
 
 namespace mcr::app::race {
 

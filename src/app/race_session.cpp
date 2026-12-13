@@ -1,6 +1,9 @@
 #include "mcr/app/race_session.hpp"
 
+#include "mcr/app/frontend_navigation.hpp"
 #include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
+#include "mcr/simulation/fun_mode_limit.hpp"
+#include "mcr/simulation/fun_mode_score.hpp"
 #include "mcr/simulation/race_driver.hpp"
 
 #include <bit>

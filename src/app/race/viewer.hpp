@@ -15,9 +15,9 @@
 #include "mcr/render/orbit_camera.hpp"
 #include "mcr/render/scene_state.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
-#include <variant>
 
 namespace mcr::app::race {
 

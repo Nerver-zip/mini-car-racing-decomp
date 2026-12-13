@@ -1,6 +1,7 @@
 #include "race/assets/destruction.hpp"
 
 #include "mcr/render/native_drive_scene.hpp"
+#include "mcr/render/native_projection.hpp"
 #include "mcr/render/native_scanline.hpp"
 #include "mcr/render/scene_state.hpp"
 
@@ -9,9 +10,7 @@
 #include <bit>
 #include <cmath>
 #include <cstdlib>
-#include <iostream>
 #include <limits>
-#include <numbers>
 #include <stdexcept>
 #include <utility>
 #include <variant>

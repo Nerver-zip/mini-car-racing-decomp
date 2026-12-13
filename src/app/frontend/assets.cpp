@@ -1,13 +1,10 @@
 #include "assets.hpp"
+
 #include "mcr/app/frontend_vehicle_tables.hpp"
 #include "mcr/formats/asphalt_duell_hud_sprite.hpp"
-#include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
 #include "mcr/formats/datfile_index.hpp"
-#include "mcr/render/frontend_skin.hpp"
 
-#include <algorithm>
 #include <fstream>
-#include <iterator>
 #include <span>
 #include <stdexcept>
 #include <string>

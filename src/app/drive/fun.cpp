@@ -1,6 +1,13 @@
 #include "fun.hpp"
 
-#include "mcr/audio/combat_cues.hpp"
+#include "mcr/formats/asphalt_duell_course.hpp"
+#include "mcr/simulation/fun_flag_world.hpp"
+#include "mcr/simulation/fun_mode_limit.hpp"
+#include "mcr/simulation/fun_mode_score.hpp"
+#include "mcr/simulation/fun_mode_session.hpp"
+#include "mcr/simulation/fun_participant_combat.hpp"
+#include "mcr/simulation/fun_refill_world.hpp"
+#include "mcr/simulation/original_physics.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -8,8 +15,6 @@
 #include <cstdlib>
 #include <iostream>
 #include <stdexcept>
-#include <string>
-#include <utility>
 
 namespace mcr::app::drive {
 
@@ -243,10 +248,8 @@ void FunRace::reset_controls() {
     local_render_anchor.reset();
     if (rear_mines) rear_mines->reset();
     if (front) front->reset(race.options.fun_front_weapon_ids, kLocalParticipant);
-    if (extra_front) {
-        extra_front.reset();
+    if (extra_front)
         extra_front.emplace(race.context.collision_world, race.options.extra_front_participants);
-    }
 }
 
 void FunRace::restart() {

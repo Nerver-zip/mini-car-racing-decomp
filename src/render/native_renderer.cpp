@@ -1,5 +1,9 @@
 #include "native/renderer_impl.hpp"
 
+#include "mcr/render/orbit_camera.hpp"
+#include "mcr/render/vehicle_mesh.hpp"
+
+#include <SDL3/SDL.h>
 #include <algorithm>
 #include <array>
 #include <chrono>

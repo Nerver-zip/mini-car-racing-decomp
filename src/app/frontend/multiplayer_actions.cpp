@@ -1,10 +1,9 @@
 #include "navigation.hpp"
 
-#include "mcr/app/frontend_vehicle_tables.hpp"
-
 #include <algorithm>
 #include <array>
-#include <utility>
+#include <cstddef>
+#include <cstdint>
 
 namespace mcr::app::frontend {
 

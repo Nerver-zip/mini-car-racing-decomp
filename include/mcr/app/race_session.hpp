@@ -1,6 +1,6 @@
 #pragma once
 
-#include "mcr/app/frontend_navigation.hpp"
+#include "mcr/app/frontend_state.hpp"
 #include "mcr/app/fun_loadout.hpp"
 #include "mcr/simulation/cpu_parameters.hpp"
 #include "mcr/simulation/fun_mode_session.hpp"

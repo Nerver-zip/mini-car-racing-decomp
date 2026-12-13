@@ -46,6 +46,9 @@ struct SkidState {
 // owns the window, DAT file, assets and audio device.
 struct DriveScene {
     explicit DriveScene(Viewer &viewer);
+    DriveScene(const DriveScene &) = delete;
+    DriveScene &operator=(const DriveScene &) = delete;
+    ~DriveScene();
 
     Viewer &viewer;
     std::array<double, 2U> captured_vehicle_anchor{};

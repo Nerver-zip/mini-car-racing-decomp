@@ -1,16 +1,13 @@
 #include "drive.hpp"
-#include "mcr/simulation/fun_destruction_effects.hpp"
 #include "projection.hpp"
 
-#include "mcr/render/native_scanline.hpp"
-#include "mcr/simulation/vehicle_attributes.hpp"
+#include "mcr/render/scene_state.hpp"
+#include "mcr/simulation/fun_destruction_effects.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
-#include <iostream>
-#include <limits>
-#include <stdexcept>
+#include <numbers>
 #include <utility>
 #include <variant>
 

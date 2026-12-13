@@ -1,15 +1,16 @@
 #include "fun.hpp"
 
 #include "mcr/audio/combat_cues.hpp"
+#include "mcr/simulation/combat_cues.hpp"
+#include "mcr/simulation/fun_rear_mine_world.hpp"
+#include "mcr/simulation/fun_refill_world.hpp"
+#include "mcr/simulation/fun_vehicle_collision_pass.hpp"
+#include "mcr/simulation/original_physics.hpp"
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstdlib>
-#include <iomanip>
 #include <iostream>
-#include <stdexcept>
-#include <utility>
 
 namespace mcr::app::drive {
 

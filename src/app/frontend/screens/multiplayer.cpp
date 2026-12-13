@@ -1,5 +1,7 @@
 #include "screens.hpp"
 
+#include "mcr/app/frontend_navigation.hpp"
+
 #include <array>
 #include <utility>
 

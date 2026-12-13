@@ -5,7 +5,9 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <cstddef>
 #include <variant>
+#include <vector>
 
 namespace mcr::app::race {
 

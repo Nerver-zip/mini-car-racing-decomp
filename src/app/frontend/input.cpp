@@ -1,6 +1,10 @@
 #include "navigation.hpp"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
 
 namespace mcr::app {
 using frontend::result_for;

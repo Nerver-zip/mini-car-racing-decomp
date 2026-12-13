@@ -1,17 +1,17 @@
 #include "diagnostics.hpp"
 #include "race/scene/projection.hpp"
 
+#include "mcr/app/course_viewer_navigation.hpp"
 #include "mcr/simulation/vehicle_attributes.hpp"
+#include "mcr/simulation/vehicle_replay.hpp"
 
-#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <fstream>
-#include <iomanip>
 #include <iostream>
 #include <iterator>
 #include <stdexcept>
 #include <string>
-#include <utility>
 #include <variant>
 
 namespace mcr::app::race {

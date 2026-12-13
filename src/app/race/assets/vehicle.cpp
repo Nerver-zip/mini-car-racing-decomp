@@ -4,8 +4,6 @@
 
 #include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
 
-#include <algorithm>
-#include <array>
 #include <filesystem>
 #include <iostream>
 #include <stdexcept>

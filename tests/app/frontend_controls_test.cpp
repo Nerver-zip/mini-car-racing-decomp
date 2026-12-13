@@ -1,5 +1,8 @@
 #include "mcr/app/frontend_controls.hpp"
 
+#include "mcr/app/frontend_navigation.hpp"
+
+#include <exception>
 #include <iostream>
 #include <stdexcept>
 
