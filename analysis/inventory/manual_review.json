@@ -583,6 +583,14 @@
     "collision"
    ],
    "rationale": "CTF carrier sweep test called by FUN_004201b0 at 0x4208b6 before flag-loss handling; same-update destruction is static evidence only."
+  },
+  "fn_004372c0": {
+   "primary_category": "game_logic",
+   "confidence": "high",
+   "subsystem_tags": [
+    "menus"
+   ],
+   "rationale": "Ranks participants by cumulative points for selector 6 and populates the rating panel. See MCR-14-RESULTS.md, 0x43736e..97."
   }
  },
  "implementation_overrides": {
@@ -632,7 +640,7 @@
   },
   "fn_0040a0a0": {
    "implementation": "partial",
-   "scope": "Contact/ground update is inlined in step_original_vehicle; the candidate selection and center-point terrain sampling are ported, per-sample original contact values are not."
+   "scope": "Contact/ground update is inlined in step_original_vehicle. V15 matches course-9 face slope and height consumers with extended intermediate products. Degenerate faces remain unverified."
   },
   "fn_0040cf60": {
    "implementation": "partial",
@@ -648,23 +656,23 @@
   },
   "fn_00416e60": {
    "implementation": "partial",
-   "scope": "Posed body transform is approximated by project_native_race_vehicle_pose; the canonical A1 destruction mesh transform is reconstructed for the captured course-0/model-2/variant-8 view. Other moving-camera transforms remain unverified."
+   "scope": "Posed body transform is approximated by project_native_race_vehicle_pose. V14 samples projected debris and orientation. The one-CPU control matches both sampled crash regions."
   },
   "fn_00410460": {
    "implementation": "partial",
-   "scope": "The burst spawn arithmetic and draw order are implemented (round 22) for the Fun destroyed-driver pass on the shared cosmetic LCG, and the seed-zero A1 burst is compared; general particle object/type assignments and Fun debris rendering remain unverified."
+   "scope": "The burst spawn arithmetic and draw order are implemented (round 22) for the Fun destroyed-driver pass on the shared cosmetic LCG, and the seed-zero A1 burst is compared. V14 checks 74 draws per destruction for P0 and CPU 2 and the sampled records against the 120-slot manager. The current car position supplies debris while the previous rendered position supplies the sprite. Fun debris display remains outside this scope."
   },
   "fn_004103a0": {
    "implementation": "partial",
-   "scope": "Captured destruction-particle integration and retirement are implemented for the A1 presentation; other manager rates and driver states remain unverified."
+   "scope": "Captured destruction-particle integration and retirement are implemented for the A1 presentation. V14 and the one-CPU control match 116 sampled active records including position, velocity and angular motion."
   },
   "fn_004106a0": {
    "implementation": "partial",
-   "scope": "Ground retirement uses the recovered threshold for the captured A1 destruction scene; dynamic terrain sampling in other scenes is unverified."
+   "scope": "Ground retirement uses the recovered threshold for the captured A1 destruction scene. Versus uses the new XY for heightfield retirement. V14 and the one-CPU control check the resulting active sets on course 0."
   },
   "fn_004106e0": {
    "implementation": "partial",
-   "scope": "A default A1 debris renderer covers the captured course-0/model-2/variant-8 scene; final material shading, color and cross-scene behavior remain unverified."
+   "scope": "A default A1 debris renderer covers the captured course-0/model-2/variant-8 scene. Versus projects active records with a shared depth queue. The one-CPU crash crops at 2960 and 3000 match exactly."
   }
  },
  "fidelity_overrides": {
@@ -677,23 +685,25 @@
   },
   "fn_0040aef0": {
    "fidelity": "verified_bounded",
-   "scope": "One world-41 ID-3 shot had captured planar-velocity fields +0x738/+0x740 equal to zero and orientation +0x750/+0x758 approximately (0,1). The first seven native projectile samples match the original at ticks 504-510. The scalar output itself is inferred from the static instruction path and resulting projectile state; other action records remain unverified. Prepared rear ID-0 placement matches two native action samples; the native Fun loop now uses the model; one prepared owner return confirms damage and removal, while natural/opponent contacts remain unverified. Prepared original rear input transitions at ticks 504 and 522 match the native six-tick action-sampler fixture. A prepared Nitro run confirms activation at 504 and 702 and no second charge at 522; native fixtures check the sampled timer and charge states. A prepared Jumpjet run confirms two activations, airborne rejection and sound 366; a native garage run matches initial velocity and four airborne height/velocity samples. A separate original/native purchased-car run matches fourteen sampled motion states through moving Jumpjet use and post-landing, with exact sampled charge/air state. Other physical-event timing and trajectories remain unverified. N3 observes two owners consuming at the same six-tick boundary. E1 covers empty sampled requests after consumption.",
+   "scope": "One world-41 ID-3 shot had captured planar-velocity fields +0x738/+0x740 equal to zero and orientation +0x750/+0x758 approximately (0,1). The first seven native projectile samples match the original at ticks 504-510. The scalar output itself is inferred from the static instruction path and resulting projectile state; other action records remain unverified. Prepared rear ID-0 placement matches two native action samples; the native Fun loop now uses the model; one prepared owner return confirms damage and removal, while natural/opponent contacts remain unverified. Prepared original rear input transitions at ticks 504 and 522 match the native six-tick action-sampler fixture. A prepared Nitro run confirms activation at 504 and 702 and no second charge at 522; native fixtures check the sampled timer and charge states. A prepared Jumpjet run confirms two activations, airborne rejection and sound 366; a native garage run matches initial velocity and four airborne height/velocity samples. A separate original/native purchased-car run matches fourteen sampled motion states through moving Jumpjet use and post-landing, with exact sampled charge/air state. Other physical-event timing and trajectories remain unverified. N3 observes two owners consuming at the same six-tick boundary. E1 covers empty sampled requests after consumption. V10 uses the movement matrix and the updated position for a launch after contact at 3084. V15 observes Jumpjet requests on course 9.",
    "evidence": [
     "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
     "analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md",
     "analysis/evidence/MCR-10-START-GRID-DATA.md",
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
-    "analysis/evidence/QA-STATE-ORACLE.md"
+    "analysis/evidence/QA-STATE-ORACLE.md",
+    "analysis/evidence/MCR-14-CPU.md"
    ]
   },
   "fn_00411390": {
    "fidelity": "verified_bounded",
-   "scope": "Original Laser (ID 4), machine-gun (ID 0), and one world-41 ID-3 launch/trajectory through ticks 504-510 have bounded captures; the seven ID-3 samples match native. The tick-570 edge-handler expiry and post-call XYZ are observed; native canonical-world replay matches edge tick and XY, while Z, selected edge, impact and damage remain open. ID-2 has bounded launch and direction-change comparisons; one original ID-8 stationary launch matches both slots through tick 510. Fun v2 validates the original limit of 500 and captures the active array. Native global saturation remains open.",
+   "scope": "Original Laser (ID 4), machine-gun (ID 0), and one world-41 ID-3 launch/trajectory through ticks 504-510 have bounded captures; the seven ID-3 samples match native. The tick-570 edge-handler expiry and post-call XYZ are observed; native canonical-world replay matches edge tick and XY, while Z, selected edge, impact and damage remain open. ID-2 has bounded launch and direction-change comparisons; one original ID-8 stationary launch matches both slots through tick 510. Fun v2 validates the original limit of 500 and captures the active array. Native global saturation remains open. The Medium and Hard Versus ID 2 trajectories match the projected shot slots within 2e-5 through tick 4000.",
    "evidence": [
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/FUN-PLASMA-EDGE.md",
     "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
-    "analysis/evidence/QA-STATE-ORACLE.md"
+    "analysis/evidence/QA-STATE-ORACLE.md",
+    "analysis/evidence/MCR-14-CPU.md"
    ]
   },
   "fn_00411b40": {
@@ -710,13 +720,14 @@
   },
   "fn_004117c0": {
    "fidelity": "verified_bounded",
-   "scope": "Original Laser and machine-gun projectiles, edge removal, prepared self-hit, one prepared two-participant hit, and one ID-3 world-41 trajectory plus edge-handler expiry have bounded runtime evidence. Native matches ID-3 ticks 504-510; at tick 570 the post-call lifetime changes from 32701 to -1 inside FUN_00412ad0 as the manager count falls to zero. The post-call XYZ is inferred to be the edge contact; canonical-world replay matches tick and XY, while Z, edge identity, impact and damage attribution remain open. An original ID-2 direction change matches native samples; a follow-up pre/post hook observes the change inside FUN_00412ad0; the selected edge remains unobserved. One prepared ID-8 self-impact matches native health, source, both masks and projectile persistence; natural and opponent impacts remain unverified. A prepared ID-3 self-hit matches native health, source, shot removal and post-impact Y velocity on canonical geometry; other impulse components remain unverified. A prepared ID-9 self-hit matches health, source, count and impact XY; the first two fragments also match five XYZ/lifetime/immunity samples through tick 649. One removed slot matches the original last-record replacement; simultaneous removals and other impacts remain open. N3 observes 1,222 calls in the busy case and the ordered predicate, immunity and mask gates in the three-driver contacts.",
+   "scope": "Original Laser and machine-gun projectiles, edge removal, prepared self-hit, one prepared two-participant hit, and one ID-3 world-41 trajectory plus edge-handler expiry have bounded runtime evidence. Native matches ID-3 ticks 504-510; at tick 570 the post-call lifetime changes from 32701 to -1 inside FUN_00412ad0 as the manager count falls to zero. The post-call XYZ is inferred to be the edge contact; canonical-world replay matches tick and XY, while Z, edge identity, impact and damage attribution remain open. An original ID-2 direction change matches native samples; a follow-up pre/post hook observes the change inside FUN_00412ad0; the selected edge remains unobserved. One prepared ID-8 self-impact matches native health, source, both masks and projectile persistence; natural and opponent impacts remain unverified. A prepared ID-3 self-hit matches native health, source, shot removal and post-impact Y velocity on canonical geometry; other impulse components remain unverified. A prepared ID-9 self-hit matches health, source, count and impact XY; the first two fragments also match five XYZ/lifetime/immunity samples through tick 649. One removed slot matches the original last-record replacement; simultaneous removals and other impacts remain open. N3 observes 1,222 calls in the busy case and the ordered predicate, immunity and mask gates in the three-driver contacts. V14 exercises projectile smoke written before shared aging at 0x420618.",
    "evidence": [
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/FUN-PLASMA-EDGE.md",
     "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
     "analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md",
-    "analysis/evidence/QA-STATE-ORACLE.md"
+    "analysis/evidence/QA-STATE-ORACLE.md",
+    "analysis/evidence/MCR-14-RESULTS.md"
    ]
   },
   "fn_0040d1f0": {
@@ -728,11 +739,12 @@
   },
   "fn_00412190": {
    "fidelity": "verified_bounded",
-   "scope": "World-41 Laser ground height and layer have bounded original samples through tick 544. Other projectile layers and courses remain unverified. Prepared world-47 Quantumtorpedo crest, boundary reflection and subsequent descent and a world-43 Missile climb to ground 0.75 match native samples; other geometries remain open. E1 observes selected triangle vertex triples across the prepared track-10 layer transition.",
+   "scope": "World-41 Laser ground height and layer have bounded original samples through tick 544. Other projectile layers and courses remain unverified. Prepared world-47 Quantumtorpedo crest, boundary reflection and subsequent descent and a world-43 Missile climb to ground 0.75 match native samples; other geometries remain open. E1 observes selected triangle vertex triples across the prepared track-10 layer transition. V15 verifies the isolated projectile height word 0x3d87ef9e and the course-9 flight samples.",
    "evidence": [
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md",
-    "analysis/evidence/QA-STATE-ORACLE.md"
+    "analysis/evidence/QA-STATE-ORACLE.md",
+    "analysis/evidence/MCR-14-CPU.md"
    ]
   },
   "fn_00412ad0": {
@@ -748,31 +760,34 @@
   },
   "fn_0040c280": {
    "fidelity": "verified_bounded",
-   "scope": "Course-3 model-7 and course-4 model-2 engine and skid queue activity, frequency and volume match 1134 and 1398 original snapshots respectively; other loop channels and audible mixing remain unverified.",
+   "scope": "Course-3 model-7 and course-4 model-2 engine and skid queue activity, frequency and volume match 1134 and 1398 original snapshots respectively; other loop channels and audible mixing remain unverified. R54 checks native engine playback separately and updates per-driver records. Opponent mix balancing is a native policy.",
    "evidence": [
-    "analysis/evidence/MCR-11-2-RACE-AUDIO.md"
+    "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
+    "analysis/evidence/MCR-14-RESULTS.md"
    ]
   },
   "fn_00408590": {
    "fidelity": "runtime_observational",
-   "scope": "MATCH over c4-ramp-jump (1,398 ticks), bridge-c10 (6,450), c27-volcanic (1,184), c3-drift (1,134) and c8-dust (1,737); A prepared stock Fun Nitro run matches twelve XY/velocity samples through a barrier and reactivation; other Nitro trajectories remain open. ORC1 confirms the negative cooldown, airborne threshold and grip, and rounded steering radius on the bounded driving battery. Strict forward-vector bits differ. ORC1 lap C0 agrees on one-update yaw of 6.283185308 at tick 2924. C21 ORC1 matches applied throttle exactly across the spin and ice transitions (2334 samples). Versus P0 and P1 follow the measured per-driver scale over the recorded course-0 lap.",
+   "scope": "MATCH over c4-ramp-jump (1,398 ticks), bridge-c10 (6,450), c27-volcanic (1,184), c3-drift (1,134) and c8-dust (1,737); A prepared stock Fun Nitro run matches twelve XY/velocity samples through a barrier and reactivation; other Nitro trajectories remain open. ORC1 confirms the negative cooldown, airborne threshold and grip, and rounded steering radius on the bounded driving battery. Strict forward-vector bits differ. ORC1 lap C0 agrees on one-update yaw of 6.283185308 at tick 2924. C21 ORC1 matches applied throttle exactly across the spin and ice transitions (2334 samples). Versus P0 and P1 follow the measured per-driver scale over the recorded course-0 lap. Grouped rotation before addition preserves steering bits on the Easy course-0 CPU lap. V10, V11 and V14 check consumers of the movement matrix across same-update collisions.",
    "evidence": [
     "docs/COMPARISON.md",
     "analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md",
     "analysis/evidence/MCR-10-COURSE-4-BOUNCE.md",
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
-    "analysis/evidence/QA-STATE-ORACLE.md"
+    "analysis/evidence/QA-STATE-ORACLE.md",
+    "analysis/evidence/MCR-14-CPU.md"
    ]
   },
   "fn_00409650": {
    "fidelity": "runtime_observational",
-   "scope": "Barrier wall_hit on course 0 MATCH; bridge and ramp captures exercise the ellipse response. A prepared canonical world-41 replay matches 119 natural inactive Keep XY/velocity samples within 1e-6 and health exactly, using approximate wheel anchors; one stock Fun Nitro run also matches a post-barrier sample after correcting upgrade setup; original edge identity and other cases remain unverified. Clock and source match the world-41 control through reactivation. A barrier impact at the 40-tick cutoff remains unobserved. ORC1 confirms the rounded collision response on wall_hit and the course-4 jump route. The N1 grid export matches the shared spark draw at 628. Arbitrary impacts remain unverified. E3 isolates the signed source selection with a controlled amount after 39, 40 or 41 updates.",
+   "scope": "Barrier wall_hit on course 0 MATCH; bridge and ramp captures exercise the ellipse response. A prepared canonical world-41 replay matches 119 natural inactive Keep XY/velocity samples within 1e-6 and health exactly, using approximate wheel anchors; one stock Fun Nitro run also matches a post-barrier sample after correcting upgrade setup; original edge identity and other cases remain unverified. Clock and source match the world-41 control through reactivation. A barrier impact at the 40-tick cutoff remains unobserved. ORC1 confirms the rounded collision response on wall_hit and the course-4 jump route. The N1 grid export matches the shared spark draw at 628. Arbitrary impacts remain unverified. E3 isolates the signed source selection with a controlled amount after 39, 40 or 41 updates. Contact duration and longitudinal response reach the CPU observation. Positive recovery branches are unverified. V14 observes the spark cooldown and shared cosmetic state. V16 observes the retained longitudinal response on the next start.",
    "evidence": [
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
     "docs/COMPARISON.md",
     "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
-    "analysis/evidence/QA-STATE-ORACLE.md"
+    "analysis/evidence/QA-STATE-ORACLE.md",
+    "analysis/evidence/MCR-14-CPU.md"
    ]
   },
   "fn_0040f630": {
@@ -786,36 +801,41 @@
   },
   "fn_0040b460": {
    "fidelity": "runtime_observational",
-   "scope": "c3_drift_lean and c8_offroad_dust frame captures; private-LCG skid fade phase remains divergent. A call-site trace confirms two low-health cosmetic RNG draws every four ticks in one machine-gun encounter; the native countdown matches the captured ten-impact sequence; original car-local sprite draws and particle positions are isolated in one Laser encounter; native 26-slot emission and age state matches that capture, pre-contact emitter history is produced in native physics, and a bounded local/controlled-target plume draw reduces two Laser image differences; general ordering and other RNG callers remain open. The independent N1 grid replay matches 98 skid lifetime draws with the shared cosmetic state. The viewer retains its private stream. The moving Ram-Booster scenario matches all twelve low-health particle draws through tick 640. N2 checks the inactive skid gate and the end of low-health draws after activation.",
+   "scope": "c3_drift_lean and c8_offroad_dust frame captures; the private LCG limitation applies outside Versus. A call-site trace confirms two low-health cosmetic RNG draws every four ticks in one machine-gun encounter; the native countdown matches the captured ten-impact sequence; original car-local sprite draws and particle positions are isolated in one Laser encounter; native 26-slot emission and age state matches that capture, pre-contact emitter history is produced in native physics, and a bounded local/controlled-target plume draw reduces two Laser image differences; general ordering and other RNG callers remain open. The independent N1 grid replay matches 98 skid lifetime draws with the shared cosmetic state. The viewer retains its private stream. The moving Ram-Booster scenario matches all twelve low-health particle draws through tick 640. N2 checks the inactive skid gate and the end of low-health draws after activation. R54 checks separate endpoint and phase storage per driver in the native viewer. The V14 skid pass consumes the shared cosmetic stream per participant before its low-health emissions. Wheel smoke follows the shared pool update in V14, including ticks after P0 is destroyed.",
    "evidence": [
+    "analysis/evidence/MCR-14-RESULTS.md",
     "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
     "analysis/evidence/MCR-13-LASER-PRESENTATION.md",
-    "analysis/evidence/QA-STATE-ORACLE.md"
+    "analysis/evidence/QA-STATE-ORACLE.md",
+    "analysis/evidence/MCR-14-CPU.md"
    ]
   },
   "fn_0040d2b0": {
    "fidelity": "runtime_observational",
-   "scope": "Course-4 jump and bridge round-trip MATCH (steering target/smoothed split). ORC1 course-0 lap agrees on retained target and cleared applied throttle after the finish lock at driving tick 3290. C4 Time Trial records a new target and applied throttle on an inactive human poll at driving tick 2820. The Versus P1 command trace confirms a latch each tick including holds between four-tick refreshes. N3 observes front action bit 0 at ticks 504–509 after the request at 500.",
+   "scope": "Course-4 jump and bridge round-trip MATCH (steering target/smoothed split). ORC1 course-0 lap agrees on retained target and cleared applied throttle after the finish lock at driving tick 3290. C4 Time Trial records a new target and applied throttle on an inactive human poll at driving tick 2820. The Versus P1 command trace confirms a latch each tick including holds between four-tick refreshes. N3 observes front action bit 0 at ticks 504–509 after the request at 500. Versus CPU requests reach this latch every update, including holds. The subsequent finish lock also clears inactive controls in V16.",
    "evidence": [
     "analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md",
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
-    "analysis/evidence/QA-STATE-ORACLE.md"
+    "analysis/evidence/QA-STATE-ORACLE.md",
+    "analysis/evidence/MCR-14-CPU.md"
    ]
   },
   "fn_00413060": {
    "fidelity": "runtime_observational",
-   "scope": "c3/c8 smoke/dust capture parity.",
+   "scope": "c3/c8 smoke/dust capture parity. V14 checks the writer phase through the projectile and wheel strips. Direction bytes use the extended scaling product.",
    "evidence": [
-    "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
+    "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
+    "analysis/evidence/MCR-14-RESULTS.md"
    ]
   },
   "fn_00413220": {
    "fidelity": "runtime_observational",
-   "scope": "c3/c8 pool aging and r141 smoke sort-position capture parity; projectile scene sorting has two aligned gameplay samples; general scene integration remains open.",
+   "scope": "c3/c8 pool aging and r141 smoke sort-position capture parity; projectile scene sorting has two aligned gameplay samples; general scene integration remains open. V14 observes all 4,010 gate values. Versus enters numbered tick 0 with inferred gate 1.",
    "evidence": [
     "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
-    "analysis/evidence/MCR-13-SWARMER-VISUAL.md"
+    "analysis/evidence/MCR-13-SWARMER-VISUAL.md",
+    "analysis/evidence/MCR-14-RESULTS.md"
    ]
   },
   "fn_00413320": {
@@ -841,17 +861,19 @@
   },
   "fn_00439d10": {
    "fidelity": "runtime_observational",
-   "scope": "c3/c8 ribbon placement and captured Homing smoke raster; general x87 precision remains open.",
+   "scope": "c3/c8 ribbon placement and captured Homing smoke raster; general x87 precision remains open. V14 reprojects the captured native puffs with the recorded camera. All 540 projected X and integer Y pairs agree.",
    "evidence": [
     "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
-    "analysis/evidence/MCR-13-MISSILE-VISUAL.md"
+    "analysis/evidence/MCR-13-MISSILE-VISUAL.md",
+    "analysis/evidence/MCR-14-RESULTS.md"
    ]
   },
   "fn_0043a7d0": {
    "fidelity": "runtime_observational",
-   "scope": "c3/c8 ribbon strip construction parity.",
+   "scope": "c3/c8 ribbon strip construction parity. V14 emitter 29 at tick 3020 distinguishes the offset store from early width rounding. Reprojected values agree on 135 quads.",
    "evidence": [
-    "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
+    "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
+    "analysis/evidence/MCR-14-RESULTS.md"
    ]
   },
   "fn_0043a090": {
@@ -926,7 +948,7 @@
   },
   "fn_004201b0": {
    "fidelity": "verified_bounded",
-   "scope": "The hidden-arrow alpha update follows the recovered x86 +4/-8 branches, cap and negative sentinel, matching the captured course-0 fade and sampled course-10 sequences. One-player natural world-41 CTF minute expiry and target-guided natural world-41 Keep pickup/thirteen periodic points are observed, plus one later periodic award from a prepared score-14 baseline. One natural and one prepared world-41 Keep loss trace record the request byte, next-update carrier clear, objective relocation and preserved score; native tests replay the prepared carrier/score/counter timing. The natural trace observes active/full-health reset after 120 updates; uninterrupted natural awards after thirteen, other damage causes, respawn positions and the broader driver coordinator remain unverified. A prepared Keep run also observes sound request 424 on its periodic scoring tick; Capture resource 422 is supported statically and by native fixtures only, and audible parity remains unverified. One course-0 Easy Versus lap matches with recorded P1 driving commands, including pair damage, progress and movement scaling. The controller algorithm remains unimplemented. QSO N2 verifies the ordered barrier, destruction and finalization draws through a P1 reactivation. E3 isolates the scoring block for a P0 victim. N3 covers global slot order for three moving drivers. N4 covers a natural Keep goal and consecutive same-course initialization.",
+   "scope": "The hidden-arrow alpha update follows the recovered x86 +4/-8 branches, cap and negative sentinel, matching the captured course-0 fade and sampled course-10 sequences. One-player natural world-41 CTF minute expiry and target-guided natural world-41 Keep pickup/thirteen periodic points are observed, plus one later periodic award from a prepared score-14 baseline. One natural and one prepared world-41 Keep loss trace record the request byte, next-update carrier clear, objective relocation and preserved score; native tests replay the prepared carrier/score/counter timing. The natural trace observes active/full-health reset after 120 updates; uninterrupted natural awards after thirteen, other damage causes, respawn positions and the broader driver coordinator remain unverified. A prepared Keep run also observes sound request 424 on its periodic scoring tick; Capture resource 422 is supported statically and by native fixtures only, and audible parity remains unverified. One course-0 Easy Versus lap matches with recorded P1 driving commands, including pair damage, progress and movement scaling. An autonomous P1 also matches this bounded pre-motion decision sequence. QSO N2 verifies the ordered barrier, destruction and finalization draws through a P1 reactivation. E3 isolates the scoring block for a P0 victim. N3 covers global slot order for three moving drivers. N4 covers a natural Keep goal and consecutive same-course initialization. V10–V16 check credited damage changes, finish locks, bursts before low-health emissions, both random streams and rematches. Pair comparisons check damage in order.",
    "evidence": [
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
     "analysis/evidence/MCR-12-FUN-TIME-LIMIT.md",
@@ -935,45 +957,50 @@
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
     "docs/COMPARISON.md",
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
-    "analysis/evidence/QA-STATE-ORACLE.md"
+    "analysis/evidence/QA-STATE-ORACLE.md",
+    "analysis/evidence/MCR-14-CPU.md"
    ]
   },
   "fn_004215c0": {
    "fidelity": "verified_bounded",
-   "scope": "The captured arrow gate is copied to the participant view flag and the marker is submitted only when alpha is positive; sampled course-0/course-10 windows match. The internal pivot is fitted in screen space and general viewport-edge behavior is unverified.",
+   "scope": "The captured arrow gate is copied to the participant view flag and the marker is submitted only when alpha is positive; sampled course-0/course-10 windows match. The internal pivot is fitted in screen space and general viewport-edge behavior is unverified. V14 checks the P0 render origin from double inputs even when inactive, and HUD layering after scene objects.",
    "evidence": [
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
-    "docs/COMPARISON.md"
+    "docs/COMPARISON.md",
+    "analysis/evidence/MCR-14-RESULTS.md"
    ]
   },
   "fn_00423c50": {
    "fidelity": "verified_bounded",
-   "scope": "The original hidden-arrow gate clears each view and sets it when the vehicle span flag is clear and FUN_004388e0 accepts the projected bounds. Native output matches captured positive/negative windows; viewport-edge equivalence remains unverified because native tests the anchor. A prepared Laser scene-list trace places the local car between two quads; native projected-depth compositing restores 57 sampled previously hidden beam pixels. General scene ordering is unverified.",
+   "scope": "The original hidden-arrow gate clears each view and sets it when the vehicle span flag is clear and FUN_004388e0 accepts the projected bounds. Native output matches captured positive/negative windows; viewport-edge equivalence remains unverified because native tests the anchor. A prepared Laser scene-list trace places the local car between two quads; native projected-depth compositing restores 57 sampled previously hidden beam pixels. General scene ordering is unverified. V14 checks the resulting course-0 overlap of several bodies, burst, plume and HUD. This leaves some race pixels unequal.",
    "evidence": [
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
     "docs/COMPARISON.md",
-    "analysis/evidence/MCR-13-LASER-PRESENTATION.md"
+    "analysis/evidence/MCR-13-LASER-PRESENTATION.md",
+    "analysis/evidence/MCR-14-RESULTS.md"
    ]
   },
   "fn_0043c390": {
    "fidelity": "verified_bounded",
-   "scope": "Time Trial HUD layout and selected hidden-arrow captures are compared. One solo Fun first-place overlay has matching visible bounds and 418 shared thresholded green pixels in original/native screenshots. Multiplayer ranking and full-frame parity remain unverified. Arrow rendering is composited by FUN_004215c0; its internal pivot and general viewport-edge behavior remain unverified.",
+   "scope": "Time Trial HUD layout and selected hidden-arrow captures are compared. One solo Fun first-place overlay has matching visible bounds and 418 shared thresholded green pixels in original/native screenshots. Multiplayer ranking and full-frame parity remain unverified. Arrow rendering is composited by FUN_004215c0; its internal pivot and general viewport-edge behavior remain unverified. V14 shows the correct place after the last pickup is drawn behind the HUD and matches the map region.",
    "evidence": [
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
-    "docs/COMPARISON.md"
+    "docs/COMPARISON.md",
+    "analysis/evidence/MCR-14-RESULTS.md"
    ]
   },
   "fn_0040ef00": {
    "fidelity": "verified_bounded",
-   "scope": "False-start damage (course 0 row 2), theme-9 -2 health and one naturally target-guided world-41 Keep route that crosses below zero and destroys the carrier. One world-41 prepared Laser self-hit matches health -10 and score 1 to 0 after destruction; the latch was sampled after it was cleared. The individual Keep collision/hazard caller and per-call damage amounts, other penalty sources, and natural self-hit scoring remain unverified. One prepared original projectile block requests positional sound 416; native projectile and environmental block events forward that sound, while environmental runtime audio and audible parity remain unverified. Own Clustermine contacts leave P0 active at zero in R225 and destroy P0 at -20 in R228. R226 matches a protected ID-3 hit. E3 compares 60 trials around shield, attribution and signed health thresholds.",
+   "scope": "False-start damage (course 0 row 2), theme-9 -2 health and one naturally target-guided world-41 Keep route that crosses below zero and destroys the carrier. One world-41 prepared Laser self-hit matches health -10 and score 1 to 0 after destruction; the latch was sampled after it was cleared. The individual Keep collision/hazard caller and per-call damage amounts, other penalty sources, and natural self-hit scoring remain unverified. One prepared original projectile block requests positional sound 416; native projectile and environmental block events forward that sound, while environmental runtime audio and audible parity remain unverified. Own Clustermine contacts leave P0 active at zero in R225 and destroy P0 at -20 in R228. R226 matches a protected ID-3 hit. E3 compares 60 trials around shield, attribution and signed health thresholds. V10–V16 check ordered changes of health, cause and timer in multiplayer contacts. Unobserved intermediate values remain open.",
    "evidence": [
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
     "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
-    "analysis/evidence/QA-STATE-ORACLE.md"
+    "analysis/evidence/QA-STATE-ORACLE.md",
+    "analysis/evidence/MCR-14-CPU.md"
    ]
   },
   "fn_00420fb0": {
@@ -985,29 +1012,33 @@
   },
   "fn_0040d380": {
    "fidelity": "verified_bounded",
-   "scope": "Post-green respawn matches a 420-tick course-0 window; one target-guided natural world-41 Keep trace observes the active byte and health reset after 120 updates. The death/respawn position and full Fun destruction state are not compared. Destruction sound request matches tick 36 in the false-start capture; explosion rendering and audio playback fidelity remain open. R228 compares the prepared point loss at tick 621 and the 120-update interval to reactivation, including health, cause, clock and post-step penalty byte. N2 checks retained throttle through destruction. E3 observes self-penalty and other-driver credit on controlled hits.",
+   "scope": "Post-green respawn matches a 420-tick course-0 window; one target-guided natural world-41 Keep trace observes the active byte and health reset after 120 updates. The death/respawn position and full Fun destruction state are not compared. Destruction sound request matches tick 36 in the false-start capture; explosion rendering and audio playback fidelity remain open. R228 compares the prepared point loss at tick 621 and the 120-update interval to reactivation, including health, cause, clock and post-step penalty byte. N2 checks retained throttle through destruction. E3 observes self-penalty and other-driver credit on controlled hits. V10 driver 2 holds the applied request at destruction on tick 492 until the inactive refresh at 496, then returns at 612.",
    "evidence": [
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
     "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
     "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
-    "analysis/evidence/QA-STATE-ORACLE.md"
+    "analysis/evidence/QA-STATE-ORACLE.md",
+    "analysis/evidence/MCR-14-CPU.md"
    ]
   },
   "fn_0040c9f0": {
    "fidelity": "verified_bounded",
-   "scope": "Lap/finish behavior is exercised by the 3,468-tick one-lap course-0 MATCH; other courses and segment-order edge cases remain open. RTE1 compares the current segment index and kind on courses 0 and 10. The Versus lap checks the signed remaining-distance update.",
+   "scope": "Lap/finish behavior is exercised by the 3,468-tick one-lap course-0 MATCH; other lap combinations remain open. RTE1 compares the current segment index and kind on courses 0 and 10. The Versus lap checks the signed remaining-distance update. Versus finish keys 362 and 363 use static rank and crossing evidence only. Original audio parity remains unverified. V11 matches the rear crossing fraction after contact. V16 verifies the prior fraction survives into the next grid. V17 checks ordered segment selection and the exact fraction in a prepared double crossing on course 30.",
    "evidence": [
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
     "docs/COMPARISON.md",
-    "analysis/evidence/QA-STATE-ORACLE.md"
+    "analysis/evidence/QA-STATE-ORACLE.md",
+    "analysis/evidence/MCR-14-RESULTS.md",
+    "analysis/evidence/MCR-14-CPU.md"
    ]
   },
   "fn_00408110": {
    "fidelity": "verified_bounded",
-   "scope": "35-course start-grid matrix matches corrected extent/centre arithmetic. Round 23: +0x7dc is the per-model centre (s*(P2+P3)/2) that FUN_0040b9c0 subtracts for the render anchor; model 0 matches the Original slot-14 implied centre exactly, models 1 to 7 are asset-pinned native values.",
+   "scope": "35-course start-grid matrix matches corrected extent/centre arithmetic. Round 23: +0x7dc is the per-model centre (s*(P2+P3)/2) that FUN_0040b9c0 subtracts for the render anchor; model 0 matches the Original slot-14 implied centre exactly, models 1 to 7 are asset-pinned native values. V11 and V14 check the signed probe extents through their coordinates. Model 1 has a one-ULP difference in magnitude.",
    "evidence": [
-    "analysis/evidence/MCR-10-START-GRID-DATA.md"
+    "analysis/evidence/MCR-10-START-GRID-DATA.md",
+    "analysis/evidence/MCR-14-CPU.md"
    ]
   },
   "fn_00417950": {
@@ -1019,11 +1050,12 @@
   },
   "fn_0040d440": {
    "fidelity": "verified_bounded",
-   "scope": "35-course start-grid matrix; position correction matches within 4.95e-9. A purchased original Fun car and a native garage fixture match power, acceleration and health for one motor/tire/armor level; a second purchased-car run matches fourteen sampled upgraded motion states; other combinations and trajectories remain unverified. N1 verifies the setup solver iterate before the first dynamics step on fresh world-41 models 4 and 0. The isolated x86 upgrade blocks match six parameter fields at every model and level tuple on the normal theme.",
+   "scope": "35-course start-grid matrix; position correction matches within 4.95e-9. A purchased original Fun car and a native garage fixture match power, acceleration and health for one motor/tire/armor level; a second purchased-car run matches fourteen sampled upgraded motion states; other combinations and trajectories remain unverified. N1 verifies the setup solver iterate before the first dynamics step on fresh world-41 models 4 and 0. The isolated x86 upgrade blocks match six parameter fields at every model and level tuple on the normal theme. V16 checks the model-dependent grid offsets through the recovered starting coordinates.",
    "evidence": [
     "analysis/evidence/MCR-10-START-GRID-DATA.md",
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
-    "analysis/evidence/QA-STATE-ORACLE.md"
+    "analysis/evidence/QA-STATE-ORACLE.md",
+    "analysis/evidence/MCR-14-CPU.md"
    ]
   },
   "fn_0044edf0": {
@@ -1049,17 +1081,19 @@
   },
   "fn_0040a0a0": {
    "fidelity": "runtime_observational",
-   "scope": "Post-update surface, slope, pose and vertical velocity compared on the course-4 jump within the ORC1 budgets. Intermediate candidate and contact values remain unobserved. C4 ORC1 preserves the published face through loss of support at driving tick 2699.",
+   "scope": "Post-update surface, slope, pose and vertical velocity compared on the course-4 jump within the ORC1 budgets. Intermediate candidate and contact values remain unobserved. C4 ORC1 preserves the published face through loss of support at driving tick 2699. V15 matches course-9 face slope and height consumers with extended intermediate products. Degenerate faces remain unverified.",
    "evidence": [
     "analysis/evidence/MCR-10-COURSE-CONTACT.md",
-    "analysis/evidence/QA-STATE-ORACLE.md"
+    "analysis/evidence/QA-STATE-ORACLE.md",
+    "analysis/evidence/MCR-14-CPU.md"
    ]
   },
   "fn_00409ee0": {
    "fidelity": "verified_indirect",
-   "scope": "One-lap course-0 ground snaps match to 8e-7 over 3,468 ticks; no direct per-sample output capture.",
+   "scope": "One-lap course-0 ground snaps match to 8e-7 over 3,468 ticks; no direct per-sample output capture. V15 compares the isolated vehicle height word 0x3d87ef9d and the course-9 trajectory. A horizontal first edge still assumes zero initial weight.",
    "evidence": [
-    "analysis/evidence/MCR-10-COURSE-CONTACT.md"
+    "analysis/evidence/MCR-10-COURSE-CONTACT.md",
+    "analysis/evidence/MCR-14-CPU.md"
    ]
   },
   "fn_0044cf80": {
@@ -1087,12 +1121,14 @@
   },
   "fn_0040f900": {
    "fidelity": "verified_bounded",
-   "scope": "Natural world-41 flag pickups, prepared rear-mine dispatch orders, and a two-mine candidate-window/latch replay match within stated bounds; a prepared mixed Armor Up/mine health outcome matches the shared pickup/rear pass, and its contact/replacement cue sequence now matches the captured requests in a headless fixture; the flag enters the native shared contact pass from round 209 without an Original capture; course-record entries join the pass from round 210 (static, owner -1, no Original capture); course-record contact order against a capture, the flag window, shared capacity under natural play and broader cue order remain open (D-36, rounds 77–78, 206 and 209). Other models and boundary conditions remain unverified. N4 observes a natural free flag acquisition, ten awards and finish on world 41.",
+   "scope": "Natural world-41 flag pickups, prepared rear-mine dispatch orders, and a two-mine candidate-window/latch replay match within stated bounds; a prepared mixed Armor Up/mine health outcome matches the shared pickup/rear pass, and its contact/replacement cue sequence now matches the captured requests in a headless fixture; the flag enters the native shared contact pass from round 209 without an Original capture; course-record entries join the pass from round 210 (static, owner -1, no Original capture); course-record contact order against a capture, the flag window, shared capacity under natural play and broader cue order remain open (D-36, rounds 77–78, 206 and 209). Other models and boundary conditions remain unverified. N4 observes a natural free flag acquisition, ten awards and finish on world 41. V9 checks initial pool aging and slot reuse during two Versus deployments. V14 and two v3 gear captures check initial pickup animation and per-tick frame countdowns.",
    "evidence": [
     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md",
-    "analysis/evidence/QA-STATE-ORACLE.md"
+    "analysis/evidence/QA-STATE-ORACLE.md",
+    "analysis/evidence/MCR-14-CPU.md",
+    "analysis/evidence/MCR-14-RESULTS.md"
    ]
   },
   "fn_0040fcd0": {
@@ -1124,40 +1160,45 @@
   },
   "fn_00416e60": {
    "fidelity": "verified_bounded",
-   "scope": "The captured object-7 +0x204 matrix at original tick 146 is reproduced from its observed +0x184 base and record angles within 1e-4; captured bases for objects 7, 8/9 and 10..13 remain stable across 125 course-0 scene snapshots. The default 125-frame A1 debris render improves the measured ROIs, but final shading and other scene setups remain unverified.",
+   "scope": "The captured object-7 +0x204 matrix at original tick 146 is reproduced from its observed +0x184 base and record angles within 1e-4; captured bases for objects 7, 8/9 and 10..13 remain stable across 125 course-0 scene snapshots. The default 125-frame A1 debris render improves the measured ROIs, but final shading and other scene setups remain unverified. V14 samples projected debris and orientation. The one-CPU control matches both sampled crash regions.",
    "evidence": [
     "analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md",
-    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "analysis/evidence/MCR-14-RESULTS.md"
    ]
   },
   "fn_00410460": {
    "fidelity": "verified_bounded",
-   "scope": "Round 22 (2026-12-11): the integrated destruction burst (FUN_00410460 at 0x420548, after FUN_0040c840 and FUN_0040d380) uses the shared cosmetic LCG. Seeded replays with the prepared pose reproduce the Original's cosmetic end states at tick 499 (62 draws) and tick 584 (hit draw plus 68 draws), and the seed-zero A1 capture matches RNG end state and nine particle velocities to binary32 precision. Round 23: the cluster fragment draw at 697 replays with the seed (3539360597 to 159719620); the drive loop, QA fixtures and hosted cars run the burst through run_fun_destroyed_pass (unit-tested, not captured). Open: particle ring positions and object assignments for Fun are not drawn; pre-race tick -1 draws are seeded, not reproduced. N2 matches all 68 burst draws at tick 648 before the active driver skid pass.",
+   "scope": "Round 22 (2026-12-11): the integrated destruction burst (FUN_00410460 at 0x420548, after FUN_0040c840 and FUN_0040d380) uses the shared cosmetic LCG. Seeded replays with the prepared pose reproduce the Original's cosmetic end states at tick 499 (62 draws) and tick 584 (hit draw plus 68 draws), and the seed-zero A1 capture matches RNG end state and nine particle velocities to binary32 precision. Round 23: the cluster fragment draw at 697 replays with the seed (3539360597 to 159719620); the drive loop, QA fixtures and hosted cars run the burst through run_fun_destroyed_pass (unit-tested, not captured). Open: particle ring positions and object assignments for Fun are not drawn; pre-race tick -1 draws are seeded, not reproduced. N2 matches all 68 burst draws at tick 648 before the active driver skid pass. V14 checks 74 draws per destruction for P0 and CPU 2 and the sampled records against the 120-slot manager. The current car position supplies debris while the previous rendered position supplies the sprite.",
    "evidence": [
     "analysis/evidence/MCR-13-PROJECTILE-IMPACT-SLOTS.md",
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
-    "analysis/evidence/QA-STATE-ORACLE.md"
+    "analysis/evidence/QA-STATE-ORACLE.md",
+    "analysis/evidence/MCR-14-CPU.md"
    ]
   },
   "fn_004103a0": {
    "fidelity": "verified_bounded",
-   "scope": "Dense A1 particle dump comparison: positions and angles match within recorded float precision; maximum vertical-velocity error is 1.86e-9.",
+   "scope": "Dense A1 particle dump comparison: positions and angles match within recorded float precision; maximum vertical-velocity error is 1.86e-9. V14 and the one-CPU control match 116 sampled active records including position, velocity and angular motion.",
    "evidence": [
-    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "analysis/evidence/MCR-14-CPU.md"
    ]
   },
   "fn_004106a0": {
    "fidelity": "verified_bounded",
-   "scope": "The captured A1 ground-retirement threshold and resulting particle retirement are compared with the original dumps; other terrain queries are unmeasured.",
+   "scope": "The captured A1 ground-retirement threshold and resulting particle retirement are compared with the original dumps; other terrain queries are unmeasured. Versus uses the new XY for heightfield retirement. V14 and the one-CPU control check the resulting active sets on course 0.",
    "evidence": [
-    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "analysis/evidence/MCR-14-CPU.md"
    ]
   },
   "fn_004106e0": {
    "fidelity": "runtime_observational",
-   "scope": "125 dense A1 frames at original ticks 137..369, native ticks +1: mean full/effect/debris-above/debris-right MAE 0.9032/6.8237/8.2853/8.9597 with debris versus 0.9561/7.3267/9.4653/9.8239 fireball-only. Color, shading and edge differences remain.",
+   "scope": "125 dense A1 frames at original ticks 137..369, native ticks +1: mean full/effect/debris-above/debris-right MAE 0.9032/6.8237/8.2853/8.9597 with debris versus 0.9561/7.3267/9.4653/9.8239 fireball-only. Color, shading and edge differences remain. Versus projects active records with a shared depth queue. The one-CPU crash crops at 2960 and 3000 match exactly.",
    "evidence": [
-    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "analysis/evidence/MCR-14-RESULTS.md"
    ]
   },
   "fn_0044bd80": {
@@ -1176,11 +1217,12 @@
   },
   "fn_0040ab00": {
    "fidelity": "verified_indirect",
-   "scope": "A prepared native replay of one natural world-41 Keep destruction follows 119 inactive ticks and matches XY/Z/yaw/pitch within 1e-6 plus health at the first post-activation physics sample. Original anchors, the +0xaf8 activation branch and full vehicle state are not observed. The world-41 control, R219 and R228 also match the cause reset to -1. The two special traces show +0xb0c = -80 on reactivation. In Time Trial C4 the segment-height path agrees from reactivation at driving tick 2921 through 3239. The input to the interpolation is inferred from the preceding segment. N2 preserves the current throttle and clears the low-health latch on the first active tick.",
+   "scope": "A prepared native replay of one natural world-41 Keep destruction follows 119 inactive ticks and matches XY/Z/yaw/pitch within 1e-6 plus health at the first post-activation physics sample. Original anchors, the +0xaf8 activation branch and full vehicle state are not observed. The world-41 control, R219 and R228 also match the cause reset to -1. The two special traces show +0xb0c = -80 on reactivation. In Time Trial C4 the segment-height path agrees from reactivation at driving tick 2921 through 3239. The input to the interpolation is inferred from the preceding segment. N2 preserves the current throttle and clears the low-health latch on the first active tick. Hard Versus P0 health and source match on reactivation at 3067. V11 observes the exact post-contact recovery fraction and P0 respawn at 676. Broader Fun placement remains open.",
    "evidence": [
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
     "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
-    "analysis/evidence/QA-STATE-ORACLE.md"
+    "analysis/evidence/QA-STATE-ORACLE.md",
+    "analysis/evidence/MCR-14-CPU.md"
    ]
   },
   "fn_0043dc50": {
@@ -1218,10 +1260,11 @@
   },
   "fn_00408470": {
    "fidelity": "verified_bounded",
-   "scope": "The type-3 push scope is unchanged. The signed +0xb0c clock matches every sampled world-41 control and R228 update across 120 inactive updates and reactivation. Pre-tick-0 baseline inferred in QA. Other activation guards remain open. ORC1 course-0 lap agrees on retained target and cleared applied throttle after the finish lock at driving tick 3290. C4 Time Trial also matches the inactive interval 2801..2920 inclusive and reactivation on the following tick. N2 checks the 120-update inactive countdown and E3 exercises the signed attribution clock on adjacent updates.",
+   "scope": "The type-3 push scope is unchanged. The signed +0xb0c clock matches every sampled world-41 control and R228 update across 120 inactive updates and reactivation. Pre-tick-0 baseline inferred in QA. Other activation guards remain open. ORC1 course-0 lap agrees on retained target and cleared applied throttle after the finish lock at driving tick 3290. C4 Time Trial also matches the inactive interval 2801..2920 inclusive and reactivation on the following tick. N2 checks the 120-update inactive countdown and E3 exercises the signed attribution clock on adjacent updates. V16 driver 5 finishes at 3096 and is destroyed at 3125. The lock clears the held applied input again on inactive ticks 3126 and 3127.",
    "evidence": [
     "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
-    "analysis/evidence/QA-STATE-ORACLE.md"
+    "analysis/evidence/QA-STATE-ORACLE.md",
+    "analysis/evidence/MCR-14-CPU.md"
    ]
   },
   "fn_0040e550": {
@@ -1274,6 +1317,336 @@
    "scope": "E1 Jumpjets observes the shared Space binding on P0 and P1 at 504 and 534 before empty-slot rejection.",
    "evidence": [
     "analysis/evidence/QA-STATE-ORACLE.md"
+   ]
+  },
+  "fn_00403870": {
+   "fidelity": "verified_bounded",
+   "scope": "Course 0, three difficulties, profile 24, one opponent. Exact projected decisions on original and native observations over 4,002 calls per level including held commands, Medium and Hard firing, and a finish lock. No decision RNG in these windows. V7 covers the course 4 holdout and contact clears. V8 compares 402 calls per CPU across seven slots. V9 covers two rear acknowledgements through 960. V10–V16 extend the decision comparison to late Hard grids, the default grid, Jumpjets and two rematches. V16 checks 31,920 held and refreshed decisions. V17 checks only the route selection block on native inputs from courses 22 and 30.",
+   "evidence": [
+    "analysis/evidence/MCR-14-CPU.md"
+   ]
+  },
+  "fn_0044f990": {
+   "fidelity": "verified_bounded",
+   "scope": "Select the participant name for a profile. For the sampled two- and eight-driver results. Reads local pinned data. Other builds and unobserved profiles have no pixel comparison.",
+   "evidence": [
+    "analysis/evidence/MCR-14-RESULTS.md"
+   ]
+  },
+  "fn_00447590": {
+   "fidelity": "verified_indirect",
+   "scope": "Measure text and expand the results plate. Through the sampled translated headers. General dialog layout remains open.",
+   "evidence": [
+    "analysis/evidence/MCR-14-RESULTS.md"
+   ]
+  },
+  "fn_00436e60": {
+   "fidelity": "verified_bounded",
+   "scope": "Compose overall rating with stable point order and paint badges. For rating tables on two- and eight-driver grids. One race per observed rating. Other templates are outside this comparison.",
+   "evidence": [
+    "analysis/evidence/MCR-14-RESULTS.md"
+   ]
+  },
+  "fn_0040c850": {
+   "fidelity": "verified_indirect",
+   "scope": "Transform a local attachment through the saved matrix at +0x56c. Via two V14 transformed positions and the earlier Fun target. No isolated matrix trace.",
+   "evidence": [
+    "analysis/evidence/MCR-14-RESULTS.md"
+   ]
+  },
+  "fn_004102a0": {
+   "fidelity": "verified_indirect",
+   "scope": "Initialize the destruction rings, gravity and per-car counts. Via active V14 records and the sampled one-CPU burst. No allocator trace for all model combinations.",
+   "evidence": [
+    "analysis/evidence/MCR-14-CPU.md"
+   ]
+  },
+  "fn_00410620": {
+   "fidelity": "verified_bounded",
+   "scope": "Advance one debris record in binary32 at 120 Hz. For 76 active V14 records and 40 in the one-CPU control. Other rates and all terrain themes remain open.",
+   "evidence": [
+    "analysis/evidence/MCR-14-CPU.md"
+   ]
+  },
+  "fn_00424900": {
+   "fidelity": "verified_indirect",
+   "scope": "Register the five common loose-part meshes at their individual scales. Through the sampled debris images. Other model and viewport combinations are unverified.",
+   "evidence": [
+    "analysis/evidence/MCR-14-RESULTS.md"
+   ]
+  },
+  "fn_00439590": {
+   "fidelity": "verified_bounded",
+   "scope": "Clip a skid line against course visibility using the inclusive start tile. For the V14 layer-one boundary at 3002. The other calls are checked through the cosmetic state.",
+   "evidence": [
+    "analysis/evidence/MCR-14-CPU.md"
+   ]
+  },
+  "fn_00439850": {
+   "fidelity": "verified_indirect",
+   "scope": "Rasterize visible skid segments. Via the V14 boundary and shared draw count. Individual pixels on other courses remain unverified.",
+   "evidence": [
+    "analysis/evidence/MCR-14-CPU.md"
+   ]
+  },
+  "fn_00425010": {
+   "fidelity": "verified_indirect",
+   "scope": "Project to course raster coordinates with integer offsets. Through the V14 skid and sprite comparisons. Only the standard race camera.",
+   "evidence": [
+    "analysis/evidence/MCR-14-RESULTS.md"
+   ]
+  },
+  "fn_00424ca0": {
+   "fidelity": "verified_indirect",
+   "scope": "Select the sprite palette path from the descriptor flag. Through V14 paint and plume comparisons. Limited to the sampled DAT 357 banks.",
+   "evidence": [
+    "analysis/evidence/MCR-14-RESULTS.md"
+   ]
+  },
+  "fn_00424de0": {
+   "fidelity": "verified_indirect",
+   "scope": "Dispatch type-1 drawing with the descriptor and layer. Through the V14 effect crops. Full dynamic dispatch remains open.",
+   "evidence": [
+    "analysis/evidence/MCR-14-RESULTS.md"
+   ]
+  },
+  "fn_00401010": {
+   "fidelity": "verified_indirect",
+   "scope": "Apply the layer mask and select the shadow palette before alpha blending. Through course-0 crash and pickup frames. Only the compared RGB565 path.",
+   "evidence": [
+    "analysis/evidence/MCR-14-RESULTS.md"
+   ]
+  },
+  "fn_00412430": {
+   "fidelity": "verified_bounded",
+   "scope": "Compute the projectile intersection height using extended crossing weights. For the isolated x86 sample and V15 flight. Initial horizontal weight and degenerate geometry remain approximate.",
+   "evidence": [
+    "analysis/evidence/MCR-14-CPU.md"
+   ]
+  },
+  "fn_0044fcb0": {
+   "fidelity": "verified_bounded",
+   "scope": "Advance and sample the cosmetic random stream. For the V14 and V16 cosmetic states. Unobserved emitters and draw schedules remain open.",
+   "evidence": [
+    "analysis/evidence/MCR-14-CPU.md"
+   ]
+  },
+  "fn_00403490": {
+   "fidelity": "verified_indirect",
+   "scope": "V16 observes the profile and participant binding through the second start. Other initialization fields remain open.",
+   "evidence": [
+    "analysis/evidence/MCR-14-CPU.md"
+   ]
+  },
+  "fn_00403530": {
+   "fidelity": "verified_indirect",
+   "scope": "V16 retains the prior path and candidate count through the skipped scan, with +0x160 reset. Remaining private route fields are unverified.",
+   "evidence": [
+    "analysis/evidence/MCR-14-CPU.md"
+   ]
+  },
+  "fn_00403df0": {
+   "fidelity": "verified_indirect",
+   "scope": "V11 observes steering through multi-car contacts. Intermediate angle and recovery calculations are checked indirectly.",
+   "evidence": [
+    "analysis/evidence/MCR-14-CPU.md"
+   ]
+  },
+  "fn_004043c0": {
+   "fidelity": "verified_bounded",
+   "scope": "V10 and V16 observe the sorted candidate count and nearest identity. The native side does not retain the full unused order.",
+   "evidence": [
+    "analysis/evidence/MCR-14-CPU.md"
+   ]
+  },
+  "fn_00419580": {
+   "fidelity": "verified_bounded",
+   "scope": "V12 and V16 observe mode-6 return, awards, purchases and relaunch. The remaining CPU balance is inferred.",
+   "evidence": [
+    "analysis/evidence/MCR-14-SETUP.md"
+   ]
+  },
+  "fn_0041bcc0": {
+   "fidelity": "verified_bounded",
+   "scope": "V12 and V16 verify the successor equipment after a win and a crowded race. Queue removal and balances follow instruction evidence.",
+   "evidence": [
+    "analysis/evidence/MCR-14-SETUP.md"
+   ]
+  },
+  "fn_0041b1c0": {
+   "fidelity": "verified_bounded",
+   "scope": "V12 and V16 verify awards and place-based starting slots, including equal ratings. Nonzero lap-lead awards remain synthetic.",
+   "evidence": [
+    "analysis/evidence/MCR-14-SETUP.md"
+   ]
+  },
+  "fn_00444d30": {
+   "fidelity": "verified_bounded",
+   "scope": "V16 matches all eight results rows including kills and accidents. The pointer is outside the compared table.",
+   "evidence": [
+    "analysis/evidence/MCR-14-RESULTS.md"
+   ]
+  },
+  "fn_0040c8a0": {
+   "fidelity": "verified_bounded",
+   "scope": "V14 compares both current and previous probes for every participant at 4,001 updates. The signed extents can differ in magnitude.",
+   "evidence": [
+    "analysis/evidence/MCR-14-CPU.md"
+   ]
+  },
+  "fn_0040edc0": {
+   "fidelity": "verified_indirect",
+   "scope": "V11 reproduces the two float stores at the determinant and reciprocal. V14 checks the resulting probe history.",
+   "evidence": [
+    "analysis/evidence/MCR-14-CPU.md"
+   ]
+  },
+  "fn_00424a70": {
+   "fidelity": "verified_indirect",
+   "scope": "V14 checks the eleven common entries and model-specific groups through sampled object handles.",
+   "evidence": [
+    "analysis/evidence/MCR-14-CPU.md"
+   ]
+  },
+  "fn_00407a70": {
+   "fidelity": "verified_bounded",
+   "scope": "V14 observes two slot-16 attachments on inactive driver 2 at ticks 3000, 3020 and 3040. The saved rotation acts before adding the previous render origin.",
+   "evidence": [
+    "analysis/evidence/MCR-14-RESULTS.md"
+   ]
+  },
+  "fn_00423910": {
+   "fidelity": "verified_indirect",
+   "scope": "V14 samples projected cars and debris through the resulting scene. Other projection modes remain open.",
+   "evidence": [
+    "analysis/evidence/MCR-14-RESULTS.md"
+   ]
+  },
+  "fn_00423a20": {
+   "fidelity": "verified_indirect",
+   "scope": "V14 checks the projected depth bias on plume and impact records. Barrier sparks have no bias.",
+   "evidence": [
+    "analysis/evidence/MCR-14-RESULTS.md"
+   ]
+  },
+  "fn_00424610": {
+   "fidelity": "verified_indirect",
+   "scope": "The Versus render queue orders bodies, sprites, debris, meshes and flagged smoke by signed depth. V14 includes overlapping effects. Full tie order remains open.",
+   "evidence": [
+    "analysis/evidence/MCR-14-RESULTS.md"
+   ]
+  },
+  "fn_00413e40": {
+   "fidelity": "verified_indirect",
+   "scope": "V14 samples vehicle and debris placement on course 0. Other views remain unverified.",
+   "evidence": [
+    "analysis/evidence/MCR-14-RESULTS.md"
+   ]
+  },
+  "fn_004142e0": {
+   "fidelity": "verified_indirect",
+   "scope": "V14 exercises level 5 and the low visibility bit on mesh faces. Other face colors remain unverified.",
+   "evidence": [
+    "analysis/evidence/MCR-14-RESULTS.md"
+   ]
+  },
+  "fn_00413a10": {
+   "fidelity": "verified_indirect",
+   "scope": "V14 samples body and debris visibility on course 0.",
+   "evidence": [
+    "analysis/evidence/MCR-14-RESULTS.md"
+   ]
+  },
+  "fn_00420e80": {
+   "fidelity": "verified_bounded",
+   "scope": "V14 verifies the published origins at fixed render boundaries. Only active cars publish before the attachment pass.",
+   "evidence": [
+    "analysis/evidence/MCR-14-RESULTS.md"
+   ]
+  },
+  "fn_00417ae0": {
+   "fidelity": "verified_indirect",
+   "scope": "V14 checks model-specific color keys and the derived map colors via marker pixels.",
+   "evidence": [
+    "analysis/evidence/MCR-14-RESULTS.md"
+   ]
+  },
+  "fn_0041dd00": {
+   "fidelity": "verified_indirect",
+   "scope": "V14 exercises the per-model key lists and masks through the body textures and map colors. Other resource allocation remains unverified.",
+   "evidence": [
+    "analysis/evidence/MCR-14-RESULTS.md"
+   ]
+  },
+  "fn_0043bc50": {
+   "fidelity": "verified_indirect",
+   "scope": "V14 checks the map marker colors and overlap in eleven frames, including black paint.",
+   "evidence": [
+    "analysis/evidence/MCR-14-RESULTS.md"
+   ]
+  },
+  "fn_0043d5a0": {
+   "fidelity": "verified_bounded",
+   "scope": "V14 observes the last-lap banner visible at 560 and absent at 600 and 660.",
+   "evidence": [
+    "analysis/evidence/MCR-14-RESULTS.md"
+   ]
+  },
+  "fn_0040fb10": {
+   "fidelity": "verified_indirect",
+   "scope": "V14 exercises pickup animation and biased sprite depth on course 0.",
+   "evidence": [
+    "analysis/evidence/MCR-14-RESULTS.md"
+   ]
+  },
+  "fn_0044c6f0": {
+   "fidelity": "verified_bounded",
+   "scope": "V15 checks eight reconstructed face slope pairs on course 9 against the original x87 block. V17 uses the decoded checkpoint reference lists on course 30.",
+   "evidence": [
+    "analysis/evidence/MCR-14-CPU.md"
+   ]
+  },
+  "fn_00401410": {
+   "fidelity": "verified_indirect",
+   "scope": "V14 uses the one-third shadow palette before blending on the selected DAT 357 banks.",
+   "evidence": [
+    "analysis/evidence/MCR-14-RESULTS.md"
+   ]
+  },
+  "fn_0040b9c0": {
+   "fidelity": "verified_bounded",
+   "scope": "V14 checks all 80 active body yaw words. The viewer shares the truncated heading between the body and shadow.",
+   "evidence": [
+    "analysis/evidence/MCR-14-RESULTS.md"
+   ]
+  },
+  "fn_00417050": {
+   "fidelity": "verified_bounded",
+   "scope": "Isolated x86 and native agree on 2,016 synthetic rows. Odd empty runs write X and X−1 in both modes. V14 exercises this at 600, 3000 and 3020.",
+   "evidence": [
+    "analysis/evidence/MCR-14-RESULTS.md"
+   ]
+  },
+  "fn_004392d0": {
+   "fidelity": "verified_indirect",
+   "scope": "The full interval ages even the marks emitted on its last tick. The one-CPU control matches nine full frames at stride 20. Other timing patterns remain open.",
+   "evidence": [
+    "analysis/evidence/MCR-14-RESULTS.md"
+   ]
+  },
+  "fn_00412f50": {
+   "fidelity": "verified_indirect",
+   "scope": "The initializer stores 2 at +0x62d4. V14 observes the value after the first numbered update. The intermediate phase is inferred.",
+   "evidence": [
+    "analysis/evidence/MCR-14-RESULTS.md"
+   ]
+  },
+  "fn_0044ce00": {
+   "fidelity": "verified_bounded",
+   "scope": "V17 checks 851 isolated x86 queries from course 30, 2,158 references, row order, negative cell coordinates, duplicate suppression, 32 candidates and the persistent marks on overflow.",
+   "evidence": [
+    "analysis/evidence/MCR-14-CPU.md",
+    "analysis/evidence/MCR-14-ROUTE.md"
    ]
   }
  },
@@ -1469,12 +1842,16 @@
   "fn_0040edc0": {
    "binary_understanding": "analyzed",
    "rationale": "The x86 body tests two carrier XY sweep segments against the selected Capture line; see FUN-MODE-RULE-STATIC.md. Floating-point boundaries and simultaneous destruction need runtime comparison."
+  },
+  "fn_0044ce00": {
+   "binary_understanding": "analyzed",
+   "rationale": "VA 0x44ce00..cf79 indexes both swept probes in row order and deduplicates through byte +0x27. The overflow return retains 33 marks in isolated x86. V17 in MCR-14-CPU.md records the caller and test vectors."
   }
  },
  "known_divergences": {
   "fn_0040b9c0": {
    "items": [
-    "D-39: the Nitro flame emitter (0x40be41..0x40c0f8) is ported and matches 40 captured records and 80 captured blits. The original presents the copy on raster 0x2dcb020 (the P1 upper viewport; offset +120,+45 at tick 520, +197,+18 at 560; identified 2026-12-11). The other copy (raster 0x2d86420, P0 view) is not in the pre-HUD frame. The native viewer draws one copy through its P0 camera; which original view it matches is unverified. The count (+0x308) and sprite index (+0x300) writers are not located."
+    "D-39: the Nitro flame emitter (0x40be41..0x40c0f8) is ported and matches 40 captured records and 80 captured blits. The original presents the copy on raster 0x2dcb020 (the P1 upper viewport; offset +120,+45 at tick 520, +197,+18 at 560; identified 2026-12-11). The other copy (raster 0x2d86420, P0 view) is not in the pre-HUD frame. The native viewer draws one copy per boosting driver through its P0 camera (MCR-14-RESULTS.md, R55). Which original view it matches is unverified. The count (+0x308) and sprite index (+0x300) writers are not located."
    ],
    "fidelity": "known_divergence"
   },
@@ -1511,7 +1888,7 @@
   },
   "fn_0040b460": {
    "items": [
-    "Native skid fade uses a private zero-seeded LCG rather than the shared original RNG; per-race pixel phase differs."
+    "The standalone viewer uses a private skid RNG. Versus shares the cosmetic stream with vehicle effects and matches V14 at the measured render cadence."
    ]
   },
   "fn_0044bd80": {
@@ -1522,6 +1899,11 @@
   "fn_00412ad0": {
    "items": [
     "MCR-12: For the captured world-41 ID-3 edge event at tick 570, native replay matches the original contact tick and XY but returns Z 0.04 against original post-call Z 0.03; exact 3D parity and selected face/edge remain open."
+   ]
+  },
+  "fn_00444d30": {
+   "items": [
+    "The unpinned viewer uses numbered CPU labels when the verified reference image is unavailable. With the image, both sampled tables match in V12 and V16."
    ]
   }
  },

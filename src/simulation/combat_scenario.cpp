@@ -363,7 +363,7 @@ std::uint32_t CombatScenario::sampled_buttons(std::uint8_t id) const {
     return (levels[0] ? 1U : 0U) | (levels[1] ? 2U : 0U) | (levels[2] ? 4U : 0U) |
            (p.extra_sampler.latched() ? 8U : 0U) | (p.rear_sampler.latched() ? 16U : 0U);
 }
-bool CombatScenario::low_health_latched(std::uint8_t id) const { return at(id).low_health.latched(); }
+bool CombatScenario::low_health_latched(std::uint8_t id) const { return at(id).car.low_health.latched(); }
 std::span<const FunFrontProjectileWorld::Shot> CombatScenario::shots(std::uint8_t id) const {
     return at(id).owned_shots;
 }
@@ -408,7 +408,6 @@ const CombatTickRecord& CombatScenario::step(FunVehicleObserver observer, void* 
         (void)p.lifecycle.pre_step(p.car, p.spec.respawns);
         if (!was_active && p.car.car_active) {
             combat_.clear(p.spec.id);
-            p.low_health.clear();  // +0xa14 at 0x40ab56
             record.events.push_back({CombatEventKind::respawned, p.spec.id});
         }
     }
@@ -459,7 +458,7 @@ const CombatTickRecord& CombatScenario::step(FunVehicleObserver observer, void* 
     //    The shared object contact pass follows the projectile update below.
     std::vector<RearContactTarget> rear_targets;
     rear_targets.reserve(participants_.size());
-    for (auto& p : participants_) rear_targets.push_back({p.spec.id, p.car, p.params, p.equipment, &p.low_health});
+    for (auto& p : participants_) rear_targets.push_back({p.spec.id, p.car, p.params, p.equipment});
     for (auto& p : participants_) {
         const auto& input = input_at(p.spec.script, tick_);
         const bool pressed = p.rear_sampler.step(tick_, input.rear_held, p.car.emp.mask != 0U);
@@ -646,8 +645,7 @@ const CombatTickRecord& CombatScenario::step(FunVehicleObserver observer, void* 
     // 0x40b4c8 suppresses skid emission from newly destroyed cars.
     for (auto& p : participants_) {
         if (observer) observer(context, FunVehiclePhase::finalize, p.spec.id, p.car);
-        p.low_health.tick(p.car.current_health, p.car.car_active, cosmetic_rng_,
-                          static_cast<std::uint8_t>(p.car.current_layer), cosmetic_observer_);
+        p.car.step_damage_smoke(cosmetic_rng_, cosmetic_observer_);
     }
 
     if (gameplay_ && collected.total())

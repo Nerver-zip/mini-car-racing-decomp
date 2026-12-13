@@ -341,6 +341,288 @@ before enabling any live algorithm. Keep the recorded actions driving
 the comparison. The substitution control uses the same native build
 twice with P0 fixed and changes only P1 throttle at tick 360 in a third run.
 
+### Native Versus controller
+
+MCR-14 adds an independent CPU1 channel when `COMMAND_TRACE=2`.
+Every pre/post record contains magic, command sequence, side, tick,
+phase and a private 0x23c-byte copy of the controller. The command
+stream format is unchanged. As above, use only a verified isolated
+runner, a successful headless smoke, the canonical media and the built
+shim. Preserve the archived shim when reproducing earlier protocols.
+Run each new observation once in a fresh directory and then repeat
+independently. The normal seeded profile contains one driver.
+
+```sh
+python3 -m analysis.qa_harness.versus_capture capture cpu-lap
+python3 -m analysis.qa_harness.versus_capture capture cpu-lap --second
+for level in medium hard; do
+  python3 -m analysis.qa_harness.capture_mcr14_difficulty capture "$level"
+  python3 -m analysis.qa_harness.capture_mcr14_difficulty capture "$level" --repeat
+done
+python3 -m analysis.qa_harness.capture_mcr14_course4 repeat
+python3 -m analysis.qa_harness.capture_mcr14_max_roster capture
+python3 -m analysis.qa_harness.capture_mcr14_max_roster repeat
+python3 -m analysis.qa_harness.versus_capture capture cpu-gear
+python3 -m analysis.qa_harness.versus_capture capture cpu-gear --second
+```
+
+For routine native comparisons, use the saved captures directly.
+
+```sh
+cmake --build --preset core --target mcr_versus_replay mcr_versus_grid_shadow mcr_versus_tracks
+python3 -m analysis.qa_harness.cpu_comparison --phase replay
+python3 -m analysis.qa_harness.cpu_comparison --phase substitution
+for level in easy medium hard; do
+  for phase in repeat offline live; do
+    python3 -m analysis.qa_harness.cpu_comparison --level "$level" --phase "$phase"
+  done
+done
+for scenario in gear course4; do
+  for phase in repeat offline live; do
+    python3 -m analysis.qa_harness.cpu_comparison --scenario "$scenario" --phase "$phase"
+  done
+done
+for phase in offline live; do
+  python3 -m analysis.qa_harness.versus_grid --phase "$phase" --shadow build/core/mcr_versus_grid_shadow
+  python3 -m analysis.qa_harness.versus_grid --phase "$phase" --shadow build/core/mcr_versus_grid_shadow --repeat
+done
+ctest --preset core -R state-oracle-local-cpu- --output-on-failure
+```
+
+Offline uses the previous publication plus checked decision-time reads.
+Two separate controller histories use original and native observations.
+The recorded commands drive the race. Live reads the tick limit and two
+human control fields per tick, rejects trailing input and obtains every
+P1 decision from the production controller. The [matrix](../analysis/evidence/MCR-14-CPU.md)
+lists the mandatory events and field budgets. The new tests supplement
+the mandatory unfiltered oracle suite.
+
+For graphical smoke, build the dev game. Use a **640×480** private
+display so UI coordinates coincide with the window. The script refuses
+a host display and takes a new ignored output path. It drives normal
+menus with a temporary profile, resumes from a countdown pause, then
+cancels and launches again. Pass `--finish PATH` with a recorded P0 lap
+in native span format to test the results route instead.
+
+```sh
+xvfb-run -a -s '-screen 0 640x480x24' python3 analysis/scripts/mcr-versus-frontend-smoke.py analysis/raw/versus-easy
+xvfb-run -a -s '-screen 0 640x480x24' python3 analysis/scripts/mcr-versus-frontend-smoke.py analysis/raw/versus-hard --level hard --computers 7
+```
+
+For private results and destruction evidence, prepare the P0 input
+and use the same serial headless protocol as above. Reuse existing
+recordings when available. Each capture refuses an existing output.
+
+```sh
+d=analysis/raw/mcr14
+mkdir -p "$d"
+build/core/mcr_versus_tracks /mnt/asphalt/datfile.dat --course 0 --computers 1 --emit-input >"$d/p0.txt"
+build/core/mcr_versus_tracks /mnt/asphalt/datfile.dat --course 0 --computers 1 --emit-input --format shim >"$d/versus-course0-easy-1cpu-input-shim.txt"
+xvfb-run -a -s '-screen 0 640x480x24' python3 analysis/scripts/mcr-versus-frontend-smoke.py "$d/finish" --finish "$d/p0.txt"
+xvfb-run -a -s '-screen 0 640x480x24' python3 analysis/scripts/mcr-versus-frontend-smoke.py "$d/grid" --computers 7 --idle
+xvfb-run -a -s '-screen 0 640x480x24' python3 analysis/scripts/mcr-versus-frontend-smoke.py "$d/hard" --level hard --observe
+python3 -m analysis.qa_harness.capture_mcr14_results capture
+python3 -m analysis.qa_harness.capture_mcr14_results summarize
+python3 -m analysis.qa_harness.capture_mcr14_difficulty capture hard --input-variant effects
+python3 -m analysis.qa_harness.capture_mcr14_difficulty compare hard --input-variant effects
+```
+
+The result validator expects the fixed pilot spans and their observed finish
+window. The interactive menu stays open to the runner deadline. This
+visual-only protocol checks the runout and the selected frames independently
+from the clean-exit oracle. Its first local run is preserved with the old
+validator's failure and separately reviewed in [the results note](../analysis/evidence/MCR-14-RESULTS.md#natural-versus-results).
+
+### Same-seed Versus comparisons
+
+Start with the [asset-free CI case](CI.md#seeded-versus-regression).
+For local race checks, keep the same seed, profile, grid, upgrades,
+difficulty, track, laps, render stride and human inputs. Use the unsigned 32-bit seed argument at 0x4191a7
+before any setup draws. The port accepts `MCR_QA_VERSUS_SEED` on roster creation. The original QA
+shim accepts `FUN_ORACLE_SEED`. Neither side reseeds on course relaunch.
+
+Reuse the saved primary and independent repeat. The Hard protocol leaves
+the human stationary, compares seven computers through tick 4000 and
+records every pair with `FUN_COLLISION_TRACE=2`. Mode 1 retains its
+historical row cap. Offline feeds captured observations to the controller.
+Live takes only setup, the time limit and P0 inputs. Compare the original
+against each phase separately. The Medium protocol leaves all three
+sliders at their defaults (four laps, seven CPUs, 10,000 credits).
+It checks the first 4,000 ticks and adds exact binary32 comparisons
+of the checkpoint fraction and previous/current front and rear probes
+for all eight cars. This window ends during the race.
+
+```sh
+cmake --build --preset core --target mcr_versus_grid_shadow mcr_versus_replay mcr_versus_tracks
+for seed in 25743 4294967295; do
+  for phase in offline live; do
+    python3 -m analysis.qa_harness.versus_grid --late-seed "$seed" --phase "$phase" --repeat
+  done
+done
+for phase in offline live; do
+  python3 -m analysis.qa_harness.versus_grid --late-seed 0 --defaults --phase "$phase" --repeat
+done
+python3 -m analysis.qa_harness.versus_grid --late-seed 4294967295 --effects --phase live --repeat
+for phase in repeat offline live; do
+  python3 -m analysis.qa_harness.cpu_comparison --scenario jump --phase "$phase"
+done
+python3 -m analysis.qa_harness.versus_rematch --repeat
+python3 -m analysis.qa_harness.versus_grid_rematch --repeat
+```
+
+The effects case uses eleven existing render boundaries on the Hard
+holdout and compares the shared cosmetic state, anchors, message timers
+and active debris. The Jumpjet case uses one Hard CPU on course 9 with
+162,000 credits and seed 18. The rematches start the human at tick 600.
+With one Easy CPU and seed 10000 the first race ends at 3656. With seven
+Hard CPUs and seed 42 it ends at 3596. Each comparison continues through
+tick 960 of the second race. Both retain the gameplay RNG, command and
+controller sequence across launches. Each separately checks the second
+grid and finish samples. The eight-car protocol also checks all 127,680
+pair calls and the counters underlying the results table.
+
+To make **new** observations, follow the isolated runner requirements
+above. Preserve existing captures, profiles and archived shims. Run each
+capture serially with a fresh output path and a successful isolation smoke.
+Generate both rematch scripts once and keep their exact hashes. The
+seven-CPU results and rating frames use the QA runner's bounded extended
+capture window. Keep other work off the isolated runner during capture.
+
+```sh
+d=analysis/raw/versus-rematch
+mkdir -p "$d"
+tracks=build/core/mcr_versus_tracks
+"$tracks" /mnt/asphalt/datfile.dat --course 0 --computers 1 --pilot-start 600 --max-ticks 4000 --emit-input >"$d/p0.txt"
+"$tracks" /mnt/asphalt/datfile.dat --course 0 --computers 1 --pilot-start 600 --max-ticks 4000 --emit-input --format shim >"$d/p0-shim.txt"
+grid_input() {
+  "$tracks" /mnt/asphalt/datfile.dat --difficulty hard --computers 7 --seed 42 --course 0 \
+    --pilot-start 600 --max-ticks 3980 --money 11000 --laps 1 --emit-input "$@"
+}
+grid_input >"$d/grid-p0.txt"
+grid_input --format shim >"$d/grid-shim.txt"
+bash analysis/scripts/run-mcr03-wine.sh --smoke-only /mnt/asphalt
+python3 -m analysis.qa_harness.versus_late_grid --seed 25743
+python3 -m analysis.qa_harness.versus_late_grid --seed 25743 --repeat
+python3 -m analysis.qa_harness.versus_rematch --input "$d/p0-shim.txt"
+python3 -m analysis.qa_harness.versus_rematch --input "$d/p0-shim.txt" --repeat
+python3 -m analysis.qa_harness.versus_grid_rematch --input "$d/grid-shim.txt"
+python3 -m analysis.qa_harness.versus_grid_rematch --input "$d/grid-shim.txt" --repeat
+python3 -m analysis.qa_harness.versus_jump
+python3 -m analysis.qa_harness.versus_jump --repeat
+```
+
+Repeat the two grid commands with `--seed 4294967295` for the Hard holdout
+and with `--seed 0 --defaults` for the Medium window. For the separate
+effects capture use `--seed 4294967295 --effects` on both calls. Preserve the literal
+zero in the config and native launch.
+The private SDL smoke exercises normal menus, including pause and resume.
+Use a fresh ignored directory per run. These checks read the same original
+observations, compare command bits, target, health and activity exactly
+and bound X/Y error at `1e-6`. The SDL `--effects` run also requires
+identical PPM files from the original repeat and compares the entire
+640×480 RGB565 image at each of the eleven ticks. The first difference
+reports tick, pixel and both words. See the [crash and HUD comparison](../analysis/evidence/MCR-14-RESULTS.md#crash-and-hud-comparison)
+for the diagnostic smoke observation and its separate scope.
+
+```sh
+smoke=analysis/scripts/mcr-versus-frontend-smoke.py
+xvfb-run -a -s '-screen 0 640x480x24' python3 "$smoke" "$d/grid" --compare-grid --computers 7 --level hard --seed 25743
+xvfb-run -a -s '-screen 0 640x480x24' python3 "$smoke" "$d/defaults" --compare-grid --computers 7 --level medium --money 10000 --laps 4 --seed 0
+xvfb-run -a -s '-screen 0 640x480x24' python3 "$smoke" "$d/rematch" --compare-rematch "$d/p0.txt"
+xvfb-run -a -s '-screen 0 640x480x24' python3 "$smoke" "$d/grid-rematch" --compare-rematch "$d/grid-p0.txt" --computers 7 --level hard --seed 42
+xvfb-run -a -s '-screen 0 640x480x24' python3 "$smoke" "$d/effects" --compare-grid --computers 7 --level hard --seed 4294967295 --effects
+```
+
+For [checkpoint order](../analysis/evidence/MCR-14-CPU.md#v17-simultaneous-checkpoint-crossings),
+run the asset-free session tests and the prepared course 30 test.
+The latter requires the pinned DAT.
+
+```sh
+cmake --build --preset core --target mcr_time_trial_session_tests mcr_course_payload_asset_tests
+ctest --preset core --no-tests=error -R '^(time-trial-session|course-candidate-local-asset)$' --output-on-failure
+```
+
+For the native sweep use a release build. Only the QA tool uses a
+keyboard pilot. It generates P0 controls in six-tick spans. Each of
+the other seven cars uses its own production controller.
+
+```sh
+cmake -S . -B build/mcr14-release -G Ninja -DMCR_BUILD_TESTS=ON -DMCR_BUILD_VIEWER=OFF -DCMAKE_BUILD_TYPE=Release
+cmake --build build/mcr14-release --target mcr_versus_tracks
+for level in easy medium hard; do
+  build/mcr14-release/mcr_versus_tracks /mnt/asphalt/datfile.dat --difficulty "$level" --all-tracks --computers 7 --max-ticks 16000
+done
+tracks=build/mcr14-release/mcr_versus_tracks
+dat=/mnt/asphalt/datfile.dat
+for i in 0 1 2 3 4 5 6 7; do
+  "$tracks" "$dat" --model "$i" --upgrade "$((i % 6))" --computers "$((1 + i % 7))" \
+    --money 162000 --seed "$((25743 + i))" --difficulty medium --course "$((i * 4))" --max-ticks 24000
+done
+"$tracks" "$dat" --difficulty hard --course 4 --computers 7 --money 162000 --model 7 --upgrade 5 --laps 8 --max-ticks 80000
+"$tracks" "$dat" --difficulty medium --course 0 --computers 7 --money 10000 --laps 4 --max-ticks 48000
+```
+
+To repeat the [Hard Stallion regression](../analysis/evidence/MCR-14-RESULTS.md#hard-course-0-shadow-and-audio-regression)
+through the normal frontend, use a new directory. The synthetic local
+driver selects paint 8. The smoke test checks the countdown and finish
+gates and verifies that each skid starts at its own wheel's projected
+point or previous endpoint. It preserves first-race requests and trails
+as `race1-audio.csv` and `race1-skids.csv`. Audio defaults to the dummy
+driver. On Linux, `--record-audio` saves private SDL disk output through
+tick 480 in `race1-start.raw` (48 kHz stereo float32 little-endian). For
+this grid it also checks the [idle engine waveform](../analysis/evidence/MCR-14-RESULTS.md#vehicle-loops-and-wheel-trails).
+Keep this recording with the ignored local captures.
+
+```sh
+cmake --preset release
+cmake --build --preset release --target mini-car-racing mcr_versus_tracks
+d=$(mktemp -d analysis/raw/versus-hard-XXXXXXXX)
+build/release/mcr_versus_tracks /mnt/asphalt/datfile.dat --course 0 --computers 7 \
+  --model 7 --money 162000 --difficulty hard --laps 4 --max-ticks 24000 --emit-input >"$d/control.txt"
+xvfb-run -a -s '-screen 0 640x480x24' python3 analysis/scripts/mcr-versus-frontend-smoke.py \
+  "$d/run" --exe build/release/mini-car-racing --model 7 --emblem 8 --level hard \
+  --computers 7 --money 162000 --laps 4 --record-audio --finish "$d/control.txt"
+```
+
+For the [Stallion launch and exhaust check](../analysis/evidence/MCR-14-RESULTS.md#stallion-launch-and-nitro-exhaust),
+use the same build. This buys the upgrades in the garage, holds the
+accelerator from green and, in the Nitro case, presses the extra key
+at tick 420. The Versus QA script uses bit `0x400` for that action.
+`MCR_QA_INPUT_PACED=1` uses the live clock. The smoke script requests
+`MCR_QA_VERSUS_MOTION` for snapshots every six ticks through tick 600.
+
+```sh
+d=$(mktemp -d analysis/raw/versus-stallion-XXXXXXXX)
+for cars in 0 7; do
+  for launch in stock upgraded nitro; do
+    xvfb-run -a -s '-screen 0 640x480x24' python3 analysis/scripts/mcr-versus-frontend-smoke.py \
+      "$d/$cars-$launch" --exe build/release/mini-car-racing --model 7 --emblem 8 --level hard \
+      --computers "$cars" --money 162000 --laps 4 --stallion "$launch"
+  done
+done
+```
+
+For the focused Clang address and undefined behavior checks use a separate build.
+
+```sh
+san=build/mcr14-san
+cmake -S . -B "$san" -G Ninja -DMCR_BUILD_VIEWER=OFF -DMCR_BUILD_TESTS=ON \
+  -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=Debug \
+  -DCMAKE_CXX_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer -gline-tables-only'
+cmake --build "$san" --target mcr_versus_tracks mcr_versus_replay mcr_versus_grid_shadow \
+  mcr_cpu_driver_tests mcr_versus_results_tests mcr_versus_roster_tests mcr_cpu_parameters_tests \
+  mcr_opponent_course_navigation_tests mcr_fun_vehicle_collision_pass_tests \
+  mcr_vehicle_render_data_tests mcr_versus_seed_regression_tests mcr_time_trial_session_tests \
+  mcr_original_physics_tests mcr_fun_destruction_effects_tests mcr_fun_rear_pool_tests
+export ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1
+ctest --test-dir "$san" --output-on-failure \
+  -R '^(cpu-parameters|cpu-driver|opponent-course-navigation|versus-results|versus-roster|fun-vehicle-collision-pass|vehicle-render-data|versus-seed-regression|time-trial-session|original-physics|fun-destruction-effects|fun-rear-pool)$'
+for course in 0 4; do
+  "$san/mcr_versus_tracks" /mnt/asphalt/datfile.dat --computers 7 --difficulty hard --course "$course" --max-ticks 16000
+done
+"$san/mcr_versus_tracks" /mnt/asphalt/datfile.dat --computers 7 --difficulty easy --course 30 --max-ticks 16000
+```
+
 ### Fun capture v2
 
 Use [the scenario registry](../analysis/qa_harness/fun_cases.py) to

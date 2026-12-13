@@ -123,7 +123,7 @@ controls are not visible locally.
 | Defaults | Laps 4, Computer 7 (one player) or 6 (two), Money 10000 |
 | Laps slider at x=386 / x=486 (y=201) | 1 / 8 |
 | Computer slider at x=386 (y=234) | 0 |
-| Money slider at x=486 (y=267) | 162000 |
+| Money slider at x=386 / x=486 (y=267) | 11000 / 162000 |
 | `Cancel` (394,300) | `Really exit game?`; `No` keeps the edited values; `Yes` goes to Main menu |
 | `Ok` (231,300) | `Choose your car` |
 

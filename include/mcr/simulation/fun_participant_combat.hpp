@@ -236,7 +236,6 @@ private:
         OriginalVehicleState car;
         FunRefillState equipment;
         FunVehicleLifecycle lifecycle;
-        FunLowHealthLatch low_health;
         FunParticipantFrontCombat front;
         FunRearActionSampler rear_sampler;
         std::vector<std::array<float, 3U>> pending_clusters;

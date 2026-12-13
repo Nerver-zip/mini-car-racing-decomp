@@ -1,9 +1,9 @@
 #pragma once
 
-#include "mcr/simulation/original_physics.hpp"
-#include "mcr/simulation/fun_gameplay_rng.hpp"
+#include "mcr/simulation/fun_cosmetic_rng.hpp"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 
 namespace mcr::simulation {
@@ -91,14 +91,5 @@ private:
     std::int32_t particle_cursor_{};
     std::array<Particle, particle_capacity> particles_{};
 };
-
-// Definition 9 (Armor Up) contact, 0x410034..0x410081: the latch is cleared,
-// health becomes the upgraded maximum (+0x904 -> +0x908, equal to max_health
-// in this model) without comparing with the current health. The caller
-// consumes the object.
-inline void fun_armor_up_pickup(OriginalVehicleState& car, FunLowHealthLatch& latch) noexcept {
-    latch.clear();
-    car.current_health = car.max_health;
-}
 
 } // namespace mcr::simulation

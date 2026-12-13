@@ -539,6 +539,37 @@ int main(int argc, char** argv) {
               "muzzle: the first update after reset uses the car's current pitch");
     }
 
+    // Hard Versus seed 25743, tick 3084. Contact (5,3) changes both
+    // position and yaw after movement publishes the rotation matrix.
+    {
+        auto course = CourseCollisionWorld::flat_plane(40.0F);
+        FunFrontProjectileWorld world(course);
+        world.reset({2, -1, -1}, 5);
+        auto car = car_at(-0.09785398082749452, -1.9134591695477354, 0.,
+                          1.4269535306033485, 0.14334727321693977, 0.9896724504912057, 0.);
+        car.movement_rotation = original_vehicle_rotation_matrix(car);
+        car.pos_x = -0.09843667047971394;
+        car.pos_y = -1.912529380395739;
+        car.yaw = 1.4262218857618165;
+        auto ammo = one_round();
+        world.update(car, params, muzzle_extent, ammo, {true, false, false}, {true, false, false});
+        check(world.shots().size() == 1 &&
+              world.shots()[0].motion.direction.x == 0.14334724843502045F &&
+              world.shots()[0].motion.direction.y == 0.9896724820137024F &&
+              world.shots()[0].motion.position.x == -0.08027258515357971F &&
+              world.shots()[0].motion.position.y == -1.7871241569519043F,
+              "launch uses the movement basis and the corrected position");
+    }
+
+    // Medium Versus, 1776. Rounding the products before fsqrt moves
+    // both components by one ULP and changes the impulse at tick 1808.
+    {
+        const mcr::formats::AsphaltDuellCoursePoint forward{-0.9988764524459839F, -0.04738978296518326F, 0};
+        const auto shots = spawn_fun_straight_projectiles({}, {}, forward, 0, 1, 1);
+        check(shots.size() == 1 && shots[0].direction.x == forward.x && shots[0].direction.y == forward.y,
+              "unit vector uses the stored norm after the full dot product");
+    }
+
     // Pitched muzzle direction (FUN_0040aef0 0x40b0b9..0x40b0cb and FUN_00408590
     // 0x409404..0x40948c). The origin uses the car matrix at car+0x56c, and the
     // direction is its first column. That matrix is built as R_yaw R_pitch(-pitch)

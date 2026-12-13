@@ -48,6 +48,7 @@ void emit_rear_cues(CombatCueLog* log, const FunRearMineWorld::Update& update,
         for (const auto& contact : update.ordered_contact_cues) {
             using Kind = FunRearMineWorld::ContactCueKind;
             const auto cue = contact.kind == Kind::armor ? audio::CombatCue::armor_pickup
+                : contact.kind == Kind::event_zero ? audio::CombatCue::versus_pickup
                 : contact.kind == Kind::ammo ? audio::CombatCue::ammo_pickup
                 : contact.kind == Kind::shield ? audio::CombatCue::shield_block
                 : contact.kind == Kind::impact ? audio::CombatCue::rear_explode

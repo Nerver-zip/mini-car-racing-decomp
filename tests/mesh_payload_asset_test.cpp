@@ -199,6 +199,14 @@ int main(int argc, char** argv) {
 
             const auto start_half_extent =
                 mcr::simulation::original_model_start_half_extent(*mesh);
+            if (family.model_index == 1) {
+                // 0x4081bd..e3 stores the two signed offsets independently.
+                const auto start = mcr::simulation::make_original_vehicle_start_state({}, *mesh);
+                if (start_half_extent != 0.12241797149181366F ||
+                    start.rear_probe_offset != -0.12241797894239426F) {
+                    return fail("model 1 has asymmetric front and rear route probes");
+                }
+            }
             const auto start_camera_center =
                 mcr::simulation::original_model_start_camera_center(*mesh);
             const auto contact_anchors =
@@ -221,8 +229,12 @@ int main(int argc, char** argv) {
             ++finite_start_camera_centers;
             ++finite_model_contact_anchor_sets;
 
+            std::array<bool, 9> components{};
             for (std::size_t face_index = 0; face_index < mesh->face_count;
                  ++face_index) {
+                const auto group = mesh->component_group_id(face_index);
+                if (!group) return fail("missing destruction group");
+                if (*group >= 1 && *group <= components.size()) components[*group - 1] = true;
                 const auto face = mesh->face(face_index);
                 if (!face) {
                     return fail("a face view exceeded the validated mesh extent");
@@ -253,6 +265,10 @@ int main(int argc, char** argv) {
                     return fail("a face texture selector is outside the texture table");
                 }
             }
+            constexpr std::array<std::size_t, 8> component_counts{3, 3, 3, 2, 3, 4, 3, 4};
+            for (std::size_t group = 0; group < components.size(); ++group)
+                if (components[group] != (group < component_counts[family.model_index]))
+                    return fail("unexpected vehicle destruction group membership");
             for (const auto& texture : mesh->textures) {
                 const auto pixel_count =
                     static_cast<std::uint64_t>(texture.width) * texture.height;

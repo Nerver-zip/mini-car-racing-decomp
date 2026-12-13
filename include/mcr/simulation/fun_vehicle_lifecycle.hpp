@@ -42,7 +42,7 @@ public:
             // 0x40d380 leaves +0x894 and +0x898 latched. Inactive
             // human polls still reach the latch before the next activation.
             // FUN_0040d380 clears the EMP mask and protection at destruction.
-            car.emp.mask = 0U;
+            car.clear_destroyed_effects();
             if (fun_protection) *fun_protection = 0U;
         }
     }
@@ -77,6 +77,7 @@ private:
                 car.forward_x = initial_.forward_x; car.forward_y = initial_.forward_y;
             }
         }
+        car.low_health.clear();  // 0x40ab56
         car.current_health = car.max_health;
         car.fun_last_damage_source = -1;  // 0x40ab62 leaves +0xb0c alone.
         car.fun_self_damage_penalty = false;
@@ -87,6 +88,8 @@ private:
         // 0x40ab00 also preserves the current human poll.
         // FUN_0040ab00 0x40ab43 clears the electronics mask on activation.
         car.emp.mask = 0U;
+        car.push_ticks = car.smoke_suppress_ticks = 0;
+        car.skidmark_active = 0U;
         car.car_active = true;
     }
     OriginalVehicleState initial_;

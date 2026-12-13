@@ -862,7 +862,328 @@ void test_substitution() {
     }
 }
 
+void test_versus_finish_audio() {
+    // Two separate lanes, start, checkpoint, finish. The lap limit is one
+    // while the participant count is two.
+    const auto world = ground_course(40.0F);
+    std::array<RaceDriverSetup, 2> grid{};
+    for (unsigned i = 0; i < grid.size(); ++i) {
+        auto& spec = grid[i];
+        spec.car = car_at(-0.5, i ? 1.0 : -1.0, 0.0);
+        spec.parameters = fixture_params();
+        spec.route.start_stage = 3;
+        spec.route.probe_half_extent = 0.05F;
+        spec.route.required_checkpoints = 1;
+        spec.route.segments = {{0, 2, 0, -2, 0, 2, 0}, {1, 2, 1, -2, 1, 1, 0},
+                               {2, 2, 2, -2, 0, 2, 0}};
+        spec.collision = box_inputs();
+        spec.computer_controlled = i == 1;
+    }
+    RaceDrivers race(world, grid);
+    std::array<RaceRequest, 2> requests{};
+    unsigned first = 0, last = 0;
+    for (int tick = -1; tick < 500; ++tick) {
+        for (auto& request : requests) request.input.throttle = tick >= 0;
+        (void)race.step(requests);
+        for (const auto& cue : race.cues()) {
+            if (cue.cue == mcr::audio::CombatCue::segment_362) {
+                ++first;
+                check(cue.has_position && cue.position[1] < 0 && cue.volume == 255 &&
+                      race.session(0).finished(), "key 362 follows first driver at finish only");
+            }
+            if (cue.cue == mcr::audio::CombatCue::finish) {
+                ++last;
+                check(cue.has_position && cue.position[1] > 0 && !cue.volume &&
+                      race.session(1).finished(), "last driver receives positional key 363");
+            }
+        }
+    }
+    check(first == 1 && last == 1, "finish cues occur once through the runout");
+    // 0x408521 clears +0x89c at the lock, even on the CPU hold path.
+    // Exercise both a sixth-tick human poll and a CPU-only tick.
+    for (auto& spec : grid) {
+        spec.front_ids = {2, -1, -1};
+        spec.inventory = ammo(1);
+        spec.inventory.extra_capacity = spec.inventory.extra_remaining = 1;
+        spec.extra_id = 1;
+    }
+    RaceDrivers locked(world, grid);
+    requests = {};
+    for (int tick = -1; tick < 500; ++tick) {
+        for (auto& request : requests) request.input.throttle = tick >= 0;
+        (void)locked.step(requests);
+    }
+    for (auto& request : requests) request.input.buttons = 9;
+    for (int tick = 500; tick <= 505; ++tick) (void)locked.step(requests);
+    for (unsigned i = 0; i < 2; ++i) {
+        const auto& car = locked.car(i);
+        check(car.finish_lock && car.ctrl_buttons_target == 9 && !car.ctrl_buttons &&
+              !car.previous_action_buttons && !car.booster_timer &&
+              locked.inventory(i).front[0].remaining == 1 && locked.inventory(i).extra_remaining == 1 &&
+              locked.projectiles().shots().empty(), "finish lock suppresses actions and preserves ammunition");
+    }
+}
+
+void test_versus_stuck_damage() {
+    const auto world = ground_course(4.F);
+    std::array<RaceDriverSetup, 2> grid{};
+    for (unsigned i = 0; i < 2; ++i) {
+        grid[i].car = car_at(i ? 1.5 : -1.5, 0., 0., 60);
+        grid[i].route.start_stage = 3;
+        grid[i].parameters = fixture_params();
+        grid[i].collision = box_inputs();
+    }
+    auto& cpu = grid[1];
+    cpu.parameters.model_contact_anchors.emplace();
+    cpu.computer_controlled = true;
+    cpu.controller = original_cpu_parameters(24, CpuDifficulty::easy);
+    cpu.inventory.special_remaining = 1;
+    cpu.car.barrier_seconds = 6.F;
+    cpu.car.barrier_longitudinal = -1.F;
+    cpu.car.fun_last_damage_source = 0;
+    OpponentCourseNavigation course;
+    course.links.resize(1);
+    RaceDrivers race(world, grid, course);
+    std::array<RaceRequest, 2> requests{};
+    (void)race.step(requests);
+    const auto& car = race.car(1);
+    check(car.current_health == 59 && car.fun_last_damage_source == -1 &&
+          car.fun_recent_damage_ticks == 39 && race.inventory(1).special_remaining == 1,
+          "recovery damage precedes the motion countdown and retains protection");
+}
+
+void test_versus_destruction_cause() {
+    const auto world = ground_course(4.F);
+    std::array<RaceDriverSetup, 2> grid{};
+    for (unsigned i = 0; i < grid.size(); ++i) {
+        auto& spec = grid[i];
+        spec.car = car_at(i ? 1.5 : -1.5, 0., 0.);
+        spec.parameters = fixture_params();
+        spec.route.start_stage = 3;
+        spec.collision = box_inputs();
+        spec.computer_controlled = i == 1;
+    }
+    std::array<RaceRequest, 2> requests{};
+    for (int cause : {-1, 0, 1}) {
+        grid[1].car.current_health = -1;
+        grid[1].car.fun_last_damage_source = cause;
+        grid[1].car.vel_x = 0.5;
+        grid[1].parameters.model_contact_anchors.emplace();
+        grid[1].parameters.model_contact_anchors->center_offset = 0.125F;
+        FunCosmeticRng shared;
+        RaceDrivers race(world, grid, {}, &shared);
+        (void)race.step(requests);
+        race.publish_render_anchors();
+        const auto previous_x = static_cast<float>(race.car(1).pos_x);
+        (void)race.step(requests);
+        check(shared.state_value() != 0 && shared.state_value() == race.cosmetic_state(),
+              "the explosion advances the session cosmetic stream");
+        auto next = grid;
+        next[1].previous_render_anchor = race.render_anchor(1);
+        RaceDrivers rematch(world, next, {}, &shared);
+        check(rematch.cosmetic_state() == race.cosmetic_state() &&
+              rematch.render_anchor(1) == race.render_anchor(1),
+              "the next grid keeps the stream and last published anchor until render");
+        const auto& results = race.results();
+        check(!race.car(1).car_active &&
+              results.award({0, 0, false}, 0).kills == (cause == 0) &&
+              results.award({1, 1, true}, 0).accidents == (cause == 1),
+              "Versus uses the last published damage cause including self and uncredited damage");
+        check(race.attack_bonus(0).count == (cause == 0) && race.attack_bonus(1).count == 0 &&
+              (cause != 0 || race.attack_bonus(0).timer == 180),
+              "only another driver earns a timed attack bonus");
+        const auto effects = race.impacts();
+        check(effects.size() == 1 && effects[0].slot == 24 && effects[0].frame == 0 &&
+              effects[0].countdown == 3 && effects[0].position.x == previous_x - 0.125F &&
+              !effects[0].attached && race.car(1).pos_x > previous_x,
+              "the even-tick CPU explosion uses the previous render anchor and ages once");
+        check(race.debris(1).size() == 14 && race.debris(1).back().active &&
+              race.debris(1).back().x == static_cast<float>(race.car(1).pos_x) &&
+              race.debris(1).back().angle_x == 0 && !race.debris(0).back().active,
+              "only the destroyed CPU gets debris, at its new physics position");
+        check(race.render_anchor(1)[0] == effects[0].position.x,
+              "physics ticks leave the render anchor untouched");
+        race.publish_render_anchors();
+        check(race.render_anchor(1)[0] == effects[0].position.x,
+              "the next render skips the inactive CPU");
+        const auto stopped_timer = race.last_lap_timer(1);
+        (void)race.step(requests);
+        check(race.last_lap_timer(1) == stopped_timer && race.last_lap_timer(0) < stopped_timer,
+              "the inactive CPU's HUD countdown pauses");
+        check(race.debris(1).back().angle_x == race.debris(1).back().omega_x,
+              "fragments start moving on the tick after destruction");
+        for (int tick = 2; tick < 99; ++tick) (void)race.step(requests);
+        check(race.impacts().size() == 1 && race.impacts()[0].frame == 24,
+              "the explosion persists through the last frame");
+        (void)race.step(requests);
+        check(race.impacts().empty() && !race.car(1).car_active,
+              "the explosion ends before the respawn");
+    }
+}
+
+void test_versus_smoke_order() {
+    // V14. The 12 emissions at 544..555 leave three ribbon quads at
+    // 560. Projectiles write before aging, unlike the wheel trails.
+    OriginalSmokePool smoke;
+    smoke.start_versus(8);
+    const auto emitter = smoke.allocate_dynamic();
+    check(emitter == 32U, "full grid reserves the first 32 emitters");
+    if (!emitter) return;
+    OriginalSmokePuff puff{};
+    puff.kind = 0;
+    puff.lifetime = original_smoke_initial_lifetime(0, 0);
+    for (int t = 0; t <= 560; ++t) {
+        if (t >= 544 && t <= 555) smoke.emit_projectile(*emitter, puff);
+        smoke.step_lifetimes();
+        check(smoke.cursor_gate() == static_cast<unsigned>((561 - t) % 3),
+              "Versus gate phase follows the original coordinator clock");
+    }
+    const auto trail = smoke.wheel_trail_puffs(*emitter);
+    check(trail.size() == 4 && trail[0].sequence == 11 && trail[0].lifetime == 18 &&
+          trail[1].sequence == 8 && trail[1].lifetime == 15 &&
+          trail[2].sequence == 5 && trail[2].lifetime == 12 &&
+          trail[3].sequence == 2 && trail[3].lifetime == 9,
+          "original four surviving points at 560");
+
+    const auto world = ground_course(4.F);
+    std::array<RaceDriverSetup, 2> grid{};
+    for (std::size_t i = 0; i < grid.size(); ++i) {
+        auto& d = grid[i];
+        d.car = car_at(i ? 1.5 : -1.5, 0., 0.);
+        d.car.smoke_suppress_ticks = 72;
+        d.route.start_stage = 3;
+        d.parameters = fixture_params();
+        d.collision = box_inputs();
+        d.computer_controlled = i == 1;
+    }
+    grid[0].car.current_health = -1;
+    RaceDrivers race(world, grid);
+    std::array<RaceRequest, 2> requests{};
+    (void)race.step(requests);
+    for (int t = 0; t <= 3; ++t) {
+        (void)race.step(requests, nullptr, &smoke);
+        check(smoke.reserved_emitters() == 8U && smoke.wheel_trail_puffs(32).empty(),
+              "new grid clears all old emitters and reserves four per driver");
+        check(!race.car(0).car_active && smoke.wheel_trail_puffs(0).empty(),
+              "destruction precedes wheel emission on the same tick");
+        check(smoke.cursor_gate() == static_cast<unsigned>((3 - t) % 3),
+              "the shared gate still advances once while P0 is inactive");
+    }
+    const auto cpu = smoke.wheel_trail_puffs(4);
+    check(cpu.size() == 2 && cpu[0].sequence == 3 && cpu[1].sequence == 2,
+          "CPU wheels use the post-aging gate on every tick");
+}
+
+void test_driver_damage_smoke() {
+    const auto world = ground_course(4.0F);
+    std::array<RaceDriverSetup, 2> grid{};
+    for (unsigned i = 0; i < 2; ++i) {
+        auto& spec = grid[i];
+        spec.car = car_at(i ? 1.5 : -1.5, 0.0, 0.0);
+        spec.parameters = fixture_params();
+        spec.route.start_stage = 3;
+        spec.collision = box_inputs();
+        spec.computer_controlled = i == 1;
+    }
+    for (unsigned damaged = 0; damaged < 2; ++damaged) {
+        grid[damaged].car.current_health = 29;
+        grid[1 - damaged].car.current_health = 30;
+        RaceDrivers race(world, grid);
+        std::array<RaceRequest, 2> requests{};
+        (void)race.step(requests); // neutral setup
+        (void)race.step(requests);
+        const auto& smoke = race.car(damaged).low_health;
+        check(smoke.latched() && smoke.particle_cursor() == 0,
+              "damage latches before the first smoke particle");
+        (void)race.step(requests);
+        const auto& first = smoke.particles()[0];
+        check(first.active && first.age == 1 && first.velocity_known,
+              "a damaged driver emits a renderable particle on the next tick");
+        for (int tick = 0; tick < 4; ++tick) (void)race.step(requests);
+        check(first.age == 5 && smoke.particle_cursor() == 2 &&
+              !race.car(1 - damaged).low_health.latched(),
+              "one smoke update per tick, independent of driver and controller");
+    }
+}
+
+void test_versus_equipment() {
+    const auto world = ground_course(4.0F);
+    std::array<RaceDriverSetup, 2> grid{};
+    for (unsigned i = 0; i < 2; ++i) {
+        auto& spec = grid[i];
+        spec.car = car_at(i ? 1.5 : -1.5, 0.0, 0.0);
+        spec.parameters = fixture_params();
+        spec.route.start_stage = 3;
+        spec.collision = box_inputs();
+        spec.computer_controlled = i == 1;
+        spec.front_ids = {0, 1, 7};
+        spec.rear_id = 0;
+        spec.extra_id = 1;
+        for (auto& slot : spec.inventory.front) slot = {1, 1, 1};
+        spec.inventory.rear_remaining = 2;
+        spec.inventory.extra_remaining = 1;
+    }
+    RaceDrivers race(world, grid);
+    std::uint32_t rng = 0x12345678U;
+    unsigned draws = 0;
+    race.initialize_objects(rng, {[](void* p, PickupDraw, std::uint32_t, std::uint32_t,
+                                    std::uint32_t) noexcept { ++*static_cast<unsigned*>(p); }, &draws});
+    const auto& pickups = race.pickups().objects();
+    check(pickups.size() == 15 && pickups[0].definition == 5 && pickups[8].definition == 5 &&
+          pickups[9].definition == 9 && draws >= 60 && draws % 4 == 0,
+          "Versus allocates event-zero objects before repairs with four draws per attempt");
+    const auto o = race.observe_cpu(1);
+    check(o.front[0].automatic && o.front[1].flag_1 && o.front[1].flag_3 &&
+          o.front[2].flag_2 && o.front[2].flag_3 && !o.front[2].automatic,
+          "CPU derives slot flags from the equipped definition");
+    std::array<RaceRequest, 2> requests{};
+    const auto& pool = race.rear_world().object_clock().pool;
+    check(pool.at(0).timer == 0x40000000, "initial pool timer before neutral update");
+    (void)race.step(requests); // init
+    check(pool.at(0).timer == 0x3fffffff, "neutral update ages initial objects");
+    (void)race.step(requests); // tick 0, human poll
+    check(pool.at(0).timer == 0x3ffffffe, "first human poll is the second pool update");
+    for (auto& r : requests) r.input.buttons = 24;
+    (void)race.step(requests); // tick 1
+    check(pool.at(15).timer == 0x3fffffff, "new rear object ages once on deployment");
+    check(race.inventory(1).rear_remaining == 1 && race.inventory(1).extra_remaining == 0 &&
+          race.car(1).booster_timer == 168 && race.observe_cpu(1).tactics.vehicle_field_a38,
+          "computer input bypasses human poll and publishes successful rear action");
+    check(!race.cues().empty() && race.cues().front().source_participant == 1 &&
+          race.cues().front().cue == mcr::audio::CombatCue::rear_drop_mine,
+          "rear cue records the computer that deployed it");
+    check(race.inventory(0).rear_remaining == 2 && race.inventory(0).extra_remaining == 1,
+          "human special actions wait for the next poll");
+    for (unsigned i = 2; i <= 6; ++i) (void)race.step(requests);
+    check(race.inventory(0).rear_remaining == 1 && race.inventory(1).rear_remaining == 1 &&
+          race.rear_world().mines().size() == 2 && race.rear_world().mines()[0].deployer == 1,
+          "held action is consumed once with one shared ordered object pool");
+    check(race.inventory(0).extra_remaining == 0 && race.car(0).booster_timer == 168,
+          "human Nitro activates on the sixth tick");
+    check(!race.observe_cpu(1).tactics.vehicle_field_a38,
+          "refresh consumes rear acknowledgement even during scripted substitution");
+    VersusPickupEvent event;
+    event.collect();
+    event.collect();
+    check(event.count == 2 && event.combo == 2 && event.timer == 180,
+          "event total and combo accumulate on repeated contacts");
+    event.timer = 0;
+    event.collect();
+    check(event.count == 3 && event.combo == 1 && event.timer == 180, "expired combo resets");
+    requests[1].input.buttons = 32;
+    try {
+        (void)race.step(requests);
+        check(false, "unknown button accepted");
+    } catch (const std::invalid_argument&) {}
+}
+
 int main() {
+    test_versus_finish_audio();
+    test_versus_stuck_damage();
+    test_versus_destruction_cause();
+    test_versus_smoke_order();
+    test_driver_damage_smoke();
+    test_versus_equipment();
     test_substitution();
     test_inputs_are_validated();
     test_pass_matches_production_routine();

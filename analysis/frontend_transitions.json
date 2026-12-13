@@ -416,7 +416,7 @@
    "edges": [
     "versus_options drag_slider_versus_computer -> versus_options:selection_updated"
    ]},
-  {"status": "observed", "evidence": "multi", "quote": "Money slider at x=486 (y=267)",
+  {"status": "observed", "evidence": "multi", "quote": "Money slider at x=386 / x=486 (y=267)",
    "edges": [
     "versus_options drag_slider_versus_money -> versus_options:selection_updated"
    ]},
@@ -532,9 +532,13 @@
    "edges": [
     "course_selector key_escape[selector=time_trial] -> exit_confirmation:transitioned"
    ]},
-  {"status": "observed", "evidence": "local", "quote": "Versus (one and four players) | `Select a course` (League A, records, `Random`), then `Ok` starts the race", "differs": "Original starts the Versus race; native shows the unsupported notice.",
+  {"status": "observed", "evidence": "local", "quote": "Versus (one and four players) | `Select a course` (League A, records, `Random`), then `Ok` starts the race", "differs": "Four local players still stop at the native unsupported notice.",
    "edges": [
     "course_selector confirm_selected_course[selector=versus] -> unsupported_mode_notice:transitioned+launch_unsupported_championship"
+   ]},
+  {"status": "observed", "evidence": "local", "quote": "Versus (one and four players) | `Select a course` (League A, records, `Random`), then `Ok` starts the race",
+   "edges": [
+    "course_selector confirm_selected_course[selector=versus] -> time_trial_race:transitioned+launch_versus"
    ]},
   {"status": "observed", "evidence": "local", "quote": "Versus and Fun course selector `Cancel` shows `Really exit game?`.",
    "edges": [

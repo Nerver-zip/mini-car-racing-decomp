@@ -10,6 +10,7 @@
 #include "mcr/simulation/original_physics.hpp"
 
 #include <array>
+#include <cmath>
 #include <iostream>
 #include <optional>
 #include <vector>
@@ -23,6 +24,16 @@ std::size_t flags_in_pool(const FunObjectClock& clock) {
     for (std::size_t i = 0; i < FunRearObjectPool::capacity; ++i)
         if (clock.pool.is_active(i) && clock.pool.at(i).kind == 11U) ++count;
     return count;
+}
+
+void enable_contact_latch_geometry(OriginalVehicleParameters& params) {
+    params.aspect_scale = 1.0F;
+    OriginalVehicleContactAnchors anchors;
+    anchors.local_points = {{{0.2F, 0.1F, 0.0F}, {0.2F, -0.1F, 0.0F},
+                            {-0.2F, -0.1F, 0.0F}, {-0.2F, 0.1F, 0.0F}}};
+    anchors.longitudinal_field_7d0 = 0.2F;
+    anchors.lateral_field_7d8 = 0.1F;
+    params.model_contact_anchors = anchors;
 }
 
 struct Scenario {
@@ -40,9 +51,11 @@ struct Scenario {
     Scenario() : flag({FunObjectiveCandidate{0, 0, 0, {0.0F, 0.0F, 0.0F}, 0}}, std::nullopt, 1U) {
         flag.use_shared_object_clock(&clock);
         owner.car_active = true;
+        owner.fun_self_index = 0;
         owner.pos_x = -5.0;
         owner.pos_y = -5.0;
         victim.car_active = true;
+        victim.fun_self_index = 1;
         victim.max_health = victim.current_health = 100;
         victim.pos_x = 5.0;
         victim.pos_y = 5.0;
@@ -86,6 +99,10 @@ int main() {
         Scenario s;
         check(s.deploy_result.mine_created && s.rear.mines().size() == 1U, "setup mine is deployed");
         s.place_flag_on_mine();
+        enable_contact_latch_geometry(s.params);
+        const auto& mine = s.rear.mines().back();
+        s.victim.pos_x = static_cast<double>(mine.x) - 0.005;
+        s.victim.pos_y = mine.y;
         check(s.flag.ground_flag().has_value() && flags_in_pool(s.clock) == 1U,
               "flag occupies its pool slot");
         const auto victim_hp = s.victim.current_health;
@@ -100,6 +117,9 @@ int main() {
                   pass.ordered_contact_cues[1].kind == FunRearMineWorld::ContactCueKind::impact,
               "the newer flag cue precedes the older mine cue in the same bucket");
         check(s.victim.current_health < victim_hp, "the victim takes the mine damage in the pass");
+        check(s.victim.original_contact_latched && s.victim.original_contact_mode == 1 &&
+                  std::abs(s.victim.original_contact_along - 0.025F) < 1e-6F,
+              "non-owner rear contact publishes the mode-1 CPU latch");
         check(!s.session.carrier() && !s.flag.flag_collected_by(),
               "a pass contact does not assign the carrier before update()");
         check(s.flag.pass_contact(s.session, 1U, s.victim, s.params) == false,
@@ -172,6 +192,7 @@ int main() {
         hazards[2].x = -8.0F;
         hazards[2].y = -8.0F;
         Scenario s;
+        enable_contact_latch_geometry(s.params);
         FunCourseObjectRegistry registry;
         std::uint32_t course_rng = 1U;
         check(registry.allocate(hazards, s.clock, course_rng), "course records allocate");
@@ -184,6 +205,8 @@ int main() {
                   fun_course_object_radius(8U) == 0.0F,
               "course contact radius is 0.14 for definition 12 and zero otherwise");
         {
+            s.victim.pos_x = 4.995;
+            s.victim.pos_y = 5.0;
             FunRearMineWorld::Update pass;
             RearContactTarget target{1U, s.victim, s.params, s.victim_equipment};
             s.rear.contact_pass(std::span<RearContactTarget>(&target, 1U), pass, nullptr, nullptr,
@@ -193,6 +216,8 @@ int main() {
             check(pass.ordered_contact_cues.size() == 1U &&
                       pass.ordered_contact_cues[0].kind == FunRearMineWorld::ContactCueKind::oil,
                   "oil record emits one oil cue");
+            check(s.victim.original_contact_latched && s.victim.original_contact_mode == 1,
+                  "course-object contact publishes its mode-1 CPU latch");
         }
         // Owner -1: the owner standing on the oil is contacted as well.
         {
@@ -265,6 +290,36 @@ int main() {
                       world.hazards()[0].pool_active,
                   "registered records are pass-owned and pool-active");
         }
+    }
+
+    // 5. Versus event-zero pickup definition 5 passes mode 0 and does not arm the CPU latch.
+    {
+        const auto world = CourseCollisionWorld::flat_plane(10.0F);
+        FunObjectClock clock;
+        FunRearMineWorld rear(10.0F, nullptr, &clock);
+        FunRefillWorld pickups(world, &clock);
+        FunInitialPickup event_zero{};
+        event_zero.placement.position = {0.0F, 0.0F, 0.0F};
+        event_zero.definition = 5U;
+        pickups.probe_set_objects({event_zero});
+
+        OriginalVehicleState car;
+        car.car_active = true;
+        car.fun_self_index = 0;
+        car.pos_x = -0.005;
+        car.forward_x = 1.0;
+        OriginalVehicleParameters params;
+        enable_contact_latch_geometry(params);
+        FunRefillState equipment;
+        RearContactTarget target{0U, car, params, equipment};
+        FunRefillWorld::Collected collected;
+        FunRearMineWorld::Update pass;
+        rear.contact_pass(std::span<RearContactTarget>(&target, 1U), pass,
+                          &pickups, &collected);
+        check(collected.event_zero == 1U && collected.contacts.size() == 1U,
+              "Versus definition 5 event-zero pickup is collected");
+        check(!car.original_contact_latched,
+              "Versus definition 5's mode-0 contact does not publish a CPU latch");
     }
 
     if (failures == 0) std::cout << "fun-object-pass: all checks passed\n";

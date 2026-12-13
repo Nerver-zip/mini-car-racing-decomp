@@ -5,6 +5,10 @@
 
 namespace mcr::simulation {
 
+// Original FUN_00410860 definitions, record +0x20, indexed by weapon ID.
+inline constexpr std::array<std::uint32_t, 9U> fun_front_capacity_per_level{
+    10U, 1U, 1U, 1U, 1U, 1U, 1U, 1U, 1U};
+
 // The three fields correspond to each original 24-byte front equipment
 // record at vehicle +0x914, +0x918 and +0x91c. The garage copy FUN_004229f0
 // writes factor = purchased level (+0x914) and multiplier = capacity per level

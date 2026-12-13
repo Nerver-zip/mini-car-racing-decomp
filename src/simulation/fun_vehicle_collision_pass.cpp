@@ -129,9 +129,11 @@ FunVehicleCollisionReport step_fun_vehicles(
     // FUN_004201b0: all dynamics precede the pair pass at 0x4202a0,
     // followed by ground and barrier responses at 0x420306.
     for (const auto& d : drivers) {
-        if (d.motion == FunMotion::inactive && d.advance_inactive_clock &&
-            d.member.car->tick % 6U == 0U)
-            latch_original_vehicle_controls(*d.member.car, d.input);
+        if (d.motion == FunMotion::inactive && d.advance_inactive_clock) {
+            if (d.member.car->tick % 6U == 0U)
+                latch_original_vehicle_controls(*d.member.car, d.input);
+            apply_original_finish_lock(*d.member.car);
+        }
         if (d.motion == FunMotion::drive &&
             !step_original_vehicle_motion(*d.member.car, d.input, d.parameters, world, !d.reapply_each_tick,
                                           protection(d.member)))
@@ -151,7 +153,7 @@ FunVehicleCollisionReport step_fun_vehicles(
         if (cosmetic_rng) spark_rng = *cosmetic_rng;
         if (d.motion == FunMotion::drive || d.motion == FunMotion::contact_only) {
             step_original_vehicle_contact(*d.member.car, d.parameters, world, d.skid_marks, d.smoke,
-                                          protection(d.member));
+                                          protection(d.member), 4U * d.member.id, d.wheels);
         } else if (d.motion == FunMotion::inactive) {
             if (!step_inactive_original_barriers(*d.member.car, d.parameters, world, protection(d.member)))
                 throw std::runtime_error("inactive Fun barrier pass rejected state");

@@ -6,6 +6,7 @@
 #include "mcr/formats/asphalt_duell_mesh_payload.hpp"
 #include "mcr/simulation/vehicle_attributes.hpp"
 #include "mcr/simulation/fun_emp_state.hpp"
+#include "mcr/simulation/fun_low_health_latch.hpp"
 
 #include <array>
 #include <cstddef>
@@ -39,6 +40,13 @@ struct OriginalSurfaceParameters {
 // emission; their exact visual interpretation as wheel centers is unresolved.
 struct OriginalVehicleContactAnchors {
     std::array<std::array<float, 3U>, 4U> local_points{};
+    // Exact car +0x7cc model field written by FUN_00408110. Keep this value
+    // separately: reconstructing it from local_points[2][0] + center_offset
+    // can round away a bit used by the CPU hit response.
+    float field_7cc{};
+    // Model bounds copied into car +0x7d0 and +0x7d8 by FUN_00408110.
+    float longitudinal_field_7d0{}; // car +0x7d0, contact-latch forward scale
+    float lateral_field_7d8{};     // car +0x7d8, contact-latch side scale
     // Derived wheelbase: field_7d0 - field_7cc from FUN_00408110 / FUN_00408590 (0x408b39).
     double wheelbase{};
     // field_7dc: longitudinal centre the render position steps back along the
@@ -137,6 +145,11 @@ public:
     // [min_y, max_y] (capped at 400 per FUN_0044c4c0).
     void collect_faces(float min_x, float min_y, float max_x, float max_y,
                        std::vector<std::uint32_t>& out_face_indices) const;
+
+    // FUN_00421d70 assigns interactive records to containing faces before
+    // the loader copies the controller's type-3/4 list.
+    [[nodiscard]] std::optional<std::int8_t> interactive_layer(
+        const formats::AsphaltDuellCoursePoint& point) const;
 
     // Copies one ordered face-grid cell without deduplicating its stored
     // references. FUN_0044c640 feeds this directly to the objective sampler;
@@ -287,6 +300,8 @@ struct SkidMarkSegment {
     // preserve per-raster-record aging when several fixed steps share a frame.
     std::uint64_t created_tick{};
     std::int32_t surface_material{};
+    // The shared pool holds four independent wheel trails per driver.
+    std::uint8_t participant_index{};
 };
 
 // One drift-smoke / off-road-dust puff record (FUN_00413060 slot, 0x18 bytes in
@@ -325,12 +340,13 @@ public:
     static constexpr std::size_t kSlotsPerWheel = 12U;
     static constexpr std::int16_t kPuffLifetime = 12;
 
-    // Allocate a non-wheel emitter from the original 80-slot pool.
+    // Versus starts its first numbered tick after one neutral update.
+    void start_versus(std::size_t participants) noexcept;
     void reserve_participant_emitters(std::size_t participant_count) noexcept;
     [[nodiscard]] std::optional<std::size_t> allocate_dynamic();
     void emit(std::size_t wheel, const OriginalSmokePuff& puff);
-    // Projectile emissions precede the Original global aging pass, whereas
-    // the native driver step has already advanced that shared pass.
+    // The Fun driver has already aged the pool when it publishes a trail.
+    // Versus ages it after the projectile pass, as at 0x420618.
     void emit_projectile(std::size_t emitter, const OriginalSmokePuff& puff);
     // FUN_00413220: age every slot once.
     void step_lifetimes(std::int16_t elapsed_ticks = 1);
@@ -351,15 +367,15 @@ public:
 private:
     std::array<std::array<OriginalSmokePuff, kSlotsPerWheel>, kEmitterCount> slots_{};
     // FUN_00413060 per-wheel ring cursors (+0x120), active flags (+0x134),
-    // monotonic sequence counters (+0x138), and the shared owner +0x62d4 gate
-    // The
-    // observed gate after coordinator tick g (+0x41074) is (-g) mod 3, so a
-    // pool stepped once per tick from race load starts at 0. FUN_00412f50
-    // (0x412fb4) writes 2; the steps between that and tick 0 are not traced.
+    // monotonic sequence counters (+0x138), and shared owner +0x62d4 gate.
+    // FUN_00412f50 writes 2. V14 records (-g) mod 3 after coordinator tick g.
+    // start_versus supplies the inferred pre-tick value 1. Standalone
+    // replays keep their own starting phase and countdown convention.
     std::array<std::size_t, kEmitterCount> cursors_{};
     std::array<std::uint16_t, kEmitterCount> sequences_{};
     std::array<bool, kEmitterCount> active_{};
     std::uint32_t cursor_gate_{0U};
+    bool age_after_projectiles_{};
     std::size_t reserved_emitters_{kWheelCount};
     std::uint64_t generation_{};
 };
@@ -415,6 +431,8 @@ original_player_start_slot(OriginalRaceMode mode) noexcept {
     return std::nullopt;
 }
 
+using OriginalVehicleRotation = std::array<std::array<float, 4U>, 3U>;
+
 struct OriginalVehicleState {
     // Original temporary electronics mask and counters; inactive by default.
     FunEmpState emp{};
@@ -435,6 +453,15 @@ struct OriginalVehicleState {
     double yaw{};
     double pitch{};
     double roll{};
+    // +0x56c is built by movement. Later contact can change +0x770 (yaw)
+    // without rebuilding the matrix before the action pass.
+    std::optional<OriginalVehicleRotation> movement_rotation;
+    // FUN_00408110 stores the rear probe separately from the start extent.
+    std::optional<float> rear_probe_offset; // +0x808, signed
+    // The vector stored at car +0x798 by FUN_0040c850 (called at 0x409537).
+    // It is refreshed at the movement boundary and retained through contact.
+    std::array<float, 3U> original_contact_up{0.0F, 0.0F, 1.0F};
+    bool original_contact_up_valid{};
     double ground_z{};
     // Original plume source sampled after movement, before ground/contact correction.
     std::optional<std::array<float, 3U>> low_health_emitter_source;
@@ -443,6 +470,13 @@ struct OriginalVehicleState {
     std::optional<std::array<float, 2U>> nitro_nozzle_lateral;
     std::array<std::array<float, 3U>, 24U> low_health_emitter_history{};
     std::uint8_t low_health_emitter_history_size{};
+    FunLowHealthLatch low_health{};
+
+    // Once per fixed update after damage and destruction, even while inactive.
+    void step_damage_smoke(std::uint32_t* cosmetic_rng, FunCosmeticObserver observer = {}) noexcept {
+        low_health.tick(current_health, car_active, cosmetic_rng,
+                        static_cast<std::uint8_t>(current_layer), observer);
+    }
 
     // Visual & control state
     float visual_steer_angle{};
@@ -456,6 +490,9 @@ struct OriginalVehicleState {
                                  // 0x408b16)
     float ctrl_throttle{};
     float ctrl_throttle_target{}; // +0xb78, latched before smoothing
+    std::uint32_t ctrl_buttons_target{}; // +0xb84, unmodified poll
+    std::uint32_t ctrl_buttons{};        // +0x89c, cleared by the finish lock
+    std::uint32_t previous_action_buttons{}; // +0x8a0, last completed action pass
     float lat_accel{};
     float slip_ratio{};
     float signed_speed{};
@@ -467,6 +504,8 @@ struct OriginalVehicleState {
     std::uint8_t grip_state{1U};
     std::uint8_t throttle_dir{};
     std::uint8_t wall_drag_active{};
+    float barrier_seconds{};       // +0x8f8 consecutive barrier response time
+    float barrier_longitudinal{};  // +0x8fc last composite response along heading
     std::uint8_t skidmark_active{};
     std::array<std::uint8_t, 4U> wheel_skid_active{1U, 1U, 1U, 1U};
 
@@ -551,6 +590,13 @@ struct OriginalVehicleState {
     // record (FUN_00408470 -> FUN_0040e480); not in the digest.
     std::int32_t push_ticks{};
     std::array<float, 3U> push_vec{};
+    // FUN_0040cf60 publishes the best non-owner contact from a nonzero-mode
+    // object at +0xa39/+0xa3c/+0xa40/+0xa44. The CPU consumes the latch in
+    // FUN_00403870. These are kept separate from the shared +0xa38 action ack.
+    bool original_contact_latched{};
+    float original_contact_side{};
+    float original_contact_along{};
+    std::int32_t original_contact_mode{};
     bool glue_prev{};
     bool spin_prev{};
     double recovery_alpha{};
@@ -558,6 +604,16 @@ struct OriginalVehicleState {
     std::array<std::array<double, 3U>, 4U> prev_wheel_positions{};
     // True once the physics step has published the original contact anchors.
     bool wheel_positions_valid{};
+
+    // FUN_0040d380 (0x40d3e0..400) leaves the input latch intact.
+    void clear_destroyed_effects() noexcept {
+        booster_timer = 0;
+        booster_accel = 0.0F;
+        recovery_timer = 0;
+        skidmark_active = 0;
+        push_ticks = 0;
+        emp.mask = 0;
+    }
 
     // Telemetry / diagnostics
     double lateral_threshold{}; // +0x860 used by the grip branch, outside the replay digest
@@ -623,19 +679,28 @@ transform_original_vehicle_contact_anchors(
 // Car orientation matrix (+0x56c, row-major 3x4): zero fill with 1.0f diagonal stores
 // (FUN_004250e0, inferred identity), then the roll, -pitch and yaw rotations. Column 3 is the
 // render origin offset, not the position.
-[[nodiscard]] std::array<std::array<float, 4U>, 3U> original_vehicle_rotation_matrix(
-    const OriginalVehicleState& state) noexcept;
+[[nodiscard]] OriginalVehicleRotation original_vehicle_rotation_matrix(
+    double yaw, double pitch, double roll) noexcept;
+[[nodiscard]] inline OriginalVehicleRotation original_vehicle_rotation_matrix(
+    const OriginalVehicleState& state) noexcept {
+    return original_vehicle_rotation_matrix(state.yaw, state.pitch, state.roll);
+}
+
+// FUN_0040c8a0. Forward and rear checkpoint probes (+0x720..+0x72c).
+[[nodiscard]] std::array<std::array<float, 2>, 2> original_vehicle_probes(
+    const OriginalVehicleState& car, float front_extent) noexcept;
 
 // FUN_00408590 0x4094c3..0x409508: transformed plume history source.
 // state is the pose at the movement boundary, before subsequent contact.
 [[nodiscard]] std::array<float, 3U> original_low_health_emitter_source(
     const OriginalVehicleState& state, const std::array<float, 3U>& local) noexcept;
 
-// FUN_00407a70: transform a car-local effect through the render rotation,
-// then add the model-centered render origin. Requires the model center offset.
+// FUN_00407a70 transforms a local effect with the movement rotation.
+// An inactive car retains the previous render origin at +0xb68.
 [[nodiscard]] std::array<float, 3U> original_attached_effect_position(
     const OriginalVehicleState& state, float center_offset,
-    const std::array<float, 3U>& local) noexcept;
+    const std::array<float, 3U>& local,
+    const std::array<double, 3>* previous_render_anchor = nullptr) noexcept;
 
 // Record one movement-boundary source when model data is available.
 void record_original_low_health_emitter(OriginalVehicleState& state,
@@ -674,6 +739,9 @@ bool step_inactive_original_barriers(
 void latch_original_vehicle_controls(OriginalVehicleState& state,
                                      OriginalVehicleInput requested_input) noexcept;
 
+// FUN_00408470 clears the three applied controls after polling. Targets survive.
+void apply_original_finish_lock(OriginalVehicleState& state) noexcept;
+
 // Motion phase of one 120 Hz tick (FUN_00408470 gate with FUN_00408590 dynamics,
 // the booster arming pass and FUN_00408230 anchors). FUN_004201b0 runs this for
 // every car before the car-to-car pass, so a multi-car tick must call it for all
@@ -686,6 +754,14 @@ bool step_original_vehicle_motion(
     bool latch_input_every_6_ticks = false,
     std::uint8_t* fun_protection = nullptr) noexcept;
 
+enum class WheelEffects { immediate, deferred };
+
+// FUN_0040b460. Versus defers wheel emissions until after destruction.
+void emit_original_wheel_effects(
+    OriginalVehicleState& state, const CourseCollisionWorld& world,
+    SkidMarkPool* skid_marks, OriginalSmokePool* smoke_pool,
+    std::size_t emitter_base, std::uint64_t tick) noexcept;
+
 // Contact phase of one tick (FUN_0040a0a0 3D ground contact, FUN_00409650
 // barrier/edge collision, FUN_0040b460 skid marks, and the object pass). Runs
 // after step_original_vehicle_motion and after the car-to-car pass of the same tick.
@@ -695,7 +771,9 @@ void step_original_vehicle_contact(
     const CourseCollisionWorld& world,
     SkidMarkPool* skid_marks = nullptr,
     OriginalSmokePool* smoke_pool = nullptr,
-    std::uint8_t* fun_protection = nullptr) noexcept;
+    std::uint8_t* fun_protection = nullptr,
+    std::size_t emitter_base = 0,
+    WheelEffects wheels = WheelEffects::immediate) noexcept;
 
 // Executes one 120 Hz tick following the FUN_004201b0 sequence for a single car
 // (motion, then contact). Multi-car ticks must use the two phases above so the

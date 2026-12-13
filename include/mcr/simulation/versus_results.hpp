@@ -1,0 +1,97 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <vector>
+
+namespace mcr::simulation {
+
+inline constexpr std::uint32_t kVersusPostFinishTicks = 600U;
+
+// Per-driver route state sampled after the shared route update.
+struct VersusResultDriverState {
+    std::int32_t laps_started{};
+    std::int32_t laps_required{};
+    bool finish_lock{};
+    std::int32_t route_remaining{};
+};
+
+// One classified row. `place` is zero-based, matching coordinator +0x41038.
+// UI rows should display `place + 1`.
+struct VersusStanding {
+    std::size_t participant{};
+    std::size_t place{};
+    bool computer_controlled{};
+};
+
+// Mode 6 row built by FUN_0041b1c0 and displayed by FUN_00444d30.
+// See analysis/evidence/MCR-14-RESULTS.md for the two place tables.
+struct VersusAward {
+    std::int32_t kills{}, accidents{}, extras{}, rank_credit{}, points{};
+    [[nodiscard]] std::int32_t credits() const noexcept;
+};
+
+struct VersusResultRow {
+    VersusStanding standing;
+    VersusAward award;
+};
+
+// Versus finish classification and the race-exit delay reconstructed from
+// FUN_00421320 / FUN_0041efe0 in the pinned executable. This class is a small
+// state helper. It does not decide the driver order or infer placements for
+// drivers that have not met the original finish condition.
+class VersusResults {
+public:
+    // `computer_controlled[i]` corresponds to grid row i. Versus requires at
+    // least one human row. The source game permits at most eight drivers.
+    explicit VersusResults(std::span<const bool> computer_controlled);
+
+    // Call once per race tick after each driver's route/checkpoint update.
+    // The original scans drivers in grid order, so a same-tick tie is resolved
+    // by increasing participant index. CPU drivers receive places but do not
+    // satisfy the human completion gate for the race-end runout.
+    void update(std::span<const VersusResultDriverState> drivers);
+
+    [[nodiscard]] bool race_finished() const noexcept { return race_finished_; }
+    [[nodiscard]] std::uint32_t runout_remaining() const noexcept {
+        return runout_remaining_;
+    }
+    [[nodiscard]] std::optional<std::size_t> place(std::size_t participant) const {
+        return places_.at(participant);
+    }
+    [[nodiscard]] std::size_t rank(std::size_t participant) const {
+        return ranks_.at(participant);
+    }
+    // Vehicle +0xb98 as published during the previous rank update.
+    [[nodiscard]] std::uint8_t finish_sound_rank(std::size_t participant) const {
+        return events_.at(participant).sound_rank;
+    }
+    // Classification only. The results panel also includes the remaining
+    // computers in live rank order at the end of the human runout.
+    void record_destruction(std::size_t victim, std::optional<std::size_t> source);
+    [[nodiscard]] VersusAward award(const VersusStanding& standing,
+                                    std::uint32_t money_pickups) const;
+    [[nodiscard]] std::vector<VersusStanding> result_rows() const;
+    [[nodiscard]] std::vector<VersusStanding> standings() const;
+
+private:
+    struct Events {
+        std::uint32_t kills{}, accidents{}, passes{};
+        std::uint8_t sound_rank{};
+        std::array<std::int32_t, 8> lap_leads{};
+    };
+    std::array<Events, 8> events_{};
+    std::vector<bool> computer_controlled_;
+    std::vector<std::optional<std::size_t>> places_;
+    std::vector<std::size_t> ranks_;
+    std::size_t next_place_{};
+    std::size_t expected_human_finishers_{};
+    std::size_t human_finishers_{};
+    std::uint32_t runout_remaining_{kVersusPostFinishTicks};
+    bool race_finished_{};
+};
+
+} // namespace mcr::simulation

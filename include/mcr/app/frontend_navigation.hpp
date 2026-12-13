@@ -90,13 +90,16 @@ struct PostRaceRow {
     std::int32_t total{};
     std::int32_t points{};
     std::uint8_t emblem{};  // 0..12 for DAT 125..137.
+    std::int32_t rating_points{};
+    std::size_t participant{};
 };
 
 struct PostRaceReport {
+    bool versus_result{};
     bool fun_result{};
     bool fun_deathmatch_result{};
     std::vector<PostRaceRow> rows;
-    std::uint8_t race{1U};
+    std::uint32_t race{1U};
     std::uint8_t qualifying_places{};  // Rating rows drawn in green.
     PostRaceOutcome outcome{PostRaceOutcome::none};
 };
@@ -327,6 +330,7 @@ enum class FrontendEffect : std::uint8_t {
     quit_application,
     launch_time_trial,
     launch_fun_sandbox,
+    launch_versus,
     resume_time_trial,
     restart_time_trial,
     abandon_time_trial,

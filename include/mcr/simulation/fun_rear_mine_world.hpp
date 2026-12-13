@@ -68,7 +68,6 @@ struct RearContactTarget {
     OriginalVehicleState& car;
     const OriginalVehicleParameters& params;
     FunRefillState& equipment;
-    FunLowHealthLatch* latch{};
 };
 
 // Bounded standard-mine/oil/glue/EMP/cluster placement and contact path from
@@ -102,6 +101,7 @@ public:
         : world_half_extent_(world_half_extent), cosmetic_rng_(cosmetic_rng),
           clock_(clock ? clock : &local_clock_) {}
     [[nodiscard]] FunObjectClock& object_clock() noexcept { return *clock_; }
+    [[nodiscard]] const FunObjectClock& object_clock() const noexcept { return *clock_; }
     void set_cosmetic_rng(std::uint32_t* rng, FunCosmeticObserver observer = {}) noexcept {
         cosmetic_rng_ = rng;
         cosmetic_observer_ = observer;
@@ -134,7 +134,7 @@ public:
         bool blocked{};         // damage was requested and blocked by protection
         std::size_t object_slot{};  // pool slot, in original dispatch order
     };
-    enum class ContactCueKind : std::uint8_t { armor, ammo, shield, impact, oil, glue, flag };
+    enum class ContactCueKind : std::uint8_t { armor, ammo, shield, impact, oil, glue, flag, event_zero };
     struct ContactCue {
         ContactCueKind kind;
         std::array<float, 2U> position;
@@ -322,7 +322,8 @@ public:
                     // them; the test is the car-box/circle test with the definition radius.
                     const auto& record = *entry.course;
                     if (original_object_contact(target.car, target.params, record.x, record.y, record.z,
-                                                fun_course_object_radius(record.definition), false)) {
+                                                fun_course_object_radius(record.definition), false,
+                                                1, -1)) {
                         const auto oils = result.oil_contact_positions.size();
                         const auto glues = result.glue_contact_positions.size();
                         dispatch_course_object(record, target, recovery_before, result);
@@ -336,11 +337,13 @@ public:
                 if (!entry.mine) {
                     if (!pickup_consumed[entry.pickup]) {
                         FunRefillWorld::Target pickup_target{target.participant, target.car, target.params,
-                                                            target.equipment, target.latch};
+                                                            target.equipment};
                         const auto& item = pickups->objects()[entry.pickup];
                         pickup_consumed[entry.pickup] = pickups->collect_item(entry.pickup, pickup_target, *collected);
                         if (pickup_consumed[entry.pickup])
-                            result.ordered_contact_cues.push_back({item.definition == 9U ? ContactCueKind::armor : ContactCueKind::ammo,
+                            result.ordered_contact_cues.push_back({
+                                item.definition == 5U ? ContactCueKind::event_zero :
+                                item.definition == 9U ? ContactCueKind::armor : ContactCueKind::ammo,
                                 {item.placement.position.x, item.placement.position.y}});
                     }
                     continue;
@@ -349,7 +352,9 @@ public:
                 if (removed[mine->slot]) continue;
                 const bool self = mine->deployer == target.participant;
                 const bool contact = original_object_contact(
-                    target.car, target.params, mine->x, mine->y, mine->z, contact_radius(mine->definition));
+                    target.car, target.params, mine->x, mine->y, mine->z,
+                    contact_radius(mine->definition), true, 1,
+                    static_cast<std::int8_t>(mine->deployer));
                 if (self && !contact) mine->owner_separated = true;
                 if (!contact || (self && !mine->owner_separated)) continue;
                 const auto shields = result.shield_positions.size();

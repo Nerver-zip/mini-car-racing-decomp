@@ -135,13 +135,13 @@ struct SkidDraws {
             }
             const auto start = driver.points[w];
             const render::NativeVisibilityBounds bounds{
-                std::min(start.x, end.x)-1, std::min(start.y, end.y)-1,
+                std::min(start.x, end.x), std::min(start.y, end.y),
                 std::max(start.x, end.x)+1, std::max(start.y, end.y)+1};
             const auto visibility = std::get<render::NativeVisibilityRuns>(
                 render::build_native_visibility_runs(map.grid(), bounds, 0, 0));
             const auto line = std::get<render::NativeSkidRasterLine>(render::rasterize_native_skid_line(
                 start, end, driver.phases[w], visibility, bounds.top,
-                state.surface_material == 0 ? 0x6U : 0x104U));
+                render::native_skid_visibility_mode(state.surface_material)));
             driver.points[w] = line.endpoint;
             driver.phases[w] = line.pattern_state;
             for (const auto& record : line.records) {

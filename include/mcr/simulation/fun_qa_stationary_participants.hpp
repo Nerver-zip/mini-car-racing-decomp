@@ -49,7 +49,6 @@ public:
         OriginalVehicleParameters params;
         FunRefillState equipment;
         FunVehicleLifecycle lifecycle;
-        FunLowHealthLatch low_health{};
         // The opt-in physics motion ran in this update's pre_step (contact_step follows).
         bool motion_ran{};
         // Render anchor stored at the end of the previous post_step (see run_fun_destroyed_pass).
@@ -78,6 +77,7 @@ public:
             initial.vel_x = initial.vel_y = initial.vel_z = 0.0;
             initial.speed = initial.speed_2d = initial.signed_speed = 0.0;
             initial.current_health = initial.max_health;
+            initial.low_health = {};
             initial.fun_self_index = static_cast<std::int32_t>(i + 1U);  // original +0xaa4
             initial.fun_last_damage_source = -1;
             initial.fun_recent_damage_ticks = 0;
@@ -126,7 +126,7 @@ public:
         car.wheel_positions_valid = false;
         rebuild_targets();
     }
-    [[nodiscard]] const FunLowHealthLatch& low_health(std::size_t index) const { return entries_.at(index).low_health; }
+    [[nodiscard]] const FunLowHealthLatch& low_health(std::size_t index) const { return entries_.at(index).car.low_health; }
     [[nodiscard]] const OriginalVehicleParameters& params(std::size_t index) const {
         return entries_.at(index).params;
     }
@@ -140,11 +140,11 @@ public:
     // for the same shared object pass the local owner uses. Fixtures never deploy.
     void append_rear_targets(std::vector<RearContactTarget>& out) {
         for (auto& entry : entries_)
-            out.push_back({entry.id, entry.car, entry.params, entry.equipment, &entry.low_health});
+            out.push_back({entry.id, entry.car, entry.params, entry.equipment});
     }
     void append_refill_targets(std::vector<FunRefillWorld::Target>& out) {
         for (auto& entry : entries_)
-            out.push_back({entry.id, entry.car, entry.params, entry.equipment, &entry.low_health});
+            out.push_back({entry.id, entry.car, entry.params, entry.equipment});
     }
 
     // Appends one car-to-car member per fixture (ascending ids). The fixtures are
@@ -174,7 +174,6 @@ public:
             entry.car = entry.initial;
             entry.equipment = {};
             entry.lifecycle.reset();
-            entry.low_health = {};
             entry.render_anchor.reset();
         }
         rebuild_targets();
@@ -191,7 +190,6 @@ public:
             (void)entry.lifecycle.pre_step(entry.car);
             if (!was_active && entry.car.car_active) {
                 combat.clear(entry.id);
-                entry.low_health.clear();
                 entry.car.wheel_positions_valid = false;
                 ++respawned;
             }
@@ -248,8 +246,7 @@ public:
                 ++destroyed;
             }
             if (session.finished()) entry.car.finish_lock = true;
-            entry.low_health.tick(entry.car.current_health, entry.car.car_active, cosmetic_rng,
-                                  static_cast<std::uint8_t>(entry.car.current_layer));
+            entry.car.step_damage_smoke(cosmetic_rng);
         }
         rebuild_targets();
         return destroyed;

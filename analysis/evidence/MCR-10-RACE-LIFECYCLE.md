@@ -33,7 +33,7 @@ Reference: `AsphaltDuell.exe` SHA-256
 | `FUN_0040c9f0` | `0x40cbe5..0x40cdb8` | Kind 2 with `+0xad4 == +0xad8` increments `+0xac4` (initially -1), zeroes `+0xadc`, `+0xad4`. Kind 1 increments `+0xad4` when `index-1 == +0xad4`. |
 | `FUN_0040c8a0` | `0x40c8bd..0x40c94b` | Probe points are the local vectors `(+0x80c,0,0)` and `(+0x808,0,0)` rotated by the car matrix plus position. The runtime capture below shows the extent is unscaled (`~0.14995`), not `0.7x`. |
 | `FUN_0040ef00` | `0x40ef5e..0x40efc3` | `+0x908 -= damage`; `+0xa0c = cause`; `+0xb0c = +0x8b8/3`; calls `FUN_0040c840`. The hit-sound branch only covers `15 < damage < 1000`. |
-| `FUN_0040d380` | `0x40d380..0x40d43d` | `+0x795 = 0`, `+0x90c = +0x8b8`, input-latch fields cleared, `FUN_0040eb50(7)`. |
+| `FUN_0040d380` | `0x40d380..0x40d43d` | `+0x795 = 0`, `+0x90c = +0x8b8`, applied inputs retained, `FUN_0040eb50(7)`. |
 | `FUN_00408470` | `0x4084a7..0x4084d2` | Dead driver: `+0x90c` decrements; at zero `FUN_0040ab00` runs (or `+0x90c = 1000` when `+0xb0a != 0`). Physics `FUN_00408590` runs only when `+0x795 != 0`. |
 | `FUN_00408470` | `0x4084e1..0x408521` | After `+0xac4 >= +0xac8` and `+0xadc > +0x8b8/2`, `+0xad3 = 1` zeroes control values every tick. |
 | `FUN_0040ab00` | `0x40ab00..0x40aee4` | Health `+0x908 = +0x904`, velocities and pitch/roll cleared, `+0x795 = 1`; with `+0xaf8` set: `t = clamp(+0xafc, 0.1, 0.9)`, position `lerp(p0,p1,t) - (+0x80c)*(cos,sin)`, yaw `atan2(dx, -dy)`, `Z += 0.2f`. |
@@ -101,9 +101,12 @@ throttle for ticks 0..119, ignored output
   respawn tick 478 and pose; asserted in `course-candidate-local-asset`).
   Other courses/models, the explosion/lamp/HUD rendering and sounds are
   native-only or unobserved.
-- `+0x808 == -(+0x80c)` is derived from `FUN_00408110`, not read from a
-  runtime dump (the rear probe is not exercised by the capture). The original walks only the
-  spatial-grid candidates (`FUN_0044ce00`); native tests every segment.
+- This capture does not exercise the rear probe. [V11](MCR-14-CPU.md#v10-and-v11-late-hard-grids)
+  shows that `FUN_00408110` rounds the two signed extents independently.
+  On model 1 their magnitudes differ by one binary32 step. The
+  [course 30 regression](MCR-14-CPU.md#v17-simultaneous-checkpoint-crossings)
+  exercises the ordered spatial-grid candidates from `FUN_0044ce00`.
+  Synthetic routes without the index test their explicit list.
 - Time Trial lap count `[+0x41420]` is unknown; `--time-trial-laps` defaults
   to 3. `+0xb0a` is assumed 0 (respawn). The no-segment respawn branch
   (face centroid from `+0xb60/+0xb64`) is not reconstructed: the car keeps its
@@ -671,7 +674,10 @@ Static review of the functions earlier notes pointed at (binary SHA-256 `75df250
 - `FUN_0040c840` (`0x40c840..0x40c84e`) is only the predicate `+0x908 < 0` (health negative); it
   contains no particle or drawing code.
 - `FUN_0040d380` (`0x40d380..0x40d43d`) is the destroyed-driver handler (clears `+0x795`, arms the
-  respawn timer, plays sound `0x16c`, calls `FUN_0040eb50(7)`); no particle spawn is inline.
+  respawn timer, plays sound `0x16c`, calls `FUN_0040eb50(7)`). It preserves
+  applied inputs. In [V10](MCR-14-CPU.md#v10-and-v11-late-hard-grids) the
+  CPU throttle survives through tick 495 after destruction at 492.
+  The caller spawns the particles separately.
 - `FUN_0040eb50` (`0x40eb50..`) is the per-driver HUD-event handler (a jump table over
   `+0xaec`; event 7 bumps the lives counter `+0xaf4` and a message counter); no particles.
 - The only renderer reads of `+0x795` are the minimap car dot (`0x43d1bb`) and the false-start

@@ -80,7 +80,7 @@ project_original_weapon_shadow_mode1(
     std::span<std::uint16_t> pixels, std::int32_t width, std::int32_t height,
     const formats::Bm15SpriteFrame& frame, std::span<const std::uint16_t> palette,
     std::int32_t left, std::int32_t top, std::uint8_t layer,
-    const NativeVisibilityRuns* runs = nullptr) noexcept;
+    const NativeVisibilityRuns* runs = nullptr, bool shadow_palette = false) noexcept;
 
 // FUN_00437ae0 transforms the original's two 1024-byte effect tables once.
 // Callers supply the bytes from their local canonical data; proprietary table

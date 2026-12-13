@@ -23,7 +23,8 @@ public:
     };
     explicit AudioMixer(std::uint32_t output_rate) noexcept : output_rate_(output_rate) {}
     // Returns the slot, or -1 if the clip/parameters are invalid or every
-    // active voice has higher priority. Equal priority steals the oldest slot.
+    // active voice has higher priority or is an equal-priority loop.
+    // Equal-priority one-shots are replaced oldest first.
     int play(const AudioClip& clip, Parameters parameters) noexcept;
     bool update(std::size_t slot, Parameters parameters) noexcept;
     void stop(std::size_t slot) noexcept;

@@ -37,6 +37,10 @@ tags:
 
 ### 1.2 Key 362 (tracked segment record, `FUN_0040c9f0`)
 
+**Superseded trigger.** [MCR-14](MCR-14-RESULTS.md#hard-course-0-shadow-and-audio-regression)
+traced the enclosing lap equality and the rank and participant-count writers.
+The volume formula below still applies. The per-tick inference does not.
+
 - **Static, re-read this round.** Gate: `[+0xac0] > 1` (`0x40cc54..0x40cc5d`). Index `movsbl [+0xb98]`; while
   `index < count - 1` (`0x40cc63..0x40cc73`) the routine enqueues key 362 (`push $0x16a`, `0x40cc9d`) at the car's
   position (`[+0x6f8]`, `[+0x700]`, `0x40cc85..0x40cca2`). The returned handle is kept only in `%edi` for the volume

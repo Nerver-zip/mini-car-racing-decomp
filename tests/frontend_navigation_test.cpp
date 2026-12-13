@@ -994,14 +994,32 @@ void test_versus_and_fun_routes() {
         CHECK(act(A::close_garage).to == S::championship_menu);
         (void)act(A::quit_championship);
         CHECK(act(A::confirm_prompt_no).to == S::championship_menu);
-        // Both ask for a course first and only then show the notice.
+        // Both launch a one-local-player race after choosing a course.
         auto start = act(A::start_championship);
         CHECK(start.to == S::course_selector);
         CHECK(mcr::app::frontend_fun_course_selector(state) != versus);
         start = act(A::confirm_selected_course);
-        CHECK(start.to == (versus ? S::unsupported_mode_notice : S::time_trial_race));
-        CHECK(start.effect == (versus ? FrontendEffect::launch_unsupported_championship
+        CHECK(start.to == S::time_trial_race);
+        CHECK(start.effect == (versus ? FrontendEffect::launch_versus
                                       : FrontendEffect::launch_fun_sandbox));
+        if (versus) {
+            state.post_race.versus_result = true;
+            state.screen = S::race_results;
+            state.post_race.rows.resize(3);
+            state.post_race.rows[0].participant = 1;
+            state.post_race.rows[1].participant = 0;
+            state.post_race.rows[2].participant = 2;
+            state.post_race.rows[2].rating_points = 1600;
+            CHECK(act(A::championship_results_ok).to == S::overall_rating);
+            CHECK(state.post_race.rows[0].points == 1600);
+            CHECK(state.post_race.rows[1].participant == 0);
+            CHECK(act(A::overall_rating_ok).to == S::championship_menu);
+            CHECK(!state.post_race.versus_result);
+            CHECK(act(A::start_championship).to == S::course_selector);
+            CHECK(act(A::confirm_selected_course).effect == FrontendEffect::launch_versus);
+            CHECK(act(A::escape_from_time_trial).to == S::time_trial_pause);
+            CHECK(act(A::pause_cancel_race).to == S::course_selector);
+        }
     }
 
     // Original click points relative to the 148-pixel sliders.
@@ -1018,6 +1036,8 @@ void test_versus_and_fun_routes() {
     CHECK(state.versus_laps == 8U);
     set(FrontendSlider::versus_computer, 386 - 362);
     CHECK(state.versus_computer == 0U);
+    set(FrontendSlider::versus_money, 386 - 362);
+    CHECK(mcr::app::frontend_mode_money(state.versus_money_step) == 11000);
     set(FrontendSlider::versus_money, 486 - 362);
     CHECK(mcr::app::frontend_mode_money(state.versus_money_step) == 162000);
     state.screen = S::fun_options;

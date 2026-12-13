@@ -11,7 +11,7 @@ namespace {
 
 // Addresses are RVAs in the pinned AsphaltDuell.exe. "push $K" means the key K
 // is the first (last-pushed) argument of the enqueue call `0x443e10`.
-constexpr std::array<CombatCueRow, 25> kCueRows{{
+constexpr std::array<CombatCueRow, 26> kCueRows{{
     {CombatCue::front_fire, 0, CombatCueStatus::static_table_proven,
      "FUN_00411390 stack table (entry k at esp+0x34+4k), read at 0x4117a3 with index = arg5 = slot word; per-row status below."},
     {CombatCue::front_impact, 0, CombatCueStatus::static_table_proven,
@@ -35,7 +35,7 @@ constexpr std::array<CombatCueRow, 25> kCueRows{{
     {CombatCue::extra_loop, 417, CombatCueStatus::static_loop_record,
      "FUN_0040c150 `push $0x1a1` (0x40c25d) persistent loop record (0x443d40, volume 0xff, flag 1). Started and stopped by FUN_0040c280 while the car is alive and the copied hazard cooldown +0x7ac is nonzero (0x40c396..0x40c41e); HazardLoopPresenter (round 14)."},
     {CombatCue::segment_362, 362, CombatCueStatus::static_tracked_volume,
-     "FUN_0040c9f0 `push $0x16a` (0x40cc9d), enqueued positionally at the car every tick while index < count - 1 (0x40cc63..0x40cca2); the handle's volume byte is set at 0x40ccf5 (FUN_00443fc0). Native trigger inferred (see the header)."},
+     "FUN_0040c9f0 `push $0x16a` (0x40cc9d), enqueued at the finish when rank < participant count - 1 (0x40cc63..0x40cca2); the handle's volume byte is set at 0x40ccf5 (FUN_00443fc0)."},
     {CombatCue::finish, 363, CombatCueStatus::static_call_site,
      "FUN_00421320 `push $0x16b` (0x4213b6); FUN_0040c9f0 finish branch (`push $0x16b` at 0x40cd1a)."},
     {CombatCue::jumpjet, 366, CombatCueStatus::static_call_site,
@@ -62,6 +62,8 @@ constexpr std::array<CombatCueRow, 25> kCueRows{{
      "FUN_0040f060 definition 11 (kind 23, row base 0x1e4, key at +0x18: `movl $0x1a5`, 0x40f404). The kind-23 contact "
      "branch (0x410083..0x4100a2) consumes the flag object and stores the car index as carrier; the shared enqueue at "
      "0x4100f5 plays the key with the sentinel coordinates 0x501502f9 (unpositioned). Round 16; no runtime sample of key 421."},
+    {CombatCue::versus_pickup, 418, CombatCueStatus::static_definition,
+     "FUN_0040f060 at 0x40f1f7 sets definition 5 sound, read at 0x41002a."},
     {CombatCue::terrain_impact, 0, CombatCueStatus::static_table_proven,
      "FUN_004128f0 call 0x412960 reads manager+0x61a8+4*(7*ID+q); table rows from FUN_00410860 (0x410f1d..0x411092). Callers: ground 0x412410 (FUN_00412190), edge 0x412e35 (FUN_00412ad0), lifetime 0x4125f1 (FUN_004125c0, ID 6 only). Policy in terrain_impact_sound_for_expiry; no native emitter."},
 }};

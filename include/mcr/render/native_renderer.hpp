@@ -11,6 +11,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -27,6 +28,10 @@ struct NativeRendererConfig {
     // Optional OpenGL-capable window owned by the caller.
     SDL_Window* window{};
 };
+
+// Applied synchronously to the resolved RGB565 race surface, after scene
+// occlusion and blending. Background pixels are never used as a color key.
+using NativeRaceHud = std::function<void(std::vector<std::uint16_t>&)>;
 
 struct NativeFrameOptions {
     // Complete picker projection (project_native_picker_vehicle). The scanline
@@ -49,6 +54,9 @@ struct NativeFrameOptions {
     // replay. This still uses the reconstructed CPU face sampler and does not
     // claim software-renderer parity.
     bool race_projection_preview{};
+    // Logical world rows only. A race background can also contain a HUD strip.
+    std::optional<int> race_viewport_height{};
+    NativeRaceHud race_hud{};
 };
 
 // Cumulative renderer timings. CPU durations use steady-clock wall time;
@@ -76,6 +84,24 @@ struct NativeRaceGhost {
     std::optional<NativeRaceGhostShadow> shadow;
 };
 
+// Opaque production race opponents. Their model scenes are prepared once per
+// race, while only the projected pose and terrain visibility change per tick.
+struct NativeRaceOpponentScene {
+    const VehicleMesh* mesh{};
+    const DiagnosticMaterial* material{};
+};
+
+struct NativeRaceOpponent {
+    std::size_t scene_index{};
+    NativePickerProjection projection;
+    std::optional<NativeVisibilityRuns> visibility;
+    std::int32_t visibility_top{};
+    std::uint16_t visibility_mask{};
+    bool over_player{};
+    std::optional<NativeRaceGhostShadow> shadow;
+    std::int32_t scene_depth{};
+};
+
 // Prepared subtype-4 draws that follow the local car in the original scene queue.
 struct NativeRaceWeaponQuad {
     int width{};
@@ -100,8 +126,20 @@ struct NativeRaceWeaponMesh {
     std::int32_t scene_depth{};
 };
 
-// Effect sprites split around the two rendered cars. Ordering with other
-// scene records remains incomplete.
+// Type-0 debris is rasterized per piece. Keep only covered samples so
+// the resolve can blend edges against the car or effect below this piece.
+struct NativeRaceDebris {
+    struct Pixel {
+        std::size_t index{};
+        std::array<std::uint16_t, 4> samples{};
+    };
+    std::int32_t scene_depth{};
+    bool after_car{};
+    std::vector<Pixel> pixels;
+};
+
+// The local car splits the scene queue into two phases. Versus opponents
+// and these sprites interleave by signed depth in each phase.
 struct NativeRaceEffectSprite {
     formats::Bm15SpriteFrame frame;
     std::vector<std::uint16_t> palette;
@@ -111,6 +149,7 @@ struct NativeRaceEffectSprite {
     std::int32_t scene_depth{};
     std::uint8_t vehicle_phase{};
     std::uint8_t effect_id{};
+    bool shadow_palette{};
 };
 
 struct NativeSortedSmoke {
@@ -194,12 +233,16 @@ public:
     void clear_race_ghost();
     void replace_race_weapon_quads(std::vector<NativeRaceWeaponQuad> quads);
     void replace_race_weapon_meshes(std::vector<NativeRaceWeaponMesh> meshes);
+    void replace_race_debris(std::vector<NativeRaceDebris> pieces);
     void replace_race_effect_sprites(std::vector<NativeRaceEffectSprite> sprites);
     void replace_scene(const VehicleMesh& mesh,
                        const DiagnosticMaterial& material);
     // Optional independent material and mesh for the controlled target.
     void replace_race_ghost_scene(const VehicleMesh& mesh,
                                   const DiagnosticMaterial& material);
+    void replace_race_opponent_scenes(
+        std::span<const NativeRaceOpponentScene> scenes);
+    void replace_race_opponents(std::vector<NativeRaceOpponent> opponents);
     void draw(const OrbitCamera& camera,
               const NativeFrameOptions& options = {});
     void present();

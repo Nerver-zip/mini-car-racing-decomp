@@ -5,10 +5,13 @@
 
 #include "mcr/simulation/fun_destruction_effects.hpp"
 
+#include <array>
+#include <bit>
 #include <cstdint>
 #include <cstddef>
 #include <iostream>
 #include <optional>
+#include <vector>
 
 namespace {
 int failures = 0;
@@ -85,6 +88,50 @@ int main() {
         CHECK(rng == 3013470472U);
         CHECK(active_count(particles) == 9U);
         CHECK(effects.effects().size() == 1U && effects.effects()[0].slot == 24U);
+    }
+
+    // Versus Hard, course 0, seed 10000. The first two shared meshes
+    // are visible on this draw sequence. Reference the first record at
+    // 2960 after 13 updates from the current physics pose at 2947.
+    {
+        auto ring = make_destruction_ring({true, true, true});
+        std::uint32_t rng = 675573142U;
+        spawn_fun_debris(ring, rng, {-0.7613395346732355, 0.4642386733451387, 0.0,
+            -0.05879936851227947, 0.2537418510287807, -0.14885467228155905, 0});
+        CHECK(rng == 997041020U);
+        CHECK(ring.size() == 14);
+        std::vector<std::uint16_t> active;
+        for (const auto& p : ring)
+            if (p.active) active.push_back(p.object_index);
+        CHECK((active == std::vector<std::uint16_t>{5, 6, 7, 9, 9, 11, 12, 13}));
+        auto& first = ring.front();
+        for (int i = 0; i < 13; ++i) mcr::render::integrate_destruction_particle(first, 0);
+        const std::array record{first.x, first.y, first.z, first.vx, first.vy, first.vz,
+            first.angle_x, first.angle_y, first.angle_z, first.omega_x, first.omega_y, first.omega_z};
+        constexpr std::array expected{0xbf4ef0c2U, 0x3ef75b36U, 0x3d620c61U,
+            0xbede3b2eU, 0x3e327302U, 0x3ede6cd0U, 0x3eeb5200U, 0x3e165ad3U,
+            0x3e996afcU, 0x3d10d000U, 0x3c390d54U, 0x3cbcd272U};
+        CHECK((std::bit_cast<std::array<std::uint32_t, 12>>(record) == expected));
+    }
+    {
+        // Sparse group IDs keep their order. Even the two forced slots
+        // consume gate draws. A skipped slot retains a previous particle.
+        auto ring = make_destruction_ring({false, true, false, true});
+        CHECK(ring.size() == 13 && ring[11].object_index == 12 && ring[12].object_index == 14);
+        ring[0].active = true;
+        ring[0].x = 5.0F;
+        int draws = 0;
+        const auto spawned = mcr::render::spawn_fun_destruction_burst_with(
+            ring, [&](mcr::render::BurstDraw) { ++draws; return 0x3fffU; }, {});
+        CHECK(draws == 25 && spawned == 2 && ring[0].active && ring[0].x == 5.0F);
+        CHECK(!ring[10].active && ring[11].active && ring[12].active);
+        mcr::render::integrate_destruction_particle(ring[0], 5);
+        CHECK(ring[0].vz == -0.2F * 2.5F / 120.0F);
+        ring[0].z = -0.1F;
+        mcr::render::retire_destruction_particle(ring[0], 0.0);
+        CHECK(ring[0].active);
+        mcr::render::retire_destruction_particle(ring[0], 0.001);
+        CHECK(!ring[0].active);
     }
 
     // Render anchor: pos - forward * field_7dc. A model-free car has centre zero.

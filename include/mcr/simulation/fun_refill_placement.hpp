@@ -31,8 +31,7 @@ struct FunRefillPlacement {
 
 // FUN_00421920 sums 3D face areas and multiplies by the mode density.
 // Native float rounding approximates the x87 area accumulator.
-[[nodiscard]] inline std::size_t initial_fun_refill_count(
-    const CourseCollisionWorld& world, bool keep_flag) noexcept {
+[[nodiscard]] inline float pickup_surface_area(const CourseCollisionWorld& world) noexcept {
     float area = 0.0F;
     const auto& vertices = world.vertices();
     for (const auto& face : world.faces()) {
@@ -48,7 +47,12 @@ struct FunRefillPlacement {
         const double x = y1*z2 - z1*y2, y = z1*x2 - x1*z2, z = x1*y2 - y1*x2;
         area = static_cast<float>(area + std::sqrt(x*x + y*y + z*z) * 0.5);
     }
-    const float count = area * (keep_flag ? 0.13F : 0.1F);
+    return area;
+}
+
+[[nodiscard]] inline std::size_t initial_fun_refill_count(
+    const CourseCollisionWorld& world, bool keep_flag) noexcept {
+    const float count = pickup_surface_area(world) * (keep_flag ? 0.13F : 0.1F);
     if (!(count > 0.0F) || !std::isfinite(count)) return 0;
     // Original object pool has 600 entries; cap to bounded native capacity.
     return static_cast<std::size_t>(count < 600.0F ? count : 600.0F);

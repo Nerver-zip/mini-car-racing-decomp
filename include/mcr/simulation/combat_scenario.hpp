@@ -383,7 +383,6 @@ private:
         OriginalVehicleParameters params;
         OriginalVehicleState car;
         FunRefillState equipment;
-        FunLowHealthLatch low_health;
         FunVehicleLifecycle lifecycle;
         FunParticipantFrontCombat front;
         std::vector<FunFrontProjectileWorld::Shot> owned_shots;

@@ -104,14 +104,23 @@ struct TimeTrialSegment {
     float z0{}, z1{};  // XYZ interpolation at 0x40ac24..0x40ac48
 };
 
+// The course file stores ordered segment references per cell. Both probes
+// use one candidate list, including the backs of the two swept paths.
+struct CheckpointGrid {
+    std::uint32_t dimension{};
+    float cell_size{}, half_extent{};
+    std::vector<formats::AsphaltDuellCourseGridCellRange> cells;
+    std::vector<std::uint16_t> references;
+    std::vector<std::uint8_t> initial_marks;
+};
+
 struct TimeTrialConfig {
     std::vector<TimeTrialSegment> segments;
     // `[+0x8424]` seeds both `+0xad4` (progress) and `+0xad8` (required).
     std::int32_t required_checkpoints{};
     // `[coord+0x41420]` -> `+0xac8`. The Time Trial value is UNVERIFIED.
     std::int32_t laps{1};
-    // |+0x80c| of the selected model; `+0x808` is its negative because both are
-    // measured from the recentred midpoint (FUN_00408110 at 0x4081ca/0x4081e3).
+    // +0x80c of the selected model. The signed rear offset lives on the car.
     float probe_half_extent{};
     // FUN_004201b0 zeroes driver controls while stage 0..2 only when
     // `[+0x16d8] == 2`. Time Trial setup selects mode 1, so this stays false.
@@ -126,6 +135,8 @@ struct TimeTrialConfig {
     // traces; normal gameplay leaves this at 0 and runs the full countdown.
     std::int32_t start_stage{0};
     std::int32_t route_length{};  // course +0x3f68, first start segment +0x20
+    float initial_segment_t{};    // +0xafc persists until the next crossing in Versus
+    std::optional<CheckpointGrid> checkpoint_grid; // absent on synthetic, unindexed routes
 };
 
 [[nodiscard]] TimeTrialConfig make_time_trial_config(
@@ -154,8 +165,8 @@ struct TimeTrialDriverState {
     // overwritten last_hud_event with 7 (observed 0x41e.. message renderer and
     // false_start_full frames).
     bool false_start{};
-    // Approximation: motion opposes the nearest checkpoint direction.
-    bool wrong_way{};
+    std::int32_t wrong_way_ticks{}; // +0xa18
+    [[nodiscard]] bool wrong_way() const noexcept { return wrong_way_ticks > 240; }
     std::int32_t false_start_ticks{};
     // Health/max health of the session's own car after the last post_step.
     // In deterministic replay the session advances a shadow copy of the car,
@@ -186,6 +197,18 @@ struct TimeTrialDriverState {
     std::array<std::array<float, 2U>, 2U> probe_cur{};   // +0x720..+0x72c
 };
 
+// FUN_0044ce00 uses mutable marks on the course, shared by all drivers.
+// Keep them separate from the decoded resource and local to a single race.
+class CheckpointQuery {
+public:
+    [[nodiscard]] std::span<const std::uint16_t> collect(
+        const CheckpointGrid& grid, const TimeTrialDriverState& driver);
+
+private:
+    std::vector<std::uint8_t> marks_;
+    std::array<std::uint16_t, 32> candidates_{};
+};
+
 class TimeTrialSession {
 public:
     explicit TimeTrialSession(TimeTrialConfig config);
@@ -197,11 +220,13 @@ public:
     // FUN_00408590 prologue (`0x4084a7..0x4084d2`): while destroyed, counts the
     // respawn timer down and re-places the car at zero. Returns true when the
     // physics step should run for this tick.
-    [[nodiscard]] bool pre_step(OriginalVehicleState& car, OriginalVehicleInput input = {});
+    [[nodiscard]] bool pre_step(OriginalVehicleState& car, OriginalVehicleInput input = {},
+                                bool reapply_each_tick = false);
 
     // Remaining FUN_004201b0 tail after the physics step: destroyed pass,
     // probe/checkpoint tests, then FUN_00420fb0.
-    void post_step(OriginalVehicleState& car);
+    void post_step(OriginalVehicleState& car) { post_step(car, solo_query_); }
+    void post_step(OriginalVehicleState& car, CheckpointQuery& query);
 
     [[nodiscard]] std::int32_t countdown_timer() const noexcept { return timer_; }
     // 0..2 red phases, 3 green, 4 post-green, -1 after FUN_00420fb0 retires.
@@ -232,7 +257,7 @@ public:
 
 private:
     void update_probes(const OriginalVehicleState& car);
-    void test_checkpoint_crossings();
+    void test_checkpoint_crossings(std::span<const std::uint16_t> candidates);
     void on_segment_crossed(std::size_t segment_index);
     void update_countdown(OriginalVehicleState& car);
     void apply_damage(OriginalVehicleState& car, std::int32_t amount);
@@ -241,6 +266,7 @@ private:
     void emit_sound(audio::SoundId id) noexcept;
 
     TimeTrialConfig config_;
+    CheckpointQuery solo_query_;
     TimeTrialDriverState driver_{};
     std::int32_t timer_{};
     std::int32_t stage_{};

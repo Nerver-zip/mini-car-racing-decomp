@@ -123,6 +123,8 @@ jobs:
           -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
       - name: Build
         run: cmake --build --preset dev --parallel 2
+      - name: Check seeded Versus CPU commands and respawn
+        run: ctest --preset dev --no-tests=error -R '^versus-seed-regression$' --output-on-failure
       - name: Inspect headless OpenGL support
         run: |
           timeout 300 env LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a \

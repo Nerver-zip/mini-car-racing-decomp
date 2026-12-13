@@ -60,6 +60,7 @@ struct FrontendComposeAssets {
     const formats::SystemFont* small_font{};  // FONT6
     // DAT 125..137 62x44 emblems and the DAT 155 "New League" coverage (0..8).
     std::array<FrontendPixels, 13U> emblems;
+    std::array<FrontendPixels, 13U> rating_emblems; // DAT 138, 16x16, in paint order
     std::span<const std::uint8_t> new_league_title;
     // Phase of the blinking "Click here!" hint.
     bool emblem_hint_visible{true};

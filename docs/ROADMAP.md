@@ -591,11 +591,12 @@ future priorities, not blockers. See
 [PRESERVATION-AUDIT.md](PRESERVATION-AUDIT.md) and
 [RACE-PATH-MAP.md](RACE-PATH-MAP.md).
 
-## MCR-12 — Offline solo Fun modes (ready for owner review)
+## MCR-12 — Offline solo Fun modes (merged in PR #22)
 
-Scope: one human, offline, three Fun Modes, eleven tracks. Deathmatch has no
-opponent AI in normal play; multiplayer, opponent AI and full combat fidelity
-are deferred to later milestones.
+MCR-12 covers one human, offline, three Fun modes and eleven tracks.
+MCR-13 extended combat coverage. MCR-14 verified that the ordinary
+Fun constructor creates only human participants. Additional local
+humans, networking and broader combat fidelity remain open.
 
 
 - [x] Map all eleven Fun selector entries to canonical DAT worlds 41–51.
@@ -679,7 +680,32 @@ after the thirteenth, other destruction causes and worlds, objective parity,
 ties and the remaining result/exit paths are still open, so Fun rule
 reconstruction remains explicitly partial.
 
-## Simulation verification priority
+## MCR-13 — Combat and equipment (merged in PR #23)
+
+See the [parity matrix](../analysis/evidence/MCR-13-PARITY-MATRIX.md)
+for the acceptance items still open and the later oracle windows.
+
+## MCR-14 — Native CPU opponents and Versus (in progress)
+
+Record individual successes
+and failures in the [CPU matrix](../analysis/evidence/MCR-14-CPU.md).
+
+- [x] Identify baseline, prior certification and scripted P1 substitution.
+- [x] Verify normal setup, difficulty consumers and the finish return path. Original cancel remains open.
+- [x] Compare original and native observations offline for the first driving opponent.
+- [x] Complete a live lap with interaction and finish before extending the roster.
+- [x] Connect single-human Versus through results and consecutive sessions on course 0.
+- [x] Finish all 35 native courses on each difficulty and compare a course 4 holdout.
+- [x] Exercise counts 0–7, model and upgrade samples, default and maximum settings.
+- [x] Compare [additional seeds](QA-HARNESS.md#same-seed-versus-comparisons), seven CPUs through tick 4000 and a CPU-winning rematch.
+- [x] Verify [Fun eligibility](../analysis/evidence/MCR-14-MODES.md#fun-modes-and-cpu-eligibility). The shared constructor has no CPU participants.
+- [x] Compare paired menu, race and result frames. Check [regressions and crowded runs](../analysis/evidence/MCR-14-CPU.md#audit-validation).
+- [x] Verify unfiltered certification on the implementation commit (74/74, including 11 strict repeats).
+- [x] Prepare the draft review with paired evidence and owner play instructions. Verify publication and the exact head in the PR report.
+
+Championship orchestration and progression are reserved for a later milestone.
+
+### Simulation verification priority
 
 Use the [opponent readiness checklist](QA-OPPONENT-READINESS.md)
 and [suite](QA-HARNESS.md#run-a-comparison-suite) for the handoff.
@@ -687,13 +713,12 @@ and [suite](QA-HARNESS.md#run-a-comparison-suite) for the handoff.
 1. Preserve the [physics, recovery and shared-state checks](../analysis/evidence/QA-STATE-ORACLE.md).
    Run affected cases on each behavior edit. Certify new mappings with
    independent captures and negative controls.
-2. Compare one Easy course-0 opponent's decisions offline at the
-   [verified boundary](QA-HARNESS.md#recorded-versus-decisions).
-   Keep recorded commands in control through the lap during diagnosis.
-3. Enable live decisions only after the offline comparison passes.
-   Extend equipment, terrain, tactics and multi-opponent coverage
-   before Championship and the remaining modes. Track audio and
-   rendering separately.
+2. Preserve the Easy course-0 [recorded boundary](QA-HARNESS.md#recorded-versus-decisions)
+   and recheck [offline and live decisions](QA-HARNESS.md#native-versus-controller)
+   at all three levels. Keep recorded commands in control during diagnosis.
+3. Keep the late full-grid and rematch cases. Extend the natural
+   recovery, Jumpjet and repeated-purchase samples before using shared
+   decisions in Championship. Track audio and rendering separately.
 
 ## M2 — Native vertical slice (weeks)
 

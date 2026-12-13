@@ -693,18 +693,20 @@ std::vector<NativeSmokeRibbonQuad> build_native_smoke_ribbon_quads(
 
     for (std::size_t i = 0U; i < count; ++i) {
         const auto& puff = trail_puffs[i];
-        const float half_w = static_cast<float>(24 - puff.lifetime) *
-                             (1.0F / 24.0F) * native_smoke_kind_scale(puff.kind);
-        const auto dir_x_i8 = static_cast<std::int8_t>(std::clamp<std::int32_t>(
-            static_cast<std::int32_t>(std::trunc(puff.dir_x * 127.0F)), -128,
-            127));
-        const auto dir_y_i8 = static_cast<std::int8_t>(std::clamp<std::int32_t>(
-            static_cast<std::int32_t>(std::trunc(puff.dir_y * 127.0F)), -128,
-            127));
-        const float ox = static_cast<float>(dir_y_i8) * half_w * (-1.0F / 127.0F);
-        const float oy = static_cast<float>(dir_x_i8) * half_w * (+1.0F / 127.0F);
-        left_vertices[i] = project_vertex(puff.x + ox, puff.y + oy, puff.z);
-        right_vertices[i] = project_vertex(puff.x - ox, puff.y - oy, puff.z);
+        // 0x413173..1aa truncates the scaled direction before storage.
+        // 0x43a815..854 keeps the width on the x87 stack until each
+        // complete offset is rounded to binary32.
+        const auto direction = [](float value) {
+            return static_cast<int>(std::clamp(static_cast<double>(value) * 127.0, -128.0, 127.0));
+        };
+        const long double half_w = static_cast<long double>(24 - puff.lifetime) *
+                                   (1.0F / 24.0F) * native_smoke_kind_scale(puff.kind);
+        const float ox = static_cast<float>(direction(puff.dir_y) * half_w * (-1.0F / 127.0F));
+        const float oy = static_cast<float>(direction(puff.dir_x) * half_w * (1.0F / 127.0F));
+        const auto x = static_cast<float>(puff.x);
+        const auto y = static_cast<float>(puff.y);
+        left_vertices[i] = project_vertex(x + ox, y + oy, puff.z);
+        right_vertices[i] = project_vertex(x - ox, y - oy, puff.z);
 
         for (const auto& pv : {left_vertices[i], right_vertices[i]}) {
             min_all_x = std::min(min_all_x, pv.x_16_16 >> 16);
@@ -797,17 +799,22 @@ bool composite_native_smoke_ribbons_rgb565(
     return true;
 }
 
+std::optional<std::uint16_t> native_sprite_visibility_code(
+    const NativeVisibilityRuns& runs, std::int32_t top, std::int32_t x,
+    std::int32_t y) noexcept {
+    const auto row = static_cast<std::int64_t>(y) - top;
+    if (row < 0 || static_cast<std::uint64_t>(row) >= runs.rows.size()) return std::nullopt;
+    for (const auto& run : runs.rows[static_cast<std::size_t>(row)]) {
+        if (x >= run.left_x && x < run.right_x) return run.code;
+    }
+    return std::nullopt;
+}
+
 bool native_sprite_pixel_visible(
     const NativeVisibilityRuns& runs, std::int32_t top, std::int32_t x,
     std::int32_t y, std::uint16_t mask) noexcept {
-    const auto row = static_cast<std::int64_t>(y) - top;
-    if (row < 0 || static_cast<std::uint64_t>(row) >= runs.rows.size()) {
-        return false;
-    }
-    for (const auto& run : runs.rows[static_cast<std::size_t>(row)]) {
-        if (x >= run.left_x && x < run.right_x) return (run.code & mask) == 0U;
-    }
-    return false;
+    const auto code = native_sprite_visibility_code(runs, top, x, y);
+    return code && (*code & mask) == 0U;
 }
 
 bool native_weapon_pixel_visible(
@@ -848,17 +855,27 @@ bool apply_native_ground_shadow_rgb565(
     }
     for (const auto& span : *spans) {
         const auto& row = runs.rows[static_cast<std::size_t>(span.y - top)];
-        for (auto x = static_cast<std::int32_t>(span.left_x); x < span.right_x; ++x) {
-            for (const auto& run : row) {
-                if (x < run.right_x) {
-                    if ((run.code & mask) == 0U) {
-                        auto& pixel = pixels[static_cast<std::size_t>(span.y) *
-                            static_cast<std::size_t>(width) + static_cast<std::size_t>(x)];
-                        pixel = flat_color.value_or(static_cast<std::uint16_t>((pixel >> 1U) & 0x7befU));
-                    }
-                    break;
+        const auto base = static_cast<std::size_t>(span.y) * static_cast<std::size_t>(width);
+        const auto shade = [&](std::int32_t x) {
+            auto& pixel = pixels[base + static_cast<std::size_t>(x)];
+            pixel = flat_color.value_or(static_cast<std::uint16_t>((pixel >> 1U) & 0x7befU));
+        };
+        auto x = static_cast<std::int32_t>(span.left_x);
+        for (const auto& run : row) {
+            if (x >= span.right_x) break;
+            // 0x4173e4..f9 accepts an end equal to the left edge. Even
+            // with no pairs to fill, both alignment stores execute for
+            // an odd X (0x417452, 0x41749e and 0x41753e, 0x417607).
+            if (run.right_x < x) continue;
+            const auto end = std::min(run.right_x, span.right_x);
+            if ((run.code & mask) == 0U) {
+                if (x == end && (x & 1) != 0) {
+                    shade(x);
+                    shade(x - 1);
                 }
+                for (auto i = x; i < end; ++i) shade(i);
             }
+            x = end;
         }
     }
     return true;

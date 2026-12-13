@@ -3067,7 +3067,9 @@ static void __fastcall hook_vehicle_collision(void* first, uint32_t unused, void
      * initialization. Keep the old radius and bound for historical probes.
      * Oracle windows are bounded by FUN_ORACLE_END (0..4000) and cover
      * all pairs. Any short or additional row invalidates that projection. */
-    const int dense = g_fun_oracle_end && !g_command_trace;
+    /* Explicit opt-in for the full Versus pair pass. COMMAND_TRACE with
+     * FUN_COLLISION_TRACE=1 retains the original 1,200-row prefix. */
+    const int dense = g_fun_oracle_end && (!g_command_trace || g_fun_collision_trace == 2U);
     if (g_fun_collision_trace && (dense ? (g_in_race && g_call_seq <= g_fun_oracle_end)
                                        : g_fun_collision_rows < 1200U) &&
         cars && a >= cars && b >= cars) {

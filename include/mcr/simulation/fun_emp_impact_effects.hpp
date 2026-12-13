@@ -25,6 +25,7 @@ struct FunEmpImpactVisual {
     std::uint8_t effect_id{};
     std::uint8_t frame{};
     std::uint8_t layer{};
+    bool biased_depth{true};
 };
 
 class FunEmpImpactEffects {

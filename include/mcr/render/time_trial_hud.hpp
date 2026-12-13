@@ -129,9 +129,36 @@ inline void hud_draw_sprite(std::vector<std::uint16_t>& pixels, std::size_t widt
     }
 }
 
-// Solo Fun modes: FUN_0043c390 draws the first-place digit right-aligned at
-// x=160 and the ordinal suffix at (160,9), in the captured rank-0 colour.
-// Multiplayer ordering and the other ordinal resources are not modeled here.
+// FUN_0043bc50, table at 0x43c27c. The fourth argument is the total
+// participant count, including CPUs. Places are zero-based.
+[[nodiscard]] constexpr std::uint16_t versus_rank_color565(
+    std::size_t place, std::size_t participants) noexcept {
+    if (place == 0U || (participants >= 6U && place == 1U)) return 0x67ecU;
+    const auto last_yellow = participants >= 6U ? 3U : participants >= 4U ? 2U : 1U;
+    return place <= last_yellow ? 0xffecU : 0xf904U;
+}
+
+// FUN_0043c390 uses a zero-based place to select the large digit, ordinal
+// suffix and RGB565 text colour. The place is limited to the eight-row race
+// roster; suffixes after 4th all reuse DAT 222 (`TH`).
+inline void hud_draw_ordinal_rank(
+    std::vector<std::uint16_t>& pixels, std::size_t width, std::size_t height,
+    const std::array<std::optional<formats::HudSprite>, 10U>& big_digits,
+    const std::array<std::optional<formats::HudSprite>, 4U>& suffixes,
+    std::size_t place, std::uint16_t color565) {
+    if (place >= 8U) return;
+    const auto& digit = big_digits[place + 1U];
+    const auto& suffix = suffixes[std::min(place, suffixes.size() - 1U)];
+    if (!digit || !suffix) return;
+    const auto color = hud_expand_rgb565(color565);
+    hud_draw_sprite(pixels, width, height,
+                    160L - static_cast<long>(digit->width), 0L, *digit,
+                    color[0], color[1], color[2]);
+    hud_draw_sprite(pixels, width, height, 160L, 9L, *suffix,
+                    color[0], color[1], color[2]);
+}
+
+// One-participant Fun modes retain their captured first-place presentation.
 inline void hud_draw_fun_solo_rank(std::vector<std::uint16_t>& pixels,
                                    std::size_t width, std::size_t height,
                                    const formats::HudSprite& digit,
@@ -179,39 +206,28 @@ inline void hud_draw_minimap(std::vector<std::uint16_t>& pixels, std::size_t wid
     }
 }
 
-// Vehicle marker: the seven-shade yellow-green diamond measured on the
-// original frames. Its top-left comes from course_minimap_marker_pixel; the
-// sprite is heading-independent (checked at yaw 0.78..3.03).
+// FUN_0043bc50 shades each driver's renderer color in eighths. The HUD
+// at 0x43d25b..0x43d31b skips only the four corners, even for black paint.
 inline void hud_draw_minimap_marker(std::vector<std::uint16_t>& pixels,
                                     std::size_t width, std::size_t height,
-                                    long x, long y) {
-    // Exact 21-pixel, 5x5 marker sprite extracted from the original frames
-    // (identical at the course-0 start and finish; yaw 0.78..3.03).
-    static constexpr std::array<std::array<std::uint8_t, 5U>, 5U> kRows{{
-        {0, 0xde, 0xbd, 0x9c, 0},
-        {0xde, 0xde, 0xbd, 0x9c, 0x7b},
-        {0xbd, 0xbd, 0xbd, 0x7b, 0x5a},
-        {0x9c, 0x9c, 0x7b, 0x5a, 0x18},
-        {0, 0x7b, 0x5a, 0x39, 0},
+                                    long x, long y,
+                                    std::array<std::uint8_t, 3> rgb = {255, 255, 33}) {
+    static constexpr std::array<std::array<std::uint8_t, 5>, 5> weights{{
+        {0, 7, 6, 5, 0},
+        {7, 7, 6, 5, 4},
+        {6, 6, 6, 4, 3},
+        {5, 5, 4, 3, 1},
+        {0, 4, 3, 2, 0},
     }};
-    for (std::size_t row = 0; row < kRows.size(); ++row) {
-        for (std::size_t col = 0; col < kRows[row].size(); ++col) {
-            const std::uint8_t v = kRows[row][col];
-            if (v == 0U) continue;
-            // The sampled marker shades are green/yellow: map the g channel
-            // ramp onto the observed RGB565 colours.
-            std::uint16_t color = 0;
-            switch (v) {
-            case 0xde: color = hud_rgb565(222, 223, 24); break;
-            case 0xbd: color = hud_rgb565(189, 190, 24); break;
-            case 0x9c: color = hud_rgb565(156, 158, 16); break;
-            case 0x7b: color = hud_rgb565(123, 125, 16); break;
-            case 0x5a: color = hud_rgb565(90, 93, 8); break;
-            case 0x39: color = hud_rgb565(57, 60, 8); break;
-            case 0x18: color = hud_rgb565(24, 28, 0); break;
-            }
+    for (std::size_t row = 0; row < weights.size(); ++row) {
+        for (std::size_t col = 0; col < weights[row].size(); ++col) {
+            const auto weight = weights[row][col];
+            if (!weight) continue;
+            const auto shade = [weight](std::uint8_t v) {
+                return static_cast<std::uint8_t>(v * weight / 8);
+            };
             hud_put(pixels, width, height, x + static_cast<long>(col),
-                    y + static_cast<long>(row), color);
+                    y + static_cast<long>(row), hud_rgb565(shade(rgb[0]), shade(rgb[1]), shade(rgb[2])));
         }
     }
 }
@@ -311,6 +327,10 @@ struct FunBannerSprites {
     std::optional<formats::HudSprite> armor_up;      // DAT 239
     std::optional<formats::HudSprite> ammo_up;       // DAT 234
     std::array<std::optional<formats::HudSprite>, 10U> small_digits;
+    std::optional<formats::HudSprite> wrong_way{};   // DAT 235
+    std::optional<formats::HudSprite> last_lap{};    // DAT 233
+    std::optional<formats::HudSprite> false_start{}; // DAT 240
+    std::optional<formats::HudSprite> cash{};        // DAT 238
 };
 
 struct FunBannerState {
@@ -319,9 +339,14 @@ struct FunBannerState {
     int armor_up_ticks{};
     int ammo_up_ticks{};
     int max_ticks{180};
+    int race_tick{};
+    bool wrong_way{};
+    int last_lap_ticks{};
+    bool false_start{};
+    int cash_ticks{};
 };
 
-// FUN_0043d5a0 (0x43d5a0..0x43dc4f): draws stacked Fun event banners centered
+// FUN_0043d5a0 draws the single-view Fun and Versus event banners centered
 // at x=320 starting at y=40, advancing y_offset by (sprite_height + 2) up to
 // the 219px (0xdb) vertical cap.
 inline void hud_draw_fun_banners(std::vector<std::uint16_t>& pixels,
@@ -337,7 +362,7 @@ inline void hud_draw_fun_banners(std::vector<std::uint16_t>& pixels,
         const long sprite_h = static_cast<long>(sprite.height);
         if (y_offset + sprite_h + 2L > kMaxYOffset) return false;
         const auto color = hud_lerp_banner_color(timer_ticks, state.max_ticks);
-        const long x = (static_cast<long>(width) - static_cast<long>(sprite.width)) / 2L;
+        const long x = static_cast<long>(width / 2) - static_cast<long>(sprite.width / 2);
         hud_draw_sprite(pixels, width, height, x, kBaseY + y_offset, sprite,
                         color.r, color.g, color.b);
         y_offset += sprite_h + 2L;
@@ -366,9 +391,25 @@ inline void hud_draw_fun_banners(std::vector<std::uint16_t>& pixels,
             }
         }
     }
-    if (state.armor_up_ticks > 0 && sprites.armor_up) {
-        draw_centered(*sprites.armor_up, state.armor_up_ticks);
-    }
+    // 0x43d722..0x43d957 reserves space even on the off half of a
+    // blink. Half-width truncates before subtraction (DAT 233 is odd).
+    const auto blink = [&](const formats::HudSprite& sprite) {
+        const auto step = static_cast<long>(sprite.height) + 2;
+        if (y_offset + step > kMaxYOffset) return false;
+        if (false_start_banner_visible_for(state.race_tick)) {
+            const long x = static_cast<long>(width / 2) - static_cast<long>(sprite.width / 2);
+            hud_draw_sprite(pixels, width, height, x, kBaseY + y_offset, sprite, 255, 0, 0);
+        }
+        y_offset += step;
+        return true;
+    };
+    if (state.wrong_way && sprites.wrong_way && !blink(*sprites.wrong_way)) return;
+    if (state.last_lap_ticks > 0 && sprites.last_lap && !blink(*sprites.last_lap)) return;
+    if (state.false_start && sprites.false_start && !blink(*sprites.false_start)) return;
+    if (state.cash_ticks > 0 && sprites.cash &&
+        !draw_centered(*sprites.cash, state.cash_ticks)) return;
+    if (state.armor_up_ticks > 0 && sprites.armor_up &&
+        !draw_centered(*sprites.armor_up, state.armor_up_ticks)) return;
     if (state.ammo_up_ticks > 0 && sprites.ammo_up) {
         draw_centered(*sprites.ammo_up, state.ammo_up_ticks);
     }
@@ -502,6 +543,7 @@ inline void hud_draw_timer(std::vector<std::uint16_t>& pixels, std::size_t width
 struct TimeTrialHudSprites {
     std::optional<formats::HudSprite> lap_label;      // DAT 218
     std::optional<formats::HudSprite> best_label;     // DAT 242 (BT:)
+    std::array<std::optional<formats::HudSprite>, 4U> ordinal_suffixes{}; // DAT 219..222
     std::optional<formats::HudSprite> colon;          // DAT 223
     std::optional<formats::HudSprite> false_start_banner;  // DAT 240 (English)
     std::optional<formats::HudSprite> wrong_way_banner;    // DAT 235 (English)
@@ -520,6 +562,10 @@ struct TimeTrialHudState {
     long marker_x{};  // course_minimap_marker_pixel
     long marker_y{};
     bool marker_visible{};
+    std::array<std::uint8_t, 3> marker_rgb{255, 255, 33};
+    bool time_trial_details_visible{true};
+    std::optional<std::size_t> ordinal_place;
+    std::uint16_t ordinal_color565{};
     bool false_start_banner_visible{};
     bool wrong_way_banner_visible{};
 };
@@ -547,17 +593,19 @@ inline void draw_time_trial_hud(std::vector<std::uint16_t>& pixels,
         hud_draw_minimap(pixels, width, height, 0, -1, *minimap);
         if (state.marker_visible) {
             hud_draw_minimap_marker(pixels, width, height, state.marker_x,
-                                    state.marker_y);
+                                    state.marker_y, state.marker_rgb);
         }
     }
-    if (sprites.best_label) {
-        hud_draw_sprite(pixels, width, height, kHudBestLabelX, kHudBestLabelY,
-                        *sprites.best_label, 255, 255, 255);
+    if (state.time_trial_details_visible) {
+        if (sprites.best_label) {
+            hud_draw_sprite(pixels, width, height, kHudBestLabelX, kHudBestLabelY,
+                            *sprites.best_label, 255, 255, 255);
+        }
+        hud_draw_timer(pixels, width, height, kHudTimerX, kHudBestTimeY,
+                       state.best_centis, sprites.small_digits, sprites.colon);
+        hud_draw_timer(pixels, width, height, kHudTimerX, kHudRunningTimeY,
+                       state.time_centis, sprites.small_digits, sprites.colon);
     }
-    hud_draw_timer(pixels, width, height, kHudTimerX, kHudBestTimeY,
-                   state.best_centis, sprites.small_digits, sprites.colon);
-    hud_draw_timer(pixels, width, height, kHudTimerX, kHudRunningTimeY,
-                   state.time_centis, sprites.small_digits, sprites.colon);
     if (state.false_start_banner_visible && sprites.false_start_banner) {
         // Measured on the dense false-start capture: resource 240 at (256,40),
         // pure red, visible from tick 64 to the end of the 180-tick HUD event.
@@ -577,6 +625,11 @@ inline void draw_time_trial_hud(std::vector<std::uint16_t>& pixels,
     }
     hud_draw_status_health(pixels, width, height, sprites.health_frames,
                            state.health, state.max_health);
+    if (state.ordinal_place) {
+        hud_draw_ordinal_rank(pixels, width, height, sprites.big_digits,
+                              sprites.ordinal_suffixes, *state.ordinal_place,
+                              state.ordinal_color565);
+    }
 }
 
 } // namespace mcr::render
@@ -764,9 +817,10 @@ inline void hud_draw_hidden_vehicle_arrow(std::vector<std::uint16_t>& pixels,
                         (y - edge.first_y);
             }
             if (intersection_count < 2U) continue;
-            std::sort(intersections.begin(),
-                      intersections.begin() +
-                          static_cast<std::ptrdiff_t>(intersection_count));
+            // The arrow polygons have at most four intersections.
+            for (std::size_t i = 1U; i < intersection_count; ++i)
+                for (std::size_t j = i; j && intersections[j] < intersections[j-1]; --j)
+                    std::swap(intersections[j], intersections[j-1]);
             for (std::size_t i = 0U; i + 1U < intersection_count; i += 2U) {
                 const auto first_x = std::max<std::int64_t>(
                     0, fixed_to_floor(intersections[i]));

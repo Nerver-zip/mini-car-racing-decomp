@@ -232,6 +232,27 @@ int main() {
         cpu_row.rank = 2;
         cpu_row.kills = 0;
         cpu_row.total = 0;
+        // Rating uses the small bank in participant paint order. The
+        // setup screen swaps frames 1 and 3 in a different image set.
+        std::array<std::uint16_t, 256> icon{};
+        icon.fill(0x58ddU);
+        icon.back() = 0x3286U;
+        results_assets.rating_emblems[1] = icon;
+        cpu_row.emblem = 1;
+        cpu_row.points = 600;
+        glyphs.glyphs[' '].spacing = 1U;
+        app::FrontendNavigationState rating;
+        rating.screen = app::FrontendScreen::overall_rating;
+        rating.post_race.versus_result = true;
+        rating.post_race.rows = {self_row, cpu_row};
+        render::FrontendCanvas rating_canvas;
+        app::compose_frontend_screen(rating_canvas, results_assets, rating, {});
+        CHECK(rating_canvas.at(162, 169) == icon.front());
+        CHECK(rating_canvas.at(177, 184) == icon.back());
+        CHECK(rating_canvas.at(162, 144) != icon.front());
+        // Four leading spaces move "600" two pixels right of direct centering.
+        CHECK(rating_canvas.at(495, 177) == 0U);
+        CHECK(rating_canvas.at(499, 177) != 0U);
         const auto empty = compose({});
         const auto solo = compose({self_row});
         CHECK(band_differs(solo, empty, 178));
@@ -240,6 +261,20 @@ int main() {
         CHECK(band_differs(duel, empty, 198));
         CHECK(band_differs(duel, solo, 198));
         CHECK(!band_differs(duel, solo, 178));
+
+        // "Accidents" is measured with 8-pixel advances, then drawn
+        // in the small font. It overlaps its neighbors at both edges.
+        auto large = glyphs;
+        for (auto& glyph : large.glyphs) glyph.spacing = 7;
+        const std::vector<std::uint16_t> background(640U * 480U, 0xffffU);
+        results_assets.scene = background;
+        results_assets.font = &large;
+        results_assets.small_font = &glyphs;
+        rating.screen = app::FrontendScreen::race_results;
+        app::compose_frontend_screen(rating_canvas, results_assets, rating, {});
+        CHECK(rating_canvas.at(247, 148) < rating_canvas.at(246, 148));
+        CHECK(rating_canvas.at(323, 148) < rating_canvas.at(324, 148));
+        CHECK(rating_canvas.at(530, 148) == rating_canvas.at(500, 148));
     }
 
     return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;

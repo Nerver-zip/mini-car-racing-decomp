@@ -10,6 +10,7 @@
 #include "mcr/render/orbit_camera.hpp"
 #include "mcr/render/pinned_wheel_texture.hpp"
 #include "mcr/render/vehicle_mesh.hpp"
+#include "mcr/simulation/original_physics.hpp"
 
 #include <array>
 #include <algorithm>
@@ -167,6 +168,15 @@ bool finite_matrix(const std::array<float, 16>& matrix) {
 } // namespace
 
 int main() {
+    // V14. The scene records contain 0x035f for CPU 1 at 560 and
+    // 0xf474 for CPU 2 at 2980. Body and shadow consume the same turn.
+    const auto right = mcr::render::original_race_body_angles(1.6535951199465262, 0, 0, 0);
+    const auto left = mcr::render::original_race_body_angles(1.2873172841418978, 0, 0, 0);
+    if (std::bit_cast<std::uint32_t>(right.heading) != 0x3da9731cU ||
+        std::bit_cast<std::uint32_t>(left.heading) != 0x40bffe37U) {
+        std::cerr << "CPU heading must use the original wrapping 16-bit turn\n";
+        return 1;
+    }
     // r184 tick 545: tiny physical spin publishes byte zero for the victim.
     constexpr double turn_step = 2.0 * static_cast<double>(3.14159265358979323846F) / 256.0;
     if (mcr::render::original_visual_wheel_angle(8.110973794828169e-06, 2.0) != 0.0 ||
@@ -258,6 +268,14 @@ int main() {
                         mesh.faces[0].raw_color_components == std::array<std::uint8_t, 3>{127U, 0U, 0U},
                         "model-0 race loader replaces all captured color keys");
         }
+        // 127 -> trunc((127 - 128 + 30) * 2.2F + 128) = 191.
+        ok &= check(mesh.minimap_rgb == std::array<std::uint8_t, 3>{191, 0, 0},
+                    "race loader derives the marker from the selected texture average");
+        mesh.faces[0].raw_color_components = {70, 40, 25};
+        ok &= check(payload && mcr::render::apply_original_vehicle_race_face_colors(mesh, *payload, 5U) &&
+                    mesh.faces[0].raw_color_components == std::array<std::uint8_t, 3>{127, 0, 0} &&
+                    !mcr::render::apply_original_vehicle_race_face_colors(mesh, *payload, 8U),
+                    "race loader uses the model-5 paint key and bounds its table");
         const auto invalid = make_material_payload(true);
         const auto bad_parsed = mcr::formats::decode_asphalt_duell_mesh_payload(invalid);
         const auto* bad = std::get_if<mcr::formats::AsphaltDuellMeshPayloadView>(&bad_parsed);
@@ -265,6 +283,25 @@ int main() {
         ok &= check(bad && !mcr::render::replace_vehicle_face_color_with_texture_average(
                         mesh, *bad, 1U, before) && mesh.faces[0].raw_color_components == before,
                     "invalid texture palette leaves face colors unchanged");
+    }
+    {
+        std::vector<std::byte> names;
+        for (int profile = 63; profile >= 0; --profile) {
+            for (const char c : "Driver " + std::to_string(profile))
+                names.push_back(static_cast<std::byte>(c));
+            names.push_back(std::byte{});
+            while (names.size() % 4U) names.push_back(std::byte{});
+        }
+        const auto decoded = mcr::render::decode_pinned_cpu_names(names);
+        const auto* table = std::get_if<mcr::render::PinnedCpuNames>(&decoded);
+        ok &= check(table && table->at(0) == "Driver 0" && table->at(24) == "Driver 24" &&
+                    table->at(63) == "Driver 63", "profile name order and alignment");
+        names.pop_back();
+        ok &= check(!std::holds_alternative<mcr::render::PinnedCpuNames>(
+                        mcr::render::decode_pinned_cpu_names(names)), "truncated profile name table");
+        names.front() = std::byte{};
+        ok &= check(!std::holds_alternative<mcr::render::PinnedCpuNames>(
+                        mcr::render::decode_pinned_cpu_names(names)), "empty CPU profile name");
     }
     auto wheel_region = make_wheel_material_region();
     const auto wheel_texture_result =
@@ -1011,6 +1048,34 @@ int main() {
     }
 
     {
+        // FUN_00417050, synthetic 8x3 RGB565 surface. V14 exposed the
+        // same odd boundary at X=423 and X=409 in the shadow of one car.
+        const auto boundary = [](std::int16_t left, std::uint16_t first, std::uint16_t second,
+                                 std::optional<std::uint16_t> flat) {
+            const std::array<mcr::render::NativeProjectedVertex, 4> quad{{
+                {left * 65536, 0}, {6 * 65536, 0}, {6 * 65536, 2}, {left * 65536, 2}}};
+            mcr::render::NativeVisibilityRuns runs;
+            runs.rows.resize(2, {{0, left, first}, {left, 8, second}});
+            std::array<std::uint16_t, 24> pixels;
+            pixels.fill(0xffff);
+            if (!mcr::render::apply_native_ground_shadow_rgb565(
+                    pixels, 8, 3, quad, runs, 0, 7, flat)) pixels.fill(0);
+            return pixels;
+        };
+        const auto odd = boundary(3, 0, 4, 0x2924);
+        ok &= check(odd[1] == 0xffff && odd[2] == 0x2924 && odd[3] == 0x2924 &&
+                    odd[4] == 0xffff && odd[10] == 0x2924 && odd[11] == 0x2924 &&
+                    odd[18] == 0xffff, "odd empty run writes both aligned shadow edges");
+        const auto even = boundary(2, 0, 4, 0x2924);
+        const auto masked = boundary(3, 4, 0, 0x2924);
+        ok &= check(even[1] == 0xffff && even[2] == 0xffff && masked[2] == 0xffff &&
+                    masked[3] == 0x2924, "even and masked boundaries skip the extra pair");
+        const auto half = boundary(3, 0, 0, std::nullopt);
+        ok &= check(half[2] == 0x7bef && half[3] == 0x39e7 && half[4] == 0x7bef &&
+                    half[6] == 0xffff, "an unmasked next run halves the odd pixel again");
+    }
+
+    {
         mcr::render::NativeVisibilityRuns clear_rows;
         clear_rows.rows.resize(8U);
         for (auto& row : clear_rows.rows) row = {{-32, 64, 0U}};
@@ -1100,6 +1165,25 @@ int main() {
                         trail.start(12U, {1, 2}).y == 2,
                     "only the next tick continues from the stored skid point");
 
+        // V11 at tick 3002. The rear wheel starts exactly on the first
+        // covered column of a new tile. The previous tile ends in a gap.
+        mcr::render::NativeVisibilityMap grid{0, 1, 0, 0, 2, {{0, {}}, {4, {}}}};
+        mcr::render::NativeSkidTrails trials;
+        trials.wheels[4][3].pattern_state = 1;
+        mcr::simulation::SkidMarkSegment segment{};
+        segment.participant_index = 4;
+        segment.wheel_index = 3;
+        std::uint32_t shared = 4321;
+        const auto covered = trials.emit(segment, &grid, {-32.F, 1.F}, &shared);
+        ok &= check(covered && covered->start.x == 32 && trials.pool.records().empty() &&
+                        shared == 4321 && trials.wheels[4][3].pattern_state == 0,
+                    "tile boundary consumes no lifetime draw for a fully hidden mark");
+        trials.wheels[4][3].pattern_state = 1;
+        const auto visible = trials.emit(segment, &grid, {-16.F, 1.F}, &shared);
+        ok &= check(visible && trials.pool.records().size() == 1 &&
+                        shared == 4321U * 214013U + 2531011U,
+                    "a visible mark advances the shared cosmetic stream once");
+
         mcr::render::NativeVisibilityRuns sprite_rows;
         sprite_rows.rows = {{{0, 4, 0U}, {4, 8, 2U}}};
         ok &= check(
@@ -1136,13 +1220,14 @@ int main() {
                         row_major_line->records[0].mask == 0x05U,
                     "original skid raster maps mask bits in row-major pixel order");
 
-        masked_rows.rows[0] = {{0, 2, 0x100U}};
+        masked_rows.rows[0] = {{0, 2, 4U}};
         masked_rows.rows[1] = {{0, 2, 0U}};
         const auto nonzero_layer = mcr::render::rasterize_native_skid_line(
-            {0, 0}, {1, 0}, 1U, masked_rows, 0, 0x104U);
+            {0, 0}, {1, 0}, 1U, masked_rows, 0, mcr::render::native_skid_visibility_mode(1));
         const auto* nonzero_layer_line =
             std::get_if<mcr::render::NativeSkidRasterLine>(&nonzero_layer);
-        ok &= check(nonzero_layer_line &&
+        ok &= check(mcr::render::native_skid_visibility_mode(-1) == 4 &&
+                        mcr::render::native_skid_visibility_mode(0) == 6 && nonzero_layer_line &&
                         nonzero_layer_line->records.size() == 1U &&
                         nonzero_layer_line->records[0].mask == 0x0cU,
                     "original skid raster applies the nonzero-surface visibility mode");
@@ -1194,6 +1279,28 @@ int main() {
             {0, 0}, {1'000'001, 0}, 1U, clear_rows, 0, 0x6U);
         ok &= check(std::get_if<mcr::render::NativeSkidRasterError>(&overlong) != nullptr,
                     "original skid raster rejects input beyond its bounded step cap");
+    }
+
+    {
+        // FUN_004392d0 sees all 20 elapsed ticks on the next draw, even
+        // for a mark emitted on the last update before that draw.
+        mcr::render::NativeSkidTrails trails;
+        for (int i = 0; i < 19; ++i) trails.on_tick();
+        trails.pool.add_record({4, 5, 1U});
+        trails.on_tick();
+        ok &= check(trails.pool.records().at(0).lifetime == 3600,
+                    "skid records keep their initial lifetime until composition");
+        trails.begin_frame();
+        trails.begin_frame();
+        ok &= check(trails.pool.records().at(0).lifetime == 3580,
+                    "a batched frame ages late skid records once for the whole interval");
+        trails.on_tick();
+        trails.clear();
+        trails.pool.add_record({4, 5, 1U});
+        const auto lifetime = trails.pool.records().at(0).lifetime;
+        trails.begin_frame();
+        ok &= check(trails.pool.records().at(0).lifetime == lifetime,
+                    "a new course discards the previous view's pending ticks");
     }
 
     {
@@ -1337,6 +1444,21 @@ int main() {
                         quads.back().alpha1 == 0 && quads[1].alpha0 > 0 &&
                         quads[1].u0 == (6 << 8) / 20,
                     "FUN_0043a7d0 ribbon builder generates tapered quads with noise row mapping");
+
+        // V14, wheel emitter 29 at tick 3020. Rounding the width before
+        // multiplying by the direction moved the second X by two units.
+        const std::array<mcr::render::NativeSmokeTrailPuffInput, 2> tail{{
+            {-0.1800667495F, -1.325427771F, -0.0001880208292F,
+             3, 162, 1, 0, 0.05900454894F, 0.9982577562F},
+            {-0.1800062358F, -1.377562761F, -0.0001880208292F,
+             0, 159, 1, 0, 0.0698068589F, 0.9975604415F},
+        }};
+        const auto strip = mcr::render::build_native_smoke_ribbon_quads(
+            tail, mcr::render::original_race_camera_matrix(), {-522.F, 133.F}, 0, 0, 640, 460);
+        ok &= check(strip.size() == 1 && strip[0].vertices[0].x_16_16 == 14242698 &&
+                    strip[0].vertices[1].x_16_16 == 13520374 && strip[0].vertices[1].y == 212 &&
+                    strip[0].vertices[2].x_16_16 == 14247866 && strip[0].vertices[3].x_16_16 == 14884648,
+                    "smoke uses the stored offsets after the full width and direction product");
 
         // FUN_00439d10 adds the x and z products before y, storing once.
         const std::array<float, 16U> cancellation_camera{{
@@ -2209,6 +2331,17 @@ int main() {
                         sprite_pixels, 4, 1, frame, colors565, 0, 0, 0xffU, &sprite_runs) &&
                         sprite_pixels == std::array<std::uint16_t, 4U>{{0xf800U, 0xf800U, 0x780fU, 0xf800U}},
                     "unmasked weapon sprite blends and draws through visibility codes");
+        sprite_pixels.fill(0x001fU);
+        sprite_runs.rows = {{{0, 1, 0U}, {1, 3, 1U}, {3, 4, 3U}}};
+        ok &= check(mcr::render::composite_original_weapon_sprite(
+                        sprite_pixels, 4, 1, frame, colors565, 0, 0, 0U, &sprite_runs, true) &&
+                        sprite_pixels == std::array<std::uint16_t, 4U>{{0xf800U, 0x5000U, 0x280fU, 0x001fU}},
+                    "shadow-enabled pickup palette applies before alpha and respects coverage");
+        sprite_pixels.fill(0x001fU);
+        ok &= check(mcr::render::composite_original_weapon_sprite(
+                        sprite_pixels, 4, 1, frame, colors565, 0, 0, 0U, &sprite_runs) &&
+                        sprite_pixels[1] == 0xf800U && sprite_pixels[2] == 0x780fU,
+                    "unflagged effects stay bright on shadow spans");
         const auto palettes = mcr::render::make_original_weapon_visual_palettes_rgb565();
         ok &= check(palettes[0][0] == 0xd7faU && palettes[0][25] == 0x0fe1U &&
                         palettes[0][31] == 0x0fe1U && palettes[1][0] == 0xeebfU &&

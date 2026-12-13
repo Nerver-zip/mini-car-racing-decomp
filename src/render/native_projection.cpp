@@ -1001,6 +1001,14 @@ float original_render_angle(double radians) noexcept {
     return static_cast<float>(word) * std::bit_cast<float>(0x38c90fdaU);
 }
 
+NativeRaceBodyAngles original_race_body_angles(
+    double yaw, double pitch, double roll, float drift_lean) noexcept {
+    // 0x40bb19..82 subtracts the fixed world yaw at 0x45c508, then
+    // stores each angle as a truncated 16-bit turn in the scene record.
+    return {original_render_angle(yaw - 1.5707963705062866),
+            original_render_angle(pitch), original_render_angle(roll + drift_lean)};
+}
+
 NativeRaceShadowPose original_race_shadow_pose(
     double pitch, float ground_pitch, double roll, float ground_roll,
     double position_z, double forward_z, float center_offset,

@@ -1,6 +1,6 @@
 ---
 title: "Project Handoff"
-summary: "Differential state oracle, bounded driving and MCR-13 combat and equipment parity."
+summary: "Native Versus opponents, controller comparisons, combat and equipment evidence."
 category: handoff
 status: current
 tags:
@@ -11,15 +11,30 @@ tags:
 
 # Project handoff
 
-**Next milestone — compare one driving opponent offline.** Use the
-[Versus handoff](QA-HARNESS.md#recorded-versus-decisions) for Easy,
-course 0. Keep the recorded P1 commands driving the full lap. Compare
-the candidate at the refresh before `0x403ddd`. Check the 3,000 held
-decisions as well as the 1,002 refreshes. The native substitution
-control must isolate P1 at tick 360. Recover history, lookahead,
-relative car reads and difficulty before enabling live decisions.
-Keep purchases, tactics and additional computer drivers separate.
+**MCR-14 has a playable single-human Versus route.** Start with the
+[seeded CTest](CI.md#seeded-versus-regression) and the
+[same-seed comparisons](QA-HARNESS.md#same-seed-versus-comparisons).
+The [controller evidence](../analysis/evidence/MCR-14-CPU.md#same-seed-grid-and-rematch-audit)
+covers late eight-car grids on course 0, a moving human through results
+and a second start with one and seven computers, cosmetic state, pickups
+and the Hard course-9 Jumpjet case. Course 4 exercises layer and contact
+handling. The [course 30 checkpoint test](../analysis/evidence/MCR-14-CPU.md#v17-simultaneous-checkpoint-crossings)
+covers two crossings in one update. The gear comparison covers Nitro, minelaying and slot reuse.
+The [results evidence](../analysis/evidence/MCR-14-RESULTS.md#eight-driver-results)
+covers CPU spending, finish order and the equal-points rating case.
+The [effects comparison](../analysis/evidence/MCR-14-RESULTS.md#crash-and-hud-comparison)
+checks eleven complete RGB565 race frames including both explosions.
+Native completion on 35 tracks per difficulty is a separate sweep.
+Remaining gaps include other course and roster combinations, a natural
+long stall, and full scene and audio equivalence. Normal
+[Fun setup](../analysis/evidence/MCR-14-MODES.md#fun-modes-and-cpu-eligibility)
+constructs only human drivers. Championship remains separate.
 
+The [audit validation](../analysis/evidence/MCR-14-CPU.md#audit-validation)
+records V10–V17, 29 local CPU comparisons per preset, 115 native
+races and the missing historical projection capture. The
+[earlier validation](../analysis/evidence/MCR-14-CPU.md#candidate-validation)
+covers V4–V9.
 The [readiness checklist](QA-OPPONENT-READINESS.md) links to the
 [suite](QA-HARNESS.md#run-a-comparison-suite) and [evidence](../analysis/evidence/QA-STATE-ORACLE.md).
 Use case filters while editing. Require unfiltered certification with
@@ -457,7 +472,7 @@ original Missile pickup path remains unobserved.
 
 ## Deathmatch combat limitations
 
-- Normal offline runtime has no opponent: the native session is created with one
+- Normal offline Deathmatch creates one human
   participant. Original two-participant captures cover only the bounded kill and
   respawn cases recorded above; the rest of the two-participant rules is tested
   with controlled fixtures.
@@ -1122,8 +1137,10 @@ detail stays in [MCR-10-HISTORY.md](MCR-10-HISTORY.md).
 
 Next work, in priority order:
 
-1. Compare P1 decisions offline on the [recorded lap](QA-HARNESS.md#recorded-versus-decisions).
-   Off-map background repetition during the course-4 fall remains open.
+1. Reuse the [Versus comparisons](QA-HARNESS.md#same-seed-versus-comparisons)
+   for controller changes. Extend original coverage to another crowded course
+   or a natural long stall. Off-map background repetition during the course-4
+   fall remains open.
 2. Extend collision coverage beyond barriers: obstacles, high speed and
    height-aware cases.
 3. Reduce the visual approximations: explosion renderer,

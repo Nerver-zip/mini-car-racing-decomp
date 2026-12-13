@@ -13,7 +13,7 @@ namespace mcr::simulation {
 
 struct FunInitialPickup {
     FunRefillPlacement placement;
-    std::uint8_t definition{}; // 9 = repair, 10 = ammunition
+    std::uint8_t definition{}; // 5 = event 0, 9 = repair, 10 = ammunition
     std::uint64_t creation_order{};
     std::size_t pool_slot{600U};
 };
@@ -25,16 +25,24 @@ struct FunInitialPickup {
 [[nodiscard]] inline std::vector<FunInitialPickup> initial_fun_pickups(
     const CourseCollisionWorld& world,
     std::span<const formats::AsphaltDuellCoursePoint> cars,
-    std::uint32_t& rng, bool keep_flag, PickupObserver observer = {}) {
+    std::uint32_t& rng, bool keep_flag, PickupObserver observer = {}, bool versus = false) {
     std::vector<FunInitialPickup> result;
-    const auto per_type = initial_fun_refill_count(world, keep_flag);
-    result.reserve(std::min(per_type * 2U, std::size_t{600}));
+    // 0x421b40 selects the mode-zero table (5 at .15, 9 at .10).
+    // The Fun tables remain 9/10 at .10, or 10 alone at .13.
+    const auto fun_count = versus ? 0U : initial_fun_refill_count(world, keep_flag);
+    const float area = versus ? pickup_surface_area(world) : 0.0F;
+    const auto count = [area](float density) {
+        if (!std::isfinite(area) || area <= 0) return std::size_t{};
+        return static_cast<std::size_t>(std::min(600.0L, static_cast<long double>(area) * density));
+    };
     const auto near = [](const auto& a, const auto& b) {
         const float dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
         return std::abs(dz) < 0.15F && dx * dx + dy * dy < 1.0F;
     };
-    for (std::uint8_t definition : {std::uint8_t{9}, std::uint8_t{10}}) {
-        if (keep_flag && definition == 9U) continue;
+    for (std::uint8_t definition : {std::uint8_t{5}, std::uint8_t{9}, std::uint8_t{10}}) {
+        if ((definition == 5U && !versus) || (definition == 9U && keep_flag) ||
+            (definition == 10U && versus)) continue;
+        const auto per_type = versus ? count(definition == 5U ? 0.15F : 0.1F) : fun_count;
         for (std::size_t i = 0; i < per_type; ++i) {
             if (result.size() >= 600U) return result;
             bool placed = false;

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 import hashlib
+import json
 from pathlib import Path
 import subprocess
 
@@ -78,7 +79,7 @@ def commands(decisions, controls):
     rows = [str(len(decisions)-2)]
     for d in decisions:
         steer, throttle, buttons = controls[d.tick] if d.tick >= 0 else (0., 0., 0)
-        fc.require(not (buttons or d.command.buttons or d.command.clear_ack)
+        fc.require(not (buttons or d.command.buttons or d.command.clear_ack or d.command.clear_contact)
                    and d.draws_before == d.draws_after, f"unsupported decision effects at tick {d.tick}")
         rows.append(f"{steer} {throttle} {d.command.steering} {d.command.throttle}")
     return "\n".join(rows) + "\n"
@@ -93,8 +94,8 @@ def run_native(native, dat, request, *, script=False):
     return run.stdout
 
 
-def check(root, native, dat):
-    m, frames, decisions, controls = versus_capture.load("versus-lap", root)
+def check(root, native, dat, *, name="versus-lap"):
+    m, frames, decisions, controls = versus_capture.load(name, root)
     verify_dat(dat)
     end = len(frames)-3
     fc.require(all(f.shot_count == 0 and not any(f.car(i, 0xb8c, "B") for i in range(2))
@@ -137,8 +138,8 @@ def check(root, native, dat):
     return report
 
 
-def substitution(root, native, dat):
-    m, frames, decisions, controls = versus_capture.load("versus-lap", root)
+def substitution(root, native, dat, *, name="versus-lap"):
+    m, frames, decisions, controls = versus_capture.load(name, root)
     verify_dat(dat)
     end = len(frames)-3
     request = commands(decisions, controls)
@@ -176,16 +177,32 @@ def substitution(root, native, dat):
     return report
 
 
-def repeat(root, second):
+def independent_plan(name, first, second):
+    # Course 4 declares the marker only on the second capture. Both loaders
+    # separately verify the complete plan and hashes before this comparison.
+    if name == "course4":
+        if "independent_repeat" in first:
+            return False
+    elif first.get("independent_repeat") is not False:
+        return False
+    return (second.get("independent_repeat") is True and
+            first | {"independent_repeat": True} == second)
+
+
+def repeat(root, second, *, name="versus-lap", loader=versus_capture.load):
     def load(directory):
-        m, frames, decisions, _ = versus_capture.load("versus-lap", directory)
+        m, frames, decisions, _ = loader(name, directory)
         draws = list(fc.rng_rows((directory / "qa-io/fun_oracle_rng.bin").read_bytes()))
         return m, frames, decisions, draws
 
     a, b = load(root), load(second)
     first_id, second_id = (Path(x[0]["evidence_dir"]).name for x in (a, b))
     fc.require(first_id != second_id, "independent Versus runners required")
-    fc.require(a[0]["plan_sha256"] == b[0]["plan_sha256"], "different Versus plans")
+    if a[0]["plan_sha256"] != b[0]["plan_sha256"]:
+        # The variant recorder marks the repeat in metadata only. Require
+        # everything else, including both validated config hashes, to agree.
+        p, q = (json.loads((d/"plan.json").read_text()) for d in (root, second))
+        fc.require(independent_plan(name, p, q), "different Versus plans")
     extra = tuple(field for field in FIELDS if field.name.split(".")[1] not in dict(
         (key, off) for _, key, off in fc.CAR))
     decision_fields = (*OBSERVATION, *COMMAND, *(Field(k, k, "decision trace", "u32", entity="vehicle[1]")
@@ -216,5 +233,6 @@ def repeat(root, second):
                   first_tick=-2, last_tick=len(a[1])-3, drivers=2, run=first_id,
                   repeat_run=second_id, plan_sha256=a[0]["plan_sha256"], rng_records=len(a[3]),
                   decisions=len(a[2]), manifest_sha256=fc.digest(root / "manifest.json"),
-                  repeat_manifest_sha256=fc.digest(second / "manifest.json"))
+                  repeat_manifest_sha256=fc.digest(second / "manifest.json"),
+                  repeat_plan_sha256=b[0]["plan_sha256"])
     return report

@@ -30,6 +30,30 @@ gates run.
 - No workflow downloads, manufactures, commits or publishes Asphalt Duell
   assets.
 
+## Seeded Versus regression
+
+The **Check seeded Versus CPU commands and respawn** step runs immediately
+after the dev build in the existing Linux job. Reproduce it locally with
+
+```sh
+cmake --preset dev
+cmake --build --preset dev --target mcr_versus_seed_regression_tests
+ctest --preset dev --no-tests=error -R '^versus-seed-regression$' --output-on-failure
+```
+
+The [fixture](../tests/versus_seed_regression_test.cpp) checks profile order
+and the gameplay RNG state immediately before the first pickup. It runs
+seven autonomous controllers through the countdown and launch on a flat
+synthetic course for Easy seed 10000 and Hard seed 25743. The first
+route-dependent turn is outside this check. A separate prepared fatal hit
+checks the four-tick command latch, respawn deadline and kill credit. A
+failure names the seed, tick and participant. An absent test also fails.
+
+Both full CTest presets include this asset-free case. The [original race
+comparisons](QA-HARNESS.md#same-seed-versus-comparisons) need private
+captures and the pinned DAT. A skipped comparison contributes no evidence.
+The workflow's draft and repository gates apply to the entire job.
+
 ## Runner contract
 
 Automatic CI targets the repository-scoped runner:
@@ -118,7 +142,8 @@ use `xvfb-run` with `LIBGL_ALWAYS_SOFTWARE=1`; the explicit diagnostic step runs
 
 ## Gates and commands
 
-The migration keeps the existing gate order, presets and test selection:
+Both full presets still run. The additional seeded check runs before the
+graphics diagnostics so a CPU failure is easy to find in the job log.
 
 | Gate | Hosted workflow | Migrated workflow |
 | --- | --- | --- |
@@ -126,14 +151,15 @@ The migration keeps the existing gate order, presets and test selection:
 | Dependency install and version log | One apt step; versions logged | One apt step before checkout; versions and tool paths logged |
 | `dev` configure | `cmake --preset dev` | Same preset plus `CMAKE_CXX_COMPILER_LAUNCHER=ccache` |
 | `dev` build | `cmake --build --preset dev --parallel 2` | Unchanged |
+| [Seeded Versus regression](#seeded-versus-regression) | None | `ctest --preset dev --no-tests=error -R '^versus-seed-regression$' --output-on-failure` |
 | Headless OpenGL | `xvfb-run ... glxinfo -B` | Same command wrapped in a 300-second timeout |
 | `dev` tests | `ctest --preset dev` | Unchanged |
 | `core` configure/build/test | `cmake --preset core`, build, `ctest --preset core` | Same presets plus the CXX ccache launcher flag |
 | ccache report | None | `ccache --show-stats` after the gates (diagnostic only) |
 
-No `-R`, `-E`, `continue-on-error`, `if: false` or other test filter was added.
-The CTest presets still carry `outputOnFailure: true`. The protected-asset
-workflow is unchanged.
+Only the standalone regression uses `-R`. The full dev and core runs are
+unfiltered and retain `outputOnFailure: true`. The protected-asset workflow
+is unchanged.
 
 Draft pull requests are skipped by the same condition as before. The condition
 additionally requires `github.event.pull_request.head.repo.full_name` to equal

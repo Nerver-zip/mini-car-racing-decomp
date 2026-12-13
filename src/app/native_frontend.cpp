@@ -17,8 +17,11 @@
 #include "mcr/formats/asphalt_duell_msd_decoder.hpp"
 #include "mcr/formats/asphalt_duell_system_font.hpp"
 #include "mcr/formats/datfile_index.hpp"
+#include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
 #include "mcr/platform/sdl_audio_backend.hpp"
 #include "mcr/simulation/time_trial_session.hpp"
+#include "mcr/simulation/race_driver.hpp"
+#include <charconv>
 #include "mcr/render/frontend_course_preview.hpp"
 #include "mcr/render/frontend_skin.hpp"
 #include "mcr/simulation/vehicle_attributes.hpp"
@@ -28,6 +31,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -1132,7 +1136,7 @@ struct FrontendArt {
         swap_icon;
     std::vector<std::vector<std::uint16_t>> equipment_icons, garage_items,
         garage_levels;
-    std::vector<std::vector<std::uint16_t>> emblems;
+    std::vector<std::vector<std::uint16_t>> emblems, rating_emblems;
     std::vector<std::uint8_t> new_league_title;
 
     explicit FrontendArt(const std::filesystem::path& dat)
@@ -1162,6 +1166,7 @@ struct FrontendArt {
         }
         for (std::size_t id = 125U; id <= 137U; ++id)
             emblems.push_back(load_art(dat, id, 62U, 44U));
+        rating_emblems = load_bank_art(dat, 138U, 13U, 16U, 16U);
         // The English title; DAT 156 is the German one.
         auto title = formats::decode_hud_sprite(
             load_dat_resource(dat, 155U, 64U * 1024U));
@@ -1194,6 +1199,8 @@ struct FrontendArt {
         result.swap_icon = swap_icon;
         for (std::size_t i = 0U; i < emblems.size(); ++i)
             result.emblems.at(i) = emblems[i];
+        for (std::size_t i = 0U; i < rating_emblems.size(); ++i)
+            result.rating_emblems.at(i) = rating_emblems[i];
         result.new_league_title = new_league_title;
         for (std::size_t i = 0U; i < equipment_icons.size(); ++i) {
             result.equipment_icons.at(i) = equipment_icons[i];
@@ -1512,7 +1519,7 @@ void present_canvas(SDL_Renderer* renderer, SDL_Texture* texture,
         std::to_string(course), "--model", std::to_string(vehicle),
         "--variant", std::to_string(paint), "--master-volume", std::to_string(master_volume),
         "--car-graphics", std::to_string(car_graphics)};
-    if (!fun_sandbox) arguments.push_back("--time-trial");
+    if (!fun_sandbox && !record.versus) arguments.push_back("--time-trial");
     if (realistic_car_shadow) arguments.push_back("--realistic-car-shadow");
     std::vector<char*> argv;
     argv.reserve(arguments.size());
@@ -1602,6 +1609,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
     }
 
     FrontendNavigationState state;
+    std::optional<VersusSettings> versus_settings;
     formats::AsphaltDuellSaveFile save =
         formats::AsphaltDuellSaveFile::defaults(0U);
     std::optional<formats::AsphaltDuellSaveFile::Bytes> saved_bytes;
@@ -1810,8 +1818,39 @@ int run_native_frontend(const std::filesystem::path& dat_path,
             } else {
                 transition = apply_frontend_action(state, control.action);
                 launch_race = transition.effect == FrontendEffect::launch_time_trial ||
-                              transition.effect == FrontendEffect::launch_fun_sandbox;
+                              transition.effect == FrontendEffect::launch_fun_sandbox ||
+                              transition.effect == FrontendEffect::launch_versus;
                 quit_process = transition.effect == FrontendEffect::quit_application;
+            }
+            // Selector 6 constructs CPU rows on entering vehicle selection
+            // (0x4191a7..2b2). They belong to the roster, across course picks.
+            if (transition.from == FrontendScreen::versus_options &&
+                transition.to == FrontendScreen::vehicle_selector &&
+                state.local_player_count == 1 && !state.network_session) {
+                auto seed = static_cast<std::uint32_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::steady_clock::now().time_since_epoch()).count());
+                if (const auto* text = std::getenv("MCR_QA_VERSUS_SEED")) {
+                    const auto* end = text + std::char_traits<char>::length(text);
+                    const auto parsed = std::from_chars(text, end, seed);
+                    if (parsed.ec != std::errc{} || parsed.ptr != end)
+                        throw std::invalid_argument("invalid QA Versus seed");
+                }
+                const auto money = static_cast<std::uint32_t>(frontend_mode_money(state.versus_money_step));
+                auto roster = simulation::make_versus_roster(state.versus_computer, money, seed);
+                for (auto& cpu : roster.computers) {
+                    cpu.paint_variant = simulation::versus_cpu_paint(
+                        cpu.participant_slot, state.player_emblems[0]);
+                    cpu.vehicle_resource_id = static_cast<std::uint32_t>(
+                        formats::asphalt_duell_vehicle_model_resource_id(cpu.model_index,
+                            static_cast<std::int32_t>(cpu.paint_variant)).value());
+                }
+                const auto rng = roster.final_rng_state;
+                const auto difficulty = state.versus_difficulty == ChampionshipDifficulty::easy
+                    ? simulation::CpuDifficulty::easy
+                    : state.versus_difficulty == ChampionshipDifficulty::hard
+                        ? simulation::CpuDifficulty::hard : simulation::CpuDifficulty::medium;
+                versus_settings = VersusSettings{difficulty, state.versus_laps, money, seed,
+                                                 std::move(roster), rng};
             }
             // After a purchase the menu opens with its default focus.
             if (control.action == FrontendAction::buy_selected_vehicle &&
@@ -2687,6 +2726,13 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 ? *frontend_fun_world_resource(state.selected_fun_track)
                 : state.selected_course;
             FrontendRaceRecord record;
+            const bool versus = state.local_mode_session &&
+                state.split_screen_mode == SplitScreenMode::versus;
+            if (versus) {
+                if (!versus_settings) throw std::logic_error("missing Versus participants");
+                record.versus = std::move(versus_settings);
+                record.fun_loadout = state.loadout;
+            }
             if (fun_sandbox) {
                 record.fun_session = simulation::FunModeSessionConfig{
                     static_cast<simulation::FunMode>(state.fun_game),
@@ -2711,7 +2757,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
             record.fun_front_scancodes = {keys[6], keys[7], keys[8]};
             record.fun_rear_scancode = keys[5];
             record.fun_extra_scancode = keys[4];
-            if (!fun_sandbox && state.course_record_ticks.at(course) > 0) {
+            if (!fun_sandbox && !versus && state.course_record_ticks.at(course) > 0) {
                 record.best_ticks = state.course_record_ticks.at(course);
             }
             if (fun_sandbox) {
@@ -2724,8 +2770,9 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 frontend_volume_master(state.sound_volume),
                 static_cast<std::size_t>(state.car_graphics_quality), state.realistic_car_shadow,
                 fun_sandbox, record, window);
+            if (versus) versus_settings = std::move(record.versus);
             if (fun_sandbox) (void)SDL_SetWindowTitle(window, "Asphalt Duell");
-            if (!fun_sandbox && record.improved && record.best_ticks) {
+            if (!fun_sandbox && !versus && record.improved && record.best_ticks) {
                 state.course_record_ticks.at(course) = *record.best_ticks;
                 state.course_record_drivers.at(course) =
                     state.driver_names.at(state.selected_driver_slot);
@@ -2739,7 +2786,41 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                     state, FrontendAction::pause_cancel_race);
             } else if (race_exit == native_race_frontend_finished ||
                        (fun_sandbox && race_exit == native_race_frontend_cancelled)) {
-                if (fun_sandbox && record.fun_session && !record.fun_standings.empty()) {
+                if (versus) {
+                    state.post_race = {};
+                    state.post_race.versus_result = true;
+                    state.post_race.race = ++versus_settings->races;
+                    for (const auto& entry : record.versus_finish) {
+                        PostRaceRow row;
+                        row.name = entry.participant == 0 ? state.driver_names.at(state.selected_driver_slot)
+                                                         : entry.cpu_name;
+                        row.participant = entry.participant;
+                        row.emblem = entry.participant == 0 ? state.player_emblems[0]
+                            : static_cast<std::uint8_t>(versus_settings->roster.computers.at(
+                                  entry.participant - 1).paint_variant);
+                        row.kills = entry.award.kills;
+                        row.accidents = entry.award.accidents;
+                        row.extras = entry.award.extras;
+                        row.rank = entry.award.rank_credit;
+                        row.total = entry.award.credits();
+                        row.points = entry.award.points;
+                        auto& points = versus_settings->points.at(row.participant);
+                        points = std::bit_cast<std::int32_t>(std::uint32_t(points) + std::uint32_t(row.points));
+                        row.rating_points = points;
+                        if (row.participant == 0)
+                            state.championship_credits = std::bit_cast<std::int32_t>(
+                                std::uint32_t(state.championship_credits) + std::uint32_t(row.total));
+                        if (std::getenv("MCR_QA_VERSUS_LOG")) {
+                            const auto credits = row.participant == 0 ? state.championship_credits
+                                : versus_settings->roster.computers.at(row.participant - 1).credits;
+                            std::cout << "versus_result id=" << row.participant << " extras=" << row.extras
+                                      << " total=" << row.total << " points=" << points
+                                      << " credits=" << credits << std::endl;
+                        }
+                        state.post_race.rows.push_back(std::move(row));
+                    }
+                    state.screen = FrontendScreen::race_results;
+                } else if (fun_sandbox && record.fun_session && !record.fun_standings.empty()) {
                     state.post_race = {};
                     state.post_race.fun_result = true;
                     state.post_race.fun_deathmatch_result =

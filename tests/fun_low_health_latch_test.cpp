@@ -77,6 +77,26 @@ void test_captured_attached_impact_position() {
           "captured original attached impact position");
 }
 
+void test_inactive_attachment_origin() {
+    // V14. CPU 2 was last rendered at 2980 and destroyed at 2993.
+    // Both slot-16 records retain this origin at 3000, 3020 and 3040.
+    OriginalVehicleState car{};
+    car.car_active = false;
+    car.movement_rotation = mcr::simulation::original_vehicle_rotation_matrix(1.3392051922998132, 0, 0);
+    const std::array<double, 3> last{-0.18337969481945038, -1.682786464691162, 0};
+    const auto first = mcr::simulation::original_attached_effect_position(
+        car, 0, {-0.095469475F, 0.039891496F, 0.04F}, &last);
+    const auto second = mcr::simulation::original_attached_effect_position(
+        car, 0, {-0.11669123F, -0.016556527F, 0.04F}, &last);
+    check(first == std::array{-0.24411896F, -1.766551F, 0.04F} &&
+          second == std::array{-0.19404891F, -1.8001624F, 0.04F},
+          "inactive effects use the saved movement rotation and last rendered origin");
+    car.car_active = true;
+    car.pos_x = 2;
+    check(mcr::simulation::original_attached_effect_position(car, 0, {}, &last) ==
+              std::array{2.F, 0.F, 0.F}, "active effect refreshes the origin");
+}
+
 void test_captured_emitter_source() {
     // r121 tick 518, before the contact pass changes the vehicle's Z.
     mcr::simulation::OriginalVehicleState state;
@@ -203,12 +223,12 @@ void test_respawn_clear() {
 }
 
 void test_armor_up_pickup_restores_and_clears() {
-    FunLowHealthLatch latch;
-    latch.tick(12, true);
     OriginalVehicleState car;
+    auto& latch = car.low_health;
+    latch.tick(12, true);
     car.max_health = 60;
     car.current_health = 12;
-    mcr::simulation::fun_armor_up_pickup(car, latch);
+    mcr::simulation::fun_armor_up_pickup(car);
     check(car.current_health == 60, "Armor Up sets health to the upgraded maximum");
     check(!latch.latched(), "Armor Up clears the low-health latch");
 
@@ -216,7 +236,7 @@ void test_armor_up_pickup_restores_and_clears() {
     // from any value, and the pickup still clears the latch.
     car.current_health = 59;
     latch.tick(59, true);
-    mcr::simulation::fun_armor_up_pickup(car, latch);
+    mcr::simulation::fun_armor_up_pickup(car);
     check(car.current_health == 60 && !latch.latched(), "Armor Up at near-full health restores fully");
 }
 
@@ -243,9 +263,9 @@ void test_armor_up_collect_with_latch() {
     const auto p = world.objects()[0].placement.position;
 
     // Latched car (health 12 < 30), standing on the pickup.
-    FunLowHealthLatch latch;
-    latch.tick(12, true);
     OriginalVehicleState car;
+    auto& latch = car.low_health;
+    latch.tick(12, true);
     car.pos_x = p.x;
     car.pos_y = p.y;
     car.pos_z = p.z;
@@ -253,7 +273,7 @@ void test_armor_up_collect_with_latch() {
     car.current_health = 12;
     OriginalVehicleParameters params;
     FunRefillState equipment{};
-    const auto collected = world.collect(car, params, equipment, &latch);
+    const auto collected = world.collect(car, params, equipment);
     check(collected.armor == 1U && collected.ammo == 0U && world.objects().empty(),
           "collect takes the Armor Up object on contact");
     check(collected.contacts.size() == 1U && collected.contacts[0].definition == 9U &&
@@ -263,7 +283,7 @@ void test_armor_up_collect_with_latch() {
     check(car.current_health == car.max_health, "collect with latch restores health to the maximum");
     check(!latch.latched(), "collect with latch clears the low-health latch");
 
-    // Without a latch the pickup still restores health (default sessions unchanged).
+    // Repair also works before the first smoke update.
     FunRefillWorld plain(fx.course);
     std::uint32_t rng2 = 7U;
     plain.initialize(0U, {}, rng2);
@@ -277,7 +297,7 @@ void test_armor_up_collect_with_latch() {
     plain_car.current_health = 12;
     FunRefillState plain_equipment{};
     (void)plain.collect(plain_car, params, plain_equipment);
-    check(plain_car.current_health == 80, "collect without a latch still restores health");
+    check(plain_car.current_health == 80, "collect before the first smoke update still restores health");
 }
 
 void test_replacement_avoids_every_participant() {
@@ -321,13 +341,12 @@ void test_multiple_participants_collect() {
     OriginalVehicleParameters params;
     FunRefillState owner_equipment{}, second_equipment{}, third_equipment{};
     owner_equipment.front[0] = {2U, 3U, 0U};
-    FunLowHealthLatch second_latch, third_latch;
-    second_latch.tick(10, true);
-    third_latch.tick(10, true);
+    second.step_damage_smoke(nullptr);
+    third.step_damage_smoke(nullptr);
     std::array<FunRefillWorld::Target, 3U> targets{{
-        {0U, owner, params, owner_equipment, nullptr},
-        {1U, second, params, second_equipment, &second_latch},
-        {2U, third, params, third_equipment, &third_latch},
+        {0U, owner, params, owner_equipment},
+        {1U, second, params, second_equipment},
+        {2U, third, params, third_equipment},
     }};
     const auto collected = world.collect(targets);
     check(collected.ammo == 1U && collected.armor == 1U && world.objects().empty(),
@@ -336,8 +355,8 @@ void test_multiple_participants_collect() {
               collected.contacts[0].definition == 10U && collected.contacts[1].definition == 9U,
           "pickup contacts follow participant order even when object order differs");
     check(owner_equipment.front[0].remaining == 6U && second.current_health == 60 &&
-              !second_latch.latched(), "each pickup updates its collecting participant");
-    check(third.current_health == 10 && third_latch.latched(),
+              !second.low_health.latched(), "each pickup updates its collecting participant");
+    check(third.current_health == 10 && third.low_health.latched(),
           "a shared pickup cannot also be consumed by a later participant");
 }
 
@@ -508,6 +527,7 @@ int main() {
     test_emitter_history_advances_with_physics();
     test_captured_emitter_source();
     test_captured_attached_impact_position();
+    test_inactive_attachment_origin();
     test_captured_particle_positions();
     test_set_below_thirty_only();
     test_presentation_only_while_alive_and_latched();

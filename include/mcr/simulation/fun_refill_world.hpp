@@ -14,6 +14,15 @@
 
 namespace mcr::simulation {
 
+// Definition 9 (Armor Up) contact, 0x410034..0x410081: the latch is cleared,
+// health becomes the upgraded maximum (+0x904 -> +0x908, equal to max_health
+// in this model) without comparing with the current health. The caller
+// consumes the object.
+inline void fun_armor_up_pickup(OriginalVehicleState& car) noexcept {
+    car.low_health.clear();
+    car.current_health = car.max_health;
+}
+
 // Definitions 9 and 10 / interaction kinds 21 and 22.
 // The caller owns the course and RNG and decides when the session is active.
 class FunRefillWorld {
@@ -23,14 +32,14 @@ public:
         std::size_t ammo{};
         std::vector<FunInitialPickup> contacts;
         std::vector<std::uint8_t> participants;
-        [[nodiscard]] std::size_t total() const noexcept { return armor + ammo; }
+        std::size_t event_zero{};
+        [[nodiscard]] std::size_t total() const noexcept { return armor + ammo + event_zero; }
     };
     struct Target {
         std::uint8_t participant;
         OriginalVehicleState& car;
         const OriginalVehicleParameters& params;
         FunRefillState& equipment;
-        FunLowHealthLatch* latch{};
     };
     explicit FunRefillWorld(const CourseCollisionWorld& course, FunObjectClock* clock = nullptr)
         : course_(course), clock_(clock ? clock : &local_clock_) {}
@@ -63,6 +72,15 @@ public:
         for (auto& item : initial) add_item(std::move(item));
     }
 
+    // Versus uses definitions 5 and 9. Replacements at 0x42077e and
+    // 0x42079e are confined to the Fun branch of the coordinator.
+    void initialize_versus(std::span<const formats::AsphaltDuellCoursePoint> cars,
+                           std::uint32_t& rng, PickupObserver observer = {}) {
+        reset();
+        auto initial = initial_fun_pickups(course_, cars, rng, false, observer, true);
+        for (auto& item : initial) add_item(std::move(item));
+    }
+
     // Contact primitive for a shared rear/pickup pass. The caller owns the
     // consumed bitmap and supplies candidates in bucket and creation order.
     void begin_contacts() noexcept { armor_collected_ = 0U; }
@@ -70,10 +88,17 @@ public:
         const auto& item = objects_.at(index);
         const auto& p = item.placement.position;
         const float z = p.z + (item.definition == 10U ? 0.01F : 0.0F);
-        if (!original_object_contact(target.car, target.params, p.x, p.y, z, 0.05F)) return false;
-        if (item.definition == 9U) {
-            if (target.latch) fun_armor_up_pickup(target.car, *target.latch);
-            else target.car.current_health = target.car.max_health;
+        const float radius = item.definition == 5U ? 0.04F : 0.05F;
+        // FUN_0040f900 supplies the definition row's +0x1c contact mode.
+        // Versus event zero (5), Armor Up (9) and Ammo Up (10) use mode 0.
+        // All pickup nodes have owner -1.
+        const std::int32_t mode = 0;
+        if (!original_object_contact(target.car, target.params, p.x, p.y, z, radius,
+                                     true, mode, -1)) return false;
+        if (item.definition == 5U) {
+            ++collected.event_zero; // 0x40fe04 calls 0x40eb50(0)
+        } else if (item.definition == 9U) {
+            fun_armor_up_pickup(target.car);
             ++armor_collected_;
             ++collected.armor;
         } else {
@@ -95,8 +120,6 @@ public:
 
     // Both pickups use contact radius 0.05. The recorded world-41 ammo
     // object is raised by 0.01 after placement; other themes remain unverified.
-    // `latch` is the original +0xa14 low-health latch of this car; when given,
-    // Armor Up clears it (0x41005e). The latch has no gameplay effect.
     Collected collect(std::span<Target> targets) {
         prune_evicted();
         Collected collected{};
@@ -128,8 +151,8 @@ public:
     }
 
     Collected collect(OriginalVehicleState& car, const OriginalVehicleParameters& params,
-                      FunRefillState& equipment, FunLowHealthLatch* latch = nullptr) {
-        Target target{0U, car, params, equipment, latch};
+                      FunRefillState& equipment) {
+        Target target{0U, car, params, equipment};
         return collect(std::span<Target>(&target, 1U));
     }
 
@@ -157,9 +180,8 @@ public:
     }
 
     std::size_t update(OriginalVehicleState& car, const OriginalVehicleParameters& params,
-                       FunRefillState& equipment, std::uint32_t& rng,
-                       FunLowHealthLatch* latch = nullptr) {
-        const auto collected = collect(car, params, equipment, latch);
+                       FunRefillState& equipment, std::uint32_t& rng) {
+        const auto collected = collect(car, params, equipment);
         replace(car, collected, rng);
         return collected.total();
     }
@@ -178,7 +200,7 @@ private:
     }
     bool add_item(FunInitialPickup item) {
         const auto& p = item.placement.position;
-        const auto handle = clock_->allocate({item.definition, p.x, p.y, p.z, 0x40000000});
+        const auto handle = clock_->allocate({item.definition, p.x, p.y, p.z, FunRearObjectPool::pickup_lifetime});
         if (!handle) return false;
         item.pool_slot = handle->slot;
         item.creation_order = handle->order;

@@ -12,6 +12,8 @@ int AudioMixer::play(const AudioClip& clip, Parameters p) noexcept {
     std::size_t selected = voice_count;
     for (std::size_t i = 0; i < voice_count; ++i) {
         if (!voices_[i].clip) { selected = i; break; }
+        // Preserve the cursor of an equally loud persistent loop under load.
+        if (voices_[i].params.loop && voices_[i].params.priority == p.priority) continue;
         if (voices_[i].params.priority <= p.priority &&
             (selected == voice_count || voices_[i].params.priority < voices_[selected].params.priority ||
              (voices_[i].params.priority == voices_[selected].params.priority &&

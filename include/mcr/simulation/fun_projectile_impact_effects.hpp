@@ -78,6 +78,7 @@ struct FunProjectileImpactEffect {
     std::int16_t countdown{};
     bool attached{};
     bool loops{};
+    bool biased_depth{true};
 };
 
 // Victim index of a world effect (the dispatch passes -1 as arg5).
@@ -135,12 +136,13 @@ public:
     // World effect of the object pass (rear contact or cluster expiry, FUN_00407850
     // with victim -1 and flag 1). Slot 12 (EMP-mine contact, cluster expiry) and
     // slot 13 (standard and cluster mine contact) are the captured slots.
-    void add_world(std::uint8_t slot, const std::array<float, 3U>& position, std::uint8_t layer) {
+    void add_world(std::uint8_t slot, const std::array<float, 3U>& position, std::uint8_t layer,
+                   bool biased_depth = true) {
         const auto definition = find_fun_impact_slot(slot);
         if (!definition || effects_.size() >= 140U) return;
         effects_.push_back({formats::AsphaltDuellCoursePoint{position[0], position[1], position[2]},
                             kWorldVictim, layer, slot, 0U, definition->countdown, false,
-                            definition->loops});
+                            definition->loops, biased_depth});
     }
 
     // Attached slot-18 effect of an EMP-mine contact whose activation started (the

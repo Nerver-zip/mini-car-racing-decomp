@@ -11,9 +11,7 @@
 
 namespace mcr::app {
 
-// Original FUN_00410860 definitions, record +0x20, indexed by weapon ID.
-inline constexpr std::array<std::uint32_t, 9U> fun_front_capacity_per_level{
-    10U, 1U, 1U, 1U, 1U, 1U, 1U, 1U, 1U};
+using simulation::fun_front_capacity_per_level;
 
 // Map Fun garage levels to FUN_0040d440's upgrade arithmetic. One original
 // purchased level of each matches; other upgrade combinations remain open.

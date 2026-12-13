@@ -8,8 +8,10 @@ enum class SoundId : std::uint16_t {
     green = 361,
     finish = 363,
     destruction = 364,
+    skid_loop = 365,
     jumpjet = 366,
     barrier = 368,
+    engine_loop = 370,
     segment_tracked = 362, // FUN_0040c9f0 positional tracked record (MCR-13 round 14).
     hazard_loop = 417,     // FUN_0040c150 persistent loop record played by FUN_0040c280.
     nitro_loop = 380,
@@ -23,6 +25,7 @@ enum class SoundId : std::uint16_t {
     empty_weapon = 414,
     emp_loop = 415,
     shield_block = 416,
+    versus_pickup = 418,
     ammo_pickup = 419,
     armor_pickup = 420,
     flag_pickup = 421,     // Capture or Keep flag collected: FUN_0040fcd0 kind 23 branch (0x410083..0x4100f5).
