@@ -256,7 +256,7 @@ bool Menu::release_enter() {
 
 bool Menu::mouse_motion(SDL_Event &event) {
     bool redraw = false;
-    (void)SDL_ConvertEventToRenderCoordinates(renderer.get(), &event);
+    (void)SDL_ConvertEventToRenderCoordinates(renderer, &event);
     const auto controls = frontend_controls(state);
     if (dragged_slider) {
         activate_control(*dragged_slider, event.motion.x);
@@ -352,7 +352,7 @@ bool Menu::mouse_motion(SDL_Event &event) {
 
 bool Menu::mouse_down(SDL_Event &event) {
     bool redraw = false;
-    (void)SDL_ConvertEventToRenderCoordinates(renderer.get(), &event);
+    (void)SDL_ConvertEventToRenderCoordinates(renderer, &event);
     const auto controls = frontend_controls(state);
     for (std::size_t i = 0; i < controls.size(); ++i) {
         const auto &control = controls[i];
@@ -400,7 +400,7 @@ bool Menu::mouse_down(SDL_Event &event) {
 bool Menu::mouse_up(SDL_Event &event) {
     bool redraw = false;
     if (volume_dragging) {
-        (void)SDL_ConvertEventToRenderCoordinates(renderer.get(), &event);
+        (void)SDL_ConvertEventToRenderCoordinates(renderer, &event);
         std::optional<std::uint8_t> released;
         for (const auto &control : frontend_controls(state)) {
             const SDL_FPoint point{event.button.x, event.button.y};
@@ -419,7 +419,7 @@ bool Menu::mouse_up(SDL_Event &event) {
     volume_dragging = false;
     dragged_slider.reset();
     if (const int released = std::exchange(mouse_pressed, -1); released >= 0) {
-        (void)SDL_ConvertEventToRenderCoordinates(renderer.get(), &event);
+        (void)SDL_ConvertEventToRenderCoordinates(renderer, &event);
         const auto controls = frontend_controls(state);
         const SDL_FPoint point{event.button.x, event.button.y};
         redraw = true;

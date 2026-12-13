@@ -23,11 +23,15 @@
 
 namespace mcr::app::frontend {
 
-// Each visit to the frontend owns a renderer. Destroy it before the race
-// takes over the shared window and creates its GL context.
+// The application owns one renderer for the window's lifetime. Each Menu owns
+// only the textures and other screen-specific state for one visit.
 class Menu {
   public:
-    Menu(SDL_Window *window, const MenuAssets &media, FrontendNavigationState &state,
+    using Renderer = std::unique_ptr<SDL_Renderer, decltype(&SDL_DestroyRenderer)>;
+    static Renderer create_renderer(SDL_Window *window);
+
+    Menu(SDL_Window *window, SDL_Renderer *renderer, const MenuAssets &media,
+         FrontendNavigationState &state,
          RaceSession &races, std::size_t &capture_sequence_index, std::function<void()> persist);
     ~Menu();
 
@@ -41,11 +45,9 @@ class Menu {
     RaceSession &races;
     std::size_t &capture_sequence_index;
     std::function<void()> persist;
-    using Renderer = std::unique_ptr<SDL_Renderer, decltype(&SDL_DestroyRenderer)>;
     using Texture = std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)>;
-    static Renderer create_renderer(SDL_Window *window);
     static Texture create_canvas(SDL_Renderer *renderer);
-    Renderer renderer;
+    SDL_Renderer *renderer;
     platform::SdlAudioBackend audio_backend;
 
     int play_sound(const audio::AudioClip &clip);

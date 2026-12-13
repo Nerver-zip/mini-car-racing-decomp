@@ -59,9 +59,10 @@ mini-car-racing                           mcr_race_viewer
 1. [main.cpp](../src/app/main.cpp) resolves paths. The
    [native frontend](../src/app/native_frontend.cpp) owns the profile,
    `FrontendNavigationState`, `RaceSession`, decoded menu media and SDL
-   window across visits. A [Menu](../src/app/frontend/menu.cpp) owns its
-   renderer for one visit. The renderer is released before the race takes
-   the window and recreated on return.
+   window across visits. The application creates the SDL renderer while that
+   window is hidden and retains it across all menu visits and race GL contexts.
+   A [Menu](../src/app/frontend/menu.cpp) owns its screen textures and state
+   for one visit.
 2. [Events](../src/app/frontend/events.cpp) translate an input into an
    [action](../include/mcr/app/frontend_navigation.hpp). Navigation updates
    [menu state](../include/mcr/app/frontend_state.hpp) and returns a transition

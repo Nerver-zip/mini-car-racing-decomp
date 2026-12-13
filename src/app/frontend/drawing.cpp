@@ -140,16 +140,16 @@ unsigned Menu::pointer_frame() const {
 void Menu::present_with_pointer(const std::optional<std::filesystem::path> &capture) {
     const bool in_capture = pointer_qa != nullptr;
     if (capture && !in_capture)
-        present_canvas(renderer.get(), canvas_texture.get(), canvas, capture);
+        present_canvas(renderer, canvas_texture.get(), canvas, capture);
     if (!mouse) {
         if (!capture || in_capture)
-            present_canvas(renderer.get(), canvas_texture.get(), canvas, capture);
+            present_canvas(renderer, canvas_texture.get(), canvas, capture);
         return;
     }
     render::FrontendCanvas topped = canvas;
     render::draw_frontend_pointer(topped, media.pointer, mouse->first, mouse->second,
                                   pointer_frame());
-    present_canvas(renderer.get(), canvas_texture.get(), topped,
+    present_canvas(renderer, canvas_texture.get(), topped,
                    in_capture ? capture : std::nullopt);
 }
 
@@ -301,7 +301,7 @@ void Menu::draw_slide(const FrontendComposeAssets &assets,
                 step_path =
                     std::filesystem::path(dir) / (std::string(frontend_screen_name(state.screen)) +
                                                   "-" + std::to_string(step) + ".bmp");
-            present_canvas(renderer.get(), canvas_texture.get(), frame, step_path);
+            present_canvas(renderer, canvas_texture.get(), frame, step_path);
             // Inferred 60 Hz pacing: the original has no timer here
             // and waits for one DirectDraw flip per step.
             SDL_Delay(16);

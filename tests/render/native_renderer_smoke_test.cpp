@@ -13,7 +13,40 @@
 
 namespace {
 
-// The frontend and race must exchange renderers without replacing the window.
+struct NativeWindowIdentity {
+    SDL_WindowID id{};
+    Sint64 x11_window{};
+    void *wayland_surface{};
+};
+
+NativeWindowIdentity native_window_identity(SDL_Window *window) {
+    const auto properties = SDL_GetWindowProperties(window);
+    return {SDL_GetWindowID(window),
+            SDL_GetNumberProperty(properties, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0),
+            SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, nullptr)};
+}
+
+void print_native_window_identity(const char *phase, SDL_Window *window) {
+    const auto identity = native_window_identity(window);
+    std::cout << phase << " sdl_window=" << identity.id
+              << " native_window=" << identity.x11_window
+              << " wayland_surface=" << identity.wayland_surface << '\n';
+}
+
+bool same_native_window(const NativeWindowIdentity &before,
+                        const NativeWindowIdentity &after) {
+    if (before.id == 0 || before.id != after.id) return false;
+    if (before.x11_window != 0 || after.x11_window != 0)
+        return before.x11_window != 0 && before.x11_window == after.x11_window;
+    if (before.wayland_surface || after.wayland_surface)
+        return before.wayland_surface && before.wayland_surface == after.wayland_surface;
+    // SDL's platform handle is unavailable on this backend. The SDL object
+    // check below still exercises the handoff, though OS identity is unverified.
+    return true;
+}
+
+// Renderer setup happens before display. Its subsequent race handoff must not
+// replace the native window, and the same frontend renderer must work on return.
 bool frontend_race_reuses_window() {
     if (!SDL_Init(SDL_INIT_VIDEO)) return false;
     if (!mcr::render::configure_native_gl()) {
@@ -21,28 +54,62 @@ bool frontend_race_reuses_window() {
         return false;
     }
     SDL_Window* window = SDL_CreateWindow("MCR transition", 640, 480,
-                                          SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
+                                          SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN |
+                                              SDL_WINDOW_RESIZABLE);
     if (!window) {
         SDL_QuitSubSystem(SDL_INIT_VIDEO);
         return false;
     }
-    const SDL_WindowID id = SDL_GetWindowID(window);
+    const auto before_renderer = native_window_identity(window);
     SDL_Renderer* frontend = SDL_CreateRenderer(window, nullptr);
     bool ok = frontend != nullptr;
-    if (frontend) SDL_DestroyRenderer(frontend);
+    if (!frontend) {
+        SDL_DestroyWindow(window);
+        SDL_QuitSubSystem(SDL_INIT_VIDEO);
+        return false;
+    }
+    ok = SDL_SetRenderLogicalPresentation(frontend, 640, 480,
+                                          SDL_LOGICAL_PRESENTATION_LETTERBOX) && ok;
+    const auto identity = native_window_identity(window);
+    const char *backend = identity.x11_window != 0 ? "X11"
+                          : identity.wayland_surface ? "Wayland"
+                                                    : "SDL handle unavailable";
+    std::cout << "transition backend=" << backend << " sdl_window=" << identity.id
+              << " native_window=" << identity.x11_window
+              << " wayland_surface=" << identity.wayland_surface << '\n';
+    print_native_window_identity("after initial renderer", window);
+    ok = ok && (SDL_GetWindowFlags(window) & SDL_WINDOW_HIDDEN) != 0 &&
+         before_renderer.id == identity.id;
+    if (!SDL_ShowWindow(window)) ok = false;
+    const auto shown_identity = native_window_identity(window);
     if (ok) {
         mcr::render::NativeRendererConfig config;
         config.window = window;
         {
             mcr::render::NativeRenderer race(config);
-            ok = race.window() == window && SDL_GetWindowID(race.window()) == id;
+            print_native_window_identity("during race context", race.window());
+            ok = race.window() == window &&
+                 same_native_window(shown_identity, native_window_identity(race.window()));
             race.present();
         }
-        ok = ok && SDL_GetWindowFromID(id) == window;
-        frontend = SDL_CreateRenderer(window, nullptr);
-        ok = ok && frontend != nullptr;
-        if (frontend) SDL_DestroyRenderer(frontend);
+        ok = ok && SDL_GetWindowFromID(identity.id) == window &&
+             same_native_window(shown_identity, native_window_identity(window));
+        print_native_window_identity("after race context", window);
+        if (!SDL_SetWindowSize(window, 780, 500) || !SDL_SyncWindow(window)) ok = false;
+        SDL_Event mouse{};
+        mouse.type = SDL_EVENT_MOUSE_MOTION;
+        mouse.motion.windowID = SDL_GetWindowID(window);
+        mouse.motion.x = 390.0F;
+        mouse.motion.y = 250.0F;
+        if (!SDL_ConvertEventToRenderCoordinates(frontend, &mouse)) ok = false;
+        ok = ok && std::abs(mouse.motion.x - 320.0F) < 0.01F &&
+             std::abs(mouse.motion.y - 240.0F) < 0.01F;
+        if (!SDL_SetRenderDrawColor(frontend, 0, 0, 0, 255) ||
+            !SDL_RenderClear(frontend) || !SDL_RenderPresent(frontend)) ok = false;
+        ok = ok && same_native_window(shown_identity, native_window_identity(window));
+        print_native_window_identity("after frontend presentation", window);
     }
+    SDL_DestroyRenderer(frontend);
     SDL_DestroyWindow(window);
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
     return ok;
