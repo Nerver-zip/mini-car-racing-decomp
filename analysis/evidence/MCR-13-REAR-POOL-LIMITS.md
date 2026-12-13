@@ -149,8 +149,8 @@ mapped to a named object here. Their meaning is **unverified**.
 - Timer convention: a timer of `n` survives `n` ticks and expires on tick `n+1`
   (native `dec; jns`).
 
-Tests: `fun-rear-pool` (`tests/fun_rear_pool_test.cpp`, six checks on the pool
-alone) and `fun-rear-contact` (`tests/fun_rear_contact_test.cpp`), which now
+Tests: `fun-rear-pool` (`tests/fun/fun_rear_pool_test.cpp`, six checks on the pool
+alone) and `fun-rear-contact` (`tests/fun/fun_rear_contact_test.cpp`), which now
 covers the pool through the real world: 600 deploys fill slots 0..599 in order;
 the 601st evicts slot 0; a pass 1 sequence evicts glue (slot 9) then oil (slot
 407) before any kind 0; a cluster evicted by pass 2 creates no fragments; a
@@ -576,7 +576,7 @@ env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY -u SDL_VIDEODRIVER -u SDL_VIDEO_
 
 - `original_object_contact` (`src/simulation/original_object_contact.cpp`) implements the same formula: `reach = bounding_radius + object_radius` with `bounding_radius` from `(max-min)/2*scale` (the x86 `+0x7e0`) and `aspect_scale` (x86 `+0x7e4`). The flag pass passes 0.05 (`src/simulation/fun_flag_world.cpp`), matching the row. Native probes use `probe_half_extent` = the model half-length (`+0x80c`). The MCR-12 test already used 0.0452568382 for the contact and 0.0892138705 for the probe.
 - Flag onset (`mcr13-pickup-flag-audio-a`, flag at `(-0.9375, 5.15625, 0)`, model 0): tick 2534 is outside by `0.0433` with `+0x7e0`; with `+0x80c` (0.0892) the same tick is inside by `0.0006`. Tick 2539 is outside by `+0.0025` and 2540 inside by `-0.0060` with `+0x7e0`, matching the MCR-13 note. The captured onset therefore refutes the 0.0892 extent, which would have picked the flag up six ticks early.
-- The pinned test (`tests/fun_flag_world_test.cpp`, `fun-flag-world`, asset-free) asserts ticks 2534 (outside with `+0x7e0`, inside with `+0x80c`), 2539 and 2540 with the exact telemetry poses.
+- The pinned test (`tests/fun/fun_flag_world_test.cpp`, `fun-flag-world`, asset-free) asserts ticks 2534 (outside with `+0x7e0`, inside with `+0x80c`), 2539 and 2540 with the exact telemetry poses.
 - Float precision: the x86 rounds `dx`, `dy`, `along`, `side` and the rotated components to float32 at each store; the native uses double. The margins above are two to four orders of magnitude larger than that rounding, so this is a known bounded difference, not a fix target.
 
 **Course-hazard capture (observed, Original).** Run `mcr13-c49-oil-a`: world 49, one type-0 record (definition 6, oil) at `(0.030587, -6.122852)`; P0 placed at `(-0.269413, -6.122852)`, heading +x, key 0x01 for ticks 500 to 560; no mine and no weapon; `--audio-trace`; profile restored; race entered. Reproduce:

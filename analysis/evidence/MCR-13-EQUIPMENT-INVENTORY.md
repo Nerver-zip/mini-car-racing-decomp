@@ -71,7 +71,7 @@ R225 leaves the owner active at zero health. R228 destroys the owner at
 
 ## Garage-to-gameplay transfer (native, all eight models)
 
-`tests/fun_garage_transfer_test.cpp` (`fun-garage-transfer`) buys every item
+`tests/fun/fun_garage_transfer_test.cpp` (`fun-garage-transfer`) buys every item
 through `garage_buy_item` and `garage_upgrade_slot`, then converts the loadout
 with `fun_front_weapon_ids`, `fun_front_refill_state`, `fun_ram_booster_equipped`
 and `fun_vehicle_parameters`. Its expectations are independent literals.

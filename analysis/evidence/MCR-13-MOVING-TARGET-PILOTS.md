@@ -121,19 +121,19 @@ Original actually produced.
   all 900 ticks (worst 1e-6) on model 4 and model 3.
 - **Nitro (observed, native-exact):** on model 4, level 3, the boosted drive matches over 900 ticks.
   The boost is visible in the Original: planar speed 2.786 at 550 against 1.727 without the press.
-  `tests/fun_upgrade_drive_asset_test.cpp` pins the boosted speeds at 550 and 600.
+  `tests/fun/fun_upgrade_drive_asset_test.cpp` pins the boosted speeds at 550 and 600.
 - **Jumpjets (observed, native-exact):** on model 3, level 3, the launch and the charge match over 900
   ticks; the launch `vz` residual is 5e-9. The Original's planar speed drops to 0.088 at 550 with the
   press (1.830 without it). The cause of that drop is not analysed here. The test
-  `tests/fun_upgrade_drive_asset_test.cpp` pins the speeds at 550 and 600.
+  `tests/fun/fun_upgrade_drive_asset_test.cpp` pins the speeds at 550 and 600.
 - Not covered: other models, upgrade levels other than 0 and 3, slopes, and the press timing other than
   500 to 505. `docs/DEVIATIONS.md` gets no entry: no native difference was found.
 
 ## Test status
 
-- `tests/fun_rear_pair_asset_test.cpp`: the five new cases (EMP moving miss and hit, Swarmer, Disruptor, glue,
+- `tests/fun/fun_rear_pair_asset_test.cpp`: the five new cases (EMP moving miss and hit, Swarmer, Disruptor, glue,
   cluster) pass on the canonical DAT (`fun-rear-pair-local-asset`).
-- `tests/fun_upgrade_drive_asset_test.cpp` (new, `fun-upgrade-drive-local-asset`): passes on the canonical DAT,
+- `tests/fun/fun_upgrade_drive_asset_test.cpp` (new, `fun-upgrade-drive-local-asset`): passes on the canonical DAT,
   including the Nitro (model 4) and Jumpjets (model 3) boosted speeds.
   Both targets are declared in `CMakeLists.txt` and skip cleanly (exit 77) without the DAT.
 

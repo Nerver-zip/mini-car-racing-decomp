@@ -1747,7 +1747,7 @@ pose remain inferred; this does not establish the original course transform.
 switches between the source-grid plane and heightfield preview. Free-camera
 movement now maps back to a raster camera through the inverse of the same
 inferred projection. A regression check in
-`tests/course_payload_test.cpp` round-trips a non-zero source-map origin and
+`tests/formats/course_payload_test.cpp` round-trips a non-zero source-map origin and
 rejects non-finite positions.
 
 With the source texture on, terrain outside the projected map footprint uses a

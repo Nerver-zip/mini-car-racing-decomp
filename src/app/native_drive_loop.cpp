@@ -87,8 +87,8 @@ void write_replay_file(const std::filesystem::path& path,
 [[nodiscard]] bool same_replay_state(
     const simulation::VehicleState& actual,
     const simulation::VehicleState& expected) noexcept {
-    constexpr double tolerance = 1.0e-10;
-    const auto close = [tolerance](double left, double right) {
+    const auto close = [](double left, double right) {
+        constexpr double tolerance = 1.0e-10;
         return std::isfinite(left) && std::isfinite(right) &&
                std::abs(left - right) <= tolerance;
     };

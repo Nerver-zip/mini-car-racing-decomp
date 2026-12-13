@@ -1,0 +1,215 @@
+#include "loop.hpp"
+
+#include "mcr/app/native_original_drive_loop.hpp"
+#include "mcr/simulation/original_physics.hpp"
+
+#include <SDL3/SDL.h>
+#include <array>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <iostream>
+#include <optional>
+#include <utility>
+
+namespace mcr::app::drive {
+
+namespace {
+
+[[nodiscard]] bool set_key(std::array<bool, key_count> &keys, SDL_Keycode code,
+                           bool value) noexcept {
+    std::optional<Key> key;
+    switch (code) {
+    case SDLK_W: key = w; break;
+    case SDLK_UP: key = up; break;
+    case SDLK_S: key = s; break;
+    case SDLK_DOWN: key = down; break;
+    case SDLK_A: key = a; break;
+    case SDLK_LEFT: key = left; break;
+    case SDLK_D: key = d; break;
+    case SDLK_RIGHT: key = right; break;
+    default: return false;
+    }
+    const auto index = static_cast<std::size_t>(*key);
+    const bool changed = keys[index] != value;
+    keys[index] = value;
+    return changed;
+}
+
+// With configured scancodes (up, down, left, right) only those keys drive.
+[[nodiscard]] bool set_bound_key(std::array<bool, key_count> &keys,
+                                 const std::array<std::uint16_t, 4U> &bound, SDL_Scancode code,
+                                 bool value) noexcept {
+    constexpr std::array<Key, 4U> slots{up, down, left, right};
+    for (std::size_t i = 0U; i < bound.size(); ++i) {
+        if (bound[i] != static_cast<std::uint16_t>(code)) continue;
+        const auto index = static_cast<std::size_t>(slots[i]);
+        const bool changed = keys[index] != value;
+        keys[index] = value;
+        return changed;
+    }
+    return false;
+}
+
+} // namespace
+
+simulation::OriginalVehicleInput DriveLoop::read_controls() const noexcept {
+    return map_drive_keys_to_original_input(race.controls.keys[a] || race.controls.keys[left],
+                                            race.controls.keys[d] || race.controls.keys[right],
+                                            race.controls.keys[w] || race.controls.keys[up],
+                                            race.controls.keys[s] || race.controls.keys[down]);
+}
+
+bool DriveLoop::drive_key(const SDL_KeyboardEvent &key, bool pressed) {
+    return bound_keys ? set_bound_key(race.controls.keys, race.options.drive_scancodes,
+                                      key.scancode, pressed)
+                      : set_key(race.controls.keys, key.key, pressed);
+}
+
+void DriveLoop::poll_events() {
+    SDL_Event event;
+    while (SDL_PollEvent(&event)) {
+        switch (event.type) {
+        case SDL_EVENT_QUIT: running = false; break;
+        case SDL_EVENT_WINDOW_FOCUS_LOST: race.controls = {}; break;
+        case SDL_EVENT_KEY_DOWN: key_down(event.key); break;
+        case SDL_EVENT_KEY_UP: key_up(event.key); break;
+        case SDL_EVENT_WINDOW_RESTORED:
+        case SDL_EVENT_WINDOW_SHOWN:
+        case SDL_EVENT_WINDOW_EXPOSED: race.scene_changed = true; break;
+        default: break;
+        }
+    }
+}
+
+void DriveLoop::key_down(const SDL_KeyboardEvent &key) {
+    if ((fun.session || versus) && !key.repeat && race.options.fun_extra_scancode != 0U &&
+        race.options.fun_extra_scancode == static_cast<std::uint16_t>(key.scancode))
+        race.controls.extra = true;
+    if ((fun.has_rear() || versus) && !key.repeat && race.options.fun_rear_scancode != 0U &&
+        race.options.fun_rear_scancode == static_cast<std::uint16_t>(key.scancode)) {
+        race.controls.rear = true;
+    }
+    if ((fun.has_front() || versus) && !key.repeat) {
+        for (std::size_t i = 0; i < race.controls.front.size(); ++i) {
+            if (race.options.fun_front_scancodes[i] != 0U &&
+                race.options.fun_front_scancodes[i] == static_cast<std::uint16_t>(key.scancode)) {
+                race.controls.front[i] = true;
+            }
+        }
+    }
+    if (fun.has_local_fire()) {
+        for (std::size_t i = 0; i < race.controls.local.size(); ++i) {
+            if (race.options.local_fire_participant->fire_scancodes[i] != 0U &&
+                race.options.local_fire_participant->fire_scancodes[i] ==
+                    static_cast<std::uint16_t>(key.scancode))
+                race.controls.local[i] = true;
+        }
+    }
+    if (key.key == SDLK_ESCAPE) {
+        pause();
+    } else if (!race.options.playback_replay && key.key == SDLK_R && !key.repeat) {
+        reset_active_session();
+    } else if (!race.options.playback_replay && !key.repeat && !drive_key(key, true) &&
+               race.callbacks.on_key_down) {
+        change_context(key.key);
+    }
+}
+
+void DriveLoop::key_up(const SDL_KeyboardEvent &key) {
+    if (race.options.fun_extra_scancode != 0U &&
+        race.options.fun_extra_scancode == static_cast<std::uint16_t>(key.scancode))
+        race.controls.extra = false;
+    if (race.options.fun_rear_scancode != 0U &&
+        race.options.fun_rear_scancode == static_cast<std::uint16_t>(key.scancode))
+        race.controls.rear = false;
+    for (std::size_t i = 0; i < race.controls.front.size(); ++i) {
+        if (race.options.fun_front_scancodes[i] != 0U &&
+            race.options.fun_front_scancodes[i] == static_cast<std::uint16_t>(key.scancode))
+            race.controls.front[i] = false;
+    }
+    if (fun.has_local_fire()) {
+        for (std::size_t i = 0; i < race.controls.local.size(); ++i) {
+            if (race.options.local_fire_participant->fire_scancodes[i] != 0U &&
+                race.options.local_fire_participant->fire_scancodes[i] ==
+                    static_cast<std::uint16_t>(key.scancode))
+                race.controls.local[i] = false;
+        }
+    }
+    (void)drive_key(key, false);
+}
+
+void DriveLoop::pause() {
+    if (!race.callbacks.on_pause) {
+        running = false;
+        return;
+    }
+    const auto choice = race.callbacks.on_pause();
+    switch (choice) {
+    case NativeDrivePauseChoice::resume:
+        race.controls = {};
+        replay.applied_input = {};
+        reset_clock();
+        break;
+    case NativeDrivePauseChoice::restart: reset_active_session(); break;
+    case NativeDrivePauseChoice::cancel_race:
+        drive_exit = NativeOriginalDriveLoopExit::race_cancelled;
+        running = false;
+        break;
+    case NativeDrivePauseChoice::window_closed: running = false; break;
+    }
+}
+
+void DriveLoop::change_context(SDL_Keycode key) {
+    auto next_context = race.callbacks.on_key_down(key, context_changes_allowed);
+    if (next_context && context_changes_allowed && !trial) {
+        const auto session_tick = race.state.tick;
+        const bool ram_booster = race.context.initial_state.fun_ram_booster_source;
+        race.context = std::move(*next_context);
+        race.context.initial_state.tick = session_tick;
+        race.context.initial_state.fun_ram_booster_source = ram_booster;
+        race.state = race.context.initial_state;
+        race.skidmarks.clear();
+        race.smoke_pool.clear();
+        race.controls.keys.fill(false);
+        replay.applied_input = {};
+        if (race.callbacks.on_reset) race.callbacks.on_reset();
+        reset_clock();
+        std::cout << "original_drive_context=course=" << race.context.identity.course_resource_id
+                  << " vehicle_resource=" << race.context.identity.vehicle_resource_id
+                  << " model=" << race.context.identity.model_index
+                  << " variant=" << race.context.identity.variant << " tick=" << race.state.tick
+                  << '\n';
+    }
+}
+
+void DriveLoop::reset_clock() {
+    clock.reset();
+    previous_frame = std::chrono::steady_clock::now();
+    race.scene_changed = true;
+}
+
+void DriveLoop::reset_active_session() {
+    const auto session_tick = race.state.tick;
+    race.state = race.context.initial_state;
+    race.state.tick = session_tick;
+    hud_shadow_state = race.context.initial_state;
+    hud_shadow_state.tick = session_tick;
+    hud_shadow_initialized = false;
+    hud_shadow_authoritative = false;
+    race.skidmarks.clear();
+    race.smoke_pool.clear();
+    replay.replay_input = {};
+    race.controls.keys.fill(false);
+    fun.reset_controls();
+    replay.applied_input = {};
+    if (race.callbacks.on_reset) race.callbacks.on_reset();
+    if (trial) trial.emplace(*race.options.time_trial);
+    if (versus) start_versus();
+    if (fun.session) fun.restart();
+    race.script.restart();
+    replay.restart(session_tick);
+    reset_clock();
+}
+
+} // namespace mcr::app::drive

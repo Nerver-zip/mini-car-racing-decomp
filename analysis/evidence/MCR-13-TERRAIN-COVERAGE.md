@@ -177,10 +177,10 @@ together reproduce all three starts and the immunity schedule on every tick of t
 runs with a native CSV (0 mismatches; `fun_proj_compare.py` now checks this on every run).
 
 Status: **observed** (Original runs above), **static** (decode above), **native-test**
-(`tests/fun_projectile_original_trace_test.cpp`, D-32 block). Resolved in
+(`tests/fun/fun_projectile_original_trace_test.cpp`, D-32 block). Resolved in
 `include/mcr/simulation/fun_projectile.hpp`; see section 4.1.
 
-## 2. Native wall-hit matrix (`tests/fun_terrain_edge_asset_test.cpp`)
+## 2. Native wall-hit matrix (`tests/fun/fun_terrain_edge_asset_test.cpp`)
 
 The test loads worlds 40-43 from the canonical DAT (skips with status 77 when it is
 absent). It checks the census against the survey in MCR-13-TERRAIN-SLOPE-MATRIX section 3
@@ -325,7 +325,7 @@ for it; `fun_proj_compare.py` now compares it on every tick (21 runs, 0 mismatch
 
 Native tests: `ctest --preset dev` 100 % (105 tests, `fun-projectile-original-trace-local-asset`
 and the other fun asset tests run, not skipped); `ctest --preset core` 100 % (98 tests). The D-32
-block of `tests/fun_projectile_original_trace_test.cpp` passes with the new header and fails with
+block of `tests/fun/fun_projectile_original_trace_test.cpp` passes with the new header and fails with
 the pre-fix header (checked by building the test against the `git show HEAD` copy).
 
 ### 4.2 Round 6: Plasma wall reflection on flat ground (one Wine pilot)
@@ -441,7 +441,7 @@ the complete per-tick source. The comparator (`analysis/qa_harness/fun_proj_comp
   (`ground`, `edge`, `lifetime`, `other`). On the stored captures with a ground or edge routine call, the reasons match
   the original's calls for every such shot: `mcr13-t-w43-missile-bound` (edge 543), `mcr13-w42-plasma` (ground 525),
   `mcr13-w43-plasma` (ground 537), `mcr13-w42-emp` (edge 546) and `mcr13-w42-disruptor` (ground 540 slot 1, 541 slot 0)
-  (`tests/fun_projectile_expiry_test.cpp`, asset part).
+  (`tests/fun/fun_projectile_expiry_test.cpp`, asset part).
 - **Remains open.**
   1. Yaw timing was inferred here; round 52 below observes a changing-yaw shot and corrects the model to current yaw.
   2. Contact. The owner-contact predicate reads the car's current forward vector and pitch. In the replay these are the
@@ -668,7 +668,7 @@ absolute error is 1.20e-7 at tolerance 2e-5, with no count or field mismatch. Th
 has no car-to-car step enabled; the two cars remain separated. The earlier round-23
 capture also matches in the same scenario over 602 rows per participant.
 
-`tests/fun_quantum_return_asset_test.cpp` embeds selected original rows and exercises the
+`tests/fun/fun_quantum_return_asset_test.cpp` embeds selected original rows and exercises the
 production `CombatScenario`: direction and Y before and after the tick-563 reflection,
 owner health before and after tick 594, self-hit attribution and shot removal. The
 `fun-quantum-return-local-asset` test passes in dev and core with the canonical DAT;

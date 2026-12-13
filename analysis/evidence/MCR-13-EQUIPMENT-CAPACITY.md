@@ -263,7 +263,7 @@ purchase would settle the default.
 - `include/mcr/simulation/fun_refill.hpp`, `include/mcr/app/fun_loadout.hpp`:
   comments replaced with the verified model. Numeric behaviour is unchanged
   because the static model matches the existing code.
-- `tests/fun_garage_transfer_test.cpp`: comments cite the binary evidence for
+- `tests/fun/fun_garage_transfer_test.cpp`: comments cite the binary evidence for
   the rear (`+8 = 1`) and extra (raw level) literals. The literal values are
   unchanged and the test still passes for all eight models.
 - `include/mcr/simulation/fun_low_health_latch.hpp` (new): `FunLowHealthLatch`
@@ -286,7 +286,7 @@ purchase would settle the default.
    consumer `FUN_0040b460` is not modelled, so the tick position inside the
    original tick is unverified.
 2. The Armor Up test through `FunRefillWorld::collect` with the latch is in
-   `tests/fun_low_health_latch_test.cpp`. The fixture is a synthetic triangle
+   `tests/fun/fun_low_health_latch_test.cpp`. The fixture is a synthetic triangle
    course, not a captured course.
 3. Empty special/extra slot encoding in the garage (section 4): open.
 4. The reset in `FUN_00422290` (`0x42287e`) sets `+0xb08 = 1` for the one-car

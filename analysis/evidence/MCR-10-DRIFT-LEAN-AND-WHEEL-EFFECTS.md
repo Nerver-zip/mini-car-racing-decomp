@@ -197,9 +197,9 @@ All previously matching retained cached captures re-checked with `compare`:
 
 ## Tests & reproduce commands
 
-New and updated unit/asset checks in `tests/original_physics_test.cpp`
+New and updated unit/asset checks in `tests/simulation/original_physics_test.cpp`
 (`test_original_model_contact_anchors`, `test_drift_lean_and_offroad_dust`) and
-`tests/vehicle_render_data_test.cpp` (`load_pinned_smoke_noise_table`,
+`tests/render/vehicle_render_data_test.cpp` (`load_pinned_smoke_noise_table`,
 `fallback_smoke_noise_table`, `build_native_smoke_alpha_lut`,
 `native_smoke_kind_rgb565_components`, `native_smoke_kind_scale`,
 `build_native_smoke_ribbon_quads`, `composite_native_smoke_ribbons_rgb565`

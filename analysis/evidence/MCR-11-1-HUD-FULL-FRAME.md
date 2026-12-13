@@ -88,7 +88,7 @@ row offsets}`; the pixel height is `word0 - 1`. Evidence:
   draws `BT:`, so the English resource block is active.
 
 `formats::decode_hud_sprite` previously swapped these (38 x 25, 18 x 31).
-`tests/hud_sprite_test.cpp` now asserts the recovered dimensions.
+`tests/formats/hud_sprite_test.cpp` now asserts the recovered dimensions.
 
 ## 4. Minimap
 
@@ -452,7 +452,7 @@ the presentation camera away.
 
 The `0x420512` destroyed pass gates only on `+0x795 != 0` and `health < 0`, so
 the same session lifecycle covers the false-start source, fatal collision
-damage and the off-map fall health state. `tests/time_trial_session_test.cpp`
+damage and the off-map fall health state. `tests/simulation/time_trial_session_test.cpp`
 now drives both a fatal-damage (non-false-start) source and the actual
 `FUN_0040a0a0` off-mesh heightfield fall through the physics step into
 `post_step`: a minimal faced world keeps `empty_geometry()` false while the
@@ -550,7 +550,7 @@ level at `+0x2d`, then writes the flat word at `+0x24`; `FUN_00413df0` (RVA
 is `0xad85`, matching `(25*level>>5, 51*level>>5, 6*level>>5)` packed as
 RGB565. The native renderer now supplies the RGB888-expanded channels
 `(200,204,48)` to its existing conversion helper, and
-`tests/destruction_effect_test.cpp` pins both packed results. Object 12's
+`tests/render/destruction_effect_test.cpp` pins both packed results. Object 12's
 captured zero flat words select the textured branch; its general texture and
 lighting behavior remains unresolved.
 
@@ -590,7 +590,7 @@ headlight/tail-light glows. The tick-36 particle dump read per-slot type values
 for the fire/smoke mapping. The bank layout is decoded by
 `formats::decode_texture_bank`
 (`include/mcr/formats/asphalt_duell_texture_bank.hpp`; synthetic and
-local-asset tests in `tests/texture_bank_test.cpp`) and specified in
+local-asset tests in `tests/formats/texture_bank_test.cpp`) and specified in
 `formats/ASPHALT-DUELL-TEXTURE-BANK.md`. The color family is similar (frame 7
 has a bright orange (255,153,90); frame 0 is beige/gold; frame 8 is yellow),
 but the original fireball's dominant colors at ticks 52/64 (e.g.,

@@ -41,7 +41,7 @@
     "evidence": [
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
      "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
-     "src/simulation/original_physics.cpp"
+     "src/simulation/physics/effects.cpp"
     ],
     "rationale": "The MCR-07 row read the slot walk as generic 12-descriptor collection; the later MCR-09/MCR-10 evidence identifies the same 0x13c-byte slots as the per-wheel smoke/dust pool. The native OriginalSmokePool::wheel_trail_puffs reproduces the newest-to-oldest walk, the lifetime<0 stop and the returned slots, and c3/c8 captures verify the ordered ribbon connectivity. The MCR-07 consumer FUN_00424c70 is a separate unreconstructed caller.",
     "resolution": "superseded",
@@ -6299,7 +6299,7 @@
      "limitations": "The destruction type-1 record uses simplified position/frame integration. Plasma and Quantumtorpedo now use the native type-1 sprite compositor and visibility gate; 15 unoccluded Quantumtorpedo draw buffers match with captured original origins and backgrounds; seven additional original draws, including two partly occluded, match native projection and course runs using captured camera and background. Four captured fire-bank draws match the shared native compositor with original backgrounds and visibility (round 117); their source is not established as the target elimination; the viewer uses a separate blend loop. Twelve Plasma draws match with captured backgrounds and spans, and two state-aligned 60\u00d740 gameplay regions match; Plasma occlusion and full-scene ordering remain open ([evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#plasma-original-draw-and-aligned-gameplay-rounds-201203)). 2026-11-30: the destruction sprite is masked by course visibility runs (6 ground, 4 above); starting lamps use the DAT 357 two-frame bank.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/native_race_viewer.cpp"
+      "src/app/race/scene/explosion.cpp"
      ],
      "responsibility": "Type-1 run-coded sprite blitter: 4-bit alpha (high nibble for even x), 8-bit palette index, RGB565 palette blend with coverage 1..7 and opaque coverage 8..15.",
      "row_index": 106,
@@ -6333,7 +6333,8 @@
      "native_paths": [
       "include/mcr/formats/asphalt_duell_bm15_sprite_bank.hpp",
       "src/formats/asphalt_duell_bm15_sprite_bank.cpp",
-      "src/app/native_race_viewer.cpp"
+      "src/app/race/assets/sprites.cpp",
+      "src/app/race/scene/explosion.cpp"
      ],
      "responsibility": "Decodes a `BM15` sprite bank: frame count, RGB555 palette converted to the active display format, 16-byte frame table, 8-bit color-index maps and packed 4-bit alpha maps.",
      "row_index": 104,
@@ -6386,7 +6387,9 @@
      "implementation_status": "PARTIALLY_IMPLEMENTED",
      "limitations": "Remaining resources and initialization behavior are not reproduced by this path.",
      "mapping": "one_to_one",
-     "native_paths": [],
+     "native_paths": [
+      "src/app/frontend/assets.cpp"
+     ],
      "responsibility": "Loads the shared frontend skin resources, including DAT 111, 112, 113, 114 and 115.",
      "row_index": 7,
      "section": "Archive and resources (MCR-01 to MCR-03)"
@@ -6673,7 +6676,7 @@
      "limitations": "Network branches, the eighth league and the RNG seed are not reproduced.",
      "mapping": "one_to_one",
      "native_paths": [
-      "tests/frontend_navigation_test.cpp"
+      "tests/app/navigation/selection.cpp"
      ],
      "responsibility": "Course selector callback: `<`, `>` stop at the stage ends; league navigation resets stage before clamping; Random draws stage (modulo 5, or 11 in modes 7..9) and then a league unless it is `-1`.",
      "row_index": 11,
@@ -7013,7 +7016,7 @@
      "native_paths": [
       "include/mcr/render/asphalt_duell_tile_renderer.hpp",
       "src/render/asphalt_duell_tile_renderer.cpp",
-      "tests/course_tile_renderer_test.cpp"
+      "tests/render/course_tile_renderer_test.cpp"
      ],
      "responsibility": "Initializes the default tile-helper palette swizzle and several helper defaults; called by `FUN_0041d9a0` for owner `+0x44c0` helper `+0x27dc`.",
      "row_index": 151,
@@ -7045,8 +7048,8 @@
      "native_paths": [
       "include/mcr/formats/asphalt_duell_tile_pattern.hpp",
       "src/formats/asphalt_duell_tile_pattern.cpp",
-      "tests/course_tile_pattern_test.cpp",
-      "tests/course_tile_renderer_test.cpp"
+      "tests/formats/course_tile_pattern_test.cpp",
+      "tests/render/course_tile_renderer_test.cpp"
      ],
      "responsibility": "Decodes a pattern prefix and 24 groups: signed 10-bit seed, 4-bit run count, then signed residual values selected by a 2-bit prefix.",
      "row_index": 152,
@@ -7110,7 +7113,7 @@
      "native_paths": [
       "include/mcr/render/asphalt_duell_tile_renderer.hpp",
       "src/render/asphalt_duell_tile_renderer.cpp",
-      "tests/course_tile_renderer_test.cpp"
+      "tests/render/course_tile_renderer_test.cpp"
      ],
      "responsibility": "Expands decoded groups through lookup tables into an intermediate working-color buffer and applies optional pattern remapping.",
      "row_index": 153,
@@ -7336,7 +7339,7 @@
      "native_paths": [
       "include/mcr/render/asphalt_duell_tile_renderer.hpp",
       "src/render/asphalt_duell_tile_renderer.cpp",
-      "tests/course_tile_renderer_test.cpp",
+      "tests/render/course_tile_renderer_test.cpp",
       "src/render/asphalt_duell_course_tile_map_renderer.cpp"
      ],
      "responsibility": "Draws a full course tile into the RGB565 target using helper buffers and lookup state.",
@@ -7369,7 +7372,7 @@
      "native_paths": [
       "include/mcr/render/asphalt_duell_tile_renderer.hpp",
       "src/render/asphalt_duell_tile_renderer.cpp",
-      "tests/course_tile_renderer_test.cpp"
+      "tests/render/course_tile_renderer_test.cpp"
      ],
      "responsibility": "Draws a clipped course tile through the helper and lookup state. Tests row and column bounds, then writes selected RGB565 pixels.",
      "row_index": 161,
@@ -7401,7 +7404,7 @@
      "native_paths": [
       "include/mcr/render/asphalt_duell_tile_renderer.hpp",
       "src/render/asphalt_duell_tile_renderer.cpp",
-      "tests/course_tile_renderer_test.cpp"
+      "tests/render/course_tile_renderer_test.cpp"
      ],
      "responsibility": "Resolves each channel mask to its first set-bit position and contiguous bit width; rejects masks with separated set-bit runs.",
      "row_index": 159,
@@ -7434,7 +7437,7 @@
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_projectile_impact_effects.hpp",
-      "src/app/native_race_viewer.cpp"
+      "src/app/race/scene/effects.cpp"
      ],
      "responsibility": "Effect-pool spawner: appends a 36-byte record (position, slot `+0x18`, countdown `+0x1a`, layer, victim, flags) when arg3 = 1. Callers include the vehicle-hit and terrain dispatches, the mine emitters and the objective path.",
      "row_index": 89,
@@ -7466,7 +7469,7 @@
      "limitations": "One prepared elimination trace captures frame 0/1/2 and its world source; static caller passes the destroyed car's `+0xb68` render position to the effect creator. Native stationary-target fireball bounds match at two event-relative frames but pixels still differ. EMP attached effect mask and transform are documented in [rounds 156\u2013158](../analysis/evidence/MCR-13-MISSILE-VISUAL.md); ownership, moving cars and full scene ordering remain unverified; see [round 116](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#original-fireball-source-and-native-target-anchor-rounds-114116). V14 observes two slot-16 attachments on inactive driver 2 at ticks 3000, 3020 and 3040. The saved rotation acts before adding the previous render origin.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/native_race_viewer.cpp"
+      "src/app/race/scene/effects.cpp"
      ],
      "responsibility": "Emits type-1 scene records from the temporary effect manager; unattached effects reference their stored world positions and animation frames.",
      "row_index": 180,
@@ -7554,7 +7557,7 @@
      "limitations": "Applies `FUN_0040d440` Quick Race engine/tire upgrade scaling (`1.17^2`, `0.85^2`). For row 0 the first-update gate calls `FUN_0040ab00`, clearing planar velocity before `FUN_00408590`; its conditional XYZ rewrite and setup-field alias effects remain unresolved. It zeroes `+0xb08`, `+0xb09` and `+0xb8c` at `0x4080ba..0x4080c6` (R13C). The Fun setup sets `+0xb08`/`+0xb09` after this reset, in `FUN_004229f0` at `0x422c72`/`0x422c80`, and the row special it tests is `R+0x1c`, which the static writers store as `0` (R13C, corrected 2026-12-07). Native start contact-state assignments are not verified against original runtime. The model-record scope is documented by the MCR-04 row for the same address; the status conflict is adjudicated in `analysis/inventory/manual_review.json`.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/simulation/original_physics.cpp"
+      "src/simulation/physics/vehicle.cpp"
      ],
      "responsibility": "Initializes model attributes and reset state, including `+0x795` from the driver-row index, `+0x90c/+0xaf8/+0xb0a=0`, and planar velocity `+0x738=1.0/+0x740=0.0`; also initializes axle offsets and grip flags. Static recovery: Its reset at `0x407f60..0x407fb6` sets equipment records to -1/0 and clears `+0xa14` (`0x407d83`, `0x407ee7`, `0x4080ae`); containment of those writes in this routine was not checked.",
      "row_index": 240,
@@ -7587,10 +7590,10 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded arithmetic; model values checked across 104 asset variants; model 0 collision ellipse words (`+0x7e0/+0x7e4/+0x7e8`) match the prepared-run snapshot (asset test)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The helper reproduces header-derived recenter, signed coordinate translation, float32 bounds conversion, scaled midpoint, and half-extent. Round 23 (`MCR-13-PROJECTILE-IMPACT-SLOTS.md`): `FUN_00417950` \u2192 `FUN_00408110` \u2192 `FUN_0040b9c0` decoded from x86; model 0 gives the centre implied by the Original's slot-14 anchor (0.0464384779, exact); models 1 to 7 are asset-pinned native values (`tests/fun_model_centre_asset_test.cpp`) and the producer of the model object's bounds fields is not located. V11 and V14 check the signed probe extents through their coordinates. Model 1 has a one-ULP difference in magnitude.",
+     "limitations": "The helper reproduces header-derived recenter, signed coordinate translation, float32 bounds conversion, scaled midpoint, and half-extent. Round 23 (`MCR-13-PROJECTILE-IMPACT-SLOTS.md`): `FUN_00417950` \u2192 `FUN_00408110` \u2192 `FUN_0040b9c0` decoded from x86; model 0 gives the centre implied by the Original's slot-14 anchor (0.0464384779, exact); models 1 to 7 are asset-pinned native values (`tests/fun/fun_model_centre_asset_test.cpp`) and the producer of the model object's bounds fields is not located. V11 and V14 check the signed probe extents through their coordinates. Model 1 has a one-ULP difference in magnitude.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/simulation/original_physics.cpp"
+      "src/simulation/physics/vehicle.cpp"
      ],
      "responsibility": "Computes the per-model centre `+0x7dc = s*(P2+P3)/2` (midpoint of scaled, recentered model Y bounds, `s = 17.6/25.6*0.88`; round 23 retires the earlier \"camera center\" label) that `FUN_0040b9c0` subtracts along the forward vector for the render anchor `+0xb68` and that the contact points use (`FUN_00408230`); stores the scaled positive half-extent at `+0x80c`. Also stores the per-model wheel radius `+0x7e8 = scale * input` (`0x408193..0x40819b`).",
      "row_index": 98,
@@ -7624,6 +7627,7 @@
      "limitations": "Fixes the 4\u20137 px longitudinal wheel-anchor and skid-mark shift across models. Original terrain height remains center-sampled by `FUN_0040a0a0`. See `MCR-10-COURSE-CONTACT.md` and `MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md`. 2026-11-30: written once per tick before course contact; emissions keep that pose; skid walks continue from the stored raster point ([note](../analysis/evidence/FRONTEND-RACE-BOXES.md#skid-mark-causes-established-2026-11-30)).",
      "mapping": "one_to_one",
      "native_paths": [
+      "src/simulation/physics/vehicle.cpp",
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Builds four local vehicle anchors from `[+0x7cc..+0x7dc]` (`FUN_00417950` uses `.rdata 0x45c61c = 0.00390625f = 1/256` recenter scale), applies X(roll), Y(-pitch), Z(yaw), `0.7` scale, and driver XYZ translation; `FUN_004083f0` queries course faces and `FUN_0040b460` emits skids/smoke/dust at them.",
@@ -7705,8 +7709,8 @@
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp",
-      "tests/original_physics_test.cpp",
-      "tests/original_differential_test.cpp"
+      "tests/simulation/original_physics_test.cpp",
+      "tests/simulation/original_differential_test.cpp"
      ],
      "responsibility": "Updates driver movement state: cubic drag + rolling resistance, speed-blended steering, `+0x8b4` grip/slide branching (1 = grip, 0 = slide; Branch B `0x4092ef..0x4092f9` writes signed `lat_accel = signed_slip / 4.0` while keeping unsigned `+0xa00`), bicycle yaw (`field_7d0 - field_7cc` wheelbase; `CombatScenario` binds it from the model's contact anchors since MCR-13, with the 0.4 m axle fallback only for hand-built ellipses), neutral-steer 1/32-turn snap (`0x408982..0x408a50`), wheel spin `+0x790`, and `+0x8b8=120` integration. Theme-9 off-road block `0x408883..0x40897c`: while `+0x7c8 != 0` and theme `+0xa10 == 9`, a velocity-derived byte `u = int32((+0x738 + +0x740) * 65536) & 0xff` arms timer `+0x890 = 120*(u+0x40)/800`, applies `FUN_0040ef00(2)` (-2 health) and `FUN_0040d190` (lava vertical velocity), and every tick adds `+0x88c = (u-0x80)/2000` to smoothed steering `+0x894`. Spin throttle tests double speed and spills the divisor to binary32 at `0x408838`.",
      "row_index": 258,
@@ -7742,8 +7746,8 @@
      "limitations": "Full multi-car collision and dynamic barrier mesh deformation are not modeled. A prepared canonical world-41 replay matches 119 natural inactive Keep XY/velocity samples within 1e-6 and health exactly, then matches first post-activation XY/Z/yaw/pitch. Wheel anchors are approximated; the original edge and call were not recorded. The conditional billboard spawn is implemented with approximate RNG and draw order (D-13); event `0x170` at `0x409da2` is emitted by native and matches the captured course-0 ticks; see [collision investigation](../analysis/evidence/MCR-11-2-COLLISION-SPARK.md). Barrier damage source now follows the 40-tick recent-hit window `+0xb0c`/`+0xa0c` (DH, D1); fidelity is still static only. ORC1 confirms the rounded collision response on wall_hit and the course-4 jump route. The N1 grid producer matches the shared spark draw at 628 (QSO). Arbitrary impacts remain unverified. E3 isolates the signed source selection with a controlled amount after 39, 40 or 41 updates. The controller observes the contact duration and longitudinal response at +8f8/+8fc. V14 observes the spark cooldown and shared cosmetic state. V16 observes the retained longitudinal response on the next start.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/simulation/original_physics.cpp",
-      "tests/original_physics_test.cpp"
+      "src/simulation/physics/contact.cpp",
+      "tests/simulation/original_physics_test.cpp"
      ],
      "responsibility": "Barrier collision response: transforms vehicle coordinates into an oriented bounding ellipse (1.5 longitudinal stretch), projects candidate barrier edges (`neighbor < 0`), accumulates inward unit normal vectors, restores world-space normal, performs composite penetration correction, evaluates speed-dependent restitution `0.99 + 0.5 * clamp(vn / speed, -1.0, 0.0)`, damps tangential velocity, and resets grip state to drift (`+0x8b4 = 0`). The signed test at 0x409d03 selects self for +0xb0c <= 0.",
      "row_index": 261,
@@ -7775,7 +7779,7 @@
      "limitations": "Replaces the prior inferred plane formula; the horizontal-edge and non-two-crossing average paths are ported from the x86. V15 compares the isolated vehicle height word 0x3d87ef9d and the course-9 trajectory. A horizontal first edge still assumes zero initial weight.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/simulation/original_physics.cpp"
+      "src/simulation/physics/height.hpp"
      ],
      "responsibility": "Ground-triangle height at a query point: for each directed edge whose closed Y range spans the query Y, interpolates the crossing X/Z with the a-to-b parameter in both winding branches, then with two crossings lerps Z at the query X; other crossing counts average the Z samples (0x40a05e..0x40a0a3).",
      "row_index": 246,
@@ -7809,8 +7813,8 @@
      "limitations": "Candidate order and unobserved intermediate contact values remain open. V15 matches course-9 face slope and height consumers with extended intermediate products. Degenerate faces remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/simulation/original_physics.cpp",
-      "tests/original_physics_test.cpp"
+      "src/simulation/physics/contact.cpp",
+      "tests/simulation/original_physics_test.cpp"
      ],
      "responsibility": "Selects ground, publishes surface and transforms velocity on landing. Only a triangle selection writes the published face at `0x40a230`. The fallback retains it.",
      "row_index": 260,
@@ -7841,11 +7845,11 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for the owner immunity bytes and Z at tick 511 on prepared w42 Quantumtorpedo and Missile and w43 Quantumtorpedo runs (flat car, vehicle model 0, 602 ticks)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Round 24: the contact probe returns true at the shooter position for a returning Quantumtorpedo at tick 594; `CombatScenario` matches the resulting health and projectile trajectory ([terrain evidence](../analysis/evidence/MCR-13-TERRAIN-COVERAGE.md#round-24-returning-quantumtorpedo-contact-and-combat-regression)). The tilted-car `up` vector (`FUN_0040c850`) is not verified; The local contact output now matches four prepared Laser contacts bit-for-bit and is retained on native hit events; tilted-car gates, broader contact geometry and the effect consumer remain open ([evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#laser-impact-blits-and-contact-points-rounds-129-130)). The Swarmer volley (`mcr13-swarmer-m4-c`, 392 predicate calls, read-only `FUN_CONTACT_PROBE`) is `BEHAVIOR_VERIFIED` for the asymmetric lateral term (D-29). Round 6 (D-32): the predicate follows the float32 stores of the original (car position, forward vector, every segment intermediate; `0x40a6a6` onward), and the owner-immunity start matches on the bank (6) and w43 (5) prepared poses; the immunity byte matches the original on all 21 comparable prepared runs. Participants built by `CombatScenario` (`src/simulation/combat_scenario.cpp`) use the same ellipse as the race viewer (`combat_collision_ellipse`, from the DAT 261 model payload); the ellipse-versus-circle test in `tests/combat_scenario_test.cpp` covers an offset target that the ellipse misses and the circle hits.",
+     "limitations": "Round 24: the contact probe returns true at the shooter position for a returning Quantumtorpedo at tick 594; `CombatScenario` matches the resulting health and projectile trajectory ([terrain evidence](../analysis/evidence/MCR-13-TERRAIN-COVERAGE.md#round-24-returning-quantumtorpedo-contact-and-combat-regression)). The tilted-car `up` vector (`FUN_0040c850`) is not verified; The local contact output now matches four prepared Laser contacts bit-for-bit and is retained on native hit events; tilted-car gates, broader contact geometry and the effect consumer remain open ([evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#laser-impact-blits-and-contact-points-rounds-129-130)). The Swarmer volley (`mcr13-swarmer-m4-c`, 392 predicate calls, read-only `FUN_CONTACT_PROBE`) is `BEHAVIOR_VERIFIED` for the asymmetric lateral term (D-29). Round 6 (D-32): the predicate follows the float32 stores of the original (car position, forward vector, every segment intermediate; `0x40a6a6` onward), and the owner-immunity start matches on the bank (6) and w43 (5) prepared poses; the immunity byte matches the original on all 21 comparable prepared runs. Participants built by `CombatScenario` (`src/simulation/combat_scenario.cpp`) use the same ellipse as the race viewer (`combat_collision_ellipse`, from the DAT 261 model payload); the ellipse-versus-circle test in `tests/fun/combat_scenario_test.cpp` covers an offset target that the ellipse misses and the circle hits.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_projectile.hpp",
-      "src/simulation/original_physics.cpp",
+      "src/simulation/physics/vehicle.cpp",
       "include/mcr/simulation/fun_front_projectile_world.hpp"
      ],
      "responsibility": "Owner-contact predicate called by `FUN_004117c0` (`0x4118f8`). True when the shot is in the vertical band `0 <= dot(shot - car, up) <= 0.05` and the previous-to-current segment comes within the car's ellipse in mapped planar coordinates (forward scaled by the aspect; the previous point's lateral term divided by 1.3 and the current point's left undivided, `0x40a78f..0x40a7a7` vs `0x40a7f3..0x40a805`). A true result leaves the owner immunity byte unchanged; a false result decrements it while it is above zero.",
@@ -7956,9 +7960,9 @@
      "limitations": "Theme-1/9 dust (kinds 4/5) unverified in live captures; N1 grid replay matches 98 ordered skid lifetime draws. [R54](../analysis/evidence/MCR-14-RESULTS.md#vehicle-loops-and-wheel-trails) isolates the four endpoint and phase pairs per driver in the viewer. The viewer still uses a private LCG `0x343fd` instead of shared game RNG (`FUN_0040c280`/`FUN_0040c9f0` audio/particle paths remain open). Moving Ram contact exercises the ordered cosmetic draws at 0x40b770 after health falls below 30. N2 checks the inactive skid gate and the end of low-health draws after activation. The V14 skid pass consumes the shared cosmetic stream per participant before its low-health emissions. Wheel smoke follows the shared pool update in V14, including ticks after P0 is destroyed.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/simulation/original_physics.cpp",
+      "src/simulation/physics/effects.cpp",
       "src/render/native_visibility_runs.cpp",
-      "src/app/native_race_viewer.cpp"
+      "src/app/race/scene/drive.cpp"
      ],
      "responsibility": "Post-collision driver finalization when grounded (`+0x7a5 != 0`): on off-road contact (`+0xa15 & 1`), arms the 72-tick (`120 * 3 / 5`, `ebp = 72`) dust cooldown (`+0xa08`) and resets `+0xb30`; while `+0xa08 > 0`, emits 4 off-road dust puffs of kind `{2,4,2,2,2,2,2,2,2,5}` via `+0xa10` and `FUN_00413060` with `life_pct = (cooldown * 100) / 72` and skips drift smoke/skid marks. Otherwise on slide (`+0x8b4 == 0`), emits kind-1 drift smoke (`+0xa00 > 30`) and seeds/extends 4-wheel skid marks (`+0xa00 > 50`, `!spin`). Static recovery: Also the low-health latch: set when `health < 30` (`0x40b7f8`), cleared when dead (`0x40b7d7`, then re-set if health < 30). The latched branch at `0x40b6a5` drives the `+0x2f0`/`+0x2ec` presentation only (`FunLowHealthLatch`). Twelve car-local sprite calls per view were captured in the prepared Laser encounter; their frame indices and distinct changed-pixel union are recorded, while full-scene attribution and renderer integration remain open (round 118). The native latch also maintains the 26-slot plume ring and its shared cosmetic draws; its state matches 120 captured ticks for the 120-Hz, 13-frame Laser encounter ([round 120](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#native-plume-ring-state-round-120)). Source history and bounded local/controlled-target plume rendering are now connected; global ordering and full-frame parity remain open ([round 123](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#in-game-plume-rendering-round-123)).",
      "row_index": 242,
@@ -7990,7 +7994,7 @@
      "limitations": "Computes planar unit vector for `FUN_00413060` perpendicular ribbon offset; normal vector `[+0x13]` unused when gouraud shading is inactive.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/simulation/original_physics.cpp"
+      "src/simulation/physics/effects.cpp"
      ],
      "responsibility": "Computes the unit planar velocity direction (`+0x738/+0x740` over the planar hypot) and a perpendicular vector from the full velocity triple for the drift-smoke puff orientation.",
      "row_index": 247,
@@ -8022,6 +8026,8 @@
      "limitations": "Low-health position helper now drives local and controlled-target plume rendering, with bounded in-game comparison; global ordering, visibility and other participant paths remain open (round 123). Visual roll and body-vs-shadow split reconstructed and verified; multi-participant / wheel-spoke phase sync with original frame tick remains open. 2026-11-30: shadow pitch/roll average car and ground angles, height uses the render position, angles are 16-bit turns (`original_race_shadow_pose`). 2026-12-11 (MCR-13 Nitro flame, `0x40be41..0x40c0f8`): while boosting (`+0x874 > 0`, `+0x795 != 0`) the flame emitter writes 2 nozzles by 10 samples per render call, 60 cosmetic RNG draws, DAT 357 BM15 @142829. Ported as `original_nitro_flame_records` (x87 order, count 10 default, nozzle lateral from the model extents). Verified: 0 record mismatches at ticks 520 and 560 (40 records); 80 of 80 captured flame blits exact through the DAT 357 compositor (no cover). [R55](../analysis/evidence/MCR-14-RESULTS.md#stallion-launch-and-nitro-exhaust) draws one view for P0 and the Versus opponents. The native launch shows animated exhaust. Original viewport parity is unverified. Unresolved: group 2 (same records at +120,+45 on a second raster), `+0x308`/`+0x300` writers, RNG cadence. Jumpjets: no emission (static). See `analysis/evidence/MCR-13-NITRO-FLAME-EMITTER.md`, D-39. V14 and V16 observe the last active CPU origin at +0xb68 and a later P0 camera overwrite. This position locates the explosion sprite only. Debris starts at the simulation position. V14 checks all 80 active body yaw words. The viewer shares the truncated heading between the body and shadow.",
      "mapping": "one_to_one",
      "native_paths": [
+      "src/app/race/scene/frame.cpp",
+      "src/app/race/scene/effects.cpp",
       "include/mcr/simulation/fun_low_health_particle_position.hpp",
       "include/mcr/simulation/fun_nitro_flame_emitter.hpp"
      ],
@@ -8055,7 +8061,7 @@
      "limitations": "The C2 selector-3 seed call observed descriptor 1 for row 0 and resource 11. The trace stopped before the `FUN_0040c100`/model-correction result was dumped; tick-5 pose is later numeric corroboration, not an exact seed snapshot.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/simulation/original_physics.cpp"
+      "src/simulation/physics/vehicle.cpp"
      ],
      "responsibility": "Seeds driver position from selected course-slot float32 XYZ values, storing them as doubles at driver `+0x6f8/+0x700/+0x708`.",
      "row_index": 96,
@@ -8089,7 +8095,7 @@
      "native_paths": [
       "src/audio/race_audio_controls.cpp",
       "src/audio/race_voice.cpp",
-      "src/app/native_race_viewer.cpp"
+      "src/app/race/audio.cpp"
      ],
      "responsibility": "Initializes persistent vehicle audio records (`370` engine, `365` skid, `380` Nitro, `415` EMP, `417` extra); updates active loop gains/frequencies from driver state.",
      "row_index": 241,
@@ -8123,7 +8129,7 @@
      "native_paths": [
       "src/audio/race_audio_controls.cpp",
       "src/audio/race_voice.cpp",
-      "src/app/native_race_viewer.cpp"
+      "src/app/race/audio.cpp"
      ],
      "responsibility": "Initializes persistent vehicle audio records (`370` engine, `365` skid, `380` Nitro, `415` EMP, `417` extra); updates active loop gains/frequencies from driver state.",
      "row_index": 241,
@@ -8252,12 +8258,14 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for natural world-41 CTF samples (tick 614 rejects, tick 615 accepts; a separate run rejects tick 730 and accepts tick 731), one target-guided natural Keep pickup and one prepared Keep contact",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The compared cases are flat one-human world-41 contacts. Sloped contact, inactive objects, other interaction radii, and other worlds are not covered. A natural Armor Up contact (ticks 1776 and 1777) is pinned in `tests/fun_pickup_replacement_asset_test.cpp`. Round 211 (static and observed, [MCR-13-REAR-POOL-LIMITS.md section 23](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#23-course-hazard-oil-capture-flag-and-object-contact-formula-round-211)): the reach is `+0x7e0` plus the definition radius (0.05 flag, 0 oil, 0.14 oil spin), with the aspect `+0x7e4` on the longitudinal term; the 0.0892 of MCR-12 is the probe half-length `+0x80c`, not the contact extent. Captured flag onset 2534/2539/2540, course oil 538/539 (world 49, `mcr13-c49-oil-a`) and Armor Up 575/576 are pinned in `fun-flag-world` (asset-free). The latch path preserves the x86 DWORD-rounded position, cached `+0x798` up vector, binary32 spills, `+7d0 * 5.0f` window and normalized stores. The final summed-radius query remains native double precision. R31 passes the 4,002-tick course-4 offline and live CPU state comparisons in the production real setup; this one scenario does not verify the latch across other courses, object types or boundary cases. Sloped contact, inactive-object edge cases and other worlds remain unverified.",
+     "limitations": "The compared cases are flat one-human world-41 contacts. Sloped contact, inactive objects, other interaction radii, and other worlds are not covered. A natural Armor Up contact (ticks 1776 and 1777) is pinned in `tests/fun/fun_pickup_replacement_asset_test.cpp`. Round 211 (static and observed, [MCR-13-REAR-POOL-LIMITS.md section 23](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#23-course-hazard-oil-capture-flag-and-object-contact-formula-round-211)): the reach is `+0x7e0` plus the definition radius (0.05 flag, 0 oil, 0.14 oil spin), with the aspect `+0x7e4` on the longitudinal term; the 0.0892 of MCR-12 is the probe half-length `+0x80c`, not the contact extent. Captured flag onset 2534/2539/2540, course oil 538/539 (world 49, `mcr13-c49-oil-a`) and Armor Up 575/576 are pinned in `fun-flag-world` (asset-free). The latch path preserves the x86 DWORD-rounded position, cached `+0x798` up vector, binary32 spills, `+7d0 * 5.0f` window and normalized stores. The final summed-radius query remains native double precision. R31 passes the 4,002-tick course-4 offline and live CPU state comparisons in the production real setup; this one scenario does not verify the latch across other courses, object types or boundary cases. Sloped contact, inactive-object edge cases and other worlds remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_object_contact.cpp",
-      "tests/original_object_contact_test.cpp",
-      "tests/fun_flag_world_test.cpp"
+      "src/simulation/original_physics.cpp",
+      "src/simulation/physics/contact.cpp",
+      "tests/simulation/original_object_contact_test.cpp",
+      "tests/fun/fun_flag_world_test.cpp"
      ],
      "responsibility": "Active-object contact test: checks vertical separation against `[-0.02, +0.02]`, transforms the XY offsets and tests the summed radius with strict `<`. Before the radius test, nonzero mode writes the owner-filtered contact latch `+0xa39/+0xa3c/+0xa40/+0xa44`: raw along is in `(0, +7d0 * 5.0f)`, absolute side is `< 2 * +7d8`, and the owner is sign-extended from its byte. It compares the prior normalized `+a40` against new raw along, then stores side/along normalized by `+7d8/+7d0`.",
      "row_index": 265,
@@ -8421,10 +8429,10 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded static correction math and the engine/tire/armor upgrade arithmetic (static x86 golden match, levels 0-5 for 8 models; runtime parity for twelve purchased-state runs on models 0 to 7 (levels 1/1/1, 2/2/2, 3/3/3, 5/5/5, 2/3/5 on model 0; 5/2/3 on model 2; 4/1/2 on model 1; 1/4/3 on model 3; 2/4/1 on model 4; 3/2/4 on model 5; 4/1/3 on model 6; 5/3/1 on model 7; all six fields bit-equal to `from_model_index`, MCR-13 Runtime parity); no immediate runtime output",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The complete 221-instruction body adjusts X/Y once in the `0x40d4ef\u20130x40d500` loop. Fun setup now consumes selected garage upgrade levels; one original and one native purchased 1/1/1 setup match power, acceleration and health; fourteen samples of one purchased upgraded car also match through moving Jumpjet use; Time Trial snapshots (models 3 and 4 at engine 2 / tire 2 / armor 0) are the only non-garage loadouts; trajectories beyond tick 504 remain unverified; the fourth call argument stored at `+0xac0` reads 1 in every run and is not the garage armor level (unresolved). Upgrade arithmetic (engine 1.17/0.85f, tire 1.23f, armor 20 health per level, nominal solver) is recovered from the x86 and golden-tested in `tests/original_upgrade_formula_test.cpp`; caller-to-garage argument mapping, the theme-5 branch (`[ecx+0x3f6c]==5`) and the three-push second caller are open. See [MCR-13 upgrade formulas](../analysis/evidence/MCR-13-UPGRADE-FORMULAS.md). See [purchased setup evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#original-purchased-upgrades-and-jumpjet-startup). The selector-3 C2 trace captures slot 1 before the transform, and a later C2 sample numerically matches the corrected candidate; immediate post-function XYZ remains unavailable. The N1 grid observes the solver iterate at +0x730 before the first dynamics step for models 4 and 0. QSO compares six parameters for 1,728 normal-theme configurations against original x86 blocks including levels zero and five. Easy Versus applies a \u22121 armor adjustment to P1. V16 checks the model-dependent grid offsets through the recovered starting coordinates.",
+     "limitations": "The complete 221-instruction body adjusts X/Y once in the `0x40d4ef\u20130x40d500` loop. Fun setup now consumes selected garage upgrade levels; one original and one native purchased 1/1/1 setup match power, acceleration and health; fourteen samples of one purchased upgraded car also match through moving Jumpjet use; Time Trial snapshots (models 3 and 4 at engine 2 / tire 2 / armor 0) are the only non-garage loadouts; trajectories beyond tick 504 remain unverified; the fourth call argument stored at `+0xac0` reads 1 in every run and is not the garage armor level (unresolved). Upgrade arithmetic (engine 1.17/0.85f, tire 1.23f, armor 20 health per level, nominal solver) is recovered from the x86 and golden-tested in `tests/simulation/original_upgrade_formula_test.cpp`; caller-to-garage argument mapping, the theme-5 branch (`[ecx+0x3f6c]==5`) and the three-push second caller are open. See [MCR-13 upgrade formulas](../analysis/evidence/MCR-13-UPGRADE-FORMULAS.md). See [purchased setup evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#original-purchased-upgrades-and-jumpjet-startup). The selector-3 C2 trace captures slot 1 before the transform, and a later C2 sample numerically matches the corrected candidate; immediate post-function XYZ remains unavailable. The N1 grid observes the solver iterate at +0x730 before the first dynamics step for models 4 and 0. QSO compares six parameters for 1,728 normal-theme configurations against original x86 blocks including levels zero and five. Easy Versus applies a \u22121 armor adjustment to P1. V16 checks the model-dependent grid offsets through the recovered starting coordinates.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/simulation/original_physics.cpp"
+      "src/simulation/physics/vehicle.cpp"
      ],
      "responsibility": "Applies driver/model setup adjustments, including `position.xy -= +0x80c * (cos(yaw), sin(yaw))`; it also contains the motor, tire and armor upgrade scaling path.",
      "row_index": 97,
@@ -8449,7 +8457,7 @@
       "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md"
      ],
      "fidelity_status": "NONE",
-     "fidelity_text": "`NONE` by default; opt-in fixtures (`tests/vehicle_collision_test.cpp`, `tests/fun_vehicle_collision_pass_test.cpp`)",
+     "fidelity_text": "`NONE` by default; opt-in fixtures (`tests/simulation/vehicle_collision_test.cpp`, `tests/fun/fun_vehicle_collision_pass_test.cpp`)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
      "limitations": "Called only by the opt-in pair paths: the Fun drive-loop pass (`resolve_fun_vehicle_collisions`, default off) and the opt-in `CombatScenario` step. The corner values come from the instruction decode; no runtime capture.",
      "mapping": "one_to_one",
@@ -8520,7 +8528,7 @@
      "limitations": "Hazard sound not emitted natively (DH, D3). The 20-damage hit is armor-blockable and the cooldown is armed even when blocked, as native does. E3 checks a fresh type-2 hazard after a hit by another driver, with and without protection.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/simulation/original_physics.cpp"
+      "src/simulation/physics/contact.cpp"
      ],
      "responsibility": "Type-2 hazard handler (object kind 12): if `+0x7a8 == 0`, applies `FUN_0040ef00(20, self)` (result ignored) and arms `+0x7a8 = 24`; returns `+0x7ac == 0` for the sound gate. At 0x40e55d the source is always +0xaa4, even after a recent opponent hit.",
      "row_index": 268,
@@ -8576,7 +8584,7 @@
      "limitations": "Draw order inferred; native wheel spin differs. [ghost note](../analysis/evidence/FRONTEND-GHOST.md)",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/native_race_viewer.cpp"
+      "src/app/race/scene/other_cars.cpp"
      ],
      "responsibility": "Ghost playback: clamped record, position-only interpolation, queues a translucent render item without physics, sound or effects.",
      "row_index": 79,
@@ -8607,7 +8615,7 @@
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/ghost_track.cpp",
-      "tests/ghost_track_test.cpp"
+      "tests/simulation/ghost_track_test.cpp"
      ],
      "responsibility": "Records one 16-byte ghost record per tick at index `tick / 4`; marks byte 15 `0xff` while the car is destroyed.",
      "row_index": 78,
@@ -8678,7 +8686,7 @@
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_refill.hpp",
-      "tests/fun_mode_session_test.cpp"
+      "tests/fun/fun_mode_session_test.cpp"
      ],
      "responsibility": "Reloads three front equipment records by 32-bit multiplication and restores the additional equipment fields at `+0x964`, `+0x978` and `+0xb8c`. Static recovery: Refill is absolute and idempotent: front `factor*multiplier`, rear `[960]*[95c]`, extra `[974]`, special `[b09]` (no RNG). See `analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md` sections 1-2.",
      "row_index": 263,
@@ -8748,7 +8756,8 @@
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/time_trial_session.cpp",
-      "src/simulation/original_physics.cpp"
+      "src/simulation/original_physics.cpp",
+      "src/simulation/physics/damage.hpp"
      ],
      "responsibility": "Applies damage: `+0x908 -= amount`, records cause `+0xa0c`, calls `FUN_0040c840` (health < 0). Protection blocks damage strictly between 15 and 1000, requests positional sound 416 and consumes one charge. Accepted hits set +0xb0c to 40. Only a self hit leaving health negative sets +0x9ec.",
      "row_index": 270,
@@ -8780,8 +8789,8 @@
      "limitations": "Decodes and composites all 7 `BM15` banks; depth-sorted occlusion with world geometry remains open. The 32-byte rows carry placement (`+0x14`) and contact (`+0x18`) sound keys; see [combat presentation evidence](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md). DAT 357 bank at offset 103390 for effect 60.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/native_race_viewer.cpp",
-      "tests/asphalt_duell_bm15_test.cpp"
+      "src/app/race/assets/sprites.cpp",
+      "tests/formats/asphalt_duell_bm15_test.cpp"
      ],
      "responsibility": "Round 210: stores the type-5 course radius 0.14 in the definition-12 row `+0x10` (`0x40f436`) and zero for definitions 6, 7 and 8 (section 22). Initializes Fun world-object and pickup/rear-mine definitions, mapping definitions `0..4` to `DAT 357` effect IDs `{40,50,51,41,42}` and `9..10` to `{121,122}`. Static recovery: Rear entries 0..4 hold charge 1 per level (record `+8`), so rear initial charges equal the level. Round 209: the initializer also writes the per-definition dispatch keys read by `FUN_0040fcd0` (`0x40f4f8..0x40f5d5`): definition 0 to key 0, 1 to 10, 2 to 11, 6 to 10, 7 to 11, 8 to 12, 9 to 21, 10 to 22, 11 to 23 and 12 to 13 ([section 21](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#21-static-course-objects-and-flag-contact-order-round-209)). Versus definition 5 maps to key 20, radius .04, cue 418 and effect 60.",
      "row_index": 281,
@@ -8891,7 +8900,7 @@
      "limitations": "The emitter's record fields are decoded (`+0xc` pool `+0x15`, `+0x18` pool `+0x17`). The native origin is not compared at frame level (no per-view camera in purchase runs), the draw order against car and effect sprites is unmeasured, occluded and non-zero-layer draws are unobserved, and the 3x3 marker remains only when DAT 357 is missing. Pixel parity of full frames remains open. V14 exercises pickup animation and biased sprite depth on course 0.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/native_race_viewer.cpp"
+      "src/app/race/scene/projectiles.cpp"
      ],
      "responsibility": "Traverses 64 linked-list heads and emits type-0 and type-1 scene records.",
      "row_index": 179,
@@ -9060,8 +9069,8 @@
      "native_paths": [
       "include/mcr/render/destruction_effect.hpp",
       "include/mcr/simulation/fun_destruction_effects.hpp",
-      "tests/destruction_effect_test.cpp",
-      "tests/fun_destruction_effects_test.cpp"
+      "tests/render/destruction_effect_test.cpp",
+      "tests/fun/fun_destruction_effects_test.cpp"
      ],
      "responsibility": "Destruction burst spawn: sets the per-driver emit flag, visits `[mgr+0x1a60+driver*4]` pretyped entries in the driver slice at `[mgr+0x1a40+driver*4]` (stride 56), with random cone velocity (`angle1 = rng*9.5877e-5`, `angle2 = rng*2.3969e-5 - pi/2`, radius `rng*1.068e-5 + 0.55`), `car velocity * 0.25 + direction`, random angular velocity divided by `[mgr+0x1a94]` (120), and the car layer `+0x7b8`.",
      "row_index": 272,
@@ -9152,8 +9161,9 @@
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/destruction_effect.hpp",
-      "src/app/native_race_viewer.cpp",
-      "src/app/native_original_drive_loop.cpp"
+      "src/app/race/scene/explosion.cpp",
+      "src/app/race/scene/debris.cpp",
+      "src/app/drive/time_trial.cpp"
      ],
      "responsibility": "Appends active destruction-particle objects to the type-0 scene-record array: for each of the 14 active slots it writes a `0x2c`-byte record at `scene+0xa54` (position pointer, layer, active byte, object pointer at `+0x14`, three angle words), selecting the object through `scene+0x1a9a4[particle.type]`.",
      "row_index": 169,
@@ -9258,13 +9268,13 @@
       "analysis/evidence/MCR-14-CPU.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded Laser/machine-gun trajectories, Laser edge removal, prepared self-hit/two-participant hits and one world-41 ID-3 trajectory plus edge-handler expiry at tick 570; owner-immunity bytes and Z at tick 511 for prepared w42 Quantumtorpedo, Missile and w43 Quantumtorpedo (`tests/fun_projectile_original_trace_test.cpp`; D4 resolved). Round 5 prepared w43 runs: descending Plasma and Missile near the south boundary match over 602 ticks; w43 Quantumtorpedo over flat ground (bank pose) matches in XY and z after the round-6 owner-immunity fix (D-32, resolved; start 6 as observed). Round 7 (2026-12-08): sustained two-car Standard MG fire (`mcr13-t-mg-sustained-b`, ten rounds at 24-tick spacing, native exact on 1302 rows)",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded Laser/machine-gun trajectories, Laser edge removal, prepared self-hit/two-participant hits and one world-41 ID-3 trajectory plus edge-handler expiry at tick 570; owner-immunity bytes and Z at tick 511 for prepared w42 Quantumtorpedo, Missile and w43 Quantumtorpedo (`tests/fun/fun_projectile_original_trace_test.cpp`; D4 resolved). Round 5 prepared w43 runs: descending Plasma and Missile near the south boundary match over 602 ticks; w43 Quantumtorpedo over flat ground (bank pose) matches in XY and z after the round-6 owner-immunity fix (D-32, resolved; start 6 as observed). Round 7 (2026-12-08): sustained two-car Standard MG fire (`mcr13-t-mg-sustained-b`, ten rounds at 24-tick spacing, native exact on 1302 rows)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
      "limitations": "Pinned x86 confirms per-participant mask test/set and row `+0x07` removal branch; the static decode of the per-shot order is advance (`FUN_00411b40`), edge (`FUN_00412ad0`), ground (`FUN_00412190`), then the vehicle loop calling `FUN_0040a680` at `0x4118f8`, and the first new vehicle hit ends that shot's vehicle loop (D-29, observed in the Swarmer volley); native ID 8 persists after a hit and suppresses repeat damage to that participant in explicit-target tests. One original ID-8 two-shot run matches native edge-expiry ticks and XY; one prepared self-impact matches native health, source, both masks and persistence; natural vehicle impacts and ordinary multi-participant play remain uncaptured. One prepared ID-3 self-hit matches native health, source, shot removal and post-impact Y velocity in canonical-world replay; other impulse components remain unverified. One prepared ID-9 cluster fragment self-hit matches health, source, removal and XY; two fragment trajectories also match five sampled XYZ/lifetime/immunity states through tick 649. One removal also matches the original last-slot replacement; simultaneous removals, other impacts and bounce remain open. The second ID-3 run shows active count 1 through tick 569, then 0 at 570 as lifetime changes from 32701 to -1 in `FUN_00412ad0`; native matches edge tick and XY and Z through tick 569; exact contact state and face identity remain open. One original ID-2 direction change matches native samples; a follow-up hook observes it inside FUN_00412ad0, while the selected edge remains unknown. Round 9 (2026-12-08): one Disruptor from P0 passes two aligned parked cars (`mcr13-three-disruptor-diag-b`, P1 at 528 and P2 at 548, native three-car replay exact on 402 ticks per car); a lateral Missile on the world-47 bank does not match (first mismatch 8e-4 at tick 504, car sinks and pitches). One purchased Missile hits a scripted moving target with native-matched health, motion and impact cue ([round 46](../analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md#round-46-purchased-missile-against-a-moving-target)). Other targeting/effects and natural opponent combat remain open. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md), [Plasma evidence](../analysis/evidence/FUN-PLASMA-EDGE.md) and [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md). N3 observes 1,222 calls in the busy case and the ordered predicate, immunity and mask gates in the three-driver contacts. V14 exercises projectile smoke written before shared aging at 0x420618.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_front_projectile_world.hpp",
-      "src/simulation/original_physics.cpp"
+      "src/simulation/physics/course.cpp"
      ],
      "responsibility": "Per-tick projectile-manager pass: moves active shots, checks indexed edges and ground, intersects participant vehicles, applies definition damage, maintains hit masks/lifetime and renders survivors.",
      "row_index": 209,
@@ -9369,7 +9379,7 @@
      "limitations": "The ID-3 comparison covers one flat trajectory. A prepared world-43 ID-3 climb to ground 0.75 matches the Original projectile and height samples before edge removal at tick 634 ([evidence](../analysis/evidence/MCR-13-TERRAIN-COVERAGE.md#round-189-missile-climbing-the-world-43-ramp)). World 47 lateral Plasma expires in the original ground call at tick 586 and matches the telemetry-driven native projectile replay within 2.1e-7 (round 22, [terrain evidence](../analysis/evidence/MCR-13-TERRAIN-COVERAGE.md#round-22-lateral-plasma-capture-and-telemetry-driven-replay)); native car motion is not compared there. Round 25 observes sound key 397 at the tick-586 ground expiry and matches its native combat cue tick and position ([presentation evidence](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-25-observed-plasma-ground-impact-request)). A prepared world-47 Quantumtorpedo climbs a crest and later descends, matching native samples ([round 45](../analysis/evidence/MCR-13-TERRAIN-COVERAGE.md#round-45-quantumtorpedo-crest-and-boundary-reflection)). The Swarmer visual ground correction matches 150 sampled values in one captured run ([evidence](../analysis/evidence/MCR-13-SWARMER-VISUAL.md#original-draw-and-orientation-round-135)); zero-speed and other cases remain unverified. Layer transitions on course 10 (a layer-1 deck over layer-0 roads) are observed and matched (tick 607 in two runs; [layered terrain evidence](../analysis/evidence/MCR-13-LAYERED-TERRAIN.md)). World-40 overpass contact and ramp-top transitions remain unverified. Downward, upward, airborne and corner-vertex shots on course-43 slopes are observed for IDs 0-8 in 48 prepared runs (all matched, worst 9.6e-7; [slope firing](../analysis/evidence/MCR-13-SLOPE-FIRING.md)); the contact edge identity is not logged. The stored height is written only when no candidate is chosen yet or the height is below the slot z (fallback writes unconditionally); the native's final height equals the last stored value in every branch, and it writes the slot memory on each call (D-27; static, slot-state evidence sections 3 and 12). Round 51 observes Plasma ground expiry at tick 601 in the matched world-47 crest setup; the telemetry-driven native replay matches 602 ticks ([evidence](../analysis/evidence/MCR-13-TERRAIN-COVERAGE.md#round-51-matched-plasma-and-quantumtorpedo-slope-setup)). E1 observes selected triangle vertex triples across the prepared track-10 layer transition. V15 verifies the isolated projectile height word 0x3d87ef9e and the course-9 flight samples.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/simulation/original_physics.cpp"
+      "src/simulation/physics/course.cpp"
      ],
      "responsibility": "Projectile ground query after the edge pass: selects a containing surface below the projectile, updates its height/layer, and expires it below the surface; falls back to `FUN_0044cf80` outside faces. Ground expiry (static, 2026-12-08): when the sampled height exceeds the projectile z word (`fcomps` at `0x412403`), it calls the terrain impact emitter `FUN_004128f0` at `0x412410`, then sets the countdown `+0x326` to -1.",
      "row_index": 212,
@@ -9399,7 +9409,7 @@
      "limitations": "Initial horizontal weight and degenerate geometry remain approximate.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/simulation/original_physics.cpp"
+      "src/simulation/physics/height.hpp"
      ],
      "responsibility": "Compute the projectile intersection height using extended crossing weights.",
      "row_index": 213,
@@ -9584,8 +9594,8 @@
      "limitations": "The native local-projectile path uses the shared pool; 24 Swarmer puff records match a prepared Original run ([evidence](../analysis/evidence/MCR-13-SWARMER-VISUAL.md#projectile-smoke-trails-round-140145)). Two aligned world-43 Missile smoke-pool samples match all 10 puffs after preparing the observed gate ([evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md#world-43-missile-gameplay-and-model-0-colors-rounds-190197)); general live phase, hosted participants and other projectile cases remain unverified. Kinds 4/5 verified statically in `0x41306e..0x41309f` and `0x40b468..0x40b4c7`; theme-1/9 captures not yet run. V14 checks the writer phase through the projectile and wheel strips. Direction bytes use the extended scaling product.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/simulation/original_physics.cpp",
-      "tests/original_physics_test.cpp"
+      "src/simulation/physics/effects.cpp",
+      "tests/simulation/original_physics_test.cpp"
      ],
      "responsibility": "Drift/dust pool writer (`0x412f50` init sets `+0x62d4 = 2`): one `0x13c`-byte sub-object per wheel; advances ring cursor modulo 12 only when shared gate `+0x62d4 == 0` (every 3rd tick), storing XYZ, lifetime `(scale * 24) / 100` (with `kind_pct` or default `{100,50,70,50,70,70}`), layer, direction bytes, monotonic sequence, and kind.",
      "row_index": 250,
@@ -9614,12 +9624,12 @@
       "analysis/evidence/MCR-14-CPU.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` on `c3_drift_lean` and `c8_offroad_dust` (called once per step in `step_original_vehicle` and post-death in `native_original_drive_loop.cpp`)",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` on `c3_drift_lean` and `c8_offroad_dust` (called once per step in `step_original_vehicle` and post-death in `src/app/drive/loop.cpp`)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
      "limitations": "Gate after coordinator tick `g` observed as `(-g) mod 3` (2026-11-30); other interactive countdown schedules remain open. Wheel trails initialize with flags `0` (`0x41ff2d`); the writer for rise-flag bit `0x10` remains unlocated. The sort position matches 102 recorded emitter positions, and the viewer uses it for projectile smoke sorting ([round 148](../analysis/evidence/MCR-13-SWARMER-VISUAL.md#sorted-smoke-path-and-sort-position-round-148)). V14 observes all 4,010 gate values. Versus enters numbered tick 0 with inferred gate 1.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/simulation/original_physics.cpp"
+      "src/simulation/physics/effects.cpp"
      ],
      "responsibility": "Per-tick pool aging (`0x420618`, before `FUN_0040b460` at `0x420653`): the shared gate cycles `2 -> 1 -> 0`; each active wheel sub-object decrements all 12 slot lifetimes, rises flagged slots by `0.3 / +0x62c8` (`bit 0x10`), and computes each emitter position using a running live-puff count shared across emitters.",
      "row_index": 251,
@@ -9669,8 +9679,8 @@
      "limitations": "Reproduces exact newest-to-oldest ribbon vertex connectivity (previously `alive_puffs()` did not expose ordered strips). The older MCR-07 row describes the same slot walk as descriptor collection; the status conflict is adjudicated in `analysis/inventory/manual_review.json`.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/simulation/original_physics.cpp",
-      "tests/original_physics_test.cpp"
+      "src/simulation/physics/effects.cpp",
+      "tests/simulation/original_physics_test.cpp"
      ],
      "responsibility": "Collects up to 12 alive slot pointers per active wheel sub-object, walking newest-to-oldest (backward from `ring_cursor`) and stopping at the first expired (`lifetime < 0`) slot.",
      "row_index": 252,
@@ -9705,7 +9715,7 @@
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_projection.cpp",
-      "src/app/native_race_viewer.cpp"
+      "src/app/race/scene/frame.cpp"
      ],
      "responsibility": "Configures renderer directional light `(10498, 10498, 0)` and ground-shadow sun-ray offsets from the scene light record via `FUN_0041ed10` -> `FUN_004234f0` -> `FUN_004237c0`: quantizes `Rot_axis1(-pi/4)` (`FUN_004255d0`, `trunc(elem*256+0.5)`), then stores `[+0x10c] = (round(m00+m03)<<8 / round(m20+m23))*10 = 2560`, `[+0x110] = (round(m10+m13)<<8 / same)*10 = 0` and `[+0x114] = 0xa00 = 2560` (`0x413679..0x4136b1`).",
      "row_index": 115,
@@ -9744,7 +9754,7 @@
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_projection.cpp",
-      "src/app/native_race_viewer.cpp"
+      "src/app/race/scene/frame.cpp"
      ],
      "responsibility": "Transforms and clips the renderer's mesh through `FUN_00413a60` (`mode=1`) and `FUN_004156c0`, pinning the prepared model origin `(0, 0)` at viewport center `(320, 230)` and returning visibility.",
      "row_index": 118,
@@ -9780,7 +9790,8 @@
      "limitations": "Reconstructed layer code selection `0x6` (ground layer 0) vs `0x4` (elevated layer > 0) and aligned projection bounds to 640-pixel screen coordinates (`bounds.x_origin + bounds.width / 2` matching `course.camera[0]`). Decodes native visibility map across all 35 Liga courses. A captured EMP target draw exposed one differing pixel; target wheel-byte quantization removed it in seven sampled registered pre-HUD overlaps ([evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md#target-wheel-byte-quantization-rounds-184187)). The full-viewport comparison of the same seven ticks finds no scene mismatch outside the three HUD boxes in the P0 view and none in the P1 view ([evidence](../analysis/evidence/MCR-13-FULLFRAME-VIEWPORT.md)); one encounter only.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/native_race_viewer.cpp"
+      "src/app/race/viewer.cpp",
+      "src/app/race/scene/frame.cpp"
      ],
      "responsibility": "Submits projected vertices and face records to the visible-face path (`FUN_00413df0`). Evaluates layer code mask `surface_material == 0 ? 0x6 : 0x4` for vehicle visibility.",
      "row_index": 119,
@@ -9824,10 +9835,10 @@
      "native_paths": [
       "include/mcr/render/native_projection.hpp",
       "src/render/native_projection.cpp",
-      "src/app/native_race_viewer.cpp",
-      "src/simulation/original_physics.cpp",
-      "tests/vehicle_render_data_test.cpp",
-      "tests/native_race_projection_asset_test.cpp"
+      "src/app/race/scene/projection.cpp",
+      "src/simulation/physics/vehicle.cpp",
+      "tests/render/vehicle_render_data_test.cpp",
+      "tests/render/native_race_projection_asset_test.cpp"
      ],
      "responsibility": "Scans `[esi+0x48]` body + ring-local wheel XY min/max bounds with `z_corner = trunc(+0x2bc * 256 + 0.5)` (`FUN_00417830`, also feeding start bounds `FUN_00417950`); computes `v118 = trunc((-voff*0.1f - height_above_ground)*2560 + 0.5)` (`0x4138e9..0x413914`), calls `FUN_00413a60(..., 4, 0, 0)`, translates quad/bounds by `(screen_x, screen_y)`, and culls off-viewport shadows (`FUN_004138d0`).",
      "row_index": 127,
@@ -9867,7 +9878,7 @@
      "limitations": "Submits `project_native_race_ground_shadow` polygons with layer code `0x7` (ground layer 0) vs `0x5` (elevated layer > 0) and viewport-clamped bounds. The native Swarmer shadow matches 24 isolated original draws with captured inputs and reduces differences in two state-aligned gameplay regions ([evidence](../analysis/evidence/MCR-13-SWARMER-VISUAL.md#swarmer-ground-shadows-round-139)); a World-43 Missile shadow capture observes channel-halving at two prepared moments, and matching the shadow setting yields exact 60\u00d740 projectile crops ([evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md#world-43-missile-shadow-setting-rounds-198200)); broader projectile and visibility cases remain open. One EMP-hit target shadow is captured directly; native target crops improve and match exactly at two later prepared moments ([evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md)). Sloped/moving-turn shadow edges and other target cases remain open. V14 samples body and debris visibility on course 0.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/native_race_viewer.cpp",
+      "src/app/race/scene/projection.cpp",
       "src/render/native_visibility_runs.cpp"
      ],
      "responsibility": "Sets the group mask and submits the projected ground-shadow quad to the ground compositor. Evaluates shadow layer mask `surface_material == 0 ? 0x7 : 0x5`.",
@@ -9908,8 +9919,8 @@
      "native_paths": [
       "include/mcr/render/native_projection.hpp",
       "src/render/native_projection.cpp",
-      "tests/vehicle_render_data_test.cpp",
-      "tests/native_race_projection_asset_test.cpp"
+      "tests/render/vehicle_render_data_test.cpp",
+      "tests/render/native_race_projection_asset_test.cpp"
      ],
      "responsibility": "Fixed-point projection of source vertices (`mode=0/1/2`). When `[edi+0x174] != 0`, scales matrix row 0 by `0.5f` before signed 8.8 quantization; in `mode=0` adds the sun displacement `x' += [edi+0x10c]*v118`, `y' += [edi+0x110]*v118`, `y' += [edi+0x114]*v118` (`0x413c8b..0x413cb0`); normalizes 16.16 X / signed 16-bit Y bounds. The body path (`FUN_00413700`) passes `'\\x01'` and receives no sun term.",
      "row_index": 117,
@@ -9944,7 +9955,7 @@
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/vehicle_mesh.cpp",
-      "src/render/native_renderer.cpp"
+      "src/render/native/face_rasterizer.cpp"
      ],
      "responsibility": "Visible-face dispatch. A zero prepared color word takes the textured path (`FUN_004142e0`); a nonzero word takes the flat-color path (`FUN_004148e0`).",
      "row_index": 109,
@@ -9981,8 +9992,8 @@
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_projection.cpp",
-      "src/render/native_renderer.cpp",
-      "src/app/native_race_viewer.cpp"
+      "src/render/native/face_rasterizer.cpp",
+      "src/app/race/scene/debris.cpp"
      ],
      "responsibility": "Per-face preparation before dispatch. Reads a signed group marker, selects its matrix, applies the signed normal dot and arithmetic shift, applies the high-nibble face exception, rejects backfaces, then prepares shading and color.",
      "row_index": 110,
@@ -10012,7 +10023,7 @@
      "limitations": "Neither the race nor the frontend picker uses per-pixel Z rejection; the picker order is covered by the 16 selector captures (MCR-06 evidence). Original sort tie behavior, face setup, clipping and scanline pixel parity remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/render/native_renderer.cpp"
+      "src/render/native/face_rasterizer.cpp"
      ],
      "responsibility": "Sorts prepared visible faces by integer average projected depth for painter-style scanline rendering.",
      "row_index": 111,
@@ -10166,9 +10177,9 @@
      "native_paths": [
       "include/mcr/render/material_diagnostic.hpp",
       "src/render/material_diagnostic.cpp",
-      "tests/vehicle_render_data_test.cpp",
-      "src/app/native_race_viewer.cpp",
-      "tests/asphalt_duell_destruction_mesh_test.cpp"
+      "tests/render/vehicle_render_data_test.cpp",
+      "src/app/race/assets/destruction.cpp",
+      "tests/formats/asphalt_duell_destruction_mesh_test.cpp"
      ],
      "responsibility": "Builds the 32-level palette ramp: scales source bytes by `(level+5)/36`, then packs source high/middle/low bytes into red/green/blue masks.",
      "row_index": 112,
@@ -10199,7 +10210,7 @@
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_projection.cpp",
-      "tests/vehicle_render_data_test.cpp"
+      "tests/render/vehicle_render_data_test.cpp"
      ],
      "responsibility": "Face normal bytes: normalized cross product times 128.0 (VA `0x45c610`) plus 0.5, `__ftol` truncation, clamp to [-127, 127] (`0x41567a..0x4156a5`).",
      "row_index": 116,
@@ -10362,7 +10373,8 @@
      "native_paths": [
       "include/mcr/formats/asphalt_duell_destruction_mesh.hpp",
       "src/formats/asphalt_duell_destruction_mesh.cpp",
-      "src/app/native_race_viewer.cpp"
+      "src/app/race/assets/destruction.cpp",
+      "src/app/race/scene/debris.cpp"
      ],
      "responsibility": "Builds one of five static destruction-debris meshes through `FUN_00416b40` from the adjacent `.data` vertex/face blocks at VAs `0x461d18..0x463b5e`; object indices 5..9 have 42/47, 48/47, 52/53, 6/7 and 42/39 vertices/faces. Faces carry flat RGB at +0x18/+0x1a/+0x1c and a corner count at +0x1e.",
      "row_index": 102,
@@ -10395,8 +10407,8 @@
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/destruction_effect.hpp",
-      "src/app/native_race_viewer.cpp",
-      "tests/destruction_effect_test.cpp"
+      "src/app/race/scene/debris.cpp",
+      "tests/render/destruction_effect_test.cpp"
      ],
      "responsibility": "Composes the record's three signed rotation angles with the registered object's `+0x184` view matrix into `+0x204` through `FUN_00425560` (calls at `0x416eea`/`0x416f1d`).",
      "row_index": 103,
@@ -10431,7 +10443,7 @@
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_projection.cpp",
-      "src/app/native_race_viewer.cpp"
+      "src/app/race/scene/frame.cpp"
      ],
      "responsibility": "Stores vehicle height above ground into renderer `+0x11c` (`0x416f99`) and configures the posed shadow transform (the same angle chain as the body's `FUN_00416e60`) before shadow projection (`0x423e49`, `0x423fc0`).",
      "row_index": 126,
@@ -10498,8 +10510,8 @@
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_projection.cpp",
-      "tests/vehicle_render_data_test.cpp",
-      "tests/native_race_projection_asset_test.cpp",
+      "tests/render/vehicle_render_data_test.cpp",
+      "tests/render/native_race_projection_asset_test.cpp",
       "src/app/native_vehicle_preview.cpp"
      ],
      "responsibility": "Re-centers body vertices around three-way header Y center and `-(min(body, wheel_rings=0) - ref)` in Z (`+0x2e0`), shifts wheel Y offsets (`+0x2b4/+0x2b8`), and updates wheel/shadow vertical offset `[esi+0x2bc] = header[4] - z_center * (1/256)`. The picker calls it with a zero flag (no extra Y correction); the minimum includes ring records either way.",
@@ -10544,10 +10556,10 @@
      "native_paths": [
       "include/mcr/render/native_projection.hpp",
       "src/render/native_projection.cpp",
-      "src/app/native_race_viewer.cpp",
-      "src/simulation/original_physics.cpp",
-      "tests/vehicle_render_data_test.cpp",
-      "tests/native_race_projection_asset_test.cpp"
+      "src/app/race/scene/projection.cpp",
+      "src/simulation/physics/vehicle.cpp",
+      "tests/render/vehicle_render_data_test.cpp",
+      "tests/render/native_race_projection_asset_test.cpp"
      ],
      "responsibility": "Scans `[esi+0x48]` body + ring-local wheel XY min/max bounds with `z_corner = trunc(+0x2bc * 256 + 0.5)` (`FUN_00417830`, also feeding start bounds `FUN_00417950`); computes `v118 = trunc((-voff*0.1f - height_above_ground)*2560 + 0.5)` (`0x4138e9..0x413914`), calls `FUN_00413a60(..., 4, 0, 0)`, translates quad/bounds by `(screen_x, screen_y)`, and culls off-viewport shadows (`FUN_004138d0`).",
      "row_index": 127,
@@ -10579,7 +10591,7 @@
      "limitations": "Native start placement applies the model extent; the native camera uses the `+0x7dc`-derived center as its anchor. Original live post-correction pose and seed-time camera remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/simulation/original_physics.cpp"
+      "src/simulation/physics/vehicle.cpp"
      ],
      "responsibility": "Converts post-recenter signed model XY bounds to four float32 values using `FILD` and scale `0.000390625f`; called during per-driver start setup at VA `0x41fd57`. Also returns `(+0x2c4 + +0x2c8) * 0.05f` for the wheel radius (`0x4179a7..0x4179bd`).",
      "row_index": 128,
@@ -10714,7 +10726,7 @@
      "limitations": "Static code has a row-7 branch and row-8 boundary, but does not establish a visible selection or unlock condition. Its caller's pre-setup vtables resolve to UI/dialog handlers; no direct write to `+0x337c` or the copied descriptor is identified in those bodies. Direct helpers at `0x4196ff` (`FUN_0041bcc0`) and `0x4198c7` (`FUN_0041bfa0`) show no direct `+0x337c` store; `FUN_0041b4a0`, called by participant setup, writes participant-choice data but no start-map or descriptor field. The discovered `WM 0x465` path reaches WndProc RVA `0x26050`; inspected direct stores target `+0xc3b0`, `+0xc5cc`, `+0x11a4`, and `+0xcb38`, not `+0x337c` or `+0x335c`. A follow-up identifies the jump-table target at `0x426216` as `WM_DESTROY` (`uMsg=2`); `WM_CREATE` falls through to `DefWindowProcA` at `0x426570`. For the two pre-copy selector vtables, inspected `0x465`, `0x467`, and `0x469` branches route to paint/repaint, selector-pointer scanning, or UI redraw; no direct start-map/descriptor write was found. The inspected direct bodies of the three destroy helpers and selected custom callbacks contain no direct map/descriptor writes; indirect COM-release, child-control and global alias effects remain unresolved. Its direct `+0x2c/+0x90` `WM_PAINT` targets show no direct map/descriptor store. In the CourseSelect dialog path, control `0x451` dispatches to UI rendering code at `0x405970`; controls `0x57a`, `0x520`, and `0x521` fall through to `0x447590`, whose `+0xb4` target is UI helper `0x447a40`. The inspected `0x447a40` code range uses renderer state and contains no direct reference to `+0x337c` or `+0x335c`. The `+0xb0` event path through `0x4479f0` is traced to queue `+0x1274` and its DirectSound manager/buffer records; its computed calls are not selector-child callbacks. The `+0x3c` CourseSelect dispatch for `0x451` reaches `0x405970`; controls `0x520/0x521/0x57a` reach `0x447590`, whose `+0xb4` target `0x447a40` is a surface helper. The inspected bodies show no direct map/descriptor writes. This bounds those controls only; other control IDs and global alias effects remain unverified. Ghidra reports no procedure boundary for `0x405380/0x405970`. The later `+0x335c` display path is after setup and does not establish the copied C2 descriptor. V12 and V16 observe mode-6 return, awards, purchases and relaunch. The remaining CPU balance is inferred.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/native_frontend.cpp"
+      "src/app/race_session.cpp"
      ],
      "responsibility": "Updates the selector owner's row/slot fields; event values 1 and 5 advance the ten-slot index and can increment the row. Versus adds results to session totals, awards credits and enters both result panels (0x419aa5..b59, 0x419e47..ed5).",
      "row_index": 52,
@@ -10985,7 +10997,9 @@
      "implementation_status": "PARTIALLY_IMPLEMENTED",
      "limitations": "Computer participants and start slots are decoded but unused natively. Three original saves hold permutations in the start-slot field; their effect on a race grid was not observed.",
      "mapping": "one_to_one",
-     "native_paths": [],
+     "native_paths": [
+      "src/app/frontend/setup_actions.cpp"
+     ],
      "responsibility": "Loads the saved championship when the state-2 branch runs: league, difficulty, name cursor and, for eight participants, money, name index, car block and the start-slot indices (record `+0x2c4..+0x2e3` to `+0x337c`).",
      "row_index": 42,
      "section": "Archive and resources (MCR-01 to MCR-03)"
@@ -11076,7 +11090,7 @@
      "limitations": "The single-view branch uses rectangle `(0,0)..(639,459)`. The split rectangles, buffer-base provenance and race-start camera values are unresolved statically. The P1 view is framed with the target at native row 230 and Original row 110 by pixel alignment only. Round 5: the post-death subject rule (the view stays on a destroyed target) is observed in Laser frames 600 and 605 only; its x86 selection path is not traced ([evidence](../analysis/evidence/MCR-13-FULLFRAME-VIEWPORT.md)).",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/native_race_viewer.cpp"
+      "src/app/race/scene/other_cars.cpp"
      ],
      "responsibility": "Sets the active renderer viewport, prepares a 13-dword view configuration, and passes renderer buffer base coordinator `+0x16c0` to `FUN_004234f0`; stores its returned pointer at coordinator `+0x16c8`. Reads the car graphics and shadow settings, overriding them in the Time Trial ([car graphics](../analysis/evidence/FRONTEND-CAR-GRAPHICS.md)).",
      "row_index": 143,
@@ -11108,7 +11122,8 @@
      "limitations": "`--drive` advances one `OriginalVehicleState` for input, reset, telemetry, replay checkpoints, scene and render updates. Native tests cover reset, collision, grip/skids and contact/landing, not original comparison. Legacy v2 remains behind `--legacy-drive`; its verified VehicleState differs from the state rendered by its callback. Original catch-up behavior, displayed-window pacing, same-run tick sequence, and differential gameplay parity remain open.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/native_original_drive_loop.cpp",
+      "src/app/drive/loop.cpp",
+      "src/app/drive/replay.cpp",
       "src/simulation/original_vehicle_replay.cpp"
      ],
      "responsibility": "Active race loop; computes the target update count as elapsed milliseconds \u00d7 120 / 1000, calls `FUN_004201b0`, and renders through `FUN_004215c0` when the clock allows.",
@@ -11269,7 +11284,7 @@
      "limitations": "The calls to `FUN_004106e0`, `FUN_00411e10`, and `FUN_0040fb10` populate other categories. Runtime slot 3 is directly matched to the captured queue head in run `20261106T153326Z-2975014`; the table is initialized with race entities and updated from per-entity processing. Exact object roles and sources remain unresolved. V14 verifies the published origins at fixed render boundaries. Only active cars publish before the attachment pass.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/native_race_viewer.cpp"
+      "src/app/race/scene/compositor.cpp"
      ],
      "responsibility": "Clears the five per-view scene-array counts, calls three object-record producers, and builds the type-2 array from active records in 80 runtime owner-table slots at stride `0x13c`.",
      "row_index": 168,
@@ -11402,7 +11417,8 @@
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_drive_scene.cpp",
-      "src/app/native_race_viewer.cpp",
+      "src/app/race/scene/drive.cpp",
+      "src/app/race/scene/frame.cpp",
       "include/mcr/render/time_trial_hud.hpp"
      ],
      "responsibility": "Per-frame scene path: projects each participant and publishes raster origin/delta; reads the scene arrow gate at `0x421885`, writes the per-slot view flag, then calls `FUN_00438970` only for positive `+0x41460` alpha (`0x4218a1..0x4218b3`) before the HUD pass.",
@@ -11540,7 +11556,7 @@
      "limitations": "The C2/resource-11 trace hit VA `0x4224bd` and observed descriptor dword 1, count 1, map[0]=0 and flags[0]=1. The route targeted Zeitfahren, associating that mode with selector 3; the event ID/result was not sampled. The trace stopped before post-seed pose and first update. Post-race evidence: [frontend finish note](../analysis/evidence/FRONTEND-TIME-TRIAL-FINISH.md); profile writes are not reconstructed. The special 0/1 rule at `0x422201`/`0x42220f` is in `FUN_00421f10` (selectors 1/5/6), not in this routine. The unconditional stores at `0x422492` and `0x42287e` set `+0xb08 = 1` for its single car (no collision partner; R13C, corrected 2026-12-07).",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/native_race_viewer.cpp"
+      "src/app/race/callbacks/finish.cpp"
      ],
      "responsibility": "Selector-value-3 one-participant initializer. Sets participant/driver counts to 1, participant-to-driver entry 0 and flags dword 1; passes local descriptor 1 to `FUN_0041fce0` at VA `0x4224bd`. After the race loop (`0x42250e..0x4226eb`) it compares total ticks with the course record, shows dialog `0xD1` with `Best time!`/`Too slow!`, and returns zero on `No` or restarts. Time Trial entry clears the ghost; a non-`No` finish answer copies the recording to the playback buffer when it is the first or strictly faster run.",
      "row_index": 77,
@@ -11735,7 +11751,7 @@
      "limitations": "C2 numeric projection uses the captured offsets; runtime equality for other resources and start-time states remains unverified.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/native_race_viewer.cpp"
+      "src/app/race/scene/drive.cpp"
      ],
      "responsibility": "Reads course object floats `+0x3808/+0x380c` and stores them as view projection biases `+0x1ac90/+0x1ac94`.",
      "row_index": 145,
@@ -11769,7 +11785,7 @@
      "native_paths": [
       "include/mcr/render/scene_state.hpp",
       "src/render/scene_state.cpp",
-      "tests/scene_state_test.cpp"
+      "tests/render/scene_state_test.cpp"
      ],
      "responsibility": "Bounded affine projection of queue source XYZ through the per-view screen-X and vertical/depth rows; adds `0.5`, converts through `FUN_00451f30`, clamps screen X/Y to `[-32767,32767]`, and stores signed 16-bit X/Y plus signed 32-bit depth.",
      "row_index": 182,
@@ -11803,7 +11819,8 @@
      "limitations": "Type-2 projected keys receive a wrapping 10000 bias at `0x423ab4`; a sampled Original smoke draw and native crop support its application in one EMP encounter ([evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md#projectile-smoke-depth-at-emp-impact-rounds-173176)). Arrays at owner offsets `+0xa54`, `+0x1b84`, `+0x88e4`, `+0x91a4`, and `+0xd024`; their identification as course scenery is not established. The type-2 array is sourced from the runtime table described for `FUN_00420e80`. One A1 scene-boundary snapshot (run `20261107T202932Z-3354340`) found one type-0 renderer matching the selected vehicle and zero entries in types 1\u20134; this is one frame, not a scene census. Same-frame run `20261110T214638Z-76879` later captured type-0 source XYZ and the live view matrix/offsets. A separate B1/B2 run captured projected mesh output and renderer matrices; neither establishes that the queue source point is the body origin or links body and tile-camera state in one frame. Round 3 (x86): the type-3 loop at `0x423ad9..0x423ba0` writes the subtype byte `+0xd = 3`, projects the producer tail V (`+0x14..+0x1c`) into `+0x20/+0x24` with the same operand order as `FUN_00423910`, and the native tail is `original_tracer_tail_point` ([evidence](../analysis/evidence/MCR-13-FULLFRAME-VIEWPORT.md#round-3-x86-checks-of-the-round-2-residuals)). See R8. V14 checks the projected depth bias on plume and impact records. Barrier sparks have no bias.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/native_race_viewer.cpp"
+      "src/app/race/scene/effects.cpp",
+      "src/app/race/scene/frame.cpp"
      ],
      "responsibility": "Projects five per-view object arrays (types 0\u20134) through `FUN_00423910`, then builds render-list heads with `FUN_00424610`.",
      "row_index": 184,
@@ -11843,9 +11860,9 @@
      "limitations": "Native uses zero visible spans and an in-viewport arrow anchor; the original uses the projected object's bounds. A prepared Laser first-frame trace places the car between two type-4 quads; native uses their projected depth around the local car and restores the 57 sampled hidden beam pixels. General projectile/car ordering, viewport-edge equivalence, multi-car/obstacle/bridge list dispatch and other scenes remain unverified. See [round 107](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#original-scene-ordering-and-native-first-frame-correction-rounds-106107). V14 checks the resulting course-0 overlap of several bodies, burst, plume and HUD. This leaves some race pixels unequal.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/render/native_renderer.cpp",
+      "src/render/native/scanline_pass.cpp",
       "src/render/native_visibility_runs.cpp",
-      "src/app/native_race_viewer.cpp"
+      "src/app/race/scene/presentation.cpp"
      ],
      "responsibility": "Per-view generic scene submission and hidden-vehicle gate producer. Dispatches scene lists in order, clears `scene+0xded8` (`0x423c6e`), and sets it only when the vehicle `+0x2d0` span flag is clear and `FUN_004388e0` accepts its projected extent (`0x42433e..0x424370`). The draw-list loop (`0x424118`) switches on the record byte `+0xd` through table `0x4244e8`: 0 `0x4241b5`, 1 `0x42412c`, 2 `0x42437c`, 3 `0x4243ce` (machine-gun line tracer; [pass V4](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#pass-v4-render-gated-draw-path-and-the-missing-capture-no-wine-run), `+0xd` of its records unverified), 4 `0x42440a`. It is called only from the render function `FUN_004215c0` (call at `0x421880`).",
      "row_index": 131,
@@ -11877,7 +11894,7 @@
      "limitations": "Six captured vehicle-hit queues, a changing smoke position in that order, and native effect/smoke/car depth partitioning are documented in [EMP evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md); complete queue ordering is not reconstructed. Runs `20261106T075234Z-2854122` and `20261106T123741Z-2892438` captured four type-2/group-0 nodes in `+0x1ac08`. In run `20261106T153326Z-2975014`, the queue head's pointer and `renderer_field=3` matched runtime slot 3; its draw path changed one target word. This is a dynamic owner-table record, not a direct course-face pointer. Its exact visual subject and asset/material dependency remain unknown. The clean trace `20261106T081422Z-2860383` had a null `+0x1ac08` head. The Versus render queue orders bodies, sprites, debris, meshes and flagged smoke by signed depth. V14 includes overlapping effects. Full tie order remains open.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/render/native_renderer.cpp"
+      "src/render/native/scanline_pass.cpp"
      ],
      "responsibility": "Routes eligible type-2 records to list `+0x1ac08`, other eligible records to `+0x1ac0c`, and depth-sorts flagged records into `+0x1ac04`.",
      "row_index": 187,
@@ -11907,7 +11924,7 @@
      "limitations": "Other model and viewport combinations are unverified.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/native_race_viewer.cpp"
+      "src/app/race/assets/destruction.cpp"
      ],
      "responsibility": "Register the five common loose-part meshes at their individual scales.",
      "row_index": 133,
@@ -11942,7 +11959,7 @@
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/formats/asphalt_duell_mesh_payload.hpp",
-      "src/app/native_race_viewer.cpp"
+      "src/app/race/assets/destruction.cpp"
      ],
      "responsibility": "Copies vehicle component groups 1..3 into destruction objects 11..13, then recenters each mesh through `FUN_004179d0`.",
      "row_index": 132,
@@ -12064,7 +12081,7 @@
      "limitations": "Limited to the sampled DAT 357 banks.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/native_race_viewer.cpp"
+      "src/app/race/scene/effects.cpp"
      ],
      "responsibility": "Select the sprite palette path from the descriptor flag.",
      "row_index": 185,
@@ -12094,7 +12111,7 @@
      "limitations": "Full dynamic dispatch remains open.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/render/native_renderer.cpp"
+      "src/render/native/scanline_pass.cpp"
      ],
      "responsibility": "Dispatch type-1 drawing with the descriptor and layer.",
      "row_index": 186,
@@ -12243,8 +12260,9 @@
      "limitations": "Garage order, pause and network screens not examined; mouse behaviour of lists not revisited.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/native_frontend.cpp",
-      "tests/frontend_navigation_test.cpp"
+      "src/app/frontend/input.cpp",
+      "src/app/frontend/events.cpp",
+      "tests/app/navigation/menu.cpp"
      ],
      "responsibility": "Dialog key handling: Tab/arrows move along template-order links without wrap, Enter activates on release, Escape clicks control 2; sound 192 through the `+0xb0` filter.",
      "row_index": 22,
@@ -12270,7 +12288,7 @@
      "limitations": "Typed text is converted to code page 1252 bytes (observed with Unicode input; a real keyboard layout is unverified). The editor accepts an empty name, which keeps no driver. Numeric-style fields, the character history and other edit boxes are not reconstructed.",
      "mapping": "one_to_one",
      "native_paths": [
-      "tests/frontend_navigation_test.cpp"
+      "tests/app/navigation/drivers.cpp"
      ],
      "responsibility": "`WM_CHAR` of the dialog class: edit-box append and Backspace, limited by buffer size and by control width minus 30; non-edit focus keeps a ten-character history.",
      "row_index": 21,
@@ -12344,7 +12362,7 @@
      "limitations": "The action records' roles are not stated by the table; the original keyboard configuration screen is not decoded. No second-player default exists in the original defaults.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/native_frontend.cpp"
+      "include/mcr/app/frontend_state.hpp"
      ],
      "responsibility": "Initialises the keyboard binding records of four player slots (inferred from the record layout: `{0, key, enabled}`, 12 bytes). The defaults at `0x42a000` set slot 0 only: arrow keys for the four directions, and LCtrl, LAlt, LShift, Z and X for the five action records. Slots 1-3 start unbound (key `0xfffff2fb`, flag 0).",
      "row_index": 201,
@@ -12465,7 +12483,7 @@
      "native_paths": [
       "include/mcr/formats/datfile_index.hpp",
       "src/formats/datfile_index.cpp",
-      "tests/datfile_index_test.cpp"
+      "tests/formats/datfile_index_test.cpp"
      ],
      "responsibility": "Opens `datfile.dat` read-only and loads the 425 little-endian offset/length pairs (3,400 bytes) of the resource index.",
      "row_index": 0,
@@ -12589,8 +12607,8 @@
      "limitations": "Native passes the present players only; a value held by an earlier absent player was reachable in the capture.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/frontend_navigation.cpp",
-      "tests/frontend_navigation_test.cpp"
+      "src/app/frontend/driver_actions.cpp",
+      "tests/app/navigation/drivers.cpp"
      ],
      "responsibility": "Next emblem: wraps after 12 and skips values held by any of the eight player records.",
      "row_index": 15,
@@ -12619,7 +12637,9 @@
      "implementation_status": "ANALYZED",
      "limitations": "Static reading; no DirectPlay behaviour is implemented.",
      "mapping": "one_to_one",
-     "native_paths": [],
+     "native_paths": [
+      "src/app/frontend/multiplayer_actions.cpp"
+     ],
      "responsibility": "Returns the index of the selected DirectPlay provider GUID (table at RVA `0x5e598`: IPX, TCP/IP, serial, modem).",
      "row_index": 2,
      "section": "Archive and resources (MCR-01 to MCR-03)"
@@ -12696,7 +12716,7 @@
      "limitations": "One race per observed rating. Other templates are outside this comparison.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/frontend_compose.cpp"
+      "src/app/frontend/screens/results.cpp"
      ],
      "responsibility": "Compose overall rating with stable point order and paint badges.",
      "row_index": 67,
@@ -12754,7 +12774,7 @@
      "limitations": "Scope: the captured object's endpoint fields at ticks 505 and 530 (`mcr13-v4-mg-line-c`, 4 calls), and the native head and tail for shot 1 and head for shot 2. Not implemented or exercised: bounds check `0x4376f0`, visibility gate `0x4378f0`, layers other than 0, and the frame composition. Evidence: [pass V5](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#pass-v5-captured-line-pixels-endpoint-order-and-the-native-tracer-machine-gun).",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/native_race_viewer.cpp"
+      "src/app/race/scene/projectiles.cpp"
      ],
      "responsibility": "Line-record setup for subtype-3 scene records: stores the head, tail and layer fields and the layer-derived run mask at object `+0x64`, calls the bounds check `0x4376f0` and visibility gate `0x4378f0`, and returns their combined result. The type-3 handler `0x4243ce` calls the course-run routine `0x437750` only when this result is nonzero (`0x4243f2..0x424400`).",
      "row_index": 175,
@@ -13080,7 +13100,7 @@
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_visibility_runs.cpp",
-      "tests/vehicle_render_data_test.cpp"
+      "tests/render/vehicle_render_data_test.cpp"
      ],
      "responsibility": "Initializes 11 strip quad slot bindings with UV corners `(1,5),(1,252),(31,252),(31,5)` and constructs the 256\u00d732 `[+0x7f8]` radial alpha LUT (`clamp((0x84 -|col*8 - 128|) << 2, 0, 255) * row >> 8`).",
      "row_index": 193,
@@ -13175,7 +13195,7 @@
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_visibility_runs.cpp",
-      "tests/vehicle_render_data_test.cpp"
+      "tests/render/vehicle_render_data_test.cpp"
      ],
      "responsibility": "Iterates up to 11 projected smoke/dust ribbon quads (`[+0x7f0]`), expands course visibility runs via `FUN_0044c0c0` with layer mask `layer == 0 ? 0x6 : 0x4`, and invokes `FUN_0043a090` for each quad.",
      "row_index": 191,
@@ -13209,7 +13229,7 @@
      "native_paths": [
       "src/render/native_visibility_runs.cpp",
       "src/render/pinned_wheel_texture.cpp",
-      "tests/vehicle_render_data_test.cpp"
+      "tests/render/vehicle_render_data_test.cpp"
      ],
      "responsibility": "Smoke/dust ribbon RGB565 scanline rasterizer (`FUN_00423c50` `+0x1ac08`); steps edge `(x, u, v)` (both texture coordinates packed in one register along a span, `0x43a3f5..0x43a432`) (`u` across `1..31`, `v` along `5..252`), looks up the 256\u00d732 `.data` noise table at `VA 0x46484c` (`[seq_row*32 + u]`) and `[0x7f8]` alpha LUT (`[alpha_row*32 + u]`), computes `mix = (noise * alpha) >> 7`, selects lit or 1/3-shadowed RGB565 color from bit-0 of the span code, and stores blended 16-bit words into `[+0x2800]`.",
      "row_index": 192,
@@ -13244,7 +13264,7 @@
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_visibility_runs.cpp",
-      "tests/vehicle_render_data_test.cpp"
+      "tests/render/vehicle_render_data_test.cpp"
      ],
      "responsibility": "Builds up to 11 quad strips per active wheel trail: half-width `(24 - lifetime)/24 * scale[kind]` offset by `(-dir_y_i8/127, +dir_x_i8/127)`, vertex alpha `(lifetime * 255) / 24` with head/tail tapered to 0 (`0x43a9e3`), and noise row `(seq << 8) / 20`.",
      "row_index": 253,
@@ -13275,7 +13295,7 @@
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_visibility_runs.cpp",
-      "tests/vehicle_render_data_test.cpp"
+      "tests/render/vehicle_render_data_test.cpp"
      ],
      "responsibility": "Precomputes lit RGB565 mask components and `rgb / 3` shadowed RGB565 mask components per smoke/dust kind into renderer `[+0x28c0..]`.",
      "row_index": 196,
@@ -13326,7 +13346,9 @@
      "implementation_status": "PARTIALLY_IMPLEMENTED",
      "limitations": "The constructor's packed-buffer layout, `0x43f710` pointer fixups and unused HUD object fields are not reproduced; the native loads each resource independently.",
      "mapping": "one_to_one",
-     "native_paths": [],
+     "native_paths": [
+      "src/app/race/scene/hud.cpp"
+     ],
      "responsibility": "HUD asset constructor: loads DAT 198..225/252 into the HUD object tables (`+0x22c` big digits, `+0x254` small digits, labels) and fixes up the run-coded row tables.",
      "row_index": 165,
      "section": "Vehicle rendering (MCR-05/06)"
@@ -13389,7 +13411,9 @@
      "limitations": "Split-screen branches and countdown-banner/resource-227 path are not reconstructed; the banner blink phase is bounded by a 6-tick capture; status-strip dither and minimap edges are bounded residuals (D-11). 2026-11-30: race messages draw while tick modulo 120 exceeds 60 and the destroyed driver has no minimap marker ([note](../analysis/evidence/FRONTEND-CAR-GRAPHICS.md#remaining-time-trial-pixels-recovered-2026-11-30)). V14 shows the correct place after the last pickup is drawn behind the HUD and matches the map region.",
      "mapping": "one_to_one",
      "native_paths": [
-      "include/mcr/render/time_trial_hud.hpp"
+      "include/mcr/render/time_trial_hud.hpp",
+      "src/app/race/scene/hud.cpp",
+      "src/app/race/scene/hud_frame.cpp"
      ],
      "responsibility": "Race-HUD renderer for the 640x480 surface: locks the back buffer, draws the lap/best/running labels and timers, minimap, false-start event banner and bottom status area, then unlocks. The hidden-vehicle marker is composited by `FUN_004215c0` at `0x4218b3` before this HUD pass.",
      "row_index": 162,
@@ -13422,7 +13446,7 @@
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/time_trial_hud.hpp",
-      "tests/time_trial_hud_test.cpp"
+      "tests/render/time_trial_hud_test.cpp"
      ],
      "responsibility": "Draws vertically stacked Fun event banners (`Attack Bonus!` `DAT 236` + combo `2..9` `x` `DAT 224`, `Armor up!` `DAT 239`, `Ammo up!` `DAT 234`) from `y=40` up to `y<=219` (`0xdb`).",
      "row_index": 282,
@@ -13505,7 +13529,7 @@
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/time_trial_hud.hpp",
-      "src/app/native_race_viewer.cpp"
+      "src/app/race/scene/hud.cpp"
      ],
      "responsibility": "Draws Fun `PTS:` label (`DAT 241`) and score digits, formatting Keep the Flag as `X.Y` with decimal dot `DAT 225` at `base_y + 14` (`0x43e5e3..0x43e6a2`).",
      "row_index": 283,
@@ -13563,7 +13587,7 @@
      "limitations": "The sampled Main buttons match; clipping, colors, display formats and the separate race pause renderer remain incomplete.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/frontend_compose.cpp"
+      "src/app/frontend/screens/widgets.cpp"
      ],
      "responsibility": "Draws glyph coverage into the RGB565 buffer with per-mask interpolation divided by 15.",
      "row_index": 23,
@@ -13613,7 +13637,7 @@
      "native_paths": [
       "include/mcr/formats/asphalt_duell_resource139.hpp",
       "src/formats/asphalt_duell_resource139.cpp",
-      "tests/resource139_test.cpp"
+      "tests/formats/resource139_test.cpp"
      ],
      "responsibility": "Parses resource 139: six header words, 16 groups of 32 rows, a byte count per row and 3-byte records. Converts the 16-bit value at record offset `+1` through `FUN_0043eb60` and writes it back.",
      "row_index": 93,
@@ -13764,8 +13788,8 @@
      "native_paths": [
       "include/mcr/formats/asphalt_duell_record_chain.hpp",
       "src/formats/asphalt_duell_record_chain.cpp",
-      "tests/record_chain_test.cpp",
-      "tests/record_chain_asset_test.cpp"
+      "tests/formats/record_chain_test.cpp",
+      "tests/formats/record_chain_asset_test.cpp"
      ],
      "responsibility": "Rebuilds the slot table of a variable-step record chain: stores the runtime address of each record in `count` slots at `+0x08` and advances by each record's `+0x0c` step value.",
      "row_index": 75,
@@ -13820,7 +13844,7 @@
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/time_trial_hud.hpp",
-      "tests/time_trial_hud_test.cpp"
+      "tests/render/time_trial_hud_test.cpp"
      ],
      "responsibility": "Interpolates 24-bit RGB banner tint from `0xffb000` (amber-orange) toward `0xffffff` (white) over the 180-tick banner timer.",
      "row_index": 284,
@@ -13878,8 +13902,8 @@
      "limitations": "x87 precision for other values is not compared.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/frontend_compose.cpp",
-      "tests/frontend_compose_test.cpp"
+      "src/app/frontend/screens/vehicle.cpp",
+      "tests/app/frontend_compose_test.cpp"
      ],
      "responsibility": "Draws a car-selector gauge: width `value/max*w+0.5`, colour red-yellow-green over `(value-min)/(max-min)`.",
      "row_index": 13,
@@ -14437,7 +14461,7 @@
      "limitations": "Idle, focused and disabled buttons agree with captured screens except pointer; other branches remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/frontend_compose.cpp"
+      "src/app/frontend/screens/widgets.cpp"
      ],
      "responsibility": "Draws ordinary frontend buttons from a 112x23 RGB565 skin with five fixed columns per edge and a sampled middle.",
      "row_index": 18,
@@ -14491,7 +14515,7 @@
      "limitations": "General dialog layout remains open.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/frontend_compose.cpp"
+      "src/app/frontend/screens/results.cpp"
      ],
      "responsibility": "Measure text and expand the results plate.",
      "row_index": 66,
@@ -14671,7 +14695,7 @@
       "include/mcr/render/asphalt_duell_course_tile_map_renderer.hpp",
       "src/render/asphalt_duell_course_tile_map_renderer.cpp",
       "src/app/native_track_viewer.cpp",
-      "tests/course_tile_map_renderer_test.cpp"
+      "tests/render/course_tile_map_renderer_test.cpp"
      ],
      "responsibility": "Resolves visible course map rows/cells and draws full or clipped tile patterns through `FUN_00406f10` and `FUN_00406f50`.",
      "row_index": 148,
@@ -14707,7 +14731,7 @@
      "native_paths": [
       "include/mcr/render/native_visibility_runs.hpp",
       "src/render/native_visibility_runs.cpp",
-      "tests/vehicle_render_data_test.cpp"
+      "tests/render/vehicle_render_data_test.cpp"
      ],
      "responsibility": "Expands the course visibility grid into row runs.",
      "row_index": 124,
@@ -14739,7 +14763,7 @@
      "limitations": "The native reads the DAT per-cell lists in the original order. Deviation: the original returns count 0 (skipping the mark cleanup) when the 401st unique face appears (`0x44c5c8..0x44c5d1`); the native keeps a capped 400-entry list. No course exercises >400 unique faces in a car-sized query so far.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/simulation/original_physics.cpp"
+      "src/simulation/physics/course.cpp"
      ],
      "responsibility": "Collects face candidates for a bounded grid rectangle (row-major, Y outer / X inner, cell = dim * y + x at 0x44c56c..0x44c5fb), deduplicates through a transient byte at face `+0x10`, writes candidate pointers at object `+0x3858`, and returns the count. Called from `FUN_004201b0` before `FUN_0040a0a0` and `FUN_00409650`, from the four transformed anchor XY bounds (`FUN_004083f0`).",
      "row_index": 140,
@@ -14772,7 +14796,7 @@
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/original_physics.hpp",
-      "src/simulation/original_physics.cpp"
+      "src/simulation/physics/course.cpp"
      ],
      "responsibility": "Spatial face-grid query: maps the first two coordinates to a bounded cell and expands its ordered 16-bit face references through the 28-byte face table. The original returns count zero if the cell contains more than 400 references.",
      "row_index": 138,
@@ -14816,8 +14840,8 @@
      "native_paths": [
       "include/mcr/formats/asphalt_duell_course.hpp",
       "src/formats/asphalt_duell_course.cpp",
-      "tests/course_payload_test.cpp",
-      "tests/course_payload_asset_test.cpp"
+      "tests/formats/course_payload_test.cpp",
+      "tests/formats/course_payload_asset_test.cpp"
      ],
      "responsibility": "Loads course data and constructs the map, height, geometry, and face tables. Publishes the geometry base at course `+0x381c` and base+`0xc0` at `+0x3820`, exposing eight XYZ/yaw start records.",
      "row_index": 136,
@@ -14909,7 +14933,7 @@
      "limitations": "The native port reproduces the x86 pipeline including the axis interpolation order and float32 rounding; per-sample original height output was not captured directly, and the terrain draw path remains separate.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/simulation/original_physics.cpp"
+      "src/simulation/physics/course.cpp"
      ],
      "responsibility": "Heightfield bilinear sample: callers round world X/Y to float32 (`FUN_0040a0a0` 0x40a5c3..0x40a5ea), map `(coord + c) * dim / (2c)` with one float32 rounding, convert through the chop-rounding `FUN_00451f30`, clamp each axis to `[0, dim-1)` returning 0.0 outside, take float32 bilinear remainders, and interpolate the row axis first (0x44d00c..0x44d056) then the column axis.",
      "row_index": 137,
@@ -14939,7 +14963,7 @@
      "limitations": "Uses `+0x3834` (`0.5f`) and `+0x383c` (`0.2f`) scaling in `FUN_00408590` / `FUN_0040a0a0`.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/simulation/original_physics.cpp"
+      "src/simulation/physics/course.cpp"
      ],
      "responsibility": "Copies 6 `float` surface parameters into `[course+0x3830..+0x3844]` when called from `FUN_0044c6f0`.",
      "row_index": 254,
@@ -14973,8 +14997,8 @@
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/fun_objective_candidates.cpp",
-      "tests/fun_objective_candidates_test.cpp",
-      "tests/fun_objective_candidates_asset_test.cpp"
+      "tests/fun/fun_objective_candidates_test.cpp",
+      "tests/fun/fun_objective_candidates_asset_test.cpp"
      ],
      "responsibility": "Builds a 64\u00d764 face lookup by querying `FUN_0044c640` at regular positions, testing candidates, and writing compact face/cell records. A negative fourth signed face word enables its three edge-side checks.",
      "row_index": 139,
@@ -15093,7 +15117,10 @@
      "implementation_status": "PARTIALLY_IMPLEMENTED",
      "limitations": "Native bounds and full entry loading are implemented; header rate and frame count drive native pacing; original object ownership, loader thread and other callers remain unresolved.",
      "mapping": "one_to_one",
-     "native_paths": [],
+     "native_paths": [
+      "src/app/frontend/assets.cpp",
+      "src/app/frontend/intro.cpp"
+     ],
      "responsibility": "Selects its supplied archive resource and reads its header; startup supplies entry 358 during intro playback.",
      "row_index": 4,
      "section": "Archive and resources (MCR-01 to MCR-03)"
@@ -15315,7 +15342,7 @@
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/vehicle_attributes.cpp",
-      "tests/vehicle_attributes_test.cpp"
+      "tests/simulation/vehicle_attributes_test.cpp"
      ],
      "responsibility": "Indexes the 8-entry \u00d7 28-byte static vehicle attribute table at VA `0x0046c8b0`.",
      "row_index": 238,
@@ -15351,7 +15378,7 @@
      "native_paths": [
       "include/mcr/formats/asphalt_duell_vehicle_resource_map.hpp",
       "src/formats/asphalt_duell_vehicle_resource_map.cpp",
-      "tests/vehicle_resource_map_test.cpp"
+      "tests/formats/vehicle_resource_map_test.cpp"
      ],
      "responsibility": "Model/variant resource lookup. Indexes the 8 \u00d7 13 table (IDs at `DAT_0046c9c4`, variant offsets at `DAT_0046c990`). Variant `-1` returns the row's first resource; other variants index within the row.",
      "row_index": 94,
@@ -15436,7 +15463,7 @@
      "mapping": "one_to_one",
      "native_paths": [
       "src/app/frontend_garage.cpp",
-      "tests/frontend_garage_test.cpp"
+      "tests/app/frontend_garage_test.cpp"
      ],
      "responsibility": "Weapon and mine price per id and level; one price at all five levels.",
      "row_index": 48,
@@ -15463,7 +15490,7 @@
      "mapping": "one_to_one",
      "native_paths": [
       "src/app/frontend_garage.cpp",
-      "tests/frontend_garage_test.cpp"
+      "tests/app/frontend_garage_test.cpp"
      ],
      "responsibility": "Weapon and mine price per id and level; one price at all five levels.",
      "row_index": 48,
@@ -15490,7 +15517,7 @@
      "mapping": "one_to_one",
      "native_paths": [
       "src/app/frontend_garage.cpp",
-      "tests/frontend_garage_test.cpp"
+      "tests/app/frontend_garage_test.cpp"
      ],
      "responsibility": "Garage prices of the Extra items (Jumpjets 1000 at each of five levels, Nitro 2000..4000) and of the Special items (3300, 4000).",
      "row_index": 47,
@@ -15517,7 +15544,7 @@
      "mapping": "one_to_one",
      "native_paths": [
       "src/app/frontend_garage.cpp",
-      "tests/frontend_garage_test.cpp"
+      "tests/app/frontend_garage_test.cpp"
      ],
      "responsibility": "Garage prices of the Extra items (Jumpjets 1000 at each of five levels, Nitro 2000..4000) and of the Special items (3300, 4000).",
      "row_index": 47,
@@ -15690,7 +15717,7 @@
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/vehicle_attributes.cpp",
-      "tests/vehicle_attributes_test.cpp"
+      "tests/simulation/vehicle_attributes_test.cpp"
      ],
      "responsibility": "Returns one of 8 IEEE binary64 UI metric constants used for Traction and Acceleration bars in `FUN_00401a80`/`FUN_004029ae`.",
      "row_index": 239,
@@ -16124,13 +16151,20 @@
    "fn_0040d850",
    "fn_0040d9b0"
   ],
-  "src/app/frontend_compose.cpp": [
+  "src/app/frontend/assets.cpp": [
+   "fn_00402df0",
+   "fn_0044e580"
+  ],
+  "src/app/frontend/screens/results.cpp": [
    "fn_00436e60",
+   "fn_00447590"
+  ],
+  "src/app/frontend/screens/widgets.cpp": [
    "fn_0043f080",
+   "fn_004458a0"
+  ],
+  "src/app/frontend_compose.cpp": [
    "fn_0043f9a0",
-   "fn_00440080",
-   "fn_004458a0",
-   "fn_00447590",
    "fn_00447870"
   ],
   "src/app/frontend_garage.cpp": [
@@ -16139,50 +16173,69 @@
    "fn_0044f300",
    "fn_0044f360"
   ],
-  "src/app/native_frontend.cpp": [
-   "fn_00419580",
-   "fn_00427300",
-   "fn_00429c10"
+  "src/app/race/assets/destruction.cpp": [
+   "fn_004153d0",
+   "fn_00416a30",
+   "fn_00424900",
+   "fn_00424a70"
   ],
-  "src/app/native_original_drive_loop.cpp": [
-   "fn_004106e0",
-   "fn_0041efe0"
-  ],
-  "src/app/native_race_viewer.cpp": [
-   "fn_00401120",
+  "src/app/race/assets/sprites.cpp": [
    "fn_00401410",
+   "fn_0040f060"
+  ],
+  "src/app/race/audio.cpp": [
+   "fn_0040c150",
+   "fn_0040c280"
+  ],
+  "src/app/race/scene/debris.cpp": [
+   "fn_004106e0",
+   "fn_00413e40",
+   "fn_00416a30",
+   "fn_00416e60"
+  ],
+  "src/app/race/scene/drive.cpp": [
+   "fn_0040b460",
+   "fn_004215c0",
+   "fn_00423590"
+  ],
+  "src/app/race/scene/effects.cpp": [
    "fn_00407850",
    "fn_00407a70",
-   "fn_0040b460",
-   "fn_0040c150",
-   "fn_0040c280",
-   "fn_0040e6c0",
-   "fn_0040f060",
-   "fn_0040fb10",
-   "fn_004106e0",
+   "fn_0040b9c0",
+   "fn_00423a20",
+   "fn_00424ca0"
+  ],
+  "src/app/race/scene/explosion.cpp": [
+   "fn_00401120",
+   "fn_00401410",
+   "fn_004106e0"
+  ],
+  "src/app/race/scene/frame.cpp": [
+   "fn_0040b9c0",
    "fn_00413450",
    "fn_00413700",
    "fn_004137a0",
+   "fn_00416f50",
+   "fn_004215c0",
+   "fn_00423a20"
+  ],
+  "src/app/race/scene/hud.cpp": [
+   "fn_0043ab10",
+   "fn_0043c390",
+   "fn_0043e4c0"
+  ],
+  "src/app/race/scene/other_cars.cpp": [
+   "fn_0040e6c0",
+   "fn_0041ed10"
+  ],
+  "src/app/race/scene/projectiles.cpp": [
+   "fn_0040fb10",
+   "fn_00437660"
+  ],
+  "src/app/race/scene/projection.cpp": [
    "fn_004138d0",
    "fn_00413a10",
-   "fn_00413e40",
-   "fn_004153d0",
-   "fn_00416a30",
-   "fn_00416e60",
-   "fn_00416f50",
-   "fn_00417830",
-   "fn_0041ed10",
-   "fn_00420e80",
-   "fn_004215c0",
-   "fn_00422290",
-   "fn_00423590",
-   "fn_00423a20",
-   "fn_00423c50",
-   "fn_00424900",
-   "fn_00424a70",
-   "fn_00424ca0",
-   "fn_00437660",
-   "fn_0043e4c0"
+   "fn_00417830"
   ],
   "src/audio/race_audio_controls.cpp": [
    "fn_0040c150",
@@ -16232,6 +16285,16 @@
    "fn_004377a0",
    "fn_004379a0"
   ],
+  "src/render/native/face_rasterizer.cpp": [
+   "fn_00413df0",
+   "fn_00413e40",
+   "fn_00414140"
+  ],
+  "src/render/native/scanline_pass.cpp": [
+   "fn_00423c50",
+   "fn_00424610",
+   "fn_00424de0"
+  ],
   "src/render/native_drive_scene.cpp": [
    "fn_004215c0",
    "fn_004234f0",
@@ -16249,14 +16312,6 @@
    "fn_00416f50",
    "fn_004176d0",
    "fn_00417830"
-  ],
-  "src/render/native_renderer.cpp": [
-   "fn_00413df0",
-   "fn_00413e40",
-   "fn_00414140",
-   "fn_00423c50",
-   "fn_00424610",
-   "fn_00424de0"
   ],
   "src/render/native_visibility_runs.cpp": [
    "fn_0040b460",
@@ -16296,35 +16351,48 @@
    "fn_0040fcd0"
   ],
   "src/simulation/original_physics.cpp": [
-   "fn_00407ce0",
-   "fn_00408110",
    "fn_00408230",
    "fn_00408470",
    "fn_00408590",
-   "fn_00409650",
-   "fn_00409ee0",
-   "fn_0040a0a0",
-   "fn_0040a680",
-   "fn_0040b460",
-   "fn_0040b870",
-   "fn_0040c100",
+   "fn_0040cf60",
    "fn_0040d2b0",
-   "fn_0040d440",
-   "fn_0040e550",
-   "fn_0040ef00",
+   "fn_0040ef00"
+  ],
+  "src/simulation/physics/contact.cpp": [
+   "fn_00409650",
+   "fn_0040a0a0",
+   "fn_0040cf60",
+   "fn_0040e550"
+  ],
+  "src/simulation/physics/course.cpp": [
    "fn_004117c0",
    "fn_00412190",
-   "fn_00412430",
-   "fn_00413060",
-   "fn_00413220",
-   "fn_00413320",
-   "fn_004138d0",
-   "fn_00417830",
-   "fn_00417950",
    "fn_0044c4c0",
    "fn_0044c640",
    "fn_0044cf80",
    "fn_0044d070"
+  ],
+  "src/simulation/physics/effects.cpp": [
+   "fn_0040b460",
+   "fn_0040b870",
+   "fn_00413060",
+   "fn_00413220",
+   "fn_00413320"
+  ],
+  "src/simulation/physics/height.hpp": [
+   "fn_00409ee0",
+   "fn_00412430"
+  ],
+  "src/simulation/physics/vehicle.cpp": [
+   "fn_00407ce0",
+   "fn_00408110",
+   "fn_00408230",
+   "fn_0040a680",
+   "fn_0040c100",
+   "fn_0040d440",
+   "fn_004138d0",
+   "fn_00417830",
+   "fn_00417950"
   ],
   "src/simulation/time_trial_session.cpp": [
    "fn_0040d2b0",
@@ -16345,7 +16413,17 @@
    "fn_0041bcc0",
    "fn_0044f880"
   ],
-  "tests/course_tile_renderer_test.cpp": [
+  "tests/app/frontend_garage_test.cpp": [
+   "fn_0044f080",
+   "fn_0044f1b0",
+   "fn_0044f300",
+   "fn_0044f360"
+  ],
+  "tests/app/navigation/drivers.cpp": [
+   "fn_004290c0",
+   "fn_0042fda0"
+  ],
+  "tests/render/course_tile_renderer_test.cpp": [
    "fn_00406990",
    "fn_00406b20",
    "fn_00406da0",
@@ -16353,44 +16431,21 @@
    "fn_00407610",
    "fn_00407770"
   ],
-  "tests/destruction_effect_test.cpp": [
+  "tests/render/destruction_effect_test.cpp": [
    "fn_00410460",
    "fn_00416e60"
   ],
-  "tests/frontend_garage_test.cpp": [
-   "fn_0044f080",
-   "fn_0044f1b0",
-   "fn_0044f300",
-   "fn_0044f360"
-  ],
-  "tests/frontend_navigation_test.cpp": [
-   "fn_00404f70",
-   "fn_00427300",
-   "fn_004290c0",
-   "fn_0042fda0"
-  ],
-  "tests/native_race_projection_asset_test.cpp": [
+  "tests/render/native_race_projection_asset_test.cpp": [
    "fn_004138d0",
    "fn_00413a60",
    "fn_004176d0",
    "fn_00417830"
   ],
-  "tests/original_physics_test.cpp": [
-   "fn_00408590",
-   "fn_00409650",
-   "fn_0040a0a0",
-   "fn_00413060",
-   "fn_00413320"
-  ],
-  "tests/time_trial_hud_test.cpp": [
+  "tests/render/time_trial_hud_test.cpp": [
    "fn_0043d5a0",
    "fn_0043fdd0"
   ],
-  "tests/vehicle_attributes_test.cpp": [
-   "fn_0044edf0",
-   "fn_0044fc20"
-  ],
-  "tests/vehicle_render_data_test.cpp": [
+  "tests/render/vehicle_render_data_test.cpp": [
    "fn_004138d0",
    "fn_00413a60",
    "fn_004153d0",
@@ -16403,9 +16458,23 @@
    "fn_0043a7d0",
    "fn_0043aa10",
    "fn_0044c0c0"
+  ],
+  "tests/simulation/original_physics_test.cpp": [
+   "fn_00408590",
+   "fn_00409650",
+   "fn_0040a0a0",
+   "fn_00413060",
+   "fn_00413320"
+  ],
+  "tests/simulation/vehicle_attributes_test.cpp": [
+   "fn_0044edf0",
+   "fn_0044fc20"
   ]
  },
  "native_implementation_groups": {
+  "include/mcr/app/frontend_state.hpp": [
+   "fn_00429c10"
+  ],
   "include/mcr/app/intro_playback.hpp": [
    "fn_0044e900"
   ],
@@ -16571,13 +16640,50 @@
    "fn_0040d850",
    "fn_0040d9b0"
   ],
-  "src/app/frontend_compose.cpp": [
+  "src/app/drive/loop.cpp": [
+   "fn_0041efe0"
+  ],
+  "src/app/drive/replay.cpp": [
+   "fn_0041efe0"
+  ],
+  "src/app/drive/time_trial.cpp": [
+   "fn_004106e0"
+  ],
+  "src/app/frontend/assets.cpp": [
+   "fn_00402df0",
+   "fn_0044e580"
+  ],
+  "src/app/frontend/driver_actions.cpp": [
+   "fn_0042fda0"
+  ],
+  "src/app/frontend/events.cpp": [
+   "fn_00427300"
+  ],
+  "src/app/frontend/input.cpp": [
+   "fn_00427300"
+  ],
+  "src/app/frontend/intro.cpp": [
+   "fn_0044e580"
+  ],
+  "src/app/frontend/multiplayer_actions.cpp": [
+   "fn_00431400"
+  ],
+  "src/app/frontend/screens/results.cpp": [
    "fn_00436e60",
+   "fn_00447590"
+  ],
+  "src/app/frontend/screens/vehicle.cpp": [
+   "fn_00440080"
+  ],
+  "src/app/frontend/screens/widgets.cpp": [
    "fn_0043f080",
+   "fn_004458a0"
+  ],
+  "src/app/frontend/setup_actions.cpp": [
+   "fn_0041c220"
+  ],
+  "src/app/frontend_compose.cpp": [
    "fn_0043f9a0",
-   "fn_00440080",
-   "fn_004458a0",
-   "fn_00447590",
    "fn_00447870"
   ],
   "src/app/frontend_garage.cpp": [
@@ -16586,59 +16692,93 @@
    "fn_0044f300",
    "fn_0044f360"
   ],
-  "src/app/frontend_navigation.cpp": [
-   "fn_0042fda0"
-  ],
-  "src/app/native_frontend.cpp": [
-   "fn_00419580",
-   "fn_00427300",
-   "fn_00429c10"
-  ],
-  "src/app/native_original_drive_loop.cpp": [
-   "fn_004106e0",
-   "fn_0041efe0"
-  ],
-  "src/app/native_race_viewer.cpp": [
-   "fn_00401120",
-   "fn_00401410",
-   "fn_00407850",
-   "fn_00407a70",
-   "fn_0040b460",
-   "fn_0040c150",
-   "fn_0040c280",
-   "fn_0040e6c0",
-   "fn_0040f060",
-   "fn_0040fb10",
-   "fn_004106e0",
-   "fn_00413450",
-   "fn_00413700",
-   "fn_004137a0",
-   "fn_004138d0",
-   "fn_00413a10",
-   "fn_00413e40",
-   "fn_004153d0",
-   "fn_00416a30",
-   "fn_00416e60",
-   "fn_00416f50",
-   "fn_00417830",
-   "fn_0041ed10",
-   "fn_00420e80",
-   "fn_004215c0",
-   "fn_00422290",
-   "fn_00423590",
-   "fn_00423a20",
-   "fn_00423c50",
-   "fn_00424900",
-   "fn_00424a70",
-   "fn_00424ca0",
-   "fn_00437660",
-   "fn_0043e4c0"
-  ],
   "src/app/native_track_viewer.cpp": [
    "fn_0044bd80"
   ],
   "src/app/native_vehicle_preview.cpp": [
    "fn_004176d0"
+  ],
+  "src/app/race/assets/destruction.cpp": [
+   "fn_004153d0",
+   "fn_00416a30",
+   "fn_00424900",
+   "fn_00424a70"
+  ],
+  "src/app/race/assets/sprites.cpp": [
+   "fn_00401410",
+   "fn_0040f060"
+  ],
+  "src/app/race/audio.cpp": [
+   "fn_0040c150",
+   "fn_0040c280"
+  ],
+  "src/app/race/callbacks/finish.cpp": [
+   "fn_00422290"
+  ],
+  "src/app/race/scene/compositor.cpp": [
+   "fn_00420e80"
+  ],
+  "src/app/race/scene/debris.cpp": [
+   "fn_004106e0",
+   "fn_00413e40",
+   "fn_00416a30",
+   "fn_00416e60"
+  ],
+  "src/app/race/scene/drive.cpp": [
+   "fn_0040b460",
+   "fn_004215c0",
+   "fn_00423590"
+  ],
+  "src/app/race/scene/effects.cpp": [
+   "fn_00407850",
+   "fn_00407a70",
+   "fn_0040b9c0",
+   "fn_00423a20",
+   "fn_00424ca0"
+  ],
+  "src/app/race/scene/explosion.cpp": [
+   "fn_00401120",
+   "fn_00401410",
+   "fn_004106e0"
+  ],
+  "src/app/race/scene/frame.cpp": [
+   "fn_0040b9c0",
+   "fn_00413450",
+   "fn_00413700",
+   "fn_004137a0",
+   "fn_00416f50",
+   "fn_004215c0",
+   "fn_00423a20"
+  ],
+  "src/app/race/scene/hud.cpp": [
+   "fn_0043ab10",
+   "fn_0043c390",
+   "fn_0043e4c0"
+  ],
+  "src/app/race/scene/hud_frame.cpp": [
+   "fn_0043c390"
+  ],
+  "src/app/race/scene/other_cars.cpp": [
+   "fn_0040e6c0",
+   "fn_0041ed10"
+  ],
+  "src/app/race/scene/presentation.cpp": [
+   "fn_00423c50"
+  ],
+  "src/app/race/scene/projectiles.cpp": [
+   "fn_0040fb10",
+   "fn_00437660"
+  ],
+  "src/app/race/scene/projection.cpp": [
+   "fn_004138d0",
+   "fn_00413a10",
+   "fn_00417830"
+  ],
+  "src/app/race/viewer.cpp": [
+   "fn_004137a0"
+  ],
+  "src/app/race_session.cpp": [
+   "fn_00419580"
   ],
   "src/audio/combat_cues.cpp": [
    "fn_00410860"
@@ -16718,6 +16858,16 @@
   "src/render/material_diagnostic.cpp": [
    "fn_004153d0"
   ],
+  "src/render/native/face_rasterizer.cpp": [
+   "fn_00413df0",
+   "fn_00413e40",
+   "fn_00414140"
+  ],
+  "src/render/native/scanline_pass.cpp": [
+   "fn_00423c50",
+   "fn_00424610",
+   "fn_00424de0"
+  ],
   "src/render/native_drive_scene.cpp": [
    "fn_004215c0",
    "fn_004234f0",
@@ -16735,14 +16885,6 @@
    "fn_00416f50",
    "fn_004176d0",
    "fn_00417830"
-  ],
-  "src/render/native_renderer.cpp": [
-   "fn_00413df0",
-   "fn_00413e40",
-   "fn_00414140",
-   "fn_00423c50",
-   "fn_00424610",
-   "fn_00424de0"
   ],
   "src/render/native_scanline.cpp": [
    "fn_004142e0"
@@ -16812,38 +16954,54 @@
    "fn_0040cf60"
   ],
   "src/simulation/original_physics.cpp": [
-   "fn_00407ce0",
-   "fn_00408110",
    "fn_00408230",
    "fn_00408470",
    "fn_00408590",
-   "fn_00409650",
-   "fn_00409ee0",
-   "fn_0040a0a0",
-   "fn_0040a680",
-   "fn_0040b460",
-   "fn_0040b870",
-   "fn_0040c100",
+   "fn_0040cf60",
    "fn_0040d2b0",
-   "fn_0040d440",
-   "fn_0040e550",
-   "fn_0040ef00",
+   "fn_0040ef00"
+  ],
+  "src/simulation/original_vehicle_replay.cpp": [
+   "fn_0041efe0"
+  ],
+  "src/simulation/physics/contact.cpp": [
+   "fn_00409650",
+   "fn_0040a0a0",
+   "fn_0040cf60",
+   "fn_0040e550"
+  ],
+  "src/simulation/physics/course.cpp": [
    "fn_004117c0",
    "fn_00412190",
-   "fn_00412430",
-   "fn_00413060",
-   "fn_00413220",
-   "fn_00413320",
-   "fn_004138d0",
-   "fn_00417830",
-   "fn_00417950",
    "fn_0044c4c0",
    "fn_0044c640",
    "fn_0044cf80",
    "fn_0044d070"
   ],
-  "src/simulation/original_vehicle_replay.cpp": [
-   "fn_0041efe0"
+  "src/simulation/physics/damage.hpp": [
+   "fn_0040ef00"
+  ],
+  "src/simulation/physics/effects.cpp": [
+   "fn_0040b460",
+   "fn_0040b870",
+   "fn_00413060",
+   "fn_00413220",
+   "fn_00413320"
+  ],
+  "src/simulation/physics/height.hpp": [
+   "fn_00409ee0",
+   "fn_00412430"
+  ],
+  "src/simulation/physics/vehicle.cpp": [
+   "fn_00407ce0",
+   "fn_00408110",
+   "fn_00408230",
+   "fn_0040a680",
+   "fn_0040c100",
+   "fn_0040d440",
+   "fn_004138d0",
+   "fn_00417830",
+   "fn_00417950"
   ],
   "src/simulation/time_trial_session.cpp": [
    "fn_0040d2b0",
@@ -16864,25 +17022,74 @@
    "fn_0041bcc0",
    "fn_0044f880"
   ],
-  "tests/asphalt_duell_bm15_test.cpp": [
+  "tests/app/frontend_compose_test.cpp": [
+   "fn_00440080"
+  ],
+  "tests/app/frontend_garage_test.cpp": [
+   "fn_0044f080",
+   "fn_0044f1b0",
+   "fn_0044f300",
+   "fn_0044f360"
+  ],
+  "tests/app/navigation/drivers.cpp": [
+   "fn_004290c0",
+   "fn_0042fda0"
+  ],
+  "tests/app/navigation/menu.cpp": [
+   "fn_00427300"
+  ],
+  "tests/app/navigation/selection.cpp": [
+   "fn_00404f70"
+  ],
+  "tests/formats/asphalt_duell_bm15_test.cpp": [
    "fn_0040f060"
   ],
-  "tests/asphalt_duell_destruction_mesh_test.cpp": [
+  "tests/formats/asphalt_duell_destruction_mesh_test.cpp": [
    "fn_004153d0"
   ],
-  "tests/course_payload_asset_test.cpp": [
+  "tests/formats/course_payload_asset_test.cpp": [
    "fn_0044c6f0"
   ],
-  "tests/course_payload_test.cpp": [
+  "tests/formats/course_payload_test.cpp": [
    "fn_0044c6f0"
   ],
-  "tests/course_tile_map_renderer_test.cpp": [
-   "fn_0044bd80"
-  ],
-  "tests/course_tile_pattern_test.cpp": [
+  "tests/formats/course_tile_pattern_test.cpp": [
    "fn_00406b20"
   ],
-  "tests/course_tile_renderer_test.cpp": [
+  "tests/formats/datfile_index_test.cpp": [
+   "fn_0042c5f0"
+  ],
+  "tests/formats/record_chain_asset_test.cpp": [
+   "fn_0043fd70"
+  ],
+  "tests/formats/record_chain_test.cpp": [
+   "fn_0043fd70"
+  ],
+  "tests/formats/resource139_test.cpp": [
+   "fn_0043f2b0"
+  ],
+  "tests/formats/vehicle_resource_map_test.cpp": [
+   "fn_0044ee10"
+  ],
+  "tests/fun/fun_destruction_effects_test.cpp": [
+   "fn_00410460"
+  ],
+  "tests/fun/fun_flag_world_test.cpp": [
+   "fn_0040cf60"
+  ],
+  "tests/fun/fun_mode_session_test.cpp": [
+   "fn_0040ed20"
+  ],
+  "tests/fun/fun_objective_candidates_asset_test.cpp": [
+   "fn_0044d300"
+  ],
+  "tests/fun/fun_objective_candidates_test.cpp": [
+   "fn_0044d300"
+  ],
+  "tests/render/course_tile_map_renderer_test.cpp": [
+   "fn_0044bd80"
+  ],
+  "tests/render/course_tile_renderer_test.cpp": [
    "fn_00406990",
    "fn_00406b20",
    "fn_00406da0",
@@ -16890,86 +17097,24 @@
    "fn_00407610",
    "fn_00407770"
   ],
-  "tests/datfile_index_test.cpp": [
-   "fn_0042c5f0"
-  ],
-  "tests/destruction_effect_test.cpp": [
+  "tests/render/destruction_effect_test.cpp": [
    "fn_00410460",
    "fn_00416e60"
   ],
-  "tests/frontend_compose_test.cpp": [
-   "fn_00440080"
-  ],
-  "tests/frontend_garage_test.cpp": [
-   "fn_0044f080",
-   "fn_0044f1b0",
-   "fn_0044f300",
-   "fn_0044f360"
-  ],
-  "tests/frontend_navigation_test.cpp": [
-   "fn_00404f70",
-   "fn_00427300",
-   "fn_004290c0",
-   "fn_0042fda0"
-  ],
-  "tests/fun_destruction_effects_test.cpp": [
-   "fn_00410460"
-  ],
-  "tests/fun_flag_world_test.cpp": [
-   "fn_0040cf60"
-  ],
-  "tests/fun_mode_session_test.cpp": [
-   "fn_0040ed20"
-  ],
-  "tests/fun_objective_candidates_asset_test.cpp": [
-   "fn_0044d300"
-  ],
-  "tests/fun_objective_candidates_test.cpp": [
-   "fn_0044d300"
-  ],
-  "tests/ghost_track_test.cpp": [
-   "fn_0040e960"
-  ],
-  "tests/native_race_projection_asset_test.cpp": [
+  "tests/render/native_race_projection_asset_test.cpp": [
    "fn_004138d0",
    "fn_00413a60",
    "fn_004176d0",
    "fn_00417830"
   ],
-  "tests/original_differential_test.cpp": [
-   "fn_00408590"
-  ],
-  "tests/original_object_contact_test.cpp": [
-   "fn_0040cf60"
-  ],
-  "tests/original_physics_test.cpp": [
-   "fn_00408590",
-   "fn_00409650",
-   "fn_0040a0a0",
-   "fn_00413060",
-   "fn_00413320"
-  ],
-  "tests/record_chain_asset_test.cpp": [
-   "fn_0043fd70"
-  ],
-  "tests/record_chain_test.cpp": [
-   "fn_0043fd70"
-  ],
-  "tests/resource139_test.cpp": [
-   "fn_0043f2b0"
-  ],
-  "tests/scene_state_test.cpp": [
+  "tests/render/scene_state_test.cpp": [
    "fn_00423910"
   ],
-  "tests/time_trial_hud_test.cpp": [
+  "tests/render/time_trial_hud_test.cpp": [
    "fn_0043d5a0",
    "fn_0043fdd0"
   ],
-  "tests/vehicle_attributes_test.cpp": [
-   "fn_0044edf0",
-   "fn_0044fc20"
-  ],
-  "tests/vehicle_render_data_test.cpp": [
+  "tests/render/vehicle_render_data_test.cpp": [
    "fn_004138d0",
    "fn_00413a60",
    "fn_004153d0",
@@ -16983,11 +17128,29 @@
    "fn_0043aa10",
    "fn_0044c0c0"
   ],
-  "tests/vehicle_resource_map_test.cpp": [
-   "fn_0044ee10"
+  "tests/simulation/ghost_track_test.cpp": [
+   "fn_0040e960"
+  ],
+  "tests/simulation/original_differential_test.cpp": [
+   "fn_00408590"
+  ],
+  "tests/simulation/original_object_contact_test.cpp": [
+   "fn_0040cf60"
+  ],
+  "tests/simulation/original_physics_test.cpp": [
+   "fn_00408590",
+   "fn_00409650",
+   "fn_0040a0a0",
+   "fn_00413060",
+   "fn_00413320"
+  ],
+  "tests/simulation/vehicle_attributes_test.cpp": [
+   "fn_0044edf0",
+   "fn_0044fc20"
   ]
  },
  "native_path_references": {
+  "include/mcr/app/frontend_state.hpp": 1,
   "include/mcr/app/intro_playback.hpp": 1,
   "include/mcr/audio/combat_cues.hpp": 2,
   "include/mcr/formats/asphalt_duell_bm15_sprite_bank.hpp": 1,
@@ -17028,14 +17191,41 @@
   "include/mcr/simulation/fun_refill_world.hpp": 2,
   "include/mcr/simulation/original_physics.hpp": 1,
   "include/mcr/simulation/vehicle_collision.hpp": 2,
-  "src/app/frontend_compose.cpp": 7,
+  "src/app/drive/loop.cpp": 1,
+  "src/app/drive/replay.cpp": 1,
+  "src/app/drive/time_trial.cpp": 1,
+  "src/app/frontend/assets.cpp": 2,
+  "src/app/frontend/driver_actions.cpp": 1,
+  "src/app/frontend/events.cpp": 1,
+  "src/app/frontend/input.cpp": 1,
+  "src/app/frontend/intro.cpp": 1,
+  "src/app/frontend/multiplayer_actions.cpp": 1,
+  "src/app/frontend/screens/results.cpp": 2,
+  "src/app/frontend/screens/vehicle.cpp": 1,
+  "src/app/frontend/screens/widgets.cpp": 2,
+  "src/app/frontend/setup_actions.cpp": 1,
+  "src/app/frontend_compose.cpp": 2,
   "src/app/frontend_garage.cpp": 2,
-  "src/app/frontend_navigation.cpp": 1,
-  "src/app/native_frontend.cpp": 3,
-  "src/app/native_original_drive_loop.cpp": 2,
-  "src/app/native_race_viewer.cpp": 32,
   "src/app/native_track_viewer.cpp": 1,
   "src/app/native_vehicle_preview.cpp": 1,
+  "src/app/race/assets/destruction.cpp": 4,
+  "src/app/race/assets/sprites.cpp": 2,
+  "src/app/race/audio.cpp": 1,
+  "src/app/race/callbacks/finish.cpp": 1,
+  "src/app/race/scene/compositor.cpp": 1,
+  "src/app/race/scene/debris.cpp": 4,
+  "src/app/race/scene/drive.cpp": 3,
+  "src/app/race/scene/effects.cpp": 5,
+  "src/app/race/scene/explosion.cpp": 3,
+  "src/app/race/scene/frame.cpp": 7,
+  "src/app/race/scene/hud.cpp": 3,
+  "src/app/race/scene/hud_frame.cpp": 1,
+  "src/app/race/scene/other_cars.cpp": 2,
+  "src/app/race/scene/presentation.cpp": 1,
+  "src/app/race/scene/projectiles.cpp": 2,
+  "src/app/race/scene/projection.cpp": 2,
+  "src/app/race/viewer.cpp": 1,
+  "src/app/race_session.cpp": 1,
   "src/audio/combat_cues.cpp": 1,
   "src/audio/race_audio_controls.cpp": 1,
   "src/audio/race_voice.cpp": 1,
@@ -17053,9 +17243,10 @@
   "src/render/fun_projectile_visual.cpp": 4,
   "src/render/fun_tracer_line.cpp": 3,
   "src/render/material_diagnostic.cpp": 1,
+  "src/render/native/face_rasterizer.cpp": 3,
+  "src/render/native/scanline_pass.cpp": 3,
   "src/render/native_drive_scene.cpp": 3,
   "src/render/native_projection.cpp": 9,
-  "src/render/native_renderer.cpp": 6,
   "src/render/native_scanline.cpp": 1,
   "src/render/native_visibility_runs.cpp": 12,
   "src/render/orbit_camera.cpp": 1,
@@ -17071,44 +17262,53 @@
   "src/simulation/fun_objective_candidates.cpp": 1,
   "src/simulation/ghost_track.cpp": 1,
   "src/simulation/original_object_contact.cpp": 1,
-  "src/simulation/original_physics.cpp": 28,
+  "src/simulation/original_physics.cpp": 6,
   "src/simulation/original_vehicle_replay.cpp": 1,
+  "src/simulation/physics/contact.cpp": 4,
+  "src/simulation/physics/course.cpp": 6,
+  "src/simulation/physics/damage.hpp": 1,
+  "src/simulation/physics/effects.cpp": 5,
+  "src/simulation/physics/height.hpp": 2,
+  "src/simulation/physics/vehicle.cpp": 8,
   "src/simulation/time_trial_session.cpp": 4,
   "src/simulation/vehicle_attributes.cpp": 2,
   "src/simulation/vehicle_collision.cpp": 2,
   "src/simulation/versus_roster.cpp": 3,
-  "tests/asphalt_duell_bm15_test.cpp": 1,
-  "tests/asphalt_duell_destruction_mesh_test.cpp": 1,
-  "tests/course_payload_asset_test.cpp": 1,
-  "tests/course_payload_test.cpp": 1,
-  "tests/course_tile_map_renderer_test.cpp": 1,
-  "tests/course_tile_pattern_test.cpp": 1,
-  "tests/course_tile_renderer_test.cpp": 6,
-  "tests/datfile_index_test.cpp": 1,
-  "tests/destruction_effect_test.cpp": 2,
-  "tests/frontend_compose_test.cpp": 1,
-  "tests/frontend_garage_test.cpp": 2,
-  "tests/frontend_navigation_test.cpp": 4,
-  "tests/fun_destruction_effects_test.cpp": 1,
-  "tests/fun_flag_world_test.cpp": 1,
-  "tests/fun_mode_session_test.cpp": 1,
-  "tests/fun_objective_candidates_asset_test.cpp": 1,
-  "tests/fun_objective_candidates_test.cpp": 1,
-  "tests/ghost_track_test.cpp": 1,
-  "tests/native_race_projection_asset_test.cpp": 3,
-  "tests/original_differential_test.cpp": 1,
-  "tests/original_object_contact_test.cpp": 1,
-  "tests/original_physics_test.cpp": 5,
-  "tests/record_chain_asset_test.cpp": 1,
-  "tests/record_chain_test.cpp": 1,
-  "tests/resource139_test.cpp": 1,
-  "tests/scene_state_test.cpp": 1,
-  "tests/time_trial_hud_test.cpp": 2,
-  "tests/vehicle_attributes_test.cpp": 2,
-  "tests/vehicle_render_data_test.cpp": 11,
-  "tests/vehicle_resource_map_test.cpp": 1
+  "tests/app/frontend_compose_test.cpp": 1,
+  "tests/app/frontend_garage_test.cpp": 2,
+  "tests/app/navigation/drivers.cpp": 2,
+  "tests/app/navigation/menu.cpp": 1,
+  "tests/app/navigation/selection.cpp": 1,
+  "tests/formats/asphalt_duell_bm15_test.cpp": 1,
+  "tests/formats/asphalt_duell_destruction_mesh_test.cpp": 1,
+  "tests/formats/course_payload_asset_test.cpp": 1,
+  "tests/formats/course_payload_test.cpp": 1,
+  "tests/formats/course_tile_pattern_test.cpp": 1,
+  "tests/formats/datfile_index_test.cpp": 1,
+  "tests/formats/record_chain_asset_test.cpp": 1,
+  "tests/formats/record_chain_test.cpp": 1,
+  "tests/formats/resource139_test.cpp": 1,
+  "tests/formats/vehicle_resource_map_test.cpp": 1,
+  "tests/fun/fun_destruction_effects_test.cpp": 1,
+  "tests/fun/fun_flag_world_test.cpp": 1,
+  "tests/fun/fun_mode_session_test.cpp": 1,
+  "tests/fun/fun_objective_candidates_asset_test.cpp": 1,
+  "tests/fun/fun_objective_candidates_test.cpp": 1,
+  "tests/render/course_tile_map_renderer_test.cpp": 1,
+  "tests/render/course_tile_renderer_test.cpp": 6,
+  "tests/render/destruction_effect_test.cpp": 2,
+  "tests/render/native_race_projection_asset_test.cpp": 3,
+  "tests/render/scene_state_test.cpp": 1,
+  "tests/render/time_trial_hud_test.cpp": 2,
+  "tests/render/vehicle_render_data_test.cpp": 11,
+  "tests/simulation/ghost_track_test.cpp": 1,
+  "tests/simulation/original_differential_test.cpp": 1,
+  "tests/simulation/original_object_contact_test.cpp": 1,
+  "tests/simulation/original_physics_test.cpp": 5,
+  "tests/simulation/vehicle_attributes_test.cpp": 2
  },
  "native_paths_present": {
+  "include/mcr/app/frontend_state.hpp": true,
   "include/mcr/app/intro_playback.hpp": true,
   "include/mcr/audio/combat_cues.hpp": true,
   "include/mcr/formats/asphalt_duell_bm15_sprite_bank.hpp": true,
@@ -17149,14 +17349,41 @@
   "include/mcr/simulation/fun_refill_world.hpp": true,
   "include/mcr/simulation/original_physics.hpp": true,
   "include/mcr/simulation/vehicle_collision.hpp": true,
+  "src/app/drive/loop.cpp": true,
+  "src/app/drive/replay.cpp": true,
+  "src/app/drive/time_trial.cpp": true,
+  "src/app/frontend/assets.cpp": true,
+  "src/app/frontend/driver_actions.cpp": true,
+  "src/app/frontend/events.cpp": true,
+  "src/app/frontend/input.cpp": true,
+  "src/app/frontend/intro.cpp": true,
+  "src/app/frontend/multiplayer_actions.cpp": true,
+  "src/app/frontend/screens/results.cpp": true,
+  "src/app/frontend/screens/vehicle.cpp": true,
+  "src/app/frontend/screens/widgets.cpp": true,
+  "src/app/frontend/setup_actions.cpp": true,
   "src/app/frontend_compose.cpp": true,
   "src/app/frontend_garage.cpp": true,
-  "src/app/frontend_navigation.cpp": true,
-  "src/app/native_frontend.cpp": true,
-  "src/app/native_original_drive_loop.cpp": true,
-  "src/app/native_race_viewer.cpp": true,
   "src/app/native_track_viewer.cpp": true,
   "src/app/native_vehicle_preview.cpp": true,
+  "src/app/race/assets/destruction.cpp": true,
+  "src/app/race/assets/sprites.cpp": true,
+  "src/app/race/audio.cpp": true,
+  "src/app/race/callbacks/finish.cpp": true,
+  "src/app/race/scene/compositor.cpp": true,
+  "src/app/race/scene/debris.cpp": true,
+  "src/app/race/scene/drive.cpp": true,
+  "src/app/race/scene/effects.cpp": true,
+  "src/app/race/scene/explosion.cpp": true,
+  "src/app/race/scene/frame.cpp": true,
+  "src/app/race/scene/hud.cpp": true,
+  "src/app/race/scene/hud_frame.cpp": true,
+  "src/app/race/scene/other_cars.cpp": true,
+  "src/app/race/scene/presentation.cpp": true,
+  "src/app/race/scene/projectiles.cpp": true,
+  "src/app/race/scene/projection.cpp": true,
+  "src/app/race/viewer.cpp": true,
+  "src/app/race_session.cpp": true,
   "src/audio/combat_cues.cpp": true,
   "src/audio/race_audio_controls.cpp": true,
   "src/audio/race_voice.cpp": true,
@@ -17174,9 +17401,10 @@
   "src/render/fun_projectile_visual.cpp": true,
   "src/render/fun_tracer_line.cpp": true,
   "src/render/material_diagnostic.cpp": true,
+  "src/render/native/face_rasterizer.cpp": true,
+  "src/render/native/scanline_pass.cpp": true,
   "src/render/native_drive_scene.cpp": true,
   "src/render/native_projection.cpp": true,
-  "src/render/native_renderer.cpp": true,
   "src/render/native_scanline.cpp": true,
   "src/render/native_visibility_runs.cpp": true,
   "src/render/orbit_camera.cpp": true,
@@ -17194,40 +17422,48 @@
   "src/simulation/original_object_contact.cpp": true,
   "src/simulation/original_physics.cpp": true,
   "src/simulation/original_vehicle_replay.cpp": true,
+  "src/simulation/physics/contact.cpp": true,
+  "src/simulation/physics/course.cpp": true,
+  "src/simulation/physics/damage.hpp": true,
+  "src/simulation/physics/effects.cpp": true,
+  "src/simulation/physics/height.hpp": true,
+  "src/simulation/physics/vehicle.cpp": true,
   "src/simulation/time_trial_session.cpp": true,
   "src/simulation/vehicle_attributes.cpp": true,
   "src/simulation/vehicle_collision.cpp": true,
   "src/simulation/versus_roster.cpp": true,
-  "tests/asphalt_duell_bm15_test.cpp": true,
-  "tests/asphalt_duell_destruction_mesh_test.cpp": true,
-  "tests/course_payload_asset_test.cpp": true,
-  "tests/course_payload_test.cpp": true,
-  "tests/course_tile_map_renderer_test.cpp": true,
-  "tests/course_tile_pattern_test.cpp": true,
-  "tests/course_tile_renderer_test.cpp": true,
-  "tests/datfile_index_test.cpp": true,
-  "tests/destruction_effect_test.cpp": true,
-  "tests/frontend_compose_test.cpp": true,
-  "tests/frontend_garage_test.cpp": true,
-  "tests/frontend_navigation_test.cpp": true,
-  "tests/fun_destruction_effects_test.cpp": true,
-  "tests/fun_flag_world_test.cpp": true,
-  "tests/fun_mode_session_test.cpp": true,
-  "tests/fun_objective_candidates_asset_test.cpp": true,
-  "tests/fun_objective_candidates_test.cpp": true,
-  "tests/ghost_track_test.cpp": true,
-  "tests/native_race_projection_asset_test.cpp": true,
-  "tests/original_differential_test.cpp": true,
-  "tests/original_object_contact_test.cpp": true,
-  "tests/original_physics_test.cpp": true,
-  "tests/record_chain_asset_test.cpp": true,
-  "tests/record_chain_test.cpp": true,
-  "tests/resource139_test.cpp": true,
-  "tests/scene_state_test.cpp": true,
-  "tests/time_trial_hud_test.cpp": true,
-  "tests/vehicle_attributes_test.cpp": true,
-  "tests/vehicle_render_data_test.cpp": true,
-  "tests/vehicle_resource_map_test.cpp": true
+  "tests/app/frontend_compose_test.cpp": true,
+  "tests/app/frontend_garage_test.cpp": true,
+  "tests/app/navigation/drivers.cpp": true,
+  "tests/app/navigation/menu.cpp": true,
+  "tests/app/navigation/selection.cpp": true,
+  "tests/formats/asphalt_duell_bm15_test.cpp": true,
+  "tests/formats/asphalt_duell_destruction_mesh_test.cpp": true,
+  "tests/formats/course_payload_asset_test.cpp": true,
+  "tests/formats/course_payload_test.cpp": true,
+  "tests/formats/course_tile_pattern_test.cpp": true,
+  "tests/formats/datfile_index_test.cpp": true,
+  "tests/formats/record_chain_asset_test.cpp": true,
+  "tests/formats/record_chain_test.cpp": true,
+  "tests/formats/resource139_test.cpp": true,
+  "tests/formats/vehicle_resource_map_test.cpp": true,
+  "tests/fun/fun_destruction_effects_test.cpp": true,
+  "tests/fun/fun_flag_world_test.cpp": true,
+  "tests/fun/fun_mode_session_test.cpp": true,
+  "tests/fun/fun_objective_candidates_asset_test.cpp": true,
+  "tests/fun/fun_objective_candidates_test.cpp": true,
+  "tests/render/course_tile_map_renderer_test.cpp": true,
+  "tests/render/course_tile_renderer_test.cpp": true,
+  "tests/render/destruction_effect_test.cpp": true,
+  "tests/render/native_race_projection_asset_test.cpp": true,
+  "tests/render/scene_state_test.cpp": true,
+  "tests/render/time_trial_hud_test.cpp": true,
+  "tests/render/vehicle_render_data_test.cpp": true,
+  "tests/simulation/ghost_track_test.cpp": true,
+  "tests/simulation/original_differential_test.cpp": true,
+  "tests/simulation/original_object_contact_test.cpp": true,
+  "tests/simulation/original_physics_test.cpp": true,
+  "tests/simulation/vehicle_attributes_test.cpp": true
  },
  "recognized_addresses": 300,
  "recognized_function_links": 300,
@@ -17273,7 +17509,7 @@
     "evidence": [
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
      "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
-     "src/simulation/original_physics.cpp"
+     "src/simulation/physics/effects.cpp"
     ],
     "rationale": "The MCR-07 row read the slot walk as generic 12-descriptor collection; the later MCR-09/MCR-10 evidence identifies the same 0x13c-byte slots as the per-wheel smoke/dust pool. The native OriginalSmokePool::wheel_trail_puffs reproduces the newest-to-oldest walk, the lifetime<0 stop and the returned slots, and c3/c8 captures verify the ordered ribbon connectivity. The MCR-07 consumer FUN_00424c70 is a separate unreconstructed caller.",
     "resolution": "superseded",

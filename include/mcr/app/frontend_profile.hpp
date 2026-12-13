@@ -1,6 +1,6 @@
 #pragma once
 
-#include "mcr/app/frontend_navigation.hpp"
+#include "mcr/app/frontend_state.hpp"
 #include "mcr/formats/asphalt_duell_profile.hpp"
 
 #include <cstdint>

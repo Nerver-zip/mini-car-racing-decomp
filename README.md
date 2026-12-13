@@ -1,20 +1,20 @@
 # Mini Car Racing — decompilation & native Linux port
 
-> **Research reconstruction — not a complete playable game.** This is an independent,
-> evidence-driven reconstruction of **Asphalt Duell**, the project's canonical
-> reference game. Compatibility with the eGames **Mini Car Racing** edition is
-> outside the initial scope; equivalence between editions is unverified.
+This independent C++20 project reconstructs **Asphalt Duell** for Linux.
+Time Trial, single-human Versus and solo Fun modes are playable with local
+game data. Championship is the next increment. Compatibility with the
+eGames Mini Car Racing edition is unverified and outside the project scope.
 
-> **Documentation:** start at the [documentation index](docs/INDEX.md). To
-> resume work, read the [project handoff](docs/HANDOFF.md); agents also read
-> [AGENTS.md](AGENTS.md).
+[Build and test](#quick-start-linux) · [Find code and tests](docs/ARCHITECTURE.md#where-to-change-something) · [Current handoff](docs/HANDOFF.md) · [Documentation index](docs/INDEX.md)
+
+Agents should read [AGENTS.md](AGENTS.md) first.
 
 ## Goal
 
-Recover and verify Asphalt Duell's behavior, reimplement it in maintainable
-**C++20**, and run natively on **Linux**, with future support for user-authored
-tracks, vehicles, and mods. The project does **not** include the commercial game,
-its executable, textures, sounds, or other proprietary assets.
+Recover the behavior of the [canonical build](docs/decisions/0001-ASPHALT-DUELL-REFERENCE.md)
+and verify each implemented part against the available evidence. Long-term
+plans include user-authored tracks, vehicles and mods. The repository excludes
+the commercial executable, textures, sounds and other proprietary assets.
 
 ## Status
 
@@ -27,66 +27,78 @@ its executable, textures, sounds, or other proprietary assets.
 | MCR-05 native vehicle viewer | Complete; SDL3/OpenGL viewer renders the 104-resource catalog |
 | MCR-06 vehicle appearance reconstruction | Complete; indexed body textures, supported wheel assembly, and reproducible 104-resource pipeline; full original-image comparison remains open |
 | MCR-07 course environment reconstruction | Native runtime loads all 11 Fun worlds (DAT 41–51); broad original/native scene parity remains open |
-| Frontend route model | English intro/frontend includes same-process Time Trial, single-human Versus and local offline Deathmatch, Capture the Flag, and Keep the Flag; profile persistence and Championship gameplay remain open |
+| Frontend route model | The English frontend launches Time Trial, single-human Versus and three offline Fun modes. Drivers, settings and course records persist locally. Championship gameplay remains open. |
 | Native game window/input/audio | SDL3 frontend and race window stay in one process; race and menu audio are integrated, with output parity still open |
-| Gameplay-compatible vertical slice | Partial: all 33 Fun mode/world choices launch natively; solo limitations and original rule comparisons are documented |
+| Offline Fun | All 33 mode and world combinations launch natively. [Rule comparisons](analysis/evidence/FUN-MODE-RULE-STATIC.md) describe the limits of solo play. |
 | MCR-12 and MCR-13 | Merged solo Fun and combat work. [Equipment comparison limits](analysis/evidence/MCR-13-PARITY-MATRIX.md) remain open. |
 | [MCR-14 opponents](analysis/evidence/MCR-14-CPU.md) | One local driver can race up to seven live CPUs. Course 0 has two-car differential checks at all three difficulties. All 35 tracks finish in native full-grid testing at each level. Original comparisons also cover a course 4 holdout, seven opponents at launch and high-budget equipment. |
 | Full campaign and mod tooling | Not started |
 
 ## Quick start (Linux)
 
-Prerequisites: CMake >= 3.21, Ninja, a C++20 compiler, SDL3 >= 3.2.0, and an
-OpenGL 3.3-capable driver for the viewer. Python 3 is optional for the
-inventory tool and Python tests. The [core preset](CMakePresets.json) builds
-non-graphical tools and tests without SDL3 or OpenGL.
+### Build and test without game files
 
-```sh
-cmake --preset dev
-cmake --build --preset dev
-ctest --preset dev
-./build/dev/mini-car-racing --version
-./build/dev/mcr_vehicle_viewer --dat extracted/asphalt-duell/datfile.dat
-```
-
-mini-car-racing starts the English intro and native frontend, then supports
-the mapped menus, an in-process Time Trial route, single-human Versus with live CPUs, and offline
-Deathmatch, Capture the Flag, and Keep the Flag sessions using the ignored
-local DAT and system font. All 11 Fun worlds are available through the local
-Fun menu. Capture and Keep the Flag are playable offline within their solo
-scope (objectives, scoring, limits, HUD, results, cancel/return). Deathmatch
-has the rule foundation (weapons, damage, elimination attribution, respawn,
-limits, results). Fun sessions keep the solo roster. Local split-screen
-and network multiplayer remain outside this implementation. This remains a partial reconstruction: Championship gameplay, original Fun rule comparison, and broad
-audiovisual parity remain open. The vehicle catalog viewer is a separate
-diagnostic application. See the [project handoff](docs/HANDOFF.md),
-[Fun rule evidence](analysis/evidence/FUN-MODE-RULE-STATIC.md),
-[track mapping](analysis/evidence/FUN-TRACK-WORLD-MAPPING.md),
-[frontend route map](docs/FRONTEND-STATE-GRAPH.md),
-and [MCR-05 viewer guide](docs/MCR-05-NATIVE-VEHICLE-VIEWER.md).
-
-To race the computer, run `./build/dev/mini-car-racing` with the local DAT and
-font installed. In Multiplayer choose one driver, no network and Versus-Mode.
-Select the difficulty, laps, computer count and budget. Buy a car and use
-Start to choose a track. The defaults are Medium, four laps, seven computers
-and 10,000 credits. Escape opens the race menu. After finishing, acknowledge
-Race results and Overall Rating, then use Start again for another race.
-Computer names are displayed as CPU plus slot number. Championship and
-additional human drivers remain outside this route.
-
-To test the graphics-free build independently:
+Both presets use CMake 3.21 or newer, Ninja and a C++20 compiler. Python 3
+enables additional checks. Start with `core` for the portable libraries,
+CLI tools and tests. This preset needs no SDL or OpenGL.
 
 ```sh
 cmake --preset core
 cmake --build --preset core
-ctest --preset core
+ctest --preset core --output-on-failure
 ```
 
-See the [project handoff](docs/HANDOFF.md) for the current state and the
-[MCR-06 handoff](docs/MCR-06-HANDOFF.md) for the evidence boundary,
-104-resource status, validation results, and deferred fidelity work.
+The `dev` preset adds the native frontend, viewers and renderer tests.
+Install SDL3 3.2 or newer and OpenGL 3.3 support. The headless renderer
+checks use `xvfb-run` on Linux.
 
-To regenerate the metadata-only catalog from your local extracted archive:
+```sh
+cmake --preset dev
+cmake --build --preset dev
+ctest --preset dev --output-on-failure
+./build/dev/mini-car-racing --version
+```
+
+A checkout without local media or private captures will report skips.
+See the [test categories](CONTRIBUTING.md#test-categories) for prerequisites
+and the [focused commands](docs/ARCHITECTURE.md#focused-tests) for quick checks.
+
+### Run with local game data
+
+The frontend looks for `extracted/asphalt-duell/datfile.dat` and
+`extracted/asphalt-duell/resources/GDATA_CGSYSTEMFONT8.bin`. Use your own
+authorized copy. To select other paths, pass `--dat` and `--font8`.
+
+```sh
+./build/dev/mini-car-racing
+```
+
+Time Trial stores course records and driver names in the local profile.
+The three [Fun modes](analysis/evidence/FUN-MODE-RULE-STATIC.md) run on
+[11 worlds](analysis/evidence/FUN-TRACK-WORLD-MAPPING.md). These are
+solo sessions. Only Versus initializes CPU competitors. Split-screen and
+network races remain open. See the [frontend route map](docs/FRONTEND-STATE-GRAPH.md)
+for menu coverage.
+
+To race the computer, open Multiplayer and choose one driver, no network
+and Versus-Mode. Select the difficulty, laps, computer count and budget.
+Buy a car and use Start to choose a track. The defaults are Medium, four
+laps, seven computers and 10,000 credits. Escape opens the race menu. After finishing, acknowledge
+Race results and Overall Rating, then use Start again for another race.
+Computer names are displayed as CPU plus slot number. Championship and
+additional human drivers remain outside this route.
+
+### Inspect local data
+
+The [vehicle viewer](docs/MCR-05-NATIVE-VEHICLE-VIEWER.md) is a separate
+diagnostic tool. The [MCR-06 report](docs/MCR-06-HANDOFF.md) documents
+validation across 104 resources and the remaining visual differences.
+
+```sh
+./build/dev/mcr_vehicle_viewer --dat extracted/asphalt-duell/datfile.dat
+```
+
+Use the catalog tool to regenerate the metadata report from your extracted archive.
 
 ```sh
 ./build/dev/mcr_datfile_catalog extracted/asphalt-duell/datfile.dat --sample-bytes 256 > analysis/evidence/datfile-catalog.json
@@ -141,21 +153,31 @@ original payload bytes. Review report contents before publication.
 - Keep portable parsing and mesh preparation independent from SDL3/OpenGL.
 - Data-driven content and versioned mod manifests **after** we understand the
   game's resource formats and loading behavior.
-- Linux-first builds; an isolated Windows or Wine runtime may later serve as a
-  behavioral reference, with separate authorization.
+- Authorized reference runs use [isolated Wine](docs/WORKFLOW.md). The
+  [state oracle](docs/QA-HARNESS.md#differential-state-oracle) can reuse
+  verified captures when only the C++ code changes.
 
 ## Project layout
 
+The [code map](docs/ARCHITECTURE.md#where-to-change-something) pairs each
+common task with its source files and tests. See the
+[handoff](docs/HANDOFF.md#where-to-start-championship) for Championship
+entry points and the current limits.
+
 | Directory | Purpose |
 | --- | --- |
-| `analysis/` | Evidence templates, baselines, reproducible experiments |
+| `analysis/` | Evidence, executable inventory, state oracle and reproducible experiments |
+| `cmake/` | Portable and native targets, tools, CTest registrations and optional asset checks |
 | `assets/` | Notes about asset conversion, future redistributable assets |
 | `docs/` | Research plan, architecture, decisions, reproducibility |
-| `formats/` | Reverse-engineered format specifications and future parsers |
-| `include/mcr/`, `src/` | Platform-independent C++ and eventual adapters |
+| `formats/` | Reverse-engineered format specifications. The C++ readers live under `src/formats/`. |
+| `include/mcr/` | Shared interfaces and portable types |
+| `src/app/` | Frontend, session handoff, race views and fixed-step loop |
+| `src/simulation/` | Vehicle physics, race modes, opponents, results and replays |
+| `src/render/`, `src/audio/`, `src/platform/` | Scene data, drawing, mixing and device adapters |
 | `mods/` | Proposed mod schema, examples and documentation |
-| `tests/` | Unit, format, regression and future golden-data tests |
-| `tools/` | Static inventory and research helper scripts |
+| `tests/` | C++ tests grouped by subsystem, Python checks and asset-free fixtures |
+| `tools/` | Inspection, replay and comparison executables |
 | `original/`, `extracted/` | Local game bytes, **ignored by Git** |
 
 See the [documentation index](docs/INDEX.md), [roadmap](docs/ROADMAP.md), [architecture](docs/ARCHITECTURE.md),

@@ -1,5 +1,6 @@
 #include "mcr/app/frontend_profile.hpp"
 
+#include "mcr/app/frontend_navigation.hpp"
 #include "mcr/app/frontend_vehicle_tables.hpp"
 
 #include <algorithm>

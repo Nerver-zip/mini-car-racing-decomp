@@ -34,7 +34,7 @@ shadow edge fidelity at mid-flight pitch: bounded residual, open).
 | Canonical A1 shadow mask and start-grid alignment unchanged | **Verified** | The fix is a strict no-op at height 0: all 29 grounded frames bit-identical; the 539-pixel mask `0x74a67a716043d250` re-verified by the asset test. |
 | Fix is original-derived, not a fitted 2D offset | **Verified** | Body: `FUN_00423c50` -> `FUN_00416e60`/`FUN_00413700` pass no height state and call `FUN_00413a60` with mode `'\x01'` (no sun term). Shadow: `FUN_004138d0` `0x4138e9..0x413914` computes `v118`; `FUN_00413a60` `0x413c8b..0x413cb0` adds `[+0x10c]*v118` to x and `[+0x110]+[+0x114]` to y; `FUN_00413450` stores `[+0x10c]=2560`, `[+0x110]=0`, `[+0x114]=2560`. |
 | Evidence note and goal report | **Verified** | [airborne render evidence](../analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md); this report. |
-| Focused C++ tests (nonzero + zero height) | **Verified** | `tests/native_race_projection_asset_test.cpp` pins heights 0.25/0.5: pure `(-25,+25)` px translation per step, exact 16.16 vertex deltas, canonical zero-height bounds `{286,214,374,242}` and mask. |
+| Focused C++ tests (nonzero + zero height) | **Verified** | `tests/render/native_race_projection_asset_test.cpp` pins heights 0.25/0.5: pure `(-25,+25)` px translation per step, exact 16.16 vertex deltas, canonical zero-height bounds `{286,214,374,242}` and mask. |
 
 ## Recovered rules (summary)
 

@@ -239,7 +239,7 @@ lifetime: only ID 6, 397; ID 0 is silent because its seven variants are not repr
   bounds or a vehicle hit (see the caveat in D-34). No audible playback has been observed.
 - Audio policy: `terrain_impact_sound_for_expiry` is unchanged. The lifetime key is wired for weapon 6 only, and
   the native emits it for every removed weapon-6 shot (see the weapon-6 note above).
-- Evidence: `tests/fun_projectile_expiry_test.cpp` (asset-free cases and an asset-gated check against
+- Evidence: `tests/fun/fun_projectile_expiry_test.cpp` (asset-free cases and an asset-gated check against
   the stored captures for EMP edge plus sweep, plasma and disruptor ground, and the missile edge). Five
   stored captures agree with the original's routine per expired shot.
 - Not verified: the ID-6 sweep emission and the ground-plus-lifetime double emission are decode-only; no
@@ -356,7 +356,7 @@ request, not proof of audible playback or volume.
 
 **Differential:** the native combat scenario matches health for both participants over
 202 rows and projectile state within 2.1e-7. The asset-gated
-`tests/fun_quantum_return_asset_test.cpp` also runs this prepared Plasma case through
+`tests/fun/fun_quantum_return_asset_test.cpp` also runs this prepared Plasma case through
 `CombatScenario` with a cue sink: it checks one ground cue at tick 586, sound key 397,
 and XY within 2e-5 of the recorded enqueue. The test passes in dev and core with the
 canonical DAT. The comparison does not establish the exact enqueue volume, audible output,

@@ -1,0 +1,56 @@
+#pragma once
+
+#include "mcr/app/frontend_compose.hpp"
+#include "mcr/audio/audio_clip.hpp"
+#include "mcr/formats/asphalt_duell_frontend_image.hpp"
+#include "mcr/formats/asphalt_duell_msd.hpp"
+#include "mcr/formats/asphalt_duell_system_font.hpp"
+#include "mcr/render/frontend_canvas.hpp"
+#include "mcr/render/frontend_course_preview.hpp"
+#include "mcr/render/frontend_pointer.hpp"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+#include <vector>
+
+namespace mcr::app::frontend {
+
+// All DAT art composed frontend screens borrow.
+struct FrontendArt {
+    std::vector<std::uint16_t> button, button_pressed, button_focused, list_frame, window,
+        text_field, slider_track, slider_thumb, checkbox, combo_arrow, special, special_selected,
+        tab, tab_selected, garage_slot, swap_icon;
+    std::vector<std::vector<std::uint16_t>> equipment_icons, garage_items, garage_levels;
+    std::vector<std::vector<std::uint16_t>> emblems, rating_emblems;
+    std::vector<std::uint8_t> new_league_title;
+
+    explicit FrontendArt(const std::filesystem::path &dat);
+    [[nodiscard]] FrontendComposeAssets assets() const;
+};
+
+// Loaded once before SDL starts. Menu instances borrow this storage across
+// race launches, including the samples used by outstanding audio voices.
+struct MenuAssets {
+    explicit MenuAssets(const std::filesystem::path &dat,
+                        const std::filesystem::path &system_font8_path);
+
+    std::filesystem::path dat_path;
+    using Scenes = std::array<formats::FrontendImage, 22U>;
+    Scenes scenes;
+    FrontendArt art;
+    render::FrontendPointer pointer;
+    std::array<formats::FrontendImage, 6U> course_backgrounds{};
+    std::array<render::FrontendCourseSprite, render::frontend_course_preview_count + 1U>
+        course_sprites{};
+    formats::SystemFont font;
+    std::optional<formats::SystemFont> small_font;
+    audio::AudioClip focus_sound, slide_sound, volume_sound, sale_sound, not_qualified_sound,
+        new_league_sound;
+    std::vector<std::byte> intro_media;
+    formats::MsdContainer intro_container;
+};
+
+} // namespace mcr::app::frontend

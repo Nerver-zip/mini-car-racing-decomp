@@ -652,8 +652,8 @@ Native-only round; no Wine, Xvfb or original launch. Details and the partial-row
   402 rows, projectile 2.4e-7), `mcr13-disruptor-moving-a` (one penetration at 536, 397 rows, projectile 4.9e-9),
   `mcr13-glue-moving-a` (flag at 542, 142 rows, 9e-10), `mcr13-cluster-moving-a` (hits at 668 and 687, 302 rows,
   projectile 5e-9). `mcr13-emp-moving-a` is an exact miss.
-- **Pinned tests:** five cases in `tests/fun_rear_pair_asset_test.cpp` (ctest `fun-rear-pair-local-asset`) and the new
-  `tests/fun_upgrade_drive_asset_test.cpp` (ctest `fun-upgrade-drive-local-asset`). Both pass on the canonical DAT.
+- **Pinned tests:** five cases in `tests/fun/fun_rear_pair_asset_test.cpp` (ctest `fun-rear-pair-local-asset`) and the new
+  `tests/fun/fun_upgrade_drive_asset_test.cpp` (ctest `fun-upgrade-drive-local-asset`). Both pass on the canonical DAT.
 - **Specials (section 3):** no status change. The new captures (`mcr13-nitro-m4-e3-a`, `mcr13-jump-m3-e3-a`) lack
   `FUN_EXTRA_TRACE=1` and `FUN_EXTRA_DIK=0x39`, so the extra press most likely never reached the Original (inferred)
   and the Nitro and Jumpjets boost was not re-verified at that point. Superseded: with the DIK set, `mcr13-v5-nitro-m4-e3-b` and `mcr13-v5-jump-m3-e3-b` verify both boosts (bounded; scenario 5 of the moving-target note). Engine level 3 drives match exactly on model 4 and model 3
@@ -667,7 +667,7 @@ Native-only round; no Wine, Xvfb or original launch. Details and the partial-row
   with throttle, steering both ways, braking and reverse. Each matches the Original on position, planar velocity and
   health with no first mismatch at 2e-5 (worst 8.0e-7, model 5). The snapshot's engine and tire levels are checked
   against the native dump, and the armor is now checked against the snapshot's max health (`+0x904`), not the `+0xac0`
-  field, which reads 1 at every level. Pinned per model in `tests/fun_upgrade_drive_asset_test.cpp`. Source:
+  field, which reads 1 at every level. Pinned per model in `tests/fun/fun_upgrade_drive_asset_test.cpp`. Source:
   [MCR-13-UPGRADE-DRIVE-PARITY.md, models 1 to 7](MCR-13-UPGRADE-DRIVE-PARITY.md#models-1-to-7-at-levels-555-round-20).
 - **Rear items with a moving P1 (section 2 rows 0, 1, 3; section 6).** Mine, oil and EMP mine each hit or touch a P1
   driving up at about 1.4 units/s: mine 60 to 30 at 541, oil with no damage and a speed drop from 1.43 to 1.13, EMP
@@ -693,7 +693,7 @@ Native-only round; no Wine, Xvfb or original launch. Details and the partial-row
 - **Replacement placement (`FUN_00422e00`).** The x87 path rounds weights `a` and `b` to float32, keeps `c` in extended
   precision, and stores the edge interpolants and the output at fixed float32 stages. The native placement now models
   this with `long double`. Seven captured replacements (three Ammo Up, four Armor Up) match bit-exact in x, y, RNG and
-  draw count (`tests/fun_pickup_replacement_asset_test.cpp`, CTest `fun-pickup-replacement-local-asset`). Before this
+  draw count (`tests/fun/fun_pickup_replacement_asset_test.cpp`, CTest `fun-pickup-replacement-local-asset`). Before this
   model, x and y differed by 1 ULP. The MSVC `long double` is 64-bit, so the build on that compiler is not covered (D-40).
 - **Remaining open.** Flag cue playback, destroyed or EMP-disabled pickup refusal (static only), full-health Armor Up,
   extra and rear slot refill, replacement Z, the proximity retry and the Ammo up! and Armor up! banner text.

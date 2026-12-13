@@ -13,7 +13,7 @@ tags:
 
 ## Baseline
 
-The [milestone](../../docs/ROADMAP.md#mcr-14--native-cpu-opponents-and-versus-in-progress) starts at main `649743576f4ed592857318a9d2bea104618cf783`.
+The [milestone](../../docs/ROADMAP.md#mcr-14--native-cpu-opponents-and-versus) starts at main `649743576f4ed592857318a9d2bea104618cf783`.
 On 2026-12-12, `git ls-remote --heads origin` showed main and the combat branch.
 `gh issue list -s all` and the all-state milestones API returned no entries.
 The all-state PR list ends with merged #22 (MCR-12), #23 (MCR-13) and #24
@@ -231,11 +231,11 @@ The [setup](MCR-14-SETUP.md), [mode evidence](MCR-14-MODES.md),
   The shot diverged immediately by one bit per planar component. The
   displacement used at 0x40d215..0x40d28f changed P0 VX by 2.21129e−6
   at impact. The native intermediate now uses double. See the unit
-  vector regression in `tests/fun_projectile_expiry_test.cpp`.
+  vector regression in `tests/fun/fun_projectile_expiry_test.cpp`.
 - Hard's P0 health reaches −5 at 2947. At 3067 the original restores
   60 health and sets +0xa0c to −1 (0x40ab62). Native retained 1.
   The shared session now clears the source at reactivation. See
-  `tests/time_trial_session_test.cpp`.
+  `tests/simulation/time_trial_session_test.cpp`.
 
 ## Parity matrix v2
 
@@ -782,7 +782,7 @@ segments. No individual probe crossed two lines in one update
 in that sweep.
 
 **Prepared counterexample.** Two lines meet at the junction.
-The [asset regression](../../tests/course_payload_asset_test.cpp)
+The [asset regression](../../tests/formats/course_payload_asset_test.cpp)
 puts the front probe at segment 89's first endpoint plus
 `(0.003, −0.003) + t × (0.75, 0.66)` at t = −0.01 and +0.01.
 The rear offset is −0.245. The front crosses both lines. The
@@ -809,7 +809,7 @@ single hit at 5825.
   In isolated x86, 32 sequential references returned 0–31
   twice. With 34, the first call returned none and the next
   returned only 33. The four-cell case returned 2, 1, 4, 0
-  twice with one premarked segment. The [asset-free tests](../../tests/time_trial_session_test.cpp)
+  twice with one premarked segment. The [asset-free tests](../../tests/simulation/time_trial_session_test.cpp)
   also check negative truncation and empty cells.
 
 These comparisons cover valid course data and finite in-range
@@ -832,7 +832,7 @@ charge still present. Native movement leaves timer 39 after that
 update. This is isolated evidence, with no natural five-second stall
 observed in the above captures.
 
-The [CI test](../../tests/versus_seed_regression_test.cpp) uses two
+The [CI test](../../tests/versus/versus_seed_regression_test.cpp) uses two
 observed roster and launch sequences on synthetic flat ground. It ends
 the launch check before the first track-specific turn. The separate
 prepared lethal event exercises controller hold, refresh, attribution

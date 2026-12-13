@@ -19,7 +19,7 @@ emitter body is `0x40be41..0x40c0f8` in `analysis/raw/mcr13-combat/text.dis`. La
 (disassembly, car dump, captured records or blits), **inferred**, **unverified**.
 
 Port: `include/mcr/simulation/fun_nitro_flame_emitter.hpp` (header only, no SDL or filesystem).
-Tests: `tests/fun_nitro_flame_emitter_test.cpp` (synthetic values only; no original pixels).
+Tests: `tests/fun/fun_nitro_flame_emitter_test.cpp` (synthetic values only; no original pixels).
 Reproduction: `python3 analysis/qa_harness/nitro_flame_verify.py <qa-io> /mnt/asphalt/datfile.dat build/dev`
 with the capture below. The driver sources are `analysis/qa_harness/nitro_flame_records_verify.cpp` and
 `analysis/qa_harness/nitro_flame_draw_verify.cpp`.

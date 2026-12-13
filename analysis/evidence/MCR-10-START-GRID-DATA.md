@@ -513,7 +513,7 @@ The retained read-only Ghidra Evidence bundle is
 `2a7b51737acb8ff8552bac68703d9db05e2b9d793f3f4a1dcca26cf9d9ec27b4`, 28
 records). The file is ignored by Git under `/analysis/raw/`.
 
-`tests/original_physics_test.cpp` checks model-2 `+0x80c`, `+0x7dc`, the C2
+`tests/simulation/original_physics_test.cpp` checks model-2 `+0x80c`, `+0x7dc`, the C2
 slot-1 correction, and the composed candidate camera origin. The canonical
 asset check examines all eight start slots on each of the 35 confirmed A-G
 courses. Each of the 280 slot positions lies in at least one face whose
@@ -837,7 +837,7 @@ Seed-time camera inputs: view matrix `199.121277, 199.121277, 0, 0 /
 -68.1034851, 68.1034851, 264.617432, 0` (equal to native
 `original_race_camera_matrix`) and view shift equal to the course metadata
 offsets (C2 `(-5973.63818, 2617.61304)`, D1 `(-5973.63818, 2251.87939)`,
-pinned in `tests/course_payload_asset_test.cpp`). The raster origins hold the
+pinned in `tests/formats/course_payload_asset_test.cpp`). The raster origins hold the
 `-4000000` sentinel until the first draw.
 
 **Contact/grip (observed + static).** Row init (`0x407e86/0x407e8c`) sets
@@ -1265,7 +1265,7 @@ hardcode and bounds-centered fallback in `src/app/native_race_viewer.cpp`:
 
 **Observed verification outputs:**
 - `project_native_race_ground_shadow` (`include/mcr/render/native_projection.hpp`,
-  `src/render/native_projection.cpp`, `tests/native_race_projection_asset_test.cpp`):
+  `src/render/native_projection.cpp`, `tests/render/native_race_projection_asset_test.cpp`):
   reproduces the canonical A1 quad `{18800368,233}`, `{22843402,214}`, `{24471448,222}`,
   `{20428414,241}`, bounds `{286,214,374,242}`, and 539-pixel FNV-1a mask
   `0x74a67a716043d250` bit-for-bit, and produces valid in-viewport shadows for
@@ -1290,4 +1290,4 @@ hardcode and bounds-centered fallback in `src/app/native_race_viewer.cpp`:
   sloped terrain shadow projection, and frame-locked turning motion remain unverified
   against runtime captures (synthetic unit tests cover nonzero `z_alignment_reference`,
   `height_above_ground`, pose angles, and off-viewport culling in
-  `tests/vehicle_render_data_test.cpp`).
+  `tests/render/vehicle_render_data_test.cpp`).

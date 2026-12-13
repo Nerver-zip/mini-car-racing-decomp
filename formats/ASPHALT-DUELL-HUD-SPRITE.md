@@ -78,4 +78,4 @@ Implementation: `decode_hud_image`, `decode_hud_image_set`; test
 `mcr::formats::decode_hud_sprite` (`include/mcr/formats/asphalt_duell_hud_sprite.hpp`),
 `mcr::render::hud_draw_sprite` (`include/mcr/render/time_trial_hud.hpp`) and the viewer's HUD use the
 decoded digits when the local DAT is present; letters, colons and the minimap stay on placeholders.
-`tests/hud_sprite_test.cpp` uses a synthetic sprite and, when present, the local resources.
+`tests/formats/hud_sprite_test.cpp` uses a synthetic sprite and, when present, the local resources.

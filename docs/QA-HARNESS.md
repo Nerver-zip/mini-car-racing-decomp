@@ -1717,7 +1717,7 @@ It writes `pair_compare.json` and `native_pair_replay.csv` into the run director
 - P1 is model 0 (Micro): health 60 is armor 3 times 20. Model 1 (Kleinwagen, same armor) moves
   the EMP hit to tick 528, so model 0 is the one that matches.
 
-Regression: `tests/fun_emp_missile_pair_asset_test.cpp` (ctest `fun-emp-missile-pair-local-asset`)
+Regression: `tests/fun/fun_emp_missile_pair_asset_test.cpp` (ctest `fun-emp-missile-pair-local-asset`)
 checks the EMP-Missile rows above (health, EMP flag and counter, ammunition, slot x, velocity).
 It skips with status 77 when the canonical DAT is absent.
 
@@ -1818,7 +1818,7 @@ The earlier `mcr13-mine-buy-*` and `mcr13-mine-lane-a` runs used the model 0 P0 
 not contact evidence. Evidence: [MCR-13 rear contact](../analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md),
 section "Observed purchased EMP mine and cluster" and "Observed non-owner contacts";
 [MCR-13 car collision](../analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md), section
-"Purchased Ram-Booster car-to-car contact". Regression: `tests/fun_rear_pair_asset_test.cpp`
+"Purchased Ram-Booster car-to-car contact". Regression: `tests/fun/fun_rear_pair_asset_test.cpp`
 (`fun-rear-pair-local-asset`, status 77 when the DAT is absent).
 
 Pilot budget (this round): rear path 3 of 3 used (`mcr13-glue-m4-rear-a` failed, glue not
@@ -1846,7 +1846,7 @@ loops on `/proc/loadavg`; it is not committed.
   [MCR-13 rear contact, round 5](../analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md).
 - Replay arguments: `fun_pair_replay` parses pose values as decimal micro-units unless they
   begin with `0x`. Pass floating-point values as exact bit patterns (`compare` does this).
-- Regression: `tests/fun_rear_pair_asset_test.cpp` (ctest `fun-rear-pair-local-asset`) now
+- Regression: `tests/fun/fun_rear_pair_asset_test.cpp` (ctest `fun-rear-pair-local-asset`) now
   covers the glue, fragment-hit and moving-Homing cases, with the purchase-profile levels
   0,0,0 (the default 2,2,0 is wrong for these purchases).
 
@@ -2643,7 +2643,7 @@ Gate timeouts: none in the gated launches. Calibration references: `analysis/raw
   Original run): a pose 1.0 unit before the footprint, heading +Y, with throttle from tick 0, passes over it and takes the hit;
   a parked car on the footprint hits every 24 ticks.
 - The contact test is the type-2 record's point (radius 0): `original_object_contact` with radius 0 in
-  `src/simulation/original_physics.cpp` (the native code, not changed in this round). The damage path is `self_damage(20)` with
+  `src/simulation/physics/contact.cpp` (the native code, not changed in this round). The damage path is `self_damage(20)` with
   `hazard_cooldown = 24`. The Original damage source is 0 (the own participant, `a0c` 0xFFFFFFFF to 0), as the native does.
 - **Sound (observed request, inferred meaning).** `AUDIO_TRACE` logs one enqueue at `0x004100f5` on the contact tick. The
   call is in the per-record loop: the sound id is read from a per-kind table (`movsx edx, word [edi+0xc]`, then `[edx+esi+0x18]`)
@@ -2753,7 +2753,7 @@ committed). Post-run loads reached 8.9, so the gate was checked only before laun
   the six-tick poll regardless of EMP and evaluates the edge on every body tick. While the car's EMP mask is nonzero the edge
   and the copy to the previous state are skipped (`FUN_0040aef0` returns before both). The five call sites pass the EMP
   state: the drive loop (extra and rear), `CombatScenario` (extra and rear) and the hosted rear deployment
-  (`fun_participant_combat.cpp`). Tests in `tests/fun_mode_session_test.cpp`: a press latched during EMP fires at the first body
+  (`fun_participant_combat.cpp`). Tests in `tests/fun/fun_mode_session_test.cpp`: a press latched during EMP fires at the first body
   tick after the clear; a press released before the clear does not; a press held through EMP is not a new edge; a Nitro
   activation at that edge spends one charge.
 - **`analysis/qa_harness/fun_drive_compare.py`, charge column.** The charge was read from word 2 of `fun_extra.bin` (+0x974,
@@ -2976,7 +2976,7 @@ Runs with a parked P1 or a slope route: no native change was needed for any of t
 - **Dev rebuild.** `cmake --build --preset dev` rc 0 at 16:35 (after the window opened, no source change). Binary
   `build/dev/mini-car-racing` SHA-256 `740e628c58fec099937c39c0ad82b3f05894095727ef775d4e9145395bd71c4e`.
   The build printed `ninja: warning: premature end of file; recovering` and one `-Wunused-function` warning in
-  `tests/fun_damage_effects_test.cpp` (not in this round's files).
+  `tests/fun/fun_damage_effects_test.cpp` (not in this round's files).
 - **Smoke matrix.** `env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3
   analysis/scripts/mcr-fun-frontend-smoke.py --mode all`: **33 of 33 PASS, 0 FAIL** (11 deathmatch, 11 capture, 11
   keep), exit 0, on the binary above. Profile hash `4cf7647c` before and after. Log `/tmp/mcr13/r17/smoke.log` (not
@@ -3033,7 +3033,7 @@ The natural run has no `--pose-um` and no `--pose-at`: `--buy defense:1 --model 
 - `analysis/qa_harness/fun_upgrade_runtime.py`: the decode comment records that `+0xac0` reads 1 at every purchased level,
   so it is not the armor level.
 - `tests/test_fun_drive_compare.py`: two armor cases added (six in total).
-- `tests/fun_upgrade_drive_asset_test.cpp`: the table `model_drive_cases` pins the Original rows for models 1 to 7. The
+- `tests/fun/fun_upgrade_drive_asset_test.cpp`: the table `model_drive_cases` pins the Original rows for models 1 to 7. The
   case sets the armor-5 starting health explicitly, because `production_participant` reads the levels before the test sets
   them. No `src/` or `apps/` path does this.
 

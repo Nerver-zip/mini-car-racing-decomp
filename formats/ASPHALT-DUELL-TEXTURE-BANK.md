@@ -18,7 +18,7 @@ pinned `datfile.dat` (SHA-256
 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`). The
 decoder is `mcr::formats::decode_texture_bank`
 (`include/mcr/formats/asphalt_duell_texture_bank.hpp`) with synthetic and
-local-asset tests in `tests/texture_bank_test.cpp`.
+local-asset tests in `tests/formats/texture_bank_test.cpp`.
 
 Evidence:
 

@@ -21,7 +21,7 @@
    "evidence": [
     "analysis/evidence/MCR-07-COURSE-WORLD.md",
     "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
-    "src/simulation/original_physics.cpp"
+    "src/simulation/physics/effects.cpp"
    ]
   },
   "0x004142e0": {
@@ -1980,7 +1980,7 @@
     "fn_0042c870"
    ],
    "native_entries": [
-    "src/app/native_race_viewer.cpp",
+    "src/app/race/assets/dat.cpp",
     "src/formats/datfile_index.cpp",
     "src/formats/asphalt_duell_profile.cpp"
    ],
@@ -2019,7 +2019,7 @@
     "fn_0044fc20"
    ],
    "native_entries": [
-    "src/simulation/original_physics.cpp (make_original_race_start_state)",
+    "src/simulation/physics/vehicle.cpp (make_original_race_start_state)",
     "src/simulation/vehicle_attributes.cpp",
     "src/simulation/time_trial_session.cpp"
    ],
@@ -2048,8 +2048,9 @@
    ],
    "native_entries": [
     "src/simulation/time_trial_session.cpp",
-    "src/app/native_original_drive_loop.cpp",
-    "src/app/native_race_viewer.cpp",
+    "src/app/drive/loop.cpp",
+    "src/app/drive/time_trial.cpp",
+    "src/app/race/callbacks/session.cpp",
     "include/mcr/render/destruction_effect.hpp"
    ],
    "call_order": "FUN_00420fb0 stages {120,240,360,480,1200} -> green at 360; false-start damage FUN_0040ef00 -> FUN_0040d380 destruction; FUN_0040ab00 activation/respawn.",
@@ -2073,7 +2074,7 @@
     "fn_0040d2b0"
    ],
    "native_entries": [
-    "src/simulation/original_physics.cpp (control latch in step_original_vehicle)"
+    "src/simulation/original_physics.cpp (latch_original_vehicle_controls)"
    ],
    "call_order": "FUN_00447f50 every 6 race ticks -> FUN_0040d2b0 latches steering target/throttle and updates smoothed values when grounded.",
    "evidence": [
@@ -2105,7 +2106,10 @@
     "fn_0040c9f0"
    ],
    "native_entries": [
-    "src/simulation/original_physics.cpp (step_original_vehicle, CourseCollisionWorld)",
+    "src/simulation/original_physics.cpp (step_original_vehicle)",
+    "src/simulation/physics/course.cpp (CourseCollisionWorld)",
+    "src/simulation/physics/contact.cpp (step_original_vehicle_contact)",
+    "src/simulation/physics/effects.cpp (emit_original_wheel_effects)",
     "src/simulation/time_trial_session.cpp"
    ],
    "call_order": "FUN_004201b0 -> FUN_00408470 activation/booster -> FUN_00408590 movement -> FUN_0040a0a0 contact -> FUN_004117c0 candidates -> FUN_00412190 ground / FUN_00412ad0 edges / FUN_00409650 barriers -> FUN_0040b460 skids/dust -> FUN_0040c9f0 checkpoints.",
@@ -2140,7 +2144,7 @@
    ],
    "native_entries": [
     "src/render/native_drive_scene.cpp",
-    "src/app/native_race_viewer.cpp"
+    "src/app/race/scene/drive.cpp"
    ],
    "call_order": "FUN_004215c0 per-frame camera -> FUN_0041ed10 viewport -> FUN_004234f0 matrix -> FUN_00423590 biases -> FUN_00424bf0/FUN_00424c30 projection -> FUN_00441740 raster origin/delta.",
    "evidence": [
@@ -2178,10 +2182,11 @@
     "fn_00424610"
    ],
    "native_entries": [
-    "src/app/native_race_viewer.cpp",
+    "src/app/race/scene/compositor.cpp",
     "src/render/native_projection.cpp",
     "src/render/native_visibility_runs.cpp",
-    "src/render/native_renderer.cpp"
+    "src/render/native/scanline_pass.cpp",
+    "src/render/native/face_rasterizer.cpp"
    ],
    "call_order": "FUN_00423c50 pass order: terrain+skids 0x423cbb -> shadows 0x423dbc -> smoke/dust 0x424093..0x42410a -> vehicle bodies 0x42410a..0x4244de; tile background FUN_0044bd80 before generic submission.",
    "evidence": [
@@ -2208,7 +2213,7 @@
     "fn_00421170"
    ],
    "native_entries": [
-    "src/app/native_race_viewer.cpp (approximate HUD)",
+    "src/app/race/scene/hud.cpp (approximate HUD)",
     "formats/ASPHALT-DUELL-HUD-SPRITE.md"
    ],
    "call_order": "FUN_00421170 lamp path; HUD digit resources 198-217 and BZ: label 252 decoded.",
@@ -2236,7 +2241,7 @@
    "native_entries": [
     "src/audio/",
     "src/platform/sdl_audio_backend.cpp",
-    "src/app/native_race_viewer.cpp",
+    "src/app/race/audio.cpp",
     "src/simulation/time_trial_session.cpp"
    ],
    "call_order": "FUN_004443e10/0x444260 event queue -> FUN_00443050/0x443170 channel records -> DirectSound buffers; FUN_00442d00 resource selection.",

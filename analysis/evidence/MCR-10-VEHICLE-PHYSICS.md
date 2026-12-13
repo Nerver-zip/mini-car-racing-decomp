@@ -107,7 +107,7 @@ at `0x40d380` leaves them intact.
   - In `FUN_00408590` at VA `0x408b39`: `flds 0x7d0(%esi); fsubs 0x7cc(%esi); fdivl [esp+0x18]`.
   - Wheelbase is `field_7d0 - field_7cc` from the model's DAT contact anchors rather than a constant scalar. For Model 0 (`Micro`), `wheelbase = 0.1364F` (vs `0.40F` fallback). When populated with stock upgrade levels `(0, 0)`, native simulation achieves 100% grip agreement (0 slide samples) and heading RMSE of `0.0386` rad on `flash2_row0_left_turn`.
 - **Implemented:**
-  - `include/mcr/simulation/vehicle_attributes.hpp`, `src/simulation/vehicle_attributes.cpp`, `tests/vehicle_attributes_test.cpp`.
+  - `include/mcr/simulation/vehicle_attributes.hpp`, `src/simulation/vehicle_attributes.cpp`, `tests/simulation/vehicle_attributes_test.cpp`.
   - `include/mcr/simulation/original_physics.hpp`, `src/simulation/original_physics.cpp` (`OriginalVehicleParameters::from_model_index`, `step_original_vehicle` porting `FUN_00408590`, `FUN_0040a0a0`, `FUN_00409650`, and `FUN_0040b460`, plus `SkidMarkPool` with 5,000-entry O(1) swap-with-last eviction).
   - Wheelbase derived from DAT mesh contact anchors (`field_7d0 - field_7cc`) in `OriginalVehicleContactAnchors::wheelbase` and `step_original_vehicle`.
   - Subtle front-wheel drift amplification (`2.0 / 1.3 = 1.538x`) and 8-bit angular quantization in `src/app/native_race_viewer.cpp`.

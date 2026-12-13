@@ -785,14 +785,14 @@ VAs below (RVA = VA - 0x400000). Instruction-level evidence, no new runtime trac
   and uses the last draw, which may be occupied. Native `FunFlagWorld::place`
   has the same fallback. "Never occupied" holds only when a draw within 20
   is unoccupied.
-- `tests/fun_capture_zone_asset_test.cpp` (asset-gated, `fun-capture-zone-local-asset`)
+- `tests/fun/fun_capture_zone_asset_test.cpp` (asset-gated, `fun-capture-zone-local-asset`)
   checks, for worlds 41-51: candidates lie on their recorded face and layer;
   the capture line lies on drivable faces; candidates share a face-adjacency
   component with the line. That component check is a weak proxy: every candidate
   is in the line's component, so it does not model layers or barriers. It also
   runs a pickup, capture, replacement and pickup cycle through `FunFlagWorld`,
   with the replacement outside the `0x40d7c0` proximity rule. Native-only.
-- `tests/fun_flag_rule_order_test.cpp` (`fun-flag-rule-order`) encodes native
+- `tests/fun/fun_flag_rule_order_test.cpp` (`fun-flag-rule-order`) encodes native
   ordering for capture then score-limit finish, CTF minute finish at tick 7560
   while carrying, Keep minute finish with 30 points, Keep score finish at tick
   2529 (limit = value x 10), the counter boundary at destruction, pause leaving
@@ -2751,7 +2751,7 @@ Trace SHA-256s under `analysis/raw/qa-harness/mcr12-natural-duel-interactive/qa-
 `fun_projectile_trace.bin` `cb439ecca8d7cef037223df4c316b7f8b22ea30fc6cea2beec078daaaf8d11e9`,
 `fun_state.bin` `1356b565827b3c8a382aa3402ab8471b0e5f51853fb43e12c8af024ed3411b7d`.
 
-A deterministic native regression in `tests/fun_mode_session_test.cpp`
+A deterministic native regression in `tests/fun/fun_mode_session_test.cpp`
 (`fun-mode-session`) replays both captured launch poses/velocities and target
 poses on flat geometry with `FunFrontProjectileWorld`, `FunCombatAttribution`,
 `FunModeSession`, and `FunVehicleLifecycle`, verifying Missile #1 launch speed,
@@ -2884,7 +2884,7 @@ effect loader (`0x424cb0..0x424dd4`) on canonical `AsphaltDuell.exe`
 
 `src/app/native_race_viewer.cpp` now loads and alpha-composites these five
 `BM15` banks via `composite_bm15_sprite` (keeping the 3x3 marker only as a
-fallback when `DAT 357` is absent), and `tests/asphalt_duell_bm15_test.cpp`
+fallback when `DAT 357` is absent), and `tests/formats/asphalt_duell_bm15_test.cpp`
 verifies all five banks against canonical `datfile.dat`.
 
 ## Natural drive-over `Ammo Up` collection (zero state injection)
@@ -2927,7 +2927,7 @@ keyboard-aimed trigger pulls:
 - Split-screen `frame_full_000588.ppm` (`orig-2p-dm-laser-kill.png`, SHA-256
   `51244723783805e5e8d029804f98ddbbd5fbdab768c3c55af8917debd885f6c1`) shows P0's
   `1 ST` / `Attack Bonus!` / `PTS: 1` HUD and P1's destruction fireball.
-- `tests/fun_mode_session_test.cpp` replays both Level-3 ID-4 Laser shots,
+- `tests/fun/fun_mode_session_test.cpp` replays both Level-3 ID-4 Laser shots,
   `60 -> 20 -> -20`, `source = 0`, `score[0] = 1`, `combat_result(0, 1) = 1`, and
   120-update respawn.
 

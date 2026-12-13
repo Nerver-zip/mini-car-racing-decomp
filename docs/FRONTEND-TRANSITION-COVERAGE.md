@@ -49,13 +49,12 @@ Original: `observed` (captured or traced input with its result), `static`
 citation; the default). Observed means at least once in some folded context,
 and says nothing about pixels, timing or sound.
 
-Native: `unit` means `tests/frontend_navigation_test.cpp` executes the edge
-(not that it asserts every field). `scenario` means a script in
-`analysis/qa_harness/scenarios/` reaches it when its inputs are replayed through the portable
-model and its expected screens match. The SDL frontend is not run by this
-tool. 77 of 90 scripts replay completely; the rest stop at
-their first input the model cannot reproduce. A mismatched step is not
-credited; name text and keyboard focus are not simulated.
+A `unit` edge runs in `tests/app/navigation/`. Assertions can cover
+a subset of its fields. A `scenario` edge counts when the portable
+model replays a step from `analysis/qa_harness/scenarios/` and reaches the expected
+screen. 78 of 90 scripts replay completely. The others
+stop at the first mismatch, which receives no credit. The replay
+does not run SDL, enter names or simulate keyboard focus.
 25 unit-test calls match no enumerated edge (states the test
 builds by hand, or inputs with no native control) and are not counted.
 
@@ -65,11 +64,11 @@ Native edges: **503**.
 
 | Original \ native | scenario and unit | scenario only | unit only | neither | Total |
 | --- | --- | --- | --- | --- | --- |
-| observed | 169 | 139 | 41 | 64 | 413 |
+| observed | 175 | 140 | 35 | 63 | 413 |
 | static | 0 | 0 | 0 | 14 | 14 |
 | inferred | 0 | 0 | 0 | 14 | 14 |
 | unobserved | 3 | 3 | 3 | 53 | 62 |
-| Total | 172 | 142 | 44 | 145 | 503 |
+| Total | 178 | 143 | 38 | 144 | 503 |
 
 Outside the 503: 19 original transitions native lacks and 22 hand-listed edges the model cannot see. Both lists are
 known items, not complete denominators.
@@ -97,7 +96,7 @@ known items, not complete denominators.
 | `first_run_driver_configuration` | 10 | 10 | 0 | 0 | 0 | 7 | 3 |
 | `first_run_driver_prompt` | 2 | 2 | 0 | 0 | 0 | 1 | 1 |
 | `first_run_name_editor` | 3 | 3 | 0 | 0 | 0 | 2 | 1 |
-| `fun_options` | 10 | 10 | 0 | 0 | 0 | 8 | 2 |
+| `fun_options` | 10 | 10 | 0 | 0 | 0 | 9 | 1 |
 | `main_menu` | 7 | 7 | 0 | 0 | 0 | 7 | 0 |
 | `multiplayer_entry` | 14 | 14 | 0 | 0 | 0 | 13 | 1 |
 | `network_lobby` | 9 | 8 | 1 | 0 | 0 | 6 | 3 |
@@ -166,33 +165,33 @@ known items, not complete denominators.
 
 ## Edges outside the portable model
 
-Listed by hand from `src/app/native_frontend.cpp` and the race viewer. They
+Listed by hand from the SDL frontend and the race viewer. They
 are not in the totals above.
 
 | ID | Edge | Native source | Original | Native check |
 | --- | --- | --- | --- | --- |
-| O01 | Intro: key press or left release -> Main or first-driver prompt | `src/app/native_frontend.cpp:1364` | observed ([note](FRONTEND-STATE-GRAPH.md)) | mcr_frontend_intro_check.py |
-| O02 | Intro: natural end -> Main or first-driver prompt | `src/app/native_frontend.cpp:1433`, `src/app/native_frontend.cpp:2052` | observed ([note](FRONTEND-STATE-GRAPH.md)) | mcr_frontend_intro_check.py --natural |
-| O03 | Intro or any screen: window close -> exit | `src/app/native_frontend.cpp:1359`, `src/app/native_frontend.cpp:2144` | unobserved | not established |
-| O04 | Startup with a profile without drivers -> first-driver prompt; unreadable profile is copied aside | `src/app/native_frontend.cpp:1557` | observed ([note](../analysis/evidence/FRONTEND-NETWORK.md)) | not established |
-| O05 | Pointer hit areas: click on a control rectangle -> action (mirrored by the dumper for scripts) | `src/app/native_frontend.cpp:2385` | observed ([note](../analysis/evidence/FRONTEND-LOCAL-EDGES.md)) | scenario scripts |
-| O06 | Pointer motion moves focus; list rows do not take it | `src/app/native_frontend.cpp:2307` | observed ([note](../analysis/evidence/FRONTEND-AUDIO.md)) | not established |
-| O07 | Keyboard focus movement (Up/Down/Left/Right/Tab, no wrap) | `src/app/native_frontend.cpp:2166` | observed ([note](../analysis/evidence/FRONTEND-KEYBOARD.md)) | test_keyboard_rules (portable helper), frontend-keyboard |
-| O08 | Enter activates the focused control on release | `src/app/native_frontend.cpp:2275` | observed ([note](../analysis/evidence/FRONTEND-KEYBOARD.md)) | frontend-keyboard |
-| O09 | Focus restored when a child panel closes; initial focus per screen | `src/app/native_frontend.cpp:639` | observed ([note](../analysis/evidence/FRONTEND-KEYBOARD.md)) | test_keyboard_rules |
-| O10 | Open combo list: keys move, Enter accepts, other keys close | `src/app/native_frontend.cpp:2182` | observed ([note](../analysis/evidence/FRONTEND-KEYBOARD.md)) | test_keyboard_rules (portable helper) |
-| O11 | Outside click closes an open combo list | `src/app/native_frontend.cpp:2385` | observed ([note](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md)) | not established |
-| O12 | Name field typing, Backspace, width and length limits | `src/app/native_frontend.cpp:2152` | observed ([note](../analysis/evidence/FRONTEND-INVESTIGATION.md)) | test_driver_name_editing, frontend-name-box |
-| O13 | Binding capture: next key press replaces the binding | `src/app/native_frontend.cpp:2166` | observed ([note](FRONTEND-STATE-GRAPH.md)) | frontend-controls-cancel |
-| O14 | Slider drag and release (volume preview, release sound) | `src/app/native_frontend.cpp:2422` | observed ([note](../analysis/evidence/FRONTEND-AUDIO.md)) | frontend-menu-sounds |
-| O15 | Garage description line follows the pointer; click on empty space blanks it | `src/app/native_frontend.cpp:2327` | observed ([note](../analysis/evidence/FRONTEND-POSTRACE.md)) | test_garage_hover_line, frontend-garage-hover |
-| O16 | Left panel slide-in on opening | `src/app/native_frontend.cpp:1767` | observed ([note](../analysis/evidence/FRONTEND-AUDIO.md)) | mcr_frontend_sequence.py |
-| O17 | Time Trial Escape -> pause box inside the race viewer | `src/app/native_race_viewer.cpp:4624` | observed ([note](FRONTEND-STATE-GRAPH.md)) | time-trial scenarios (screen captures only) |
-| O18 | Pause box Start again / Cancel race / Ok inside the race viewer | `src/app/native_race_viewer.cpp:4630` | observed ([note](FRONTEND-STATE-GRAPH.md)) | time-trial scenarios (screen captures only) |
-| O19 | Finish -> Race again? box; Yes restarts, No -> course selector | `src/app/native_race_viewer.cpp:4665`, `src/app/native_frontend.cpp:2500` | observed ([note](../analysis/evidence/FRONTEND-TIME-TRIAL-FINISH.md)) | frontend-time-trial-finish |
-| O20 | Race return codes: cancel, finish, or window close -> frontend screen or exit | `src/app/native_frontend.cpp:2495` | observed ([note](../analysis/evidence/FRONTEND-AUDIO.md)) | not established |
-| O21 | Escape or other keys inside race pause and finish boxes | `src/app/native_race_viewer.cpp:705` | observed ([note](../analysis/evidence/FRONTEND-RACE-BOXES.md)) | test_race_box_input, frontend-race-box-input |
-| O22 | Diagnostic variables open post-race screens and network panels | `src/app/native_frontend.cpp:823`, `src/app/native_frontend.cpp:882` | unobserved | frontend-postrace-*, frontend-network-panel-* |
+| O01 | Intro: key press or left release -> Main or first-driver prompt | `src/app/frontend/intro.cpp:intro_input` | observed ([note](FRONTEND-STATE-GRAPH.md)) | mcr_frontend_intro_check.py |
+| O02 | Intro: natural end -> Main or first-driver prompt | `src/app/frontend/intro.cpp:play_native_intro`, `src/app/frontend/menu.cpp:run` | observed ([note](FRONTEND-STATE-GRAPH.md)) | mcr_frontend_intro_check.py --natural |
+| O03 | Intro or any screen: window close -> exit | `src/app/frontend/intro.cpp:intro_input`, `src/app/frontend/menu.cpp:run` | unobserved | not established |
+| O04 | Startup with a profile without drivers -> first-driver prompt; unreadable profile is copied aside | `src/app/native_frontend.cpp:run_native_frontend` | observed ([note](../analysis/evidence/FRONTEND-NETWORK.md)) | not established |
+| O05 | Pointer hit areas: click on a control rectangle -> action (shared with the dumper for scripts) | `src/app/frontend/controls.cpp:frontend_controls`, `src/app/frontend/events.cpp:mouse_down` | observed ([note](../analysis/evidence/FRONTEND-LOCAL-EDGES.md)) | scenario scripts |
+| O06 | Pointer motion moves focus; list rows do not take it | `src/app/frontend/events.cpp:mouse_motion` | observed ([note](../analysis/evidence/FRONTEND-AUDIO.md)) | not established |
+| O07 | Keyboard focus movement (Up/Down/Left/Right/Tab, no wrap) | `src/app/frontend/events.cpp:key_down`, `src/app/frontend/input.cpp:frontend_focus_direction` | observed ([note](../analysis/evidence/FRONTEND-KEYBOARD.md)) | test_keyboard_rules (portable helper), frontend-keyboard |
+| O08 | Enter activates the focused control on release | `src/app/frontend/events.cpp:release_enter` | observed ([note](../analysis/evidence/FRONTEND-KEYBOARD.md)) | frontend-keyboard |
+| O09 | Focus restored when a child panel closes; initial focus per screen | `src/app/frontend/drawing.cpp:update_focus`, `src/app/frontend/focus.cpp:frontend_default_focus` | observed ([note](../analysis/evidence/FRONTEND-KEYBOARD.md)) | test_keyboard_rules |
+| O10 | Open combo list: keys move, Enter accepts, other keys close | `src/app/frontend/events.cpp:key_down` | observed ([note](../analysis/evidence/FRONTEND-KEYBOARD.md)) | test_keyboard_rules (portable helper) |
+| O11 | Outside click closes an open combo list | `src/app/frontend/events.cpp:mouse_down` | observed ([note](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md)) | not established |
+| O12 | Name field typing, Backspace, width and length limits | `src/app/frontend/events.cpp:edit_name` | observed ([note](../analysis/evidence/FRONTEND-INVESTIGATION.md)) | test_driver_name_editing, frontend-name-box |
+| O13 | Binding capture: next key press replaces the binding | `src/app/frontend/events.cpp:key_down` | observed ([note](FRONTEND-STATE-GRAPH.md)) | frontend-controls-cancel |
+| O14 | Slider drag and release (volume preview, release sound) | `src/app/frontend/events.cpp:mouse_motion`, `src/app/frontend/events.cpp:mouse_up` | observed ([note](../analysis/evidence/FRONTEND-AUDIO.md)) | frontend-menu-sounds |
+| O15 | Garage description line follows the pointer; click on empty space blanks it | `src/app/frontend/events.cpp:mouse_motion`, `src/app/frontend/events.cpp:mouse_down` | observed ([note](../analysis/evidence/FRONTEND-POSTRACE.md)) | test_garage_hover_line, frontend-garage-hover |
+| O16 | Left panel slide-in on opening | `src/app/frontend/drawing.cpp:draw_slide` | observed ([note](../analysis/evidence/FRONTEND-AUDIO.md)) | mcr_frontend_sequence.py |
+| O17 | Time Trial Escape -> pause box inside the race viewer | `src/app/race/callbacks/finish.cpp:on_pause` | observed ([note](FRONTEND-STATE-GRAPH.md)) | time-trial scenarios (screen captures only) |
+| O18 | Pause box Start again / Cancel race / Ok inside the race viewer | `src/app/race/callbacks/finish.cpp:on_pause`, `src/app/race/dialogs.cpp:run_race_dialog` | observed ([note](FRONTEND-STATE-GRAPH.md)) | time-trial scenarios (screen captures only) |
+| O19 | Finish -> Race again? box; Yes restarts, No -> course selector | `src/app/race/callbacks/finish.cpp:on_finish`, `src/app/race_session.cpp:complete` | observed ([note](../analysis/evidence/FRONTEND-TIME-TRIAL-FINISH.md)) | frontend-time-trial-finish |
+| O20 | Race return codes: cancel, finish, or window close -> frontend screen or exit | `src/app/race_session.cpp:complete` | observed ([note](../analysis/evidence/FRONTEND-AUDIO.md)) | not established |
+| O21 | Escape or other keys inside race pause and finish boxes | `src/app/race/dialogs.cpp:run_race_dialog` | observed ([note](../analysis/evidence/FRONTEND-RACE-BOXES.md)) | test_race_box_input, frontend-race-box-input |
+| O22 | Diagnostic variables open post-race screens and network panels | `src/app/frontend/diagnostics.cpp:configure_diagnostics` | unobserved | frontend-postrace-*, frontend-network-panel-* |
 
 ## Evidence rules
 
@@ -677,11 +676,11 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | --- | --- | --- | --- | --- | --- | --- |
 | cancel_course_selector | selector=fun | exit_confirmation | transitioned | observed | 125 | unit, 2 scen. |
 | cancel_course_selector | selector=time_trial | exit_confirmation | transitioned | observed | 121 | unit, 3 scen. |
-| cancel_course_selector | selector=versus | exit_confirmation | transitioned | observed | 125 | unit, 1 scen. |
+| cancel_course_selector | selector=versus | exit_confirmation | transitioned | observed | 125 | unit, 2 scen. |
 | confirm_selected_course | selector=fun | time_trial_race | transitioned, launch_fun_sandbox | unobserved | - | unit, 1 scen. |
 | confirm_selected_course | selector=fun | unsupported_mode_notice | transitioned, launch_unsupported_championship | observed | 129 | 1 scen. |
 | confirm_selected_course | selector=time_trial | time_trial_race | transitioned, launch_time_trial | observed | 120 | unit, 9 scen. |
-| confirm_selected_course | selector=versus | time_trial_race | transitioned, launch_versus | observed | 124 | unit |
+| confirm_selected_course | selector=versus | time_trial_race | transitioned, launch_versus | observed | 124 | unit, 1 scen. |
 | confirm_selected_course | selector=versus | unsupported_mode_notice | transitioned, launch_unsupported_championship | observed | 123 | unit, 1 scen. |
 | course_next_league | selector=fun | (same) | disabled | observed | 126 | unit |
 | course_next_league | selector=time_trial | (same) | selection_updated | observed | 117 | unit, 6 scen. |
@@ -825,8 +824,8 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | confirm_prompt_yes | return=championship_options,game=split_championship | main_menu | transitioned | observed | 171 | unit, 1 scen. |
 | confirm_prompt_yes | return=course_selector,game=fun | main_menu | transitioned | observed | 178 | unit, 2 scen. |
 | confirm_prompt_yes | return=course_selector,game=time_trial | main_menu | transitioned | observed | 176 | unit, 1 scen. |
-| confirm_prompt_yes | return=course_selector,game=versus | main_menu | transitioned | observed | 229 | unit |
-| confirm_prompt_yes | return=fun_options | main_menu | transitioned | observed | 185 | unit |
+| confirm_prompt_yes | return=course_selector,game=versus | main_menu | transitioned | observed | 229 | unit, 1 scen. |
+| confirm_prompt_yes | return=fun_options | main_menu | transitioned | observed | 185 | unit, 1 scen. |
 | confirm_prompt_yes | return=network_lobby | main_menu | transitioned | inferred | 187 | neither |
 | confirm_prompt_yes `d` | return=network_race_panel | main_menu | transitioned | observed | 188 | neither |
 | confirm_prompt_yes `d` | return=network_status_panel | main_menu | transitioned | unobserved | - | neither |
@@ -904,16 +903,16 @@ Each row is one cited statement; the quote is checked to exist in its file.
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| close_panel | - | exit_confirmation | transitioned | observed | 104 | unit |
+| close_panel | - | exit_confirmation | transitioned | observed | 104 | unit, 1 scen. |
 | confirm_mode_options | - | vehicle_selector | transitioned | observed | 105 | unit, 6 scen. |
-| drag_slider_fun_limit | - | (same) | selection_updated | observed | 102 | unit |
-| drag_slider_fun_money | - | (same) | selection_updated | observed | 103 | unit |
+| drag_slider_fun_limit | - | (same) | selection_updated | observed | 102 | unit, 1 scen. |
+| drag_slider_fun_money | - | (same) | selection_updated | observed | 103 | unit, 1 scen. |
 | key_escape | - | exit_confirmation | transitioned | observed | 260 | 1 scen. |
 | select_fun_capture_flag | - | (same) | selection_updated | observed | 100 | unit, 1 scen. |
 | select_fun_deathmatch | - | (same) | selection_updated | observed | 100 | unit, 1 scen. |
-| select_fun_keep_flag | - | (same) | selection_updated | observed | 100 | unit, 1 scen. |
+| select_fun_keep_flag | - | (same) | selection_updated | observed | 100 | unit, 2 scen. |
 | select_fun_score_limit | - | (same) | selection_updated | observed | 101 | neither |
-| select_fun_time_limit | - | (same) | selection_updated | observed | 101 | neither |
+| select_fun_time_limit | - | (same) | selection_updated | observed | 101 | 1 scen. |
 
 ### main_menu
 
@@ -1034,7 +1033,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| championship_results_ok `d` | - | overall_rating | transitioned | observed | 198 | unit, 1 scen. |
+| championship_results_ok `d` | - | overall_rating | transitioned | observed | 198 | unit, 2 scen. |
 | key_escape `d` | - | (same) | ignored | static | 204 | neither |
 
 ### savegame_lost_confirmation
@@ -1071,12 +1070,12 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | --- | --- | --- | --- | --- | --- | --- |
 | close_panel | - | exit_confirmation | transitioned | observed | 92 | unit, 4 scen. |
 | confirm_split_screen | type=championship | championship_options | transitioned | observed | 91 | unit, 8 scen. |
-| confirm_split_screen | type=fun | fun_options | transitioned | observed | 90 | unit, 5 scen. |
+| confirm_split_screen | type=fun | fun_options | transitioned | observed | 90 | unit, 6 scen. |
 | confirm_split_screen | type=versus | versus_options | transitioned | observed | 90 | unit, 14 scen. |
 | cycle_emblem | - | (same) | selection_updated | observed | 87 | unit, 3 scen. |
 | key_escape | - | exit_confirmation | transitioned | observed | 259 | 1 scen. |
 | select_championship_mode | - | (same) | selection_updated | observed | 89 | 1 scen. |
-| select_fun_mode | - | (same) | selection_updated | observed | 88 | unit, 5 scen. |
+| select_fun_mode | - | (same) | selection_updated | observed | 88 | unit, 6 scen. |
 | select_versus_mode | - | (same) | selection_updated | observed | 88 | unit, 14 scen. |
 
 ### time_trial_pause

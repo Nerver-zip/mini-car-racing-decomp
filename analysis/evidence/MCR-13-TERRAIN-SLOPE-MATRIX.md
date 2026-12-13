@@ -236,7 +236,7 @@ both geometries for the follow behaviour. Plasma's wall bounce on a slope is sti
   | w43 Quantumtorpedo | 5, 4, 3, 2, 1, 0 (504–509) | 5, 4, 3, 2, 1, 0 (504–509) | Z at 510: 0.035694 / 0.035694 |
 
   The earlier w43 "original 5, native 6" entry and the model-2 Z mismatches came from the
-  wrong ellipse. Regression: `tests/fun_projectile_original_trace_test.cpp` (immunity 6 at
+  wrong ellipse. Regression: `tests/fun/fun_projectile_original_trace_test.cpp` (immunity 6 at
   504, 0 after 510, Z at 511) and `analysis/qa_harness/fun_proj_compare.py` (selects the
   model from the snapshot).
 - **D5, float drift after reflection (resolved).** Quantumtorpedo on world 42 drifted to
@@ -366,7 +366,7 @@ path produces, and it is the result recorded above.
   fallback circle (0.135 radius, 1.5 stretch). Participants now require a collision
   ellipse from their model payload (`combat_collision_ellipse`, the same
   `apply_original_model_collision_ellipse` the viewer uses), and
-  `tests/combat_scenario_test.cpp` covers an offset target that the ellipse misses and
+  `tests/fun/combat_scenario_test.cpp` covers an offset target that the ellipse misses and
   the circle hits. The shared front state is in `src/simulation/fun_participant_combat.cpp`.
 - Tilted car: the native `up` vector comes from roll and pitch; the `FUN_0040c850` tilt
   behaviour is not verified. Every prepared run is flat.

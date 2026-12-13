@@ -1,0 +1,55 @@
+# The executables are useful on their own. Python adds the optional
+# hash checks and CTest entries in AssetTests.cmake.
+add_executable(mcr_frontend_image_asset_tests tests/formats/asphalt_duell_frontend_image_asset_test.cpp)
+target_link_libraries(mcr_frontend_image_asset_tests PRIVATE mcr_core)
+
+add_executable(mcr_fun_course_objects_asset_tests tests/fun/fun_course_objects_asset_test.cpp)
+target_link_libraries(mcr_fun_course_objects_asset_tests PRIVATE mcr_vehicle_simulation)
+
+add_executable(mcr_fun_objective_candidates_asset_tests tests/fun/fun_objective_candidates_asset_test.cpp)
+target_link_libraries(mcr_fun_objective_candidates_asset_tests PRIVATE mcr_vehicle_simulation)
+
+add_executable(mcr_fun_pickup_replacement_asset_tests tests/fun/fun_pickup_replacement_asset_test.cpp)
+target_link_libraries(mcr_fun_pickup_replacement_asset_tests PRIVATE mcr_vehicle_simulation)
+
+add_executable(mcr_fun_capture_zone_asset_tests tests/fun/fun_capture_zone_asset_test.cpp)
+target_link_libraries(mcr_fun_capture_zone_asset_tests PRIVATE mcr_vehicle_simulation)
+
+add_executable(mcr_course_payload_asset_tests tests/formats/course_payload_asset_test.cpp)
+target_link_libraries(mcr_course_payload_asset_tests PRIVATE mcr_vehicle_render_data mcr_vehicle_simulation)
+mcr_enable_warnings(mcr_course_payload_asset_tests)
+
+add_executable(mcr_native_race_projection_asset_tests tests/render/native_race_projection_asset_test.cpp)
+target_link_libraries(mcr_native_race_projection_asset_tests PRIVATE mcr_vehicle_render_data mcr_vehicle_simulation)
+mcr_enable_warnings(mcr_native_race_projection_asset_tests)
+
+add_executable(mcr_datfile_asset_tests tests/formats/datfile_asset_test.cpp)
+target_link_libraries(mcr_datfile_asset_tests PRIVATE mcr_core)
+
+add_executable(mcr_msd_asset_tests tests/formats/asphalt_duell_msd_asset_test.cpp)
+target_link_libraries(mcr_msd_asset_tests PRIVATE mcr_core)
+
+add_executable(mcr_record_chain_asset_tests tests/formats/record_chain_asset_test.cpp)
+target_link_libraries(mcr_record_chain_asset_tests PRIVATE mcr_core)
+
+add_executable(mcr_mesh_payload_asset_tests tests/formats/mesh_payload_asset_test.cpp)
+target_link_libraries(mcr_mesh_payload_asset_tests PRIVATE mcr_vehicle_simulation)
+
+add_executable(mcr_original_differential_tests tests/simulation/original_differential_test.cpp)
+target_link_libraries(mcr_original_differential_tests PRIVATE mcr_vehicle_simulation)
+mcr_enable_warnings(mcr_original_differential_tests)
+
+foreach(component IN ITEMS
+    fun_projectile_original_trace
+    fun_terrain_edge_asset
+    fun_layered_terrain_asset
+    fun_slope_firing_asset
+    fun_model_centre_asset
+    fun_emp_missile_pair_asset
+    fun_quantum_return_asset
+    fun_rear_pair_asset
+    fun_upgrade_drive_asset)
+  add_executable(mcr_${component}_tests tests/fun/${component}_test.cpp)
+  target_link_libraries(mcr_${component}_tests PRIVATE mcr_vehicle_simulation)
+  mcr_enable_warnings(mcr_${component}_tests)
+endforeach()

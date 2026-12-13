@@ -89,16 +89,16 @@ does not occur there; the boundary hit alone gives 9.
 
 ## Regression test
 
-`tests/fun_rear_pair_asset_test.cpp`, natural block (asset-gated, skip 77 without the DAT):
+`tests/fun/fun_rear_pair_asset_test.cpp`, natural block (asset-gated, skip 77 without the DAT):
 P0 health 100/94 at 583/584, P0 94 to 85 at 628, P1 60 to 55 at 584, P1 unhurt at 628,
 P0 and P1 positions and velocities at 628 and 629 and P0 velocity at 640 within 1e-6 of the
 rows above. Against the HEAD objects (`op.o`, `cc.o`) the 628 checks fail (P0 takes 16) and
 the new objects pass.
 
 An asset-free synthetic barrier-then-pair test was first attempted in
-`tests/combat_vehicle_collision_test.cpp` and dropped: its spawn overlapped the two cars, which
+`tests/fun/combat_vehicle_collision_test.cpp` and dropped: its spawn overlapped the two cars, which
 made the checks vacuous. The asset-free test is now `test_barrier_contact_follows_the_pair_pass`
-in `tests/fun_vehicle_collision_pass_test.cpp` (see the next section).
+in `tests/fun/fun_vehicle_collision_pass_test.cpp` (see the next section).
 
 ## Fun drive loop (round 21)
 

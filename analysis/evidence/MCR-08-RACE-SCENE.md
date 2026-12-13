@@ -139,7 +139,7 @@ rounding/precision modes and out-of-domain conversions rather than claiming
 the original helper's qword-overflow behavior or full routine compatibility.
 Tests cover positive and negative biased truncation, both screen clamps,
 depth scaling/sign, non-finite values, and bounded-conversion rejection in
-`tests/scene_state_test.cpp`. This helper accepts caller-supplied matrix values;
+`tests/render/scene_state_test.cpp`. This helper accepts caller-supplied matrix values;
 the captured A1 queue point and view inputs below validate one invocation. It
 does not establish a body pose or a complete original/native scene comparison.
 
@@ -170,7 +170,7 @@ The observed projected queue result is X/Y `(5463,2155)` and depth `43945`.
 
 `A1ObservedQueueProjectionFixture` stores only the course/capture metadata,
 camera arguments, binary32 source/matrix/offset values as integer bit patterns,
-and projected result. `tests/scene_state_test.cpp` checks that every bit
+and projected result. `tests/render/scene_state_test.cpp` checks that every bit
 pattern round-trips unchanged and that
 `project_affine_queue_point_bounded` reproduces `(5463,2155,43945)` for those
 inputs. This is a numeric replay of one queue-point projection. The source

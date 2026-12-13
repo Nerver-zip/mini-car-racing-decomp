@@ -1079,7 +1079,7 @@ zero-injection 2P Deathmatch capture `20261207T010353Z-2318028` buys Level-3
 ID-4 Laser and destroys stationary P1 in two aligned shots (`60 -> 20 -> -20`
 at ticks `564`/`577`, `source = 0`, `score[0] = 1`, `id=398`/`399`/`364` audio,
 `Attack Bonus!` split-screen frame `orig-2p-dm-laser-kill.png`), with respawn
-at tick `697` (`120` updates later). `tests/fun_mode_session_test.cpp` replays
+at tick `697` (`120` updates later). `tests/fun/fun_mode_session_test.cpp` replays
 this Laser kill and respawn deterministically. Moving targets, natural 2P
 EMP/ID-8 multi-hit, and multi-player result screens remain unverified. See
 [natural Ammo Up & Laser evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#natural-drive-over-ammo-up-collection-zero-state-injection).

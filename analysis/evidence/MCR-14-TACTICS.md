@@ -196,11 +196,11 @@ control still has rear ID `-1` and controller response byte `+0x140` clear, so
 its rear and hit branches remain closed despite these inputs being mapped.
 
 **Synthetic static regression:**
-`tests/cpu_driver_test.cpp` covers the rear score gate and pulse, the strict
+`tests/versus/cpu_driver_test.cpp` covers the rear score gate and pulse, the strict
 recent-hit lateral predicate and delayed steering override, positive-contact
 Jumpjets selection and fallback steering, contact consumption, byte `+0x141`
 disablement, combined front/special button bits, and inert Easy course-0
-defaults. `tests/original_object_contact_test.cpp` covers independent latch
+defaults. `tests/simulation/original_object_contact_test.cpp` covers independent latch
 window writes, normalized offsets, the strict `+7d0 * 5.0f` and side
 boundaries, signed-byte owner exclusion, DWORD-rounded vehicle position,
 retention, and the read-only const overload. Reproduction,
@@ -212,11 +212,11 @@ c++ -std=c++20 -Wall -Wextra -Wpedantic -Werror -Iinclude \
   src/formats/asphalt_duell_course.cpp \
   src/simulation/cpu_parameters.cpp \
   src/simulation/opponent_course_navigation.cpp \
-  src/simulation/cpu_driver.cpp tests/cpu_driver_test.cpp \
+  src/simulation/cpu_driver.cpp tests/versus/cpu_driver_test.cpp \
   -o /tmp/mcr14-tactics/cpu-driver-test
 /tmp/mcr14-tactics/cpu-driver-test
 c++ -std=c++20 -Wall -Wextra -Wpedantic -Werror -Iinclude \
-  src/simulation/original_object_contact.cpp tests/original_object_contact_test.cpp \
+  src/simulation/original_object_contact.cpp tests/simulation/original_object_contact_test.cpp \
   -o /tmp/mcr14-tactics/object-contact-test
 /tmp/mcr14-tactics/object-contact-test
 ```

@@ -1,0 +1,99 @@
+#pragma once
+
+#include "mcr/app/frontend_state.hpp"
+#include "mcr/app/fun_loadout.hpp"
+#include "mcr/simulation/cpu_parameters.hpp"
+#include "mcr/simulation/fun_mode_session.hpp"
+#include "mcr/simulation/versus_grid.hpp"
+#include "mcr/simulation/versus_results.hpp"
+#include "mcr/simulation/versus_roster.hpp"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace mcr::app {
+
+enum class RaceExit { cancelled, finished, window_closed, failed };
+
+// Selector 6 owns these across races. Starting slots can change without
+// reassigning participant IDs, accumulated points or purchase queues.
+struct VersusSettings {
+    simulation::CpuDifficulty difficulty;
+    std::uint8_t laps;
+    std::uint32_t money;
+    std::uint32_t seed;
+    simulation::OriginalVersusCpuRoster roster;
+    std::uint32_t objects_rng;
+    std::array<std::int32_t, 8> points{};
+    simulation::VersusGridState starts{};
+    std::uint32_t races{};
+};
+
+// Course record shared with a frontend session. `best_ticks` is read at race
+// entry and updated whenever a finished attempt beats it.
+struct FrontendRaceRecord {
+    std::optional<std::int32_t> best_ticks;
+    bool improved{};
+    std::optional<VersusSettings> versus;
+    struct VersusFinish {
+        std::size_t participant{};
+        simulation::VersusAward award{};
+        std::string cpu_name;
+    };
+    std::vector<VersusFinish> versus_finish;
+    // Present only for an offline Fun practice session.
+    std::optional<simulation::FunModeSessionConfig> fun_session;
+    // Per-participant results from the finished session, in standings order.
+    std::vector<simulation::FunStanding> fun_standings;
+    // The player loadout is shared by Fun and Versus.
+    std::optional<VehicleLoadout> fun_loadout;
+    std::optional<simulation::FunRefillState> fun_equipment;
+    // The pilot's up, down, left and right SDL scancodes; zeros keep the
+    // standalone arrows/WASD mapping.
+    std::array<std::uint16_t, 4U> drive_scancodes{};
+    std::array<std::uint16_t, 3U> fun_front_scancodes{};
+    std::uint16_t fun_rear_scancode{};
+    std::uint16_t fun_extra_scancode{};
+};
+
+// The menu freezes these choices before it hands the window to the race.
+// The diagnostic viewer has its own CLI and replay options.
+struct RaceLaunch {
+    std::size_t course{};
+    std::size_t model{};
+    std::size_t paint{};
+    unsigned master_volume{};
+    CarGraphicsQuality car_graphics{};
+    bool realistic_car_shadow{};
+    FrontendRaceRecord record;
+
+    [[nodiscard]] bool fun() const noexcept { return record.fun_session.has_value(); }
+    [[nodiscard]] bool time_trial() const noexcept { return !fun() && !record.versus; }
+};
+
+struct RaceReturn {
+    bool keep_running;
+    bool save_profile;
+};
+
+// One owner for the roster between the setup menu and consecutive races.
+// No window, timing, file access or QA environment is required here.
+class RaceSession {
+  public:
+    // Called once when Versus options are accepted, before buying a vehicle.
+    void begin_versus(const FrontendNavigationState &state, std::uint32_t seed);
+    [[nodiscard]] RaceLaunch prepare(const FrontendNavigationState &state);
+    // Return the launch record even after cancellation or a window close.
+    [[nodiscard]] RaceReturn complete(FrontendNavigationState &state, RaceLaunch race,
+                                      RaceExit exit);
+    [[nodiscard]] const std::optional<VersusSettings> &versus() const noexcept { return versus_; }
+
+  private:
+    std::optional<VersusSettings> versus_;
+};
+
+} // namespace mcr::app

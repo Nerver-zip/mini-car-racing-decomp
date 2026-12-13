@@ -1,0 +1,45 @@
+function(mcr_python_test name script)
+  add_test(NAME "${name}"
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/${script}")
+endfunction()
+
+add_test(NAME inventory-tool
+  COMMAND "${Python3_EXECUTABLE}" -m unittest discover
+          -s "${CMAKE_CURRENT_SOURCE_DIR}/tests" -p "test_inventory.py")
+mcr_python_test(fun-smoke-controlled-input test_fun_smoke_controlled_input.py)
+mcr_python_test(vehicle-resource-map-verifier test_vehicle_resource_verifier.py)
+mcr_python_test(mcr06-visibility-resource-decoder test_mcr06_visibility_decoder.py)
+mcr_python_test(mcr03-dat-read-trace test_mcr03_dat_read_trace.py)
+mcr_python_test(mcr06-stage-matrix-preservation test_mcr06_stage_matrix_preservation.py)
+add_test(NAME datfile-catalog-cli
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/tests/datfile_catalog_cli_test.py"
+          "$<TARGET_FILE:mcr_datfile_catalog>")
+add_test(NAME docs-validation
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/analysis/scripts/check_docs.py"
+          --root "${CMAKE_CURRENT_SOURCE_DIR}")
+mcr_python_test(docs-validator-unit test_check_docs.py)
+mcr_python_test(qa-harness-unit test_qa_harness.py)
+mcr_python_test(fun-audio-compare-unit test_fun_audio_compare.py)
+mcr_python_test(fun-upgrade-runtime-unit test_fun_upgrade_runtime.py)
+mcr_python_test(fun-drive-compare-unit test_fun_drive_compare.py)
+
+include(cmake/OracleTests.cmake)
+
+add_test(NAME inventory-audit-unit
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/analysis/scripts/test_mcr_preservation_audit.py")
+add_test(NAME inventory-audit-check
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/analysis/scripts/mcr_preservation_audit.py"
+          --check)
+add_test(NAME qa-harness-local-integration
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_qa_harness_integration.py"
+          --ctest-skip-77)
+set_tests_properties(qa-harness-local-integration
+  PROPERTIES SKIP_RETURN_CODE 77)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  mcr_python_test(headless-runner-safety test_headless_runner.py)
+endif()

@@ -83,7 +83,7 @@ runtime event. The original state trace provides that runtime evidence.
 
 ## Native comparison
 
-`tests/fun_flag_world_test.cpp` now replays the captured contact and capture
+`tests/fun/fun_flag_world_test.cpp` now replays the captured contact and capture
 windows through the native `FunFlagWorld` and shared
 `original_object_contact()` implementation. It uses the original captured
 vehicle values `+0x7e0 = 0.0452568382`, `+0x7e4 = 0.5072847605`, and

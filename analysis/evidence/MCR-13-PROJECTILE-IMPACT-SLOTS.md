@@ -154,7 +154,7 @@ Limits (observed and inferred): the replay fire tick is calibrated to the Origin
 - `include/mcr/simulation/combat_scenario.hpp`, `src/simulation/combat_scenario.cpp`, `include/mcr/simulation/fun_participant_combat.hpp`, `src/simulation/fun_participant_combat.cpp`: the list is fed per participant by `add(hits)` and `add_terrain(expired)` and advanced once per tick.
 - `src/app/native_original_drive_loop.cpp`: `projectile_impacts` beside the Laser and EMP lists. Fed by `add(hits)` and `add_terrain(world().expired())`; hosted front worlds feed `add_terrain(expired(i))`.
 - `src/app/native_race_viewer.cpp`: loads DAT 357 banks 130138 (slot 11, 10 frames), 178661 (slot 13, 19 frames), 565031 (slot 19, 9 frames) and 575374 (slot 20, 29 frames), selected by slot in the draw switch. The draw path is the existing EMP compositor path.
-- `tests/fun_projectile_impact_test.cpp` (`fun-projectile-impact`): captured timelines for Missile, MG, Homing, Plasma, Quantumtorpedo and Disruptor; the ID 0 gate; the terrain slot table; the terrain expiry filter; MG and Plasma ground terrain timelines.
+- `tests/fun/fun_projectile_impact_test.cpp` (`fun-projectile-impact`): captured timelines for Missile, MG, Homing, Plasma, Quantumtorpedo and Disruptor; the ID 0 gate; the terrain slot table; the terrain expiry filter; MG and Plasma ground terrain timelines.
 - `analysis/qa_harness/fun_proj_compare.py`: `compare_impact_effects` (slot-filtered, with the best constant tick offset reported); `fun_pair_compare.py` runs the same comparison for pair replays.
 - `analysis/scripts/mcr-fun-frontend-smoke.py`: the EMP impact hit check accepts weapon 3 when the Missile match flag is set.
 
@@ -286,7 +286,7 @@ Replays use `analysis/qa_harness/fun_pair_replay.cpp` compiled against `build/de
 - `include/mcr/simulation/fun_projectile_impact_effects.hpp`: slot definitions for 14 (4 ticks per frame, 22 frames) and 24 (4, 25), both one-shot.
 - `CombatScenario` step 5: after `FunVehicleLifecycle::post_step` for a destroyed participant, the burst and the effect use the render anchor stored at the end of the previous tick (`Participant::render_anchor`). This reproduces the Original's pre-teleport anchor in both captures. Without a shared cosmetic state the burst uses a local LCG.
 - Fun drive loop: the same call sits right after `fun_lifecycle->post_step`, before the low-health latch (the Original evaluates the latch at `0x420653`, after the destroyed loop). It uses the current pose as the anchor (approximation, not verified). Tick index: `state.tick - 1`, the same convention as the destruction cue.
-- Tests: `tests/fun_destruction_effects_test.cpp` (ctest `fun-destruction-effects`, no asset data) pins the 499 and 584 end states, the 8 and 9 spawn counts, the tick-parity slot, the record fields and the countdown after one update.
+- Tests: `tests/fun/fun_destruction_effects_test.cpp` (ctest `fun-destruction-effects`, no asset data) pins the 499 and 584 end states, the 8 and 9 spawn counts, the tick-parity slot, the record fields and the countdown after one update.
 
 ### Pickup stream and existing pins
 
@@ -324,7 +324,7 @@ Pinned build SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab2
 
 ### Per-model centre (native, asset-pinned)
 
-`original_model_contact_anchors` on the canonical DAT. The variant changes only the colour resource; both variants give the same bits (`tests/fun_model_centre_asset_test.cpp`, ctest `fun-model-centre-local-asset`, skips with status 77 without the DAT).
+`original_model_contact_anchors` on the canonical DAT. The variant changes only the colour resource; both variants give the same bits (`tests/fun/fun_model_centre_asset_test.cpp`, ctest `fun-model-centre-local-asset`, skips with status 77 without the DAT).
 
 | Model | Variant 8 resource | `field_7dc` bits | Value |
 | ---: | ---: | --- | ---: |
@@ -354,7 +354,7 @@ Pinned build SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab2
 - `run_fun_destroyed_pass` (`include/mcr/simulation/fun_destruction_effects.hpp`) is the one destroyed pass for the local car (`src/app/native_original_drive_loop.cpp`), `FunQaStationaryParticipants::post_step` and `FunExtraFrontHost::post_step`. It runs after each car's lifecycle `post_step`, uses the anchor stored at the end of the previous update, and stores the current anchor. The drive loop passes `state.tick - 1` as the coordinator tick. Burst and explosion run only when the cosmetic state and effect pool are given.
 - The local latch now runs after the QA and hosted destroyed passes (`0x420653` follows the destroyed loop). Consequence: the QA and hosted low-health latches of the same update precede the local latch. The Original's order between separate cars' latches is not verified.
 - Anchor rounding follows the x86 order: `float(pos)` and `float(forward)` before the multiply, as in `original_attached_effect_position`.
-- Not captured: no headless run destroys a QA fixture or hosted car, because the drive loop needs an SDL window (build-checked and unit-tested only, `tests/fun_destruction_effects_test.cpp`).
+- Not captured: no headless run destroys a QA fixture or hosted car, because the drive loop needs an SDL window (build-checked and unit-tested only, `tests/fun/fun_destruction_effects_test.cpp`).
 
 ### Open after round 23
 

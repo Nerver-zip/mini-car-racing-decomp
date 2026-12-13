@@ -63,7 +63,7 @@ neither routine. It is replaced by `original_projectile_point_in_triangle_2d` an
 Sensitivity, from a one-off sampling probe of near-edge points (not committed): the float and 53-bit
 sign disagree on 882 of 73440 samples on course 10 (1.2%) and on 8368 of 261840 on course 40 (3.2%).
 
-Pinned case (`tests/original_point_containment_test.cpp`, asset-free, ctest `original-point-containment`):
+Pinned case (`tests/simulation/original_point_containment_test.cpp`, asset-free, ctest `original-point-containment`):
 course 10 face (8, 9, 10), point `(-2.9889636, 1.7548561)` on the hypotenuse, float32 operands.
 - Projectile query: cross `+2.42e-8` on the hypotenuse, rejects (`inside == false`).
 - Car query: `dy = float(v10.y - v9.y) = -3.5999999046` (exact `-3.5999999531`), so the stored cross
@@ -138,7 +138,7 @@ Interpretation (observed where stated):
 - The closed-gate branch of D1 is observed only at trajectory level (round 52, tick 526, z 0.554 over
   ground 0, shot live, direction unchanged; [MCR-13-TERRAIN-COVERAGE.md](MCR-13-TERRAIN-COVERAGE.md)).
 
-The asset-gated test `tests/fun_layered_terrain_asset_test.cpp` (ctest `fun-layered-terrain-local-asset`)
+The asset-gated test `tests/fun/fun_layered_terrain_asset_test.cpp` (ctest `fun-layered-terrain-local-asset`)
 pins the course-10 census, the ground layer at the deck and the road, the layer switch point, and the
 edge gate at the deck wall. It passes with the DAT and exits 77 without it.
 

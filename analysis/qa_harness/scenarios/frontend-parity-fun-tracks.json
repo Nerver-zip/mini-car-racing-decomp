@@ -314,6 +314,20 @@
       "action": "click",
       "x": 319,
       "y": 261,
+      "expect": "race_results",
+      "capture": "dm_result"
+    },
+    {
+      "action": "click",
+      "x": 319,
+      "y": 386,
+      "expect": "overall_rating",
+      "capture": "dm_rating"
+    },
+    {
+      "action": "click",
+      "x": 319,
+      "y": 386,
       "expect": "course_selector",
       "capture": "dm_return",
       "expect_course": 0

@@ -441,7 +441,7 @@ const CombatTickRecord& CombatScenario::step(FunVehicleObserver observer, void* 
         combat_.observe_vehicle_self_damage(p.spec.id, p.car);
 
     // 2d. Extra action (Jumpjets, Nitro). The drive loop samples the extra key after the
-    //     vehicle step and the car-to-car pass (native_original_drive_loop.cpp, the
+    //     vehicle step and the car-to-car pass (app/drive/fun_actions.cpp, the
     //     activate_fun_jumpjet / activate_fun_nitro pair), so the same order is kept here.
     for (auto& p : participants_) {
         // RVA 0x47f50 samples all bindings, even when an empty slot

@@ -99,8 +99,8 @@ Static recovery covers the other source profile rows and all three difficulty tr
 ## Implementation / tests
 
 - Public API: `include/mcr/simulation/cpu_parameters.hpp`; typed source values and difficulty transform: `src/simulation/cpu_parameters.cpp`.
-- Asset-free regression: `tests/cpu_parameters_test.cpp` checks the Easy profile-24 capture vector including its generated `+0x144`, Medium/Hard transformations, all 64 runtime profile ids, and invalid selectors.
-- Reproduction command: `c++ -std=c++20 -Wall -Wextra -Wpedantic -Iinclude src/simulation/cpu_parameters.cpp tests/cpu_parameters_test.cpp -o /tmp/mcr14-cpu-parameters-test && /tmp/mcr14-cpu-parameters-test` (pass).
+- Asset-free regression: `tests/versus/cpu_parameters_test.cpp` checks the Easy profile-24 capture vector including its generated `+0x144`, Medium/Hard transformations, all 64 runtime profile ids, and invalid selectors.
+- Reproduction command: `c++ -std=c++20 -Wall -Wextra -Wpedantic -Iinclude src/simulation/cpu_parameters.cpp tests/versus/cpu_parameters_test.cpp -o /tmp/mcr14-cpu-parameters-test && /tmp/mcr14-cpu-parameters-test` (pass).
 - No Wine run, native gameplay comparison, or CPU decision comparison was performed for this subtask.
 
 ## Versus CPU roster and budgeted setup
@@ -136,8 +136,8 @@ The high-budget local `versus-2` capture at `analysis/raw/qa-harness/readiness/v
 ### Implementation and reproduction
 
 - Portable setup: `include/mcr/simulation/versus_roster.hpp` and `src/simulation/versus_roster.cpp`. The output includes the accepted profile draw history, purchase draw sites/states, car choice/category/model, paint/resource, remaining loadout fields, cursor, and final RNG state for initial pickup setup.
-- Asset-free regression: `tests/versus_roster_test.cpp` checks the seven-CPU low-budget capture, profile duplicate retry and raw-32767 safety case, high-budget purchases, and a discriminating 19,999/20,000 car-price boundary from the static 45/35 calculation.
-- Reproduce: `c++ -std=c++20 -Wall -Wextra -Wpedantic -Iinclude src/simulation/cpu_parameters.cpp src/simulation/versus_roster.cpp tests/versus_roster_test.cpp -o /tmp/mcr14-versus-roster-test && /tmp/mcr14-versus-roster-test` (pass).
+- Asset-free regression: `tests/versus/versus_roster_test.cpp` checks the seven-CPU low-budget capture, profile duplicate retry and raw-32767 safety case, high-budget purchases, and a discriminating 19,999/20,000 car-price boundary from the static 45/35 calculation.
+- Reproduce: `c++ -std=c++20 -Wall -Wextra -Wpedantic -Iinclude src/simulation/cpu_parameters.cpp src/simulation/versus_roster.cpp tests/versus/versus_roster_test.cpp -o /tmp/mcr14-versus-roster-test && /tmp/mcr14-versus-roster-test` (pass).
 - No original runtime recapture or full-versus decision comparison was performed as part of this roster source update. Existing gameplay captures are local references, not redistributed fixtures.
 
 ### Local paint assignment

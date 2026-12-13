@@ -356,7 +356,7 @@ Divergences found:
   lethal damage. Self-sourced environmental hits (lava, type-2 hazard) call the
   same helper with the car's own index. Solo play is unchanged except after a
   non-self source, which solo play does not produce. Test:
-  `fun-damage-effects` (`tests/fun_damage_effects_test.cpp`).
+  `fun-damage-effects` (`tests/fun/fun_damage_effects_test.cpp`).
 - **D2 fixed.** `TimeTrialSession::update_countdown` now calls
   `record_fun_damage_penalty` after the 1,000,000 start-line damage, with the
   car's own index as the source, as `FUN_00420fb0` does. The countdown path

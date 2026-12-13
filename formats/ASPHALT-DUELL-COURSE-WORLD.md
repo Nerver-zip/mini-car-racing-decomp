@@ -206,7 +206,7 @@ and `src/formats/asphalt_duell_course.cpp`. It bounds the payload, relative
 pointer arithmetic, map rows and cells, counts and extents; rejects invalid
 active triangle indices and out-of-range map pattern offsets; and preserves
 unknown fields. Synthetic parser, malformed-input, geometry-preparation and
-camera checks live in `tests/course_payload_test.cpp`. The optional canonical
+camera checks live in `tests/formats/course_payload_test.cpp`. The optional canonical
 asset test checks all 50 selector-table candidates. Canonical resources are loaded by
 `mcr_track_viewer` from the user-supplied local DAT file. The viewer does not
 hash that file at runtime; verify the canonical SHA-256 before use.

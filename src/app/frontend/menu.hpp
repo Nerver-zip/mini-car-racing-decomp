@@ -1,0 +1,135 @@
+#pragma once
+
+#include "assets.hpp"
+#include "mcr/app/frontend_controls.hpp"
+#include "mcr/app/frontend_garage.hpp"
+#include "mcr/app/native_vehicle_preview.hpp"
+#include "mcr/app/race_session.hpp"
+#include "mcr/platform/sdl_audio_backend.hpp"
+
+#include <SDL3/SDL.h>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <functional>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace mcr::app::frontend {
+
+// Each visit to the frontend owns a renderer. Destroy it before the race
+// takes over the shared window and creates its GL context.
+class Menu {
+  public:
+    Menu(SDL_Window *window, const MenuAssets &media, FrontendNavigationState &state,
+         RaceSession &races, std::size_t &capture_sequence_index, std::function<void()> persist);
+    ~Menu();
+
+    enum class Result { quit, race };
+    [[nodiscard]] Result run(bool play_intro);
+
+  private:
+    SDL_Window *window;
+    const MenuAssets &media;
+    FrontendNavigationState &state;
+    RaceSession &races;
+    std::size_t &capture_sequence_index;
+    std::function<void()> persist;
+    using Renderer = std::unique_ptr<SDL_Renderer, decltype(&SDL_DestroyRenderer)>;
+    using Texture = std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)>;
+    static Renderer create_renderer(SDL_Window *window);
+    static Texture create_canvas(SDL_Renderer *renderer);
+    Renderer renderer;
+    platform::SdlAudioBackend audio_backend;
+
+    int play_sound(const audio::AudioClip &clip);
+    void update_stinger();
+    // The Not qualified and New league screens sound while they are open
+    // and their button stops the sound.
+    std::uint16_t stinger{};
+    int stinger_voice{-1};
+
+    void activate_control(const FrontendControl &control, std::optional<float> pointer_x);
+    bool handle_event(SDL_Event &event);
+    void key_down(const SDL_KeyboardEvent &event);
+    bool release_enter();
+    bool mouse_motion(SDL_Event &event);
+    bool mouse_down(SDL_Event &event);
+    bool mouse_up(SDL_Event &event);
+    void edit_name(unsigned char character);
+
+    bool launch_race = false;
+    bool quit_process = false;
+    int focused = -1;
+    int underlying_focus = -1;
+    // Focus a parent panel had when it opened a child (main, Drivers).
+    std::map<FrontendScreen, int> parent_focus;
+    // Button the Controls screen was last left with.
+    int configuration_focus = -1;
+    int first_run_configuration_focus = -1;
+    // Control Enter went down on; it is activated on release.
+    int enter_pressed = -1;
+    // Push control holding the left button; it activates on release.
+    int mouse_pressed = -1;
+    bool mouse_over_pressed = false;
+    // Game-menu button that opened the current child screen; the original
+    // keeps it focused on return.
+    std::optional<FrontendAction> menu_focus;
+    // Control under the last pointer movement; it keeps the focus when the
+    // pointer leaves, so returning to it is silent.
+    int hovered = -1;
+    int garage_hover = -1; // Control under the pointer in the garage.
+    // Set with the slide sound; the next draw animates the panel in.
+    bool slide_pending = false;
+    std::optional<std::pair<FrontendScreen, bool>> last_view;
+    bool text_input_active = false;
+    bool volume_dragging = false;
+    // Versus/Fun slider held by the pointer.
+    std::optional<FrontendControl> dragged_slider;
+
+    [[nodiscard]] FrontendScreen visible_screen() const;
+    void update_focus();
+    bool advance_garage();
+    void update_vehicle(const FrontendNavigationState &visible);
+    void update_course(const FrontendNavigationState &visible);
+    void draw();
+    void draw_slide(const FrontendComposeAssets &assets,
+                    const std::vector<FrontendControl> &controls);
+    unsigned pointer_frame() const;
+    void present_with_pointer(const std::optional<std::filesystem::path> &capture);
+
+    std::unique_ptr<NativeVehiclePreview> vehicle_preview;
+    std::vector<std::uint8_t> vehicle_pixels;
+    // Screens are composed in software from template widgets.
+    render::FrontendCanvas canvas;
+    std::vector<std::uint16_t> course_preview_pixels;
+    Texture canvas_texture;
+    std::chrono::steady_clock::time_point preview_epoch = std::chrono::steady_clock::now();
+    std::size_t preview_course = state.selected_course;
+    std::uint32_t preview_restarts = state.course_preview_restarts;
+    // Kept for the whole session: reopening the garage does not restart
+    // the original's counters.
+    GarageAnimation garage_animation;
+    std::optional<std::pair<int, int>> mouse;
+
+    const char *capture_env = std::getenv("MCR_FRONTEND_CAPTURE");
+    bool capture_requested = capture_env != nullptr && *capture_env != '\0';
+    const char *capture_sequence_env = std::getenv("MCR_FRONTEND_CAPTURE_SEQUENCE");
+    const bool capture_sequence = capture_sequence_env != nullptr && *capture_sequence_env != '\0';
+    // QA: captures take the pointer only with a frame number or "live".
+    const char *const pointer_qa = std::getenv("MCR_FRONTEND_POINTER_FRAME");
+    std::optional<unsigned> fixed_pointer_frame;
+    // QA: captured garage items stay at frame 0 unless "control:counter"
+    // pairs (or "@file") fix them or "live" lets them run.
+    const char *const garage_qa = std::getenv("MCR_FRONTEND_GARAGE_FRAMES");
+    const bool garage_live =
+        garage_qa ? std::string_view(garage_qa) == "live" : !capture_sequence && !capture_requested;
+};
+
+} // namespace mcr::app::frontend

@@ -1,0 +1,125 @@
+find_package(SDL3 3.2 CONFIG REQUIRED)
+find_package(OpenGL REQUIRED)
+
+add_library(mcr_native_renderer STATIC
+  src/render/native_renderer.cpp
+  src/render/native/face_rasterizer.cpp
+  src/render/native/gl_context.cpp
+  src/render/native/mesh_upload.cpp
+  src/render/native/overlays.cpp
+  src/render/native/scanline_pass.cpp
+)
+target_include_directories(mcr_native_renderer
+  PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_link_libraries(mcr_native_renderer
+  PUBLIC mcr_vehicle_render_data SDL3::SDL3
+  PRIVATE OpenGL::GL)
+target_compile_features(mcr_native_renderer PUBLIC cxx_std_20)
+
+add_executable(mcr_vehicle_viewer src/app/native_vehicle_viewer.cpp)
+target_link_libraries(mcr_vehicle_viewer PRIVATE mcr_native_renderer)
+
+add_library(mcr_native_race_app STATIC
+  src/app/native_race_viewer.cpp
+  src/app/race/audio.cpp
+  src/app/race/diagnostics.cpp
+  src/app/race/dialogs.cpp
+  src/app/race/inspection.cpp
+  src/app/race/loop.cpp
+  src/app/race/random.cpp
+  src/app/race/viewer.cpp
+
+  src/app/race/assets/course.cpp
+  src/app/race/assets/dat.cpp
+  src/app/race/assets/destruction.cpp
+  src/app/race/assets/sprites.cpp
+  src/app/race/assets/vehicle.cpp
+
+  src/app/race/callbacks/captures.cpp
+  src/app/race/callbacks/finish.cpp
+  src/app/race/callbacks/fun.cpp
+  src/app/race/callbacks/original.cpp
+  src/app/race/callbacks/session.cpp
+  src/app/race/callbacks/versus.cpp
+
+  src/app/race/scene/compositor.cpp
+  src/app/race/scene/debris.cpp
+  src/app/race/scene/drive.cpp
+  src/app/race/scene/effects.cpp
+  src/app/race/scene/experimental_debris.cpp
+  src/app/race/scene/explosion.cpp
+  src/app/race/scene/frame.cpp
+  src/app/race/scene/hud.cpp
+  src/app/race/scene/hud_frame.cpp
+  src/app/race/scene/other_cars.cpp
+  src/app/race/scene/presentation.cpp
+  src/app/race/scene/projectiles.cpp
+  src/app/race/scene/projection.cpp
+
+  src/app/drive/effects.cpp
+  src/app/drive/events.cpp
+  src/app/drive/fixtures.cpp
+  src/app/drive/fun.cpp
+  src/app/drive/fun_actions.cpp
+  src/app/drive/fun_step.cpp
+  src/app/drive/loop.cpp
+  src/app/drive/presentation.cpp
+  src/app/drive/replay.cpp
+  src/app/drive/script.cpp
+  src/app/drive/time_trial.cpp
+  src/app/drive/versus.cpp
+
+  src/platform/sdl_audio_backend.cpp
+  src/app/native_drive_loop.cpp
+  src/app/native_original_drive_loop.cpp)
+target_include_directories(mcr_native_race_app PRIVATE src/app)
+target_link_libraries(mcr_native_race_app
+  PUBLIC mcr_native_renderer mcr_race_session
+  PRIVATE mcr_race_options)
+target_compile_features(mcr_native_race_app PUBLIC cxx_std_20)
+
+add_executable(mcr_race_viewer src/app/native_race_viewer_entry.cpp)
+target_link_libraries(mcr_race_viewer PRIVATE mcr_native_race_app)
+
+if(MCR_BUILD_TESTS)
+  add_executable(mcr_sdl_audio_backend_tests tests/audio/sdl_audio_backend_test.cpp
+    src/platform/sdl_audio_backend.cpp)
+  target_link_libraries(mcr_sdl_audio_backend_tests PRIVATE mcr_core SDL3::SDL3)
+  add_test(NAME sdl-audio-dummy COMMAND "${CMAKE_COMMAND}" -E env
+    SDL_AUDIO_DRIVER=dummy "$<TARGET_FILE:mcr_sdl_audio_backend_tests>")
+  add_test(NAME sdl-audio-unavailable COMMAND "${CMAKE_COMMAND}" -E env
+    SDL_AUDIO_DRIVER=mcr-invalid-driver "$<TARGET_FILE:mcr_sdl_audio_backend_tests>" fail)
+endif()
+
+add_library(mcr_native_track_renderer STATIC src/render/native_track_renderer.cpp)
+target_include_directories(mcr_native_track_renderer
+  PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_link_libraries(mcr_native_track_renderer
+  PUBLIC mcr_vehicle_render_data SDL3::SDL3
+  PRIVATE OpenGL::GL)
+target_compile_features(mcr_native_track_renderer PUBLIC cxx_std_20)
+
+add_executable(mcr_track_viewer src/app/native_track_viewer.cpp)
+target_link_libraries(mcr_track_viewer PRIVATE mcr_native_track_renderer)
+
+mcr_enable_warnings(mcr_native_renderer mcr_native_track_renderer mcr_vehicle_viewer
+  mcr_race_viewer mcr_track_viewer mcr_native_race_app)
+
+target_sources(mini-car-racing PRIVATE
+  src/app/native_frontend.cpp
+  src/app/frontend/assets.cpp
+  src/app/frontend/diagnostics.cpp
+  src/app/frontend/drawing.cpp
+  src/app/frontend/events.cpp
+  src/app/frontend/intro.cpp
+  src/app/frontend/menu.cpp
+  src/app/frontend/race.cpp
+  src/app/native_vehicle_preview.cpp
+)
+target_link_libraries(mini-car-racing
+  PRIVATE mcr_frontend_compose mcr_native_race_app SDL3::SDL3)
+target_compile_definitions(mini-car-racing PRIVATE MCR_HAS_NATIVE_FRONTEND=1)
+add_executable(mcr_frontend_preview_states
+  tools/frontend_preview_states.cpp src/app/native_vehicle_preview.cpp)
+target_link_libraries(mcr_frontend_preview_states
+  PRIVATE mcr_frontend_compose mcr_native_race_app SDL3::SDL3)

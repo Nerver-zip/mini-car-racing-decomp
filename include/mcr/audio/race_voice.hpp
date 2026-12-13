@@ -2,7 +2,7 @@
 
 // Race voice policy (MCR-13 round 17). Portable: no SDL, no filesystem. The native race viewer
 // builds the mixer parameters of its one-shots and vehicle loops here, and
-// the offline playback tests (tests/combat_audio_playback_test.cpp) use the same functions, so
+// the offline playback tests (tests/audio/combat_audio_playback_test.cpp) use the same functions, so
 // the gain, positional flag and loop flag they check are the ones the viewer passes to the mixer.
 
 #include "mcr/audio/audio_mixer.hpp"

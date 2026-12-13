@@ -254,7 +254,7 @@ at `0x422c51`, `add eax,0xbb8` at `0x422c8a`), so the flags are `[eax+0x194]`
 
 ## Tests
 
-- `tests/vehicle_collision_test.cpp`, target `mcr_vehicle_collision_tests`,
+- `tests/simulation/vehicle_collision_test.cpp`, target `mcr_vehicle_collision_tests`,
   ctest name `vehicle-collision`. Checks: corners and AABB for yaw 0 and a
   quarter turn; dirty latch and separation; alive gate; height gate; head-on
   contact with hand-derived velocities (first `(2.7638, −0.2492)`, second
@@ -262,13 +262,13 @@ at `0x422c51`, `add eax,0xbb8` at `0x422c8a`), so the flags are `[eax+0x194]`
   flag (amount 45, intensity 1058); stationary overlap (zero amounts, no
   spark); protection window (15 applied, 45 blocked and consumes the charge);
   loadout helper and unchanged refill mapping.
-- `tests/fun_session_lifecycle_test.cpp`, ctest `fun-session-lifecycle`: the
+- `tests/fun/fun_session_lifecycle_test.cpp`, ctest `fun-session-lifecycle`: the
   Ram-Booster flag is inert without collisions; defaults have no fixture,
   flag or collision; owner-only rear equivalence (`deploy` + `contact_pass`
   equals `step`); multiple sessions in one process reproduce standalone
   telemetry; exhaustion and refill for front and rear items; protection
   followed by a credited kill and a 120-update respawn.
-- `tests/fun_garage_transfer_test.cpp`, ctest `fun-garage-transfer`: all eight
+- `tests/fun/fun_garage_transfer_test.cpp`, ctest `fun-garage-transfer`: all eight
   models, driven through the garage purchase and upgrade functions.
 - The head-on expectations were re-derived by hand from the decoded formulas
   and agree with the implementation.
@@ -319,7 +319,7 @@ state established before the contact by a research-only shim switch; **inferred*
   `FUN_PREPARE_RAM_BOOSTER` / `FUN_PREPARE_RAM_TICK` (research only). Both are gated
   and absent from normal runs. Native comparison: `analysis/qa_harness/collision_compare.py`
   with `collision_native_replay.cpp`. Tests: `captured-original-contact` regression in
-  `tests/vehicle_collision_test.cpp` (tick 468 inputs and original outputs); head-on
+  `tests/simulation/vehicle_collision_test.cpp` (tick 468 inputs and original outputs); head-on
   expectations updated to `e = 0.45077` (velocities `(2.7600, -0.2497)` and `(7.2400, 0.2497)`).
 
 ## Purchased Ram-Booster car-to-car contact (round 3, 2026-12-07)
@@ -361,8 +361,8 @@ from the observed rows.
   is 100 to 99 in both. P0 and P1 position and velocity agree within 1e-7 on every tick 498..700.
   This path uses the steering anchor fix described in `MCR-13-PAIR-REPLAY-STEERING.md`; the
   trajectories agree only with that change.
-- **Regression.** `tests/vehicle_collision_test.cpp` (`test_captured_original_ram_booster_contact`,
-  asset-free, tick 598 bodies from the original) and `tests/fun_rear_pair_asset_test.cpp`
+- **Regression.** `tests/simulation/vehicle_collision_test.cpp` (`test_captured_original_ram_booster_contact`,
+  asset-free, tick 598 bodies from the original) and `tests/fun/fun_rear_pair_asset_test.cpp`
   (`fun-rear-pair-local-asset`, the same pair through `CombatScenario`, plus the control).
 - **Native change:** none. Every observed value matched without a code change in
   `vehicle_collision.*`; the native fix needed for these contacts is the steering anchor binding
@@ -399,7 +399,7 @@ native test reproduces it; **inferred** = a reasoned step.
   "mass" in `FunCollisionInputs` and `VehicleCollisionBody` is therefore a misnomer kept for the API.
 - **Native.** `include/mcr/simulation/vehicle_collision_extents.hpp`: `original_collision_extents_from_bounds`,
   `original_vehicle_collision_extents`, `original_vehicle_collision_inputs` (extents plus nominal speed,
-  with the purchased levels). Test `vehicle-collision-extents` (`tests/vehicle_collision_extents_test.cpp`):
+  with the purchased levels). Test `vehicle-collision-extents` (`tests/simulation/vehicle_collision_extents_test.cpp`):
   the eight captured lateral pairs are bit-exact, the longitudinal values agree within 1.5e-8 (asset-free,
   span-based), the twelve nominal-speed rows are bit-exact, and NaN bounds are rejected.
 - **Viewer (opt-in).** `MCR_FUN_VEHICLE_COLLISIONS=1` in a Fun sandbox session with equipment sets the
@@ -469,8 +469,8 @@ Source: the `fun_upgrade_car.bin` snapshots (`FUN_UPGRADE_TRACE`, car bytes
   (`garage_buy_item`, no level bar) and never raises it, so the `level > 0` term
   is equivalent to "installed". `fun_front_refill_state` gives one protection
   charge for cell 1, which matches `+0xb8c = 1`. Both are covered by
-  `fun-garage-transfer` (`tests/fun_garage_transfer_test.cpp`) and
-  `vehicle-collision` (`tests/vehicle_collision_test.cpp`).
+  `fun-garage-transfer` (`tests/fun/fun_garage_transfer_test.cpp`) and
+  `vehicle-collision` (`tests/simulation/vehicle_collision_test.cpp`).
 - **Limits:** the byte writes were observed only at tick 504 of a solo Fun race.
   The collision effect of `+0xb08` is still unobserved: the native race loop does
   not step car-to-car collision in solo play, and the two-driver runs use the P0

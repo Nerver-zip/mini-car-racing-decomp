@@ -47,7 +47,7 @@ the scope named in the row.
 
 ### Test
 
-`tests/combat_scenario_test.cpp`, new block at the end of `main` (ctest `combat-scenario`, passes):
+`tests/fun/combat_scenario_test.cpp`, new block at the end of `main` (ctest `combat-scenario`, passes):
 
 - The stored state right after the probe equals the set values exactly (position, z, yaw, forward,
   velocity, speed).
@@ -163,7 +163,7 @@ separating contact and higher speeds stay open.
 ## 6. Validation
 
 - `cmake --preset dev` and `cmake --build --preset dev`: built. One warning, in
-  `tests/fun_damage_effects_test.cpp` (unused function), as in round 17.
+  `tests/fun/fun_damage_effects_test.cpp` (unused function), as in round 17.
 - `cmake --preset core` and `cmake --build --preset core`: built.
 - `ctest --preset dev` excluding `native-renderer-smoke`, `native-renderer-ghosting`,
   `native-track-renderer-texture-smoke`, `mcr06-canonical-appearance-validation`,

@@ -1,0 +1,17 @@
+add_executable(mcr_vehicle_replay src/app/vehicle_replay_cli.cpp)
+target_link_libraries(mcr_vehicle_replay PRIVATE mcr_vehicle_simulation)
+mcr_enable_warnings(mcr_vehicle_replay)
+
+add_executable(mcr_hazard_planner tools/hazard_planner.cpp)
+target_link_libraries(mcr_hazard_planner PRIVATE mcr_vehicle_simulation)
+add_executable(mcr_datfile_catalog tools/datfile_catalog.cpp)
+target_link_libraries(mcr_datfile_catalog PRIVATE mcr_core)
+mcr_enable_warnings(mcr_datfile_catalog)
+
+add_executable(mcr_vehicle_mesh_inspect tools/vehicle_mesh_inspect.cpp)
+add_library(mcr_vehicle_mesh_obj_export STATIC tools/vehicle_mesh_obj_export.cpp)
+target_include_directories(mcr_vehicle_mesh_obj_export
+  PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_link_libraries(mcr_vehicle_mesh_obj_export PUBLIC mcr_core)
+target_link_libraries(mcr_vehicle_mesh_inspect PRIVATE mcr_vehicle_mesh_obj_export)
+mcr_enable_warnings(mcr_vehicle_mesh_inspect mcr_vehicle_mesh_obj_export)

@@ -116,7 +116,7 @@ Observed (Original telemetry; `drive_compare.json` in each run directory):
   requested for a run bought at 5 fails closed with the max-health message. The older model-0 runs still
   pass (`mcr13-t-m0-t5a5-straight` at `0,5,5`), and `mcr13-t-m0-m3t5-curve` still fails at `3,5,0`.
   `tests/test_fun_drive_compare.py` has six cases and passes.
-- **Pinned regression:** `tests/fun_upgrade_drive_asset_test.cpp` (ctest `fun-upgrade-drive-local-asset`)
+- **Pinned regression:** `tests/fun/fun_upgrade_drive_asset_test.cpp` (ctest `fun-upgrade-drive-local-asset`)
   has the table `model_drive_cases`: the tick-0 pose of each run, the Original x, y, planar vx and vy at
   ticks 540, 600, 660, 720, 780, 840 and 899, and the health at 899. It drives the production participant
   with the same key script and checks every row within 2e-5. It passes on the canonical DAT and returns 77
@@ -134,7 +134,7 @@ collision recovery; armor absorption beyond the recorded health changes, whose s
 
 - `tests/test_fun_drive_compare.py` (`fun-drive-compare-unit`): the level guard
   against a fake dump runner, four cases, no assets.
-- `tests/combat_scenario_test.cpp` (`combat-scenario`): two pinned straight-drive
+- `tests/fun/combat_scenario_test.cpp` (`combat-scenario`): two pinned straight-drive
   traces from rest, full throttle 500 to 620 at the fixture pose, asset-free.
   `motor 3 (snapshot tire 4)`: ticks 504 to 620, 30 rows. `motor 5, tire 0`: ticks
   504 to 612 (trimmed before the barrier at 616), 28 rows. Both at worst error

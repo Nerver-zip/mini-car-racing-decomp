@@ -1,0 +1,201 @@
+#include "loop.hpp"
+
+#include "mcr/app/native_original_drive_loop.hpp"
+#include "mcr/simulation/original_physics.hpp"
+
+#include <SDL3/SDL.h>
+#include <algorithm>
+#include <chrono>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <stdexcept>
+
+namespace mcr::app::drive {
+
+DriveLoop::DriveLoop(SDL_Window *window, Runtime &race)
+    : window(window), race(race), fun(race), replay(race) {
+    if (race.options.time_trial) trial.emplace(*race.options.time_trial);
+    log_versus = std::getenv("MCR_QA_VERSUS_LOG") != nullptr;
+    log_commands = log_versus && std::getenv("MCR_QA_VERSUS_COMMANDS");
+    if (!race.options.versus_grid.empty()) start_versus();
+    replay.begin(trial.has_value());
+    race.script.load((race.options.time_trial || race.options.fun_session || versus) &&
+                         !race.options.playback_replay,
+                     versus.has_value());
+    previous_frame = std::chrono::steady_clock::now();
+    start_time = previous_frame;
+    context_changes_allowed = !race.options.record_trace_path && !race.options.playback_replay &&
+                              !race.options.diagnostic_trace_path && !versus;
+}
+
+NativeOriginalDriveLoopExit DriveLoop::run() {
+    replay.reset_at_current_tick();
+    replay.check_playback_checkpoint();
+    if (trial && race.callbacks.on_session) race.callbacks.on_session(*trial);
+    if (fun.session && race.callbacks.on_fun_session) race.callbacks.on_fun_session(*fun.session);
+    fun.prepare_fixtures();
+    fun.log_pose();
+    if (fun.qa_participants && race.callbacks.on_fun_qa_target)
+        race.callbacks.on_fun_qa_target(fun.qa_participants->car(0));
+    race.callbacks.update_scene(race.state, race.skidmarks, race.smoke_pool);
+    ++scene_updates;
+    if (race.options.playback_replay) {
+        std::cout << "original_replay=mode="
+                  << (race.options.playback_live_clock ? "live_clocked" : "trace_paced")
+                  << " steps=" << race.options.playback_replay->step_count
+                  << " start_tick=" << race.state.tick << '\n';
+    } else {
+        std::cout << "original_drive_controls=W/Up accelerate; S/Down brake/reverse; "
+                     "A/Left steer left; D/Right steer right; R reset; Esc exit\n";
+    }
+
+    bound_keys = race.options.drive_scancodes != std::array<std::uint16_t, 4U>{};
+
+    while (running) {
+        poll_events();
+        if (!running) break;
+        replay.reset_at_current_tick();
+        if (race.options.playback_replay &&
+            replay.processed_steps >= race.options.playback_replay->step_count)
+            break;
+
+        const auto frame_time = std::chrono::steady_clock::now();
+        advance_frame(frame_time);
+        if (race.scene_changed) publish_scene();
+        update_title(frame_time);
+        render();
+        if (finish_race()) break;
+        ++rendered_frames;
+        int swap_interval{};
+        if (!SDL_GL_GetSwapInterval(&swap_interval) || swap_interval == 0) {
+            SDL_Delay(1);
+        }
+    }
+    replay.finish();
+    if (race.options.collect_diagnostics) {
+        std::cout << "original_drive_perf=frames=" << rendered_frames
+                  << " scene_updates=" << scene_updates << " ticks=" << replay.processed_steps
+                  << " final_tick=" << race.state.tick
+                  << " skid_segments=" << race.skidmarks.segments().size() << '\n';
+    }
+    if (race.callbacks.on_reset) race.callbacks.on_reset();
+    return drive_exit;
+}
+
+void DriveLoop::advance_frame(FrameTime frame_time) {
+    const auto elapsed_ns =
+        std::chrono::duration_cast<std::chrono::nanoseconds>(frame_time - previous_frame).count();
+    previous_frame = frame_time;
+    auto step_count = clock.advance(elapsed_ns).steps;
+    auto input_now = read_controls();
+    if (std::getenv("MCR_DEBUG_AUTOTHROTTLE") != nullptr) {
+        input_now.throttle = 1.0F; // QA aid: headless full-throttle drive
+    }
+    if (race.options.playback_replay) {
+        const auto remaining = race.options.playback_replay->step_count - replay.processed_steps;
+        if (race.options.playback_live_clock) {
+            step_count = static_cast<std::uint32_t>(std::min<std::uint64_t>(remaining, step_count));
+        } else {
+            const auto cap = race.options.playback_render_every_tick
+                                 ? 1U
+                                 : simulation::FixedStepClock::maximum_steps_per_frame;
+            step_count = static_cast<std::uint32_t>(std::min<std::uint64_t>(remaining, cap));
+        }
+    }
+
+    if (!race.script.inputs.empty() && std::getenv("MCR_QA_INPUT_PACED") == nullptr) {
+        // Run ahead of real time; results depend only on the tick index.
+        // MCR_QA_INPUT_PACED keeps real time for audio recordings.
+        // The comparison runner draws after ticks 0, 20, 40, ...
+        // Extra requested captures still cut the current batch short.
+        step_count = race.script.grid_stride
+                         ? static_cast<std::uint32_t>(20 - (race.script.tick + 19) % 20)
+                         : simulation::FixedStepClock::maximum_steps_per_frame;
+    }
+
+    for (std::uint32_t step = 0; step < step_count; ++step) {
+        if (step_once(input_now)) break;
+    }
+}
+
+// Return true to end the current batch before the renderer or a dialog
+// consumes this tick. Sampling live controls happens once per frame.
+bool DriveLoop::step_once(simulation::OriginalVehicleInput input) {
+    race.script.advance(input);
+    replay.apply_input(input);
+    fun.apply_fixtures();
+    bool run_physics = true;
+    if (trial && race.options.playback_replay) {
+        // HUD-only session during deterministic playback: mirror the
+        // coordinator tick order (0x4201bc begin, physics, then the
+        // destroyed/probe/countdown passes) on a copy of the replayed
+        // car, without mutating the replayed physics state.
+        (void)trial->begin_tick();
+    } else if (trial) {
+        if (trial->begin_tick()) input = {};
+        run_physics = trial->pre_step(race.state, input);
+        // Keep latched targets after finishing. The vehicle step
+        // zeros applied controls after the latch (0x40850d..21).
+    }
+    if (fun.session) run_physics = fun.before_step();
+
+    // NOTE: the sessionless replay path (record/playback) intentionally
+    // does NOT mirror the coordinator destroyed pass (0x420512..0x420537
+    // -> FUN_0040d380 clears +0x795): the destruction function and
+    // respawn are deferred to dedicated tracing (MCR-10 scope is
+    // pre-death behavior only). A replay whose driver dies therefore
+    // keeps integrating past the death tick; the c4-bounce compare
+    // accepts divergence after tick 2801 for this reason.
+    // Fun motion runs with the hosted cars in the group update below.
+    if (versus) {
+        step_versus(input);
+    } else if (run_physics) {
+        if (!fun.session &&
+            !simulation::step_original_vehicle(
+                race.state, input, race.context.parameters, race.context.collision_world,
+                &race.skidmarks, &race.smoke_pool, true,
+                fun.equipment ? &fun.equipment->special_remaining : nullptr)) {
+            throw std::runtime_error("original physics rejected a fixed step");
+        }
+    } else {
+        // Destroyed driver (+0x795 == 0): dynamics and ground contact
+        // are skipped; the coordinator still checks road barriers.
+        // Global FUN_00413220 also ages already-emitted trails.
+        race.smoke_pool.step_lifetimes(1);
+        race.state.collision_spark_this_tick = false;
+        race.state.barrier_sound_this_tick = false;
+        race.state.hazard_sound_count = 0U;
+        // Fun: the barrier pass and the tick follow the car-to-car pass.
+        if (!fun.session) ++race.state.tick;
+    }
+    if (trial) update_trial(input);
+    if (fun.session) fun.step(input, run_physics);
+
+    // A grid advances every car in RaceDrivers, including the local one.
+    if (!versus) {
+        auto &car = hud_shadow_authoritative ? hud_shadow_state : race.state;
+        car.step_damage_smoke(&race.cosmetic_rng.state());
+    }
+    race.skidmarks.step_lifetimes(1);
+    replay.record_step(input, trial ? &*trial : nullptr);
+    replay.reset_at_current_tick();
+    replay.check_playback_checkpoint();
+    if (race.callbacks.on_step) {
+        race.callbacks.on_step(presentation_state(), race.skidmarks);
+    } else {
+        (void)race.skidmarks.take_emitted_segments();
+    }
+    race.scene_changed = true;
+    if (trial && race.callbacks.on_finish && !race.options.playback_replay &&
+        trial->post_finish_elapsed()) {
+        return true;
+    }
+    if ((versus && versus->results().race_finished()) ||
+        (fun.session && fun.session->ready_for_results()) || race.script.capture_due ||
+        race.script.pause_due)
+        return true;
+    return false;
+}
+
+} // namespace mcr::app::drive
