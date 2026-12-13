@@ -178,12 +178,19 @@ struct NativeRenderer::Impl {
                                int display_viewport_height, bool backface_culling,
                                bool reverse_scanline_winding, bool show_native_wheels,
                                const NativePickerProjection *picker_vehicle,
-                               const NativeRaceHud &race_hud);
+                               const NativeRaceHud &race_hud,
+                               const NativeRaceViewport *race_viewport = nullptr,
+                               int source_world_height = 0,
+                               int source_status_y = 0,
+                               int source_status_height = 0);
     void draw_atlas(int width, int height, bool grayscale);
     void prepare_ground(int surface_width, int surface_height, int world_height,
                         bool race_projection_enabled, std::uint16_t background_pixel);
     void upload_frame(int viewport_x, int viewport_y, int display_viewport_width,
-                      int display_viewport_height, int surface_width, int surface_height);
+                      int display_viewport_height, int surface_width, int surface_height,
+                      const NativeRaceViewport *race_viewport = nullptr,
+                      int source_world_height = 0, int source_status_y = 0,
+                      int source_status_height = 0);
 };
 
 } // namespace mcr::render

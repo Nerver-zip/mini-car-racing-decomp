@@ -18,6 +18,9 @@
 
 namespace mcr::app::frontend {
 
+[[nodiscard]] std::vector<std::byte> load_dat_resource(
+    const std::filesystem::path& path, std::size_t resource_id, std::size_t maximum_size);
+
 // All DAT art composed frontend screens borrow.
 struct FrontendArt {
     std::vector<std::uint16_t> button, button_pressed, button_focused, list_frame, window,
@@ -43,7 +46,7 @@ struct MenuAssets {
     FrontendArt art;
     render::FrontendPointer pointer;
     std::array<formats::FrontendImage, 6U> course_backgrounds{};
-    std::array<render::FrontendCourseSprite, render::frontend_course_preview_count + 1U>
+    std::array<render::FrontendCourseSprite, render::frontend_all_previews>
         course_sprites{};
     formats::SystemFont font;
     std::optional<formats::SystemFont> small_font;

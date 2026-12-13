@@ -44,7 +44,7 @@ void RaceCompositor::compose() {
     draw_sparks();
     draw_flag();
     owner_depth = viewer.versus_session && !fleet.states.empty()
-                      ? std::optional{drive.versus_body_depth(0)}
+                      ? std::optional{drive.versus_body_depth(drive.viewport_subject_row)}
                       : std::nullopt;
     draw_plumes();
     draw_nitro();

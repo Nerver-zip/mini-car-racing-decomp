@@ -167,8 +167,6 @@ bool step_original_vehicle_motion(
     state.barrier_sound_cooldown = wrap_sub_i32(state.barrier_sound_cooldown, 1);
     state.collision_spark_this_tick = false;
     state.collision_spark_cooldown = wrap_sub_i32(state.collision_spark_cooldown, 1);
-    constexpr double kInvDiv =
-        1.0 / static_cast<double>(kOriginalIntegrationDivisor);
 
     // 1. FUN_00408590 dynamics integration.
     state.surface_index = (state.face_flags & 1U) ? 1 : 0;
@@ -596,20 +594,25 @@ bool step_original_vehicle_motion(
     // FUN_00408470 0x408539..0x408576 (after FUN_00408590 / FUN_00408230): every
     // type-3 / type-4 record is tested with FUN_0040cf60 (object radius 0.1) and
     // FUN_0040e480 arms the push: A = 30 (type 3) or -20 (type 4),
-    // A' = A * k_drag^2 * 18 + A / 2 (the +0xa10 == 5 variant is not modelled),
-    // counter = 120, push_vec = direction * A' / 120.
+    // with binary32 stores of squared drag and amplitude at 0x40e4cc/0x40e4ea.
     for (const auto& hazard : world.hazards()) {
         if (hazard.record_type != 3U && hazard.record_type != 4U) continue;
         const auto mode = hazard.record_type == 3U ? -1 : 1;
         if (!original_object_contact(state, params, hazard.x, hazard.y, hazard.z,
                                      0.1, true, mode, -1)) continue;
         const double magnitude = hazard.record_type == 3U ? 30.0 : -20.0;
-        const double k2 = params.k_drag * params.k_drag;
-        const double amplitude = magnitude * k2 * 18.0 + magnitude / 2.0;
+        const float k2 = static_cast<float>(params.k_drag * params.k_drag);
+        double amplitude = static_cast<float>(magnitude * k2 * 18.0 + magnitude / 2.0);
         state.push_ticks = static_cast<std::int32_t>(kOriginalIntegrationDivisor);
-        state.push_vec = {static_cast<float>(amplitude * hazard.dx * kInvDiv),
-                          static_cast<float>(amplitude * hazard.dy * kInvDiv),
-                          static_cast<float>(amplitude * hazard.dz * kInvDiv)};
+        if (world.course_theme() == 5U) {
+            // 0x40e4ee..0x40e539 shortens the timer but keeps the full divisor.
+            amplitude *= 2.0;
+            state.push_ticks /= 3;
+        }
+        const auto impulse = [amplitude](float direction) {
+            return static_cast<float>(amplitude * direction / kOriginalIntegrationDivisor);
+        };
+        state.push_vec = {impulse(hazard.dx), impulse(hazard.dy), impulse(hazard.dz)};
     }
 
     // Original movement writes the source before the ground/contact pass.

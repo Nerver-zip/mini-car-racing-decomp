@@ -1,3 +1,4 @@
+#include "mcr/app/championship_ending.hpp"
 #include "mcr/formats/asphalt_duell_msd.hpp"
 #include "mcr/formats/asphalt_duell_msd_decoder.hpp"
 #include "mcr/formats/datfile_index.hpp"
@@ -36,6 +37,8 @@ int main(int argc, char** argv) {
         const auto parsed = mcr::formats::parse_msd_container(data);
         const auto* container = std::get_if<mcr::formats::MsdContainer>(&parsed);
         if (!container || container->chunks.size() != expected) return 1;
+        if (id == mcr::app::championship_ending_resource_id &&
+            !mcr::app::valid_championship_movie(container->header)) return 1;
         std::size_t total_frames = 0;
         constexpr std::array<std::size_t, 5U> frames_to_inspect{
             0U, 100U, 300U, 600U, 1200U};
@@ -96,12 +99,25 @@ int main(int argc, char** argv) {
                     ++total_frames;
                 }
             } else {
-                total_frames += parsed_frames->size();
+                for (const auto& frame : *parsed_frames) {
+                    const auto encoded_frame = payload.subspan(frame.offset, frame.size);
+                    const auto decoded_frame = mcr::formats::decode_msd_intro_frame(
+                        encoded_frame);
+                    const auto* image =
+                        std::get_if<mcr::formats::MsdDecodedFrame>(&decoded_frame);
+                    if (image == nullptr || image->rgb565.size() != 320U * 168U) {
+                        std::cerr << "entry 359 frame " << total_frames
+                                  << " did not produce a complete RGB565 frame\n";
+                        return 1;
+                    }
+                    ++decoded_frames;
+                    ++total_frames;
+                }
             }
         }
         if (total_frames != (id == 358 ? 3650U : 2079U)) return 1;
+        if (decoded_frames != total_frames) return 1;
         if (id == 358) {
-            if (decoded_frames != total_frames) return 1;
             if (fingerprint != 0xb03e2ba4bf06a977ULL) {
                 std::cerr << "entry 358 output differs from the original decoder\n";
                 return 1;

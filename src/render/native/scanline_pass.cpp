@@ -97,7 +97,9 @@ void NativeRenderer::Impl::draw_scanline_preview(
     int viewport_x, int viewport_y, int viewport_width, int viewport_height,
     int display_viewport_width, int display_viewport_height, bool backface_culling,
     bool reverse_scanline_winding, bool show_native_wheels,
-    const NativePickerProjection *picker_vehicle, const NativeRaceHud &race_hud) {
+    const NativePickerProjection *picker_vehicle, const NativeRaceHud &race_hud,
+    const NativeRaceViewport *race_viewport, int source_world_height,
+    int source_status_y, int source_status_height) {
     const auto setup_start = profiling_enabled ? std::chrono::steady_clock::now()
                                                : std::chrono::steady_clock::time_point{};
     scanline_native_viewport_clipping_succeeded = false;
@@ -369,12 +371,16 @@ void NativeRenderer::Impl::draw_scanline_preview(
         profile.scanline_resolve_cpu_nanoseconds += elapsed_nanoseconds(resolve_start);
     }
     upload_frame(viewport_x, viewport_y, display_viewport_width, display_viewport_height,
-                 surface_width, surface_height);
+                 surface_width, surface_height, race_viewport, source_world_height,
+                 source_status_y, source_status_height);
 }
 
 void NativeRenderer::Impl::upload_frame(int viewport_x, int viewport_y, int display_viewport_width,
                                         int display_viewport_height, int surface_width,
-                                        int surface_height) {
+                                        int surface_height,
+                                        const NativeRaceViewport *race_viewport,
+                                        int source_world_height, int source_status_y,
+                                        int source_status_height) {
     const auto &rgba = scanline_frame_rgba;
     const auto texture_upload_start = profiling_enabled ? std::chrono::steady_clock::now()
                                                         : std::chrono::steady_clock::time_point{};
@@ -399,20 +405,39 @@ void NativeRenderer::Impl::upload_frame(int viewport_x, int viewport_y, int disp
     }
     glUseProgram(scanline_frame_program);
     glUniform1i(glGetUniformLocation(scanline_frame_program, "uFrame"), 0);
-    glViewport(viewport_x, viewport_y, display_viewport_width, display_viewport_height);
     glDisable(GL_DEPTH_TEST);
     glDepthMask(GL_FALSE);
     glBindVertexArray(texture_vao);
-    const std::array<TextureVertex, 4> quad{{
-        {{-1.0F, -1.0F}, {0.0F, 1.0F}},
-        {{1.0F, -1.0F}, {1.0F, 1.0F}},
-        {{1.0F, 1.0F}, {1.0F, 0.0F}},
-        {{-1.0F, 1.0F}, {0.0F, 0.0F}},
-    }};
     glBindBuffer(GL_ARRAY_BUFFER, texture_vbo);
-    glBufferSubData(GL_ARRAY_BUFFER, 0,
-                    static_cast<GLsizeiptr>(quad.size() * sizeof(TextureVertex)), quad.data());
-    draw_elements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, nullptr);
+    const auto draw_crop = [&](int target_x, int target_y, int target_width, int target_height,
+                               int crop_y, int crop_height) {
+        if (target_width <= 0 || target_height <= 0 || crop_height <= 0 || crop_y < 0 ||
+            crop_y + crop_height > surface_height)
+            return;
+        const float top_v = static_cast<float>(crop_y) / surface_height;
+        const float bottom_v = static_cast<float>(crop_y + crop_height) / surface_height;
+        const std::array<TextureVertex, 4> quad{{
+            {{-1.0F, -1.0F}, {0.0F, bottom_v}},
+            {{1.0F, -1.0F}, {1.0F, bottom_v}},
+            {{1.0F, 1.0F}, {1.0F, top_v}},
+            {{-1.0F, 1.0F}, {0.0F, top_v}},
+        }};
+        glViewport(target_x, target_y, target_width, target_height);
+        glBufferSubData(GL_ARRAY_BUFFER, 0,
+                        static_cast<GLsizeiptr>(quad.size() * sizeof(TextureVertex)), quad.data());
+        draw_elements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, nullptr);
+    };
+    if (race_viewport == nullptr) {
+        draw_crop(viewport_x, viewport_y, display_viewport_width, display_viewport_height, 0,
+                  surface_height);
+    } else {
+        draw_crop(race_viewport->x, race_viewport->y, race_viewport->width,
+                  race_viewport->world_height, 0, source_world_height);
+        if (race_viewport->status_height > 0) {
+            draw_crop(race_viewport->x, race_viewport->status_y, race_viewport->width,
+                      race_viewport->status_height, source_status_y, source_status_height);
+        }
+    }
     if (profiling_enabled) ++profile.scanline_frames;
     glBindVertexArray(0);
     glDepthMask(GL_TRUE);

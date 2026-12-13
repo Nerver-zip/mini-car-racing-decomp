@@ -92,6 +92,7 @@ inline constexpr std::size_t asphalt_duell_championship_participants = 8U;
 struct AsphaltDuellSavedItem {
     std::int32_t id{-1};
     std::int32_t level{};
+    bool operator==(const AsphaltDuellSavedItem&) const = default;
 };
 
 // One 0x40-byte car block.
@@ -105,6 +106,7 @@ struct AsphaltDuellSavedCar {
     std::array<AsphaltDuellSavedItem, 3U> front{};  // weapon ids 0..8
     AsphaltDuellSavedItem back{};   // defense ids 0..4
     AsphaltDuellSavedItem extra{};  // 0 Jumpjets, 1 Nitro
+    bool operator==(const AsphaltDuellSavedCar&) const = default;
 };
 
 struct AsphaltDuellSavedChampionship {
@@ -119,6 +121,8 @@ struct AsphaltDuellSavedChampionship {
         cars{};
     // Start-slot index per participant (copied to +0x337c).
     std::array<std::int32_t, asphalt_duell_championship_participants> order{};
+    [[nodiscard]] bool valid() const noexcept;
+    bool operator==(const AsphaltDuellSavedChampionship&) const = default;
 };
 
 // Read-modify-write view of the complete profile file. Bytes whose meaning has
@@ -180,6 +184,10 @@ public:
     // its range.
     [[nodiscard]] std::optional<AsphaltDuellSavedChampionship> championship(
         std::size_t slot) const noexcept;
+    // Encode a complete league-boundary snapshot (RVA 0x1c130).
+    // A missing driver or invalid snapshot leaves the entire file unchanged.
+    [[nodiscard]] bool set_championship(
+        std::size_t slot, const AsphaltDuellSavedChampionship& save) noexcept;
     // "Yes" on "Savegame will be lost!": only byte +0x7e is cleared
     // (RVA 0x2f9b8).
     bool erase_championship(std::size_t slot) noexcept;

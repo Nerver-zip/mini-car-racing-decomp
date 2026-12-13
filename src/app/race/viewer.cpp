@@ -78,9 +78,9 @@ load_geometry(const std::optional<DestructionAssets> &destruction_assets,
 
 render::SceneState initial_scene(const Options &options, const LoadedCourse &course) {
     auto scene = render::SceneState::canonical_a1();
-    // Candidate tracks are intentionally confined to the explicit diagnostic
-    // path; do not relax the Liga stage selector or assign them Liga labels.
-    const bool course_selected = options.sandbox_course
+    // The Championship dispatcher also owns the five lunar resources.
+    // Keep the ordinary course selector restricted to the first 35 stages.
+    const bool course_selected = options.sandbox_course || options.championship_course
                                      ? (scene.course_resource_id = options.initial_course, true)
                                      : scene.select_course(options.initial_course);
     if (!course_selected || !scene.select_vehicle_model(options.initial_model) ||
@@ -124,7 +124,7 @@ Playbacks::Playbacks(const Options &options) {
 
 Viewer::Viewer(const Options &options, FrontendRaceRecord *record, SDL_Window *window)
     : options(options), frontend_record(record),
-      versus_session(record && record->versus.has_value()), playback(options),
+      versus_session(record && (record->versus || record->championship)), playback(options),
       dat(options.dat_path),
       dialogs(prepare_dialogs(options, dat, versus_session, playback.original.has_value())),
       record_ticks(options.best_record_ticks), record_centis(options.best_time_centis),

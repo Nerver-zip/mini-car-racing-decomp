@@ -248,11 +248,11 @@ void Menu::update_course(const FrontendNavigationState &visible) {
         visible.screen == FrontendScreen::course_selector && frontend_fun_course_selector(visible)
             ? render::frontend_league_course_count + visible.selected_fun_track
             : visible.selected_course;
-    // The championship menu previews the league's first course.
     const bool championship_menu = visible.screen == FrontendScreen::championship_menu;
     const std::size_t shown_preview =
         !championship_menu ? preview_index
-                           : render::frontend_championship_preview(visible.championship_league);
+                           : render::frontend_championship_preview(visible.championship_league,
+                                                                 visible.championship_race);
     if ((visible.screen == FrontendScreen::course_selector || championship_menu) &&
         shown_preview < media.course_sprites.size()) {
         if (preview_course != shown_preview ||

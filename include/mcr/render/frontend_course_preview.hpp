@@ -1,5 +1,7 @@
 #pragma once
 
+#include "mcr/simulation/championship.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -24,9 +26,11 @@ struct FrontendCourseSprite {
 // tracks.
 inline constexpr std::size_t frontend_league_course_count = 35U;
 inline constexpr std::size_t frontend_course_preview_count = 46U;
-// Preview of the eighth ("Moon") league on the championship menu only: first
-// race of table VA 0x46cbc0 (track 35, overlay DAT 87, background DAT 107).
+// Keep championship-only Moon previews after the Fun selector entries.
+// Their course DAT indices 35..39 overlap the Fun preview indices.
 inline constexpr std::size_t frontend_moon_preview = frontend_course_preview_count;
+inline constexpr std::size_t frontend_all_previews =
+    frontend_moon_preview + simulation::championship_courses_per_league;
 inline constexpr std::size_t frontend_moon_sprite_id = 87U;
 inline constexpr std::size_t frontend_moon_background_id = 107U;
 
@@ -34,7 +38,8 @@ inline constexpr std::size_t frontend_moon_background_id = 107U;
 // 0x46cf78; DAT 87..91 belong to the eighth league).
 [[nodiscard]] constexpr std::size_t frontend_course_sprite_id(
     std::size_t preview) noexcept {
-    if (preview == frontend_moon_preview) return frontend_moon_sprite_id;
+    if (preview >= frontend_moon_preview)
+        return frontend_moon_sprite_id + (preview - frontend_moon_preview);
     return preview < frontend_league_course_count
                ? 52U + preview
                : 92U + (preview - frontend_league_course_count);
@@ -48,15 +53,19 @@ inline constexpr std::array<std::uint8_t, frontend_course_preview_count>
         105, 104, 104, 105, 103, 103, 105, 104, 104, 106, 108,
         104, 106, 103, 106, 104, 105, 108, 106, 106, 105, 106};
 
-// Menu preview of a championship league's first race.
+// Invalid state yields the one-past-end index, rejected by Menu::update_course.
 [[nodiscard]] constexpr std::size_t frontend_championship_preview(
-    std::size_t league) noexcept {
-    return league < 7U ? league * 5U : frontend_moon_preview;
+    std::size_t league, std::size_t race = 0) noexcept {
+    const auto course = simulation::championship_course(league, race);
+    if (!course) return frontend_all_previews;
+    return *course < frontend_league_course_count
+               ? *course
+               : frontend_moon_preview + (*course - frontend_league_course_count);
 }
 
 [[nodiscard]] constexpr std::size_t frontend_course_background_id(
     std::size_t preview) noexcept {
-    return preview == frontend_moon_preview
+    return preview >= frontend_moon_preview
                ? frontend_moon_background_id
                : frontend_course_background_ids[preview];
 }

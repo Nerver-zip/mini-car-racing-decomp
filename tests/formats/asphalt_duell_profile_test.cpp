@@ -98,6 +98,39 @@ bool championship_checks() {
                 car.extra.id == 1 && car.extra.level == 4);
     ok &= check(!loaded->championship(1U) && !loaded->championship(8U));
 
+    // Compare against independently packed bytes, including untouched
+    // names, bindings, options, records and neighbouring driver slots.
+    ok &= check(file.set_championship(0U, *save) && file.bytes() == loaded->bytes());
+    ok &= check(!file.set_championship(1U, *save) && !file.set_championship(8U, *save));
+    auto invalid = *save;
+    invalid.league = 7;
+    invalid.cars.back().extra.level = 6;
+    ok &= check(!file.set_championship(0U, invalid));
+    invalid = *save;
+    invalid.league = 0;
+    ok &= check(!file.set_championship(0U, invalid) && file.bytes() == loaded->bytes());
+
+    ok &= check(file.add_driver("B").has_value());
+    for (std::uint8_t league = 1; league <= 7; ++league) {
+        for (std::uint8_t difficulty = 0; difficulty <= 2; ++difficulty) {
+            auto promotion = *save;
+            promotion.league = league;
+            promotion.difficulty = difficulty;
+            promotion.next_driver = 64;
+            promotion.cars[7].motor = difficulty;
+            promotion.money[7] = league * 1000;
+            ok &= check(file.set_championship(1U, promotion));
+            const auto reloaded = AsphaltDuellSaveFile::load(file.bytes());
+            if (!reloaded) return false;
+            const auto first = reloaded->championship(0U);
+            const auto second = reloaded->championship(1U);
+            ok &= check(first && first->money[7] == 1007 && first->league == 3);
+            ok &= check(second && second->league == league &&
+                        second->difficulty == difficulty && second->next_driver == 64 &&
+                        second->cars[7].motor == difficulty && second->money[7] == league * 1000);
+        }
+    }
+
     // Out-of-range fields refuse the save but keep the flag.
     for (const std::size_t offset : {0x7eU, 0x7fU, 0x81U, 0x87U, 0xa4U + 4U,
                                      0x2c4U, 0xc4U, 0xc4U + 0x40U * 7U + 4U,

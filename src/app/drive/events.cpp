@@ -149,10 +149,13 @@ void DriveLoop::pause() {
     case NativeDrivePauseChoice::resume:
         race.controls = {};
         replay.applied_input = {};
+        race_inputs = {};
         reset_clock();
         break;
     case NativeDrivePauseChoice::restart: reset_active_session(); break;
     case NativeDrivePauseChoice::cancel_race:
+        if (versus && race.callbacks.on_versus_finish)
+            race.callbacks.on_versus_finish(*versus);
         drive_exit = NativeOriginalDriveLoopExit::race_cancelled;
         running = false;
         break;

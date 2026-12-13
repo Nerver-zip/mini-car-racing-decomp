@@ -13,13 +13,14 @@ namespace mcr::app {
 
 using simulation::fun_front_capacity_per_level;
 
-// Map Fun garage levels to FUN_0040d440's upgrade arithmetic. One original
-// purchased level of each matches; other upgrade combinations remain open.
-// The from_model_index defaults belong to the separate Time Trial setup.
+// Map Fun garage levels and the selected course theme to FUN_0040d440's
+// setup inputs. One original purchased level of each matches; other upgrade
+// combinations remain open. Callers without a course retain ordinary theme 0.
 [[nodiscard]] inline simulation::OriginalVehicleParameters
-fun_vehicle_parameters(std::size_t model, const VehicleLoadout& loadout) noexcept {
+fun_vehicle_parameters(std::size_t model, const VehicleLoadout& loadout,
+                       std::uint32_t course_theme = 0U) noexcept {
     return simulation::OriginalVehicleParameters::from_model_index(
-        model, loadout.motor, loadout.tires, loadout.armor);
+        model, loadout.motor, loadout.tires, loadout.armor, course_theme);
 }
 
 [[nodiscard]] inline std::array<std::int32_t, 3U>

@@ -26,6 +26,7 @@ struct HudFrame {
         std::array<std::uint8_t, 3> color;
     };
 
+    bool quadrant{};
     render::TimeTrialHudState state;
     std::optional<render::FunBannerSprites> versus;
     std::vector<Marker> markers;

@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <numbers>
+#include <stdexcept>
 #include <utility>
 #include <variant>
 
@@ -15,7 +16,7 @@ namespace mcr::app::race {
 
 // Returns {subject origin, local origin} while the subject view is active: the
 // target is the camera subject and the local car's shifted projection stays on the
-// 640x460 frame. Outside that range the ordinary local-car camera is used. A
+// view. Outside that range the ordinary local-car camera is used. A
 // destroyed target keeps its last position as the subject (observed in the Original
 // P1 frames 600 and 605 of mcr13-r5-laser-original-a: the view stays on the
 // explosion, not on the local car).
@@ -28,7 +29,7 @@ DriveScene::camera_subject_origins(const simulation::OriginalVehicleState &local
     const auto subject = camera_origin_for_state(*qa_target_view);
     if (!local || !subject) return std::nullopt;
     if (std::abs((*local)[0] - (*subject)[0]) > 320 ||
-        std::abs((*local)[1] - (*subject)[1]) > 230) {
+        std::abs((*local)[1] - (*subject)[1]) > viewport_height / 2) {
         return std::nullopt;
     }
     return std::pair{*subject, *local};
@@ -60,7 +61,7 @@ void DriveScene::update_ghost_car() {
     }
     if (!sample) return;
     const auto origin = render::project_original_race_camera_anchor(
-        sample->position, camera_matrix, course_camera_offsets(), 640, 460);
+        sample->position, camera_matrix, course_camera_offsets(), 640, viewport_height);
     if (!origin) return;
     const std::array<double, 2U> anchor{
         captured_vehicle_anchor[0] + (*origin)[0] - viewer.course.camera[0],
@@ -86,7 +87,7 @@ void DriveScene::update_ghost_car() {
     const auto offsets =
         render::native_drive_projection_centering_offsets(ghost.projection, anchor[0], anchor[1]);
     if (!offsets || !apply_race_viewport(ghost.projection, static_cast<std::int32_t>(raster_width),
-                                         static_cast<std::int32_t>(raster_height), (*offsets)[0],
+                                         static_cast<std::int32_t>(viewport_height), (*offsets)[0],
                                          (*offsets)[1])) {
         return;
     }
@@ -117,12 +118,12 @@ void DriveScene::update_ghost_car() {
             ghost_vehicle.prepared_race_body_source->z_alignment_reference,
             render::original_render_angle(sample->yaw), shadow_pose.pitch, shadow_pose.roll,
             shadow_pose.height_above_ground, (*offsets)[0], (*offsets)[1],
-            static_cast<std::int32_t>(raster_width), static_cast<std::int32_t>(raster_height));
+            static_cast<std::int32_t>(raster_width), static_cast<std::int32_t>(viewport_height));
         if (shadow) {
             const auto left = std::clamp(shadow->bounds[0], 0, static_cast<int>(raster_width));
-            const auto top = std::clamp(shadow->bounds[1], 0, static_cast<int>(raster_height) - 1);
+            const auto top = std::clamp(shadow->bounds[1], 0, viewport_height - 1);
             const auto right = std::clamp(shadow->bounds[2], left, static_cast<int>(raster_width));
-            const auto bottom = std::clamp(shadow->bounds[3], top, static_cast<int>(raster_height));
+            const auto bottom = std::clamp(shadow->bounds[3], top, viewport_height);
             auto runs = render::build_native_visibility_runs(
                 viewer.course.visibility->grid(), {left, top, right, bottom},
                 viewer.course.camera[0], viewer.course.camera[1]);
@@ -167,14 +168,22 @@ render::BoundedProjectionResult DriveScene::versus_body_depth(std::size_t i) con
 }
 
 void DriveScene::update_versus_opponents() {
+    update_versus_opponents(viewer.versus_session ? viewport_subject_row : 0U);
+}
+
+void DriveScene::update_versus_opponents(std::size_t subject_row, bool include_subject) {
     if (!fleet.ready || fleet.states.size() < 2U) {
         viewer.renderer.replace_race_opponents({});
         return;
     }
+    if (subject_row >= fleet.states.size())
+        throw std::out_of_range("race viewport subject is outside the participant grid");
     std::vector<render::NativeRaceOpponent> opponents;
-    opponents.reserve(fleet.states.size() - 1U);
-    const auto owner = versus_body_depth(0);
-    for (std::size_t i = 1U; i < fleet.states.size(); ++i) {
+    opponents.reserve(fleet.states.size() - (include_subject ? 0U : 1U));
+    const auto owner = include_subject ? render::BoundedProjectionResult{}
+                                       : versus_body_depth(subject_row);
+    for (std::size_t i = 0U; i < fleet.states.size(); ++i) {
+        if (i == subject_row && !include_subject) continue;
         const auto &state = fleet.states[i];
         if (!state.car_active) continue;
         const auto scene_index = fleet.scene_for_driver.at(i);
@@ -188,7 +197,7 @@ void DriveScene::update_versus_opponents() {
             simulation::original_vehicle_visual_drift_roll(state));
         const auto origin = render::project_original_race_camera_anchor(
             {float(point[0]), float(point[1]), float(point[2])}, camera_matrix,
-            course_camera_offsets(), 640, 460);
+            course_camera_offsets(), 640, viewport_height);
         if (!origin) continue;
         const std::array<double, 2U> anchor{
             captured_vehicle_anchor[0] + (*origin)[0] - viewer.course.camera[0],
@@ -211,7 +220,8 @@ void DriveScene::update_versus_opponents() {
             opponent.projection, anchor[0], anchor[1]);
         if (!offsets || !apply_race_viewport(
                             opponent.projection, static_cast<std::int32_t>(raster_width),
-                            static_cast<std::int32_t>(raster_height), (*offsets)[0], (*offsets)[1]))
+                            static_cast<std::int32_t>(viewport_height), (*offsets)[0],
+                            (*offsets)[1]))
             continue;
         if (viewer.course.visibility) {
             const auto &bounds = opponent.projection.bounds;
@@ -240,15 +250,13 @@ void DriveScene::update_versus_opponents() {
                 opponent_vehicle.prepared_race_body_source->z_alignment_reference, angles.heading,
                 shadow_pose.pitch, shadow_pose.roll, shadow_pose.height_above_ground, (*offsets)[0],
                 (*offsets)[1], static_cast<std::int32_t>(raster_width),
-                static_cast<std::int32_t>(raster_height));
+                static_cast<std::int32_t>(viewport_height));
             if (shadow) {
                 const int left = std::clamp(shadow->bounds[0], 0, static_cast<int>(raster_width));
-                const int top =
-                    std::clamp(shadow->bounds[1], 0, static_cast<int>(raster_height) - 1);
+                const int top = std::clamp(shadow->bounds[1], 0, viewport_height - 1);
                 const int right =
                     std::clamp(shadow->bounds[2], left, static_cast<int>(raster_width));
-                const int bottom =
-                    std::clamp(shadow->bounds[3], top, static_cast<int>(raster_height));
+                const int bottom = std::clamp(shadow->bounds[3], top, viewport_height);
                 auto runs = render::build_native_visibility_runs(
                     viewer.course.visibility->grid(), {left, top, right, bottom},
                     viewer.course.camera[0], viewer.course.camera[1]);
@@ -263,9 +271,17 @@ void DriveScene::update_versus_opponents() {
             }
         }
         const auto depth = versus_body_depth(i);
-        if (!owner || !depth) continue;
+        if (!depth) continue;
         opponent.scene_depth = depth.point.depth;
-        opponent.over_player = opponent.scene_depth > owner.point.depth;
+        if (include_subject) {
+            // Championship renders every participant through the same stable
+            // opponent-scene path. The required base scene is an invisible
+            // placeholder, so sort all participant bodies together.
+            opponent.over_player = false;
+        } else {
+            if (!owner) continue;
+            opponent.over_player = opponent.scene_depth > owner.point.depth;
+        }
         opponents.push_back(std::move(opponent));
     }
     viewer.renderer.replace_race_opponents(std::move(opponents));

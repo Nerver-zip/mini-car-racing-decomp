@@ -1,5 +1,7 @@
 #pragma once
 
+#include "mcr/simulation/championship_rewards.hpp"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -27,10 +29,11 @@ struct VersusStanding {
     bool computer_controlled{};
 };
 
-// Mode 6 row built by FUN_0041b1c0 and displayed by FUN_00444d30.
+// Circuit row (selectors 1, 5 and 6) built by FUN_0041b1c0 and displayed by FUN_00444d30.
 // See analysis/evidence/MCR-14-RESULTS.md for the two place tables.
 struct VersusAward {
     std::int32_t kills{}, accidents{}, extras{}, rank_credit{}, points{};
+    ChampionshipRaceResultRow breakdown{};
     [[nodiscard]] std::int32_t credits() const noexcept;
 };
 
@@ -72,14 +75,17 @@ public:
     // Classification only. The results panel also includes the remaining
     // computers in live rank order at the end of the human runout.
     void record_destruction(std::size_t victim, std::optional<std::size_t> source);
+    [[nodiscard]] ChampionshipRaceResultRow championship_row(
+        const VersusStanding& standing, std::uint32_t money_pickups) const;
     [[nodiscard]] VersusAward award(const VersusStanding& standing,
                                     std::uint32_t money_pickups) const;
-    [[nodiscard]] std::vector<VersusStanding> result_rows() const;
+    // Cancel (0x41fb3f) places unfinished CPUs before unfinished humans.
+    [[nodiscard]] std::vector<VersusStanding> result_rows(bool cancelled = false) const;
     [[nodiscard]] std::vector<VersusStanding> standings() const;
 
 private:
     struct Events {
-        std::uint32_t kills{}, accidents{}, passes{};
+        std::uint32_t human_kills{}, cpu_kills{}, accidents{}, passes{};
         std::uint8_t sound_rank{};
         std::array<std::int32_t, 8> lap_leads{};
     };

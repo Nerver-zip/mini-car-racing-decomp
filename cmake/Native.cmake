@@ -112,6 +112,7 @@ target_sources(mini-car-racing PRIVATE
   src/app/frontend/drawing.cpp
   src/app/frontend/events.cpp
   src/app/frontend/intro.cpp
+  src/app/frontend/ending.cpp
   src/app/frontend/menu.cpp
   src/app/frontend/race.cpp
   src/app/native_vehicle_preview.cpp

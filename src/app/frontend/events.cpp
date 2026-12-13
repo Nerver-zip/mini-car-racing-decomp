@@ -1,4 +1,5 @@
 #include "menu.hpp"
+#include "ending.hpp"
 #include "race.hpp"
 
 #include "mcr/app/frontend_compose.hpp"
@@ -67,7 +68,8 @@ void Menu::activate_control(const FrontendControl &control, std::optional<float>
         transition = apply_frontend_action(state, control.action);
         launch_race = transition.effect == FrontendEffect::launch_time_trial ||
                       transition.effect == FrontendEffect::launch_fun_sandbox ||
-                      transition.effect == FrontendEffect::launch_versus;
+                      transition.effect == FrontendEffect::launch_versus ||
+                      transition.effect == FrontendEffect::launch_championship;
         quit_process = transition.effect == FrontendEffect::quit_application;
     }
     // Selector 6 constructs CPU rows on entering vehicle selection
@@ -76,6 +78,25 @@ void Menu::activate_control(const FrontendControl &control, std::optional<float>
         transition.to == FrontendScreen::vehicle_selector && state.local_player_count == 1 &&
         !state.network_session) {
         races.begin_versus(state, frontend::versus_seed());
+    }
+    const bool new_campaign = transition.from == FrontendScreen::championship_options &&
+                              transition.to == FrontendScreen::vehicle_selector;
+    const bool loaded_campaign = transition.from == FrontendScreen::single_player_setup &&
+                                 transition.to == FrontendScreen::championship_menu;
+    if ((new_campaign || loaded_campaign) && !state.network_session)
+        races.begin_championship(state, frontend::versus_seed());
+    if (transition.to == FrontendScreen::main_menu &&
+        (transition.from == FrontendScreen::overall_rating ||
+         transition.from == FrontendScreen::not_qualified)) {
+        auto &remaining = state.post_race.ending_playbacks;
+        while (remaining > 0) {
+            --remaining;
+            if (play_native_championship_ending(renderer, audio_backend, media.dat_path,
+                                                state.sound_volume) == IntroEnd::quit) {
+                quit_process = true;
+                return;
+            }
+        }
     }
     // After a purchase the menu opens with its default focus.
     if (control.action == FrontendAction::buy_selected_vehicle &&

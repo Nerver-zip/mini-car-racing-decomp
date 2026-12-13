@@ -1,6 +1,8 @@
 #pragma once
 
 #include "mcr/app/frontend_state.hpp"
+#include "mcr/app/championship_session.hpp"
+#include "mcr/app/championship_input.hpp"
 #include "mcr/app/fun_loadout.hpp"
 #include "mcr/simulation/cpu_parameters.hpp"
 #include "mcr/simulation/fun_mode_session.hpp"
@@ -39,12 +41,15 @@ struct FrontendRaceRecord {
     std::optional<std::int32_t> best_ticks;
     bool improved{};
     std::optional<VersusSettings> versus;
-    struct VersusFinish {
+    std::optional<ChampionshipSession> championship;
+    ChampionshipLocalInputMap local_inputs{};
+    std::array<ChampionshipDriverBindingSet, 8> bindings{};
+    struct CircuitFinish {
         std::size_t participant{};
         simulation::VersusAward award{};
         std::string cpu_name;
     };
-    std::vector<VersusFinish> versus_finish;
+    std::vector<CircuitFinish> circuit_finish;
     // Present only for an offline Fun practice session.
     std::optional<simulation::FunModeSessionConfig> fun_session;
     // Per-participant results from the finished session, in standings order.
@@ -72,7 +77,7 @@ struct RaceLaunch {
     FrontendRaceRecord record;
 
     [[nodiscard]] bool fun() const noexcept { return record.fun_session.has_value(); }
-    [[nodiscard]] bool time_trial() const noexcept { return !fun() && !record.versus; }
+    [[nodiscard]] bool time_trial() const noexcept { return !fun() && !record.versus && !record.championship; }
 };
 
 struct RaceReturn {
@@ -86,6 +91,7 @@ class RaceSession {
   public:
     // Called once when Versus options are accepted, before buying a vehicle.
     void begin_versus(const FrontendNavigationState &state, std::uint32_t seed);
+    void begin_championship(const FrontendNavigationState &state, std::uint32_t seed);
     [[nodiscard]] RaceLaunch prepare(const FrontendNavigationState &state);
     // Return the launch record even after cancellation or a window close.
     [[nodiscard]] RaceReturn complete(FrontendNavigationState &state, RaceLaunch race,
@@ -94,6 +100,7 @@ class RaceSession {
 
   private:
     std::optional<VersusSettings> versus_;
+    std::optional<ChampionshipSession> championship_;
 };
 
 } // namespace mcr::app

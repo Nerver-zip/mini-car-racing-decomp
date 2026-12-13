@@ -1,5 +1,7 @@
 #pragma once
 
+#include "mcr/app/championship_input.hpp"
+
 #include <array>
 #include "mcr/simulation/combat_cues.hpp"
 #include "mcr/simulation/race_driver.hpp"
@@ -133,6 +135,8 @@ struct NativeOriginalDriveLoopOptions {
     // the v1 replay validator does not model the session.
     std::optional<simulation::TimeTrialConfig> time_trial;
     std::vector<simulation::RaceDriverSetup> versus_grid;
+    ChampionshipLocalInputMap championship_inputs{};
+    std::array<ChampionshipDriverBindingSet, 8> championship_bindings{};
     simulation::OpponentCourseNavigation versus_navigation;
     std::uint32_t* versus_objects_rng{}; // borrowed for the life of this drive loop
     std::optional<simulation::FunModeSessionConfig> fun_session;

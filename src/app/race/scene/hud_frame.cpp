@@ -1,6 +1,7 @@
 #include "hud_frame.hpp"
 
 #include "race/diagnostics.hpp"
+#include "mcr/render/race_viewport.hpp"
 
 #include <cstdlib>
 #include <filesystem>
@@ -21,6 +22,8 @@ HudFrame::HudFrame(const HudState &hud) : hud(hud) {
 }
 
 void HudFrame::operator()(std::vector<std::uint16_t> &canvas) const {
+    if (quadrant && canvas.size() == width * height)
+        render::frame_quadrant_world(std::span(canvas).first<width * 220>());
     render::draw_time_trial_hud(canvas, width, height, sprites, state,
                                 hud.minimap ? &*hud.minimap : nullptr);
     if (versus) {

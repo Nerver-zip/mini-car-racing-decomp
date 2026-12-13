@@ -127,7 +127,7 @@ void versus_rematch() {
     settings.starts.slots[1] = 0;
     settings.starts.slots[0] = 1;
     settings.roster.computers[0].credits = 27;
-    race.record.versus_finish = {{1, {0, 0, 0, 1600, 1000}, "CPU 1"},
+    race.record.circuit_finish = {{1, {0, 0, 0, 1600, 1000}, "CPU 1"},
                                  {0, {2, 1, 300, 1400, 600}, ""}};
     const auto result = session.complete(state, std::move(race), RaceExit::finished);
     check(result.keep_running && !result.save_profile && state.post_race.race == 1 &&
@@ -145,9 +145,9 @@ void versus_rematch() {
     check(again.record.versus && again.record.versus->points[1] == 1000 &&
               again.record.versus->points[0] == 600 &&
               again.record.versus->objects_rng == 0x12345678 &&
-              again.record.versus->starts.slots[0] == 1 && again.record.versus_finish.empty(),
+              again.record.versus->starts.slots[0] == 1 && again.record.circuit_finish.empty(),
           "rematch carries grid, scores and object RNG but clears result rows");
-    again.record.versus_finish = {{0, {0, 0, 0, 1600, 1000}, ""},
+    again.record.circuit_finish = {{0, {0, 0, 0, 1600, 1000}, ""},
                                   {1, {0, 0, 0, 1400, 600}, "CPU 1"}};
     (void)session.complete(state, std::move(again), RaceExit::finished);
     (void)apply_frontend_action(state, FrontendAction::championship_results_ok);
@@ -156,10 +156,18 @@ void versus_rematch() {
               state.post_race.rows[1].points == 1600 && state.championship_credits == 4500,
           "cumulative rating");
     (void)apply_frontend_action(state, FrontendAction::overall_rating_ok);
-    (void)session.complete(state, session.prepare(state), RaceExit::cancelled);
-    check(state.screen == FrontendScreen::course_selector && session.versus() &&
-              session.versus()->races == 2 && state.championship_credits == 4500,
-          "cancel leaves session intact without awards");
+    auto cancelled = session.prepare(state);
+    cancelled.record.circuit_finish = {{1, {0, 0, 0, 1600, 1000}, "CPU 1"},
+                                       {0, {0, 0, 0, 1400, 600}, ""}};
+    (void)session.complete(state, std::move(cancelled), RaceExit::cancelled);
+    check(state.screen == FrontendScreen::race_results && session.versus() &&
+              session.versus()->races == 3 && state.championship_credits == 5900 &&
+              state.post_race.rows.at(0).participant == 1,
+          "cancel awards the cached interrupted order once");
+    (void)apply_frontend_action(state, FrontendAction::championship_results_ok);
+    (void)apply_frontend_action(state, FrontendAction::overall_rating_ok);
+    check(state.screen == FrontendScreen::championship_menu && state.championship_credits == 5900,
+          "rating acknowledgement must not award the race twice");
 
     state.versus_computer = 0;
     state.championship_credits = std::numeric_limits<std::int32_t>::max();
@@ -168,7 +176,7 @@ void versus_rematch() {
     check(fresh.record.versus && fresh.record.versus->seed == 0 &&
               fresh.record.versus->races == 0 && fresh.record.versus->roster.computers.empty(),
           "fresh roster with literal zero seed");
-    fresh.record.versus_finish = {{0, {0, 0, 1, 0, 0}, ""}};
+    fresh.record.circuit_finish = {{0, {0, 0, 1, 0, 0}, ""}};
     (void)session.complete(state, std::move(fresh), RaceExit::finished);
     check(state.championship_credits == std::numeric_limits<std::int32_t>::min(),
           "32-bit award wrap");

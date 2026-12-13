@@ -18,13 +18,15 @@ constexpr std::array<std::uint32_t, 3U> observed_rgb565_masks{0xf800U, 0x07e0U, 
     return *fields;
 }
 
-[[nodiscard]] render::AsphaltDuellCourseTileMapImage
-render_course_raster(const formats::AsphaltDuellCoursePayloadView &payload,
-                     std::array<std::int32_t, 2U> camera,
-                     render::AsphaltDuellCourseTileMapRenderCache &cache) {
+} // namespace
+
+render::AsphaltDuellCourseTileMapImage
+render_course_raster_at(const formats::AsphaltDuellCoursePayloadView &payload,
+                        std::array<std::int32_t, 2U> camera,
+                        render::AsphaltDuellCourseTileMapRenderCache &cache,
+                        std::size_t width, std::size_t height) {
     const auto rendered = render::render_asphalt_duell_course_tile_map_rgb565(
-        payload, pixel_format_fields(), {raster_width, raster_height, camera[0], camera[1], 0U},
-        cache);
+        payload, pixel_format_fields(), {width, height, camera[0], camera[1], 0U}, cache);
     const auto *raster = std::get_if<render::AsphaltDuellCourseTileMapImage>(&rendered);
     if (raster == nullptr) {
         const auto &error = std::get<render::AsphaltDuellCourseTileMapError>(rendered);
@@ -35,8 +37,6 @@ render_course_raster(const formats::AsphaltDuellCoursePayloadView &payload,
     }
     return *raster;
 }
-
-} // namespace
 
 [[nodiscard]] render::AsphaltDuellCourseTileMapImage
 scroll_course_raster(const formats::AsphaltDuellCoursePayloadView &payload,
@@ -76,7 +76,7 @@ scroll_course_raster(const formats::AsphaltDuellCoursePayloadView &payload,
         app::course_raster_start(resource_id, result.payload, raster_width, raster_height);
     result.camera = start.position;
     result.camera_source = start.source;
-    result.raster = render_course_raster(result.payload, result.camera, result.render_cache);
+    result.raster = render_course_raster_at(result.payload, result.camera, result.render_cache);
     return result;
 }
 

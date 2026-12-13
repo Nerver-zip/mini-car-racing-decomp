@@ -1,6 +1,6 @@
 #include "screens.hpp"
 
-#include "mcr/app/frontend_state.hpp"
+#include "mcr/app/championship_session.hpp"
 
 #include <array>
 #include <tuple>
@@ -28,12 +28,15 @@ void compose_championship_menu(Canvas &canvas, const FrontendComposeAssets &asse
     canvas.label(font, driver_name(state), {467, 47, 160, 28});
     // A single-player championship shows the rank line; the split screen shows
     // the points needed (RVA 0x1c513 tests the game mode, not the difficulty).
-    // Race progress is not modelled, so this is the first race.
-    const bool ranked = !state.split_championship;
+    const auto difficulty = cpu_difficulty(state.championship_difficulty);
+    const bool ranked = !state.split_championship || state.championship_league == 7;
+    const auto target = ranked ? std::to_string(state.championship_rank.at(state.local_turn)) + "/" + std::to_string(state.championship_race + 1) + ". race"
+                               : std::to_string(simulation::championship_threshold(
+                                     state.championship_league, difficulty));
     const std::array<std::pair<std::string_view, std::string>, 4U> rows{
         {{"Credits", std::to_string(state.championship_credits) + " $"},
-         {"Points", "0"},
-         {ranked ? "Rank" : "Needed", ranked ? "1/1. race" : "1800"},
+         {"Points", std::to_string(state.championship_points.at(state.local_turn))},
+         {ranked ? "Rank" : "Needed", target},
          {"League", championship_league_name(state.championship_league)}}};
     constexpr std::array<int, 4U> row_y{107, 131, 154, 179};
     // After Versus or Fun only Credits is filled (observed); the "?" picture
@@ -51,7 +54,10 @@ void compose_not_qualified(Canvas &canvas, const FrontendComposeAssets &assets,
                            const FrontendNavigationState &state) {
     const auto &font = *assets.font;
     plate_label(canvas, font, "You haven't qualified!", {184, 334, 273, 27});
-    plate_label(canvas, font, driver_name(state), {184, 367, 273, 27});
+    const auto &report = state.post_race;
+    const auto name = report.failure_index < report.eliminated.size()
+        ? std::string_view(report.eliminated[report.failure_index]) : driver_name(state);
+    plate_label(canvas, font, name, {184, 367, 273, 27});
 }
 
 // Template 0x93 over DAT 154 with the 200x200 DAT 155 title.
@@ -79,8 +85,8 @@ void compose_new_league(Canvas &canvas, const FrontendComposeAssets &assets,
         }
     }
     plate_label(canvas, font, "Qualified for a new league!", {172, 337, 295, 23});
-    const char next = static_cast<char>('A' + state.selected_course / 5U + 1U);
-    plate_label(canvas, font, std::string("Next league: League ") + next, {218, 368, 204, 22});
+    plate_label(canvas, font, "Next league: " + championship_league_name(state.championship_league),
+                {218, 368, 204, 22});
 }
 
 } // namespace mcr::app::frontend::screens

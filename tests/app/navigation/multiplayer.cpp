@@ -208,10 +208,8 @@ void test_local_players(NavigationChecks &checks) {
     CHECK(state.screen == S::vehicle_selector && state.local_turn == 1U);
     CHECK(state.championship_credits == 11500);
     (void)act(A::buy_selected_vehicle);
-    (void)act(A::start_championship);
-    CHECK(state.screen == S::unsupported_mode_notice);
-    (void)act(A::confirm_unsupported_boundary);
-    CHECK(state.screen == S::championship_menu && state.local_turn == 1U);
+    CHECK(act(A::start_championship).effect == FrontendEffect::launch_championship);
+    CHECK(state.screen == S::championship_race && state.local_turn == 1U);
 }
 
 } // namespace

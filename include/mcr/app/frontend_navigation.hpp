@@ -197,6 +197,7 @@ enum class FrontendEffect : std::uint8_t {
     abandon_time_trial,
     launch_unsupported_championship,
     open_garage,
+    launch_championship,
 };
 
 struct FrontendTransitionResult {

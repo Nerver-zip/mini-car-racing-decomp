@@ -6,6 +6,31 @@
 #include <cstdlib>
 #include <iostream>
 
+namespace {
+constexpr bool championship_table() {
+    using namespace mcr::render;
+    using mcr::simulation::championship_course;
+    // Independent landscape column of the 0x46cbb8 triples (one pass).
+    constexpr std::array<unsigned, 40> landscape{
+        103,106,106,103,106, 105,103,106,108,105, 106,108,106,104,103, 104,103,104,108,108,
+        106,104,103,104,105, 104,104,105,103,103, 105,104,104,106,108, 107,107,107,107,107};
+    for (std::size_t course = 0; course < landscape.size(); ++course) {
+        for (const auto race : {course % 5, course % 5 + 5}) {
+            const auto preview = frontend_championship_preview(course / 5, race);
+            if (championship_course(course / 5, race) != course ||
+                preview >= frontend_all_previews ||
+                frontend_course_sprite_id(preview) != course + 52 ||
+                frontend_course_background_id(preview) != landscape[course])
+                return false;
+        }
+    }
+    return !championship_course(8, 0) && !championship_course(0, 10) &&
+           frontend_championship_preview(7, 10) == frontend_all_previews &&
+           frontend_course_sprite_id(35) == 92 && frontend_course_sprite_id(45) == 102;
+}
+static_assert(championship_table());
+} // namespace
+
 int main() {
     using mcr::render::frontend_button_source_x;
     using mcr::render::frontend_checkbox_tint_rgb565;

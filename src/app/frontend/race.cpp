@@ -83,7 +83,7 @@ RaceReturn play_race(FrontendNavigationState &state, RaceSession &races,
         (void)SDL_SetWindowTitle(window, "Asphalt Duell");
         if (exit == RaceExit::finished || exit == RaceExit::cancelled) log_standings(race.record);
     }
-    const bool awards = race.record.versus && exit == RaceExit::finished;
+    const bool awards = race.record.versus && (exit == RaceExit::finished || exit == RaceExit::cancelled);
     const auto outcome = races.complete(state, std::move(race), exit);
     if (awards) log_awards(state, *races.versus());
     return outcome;

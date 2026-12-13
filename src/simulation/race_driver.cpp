@@ -76,7 +76,8 @@ RaceDriverSetup make_versus_cpu(
     // 0x42003f..65 subtracts one armor level only for an Easy computer.
     const auto parameters = OriginalVehicleParameters::from_model_index(
         row.model_index, row.motor, row.tires,
-        static_cast<int>(row.armor) - (difficulty == CpuDifficulty::easy));
+        static_cast<int>(row.armor) - (difficulty == CpuDifficulty::easy),
+        course.course_theme());
     auto driver = make_race_driver(course, mesh, row.participant_slot, row.model_index,
                                    row.paint_variant, laps, parameters, starts);
     driver.controller = original_cpu_parameters(row.profile_id, difficulty);
@@ -153,26 +154,38 @@ RaceDrivers::RaceDrivers(const CourseCollisionWorld& world, std::span<const Race
     }
 }
 
+void RaceDrivers::carry_grid(const VersusStanding& standing, VersusGridState& next) const {
+    const auto id = standing.participant;
+    next.slots[id] = standing.place;
+    auto& carry = next.drivers[id];
+    carry.face = cars_[id].published_face_id();
+    carry.up = cars_[id].original_contact_up;
+    carry.barrier_longitudinal = cars_[id].barrier_longitudinal;
+    carry.last_segment_t = sessions_[id].driver().last_segment_t;
+    carry.render_anchor = render_anchors_[id];
+    if (standing.computer_controlled) {
+        const auto& cpu = decision(id);
+        carry.controller = {cpu.path, cpu.nearby_count, cpu.nearest};
+    }
+}
+
 std::vector<VersusResultRow> RaceDrivers::settle_versus(
     OriginalVersusCpuRoster& roster, VersusGridState& next) const {
-    if (!results_.race_finished() || roster.computers.size() + 1 != size())
-        throw std::logic_error("incomplete Versus race or mismatched roster");
+    if (roster.computers.size() + 1 != size())
+        throw std::logic_error("mismatched Versus roster");
+    auto rows = circuit_results(next);
+    for (const auto& [standing, award] : rows)
+        if (standing.computer_controlled)
+            advance_versus_cpu(roster.computers.at(standing.participant - 1), award.credits());
+    return rows;
+}
+
+std::vector<VersusResultRow> RaceDrivers::circuit_results(VersusGridState& next) const {
     std::vector<VersusResultRow> rows;
-    for (const auto& standing : results_.result_rows()) {
+    for (const auto& standing : results_.result_rows(!results_.race_finished())) {
         const auto id = standing.participant;
         const auto award = results_.award(standing, pickup_event(id, false).count);
-        next.slots[id] = standing.place;
-        auto& carry = next.drivers[id];
-        carry.face = cars_[id].published_face_id();
-        carry.up = cars_[id].original_contact_up;
-        carry.barrier_longitudinal = cars_[id].barrier_longitudinal;
-        carry.last_segment_t = sessions_[id].driver().last_segment_t;
-        carry.render_anchor = render_anchors_[id];
-        if (id > 0) {
-            const auto& cpu = decision(id);
-            carry.controller = {cpu.path, cpu.nearby_count, cpu.nearest};
-            advance_versus_cpu(roster.computers.at(id - 1), award.credits());
-        }
+        carry_grid(standing, next);
         rows.push_back({standing, award});
     }
     return rows;

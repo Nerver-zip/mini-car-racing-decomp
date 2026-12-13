@@ -201,7 +201,8 @@ OriginalVehicleParameters OriginalVehicleParameters::from_model_index(
     std::size_t model_index,
     int engine_upgrade_level,
     int tire_upgrade_level,
-    int armor_upgrade_level) noexcept {
+    int armor_upgrade_level,
+    std::uint32_t course_theme) noexcept {
     const auto attr = original_vehicle_attributes(model_index)
                           .value_or(original_vehicle_attributes(2U).value());
     OriginalVehicleParameters p;
@@ -214,6 +215,15 @@ OriginalVehicleParameters OriginalVehicleParameters::from_model_index(
     p.engine_upgrade_level = engine_upgrade_level;
     p.tire_upgrade_level = tire_upgrade_level;
     p.armor_upgrade_level = armor_upgrade_level;
+    // Theme selection at 0x40d480..d4d3 precedes upgrades. The initial
+    // division of +0x860 by four is overwritten at 0x40d6a8 with the
+    // upgraded +0x868 float. Only the final lateral limit is observable.
+    if (course_theme == 5U) {
+        p.mass_scale = 0.2F;
+        p.top_speed /= 2.0;
+        p.k_drag /= 3.0;
+        p.k_roll /= 4.0;
+    }
     // Matches FUN_00407dde / FUN_0040d440 (0x40d633..0x40d696):
     // max_health = (armor_units + armor_upgrade_level) * 20;
     // engine level scales top_speed by 1.17 and base_accel by 0.85f;

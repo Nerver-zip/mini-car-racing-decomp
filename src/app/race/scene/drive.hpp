@@ -6,6 +6,7 @@
 #include "race/viewer.hpp"
 
 #include "mcr/app/native_drive_loop.hpp"
+#include "mcr/app/championship_viewports.hpp"
 #include "mcr/render/native_drive_scene.hpp"
 #include "mcr/simulation/ghost_track.hpp"
 #include "mcr/simulation/original_physics.hpp"
@@ -41,6 +42,12 @@ struct SkidState {
     void synchronize(const simulation::SkidMarkPool &active_skid_marks);
 };
 
+struct ChampionshipViewportCourse {
+    std::array<std::int32_t, 2U> camera{};
+    render::AsphaltDuellCourseTileMapRenderCache cache;
+    std::optional<render::AsphaltDuellCourseTileMapImage> raster;
+};
+
 // State shared by the presentation callbacks and one drive loop. All
 // callbacks run synchronously inside run_drive, while the viewer still
 // owns the window, DAT file, assets and audio device.
@@ -69,6 +76,9 @@ struct DriveScene {
     WorldVisuals visuals;
     SkidState skids;
     OpponentFleet fleet;
+    std::array<ChampionshipViewportCourse, 8U> championship_courses;
+    int viewport_height{static_cast<int>(raster_height)};
+    std::size_t viewport_subject_row{};
     DestructionState destruction;
     std::uint64_t fun_audio_tick = 0U;
     // Time Trial ghost of the best run of this stay on the course; only
@@ -76,6 +86,7 @@ struct DriveScene {
     std::optional<simulation::GhostTrack> ghost_track;
     std::uint64_t ghost_race_steps{};
     simulation::OriginalVehicleState last_stepped_state;
+    const simulation::OriginalSmokePool* render_smoke_pool{};
     std::vector<std::uint16_t> composited_raster_pixels;
     std::vector<std::uint16_t> full_frame_pixels;
     NativeDriveSceneProfile scene_profile;
@@ -107,6 +118,13 @@ struct DriveScene {
     std::optional<std::uint16_t> race_shadow_color() const;
     render::BoundedProjectionResult versus_body_depth(std::size_t i) const;
     void update_versus_opponents();
+    void update_versus_opponents(std::size_t subject_row, bool include_subject = false);
+    [[nodiscard]] bool split_championship() const noexcept;
+    void update_championship_view(std::size_t subject_row,
+                                  const simulation::OriginalVehicleState& active_state);
+    void render_championship_view(std::size_t subject_row,
+                                  const app::ChampionshipViewportTarget& viewport,
+                                  std::uint64_t rendered_tick);
 
     void update_original_scene(const simulation::OriginalVehicleState &stepped_state,
                                const simulation::SkidMarkPool &active_skid_marks,

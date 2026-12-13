@@ -302,6 +302,9 @@ namespace mcr::app {
 
 std::uint8_t frontend_player_slot(const FrontendNavigationState &state,
                                   std::size_t player) noexcept {
+    if (player < state.local_player_count && player < state.championship_slots.size() &&
+        state.championship_slots[player] != frontend_no_player)
+        return state.championship_slots[player];
     if (player == 0U) return state.selected_driver_slot;
     return player <= state.other_player_slots.size() ? state.other_player_slots[player - 1U]
                                                      : frontend_no_player;

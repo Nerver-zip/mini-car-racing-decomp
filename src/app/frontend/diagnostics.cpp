@@ -54,7 +54,9 @@ void apply_post_race_diagnostic(const char *spec, FrontendNavigationState &state
         } else if (key == "outcome") {
             state.post_race.outcome = value == "not_qualified" ? PostRaceOutcome::not_qualified
                                       : value == "new_league"  ? PostRaceOutcome::new_league
+                                      : value == "winner"      ? PostRaceOutcome::winner
                                                                : PostRaceOutcome::none;
+            state.post_race.ending_playbacks = state.post_race.outcome == PostRaceOutcome::winner ? 1U : 0U;
         } else if (key == "rows") {
             for (const auto &row : split(value, '|')) {
                 const auto cells = split(row, ',');

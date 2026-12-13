@@ -1,6 +1,7 @@
 #include "mcr/app/race_session.hpp"
 
 #include "mcr/app/frontend_navigation.hpp"
+#include "mcr/app/championship_ending.hpp"
 #include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
 #include "mcr/simulation/fun_mode_limit.hpp"
 #include "mcr/simulation/fun_mode_score.hpp"
@@ -13,16 +14,15 @@
 namespace mcr::app {
 namespace {
 
-simulation::CpuDifficulty cpu_difficulty(ChampionshipDifficulty difficulty) {
-    switch (difficulty) {
-    case ChampionshipDifficulty::easy: return simulation::CpuDifficulty::easy;
-    case ChampionshipDifficulty::hard: return simulation::CpuDifficulty::hard;
-    default: return simulation::CpuDifficulty::medium;
-    }
-}
-
 std::int32_t add_score(std::int32_t value, std::int32_t delta) noexcept {
     return std::bit_cast<std::int32_t>(std::uint32_t(value) + std::uint32_t(delta));
+}
+
+PostRaceRow circuit_row(const FrontendRaceRecord::CircuitFinish &entry, std::string name,
+                        std::uint8_t emblem, std::int32_t rating_points) {
+    const auto &award = entry.award;
+    return {std::move(name), award.kills, award.accidents, award.extras, award.rank_credit,
+            award.credits(), award.points, emblem, rating_points, entry.participant};
 }
 
 void publish_versus_results(FrontendNavigationState &state, VersusSettings &session,
@@ -31,28 +31,92 @@ void publish_versus_results(FrontendNavigationState &state, VersusSettings &sess
     report = {};
     report.versus_result = true;
     report.race = ++session.races;
-    for (const auto &entry : record.versus_finish) {
-        PostRaceRow row;
+    for (const auto &entry : record.circuit_finish) {
         const auto id = entry.participant;
-        row.participant = id;
-        row.name = id == 0 ? state.driver_names.at(state.selected_driver_slot) : entry.cpu_name;
-        row.emblem =
-            id == 0 ? state.player_emblems[0]
-                    : static_cast<std::uint8_t>(session.roster.computers.at(id - 1).paint_variant);
-        row.kills = entry.award.kills;
-        row.accidents = entry.award.accidents;
-        row.extras = entry.award.extras;
-        row.rank = entry.award.rank_credit;
-        row.total = entry.award.credits();
-        row.points = entry.award.points;
         auto &points = session.points.at(id);
-        points = add_score(points, row.points);
-        row.rating_points = points;
+        points = add_score(points, entry.award.points);
+        auto row = circuit_row(entry,
+            id == 0 ? state.driver_names.at(state.selected_driver_slot) : entry.cpu_name,
+            id == 0 ? state.player_emblems[0]
+                    : static_cast<std::uint8_t>(session.roster.computers.at(id - 1).paint_variant),
+            points);
         // CPUs already spent their awards during RaceDrivers::settle_versus.
         if (id == 0) state.championship_credits = add_score(state.championship_credits, row.total);
         report.rows.push_back(std::move(row));
     }
     state.screen = FrontendScreen::race_results;
+}
+
+void publish_championship_results(FrontendNavigationState &state, ChampionshipSession &game,
+                                  const FrontendRaceRecord &record) {
+    using namespace simulation;
+    auto &progress = game.progress;
+    auto &report = state.post_race;
+    report = {};
+    report.race = progress.race + 1;
+    report.league = static_cast<std::uint8_t>(progress.league);
+    if (record.circuit_finish.size() != game.participants.size())
+        throw std::logic_error("incomplete championship results");
+    std::array<ChampionshipRaceResultRow, 8> rows{};
+    for (const auto &entry : record.circuit_finish)
+        rows.at(entry.participant) = entry.award.breakdown;
+    apply_championship_race_results(progress.ledger, rows);
+    std::array<std::int32_t, 8> points{};
+    std::array<std::uint8_t, 8> drivers{};
+    for (const auto &entry : record.circuit_finish) {
+        const auto id = entry.participant;
+        const auto &driver = game.participants.at(id);
+        drivers[id] = driver.driver_slot;
+        points[id] = progress.ledger[id].points;
+        report.rows.push_back(circuit_row(entry,
+            driver.cpu ? entry.cpu_name : state.driver_names.at(driver.driver_slot),
+            driver.paint, points[id]));
+    }
+    report.qualifying_places = static_cast<std::uint8_t>(championship_highlight_count(
+        progress.mode, progress.league, progress.difficulty, points));
+    const auto change = game.advance();
+    auto sequence = plan_championship_resolution(change, progress, drivers);
+    while (const auto *step = sequence.current()) {
+        if (step->action == ChampionshipResolutionAction::eliminated_human)
+            report.eliminated.push_back(state.driver_names.at(step->driver_slot));
+        else
+            ++report.ending_playbacks;
+        sequence.acknowledge();
+    }
+    for (std::size_t i = 0; i < points.size(); ++i) points[i] = progress.ledger[i].points;
+    state.screen = FrontendScreen::race_results;
+    if (change.outcome == ChampionshipOutcome::eliminated) {
+        report.outcome = PostRaceOutcome::not_qualified;
+        return;
+    }
+    if (change.outcome == ChampionshipOutcome::winner) {
+        report.outcome = PostRaceOutcome::winner;
+        return;
+    }
+    if (change.outcome == ChampionshipOutcome::promotion) {
+        report.outcome = PostRaceOutcome::new_league;
+        if (change.save) report.promotion = game.snapshot();
+    }
+    state.championship_league = static_cast<std::uint8_t>(progress.league);
+    state.championship_race = static_cast<std::uint8_t>(progress.race);
+    state.local_turn = 0;
+    state.local_player_count = 0;
+    state.championship_slots.fill(frontend_no_player);
+    for (std::size_t i = 0; i < game.participants.size(); ++i) {
+        if (!progress.human[i]) continue;
+        const auto &driver = game.participants[i];
+        const auto seat = state.local_player_count++;
+        state.championship_slots.at(seat) = driver.driver_slot;
+        state.player_emblems[seat] = driver.paint;
+        state.championship_points[seat] = points[i];
+        state.championship_rank[seat] = static_cast<std::uint8_t>(championship_rank(points, i));
+        state.local_players[seat] = {true, driver.car.model, progress.ledger[i].credits, driver.car};
+    }
+    const auto &first = state.local_players.front();
+    state.selected_vehicle = first.vehicle;
+    state.loadout = first.loadout;
+    state.championship_credits = first.credits;
+    ++state.course_preview_restarts;
 }
 
 void publish_fun_results(FrontendNavigationState &state, const FrontendRaceRecord &record) {
@@ -99,6 +163,13 @@ void RaceSession::begin_versus(const FrontendNavigationState &state, std::uint32
                              rng};
 }
 
+void RaceSession::begin_championship(const FrontendNavigationState &state, std::uint32_t seed) {
+    championship_ = state.single_player_choice == SinglePlayerChoice::load_championship &&
+                            !state.split_championship && state.screen == FrontendScreen::championship_menu
+                        ? ChampionshipSession::restore(state, seed)
+                        : ChampionshipSession::create(state, seed);
+}
+
 RaceLaunch RaceSession::prepare(const FrontendNavigationState &state) {
     RaceLaunch race;
     race.course = state.selected_course;
@@ -108,7 +179,29 @@ RaceLaunch RaceSession::prepare(const FrontendNavigationState &state) {
     race.car_graphics = state.car_graphics_quality;
     race.realistic_car_shadow = state.realistic_car_shadow;
     auto &record = race.record;
-    if (state.local_mode_session && state.split_screen_mode == SplitScreenMode::versus) {
+    if (state.screen == FrontendScreen::championship_race) {
+        if (!championship_) throw std::logic_error("missing Championship participants");
+        auto &game = *championship_;
+        race.course = game.course();
+        game.prepare_cpus();
+        record.bindings = state.driver_binding_sets;
+        std::size_t local = 0;
+        for (std::size_t i = 0; i < game.participants.size(); ++i) {
+            if (!game.progress.human[i]) continue;
+            auto &driver = game.participants[i];
+            const auto &setup = state.local_players.at(local);
+            const bool active = local == state.local_turn;
+            driver.car = active ? state.loadout : setup.loadout;
+            game.progress.ledger[i].credits = active ? state.championship_credits : setup.credits;
+            record.local_inputs.at(local++) = {static_cast<std::uint8_t>(i), driver.driver_slot};
+        }
+        if (local != state.local_player_count) throw std::logic_error("missing Championship driver");
+        const auto &first = game.participants.at(record.local_inputs[0].race_row);
+        race.model = first.car.model;
+        race.paint = first.paint;
+        record.fun_loadout = first.car;
+        record.championship = std::exchange(championship_, std::nullopt);
+    } else if (state.local_mode_session && state.split_screen_mode == SplitScreenMode::versus) {
         if (!versus_) throw std::logic_error("missing Versus participants");
         record.versus = std::exchange(versus_, std::nullopt);
         record.fun_loadout = state.loadout;
@@ -137,23 +230,29 @@ RaceLaunch RaceSession::prepare(const FrontendNavigationState &state) {
 
 RaceReturn RaceSession::complete(FrontendNavigationState &state, RaceLaunch race, RaceExit exit) {
     auto &record = race.record;
+    // Pause result 0x430 caches the interrupted race order. Selectors
+    // 1, 5 and 6 all award that order through 0x41b059 and 0x419aa5.
+    if (record.championship || record.versus) {
+        const bool campaign = record.championship.has_value();
+        if (campaign) championship_ = std::exchange(record.championship, std::nullopt);
+        else versus_ = std::exchange(record.versus, std::nullopt);
+        if (exit != RaceExit::finished && exit != RaceExit::cancelled) return {false, false};
+        if (campaign) publish_championship_results(state, *championship_, record);
+        else publish_versus_results(state, *versus_, record);
+        return {true, false};
+    }
     const bool save = race.time_trial() && record.improved && record.best_ticks;
     if (save) {
         state.course_record_ticks.at(race.course) = *record.best_ticks;
         state.course_record_drivers.at(race.course) =
             state.driver_names.at(state.selected_driver_slot);
     }
-    const bool versus = record.versus.has_value();
-    if (versus) versus_ = std::exchange(record.versus, std::nullopt);
-
     state.screen = FrontendScreen::time_trial_race;
     if (exit == RaceExit::cancelled && !race.fun()) {
         (void)apply_frontend_action(state, FrontendAction::escape_from_time_trial);
         (void)apply_frontend_action(state, FrontendAction::pause_cancel_race);
     } else if (exit == RaceExit::finished || (race.fun() && exit == RaceExit::cancelled)) {
-        if (versus) {
-            publish_versus_results(state, *versus_, record);
-        } else if (race.fun() && !record.fun_standings.empty()) {
+        if (race.fun() && !record.fun_standings.empty()) {
             publish_fun_results(state, record);
         } else {
             (void)apply_frontend_action(state, FrontendAction::finish_time_trial);

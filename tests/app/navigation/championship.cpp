@@ -112,9 +112,9 @@ void test_saved_championship_routes(NavigationChecks &checks) {
     CHECK(state.selected_vehicle == 3U && state.player_emblems[0] == 5U);
     CHECK(!state.split_championship);
     CHECK(state.driver_emblems[0] == 5U);
-    // Racing stays unsupported and produces nothing.
+    // Starting a loaded race leaves the saved checkpoint untouched.
     act(state, FrontendAction::start_championship);
-    CHECK(state.screen == FrontendScreen::unsupported_mode_notice);
+    CHECK(state.screen == FrontendScreen::championship_race);
     CHECK(state.saved_championships[0].credits == 1234);
 
     // Yes loses the save at once, before the options are confirmed.

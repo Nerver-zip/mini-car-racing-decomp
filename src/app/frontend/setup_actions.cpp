@@ -74,6 +74,10 @@ void reset_session(FrontendNavigationState &state, std::int32_t money) noexcept 
     state.vehicle_purchase_return = FrontendScreen::championship_menu;
     state.local_turn = 0U;
     state.local_players.fill({false, 0U, money, {}});
+    state.championship_points = {};
+    state.championship_rank = {1, 2, 3, 4};
+    state.championship_slots.fill(frontend_no_player);
+    state.post_race = {};
 }
 
 namespace {
@@ -87,6 +91,7 @@ void load_championship(FrontendNavigationState &state) noexcept {
     reset_session(state, save.credits);
     state.championship_difficulty = save.difficulty;
     state.championship_league = save.league;
+    state.championship_race = 0;
     state.loadout = save.loadout;
     state.selected_vehicle = save.loadout.model;
     state.player_emblems[0] = save.emblem;
@@ -172,6 +177,7 @@ FrontendTransitionResult Navigation::championship_options() {
         reset_session(state, 11500);
         // A new game starts in the first league (RVA 0x19339).
         state.championship_league = 0U;
+        state.championship_race = 0;
         state.screen = FrontendScreen::vehicle_selector;
         return changed();
     }

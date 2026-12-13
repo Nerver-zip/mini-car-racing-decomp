@@ -152,7 +152,7 @@ void NativeRenderer::replace_race_ghost_scene(const VehicleMesh &mesh,
 }
 
 void NativeRenderer::replace_race_opponent_scenes(std::span<const NativeRaceOpponentScene> scenes) {
-    if (scenes.size() > 7U)
+    if (scenes.size() > 8U)
         throw std::invalid_argument("race opponent scene count exceeds the supported roster");
     impl_->make_current();
     std::vector<std::unique_ptr<Impl::GpuScene>> replacements;
@@ -167,7 +167,7 @@ void NativeRenderer::replace_race_opponent_scenes(std::span<const NativeRaceOppo
 }
 
 void NativeRenderer::replace_race_opponents(std::vector<NativeRaceOpponent> opponents) {
-    if (opponents.size() > 7U)
+    if (opponents.size() > 8U)
         throw std::invalid_argument("race opponent count exceeds the prepared model scenes");
     for (const auto &opponent : opponents) {
         if (opponent.scene_index >= impl_->race_opponent_scenes.size() ||
@@ -192,7 +192,34 @@ void NativeRenderer::draw(const OrbitCamera &camera, const NativeFrameOptions &o
     auto viewport_y = 0;
     auto viewport_width = main_width;
     auto viewport_height = height;
-    if (impl_->background_texture != 0U) {
+    std::optional<NativeRaceViewport> race_viewport_target;
+    if (options.race_viewport) {
+        const auto &logical = *options.race_viewport;
+        if (logical.x < 0 || logical.y < 0 || logical.width <= 0 || logical.world_height <= 0 ||
+            logical.status_height < 0 || logical.x + logical.width > 640 ||
+            logical.y + logical.world_height > 480 || logical.status_y < 0 ||
+            logical.status_y + logical.status_height > 480) {
+            throw std::invalid_argument("Championship race viewport is outside 640x480");
+        }
+        const double scale = std::min(static_cast<double>(width) / 640.0,
+                                      static_cast<double>(height) / 480.0);
+        const int letterbox_x = (width - static_cast<int>(std::lround(640.0 * scale))) / 2;
+        const int letterbox_y = (height - static_cast<int>(std::lround(480.0 * scale))) / 2;
+        // Scale endpoints once so adjacent bands share their boundary
+        // even when the window size is not a multiple of 640x480.
+        const auto scaled = [scale](int edge) {
+            return static_cast<int>(std::lround(edge * scale));
+        };
+        viewport_x = letterbox_x + scaled(logical.x);
+        viewport_y = height - letterbox_y - scaled(logical.y + logical.world_height);
+        viewport_width = std::max(1, scaled(logical.x + logical.width) - scaled(logical.x));
+        viewport_height = std::max(1, scaled(logical.y + logical.world_height) - scaled(logical.y));
+        const int strip_bottom = scaled(logical.status_y + logical.status_height);
+        race_viewport_target = NativeRaceViewport{
+            viewport_x, viewport_y, viewport_width, viewport_height,
+            strip_bottom - scaled(logical.status_y), height - letterbox_y - strip_bottom,
+            logical.preserve_framebuffer};
+    } else if (impl_->background_texture != 0U) {
         const auto raster_aspect = static_cast<double>(impl_->background_width) /
                                    static_cast<double>(impl_->background_height);
         const auto region_aspect = static_cast<double>(main_width) / static_cast<double>(height);
@@ -216,8 +243,10 @@ void NativeRenderer::draw(const OrbitCamera &camera, const NativeFrameOptions &o
         glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
     else
         glClearColor(0.055F, 0.070F, 0.090F, 1.0F);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    impl_->draw_background(viewport_x, viewport_y, viewport_width, viewport_height);
+    if (!options.race_viewport || !options.race_viewport->preserve_framebuffer)
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    if (!options.race_viewport)
+        impl_->draw_background(viewport_x, viewport_y, viewport_width, viewport_height);
     if (impl_->background_texture != 0U) glClear(GL_DEPTH_BUFFER_BIT);
     glViewport(viewport_x, viewport_y, viewport_width, viewport_height);
     if (options.backface_culling)
@@ -249,7 +278,10 @@ void NativeRenderer::draw(const OrbitCamera &camera, const NativeFrameOptions &o
             viewport_width, viewport_height, options.backface_culling,
             options.reverse_scanline_winding, options.show_native_wheels,
             options.picker_vehicle_projection ? &*options.picker_vehicle_projection : nullptr,
-            options.race_hud);
+            options.race_hud, race_viewport_target ? &*race_viewport_target : nullptr,
+            options.race_viewport ? options.race_viewport->world_height : 0,
+            NativeRaceViewport::status_source_y,
+            options.race_viewport ? options.race_viewport->status_height : 0);
     } else {
         glUseProgram(impl_->mesh_program);
         glUniformMatrix4fv(glGetUniformLocation(impl_->mesh_program, "uMvp"), 1, GL_FALSE,

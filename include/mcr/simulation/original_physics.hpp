@@ -260,7 +260,8 @@ struct OriginalVehicleParameters {
         std::size_t model_index,
         int engine_upgrade_level = 2,
         int tire_upgrade_level = 2,
-        int armor_upgrade_level = 0) noexcept;
+        int armor_upgrade_level = 0,
+        std::uint32_t course_theme = 0U) noexcept;
 };
 
 struct OriginalVehicleInput {

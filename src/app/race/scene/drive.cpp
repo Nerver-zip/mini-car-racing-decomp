@@ -2,6 +2,7 @@
 #include "projection.hpp"
 
 #include "mcr/app/course_viewer_navigation.hpp"
+#include "mcr/app/championship_viewports.hpp"
 #include "mcr/app/frontend_garage.hpp"
 #include "mcr/app/fun_loadout.hpp"
 
@@ -75,12 +76,22 @@ DriveScene::~DriveScene() {
     viewer.frame.race_hud = {};
 }
 
+bool DriveScene::split_championship() const noexcept {
+    if (!viewer.frontend_record || !viewer.frontend_record->championship) return false;
+    const auto views = app::championship_viewports(viewer.frontend_record->local_inputs);
+    return views && (views->count > 1U || views->players[0].race_row != 0U);
+}
+
 simulation::OriginalVehicleParameters DriveScene::make_vehicle_parameters() const {
+    const auto course_theme = viewer.course.payload.course_theme();
     return viewer.frontend_record &&
                    (viewer.frontend_record->fun_session || viewer.versus_session) &&
                    viewer.frontend_record->fun_loadout
-               ? fun_vehicle_parameters(viewer.vehicle.model, *viewer.frontend_record->fun_loadout)
-               : simulation::OriginalVehicleParameters::from_model_index(viewer.vehicle.model);
+               ? fun_vehicle_parameters(viewer.vehicle.model,
+                                        *viewer.frontend_record->fun_loadout,
+                                        course_theme)
+               : simulation::OriginalVehicleParameters::from_model_index(
+                     viewer.vehicle.model, 2, 2, 0, course_theme);
 }
 
 simulation::OriginalVehicleState DriveScene::make_course_initial_state() const {
@@ -129,8 +140,8 @@ DriveScene::camera_origin_for_state(const simulation::OriginalVehicleState &stat
         {state.pos_x, state.pos_y, state.pos_z},
         {state.forward_x, state.forward_y, state.forward_z}, camera_center);
     if (!anchor) return std::nullopt;
-    return render::project_original_race_camera_anchor(*anchor, camera_matrix,
-                                                       course_camera_offsets(), 640, 460);
+    return render::project_original_race_camera_anchor(
+        *anchor, camera_matrix, course_camera_offsets(), 640, viewport_height);
 }
 
 void DriveScene::prepare_drive_context() {

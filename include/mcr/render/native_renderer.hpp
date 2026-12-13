@@ -5,6 +5,7 @@
 #include "mcr/render/native_projection.hpp"
 #include "mcr/render/native_visibility_runs.hpp"
 #include "mcr/render/orbit_camera.hpp"
+#include "mcr/render/race_viewport.hpp"
 #include "mcr/render/vehicle_mesh.hpp"
 
 #include <SDL3/SDL.h>
@@ -57,6 +58,7 @@ struct NativeFrameOptions {
     // Logical world rows only. A race background can also contain a HUD strip.
     std::optional<int> race_viewport_height{};
     NativeRaceHud race_hud{};
+    std::optional<NativeRaceViewport> race_viewport{};
 };
 
 // Cumulative renderer timings. CPU durations use steady-clock wall time;

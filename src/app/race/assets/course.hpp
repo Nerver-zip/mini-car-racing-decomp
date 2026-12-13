@@ -33,6 +33,12 @@ struct LoadedCourse {
 
 [[nodiscard]] LoadedCourse load_course(DatFile &dat, std::size_t resource_id);
 [[nodiscard]] render::AsphaltDuellCourseTileMapImage
+render_course_raster_at(const formats::AsphaltDuellCoursePayloadView &payload,
+                        std::array<std::int32_t, 2U> camera,
+                        render::AsphaltDuellCourseTileMapRenderCache &cache,
+                        std::size_t width = raster_width,
+                        std::size_t height = raster_height);
+[[nodiscard]] render::AsphaltDuellCourseTileMapImage
 scroll_course_raster(const formats::AsphaltDuellCoursePayloadView &payload,
                      const render::AsphaltDuellCourseTileMapImage &previous,
                      std::array<std::int32_t, 2U> previous_camera,

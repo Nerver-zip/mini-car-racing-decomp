@@ -1,4 +1,7 @@
 #include "navigation.hpp"
+#include "mcr/app/frontend_profile.hpp"
+
+#include <stdexcept>
 
 #include <algorithm>
 #include <cstdint>
@@ -153,7 +156,7 @@ FrontendTransitionResult Navigation::championship_pause() {
 
 FrontendTransitionResult Navigation::race_results() {
     if (action == FrontendAction::championship_results_ok) {
-        if (state.post_race.versus_result) {
+        if (!state.post_race.fun_result) {
             // 0x43736e..95 starts in participant order and only swaps
             // strictly smaller cumulative scores.
             auto &rows = state.post_race.rows;
@@ -181,6 +184,20 @@ FrontendTransitionResult Navigation::overall_rating() {
             state.screen = FrontendScreen::course_selector;
             return changed();
         }
+        auto &report = state.post_race;
+        if (report.promotion) {
+            if (!stage_championship_promotion(state, *report.promotion))
+                throw std::logic_error("invalid Championship promotion");
+            report.promotion.reset();
+        }
+        if (!report.eliminated.empty()) {
+            state.screen = FrontendScreen::not_qualified;
+            return changed();
+        }
+        if (report.outcome == PostRaceOutcome::winner) {
+            state.screen = FrontendScreen::main_menu;
+            return changed();
+        }
         state.screen = state.post_race.outcome == PostRaceOutcome::not_qualified
                            ? FrontendScreen::not_qualified
                        : state.post_race.outcome == PostRaceOutcome::new_league
@@ -192,17 +209,17 @@ FrontendTransitionResult Navigation::overall_rating() {
 }
 
 FrontendTransitionResult Navigation::not_qualified() {
-    // The lost championship returns to the main menu (observed).
     if (action == FrontendAction::not_qualified_ok) {
-        state.screen = FrontendScreen::main_menu;
+        auto &report = state.post_race;
+        if (++report.failure_index < report.eliminated.size()) return changed();
+        state.screen = report.outcome == PostRaceOutcome::new_league
+                           ? FrontendScreen::new_league : FrontendScreen::main_menu;
         return changed();
     }
     return result(FrontendTransitionStatus::not_modelled);
 }
 
 FrontendTransitionResult Navigation::new_league() {
-    // The original opens the next league's game menu; native has no
-    // progress to advance.
     if (action == FrontendAction::new_league_ok) {
         state.screen = FrontendScreen::championship_menu;
         return changed();

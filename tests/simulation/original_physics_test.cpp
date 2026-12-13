@@ -1408,6 +1408,22 @@ void test_offroad_themes_and_fatal_abyss() {
         assert(oil_car.recovery_timer > 0 && oil_car.recovery_timer <= 180);
     }
 
+    // FUN_0040e480 retains a divisor of 120 even on a 40-tick lunar pad.
+    for (const auto theme : {0U, 5U}) {
+        for (const auto type : {std::uint16_t{3}, std::uint16_t{4}}) {
+            auto world = CourseCollisionWorld::from_triangles(road_verts, road_faces, 25.0F, theme);
+            world.add_hazard({type, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F});
+            auto car = canonical_a1_initial_state();
+            car.pos_x = car.pos_y = 0.0;
+            auto model = OriginalVehicleParameters::from_model_index(2U, 0, 0, 0, theme);
+            model.k_drag = 0.125;
+            assert(step_original_vehicle(car, {}, model, world));
+            const float strength = type == 3U ? 23.4375F : -15.625F;
+            assert(car.push_ticks == (theme == 5U ? 40 : 120));
+            assert(car.push_vec[0] == strength * (theme == 5U ? 2.0F : 1.0F) / 120.0F);
+        }
+    }
+
     // Type-3 record (green booster, FUN_00408470 / FUN_0040e480): passing over it arms
     // a decaying push along the record direction; the same run without the record is
     // slower (verified against the course 20 capture).

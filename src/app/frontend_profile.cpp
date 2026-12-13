@@ -7,6 +7,7 @@
 #include <array>
 #include <fstream>
 #include <iterator>
+#include <stdexcept>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -49,15 +50,20 @@ constexpr std::array<std::size_t, 9U> file_binding_index{1U, 2U, 0U, 3U, 7U,
     return static_cast<std::uint8_t>((unsigned{state} * 100U + 127U) / 255U);
 }
 
-// The human driver's car and money; the computer drivers have no native use.
-[[nodiscard]] SavedChampionship saved_championship(
-    const formats::AsphaltDuellSaveFile& file, std::size_t slot) {
+// Keep the complete snapshot alongside the garage projection.
+[[nodiscard]] SavedChampionship project_championship(
+    bool present, std::optional<formats::AsphaltDuellSavedChampionship> snapshot) {
     SavedChampionship result;
-    result.present = file.has_championship(slot);
-    const auto save = file.championship(slot);
+    result.present = present;
+    result.roster = std::move(snapshot);
+    const auto& save = result.roster;
     if (!save) return result;
     const auto& car = save->cars[0];
-    result.usable = true;
+    // Decoding historical bytes and launching an eight-car race have
+    // different requirements. A vacant saved row has no CPU profile.
+    result.usable = save->driver_ids[0] == -1 &&
+                    std::all_of(save->driver_ids.begin() + 1, save->driver_ids.end(),
+                                [](auto id) { return id >= 0; });
     result.league = save->league;
     result.difficulty = save->difficulty == 0U ? ChampionshipDifficulty::easy
                         : save->difficulty == 1U
@@ -65,7 +71,29 @@ constexpr std::array<std::size_t, 9U> file_binding_index{1U, 2U, 0U, 3U, 7U,
                             : ChampionshipDifficulty::hard;
     result.credits = save->money[0];
     result.emblem = static_cast<std::uint8_t>(car.emblem);
-    auto& loadout = result.loadout;
+    result.loadout = championship_loadout(car);
+    return result;
+}
+
+[[nodiscard]] SavedChampionship saved_championship(
+    const formats::AsphaltDuellSaveFile& file, std::size_t slot) {
+    return project_championship(file.has_championship(slot), file.championship(slot));
+}
+
+[[nodiscard]] bool same_championship(const SavedChampionship& left,
+                                     const SavedChampionship& right) {
+    return left.roster == right.roster &&
+           left.present == right.present && left.usable == right.usable &&
+           left.league == right.league && left.credits == right.credits &&
+           left.difficulty == right.difficulty &&
+           left.emblem == right.emblem &&
+           left.loadout.model == right.loadout.model;
+}
+
+}  // namespace
+
+VehicleLoadout championship_loadout(const formats::AsphaltDuellSavedCar& car) {
+    VehicleLoadout loadout;
     const auto level = [](std::int32_t value) {
         return static_cast<std::uint8_t>(value);
     };
@@ -94,19 +122,37 @@ constexpr std::array<std::size_t, 9U> file_binding_index{1U, 2U, 0U, 3U, 7U,
     if (car.special >= 0)
         loadout.special = {level(car.special), 1U};
     loadout.extra = item(car.extra, level(car.extra.id) + 2U);
-    return result;
+    return loadout;
 }
 
-[[nodiscard]] bool same_championship(const SavedChampionship& left,
-                                     const SavedChampionship& right) {
-    return left.present == right.present && left.usable == right.usable &&
-           left.league == right.league && left.credits == right.credits &&
-           left.difficulty == right.difficulty &&
-           left.emblem == right.emblem &&
-           left.loadout.model == right.loadout.model;
+formats::AsphaltDuellSavedCar championship_car(const VehicleLoadout& loadout,
+                                               std::uint8_t emblem) {
+    formats::AsphaltDuellSavedCar car;
+    car.model = loadout.model;
+    car.emblem = emblem;
+    car.armor = loadout.armor;
+    car.motor = loadout.motor;
+    car.tires = loadout.tires;
+    for (std::size_t i = 0; i < loadout.front.size(); ++i) {
+        const auto item = loadout.front[i];
+        if (item.level) car.front[i] = {frontend_weapon_order.at(item.cell), item.level};
+    }
+    if (loadout.back.level) car.back = {loadout.back.cell, loadout.back.level};
+    if (loadout.special.level) car.special = loadout.special.cell;
+    if (loadout.extra.level) car.extra = {loadout.extra.cell - 2, loadout.extra.level};
+    return car;
 }
 
-}  // namespace
+bool stage_championship_promotion(FrontendNavigationState& state,
+                                  const formats::AsphaltDuellSavedChampionship& snapshot) {
+    if (state.network_session || state.local_mode_session || state.split_championship ||
+        state.selected_driver_slot >= frontend_driver_count(state) || !snapshot.valid())
+        return false;
+    auto& save = state.saved_championships[state.selected_driver_slot];
+    save = project_championship(true, snapshot);
+    save.promoted = true;
+    return true;
+}
 
 std::optional<std::uint32_t> directinput_from_sdl_scancode(
     std::uint16_t scancode) noexcept {
@@ -171,7 +217,7 @@ void store_frontend_profile(const FrontendNavigationState& state,
         // which record was deleted.
         const auto& saved = state.saved_championships[slot];
         const auto other_record = [&] {
-            return !saved.erase && slot + 1U < file.driver_count() &&
+            return !saved.erase && !saved.promoted && slot + 1U < file.driver_count() &&
                    file.driver_name(slot + 1U) == file.driver_name(slot) &&
                    !same_championship(saved_championship(file, slot), saved);
         };
@@ -194,9 +240,12 @@ void store_frontend_profile(const FrontendNavigationState& state,
                 updated[file_binding_index[i]] = *code;
         if (updated != codes) file.set_bindings(slot, updated);
         file.set_emblem(slot, state.driver_emblems[slot]);
-        // The only save write native makes: no race produces a new one.
-        if (state.saved_championships[slot].erase)
+        if (saved.erase) {
             file.erase_championship(slot);
+        } else if (saved.promoted && saved.roster) {
+            if (!file.set_championship(slot, *saved.roster))
+                throw std::logic_error("invalid staged championship");
+        }
     }
     if (state.blank_driver_record) file.blank_record(file.driver_count());
     file.select_driver(count == 0U ? std::nullopt
