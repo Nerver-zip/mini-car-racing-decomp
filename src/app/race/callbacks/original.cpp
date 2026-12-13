@@ -1,0 +1,201 @@
+#include "original.hpp"
+#include "race/random.hpp"
+
+#include "mcr/app/fun_loadout.hpp"
+#include "mcr/simulation/fun_vehicle_collision_pass.hpp"
+#include "mcr/simulation/vehicle_attributes.hpp"
+#include "mcr/simulation/vehicle_collision_extents.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdlib>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <variant>
+
+namespace mcr::app::race {
+
+int run_original(DriveScene &drive) { return OriginalDrive(drive).run(); }
+
+OriginalVehicleDriveContext OriginalDrive::make_original_context() const {
+    return app::OriginalVehicleDriveContext{
+        .identity =
+            {
+                static_cast<std::uint32_t>(viewer.course.resource_id),
+                static_cast<std::uint32_t>(viewer.vehicle.dat_resource),
+                static_cast<std::uint32_t>(viewer.vehicle.model),
+                static_cast<std::uint32_t>(viewer.vehicle.variant),
+            },
+        .initial_state = drive.make_course_initial_state(),
+        .parameters = drive.vehicle_parameters,
+        .collision_world = drive.collision_world,
+    };
+}
+
+int OriginalDrive::run() {
+    auto original_context = make_original_context();
+    callbacks.on_versus_skid = [this](const simulation::SkidMarkSegment &segment,
+                                      std::uint32_t &rng) { drive.emit_skid(segment, &rng); };
+    callbacks.on_versus = [this](const simulation::RaceDrivers &race) { on_versus(race); };
+    wire_fun();
+    callbacks.on_reset = [this] { reset(); };
+    callbacks.on_step = [this](const simulation::OriginalVehicleState &state,
+                               simulation::SkidMarkPool &marks) { step(state, marks); };
+    callbacks.on_session = [this](const simulation::TimeTrialSession &session) {
+        update_session(session);
+    };
+    wire_presentation();
+    if (viewer.options.frontend_session) wire_dialogs();
+
+    auto drive_options = make_options(original_context);
+    const auto drive_exit =
+        app::run_native_original_drive_loop(viewer.renderer.window(), std::move(original_context),
+                                            std::move(callbacks), std::move(drive_options));
+    if (viewer.options.frontend_session) {
+        using Exit = app::NativeOriginalDriveLoopExit;
+        return drive_exit == Exit::race_cancelled  ? app::native_race_frontend_cancelled
+               : drive_exit == Exit::race_finished ? app::native_race_frontend_finished
+                                                   : app::native_race_frontend_window_closed;
+    }
+    return 0;
+}
+
+NativeOriginalDriveLoopOptions
+OriginalDrive::make_options(OriginalVehicleDriveContext &original_context) {
+    app::NativeOriginalDriveLoopOptions drive_options;
+    drive_options.fun_rng = &process_fun_gameplay_rng();
+    drive_options.fun_cosmetic_rng = &process_fun_cosmetic_rng();
+    if (viewer.frontend_record) drive_options.fun_equipment = viewer.frontend_record->fun_equipment;
+    if (viewer.options.sandbox_course && viewer.frontend_record != nullptr) {
+        drive_options.fun_session = viewer.frontend_record->fun_session;
+        if (drive_options.fun_session &&
+            drive_options.fun_session->mode != simulation::FunMode::deathmatch) {
+            std::optional<simulation::FunCaptureLine> line;
+            for (std::size_t i = 0; i < viewer.course.payload.checkpoint_segment_count; ++i) {
+                const auto segment = viewer.course.payload.checkpoint_segment(i);
+                if (segment && segment->kind == 2U) {
+                    line = simulation::FunCaptureLine{{segment->p0.x, segment->p0.y},
+                                                      {segment->p1.x, segment->p1.y}};
+                    break;
+                }
+            }
+            drive.visuals.capture_line = line;
+            drive_options.fun_capture_line = line;
+            auto candidates = simulation::build_fun_objective_candidates(drive.collision_world);
+            std::cout << "fun_flag_world=candidates=" << candidates.size()
+                      << " capture_line=" << (line ? 1 : 0)
+                      << " sprite=" << (viewer.sprites.flag_sprite_bank ? 1 : 0)
+                      << " seed=1 approximation=collector_order_and_rng" << std::endl;
+            drive_options.fun_world.emplace(std::move(candidates), line, 1U);
+            drive_options.fun_probe_half_extent =
+                simulation::original_model_start_half_extent(viewer.vehicle.payload);
+        }
+    }
+    if (viewer.frontend_record != nullptr) {
+        drive_options.drive_scancodes = viewer.frontend_record->drive_scancodes;
+        drive_options.fun_front_scancodes = viewer.frontend_record->fun_front_scancodes;
+        drive_options.fun_rear_scancode = viewer.frontend_record->fun_rear_scancode;
+        drive_options.fun_extra_scancode = viewer.frontend_record->fun_extra_scancode;
+        if (viewer.frontend_record->fun_loadout) {
+            drive_options.fun_front_weapon_ids =
+                fun_front_weapon_ids(*viewer.frontend_record->fun_loadout);
+            const auto back = viewer.frontend_record->fun_loadout->back;
+            const auto extra = viewer.frontend_record->fun_loadout->extra;
+            if ((extra.cell == 2U || extra.cell == 3U) && extra.level > 0U &&
+                extra.level <= app::garage_maximum_level)
+                drive_options.fun_extra_id = static_cast<std::int32_t>(extra.cell) - 2;
+            if (back.cell <= 4U && back.level > 0U && back.level <= app::garage_maximum_level)
+                drive_options.fun_rear_weapon_id = back.cell;
+        }
+        drive_options.fun_model_half_extent =
+            simulation::original_model_start_half_extent(viewer.vehicle.payload);
+    }
+    drive_options.record_trace_path = viewer.options.original_record_trace_path;
+    drive_options.collect_diagnostics =
+        viewer.options.drive_diagnostics || viewer.options.drive_diagnostic_trace_path.has_value();
+    drive_options.diagnostic_trace_path = viewer.options.drive_diagnostic_trace_path;
+    drive_options.playback_replay = viewer.playback.original;
+    drive_options.playback_live_clock = viewer.options.original_live_replay_path.has_value();
+    drive_options.playback_render_every_tick = !viewer.options.drive_captures.empty();
+    if (viewer.versus_session) populate_grid(drive_options);
+    if (viewer.options.time_trial) {
+        drive_options.time_trial = simulation::make_time_trial_config(
+            viewer.course.payload,
+            simulation::original_model_start_half_extent(viewer.vehicle.payload),
+            static_cast<std::int32_t>(viewer.options.time_trial_laps),
+            drive.vehicle_parameters.max_health);
+        // Retained QA traces whose first record is already green do
+        // not carry the countdown phase; start the HUD shadow session
+        // at green so total_ticks/running time align with the trace.
+        drive_options.time_trial->start_stage =
+            static_cast<std::int32_t>(viewer.options.time_trial_start_stage);
+        drive_options.time_trial->best_record_ticks = viewer.record_ticks;
+    }
+    // Garage Ram-Booster becomes the local vehicle's collision source flag.
+    // Only the car-to-car routine reads it; the solo loop never calls it.
+    if (drive_options.fun_session && viewer.frontend_record != nullptr &&
+        viewer.frontend_record->fun_loadout)
+        app::fun_apply_ram_booster(original_context.initial_state,
+                                   *viewer.frontend_record->fun_loadout);
+    // Car-to-car pass (MCR-13): on by default in a Fun sandbox session with equipment; the
+    // owner's box extents come from the model payload and the mass slot (+0xaa8, nominal
+    // speed) from the car's parameters, which include the purchased upgrade levels.
+    // MCR_FUN_VEHICLE_COLLISIONS=0 turns it off, =1 forces it on (simulation::
+    // fun_vehicle_collisions_requested). A solo car has no pair, so the pass writes nothing.
+    const char *collisions_env = std::getenv("MCR_FUN_VEHICLE_COLLISIONS");
+    const bool collisions_requested = simulation::fun_vehicle_collisions_requested(collisions_env);
+    if (collisions_requested && drive_options.fun_session && drive_options.fun_equipment) {
+        drive_options.fun_local_collision = simulation::original_vehicle_collision_inputs(
+            viewer.vehicle.payload, drive.vehicle_parameters);
+        drive_options.fun_vehicle_collisions = drive_options.fun_local_collision.has_value();
+        std::cout << "fun_vehicle_collisions=" << (drive_options.fun_vehicle_collisions ? 1 : 0)
+                  << std::endl;
+    }
+    return drive_options;
+}
+
+void OriginalDrive::reset() {
+    drive.visuals.laser_impact_visuals.clear();
+    drive.visuals.emp_impact_visuals.clear();
+    drive.visuals.versus_pickup_visuals.clear();
+    drive.visuals.projectile_shots.clear();
+    drive.visuals.rear_mines.clear();
+    viewer.sound.reset();
+    drive.hud.fun_banners = {};
+    drive.visuals.collision_sparks.clear();
+    if (drive.ghost_track) drive.ghost_track->begin_race();
+    drive.ghost_race_steps = 0U;
+    viewer.renderer.clear_race_ghost();
+}
+
+void OriginalDrive::step(const simulation::OriginalVehicleState &state,
+                         simulation::SkidMarkPool &marks) {
+    drive.last_stepped_state = state;
+    viewer.sound.update_listener(state);
+    // The race tick counts every step since the race load,
+    // countdown included (`[+0x16d4]`).
+    if (drive.ghost_track) {
+        drive.ghost_track->record(drive.ghost_race_steps++,
+                                  simulation::encode_ghost_record(state, drive.camera_center));
+    }
+    if (!viewer.versus_session) drive.visuals.update_collision_sparks(state);
+
+    std::array<RaceAudio::Vehicle, 7> remote{};
+    std::size_t count{};
+    if (viewer.sound.available()) {
+        const auto &fleet = drive.fleet;
+        for (std::size_t i = 1; i < fleet.states.size(); ++i) {
+            const auto model = fleet.scenes[fleet.scene_for_driver[i]].model;
+            remote[count++] = {&fleet.states[i], model, fleet.parameters[i].nominal_speed};
+        }
+    }
+    viewer.sound.update_vehicles(
+        {&state, viewer.vehicle.model, drive.vehicle_parameters.nominal_speed},
+        std::span(remote).first(count));
+    drive.ingest_skid_emissions(marks);
+}
+
+} // namespace mcr::app::race

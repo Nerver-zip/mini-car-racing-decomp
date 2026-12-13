@@ -14,9 +14,43 @@ target_link_libraries(mcr_vehicle_viewer PRIVATE mcr_native_renderer)
 
 add_library(mcr_native_race_app STATIC
   src/app/native_race_viewer.cpp
+  src/app/race/audio.cpp
+  src/app/race/diagnostics.cpp
+  src/app/race/dialogs.cpp
+  src/app/race/inspection.cpp
+  src/app/race/loop.cpp
+  src/app/race/random.cpp
+  src/app/race/viewer.cpp
+
+  src/app/race/assets/course.cpp
+  src/app/race/assets/dat.cpp
+  src/app/race/assets/destruction.cpp
+  src/app/race/assets/sprites.cpp
+  src/app/race/assets/vehicle.cpp
+
+  src/app/race/callbacks/captures.cpp
+  src/app/race/callbacks/finish.cpp
+  src/app/race/callbacks/fun.cpp
+  src/app/race/callbacks/original.cpp
+  src/app/race/callbacks/session.cpp
+  src/app/race/callbacks/versus.cpp
+
+  src/app/race/scene/compositor.cpp
+  src/app/race/scene/debris.cpp
+  src/app/race/scene/drive.cpp
+  src/app/race/scene/effects.cpp
+  src/app/race/scene/experimental_debris.cpp
+  src/app/race/scene/explosion.cpp
+  src/app/race/scene/frame.cpp
+  src/app/race/scene/hud.cpp
+  src/app/race/scene/other_cars.cpp
+  src/app/race/scene/presentation.cpp
+  src/app/race/scene/projectiles.cpp
+  src/app/race/scene/projection.cpp
   src/platform/sdl_audio_backend.cpp
   src/app/native_drive_loop.cpp
   src/app/native_original_drive_loop.cpp)
+target_include_directories(mcr_native_race_app PRIVATE src/app)
 target_link_libraries(mcr_native_race_app
   PUBLIC mcr_native_renderer mcr_race_session
   PRIVATE mcr_race_options)

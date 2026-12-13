@@ -1980,7 +1980,7 @@
     "fn_0042c870"
    ],
    "native_entries": [
-    "src/app/native_race_viewer.cpp",
+    "src/app/race/assets/dat.cpp",
     "src/formats/datfile_index.cpp",
     "src/formats/asphalt_duell_profile.cpp"
    ],
@@ -2049,7 +2049,7 @@
    "native_entries": [
     "src/simulation/time_trial_session.cpp",
     "src/app/native_original_drive_loop.cpp",
-    "src/app/native_race_viewer.cpp",
+    "src/app/race/callbacks/session.cpp",
     "include/mcr/render/destruction_effect.hpp"
    ],
    "call_order": "FUN_00420fb0 stages {120,240,360,480,1200} -> green at 360; false-start damage FUN_0040ef00 -> FUN_0040d380 destruction; FUN_0040ab00 activation/respawn.",
@@ -2140,7 +2140,7 @@
    ],
    "native_entries": [
     "src/render/native_drive_scene.cpp",
-    "src/app/native_race_viewer.cpp"
+    "src/app/race/scene/drive.cpp"
    ],
    "call_order": "FUN_004215c0 per-frame camera -> FUN_0041ed10 viewport -> FUN_004234f0 matrix -> FUN_00423590 biases -> FUN_00424bf0/FUN_00424c30 projection -> FUN_00441740 raster origin/delta.",
    "evidence": [
@@ -2178,7 +2178,7 @@
     "fn_00424610"
    ],
    "native_entries": [
-    "src/app/native_race_viewer.cpp",
+    "src/app/race/scene/compositor.cpp",
     "src/render/native_projection.cpp",
     "src/render/native_visibility_runs.cpp",
     "src/render/native_renderer.cpp"
@@ -2208,7 +2208,7 @@
     "fn_00421170"
    ],
    "native_entries": [
-    "src/app/native_race_viewer.cpp (approximate HUD)",
+    "src/app/race/scene/hud.cpp (approximate HUD)",
     "formats/ASPHALT-DUELL-HUD-SPRITE.md"
    ],
    "call_order": "FUN_00421170 lamp path; HUD digit resources 198-217 and BZ: label 252 decoded.",
@@ -2236,7 +2236,7 @@
    "native_entries": [
     "src/audio/",
     "src/platform/sdl_audio_backend.cpp",
-    "src/app/native_race_viewer.cpp",
+    "src/app/race/audio.cpp",
     "src/simulation/time_trial_session.cpp"
    ],
    "call_order": "FUN_004443e10/0x444260 event queue -> FUN_00443050/0x443170 channel records -> DirectSound buffers; FUN_00442d00 resource selection.",

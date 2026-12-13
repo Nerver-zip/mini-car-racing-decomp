@@ -51,7 +51,7 @@
    "entry_va": "0x00401120",
    "evidence": [
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
-    "src/app/native_race_viewer.cpp"
+    "src/app/race/scene/explosion.cpp"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "Type-1 run-coded sprite blitter: 4-bit alpha (high nibble for even x), 8-bit palette index, RGB565 palette blend with coverage 1..7 and opaque coverage 8..15.",
@@ -71,7 +71,8 @@
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/MCR-14-RESULTS.md",
     "include/mcr/formats/asphalt_duell_bm15_sprite_bank.hpp",
-    "src/app/native_race_viewer.cpp",
+    "src/app/race/assets/sprites.cpp",
+    "src/app/race/scene/explosion.cpp",
     "src/formats/asphalt_duell_bm15_sprite_bank.cpp"
    ],
    "fidelity": "verified_indirect",
@@ -923,7 +924,7 @@
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
     "include/mcr/simulation/fun_projectile_impact_effects.hpp",
-    "src/app/native_race_viewer.cpp"
+    "src/app/race/scene/effects.cpp"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "Effect-pool spawner: appends a 36-byte record (position, slot `+0x18`, countdown `+0x1a`, layer, victim, flags) when arg3 = 1. Callers include the vehicle-hit and terrain dispatches, the mine emitters and the objective path.",
@@ -956,7 +957,7 @@
     "analysis/evidence/MCR-07-COURSE-WORLD.md",
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/MCR-14-RESULTS.md",
-    "src/app/native_race_viewer.cpp"
+    "src/app/race/scene/effects.cpp"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "V14 observes two slot-16 attachments on inactive driver 2 at ticks 3000, 3020 and 3040. The saved rotation acts before adding the previous render origin.",
@@ -1270,7 +1271,7 @@
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/MCR-14-RESULTS.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
-    "src/app/native_race_viewer.cpp",
+    "src/app/race/scene/drive.cpp",
     "src/render/native_visibility_runs.cpp",
     "src/simulation/original_physics.cpp"
    ],
@@ -1312,7 +1313,9 @@
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/MCR-14-RESULTS.md",
     "include/mcr/simulation/fun_low_health_particle_position.hpp",
-    "include/mcr/simulation/fun_nitro_flame_emitter.hpp"
+    "include/mcr/simulation/fun_nitro_flame_emitter.hpp",
+    "src/app/race/scene/effects.cpp",
+    "src/app/race/scene/frame.cpp"
    ],
    "fidelity": "known_divergence",
    "fidelity_scope": "V14 checks all 80 active body yaw words. The viewer shares the truncated heading between the body and shadow.",
@@ -1350,7 +1353,7 @@
    "evidence": [
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
-    "src/app/native_race_viewer.cpp",
+    "src/app/race/audio.cpp",
     "src/audio/race_audio_controls.cpp",
     "src/audio/race_voice.cpp"
    ],
@@ -1372,7 +1375,7 @@
     "analysis/evidence/MCR-10-START-GRID-QA.md",
     "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
     "analysis/evidence/MCR-14-RESULTS.md",
-    "src/app/native_race_viewer.cpp",
+    "src/app/race/audio.cpp",
     "src/audio/race_audio_controls.cpp",
     "src/audio/race_voice.cpp"
    ],
@@ -1733,7 +1736,7 @@
    "entry_va": "0x0040e6c0",
    "evidence": [
     "analysis/evidence/MCR-10-START-GRID-QA.md",
-    "src/app/native_race_viewer.cpp"
+    "src/app/race/scene/other_cars.cpp"
    ],
    "fidelity": "known_divergence",
    "fidelity_scope": "Ghost playback: clamped record, position-only interpolation, queues a translucent render item without physics, sound or effects.",
@@ -1897,7 +1900,7 @@
    "evidence": [
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/MCR-14-CPU.md",
-    "src/app/native_race_viewer.cpp",
+    "src/app/race/assets/sprites.cpp",
     "tests/formats/asphalt_duell_bm15_test.cpp"
    ],
    "fidelity": "verified_bounded",
@@ -1965,7 +1968,7 @@
    "evidence": [
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/MCR-14-RESULTS.md",
-    "src/app/native_race_viewer.cpp"
+    "src/app/race/scene/projectiles.cpp"
    ],
    "fidelity": "verified_indirect",
    "fidelity_scope": "V14 exercises pickup animation and biased sprite depth on course 0.",
@@ -2146,7 +2149,8 @@
     "analysis/evidence/MCR-14-RESULTS.md",
     "include/mcr/render/destruction_effect.hpp",
     "src/app/native_original_drive_loop.cpp",
-    "src/app/native_race_viewer.cpp"
+    "src/app/race/scene/debris.cpp",
+    "src/app/race/scene/explosion.cpp"
    ],
    "fidelity": "runtime_observational",
    "fidelity_scope": "125 dense A1 frames at original ticks 137..369, native ticks +1: mean full/effect/debris-above/debris-right MAE 0.9032/6.8237/8.2853/8.9597 with debris versus 0.9561/7.3267/9.4653/9.8239 fireball-only. Color, shading and edge differences remain. Versus projects active records with a shared depth queue. The one-CPU crash crops at 2960 and 3000 match exactly.",
@@ -2532,7 +2536,7 @@
     "analysis/evidence/MCR-08-RACE-SCENE.md",
     "analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md",
     "analysis/evidence/MCR-10-START-GRID-DATA.md",
-    "src/app/native_race_viewer.cpp",
+    "src/app/race/scene/frame.cpp",
     "src/render/native_projection.cpp"
    ],
    "fidelity": "verified_bounded",
@@ -2554,7 +2558,7 @@
     "analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md",
     "analysis/evidence/MCR-10-START-GRID-COMPARISON.md",
     "analysis/evidence/MCR-10-START-GRID-DATA.md",
-    "src/app/native_race_viewer.cpp",
+    "src/app/race/scene/frame.cpp",
     "src/render/native_projection.cpp"
    ],
    "fidelity": "verified_bounded",
@@ -2575,7 +2579,8 @@
     "analysis/evidence/MCR-08-RACE-SCENE.md",
     "analysis/evidence/MCR-10-START-GRID-COMPARISON.md",
     "formats/ASPHALT-DUELL-VISIBILITY-MAP.md",
-    "src/app/native_race_viewer.cpp"
+    "src/app/race/scene/frame.cpp",
+    "src/app/race/viewer.cpp"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Submits projected vertices and face records to the visible-face path (`FUN_00413df0`). Evaluates layer code mask `surface_material == 0 ? 0x6 : 0x4` for vehicle visibility.",
@@ -2599,7 +2604,7 @@
     "analysis/evidence/MCR-10-START-GRID-DATA.md",
     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
     "include/mcr/render/native_projection.hpp",
-    "src/app/native_race_viewer.cpp",
+    "src/app/race/scene/projection.cpp",
     "src/render/native_projection.cpp",
     "src/simulation/original_physics.cpp",
     "tests/render/native_race_projection_asset_test.cpp",
@@ -2628,7 +2633,7 @@
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/MCR-14-RESULTS.md",
     "formats/ASPHALT-DUELL-VISIBILITY-MAP.md",
-    "src/app/native_race_viewer.cpp",
+    "src/app/race/scene/projection.cpp",
     "src/render/native_visibility_runs.cpp"
    ],
    "fidelity": "verified_indirect",
@@ -2694,7 +2699,7 @@
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/MCR-14-RESULTS.md",
-    "src/app/native_race_viewer.cpp",
+    "src/app/race/scene/debris.cpp",
     "src/render/native_projection.cpp",
     "src/render/native_renderer.cpp"
    ],
@@ -2809,7 +2814,7 @@
     "docs/COMPARISON.md",
     "docs/MCR-06-HANDOFF.md",
     "include/mcr/render/material_diagnostic.hpp",
-    "src/app/native_race_viewer.cpp",
+    "src/app/race/assets/destruction.cpp",
     "src/render/material_diagnostic.cpp",
     "tests/formats/asphalt_duell_destruction_mesh_test.cpp",
     "tests/render/vehicle_render_data_test.cpp"
@@ -3035,7 +3040,8 @@
    "evidence": [
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
     "include/mcr/formats/asphalt_duell_destruction_mesh.hpp",
-    "src/app/native_race_viewer.cpp",
+    "src/app/race/assets/destruction.cpp",
+    "src/app/race/scene/debris.cpp",
     "src/formats/asphalt_duell_destruction_mesh.cpp"
    ],
    "fidelity": "verified_bounded",
@@ -3085,7 +3091,7 @@
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/MCR-14-RESULTS.md",
     "include/mcr/render/destruction_effect.hpp",
-    "src/app/native_race_viewer.cpp",
+    "src/app/race/scene/debris.cpp",
     "tests/render/destruction_effect_test.cpp"
    ],
    "fidelity": "verified_bounded",
@@ -3105,7 +3111,7 @@
     "analysis/evidence/MCR-08-RACE-SCENE.md",
     "analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md",
     "analysis/evidence/MCR-10-START-GRID-DATA.md",
-    "src/app/native_race_viewer.cpp",
+    "src/app/race/scene/frame.cpp",
     "src/render/native_projection.cpp"
    ],
    "fidelity": "verified_bounded",
@@ -3185,7 +3191,7 @@
     "analysis/evidence/MCR-10-START-GRID-DATA.md",
     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
     "include/mcr/render/native_projection.hpp",
-    "src/app/native_race_viewer.cpp",
+    "src/app/race/scene/projection.cpp",
     "src/render/native_projection.cpp",
     "src/simulation/original_physics.cpp",
     "tests/render/native_race_projection_asset_test.cpp",
@@ -3807,7 +3813,7 @@
    "evidence": [
     "analysis/evidence/MCR-10-ORIGINAL-CAMERA.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
-    "src/app/native_race_viewer.cpp"
+    "src/app/race/scene/other_cars.cpp"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Sets the active renderer viewport, prepares a 13-dword view configuration, and passes renderer buffer base coordinator `+0x16c0` to `FUN_004234f0`; stores its returned pointer at coordinator `+0x16c8`. Reads the car graphics and shadow settings, overriding them in the Time Trial ([car graphics](../analysis/evidence/FRONTEND-CAR-GRAPHICS.md)).",
@@ -3960,7 +3966,7 @@
     "analysis/evidence/MCR-07-COURSE-WORLD.md",
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/MCR-14-RESULTS.md",
-    "src/app/native_race_viewer.cpp"
+    "src/app/race/scene/compositor.cpp"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "V14 verifies the published origins at fixed render boundaries. Only active cars publish before the attachment pass.",
@@ -4079,7 +4085,8 @@
     "analysis/evidence/MCR-14-RESULTS.md",
     "docs/COMPARISON.md",
     "include/mcr/render/time_trial_hud.hpp",
-    "src/app/native_race_viewer.cpp",
+    "src/app/race/scene/drive.cpp",
+    "src/app/race/scene/frame.cpp",
     "src/render/native_drive_scene.cpp"
    ],
    "fidelity": "verified_bounded",
@@ -4158,7 +4165,7 @@
    "evidence": [
     "analysis/evidence/MCR-10-START-GRID-QA.md",
     "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
-    "src/app/native_race_viewer.cpp"
+    "src/app/race/callbacks/finish.cpp"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "Selector-value-3 one-participant initializer. Sets participant/driver counts to 1, participant-to-driver entry 0 and flags dword 1; passes local descriptor 1 to `FUN_0041fce0` at VA `0x4224bd`. After the race loop (`0x42250e..0x4226eb`) it compares total ticks with the course record, shows dialog `0xD1` with `Best time!`/`Too slow!`, and returns zero on `No` or restarts. Time Trial entry clears the ghost; a non-`No` finish answer copies the recording to the playback buffer when it is the first or strictly faster run.",
@@ -4341,7 +4348,7 @@
    "evidence": [
     "analysis/evidence/MCR-10-ORIGINAL-CAMERA.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
-    "src/app/native_race_viewer.cpp"
+    "src/app/race/scene/drive.cpp"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "Reads course object floats `+0x3808/+0x380c` and stores them as view projection biases `+0x1ac90/+0x1ac94`.",
@@ -4410,7 +4417,8 @@
     "analysis/evidence/MCR-08-RACE-SCENE.md",
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/MCR-14-RESULTS.md",
-    "src/app/native_race_viewer.cpp"
+    "src/app/race/scene/effects.cpp",
+    "src/app/race/scene/frame.cpp"
    ],
    "fidelity": "verified_indirect",
    "fidelity_scope": "V14 checks the projected depth bias on plume and impact records. Barrier sparks have no bias.",
@@ -4449,7 +4457,7 @@
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/MCR-14-RESULTS.md",
     "docs/COMPARISON.md",
-    "src/app/native_race_viewer.cpp",
+    "src/app/race/scene/presentation.cpp",
     "src/render/native_renderer.cpp",
     "src/render/native_visibility_runs.cpp"
    ],
@@ -4530,7 +4538,7 @@
    "evidence": [
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/MCR-14-RESULTS.md",
-    "src/app/native_race_viewer.cpp"
+    "src/app/race/assets/destruction.cpp"
    ],
    "fidelity": "verified_indirect",
    "fidelity_scope": "Register the five common loose-part meshes at their individual scales. Through the sampled debris images. Other model and viewport combinations are unverified.",
@@ -4550,7 +4558,7 @@
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
     "analysis/evidence/MCR-14-CPU.md",
     "include/mcr/formats/asphalt_duell_mesh_payload.hpp",
-    "src/app/native_race_viewer.cpp"
+    "src/app/race/assets/destruction.cpp"
    ],
    "fidelity": "verified_indirect",
    "fidelity_scope": "V14 checks the eleven common entries and model-specific groups through sampled object handles.",
@@ -4620,7 +4628,7 @@
    "evidence": [
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/MCR-14-RESULTS.md",
-    "src/app/native_race_viewer.cpp"
+    "src/app/race/scene/effects.cpp"
    ],
    "fidelity": "verified_indirect",
    "fidelity_scope": "Select the sprite palette path from the descriptor flag. Through V14 paint and plume comparisons. Limited to the sampled DAT 357 banks.",
@@ -8522,7 +8530,7 @@
    "entry_va": "0x00437660",
    "evidence": [
     "analysis/evidence/MCR-07-COURSE-WORLD.md",
-    "src/app/native_race_viewer.cpp"
+    "src/app/race/scene/projectiles.cpp"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "Line-record setup for subtype-3 scene records: stores the head, tail and layer fields and the layer-derived run mask at object `+0x64`, calls the bounds check `0x4376f0` and visibility gate `0x4378f0`, and returns their combined result. The type-3 handler `0x4243ce` calls the course-run routine `0x437750` only when this result is nonzero (`0x4243f2..0x424400`).",
@@ -9180,7 +9188,8 @@
     "analysis/evidence/MCR-02-STRUCTURED-RESOURCE-MAP.md",
     "analysis/evidence/MCR-03-RECORD-LINEAGE.md",
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
-    "analysis/evidence/RESOURCE-CONSUMERS.md"
+    "analysis/evidence/RESOURCE-CONSUMERS.md",
+    "src/app/race/scene/hud.cpp"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Priority-A structured loader for IDs 198\u2013252: reads each archive entry into a staging area (bounded reads via `FUN_0042c870`). Applies `FUN_0043f710` to IDs 218\u2013225 and to one of two mutually exclusive ten-ID sets (233\u2013242 or 243\u2013252, chosen by a global flag), and `FUN_0043fd70` to IDs 228\u2013232.",
@@ -9335,7 +9344,7 @@
    "evidence": [
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "include/mcr/render/time_trial_hud.hpp",
-    "src/app/native_race_viewer.cpp"
+    "src/app/race/scene/hud.cpp"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "Draws Fun `PTS:` label (`DAT 241`) and score digits, formatting Keep the Flag as `X.Y` with decimal dot `DAT 225` at `base_y + 14` (`0x43e5e3..0x43e6a2`).",

@@ -187,11 +187,11 @@ are not in the totals above.
 | O14 | Slider drag and release (volume preview, release sound) | `src/app/frontend/events.cpp:mouse_motion`, `src/app/frontend/events.cpp:mouse_up` | observed ([note](../analysis/evidence/FRONTEND-AUDIO.md)) | frontend-menu-sounds |
 | O15 | Garage description line follows the pointer; click on empty space blanks it | `src/app/frontend/events.cpp:mouse_motion`, `src/app/frontend/events.cpp:mouse_down` | observed ([note](../analysis/evidence/FRONTEND-POSTRACE.md)) | test_garage_hover_line, frontend-garage-hover |
 | O16 | Left panel slide-in on opening | `src/app/frontend/drawing.cpp:draw_slide` | observed ([note](../analysis/evidence/FRONTEND-AUDIO.md)) | mcr_frontend_sequence.py |
-| O17 | Time Trial Escape -> pause box inside the race viewer | `src/app/native_race_viewer.cpp:on_pause` | observed ([note](FRONTEND-STATE-GRAPH.md)) | time-trial scenarios (screen captures only) |
-| O18 | Pause box Start again / Cancel race / Ok inside the race viewer | `src/app/native_race_viewer.cpp:on_pause`, `src/app/native_race_viewer.cpp:run_race_dialog` | observed ([note](FRONTEND-STATE-GRAPH.md)) | time-trial scenarios (screen captures only) |
-| O19 | Finish -> Race again? box; Yes restarts, No -> course selector | `src/app/native_race_viewer.cpp:on_finish`, `src/app/race_session.cpp:complete` | observed ([note](../analysis/evidence/FRONTEND-TIME-TRIAL-FINISH.md)) | frontend-time-trial-finish |
+| O17 | Time Trial Escape -> pause box inside the race viewer | `src/app/race/callbacks/finish.cpp:on_pause` | observed ([note](FRONTEND-STATE-GRAPH.md)) | time-trial scenarios (screen captures only) |
+| O18 | Pause box Start again / Cancel race / Ok inside the race viewer | `src/app/race/callbacks/finish.cpp:on_pause`, `src/app/race/dialogs.cpp:run_race_dialog` | observed ([note](FRONTEND-STATE-GRAPH.md)) | time-trial scenarios (screen captures only) |
+| O19 | Finish -> Race again? box; Yes restarts, No -> course selector | `src/app/race/callbacks/finish.cpp:on_finish`, `src/app/race_session.cpp:complete` | observed ([note](../analysis/evidence/FRONTEND-TIME-TRIAL-FINISH.md)) | frontend-time-trial-finish |
 | O20 | Race return codes: cancel, finish, or window close -> frontend screen or exit | `src/app/race_session.cpp:complete` | observed ([note](../analysis/evidence/FRONTEND-AUDIO.md)) | not established |
-| O21 | Escape or other keys inside race pause and finish boxes | `src/app/native_race_viewer.cpp:run_race_dialog` | observed ([note](../analysis/evidence/FRONTEND-RACE-BOXES.md)) | test_race_box_input, frontend-race-box-input |
+| O21 | Escape or other keys inside race pause and finish boxes | `src/app/race/dialogs.cpp:run_race_dialog` | observed ([note](../analysis/evidence/FRONTEND-RACE-BOXES.md)) | test_race_box_input, frontend-race-box-input |
 | O22 | Diagnostic variables open post-race screens and network panels | `src/app/frontend/diagnostics.cpp:configure_diagnostics` | unobserved | frontend-postrace-*, frontend-network-panel-* |
 
 ## Evidence rules
