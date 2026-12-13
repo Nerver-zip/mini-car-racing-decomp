@@ -1,7 +1,14 @@
 find_package(SDL3 3.2 CONFIG REQUIRED)
 find_package(OpenGL REQUIRED)
 
-add_library(mcr_native_renderer STATIC src/render/native_renderer.cpp)
+add_library(mcr_native_renderer STATIC
+  src/render/native_renderer.cpp
+  src/render/native/face_rasterizer.cpp
+  src/render/native/gl_context.cpp
+  src/render/native/mesh_upload.cpp
+  src/render/native/overlays.cpp
+  src/render/native/scanline_pass.cpp
+)
 target_include_directories(mcr_native_renderer
   PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(mcr_native_renderer

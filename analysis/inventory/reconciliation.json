@@ -9955,7 +9955,7 @@
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/vehicle_mesh.cpp",
-      "src/render/native_renderer.cpp"
+      "src/render/native/face_rasterizer.cpp"
      ],
      "responsibility": "Visible-face dispatch. A zero prepared color word takes the textured path (`FUN_004142e0`); a nonzero word takes the flat-color path (`FUN_004148e0`).",
      "row_index": 109,
@@ -9992,7 +9992,7 @@
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_projection.cpp",
-      "src/render/native_renderer.cpp",
+      "src/render/native/face_rasterizer.cpp",
       "src/app/race/scene/debris.cpp"
      ],
      "responsibility": "Per-face preparation before dispatch. Reads a signed group marker, selects its matrix, applies the signed normal dot and arithmetic shift, applies the high-nibble face exception, rejects backfaces, then prepares shading and color.",
@@ -10023,7 +10023,7 @@
      "limitations": "Neither the race nor the frontend picker uses per-pixel Z rejection; the picker order is covered by the 16 selector captures (MCR-06 evidence). Original sort tie behavior, face setup, clipping and scanline pixel parity remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/render/native_renderer.cpp"
+      "src/render/native/face_rasterizer.cpp"
      ],
      "responsibility": "Sorts prepared visible faces by integer average projected depth for painter-style scanline rendering.",
      "row_index": 111,
@@ -11860,7 +11860,7 @@
      "limitations": "Native uses zero visible spans and an in-viewport arrow anchor; the original uses the projected object's bounds. A prepared Laser first-frame trace places the car between two type-4 quads; native uses their projected depth around the local car and restores the 57 sampled hidden beam pixels. General projectile/car ordering, viewport-edge equivalence, multi-car/obstacle/bridge list dispatch and other scenes remain unverified. See [round 107](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#original-scene-ordering-and-native-first-frame-correction-rounds-106107). V14 checks the resulting course-0 overlap of several bodies, burst, plume and HUD. This leaves some race pixels unequal.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/render/native_renderer.cpp",
+      "src/render/native/scanline_pass.cpp",
       "src/render/native_visibility_runs.cpp",
       "src/app/race/scene/presentation.cpp"
      ],
@@ -11894,7 +11894,7 @@
      "limitations": "Six captured vehicle-hit queues, a changing smoke position in that order, and native effect/smoke/car depth partitioning are documented in [EMP evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md); complete queue ordering is not reconstructed. Runs `20261106T075234Z-2854122` and `20261106T123741Z-2892438` captured four type-2/group-0 nodes in `+0x1ac08`. In run `20261106T153326Z-2975014`, the queue head's pointer and `renderer_field=3` matched runtime slot 3; its draw path changed one target word. This is a dynamic owner-table record, not a direct course-face pointer. Its exact visual subject and asset/material dependency remain unknown. The clean trace `20261106T081422Z-2860383` had a null `+0x1ac08` head. The Versus render queue orders bodies, sprites, debris, meshes and flagged smoke by signed depth. V14 includes overlapping effects. Full tie order remains open.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/render/native_renderer.cpp"
+      "src/render/native/scanline_pass.cpp"
      ],
      "responsibility": "Routes eligible type-2 records to list `+0x1ac08`, other eligible records to `+0x1ac0c`, and depth-sorts flagged records into `+0x1ac04`.",
      "row_index": 187,
@@ -12111,7 +12111,7 @@
      "limitations": "Full dynamic dispatch remains open.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/render/native_renderer.cpp"
+      "src/render/native/scanline_pass.cpp"
      ],
      "responsibility": "Dispatch type-1 drawing with the descriptor and layer.",
      "row_index": 186,
@@ -16279,6 +16279,16 @@
    "fn_004377a0",
    "fn_004379a0"
   ],
+  "src/render/native/face_rasterizer.cpp": [
+   "fn_00413df0",
+   "fn_00413e40",
+   "fn_00414140"
+  ],
+  "src/render/native/scanline_pass.cpp": [
+   "fn_00423c50",
+   "fn_00424610",
+   "fn_00424de0"
+  ],
   "src/render/native_drive_scene.cpp": [
    "fn_004215c0",
    "fn_004234f0",
@@ -16296,14 +16306,6 @@
    "fn_00416f50",
    "fn_004176d0",
    "fn_00417830"
-  ],
-  "src/render/native_renderer.cpp": [
-   "fn_00413df0",
-   "fn_00413e40",
-   "fn_00414140",
-   "fn_00423c50",
-   "fn_00424610",
-   "fn_00424de0"
   ],
   "src/render/native_visibility_runs.cpp": [
    "fn_0040b460",
@@ -16842,6 +16844,16 @@
   "src/render/material_diagnostic.cpp": [
    "fn_004153d0"
   ],
+  "src/render/native/face_rasterizer.cpp": [
+   "fn_00413df0",
+   "fn_00413e40",
+   "fn_00414140"
+  ],
+  "src/render/native/scanline_pass.cpp": [
+   "fn_00423c50",
+   "fn_00424610",
+   "fn_00424de0"
+  ],
   "src/render/native_drive_scene.cpp": [
    "fn_004215c0",
    "fn_004234f0",
@@ -16859,14 +16871,6 @@
    "fn_00416f50",
    "fn_004176d0",
    "fn_00417830"
-  ],
-  "src/render/native_renderer.cpp": [
-   "fn_00413df0",
-   "fn_00413e40",
-   "fn_00414140",
-   "fn_00423c50",
-   "fn_00424610",
-   "fn_00424de0"
   ],
   "src/render/native_scanline.cpp": [
    "fn_004142e0"
@@ -17217,9 +17221,10 @@
   "src/render/fun_projectile_visual.cpp": 4,
   "src/render/fun_tracer_line.cpp": 3,
   "src/render/material_diagnostic.cpp": 1,
+  "src/render/native/face_rasterizer.cpp": 3,
+  "src/render/native/scanline_pass.cpp": 3,
   "src/render/native_drive_scene.cpp": 3,
   "src/render/native_projection.cpp": 9,
-  "src/render/native_renderer.cpp": 6,
   "src/render/native_scanline.cpp": 1,
   "src/render/native_visibility_runs.cpp": 12,
   "src/render/orbit_camera.cpp": 1,
@@ -17368,9 +17373,10 @@
   "src/render/fun_projectile_visual.cpp": true,
   "src/render/fun_tracer_line.cpp": true,
   "src/render/material_diagnostic.cpp": true,
+  "src/render/native/face_rasterizer.cpp": true,
+  "src/render/native/scanline_pass.cpp": true,
   "src/render/native_drive_scene.cpp": true,
   "src/render/native_projection.cpp": true,
-  "src/render/native_renderer.cpp": true,
   "src/render/native_scanline.cpp": true,
   "src/render/native_visibility_runs.cpp": true,
   "src/render/orbit_camera.cpp": true,

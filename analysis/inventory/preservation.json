@@ -2681,7 +2681,7 @@
     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
     "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
-    "src/render/native_renderer.cpp",
+    "src/render/native/face_rasterizer.cpp",
     "src/render/vehicle_mesh.cpp"
    ],
    "fidelity": "verified_bounded",
@@ -2704,8 +2704,8 @@
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/MCR-14-RESULTS.md",
     "src/app/race/scene/debris.cpp",
-    "src/render/native_projection.cpp",
-    "src/render/native_renderer.cpp"
+    "src/render/native/face_rasterizer.cpp",
+    "src/render/native_projection.cpp"
    ],
    "fidelity": "verified_indirect",
    "fidelity_scope": "V14 samples vehicle and debris placement on course 0. Other views remain unverified.",
@@ -2722,7 +2722,7 @@
    "entry_va": "0x00414140",
    "evidence": [
     "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
-    "src/render/native_renderer.cpp"
+    "src/render/native/face_rasterizer.cpp"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Sorts prepared visible faces by integer average projected depth for painter-style scanline rendering.",
@@ -4463,7 +4463,7 @@
     "analysis/evidence/MCR-14-RESULTS.md",
     "docs/COMPARISON.md",
     "src/app/race/scene/presentation.cpp",
-    "src/render/native_renderer.cpp",
+    "src/render/native/scanline_pass.cpp",
     "src/render/native_visibility_runs.cpp"
    ],
    "fidelity": "verified_bounded",
@@ -4511,7 +4511,7 @@
     "analysis/evidence/MCR-07-COURSE-WORLD.md",
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/MCR-14-RESULTS.md",
-    "src/render/native_renderer.cpp"
+    "src/render/native/scanline_pass.cpp"
    ],
    "fidelity": "verified_indirect",
    "fidelity_scope": "The Versus render queue orders bodies, sprites, debris, meshes and flagged smoke by signed depth. V14 includes overlapping effects. Full tie order remains open.",
@@ -4651,7 +4651,7 @@
    "evidence": [
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/MCR-14-RESULTS.md",
-    "src/render/native_renderer.cpp"
+    "src/render/native/scanline_pass.cpp"
    ],
    "fidelity": "verified_indirect",
    "fidelity_scope": "Dispatch type-1 drawing with the descriptor and layer. Through the V14 effect crops. Full dynamic dispatch remains open.",

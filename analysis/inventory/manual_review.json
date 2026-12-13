@@ -2185,7 +2185,8 @@
     "src/app/race/scene/compositor.cpp",
     "src/render/native_projection.cpp",
     "src/render/native_visibility_runs.cpp",
-    "src/render/native_renderer.cpp"
+    "src/render/native/scanline_pass.cpp",
+    "src/render/native/face_rasterizer.cpp"
    ],
    "call_order": "FUN_00423c50 pass order: terrain+skids 0x423cbb -> shadows 0x423dbc -> smoke/dust 0x424093..0x42410a -> vehicle bodies 0x42410a..0x4244de; tile background FUN_0044bd80 before generic submission.",
    "evidence": [
