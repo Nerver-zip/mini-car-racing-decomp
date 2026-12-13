@@ -6676,7 +6676,7 @@
      "limitations": "Network branches, the eighth league and the RNG seed are not reproduced.",
      "mapping": "one_to_one",
      "native_paths": [
-      "tests/app/frontend_navigation_test.cpp"
+      "tests/app/navigation/selection.cpp"
      ],
      "responsibility": "Course selector callback: `<`, `>` stop at the stage ends; league navigation resets stage before clamping; Random draws stage (modulo 5, or 11 in modes 7..9) and then a league unless it is `-1`.",
      "row_index": 11,
@@ -12262,7 +12262,7 @@
      "native_paths": [
       "src/app/frontend/input.cpp",
       "src/app/frontend/events.cpp",
-      "tests/app/frontend_navigation_test.cpp"
+      "tests/app/navigation/menu.cpp"
      ],
      "responsibility": "Dialog key handling: Tab/arrows move along template-order links without wrap, Enter activates on release, Escape clicks control 2; sound 192 through the `+0xb0` filter.",
      "row_index": 22,
@@ -12288,7 +12288,7 @@
      "limitations": "Typed text is converted to code page 1252 bytes (observed with Unicode input; a real keyboard layout is unverified). The editor accepts an empty name, which keeps no driver. Numeric-style fields, the character history and other edit boxes are not reconstructed.",
      "mapping": "one_to_one",
      "native_paths": [
-      "tests/app/frontend_navigation_test.cpp"
+      "tests/app/navigation/drivers.cpp"
      ],
      "responsibility": "`WM_CHAR` of the dialog class: edit-box append and Backspace, limited by buffer size and by control width minus 30; non-edit focus keeps a ten-character history.",
      "row_index": 21,
@@ -12608,7 +12608,7 @@
      "mapping": "one_to_one",
      "native_paths": [
       "src/app/frontend/driver_actions.cpp",
-      "tests/app/frontend_navigation_test.cpp"
+      "tests/app/navigation/drivers.cpp"
      ],
      "responsibility": "Next emblem: wraps after 12 and skips values held by any of the eight player records.",
      "row_index": 15,
@@ -12716,7 +12716,7 @@
      "limitations": "One race per observed rating. Other templates are outside this comparison.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/frontend_compose.cpp"
+      "src/app/frontend/screens/results.cpp"
      ],
      "responsibility": "Compose overall rating with stable point order and paint badges.",
      "row_index": 67,
@@ -13585,7 +13585,7 @@
      "limitations": "The sampled Main buttons match; clipping, colors, display formats and the separate race pause renderer remain incomplete.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/frontend_compose.cpp"
+      "src/app/frontend/screens/widgets.cpp"
      ],
      "responsibility": "Draws glyph coverage into the RGB565 buffer with per-mask interpolation divided by 15.",
      "row_index": 23,
@@ -13900,7 +13900,7 @@
      "limitations": "x87 precision for other values is not compared.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/frontend_compose.cpp",
+      "src/app/frontend/screens/vehicle.cpp",
       "tests/app/frontend_compose_test.cpp"
      ],
      "responsibility": "Draws a car-selector gauge: width `value/max*w+0.5`, colour red-yellow-green over `(value-min)/(max-min)`.",
@@ -14459,7 +14459,7 @@
      "limitations": "Idle, focused and disabled buttons agree with captured screens except pointer; other branches remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/frontend_compose.cpp"
+      "src/app/frontend/screens/widgets.cpp"
      ],
      "responsibility": "Draws ordinary frontend buttons from a 112x23 RGB565 skin with five fixed columns per edge and a sampled middle.",
      "row_index": 18,
@@ -14513,7 +14513,7 @@
      "limitations": "General dialog layout remains open.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/frontend_compose.cpp"
+      "src/app/frontend/screens/results.cpp"
      ],
      "responsibility": "Measure text and expand the results plate.",
      "row_index": 66,
@@ -16153,13 +16153,16 @@
    "fn_00402df0",
    "fn_0044e580"
   ],
-  "src/app/frontend_compose.cpp": [
+  "src/app/frontend/screens/results.cpp": [
    "fn_00436e60",
+   "fn_00447590"
+  ],
+  "src/app/frontend/screens/widgets.cpp": [
    "fn_0043f080",
+   "fn_004458a0"
+  ],
+  "src/app/frontend_compose.cpp": [
    "fn_0043f9a0",
-   "fn_00440080",
-   "fn_004458a0",
-   "fn_00447590",
    "fn_00447870"
   ],
   "src/app/frontend_garage.cpp": [
@@ -16413,9 +16416,7 @@
    "fn_0044f300",
    "fn_0044f360"
   ],
-  "tests/app/frontend_navigation_test.cpp": [
-   "fn_00404f70",
-   "fn_00427300",
+  "tests/app/navigation/drivers.cpp": [
    "fn_004290c0",
    "fn_0042fda0"
   ],
@@ -16664,16 +16665,22 @@
   "src/app/frontend/multiplayer_actions.cpp": [
    "fn_00431400"
   ],
+  "src/app/frontend/screens/results.cpp": [
+   "fn_00436e60",
+   "fn_00447590"
+  ],
+  "src/app/frontend/screens/vehicle.cpp": [
+   "fn_00440080"
+  ],
+  "src/app/frontend/screens/widgets.cpp": [
+   "fn_0043f080",
+   "fn_004458a0"
+  ],
   "src/app/frontend/setup_actions.cpp": [
    "fn_0041c220"
   ],
   "src/app/frontend_compose.cpp": [
-   "fn_00436e60",
-   "fn_0043f080",
    "fn_0043f9a0",
-   "fn_00440080",
-   "fn_004458a0",
-   "fn_00447590",
    "fn_00447870"
   ],
   "src/app/frontend_garage.cpp": [
@@ -17017,11 +17024,15 @@
    "fn_0044f300",
    "fn_0044f360"
   ],
-  "tests/app/frontend_navigation_test.cpp": [
-   "fn_00404f70",
-   "fn_00427300",
+  "tests/app/navigation/drivers.cpp": [
    "fn_004290c0",
    "fn_0042fda0"
+  ],
+  "tests/app/navigation/menu.cpp": [
+   "fn_00427300"
+  ],
+  "tests/app/navigation/selection.cpp": [
+   "fn_00404f70"
   ],
   "tests/formats/asphalt_duell_bm15_test.cpp": [
    "fn_0040f060"
@@ -17182,8 +17193,11 @@
   "src/app/frontend/input.cpp": 1,
   "src/app/frontend/intro.cpp": 1,
   "src/app/frontend/multiplayer_actions.cpp": 1,
+  "src/app/frontend/screens/results.cpp": 2,
+  "src/app/frontend/screens/vehicle.cpp": 1,
+  "src/app/frontend/screens/widgets.cpp": 2,
   "src/app/frontend/setup_actions.cpp": 1,
-  "src/app/frontend_compose.cpp": 7,
+  "src/app/frontend_compose.cpp": 2,
   "src/app/frontend_garage.cpp": 2,
   "src/app/native_track_viewer.cpp": 1,
   "src/app/native_vehicle_preview.cpp": 1,
@@ -17254,7 +17268,9 @@
   "src/simulation/versus_roster.cpp": 3,
   "tests/app/frontend_compose_test.cpp": 1,
   "tests/app/frontend_garage_test.cpp": 2,
-  "tests/app/frontend_navigation_test.cpp": 4,
+  "tests/app/navigation/drivers.cpp": 2,
+  "tests/app/navigation/menu.cpp": 1,
+  "tests/app/navigation/selection.cpp": 1,
   "tests/formats/asphalt_duell_bm15_test.cpp": 1,
   "tests/formats/asphalt_duell_destruction_mesh_test.cpp": 1,
   "tests/formats/course_payload_asset_test.cpp": 1,
@@ -17334,6 +17350,9 @@
   "src/app/frontend/input.cpp": true,
   "src/app/frontend/intro.cpp": true,
   "src/app/frontend/multiplayer_actions.cpp": true,
+  "src/app/frontend/screens/results.cpp": true,
+  "src/app/frontend/screens/vehicle.cpp": true,
+  "src/app/frontend/screens/widgets.cpp": true,
   "src/app/frontend/setup_actions.cpp": true,
   "src/app/frontend_compose.cpp": true,
   "src/app/frontend_garage.cpp": true,
@@ -17406,7 +17425,9 @@
   "src/simulation/versus_roster.cpp": true,
   "tests/app/frontend_compose_test.cpp": true,
   "tests/app/frontend_garage_test.cpp": true,
-  "tests/app/frontend_navigation_test.cpp": true,
+  "tests/app/navigation/drivers.cpp": true,
+  "tests/app/navigation/menu.cpp": true,
+  "tests/app/navigation/selection.cpp": true,
   "tests/formats/asphalt_duell_bm15_test.cpp": true,
   "tests/formats/asphalt_duell_destruction_mesh_test.cpp": true,
   "tests/formats/course_payload_asset_test.cpp": true,

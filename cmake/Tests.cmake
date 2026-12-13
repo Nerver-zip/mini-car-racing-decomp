@@ -138,7 +138,15 @@ add_test(NAME core-version COMMAND mcr_core_tests)
 
 # One test suite with two callers. The edge dumper records the actions
 # exercised by the assertions without redefining production symbols or main.
-add_library(mcr_navigation_checks STATIC tests/app/frontend_navigation_test.cpp)
+add_library(mcr_navigation_checks STATIC
+  tests/app/frontend_navigation_test.cpp
+  tests/app/navigation/championship.cpp
+  tests/app/navigation/drivers.cpp
+  tests/app/navigation/menu.cpp
+  tests/app/navigation/multiplayer.cpp
+  tests/app/navigation/races.cpp
+  tests/app/navigation/selection.cpp
+)
 target_include_directories(mcr_navigation_checks PUBLIC tests/app)
 target_link_libraries(mcr_navigation_checks PUBLIC mcr_core)
 

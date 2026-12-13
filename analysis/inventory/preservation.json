@@ -394,7 +394,7 @@
    "evidence": [
     "analysis/evidence/FRONTEND-INVESTIGATION.md",
     "analysis/evidence/FRONTEND-LOCAL-PLAYERS.md",
-    "tests/app/frontend_navigation_test.cpp"
+    "tests/app/navigation/selection.cpp"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Course selector callback: `<`, `>` stop at the stage ends; league navigation resets stage before clamping; Random draws stage (modulo 5, or 11 in modes 7..9) and then a league unless it is `-1`.",
@@ -5299,7 +5299,7 @@
     "analysis/evidence/FRONTEND-KEYBOARD.md",
     "src/app/frontend/events.cpp",
     "src/app/frontend/input.cpp",
-    "tests/app/frontend_navigation_test.cpp"
+    "tests/app/navigation/menu.cpp"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "Dialog key handling: Tab/arrows move along template-order links without wrap, Enter activates on release, Escape clicks control 2; sound 192 through the `+0xb0` filter.",
@@ -5581,7 +5581,7 @@
    "entry_rva": "0x000290c0",
    "entry_va": "0x004290c0",
    "evidence": [
-    "tests/app/frontend_navigation_test.cpp"
+    "tests/app/navigation/drivers.cpp"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "`WM_CHAR` of the dialog class: edit-box append and Backspace, limited by buffer size and by control width minus 30; non-edit focus keeps a ten-character history.",
@@ -6619,7 +6619,7 @@
     "analysis/evidence/FRONTEND-INVESTIGATION.md",
     "analysis/evidence/FRONTEND-LOCAL-PLAYERS.md",
     "src/app/frontend/driver_actions.cpp",
-    "tests/app/frontend_navigation_test.cpp"
+    "tests/app/navigation/drivers.cpp"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Next emblem: wraps after 12 and skips values held by any of the eight player records.",
@@ -8488,7 +8488,7 @@
    "evidence": [
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/MCR-14-RESULTS.md",
-    "src/app/frontend_compose.cpp"
+    "src/app/frontend/screens/results.cpp"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "Compose overall rating with stable point order and paint badges. For rating tables on two- and eight-driver grids. One race per observed rating. Other templates are outside this comparison.",
@@ -9536,7 +9536,7 @@
    "entry_va": "0x0043f080",
    "evidence": [
     "analysis/evidence/FRONTEND-INVESTIGATION.md",
-    "src/app/frontend_compose.cpp"
+    "src/app/frontend/screens/widgets.cpp"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "Draws glyph coverage into the RGB565 buffer with per-mask interpolation divided by 15.",
@@ -9724,7 +9724,7 @@
    "entry_va": "0x00440080",
    "evidence": [
     "analysis/evidence/FRONTEND-INVESTIGATION.md",
-    "src/app/frontend_compose.cpp",
+    "src/app/frontend/screens/vehicle.cpp",
     "tests/app/frontend_compose_test.cpp"
    ],
    "fidelity": "not_compared",
@@ -11083,7 +11083,7 @@
    "entry_va": "0x004458a0",
    "evidence": [
     "analysis/evidence/FRONTEND-INVESTIGATION.md",
-    "src/app/frontend_compose.cpp"
+    "src/app/frontend/screens/widgets.cpp"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "Draws ordinary frontend buttons from a 112x23 RGB565 skin with five fixed columns per edge and a sampled middle.",
@@ -11171,7 +11171,7 @@
    "evidence": [
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/MCR-14-RESULTS.md",
-    "src/app/frontend_compose.cpp"
+    "src/app/frontend/screens/results.cpp"
    ],
    "fidelity": "verified_indirect",
    "fidelity_scope": "Measure text and expand the results plate. Through the sampled translated headers. General dialog layout remains open.",

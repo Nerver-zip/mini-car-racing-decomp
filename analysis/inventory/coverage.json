@@ -588,8 +588,8 @@
   "mentioned_only_addresses": 26,
   "merged_addresses": 0,
   "missing_addresses": 0,
-  "multi_function_native_paths": 67,
-  "native_implementation_paths": 150,
+  "multi_function_native_paths": 69,
+  "native_implementation_paths": 155,
   "resolved_status_conflicts": 4,
   "unrecognized_addresses": 4,
   "unresolved_status_conflicts": 0
@@ -728,7 +728,7 @@
  "validation": {
   "deterministic_inputs": {
    "curated": {
-    "function_map": "750d9357dc4946ce693b536dee82d875ac36904900cf38b3f66aada191859b32",
+    "function_map": "b011f13b636c3ecaadf385c5d6e11f6db0f9a761f93ffe45dc9579a597f25b03",
     "manual_review": "2e0f34901f91af8291a02c378ebdd8aa66342b6a702a7c2396360d00916add2e"
    },
    "inventory": {

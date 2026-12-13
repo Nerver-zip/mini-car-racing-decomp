@@ -49,13 +49,12 @@ Original: `observed` (captured or traced input with its result), `static`
 citation; the default). Observed means at least once in some folded context,
 and says nothing about pixels, timing or sound.
 
-Native: `unit` means `tests/app/frontend_navigation_test.cpp` executes the edge
-(not that it asserts every field). `scenario` means a script in
-`analysis/qa_harness/scenarios/` reaches it when its inputs are replayed through the portable
-model and its expected screens match. The SDL frontend is not run by this
-tool. 77 of 90 scripts replay completely; the rest stop at
-their first input the model cannot reproduce. A mismatched step is not
-credited; name text and keyboard focus are not simulated.
+A `unit` edge runs in `tests/app/navigation/`. Assertions can cover
+a subset of its fields. A `scenario` edge counts when the portable
+model replays a step from `analysis/qa_harness/scenarios/` and reaches the expected
+screen. 77 of 90 scripts replay completely. The others
+stop at the first mismatch, which receives no credit. The replay
+does not run SDL, enter names or simulate keyboard focus.
 25 unit-test calls match no enumerated edge (states the test
 builds by hand, or inputs with no native control) and are not counted.
 

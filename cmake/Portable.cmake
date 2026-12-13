@@ -86,6 +86,14 @@ add_library(mcr_frontend_compose STATIC
   src/app/frontend_compose.cpp
   src/app/frontend/controls.cpp
   src/app/frontend/focus.cpp
+  src/app/frontend/screens/championship.cpp
+  src/app/frontend/screens/garage.cpp
+  src/app/frontend/screens/multiplayer.cpp
+  src/app/frontend/screens/results.cpp
+  src/app/frontend/screens/settings.cpp
+  src/app/frontend/screens/setup.cpp
+  src/app/frontend/screens/vehicle.cpp
+  src/app/frontend/screens/widgets.cpp
 )
 target_link_libraries(mcr_frontend_compose PUBLIC mcr_vehicle_simulation)
 

@@ -1,0 +1,108 @@
+#include "screens.hpp"
+
+#include "mcr/simulation/time_trial_session.hpp"
+
+namespace mcr::app::frontend::screens {
+
+namespace {
+
+// Black value box of the Versus and Fun-mode options (no caption shadow).
+void value_box(Canvas &canvas, const formats::SystemFont &font, std::string_view value, Rect area) {
+    canvas.fill({area.x, area.y, area.width + 1, area.height + 1}, black);
+    canvas.centered_text(font, value, area, white);
+}
+
+} // namespace
+
+void compose_setup(Canvas &canvas, const FrontendComposeAssets &assets,
+                   const FrontendNavigationState &state) {
+    const auto &font = *assets.font;
+    // Template 0x8C.
+    canvas.label(font, "Single Player", {400, 13, 210, 24});
+    canvas.label(font, driver_name(state), {40, 148, 140, 20});
+    canvas.label(font, "League", {31, 207, 136, 18});
+    canvas.label(font, "Credits", {31, 231, 136, 18});
+    player_emblem(canvas, assets, state, 0U, 205, 137);
+    // League and money of the driver's saved championship (RVA 0x2e547).
+    if (frontend_can_load_championship(state)) {
+        const auto &save = state.saved_championships[state.selected_driver_slot];
+        canvas.label(font, championship_league_name(save.league), {168, 207, 140, 18});
+        canvas.label(font, std::to_string(save.credits), {168, 231, 140, 18});
+    }
+    // Red FONT6 hint over the emblem; position read from the capture.
+    if (!state.emblem_hint || !assets.emblem_hint_visible) return;
+    constexpr std::uint16_t hint_red = 0xf882U;
+    canvas.text(small(assets), "Click here!", 211, 154, black);
+    canvas.text(small(assets), "Click here!", 210, 153, hint_red);
+}
+
+// Templates 0x7E and 0x79. Their chat controls are not shown locally.
+void compose_mode_options(Canvas &canvas, const FrontendComposeAssets &assets,
+                          const FrontendNavigationState &state,
+                          std::span<const FrontendWidget> widgets) {
+    const auto &font = *assets.font;
+    const bool versus = state.screen == S::versus_options;
+    const Rect panel = versus ? Rect{88, 5, 465, 325} : Rect{53, 4, 535, 325};
+    canvas.tint(panel);
+    canvas.frame(assets.widgets, panel);
+    if (versus) {
+        value_box(canvas, font, "Versus Options", {186, 19, 268, 24});
+        canvas.label(font, "Difficulty", {224, 52, 192, 19});
+        canvas.label(font, "Laps", {131, 191, 99, 20});
+        canvas.label(font, "Computer", {131, 224, 99, 20});
+        canvas.label(font, "Money", {131, 257, 99, 20});
+        value_box(canvas, font, std::to_string(state.versus_laps), {242, 191, 99, 20});
+        value_box(canvas, font, std::to_string(state.versus_computer), {242, 224, 99, 20});
+        value_box(canvas, font, std::to_string(frontend_mode_money(state.versus_money_step)),
+                  {242, 257, 99, 20});
+    } else {
+        value_box(canvas, font, "Funmode", {181, 13, 276, 23});
+        canvas.label(font, "Options", {181, 44, 276, 29});
+        canvas.label(font, "Limit", {68, 201, 68, 17});
+        value_box(canvas, font, std::to_string(state.fun_limit), {263, 202, 80, 19});
+        value_box(canvas, font, state.fun_time_limit ? "Minutes" : "Points", {345, 202, 80, 19});
+        canvas.label(font, "Money", {167, 249, 80, 19});
+        value_box(canvas, font, std::to_string(frontend_mode_money(state.fun_money_step)),
+                  {270, 249, 80, 19});
+    }
+    for (const auto &widget : widgets) {
+        if (!widget.option_slider) continue;
+        const auto &rect = widget.rect;
+        canvas.strip(assets.slider_track, rect);
+        canvas.blit(assets.slider_thumb, 9, 25,
+                    rect.x + 23 +
+                        frontend_option_slider_position(state, *widget.option_slider, rect.width),
+                    rect.y);
+        if (widget.focused && assets.checkbox.size() >= 144U)
+            canvas.blit(assets.checkbox.first(144U), 12, 12, rect.x + 6, rect.y + 6);
+    }
+}
+
+void compose_course_selector(Canvas &canvas, const FrontendComposeAssets &assets,
+                             const FrontendNavigationState &state) {
+    const auto &font = *assets.font;
+    // Template 0x7A.
+    canvas.label(font, "Select a course", {380, 23, 253, 24});
+    if (frontend_fun_course_selector(state)) {
+        // String 0x150; the record captions are hidden and no record drawn.
+        canvas.label(font, "Fun tracks", {427, 64, 118, 18});
+        canvas.blit(assets.course_preview, 256, 128, 354, 87);
+        return;
+    }
+    canvas.label(font, league_name(state), {427, 64, 118, 18});
+    canvas.label(font, "Best Driver:", {37, 118, 96, 17});
+    canvas.label(font, "Best Time:", {37, 143, 96, 17});
+    const auto record = state.course_record_ticks.at(state.selected_course);
+    if (record > 0) {
+        canvas.label(font, state.course_record_drivers.at(state.selected_course),
+                     {170, 118, 96, 17});
+        const auto time = simulation::format_original_race_time(record);
+        canvas.label(font, time.data(), {170, 143, 96, 17});
+    } else {
+        canvas.label(font, "---", {170, 118, 96, 17});
+        canvas.label(font, "--:--:--", {170, 143, 96, 17});
+    }
+    canvas.blit(assets.course_preview, 256, 128, 354, 87);
+}
+
+} // namespace mcr::app::frontend::screens
