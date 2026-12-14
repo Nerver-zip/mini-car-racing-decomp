@@ -723,10 +723,12 @@ one-based race in `--pilot-start-at`. These timings were selected on
 native test drives and frozen before the paired recordings. All other
 races use the normal start. With the same two local players and no
 delays, both lose the title. The [three-player Medium case](../analysis/evidence/MCR-15-BOUNDARIES.md#reproducible-alternate-start)
-delays only the first Moon start. In the current native journal, Alpha
-and Bravo leave after race 70. Charlie retains participant row 2 and
-keyboard profile 2 for all ten remaining races and loses at the final
-rating. The prior three-seat journal remains identifiable by its hash.
+delays only the first Moon start. The corrected native journal has
+SHA-256 `c32a2a29e66bc2f9637c2e2bf64cc33099ba35177a8eabcfc424a521248fbf99` and
+is the default Medium loss case for the season checker. Alpha and Bravo
+leave after race 70. Charlie retains participant row 2 and keyboard
+profile 2 for all ten remaining races and loses at the final rating.
+The earlier three-seat journals remain identifiable by their hashes.
 The four-player Easy
 case uses the normal start and ends with all four eliminated. Exit 1 alone is
 insufficient to identify a loss. The checker requires the exact

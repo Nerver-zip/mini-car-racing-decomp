@@ -445,7 +445,8 @@ public:
                     *target.car, *target.params, previous, p, &local_impact);
                 if (record_motion_) predicates_.push_back({slot, target.participant, contact, shot.owner,
                                                           shot.weapon_id, shot.owner_immunity, shot.hit_participant_mask});
-                if (!target.car->car_active) return false;
+                // The manager decrements immunity when the owner contact
+                // predicate is false, including after the owner is destroyed.
                 if (target.participant == shot.owner && shot.owner_immunity > 0U) {
                     if (!contact) --shot.owner_immunity;
                     return false;

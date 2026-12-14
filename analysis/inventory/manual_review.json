@@ -761,14 +761,15 @@
   },
   "fn_004117c0": {
    "fidelity": "verified_bounded",
-   "scope": "Original Laser and machine-gun projectiles, edge removal, prepared self-hit, one prepared two-participant hit, and one ID-3 world-41 trajectory plus edge-handler expiry have bounded runtime evidence. Native matches ID-3 ticks 504-510; at tick 570 the post-call lifetime changes from 32701 to -1 inside FUN_00412ad0 as the manager count falls to zero. The post-call XYZ is inferred to be the edge contact; canonical-world replay matches tick and XY, while Z, edge identity, impact and damage attribution remain open. An original ID-2 direction change matches native samples; a follow-up pre/post hook observes the change inside FUN_00412ad0; the selected edge remains unobserved. One prepared ID-8 self-impact matches native health, source, both masks and projectile persistence; natural and opponent impacts remain unverified. A prepared ID-3 self-hit matches native health, source, shot removal and post-impact Y velocity on canonical geometry; other impulse components remain unverified. A prepared ID-9 self-hit matches health, source, count and impact XY; the first two fragments also match five XYZ/lifetime/immunity samples through tick 649. One removed slot matches the original last-record replacement; simultaneous removals and other impacts remain open. N3 observes 1,222 calls in the busy case and the ordered predicate, immunity and mask gates in the three-driver contacts. V14 exercises projectile smoke written before shared aging at 0x420618.",
+   "scope": "Original Laser and machine-gun projectiles, edge removal, prepared self-hit, one prepared two-participant hit, and one ID-3 world-41 trajectory plus edge-handler expiry have bounded runtime evidence. Native matches ID-3 ticks 504-510; at tick 570 the post-call lifetime changes from 32701 to -1 inside FUN_00412ad0 as the manager count falls to zero. The post-call XYZ is inferred to be the edge contact; canonical-world replay matches tick and XY, while Z, edge identity, impact and damage attribution remain open. An original ID-2 direction change matches native samples; a follow-up pre/post hook observes the change inside FUN_00412ad0; the selected edge remains unobserved. One prepared ID-8 self-impact matches native health, source, both masks and projectile persistence; natural and opponent impacts remain unverified. A prepared ID-3 self-hit matches native health, source, shot removal and post-impact Y velocity on canonical geometry; other impulse components remain unverified. A prepared ID-9 self-hit matches health, source, count and impact XY; the first two fragments also match five XYZ/lifetime/immunity samples through tick 649. One removed slot matches the original last-record replacement; simultaneous removals and other impacts remain open. N3 observes 1,222 calls in the busy case and the ordered predicate, immunity and mask gates in the three-driver contacts. V14 exercises projectile smoke written before shared aging at 0x420618. MCR-15 race 69 verifies the inactive-owner immunity correction across 49 updates on the recorded controls.",
    "evidence": [
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/FUN-PLASMA-EDGE.md",
     "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
     "analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
-    "analysis/evidence/MCR-14-RESULTS.md"
+    "analysis/evidence/MCR-14-RESULTS.md",
+    "analysis/evidence/MCR-15-BOUNDARIES.md"
    ]
   },
   "fn_0040d1f0": {

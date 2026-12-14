@@ -396,3 +396,42 @@ build/core/mcr_versus_tracks extracted/asphalt-duell/datfile.dat \
   --record-season "$d/medium.txt" || test "$?" -eq 1
 sha256sum "$d/medium.txt"
 ```
+
+### Owner immunity after the shooter is destroyed
+
+The revised three-player Medium observation `20261214T175648Z-1409364`
+matched 68 settled races and 544 result rows. The original reached the
+60,000-update harness cap on race 69, course 33. On the shared inputs,
+the first out-of-tolerance state was driver row 2's velocity at tick
+731. Both runs recorded damage from row 3 and reduced health from 160
+to 120. The native replay logged two Swarmer impacts at Z `0.04`.
+Its projectile trace showed immunity still at 1 on the last update
+before contact. The owner had been destroyed at tick 725.
+
+On executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+the contact predicate (RVA `0xa680`, instructions `0x40a688..0x40a690`
+and `0x40aae6..0x40aaee`) returns false for an inactive driver. The
+projectile manager (RVA `0x117c0`, `0x4118f8..0x41192e`) still visits
+that driver and decrements a nonzero immunity counter when it owns the
+shot. The ground routine (RVA `0x12190`, `0x41236b..0x412386`) allows
+descent once the counter reaches zero. Direct disassembly supplied the
+instruction evidence. Ghidra could not write its analysis database in
+its temporary directory.
+
+`FunFrontProjectileWorld::advance` now reaches the immunity update for
+an inactive owner. The existing contact predicate continues to block
+hits on inactive drivers. The projectile-owner regression launches a
+shot into the shared manager, destroys its owner, and checks the
+countdown and descent on a synthetic flat face. It fails on the old
+implementation and passes with the correction.
+
+The isolated replay used the same recorded race-69 inputs through
+tick 752 and retained byte-identical journals for the first 68 races.
+It matched all 328 fields over ticks 704–752 under the existing
+`1e-6` absolute motion limit, with exact discrete fields and a maximum
+continuous error of `6.999e-22`. All three velocity components matched
+exactly at ticks 731 and 733. The corrected replay logged the same
+planar hit positions at Z `0.03`, which is also the height inferred
+from the original knockback. The focused original call observation
+and the complete corrected season comparison are still pending.

@@ -280,6 +280,15 @@ against the pinned journal. Its SHA-256 is
 This run exercises the native simulator and keyboard pilot. The revised
 input schedule has no complete original comparison.
 
+The revised original run later matched 68 settlements and 544 result
+rows before the harness capped race 69. The [owner-immunity correction](../analysis/evidence/MCR-15-BOUNDARIES.md#owner-immunity-after-the-shooter-is-destroyed)
+matched the original over ticks 704–752 on that race. The corrected
+native pilot reproduced the first 68 journals byte for byte, completed
+all 80 races and retained Charlie in profile slot 2 after the seventh
+promotion. Its new journal has SHA-256
+`c32a2a29e66bc2f9637c2e2bf64cc33099ba35177a8eabcfc424a521248fbf99`.
+The corrected complete original route and its independent repeat remain open.
+
 The asset-free route test also drives a prepared three-player campaign
 through production menu actions and settlement. It checks two successive
 elimination notices, then uses the next launch's actual input and viewport

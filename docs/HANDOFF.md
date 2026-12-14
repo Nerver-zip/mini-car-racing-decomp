@@ -27,8 +27,11 @@ When both local drivers lost, each received a notice and the film was
 skipped. [Race 40 on three-player Medium](../analysis/evidence/MCR-15-BOUNDARIES.md#divergence-on-the-original-three-player-medium-route)
 identified a Swarmer constructor rounding defect. The corrected
 replay matches all 60,000 recorded updates with maximum motion error
-`4.441e-16` and exact discrete fields. Both source corrections, the
-constructor and reverse spark gate, pass focused checks. The
+`4.441e-16` and exact discrete fields. The follow-up three-player
+observation matched 68 settlements before the harness capped race 69.
+The [owner-immunity correction](../analysis/evidence/MCR-15-BOUNDARIES.md#owner-immunity-after-the-shooter-is-destroyed)
+matched the recorded race-69 motion through the first differing hit.
+The full corrected original campaign and strict repeat remain open. The
 [release desktop replays](../analysis/evidence/MCR-15-SMOKE.md#release-80-race-desktop-rechecks)
 completed 80 races each in solo Easy and three-player Medium. The local
 replay continued with one driver after race 70. The

@@ -5,7 +5,7 @@ observed results. Only the choices and keys are sent to the desktop.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import gzip
 import json
 import os
@@ -58,6 +58,13 @@ class Scenario:
         return max(1, self.players) - eliminated
 
 
+THREE_PLAYER_MEDIUM_LOSS = Scenario(
+    3, "c32a2a29e66bc2f9637c2e2bf64cc33099ba35177a8eabcfc424a521248fbf99",
+    starts=((71, 366),), notices=("Charlie",), outcome="out", difficulty="medium",
+    promotions=((70, ("Alpha", "Bravo")),), variant="immunity",
+)
+
+
 SCENARIOS = (
     Scenario(0, "c06a61c2fddf84b98340c54b94f069da3d8bf1d0a38da35cf651ca0fd3ff4a24",
              ((73, 378), (76, 378), (77, 372), (78, 366))),
@@ -66,10 +73,10 @@ SCENARIOS = (
              ("Bravo",)),
     Scenario(2, "d236fdce8037c5e6ead9ba7671f4c0d98c0959f902bff91bb505b285f00b0b18",
              notices=("Alpha", "Bravo"), outcome="out"),
-    Scenario(3, "7ba036e54c2eac78f5c509799b3ba4e8eb850c0edcc01058e1955ce41ee74b15",
-             starts=((71, 366),), notices=("Charlie",),
-             outcome="out", difficulty="medium", promotions=((70, ("Alpha", "Bravo")),),
-             variant="partial"),
+    THREE_PLAYER_MEDIUM_LOSS,
+    replace(THREE_PLAYER_MEDIUM_LOSS,
+            journal="7ba036e54c2eac78f5c509799b3ba4e8eb850c0edcc01058e1955ce41ee74b15",
+            variant="partial"),
     # Preserve the earlier journal as a separately identified input protocol.
     Scenario(3, "64be467cd9563cef742205f2a08e2700d156aeb46f147ff358a63b6c124bfbba",
              starts=((71, 366),), notices=("Alpha", "Bravo", "Charlie"),
@@ -602,8 +609,8 @@ def main():
             case = scenario(players, args.outcome, journal=journal)
         except ValueError as exc:
             parser.error(str(exc))
-        root = capture.DIRECTORY / case.name
-    repeat = root.with_name(root.name+"-repeat")
+        if args.action == "frames":
+            root = capture.DIRECTORY / case.name
     if args.action == "frames":
         result = compare_frames(root, args.desktop, players, preview=args.preview, dat=args.dat,
                                 templates=args.templates, outcome=args.outcome, league_journal=args.league_journal)
@@ -611,6 +618,9 @@ def main():
         with tempfile.TemporaryDirectory() as temp:
             races, trace, save = replay(args.native, args.dat, players, Path(temp),
                                         with_ledger=args.action == "check", outcome=case.outcome)
+            # A supported older executable can produce a different pinned journal.
+            root = capture.DIRECTORY / races[0].scenario.name
+            repeat = root.with_name(root.name+"-repeat")
             keys = [race.keys() for race in races]
             if args.action == "capture":
                 shim = digest(capture.SHIM_DLL)

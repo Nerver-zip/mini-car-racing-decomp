@@ -683,6 +683,22 @@ raise SystemExit(1)
                 self.assertRaisesRegex(ValueError, "desktop difficulty"):
             season.Desktop(Path("journal"), 3, Path("desktop"), difficulty="easy")
 
+        root = season.capture.DIRECTORY / case.name
+        argv = ["championship-season", "capture", "--players", "3", "--outcome", "out", "--second"]
+        with (
+            patch.object(sys, "argv", argv),
+            patch.object(season, "replay", return_value=(races, None, None)),
+            patch.object(season, "digest", return_value=season.BATCH_SEASON_SHIM),
+            patch.object(season.capture, "observation_metadata",
+                         side_effect=lambda _: ({}, season.plan(3, season.BATCH_SEASON_SHIM, races, keys)[0])) as admit,
+            patch.object(season.capture, "load_seeded_profile", return_value=b"profile"),
+            patch.object(season.capture, "capture_observation") as capture,
+            patch("builtins.print"),
+        ):
+            self.assertEqual(season.main(), 0)
+        admit.assert_called_once_with(root)
+        self.assertEqual(capture.call_args.args[0], root.with_name(root.name + "-repeat"))
+
     def test_partial_elimination_preserves_charlies_original_channel_and_menu(self):
         blocks = self.journal(3).split("C,")[1:]
         for i, block in enumerate(blocks):
@@ -697,7 +713,10 @@ raise SystemExit(1)
         text = "".join("C,"+block for block in blocks)
         races = season.parse_journal(text, 3, outcome="out")
         case = races[0].scenario
-        self.assertEqual(case.name, "championship-season-3-medium-loss-partial")
+        self.assertEqual(case.name, "championship-season-3-medium-loss-immunity")
+        self.assertEqual(case.journal, "c32a2a29e66bc2f9637c2e2bf64cc33099ba35177a8eabcfc424a521248fbf99")
+        previous = season.scenario(3, "out", journal="7ba036e54c2eac78f5c509799b3ba4e8eb850c0edcc01058e1955ce41ee74b15")
+        self.assertEqual(previous.name, "championship-season-3-medium-loss-partial")
         self.assertEqual(races[69].owners, [(0, 0), (1, 1), (2, 2)])
         self.assertEqual(races[70].owners, [(2, 2)])
         self.assertEqual(races[70].keys()[1080:1083], bytes((0, 0, 5)))

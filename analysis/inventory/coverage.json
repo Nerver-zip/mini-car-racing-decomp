@@ -728,8 +728,8 @@
  "validation": {
   "deterministic_inputs": {
    "curated": {
-    "function_map": "c5160f47f43a9ba703e3289e71e45de2bdee9fb5860ee6a48ce22f49c2579eaa",
-    "manual_review": "c0c8ac23e9798b7cd866b3dee89a512089fd8b7be15758f31feeb72911d85b0f"
+    "function_map": "daff48119ac8bd4d52dd471cfcb5dafb38cf29915a54c957ed92127b5a9e9e7c",
+    "manual_review": "0ea4c0dbfbb5a01a2e14ad7198195677379a3983cae7cc6b012826aefbda32fa"
    },
    "inventory": {
     "callgraph.json": "db9cfc1c49558f1d5d2b7d46a8dc08000101625556467c49d5f4665758a2e3c3",

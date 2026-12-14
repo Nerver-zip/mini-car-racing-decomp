@@ -203,6 +203,42 @@ int main() {
               "owner 0 remains immune to its own shot");
     }
 
+    // A destroyed non-manager owner still loses immunity on the shared pool.
+    {
+        const auto course = CourseCollisionWorld::from_triangles(
+            {{-10, -10, 0}, {10, -10, 0}, {0, 10, 0}},
+            {{{0, 2, 1}, {-1, -1, -1}, 0, 0, 0, 0, 0}});
+        FunFrontProjectileWorld manager(course);
+        FunFrontProjectileWorld owner(course);
+        manager.reset({-1, -1, -1}, 0U);
+        owner.reset({6, -1, -1}, 1U);
+        auto first_driver = vehicle_at(8.0, 8.0, 60);
+        auto shooter = vehicle_at(0.0, 0.0, 60);
+        FunRefillState first_driver_equipment{};
+        FunRefillState shooter_equipment{};
+        shooter_equipment.front[0] = {1U, 1U, 1U};
+        owner.launch_into(manager, shooter, 0.09F, shooter_equipment,
+                          {true, false, false}, {true, false, false});
+        check(manager.shots().size() == 1U && manager.shots().front().owner_immunity == 6U,
+              "ground-following shot starts with six updates of owner immunity");
+        const float launch_height = manager.shots().empty() ? 0.0F : manager.shots().front().motion.position.z;
+
+        shooter.car_active = false;
+        shooter.current_health = -1;
+        const std::array targets{FunFrontProjectileWorld::Target{
+            &shooter, &params, &shooter_equipment, 1U}};
+        for (unsigned remaining = 6U; remaining > 0U; --remaining) {
+            manager.advance(first_driver, params, first_driver_equipment, targets);
+            check(manager.shots().size() == 1U && manager.shots().front().owner_immunity == remaining - 1U,
+                  "owner immunity counts down after the shooter is destroyed");
+        }
+        manager.advance(first_driver, params, first_driver_equipment, targets);
+        check(manager.shots().size() == 1U && manager.shots().front().motion.position.z < launch_height,
+              "shot descends after immunity expires even when the shooter is destroyed");
+        check(shooter.current_health == -1 && manager.hits().empty(),
+              "shot does not hit the destroyed shooter");
+    }
+
     // Owner 0 hits a non-owner participant and attributes the hit to 0.
     {
         const auto course = contact_course();
