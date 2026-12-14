@@ -10,6 +10,7 @@ def verify_handoffs(log, launches, *, xid=None):
     """Also check the independently sampled XID and placement on a stationary X11 run."""
     lifecycle, handoffs = [], []
     identity = context = placement = None
+    renderer_instance = None
     for line in log.splitlines():
         if line.startswith("window_trace "):
             fields = dict(item.split("=", 1) for item in line.split()[1:])
@@ -17,12 +18,17 @@ def verify_handoffs(log, launches, *, xid=None):
                                                "wayland_toplevel", "driver", "renderer"))
             if identity is None:
                 identity = native
+                renderer_instance = fields.get("renderer_instance")
+                if renderer_instance is not None:
+                    require(int(renderer_instance, 16) != 0, "missing renderer instance")
                 if xid is None:
                     require(native[4] == "wayland" and native[1] == "0" and
                             all(int(pointer, 16) for pointer in native[2:4]), "missing Wayland identity")
                 else:
                     require(native[4] == "x11" and int(native[1]) == xid != 0, "wrong X11 identity")
             require(native == identity, "window or renderer changed across handoff")
+            require(fields.get("renderer_instance") == renderer_instance,
+                    "renderer instance changed across handoff")
             if xid is not None:
                 geometry = tuple(fields[k] for k in ("display", "pos", "size", "flags"))
                 placement = placement or geometry

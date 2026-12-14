@@ -4,16 +4,19 @@
 #include "mcr/app/race_session.hpp"
 
 #include <array>
+#include <cstdint>
 #include <iostream>
+#include <span>
 #include <stdexcept>
-#include <utility>
 #include <string_view>
+#include <utility>
 
 namespace {
 using namespace mcr::app;
 using namespace mcr::simulation;
 using A = FrontendAction;
 using S = FrontendScreen;
+constexpr std::array<std::uint16_t, 3> local_throttle_keys{10, 11, 12};
 
 #define CHECK(condition) do { if (!(condition)) throw std::runtime_error(#condition); } while (false)
 
@@ -23,14 +26,26 @@ void finish(RaceSession& session, FrontendNavigationState& state, std::size_t fi
     auto launch = session.prepare(state);
     CHECK(launch.record.championship && !launch.time_trial() && !launch.fun());
     if (state.split_championship && state.championship_league > 0) {
-        CHECK(launch.record.local_inputs[0].race_row == 1);
-        CHECK(launch.record.local_inputs[0].profile_slot == 1);
-        CHECK(launch.record.local_inputs[1].race_row == championship_no_driver);
+        CHECK(launch.record.local_inputs[0].race_row == first);
+        CHECK(launch.record.local_inputs[0].profile_slot == first);
         const auto views = championship_viewports(launch.record.local_inputs);
-        CHECK(views && views->count == 1 && views->players[0].race_row == 1);
+        CHECK(views && views->count == 1 && views->players[0].race_row == first);
         CHECK(views->players[0].target.world_height == 460);
-        CHECK(launch.record.championship->participants[0].cpu.has_value());
-        CHECK(!launch.record.championship->participants[1].cpu.has_value());
+        for (std::size_t i = 0; i < first; ++i)
+            CHECK(launch.record.championship->participants[i].cpu.has_value());
+        CHECK(!launch.record.championship->participants[first].cpu.has_value());
+        if (first == 2) {
+            // The former local keys stay held while Charlie presses his own.
+            // His controls still target row 2 even though he has viewport 0.
+            std::array<RaceRequest, 8> requests{};
+            CHECK(sample_championship_local_inputs(0, std::span{local_throttle_keys}.first(2),
+                  launch.record.local_inputs, launch.record.bindings, requests));
+            CHECK(requests[2].input.throttle == 0.0F);
+            CHECK(sample_championship_local_inputs(6, local_throttle_keys,
+                  launch.record.local_inputs, launch.record.bindings, requests));
+            for (std::size_t row = 0; row < requests.size(); ++row)
+                CHECK(requests[row].input.throttle == (row == 2 ? 1.0F : 0.0F));
+        }
     }
     CHECK(launch.course == championship_course(state.championship_league, state.championship_race));
     auto& game = *launch.record.championship;
@@ -50,7 +65,7 @@ void finish(RaceSession& session, FrontendNavigationState& state, std::size_t fi
     CHECK(state.post_race.rows.size() == 8 && state.post_race.rows[0].total == 1800);
     CHECK(state.post_race.rows[0].participant == first);
     if (state.split_championship && state.post_race.league > 0)
-        CHECK(state.post_race.rows.back().participant == 0 && state.post_race.rows.back().name == "CPU");
+        CHECK(state.post_race.rows.back().participant == first - 1 && state.post_race.rows.back().name == "CPU");
     (void)apply_frontend_action(state, A::championship_results_ok);
     CHECK(state.screen == S::overall_rating);
     CHECK(state.post_race.rows[0].points == int(state.post_race.race * 1000));
@@ -94,13 +109,21 @@ void check_loss(FrontendNavigationState loaded, mcr::formats::AsphaltDuellSaveFi
     CHECK(file.bytes() == before);
 }
 
-void run(bool local, int emit_league = 0) {
+void run(std::uint8_t humans, int emit_league = 0) {
+    const bool local = humans > 1;
+    const std::size_t survivor = humans - 1;
     FrontendNavigationState state;
     state.driver_names = {"Alpha", "Bravo"};
     state.selected_driver_slot = 0;
     state.other_player_slots[0] = 1;
+    if (humans == 3) {
+        state.driver_names[2] = "Charlie";
+        state.other_player_slots[1] = 2;
+        for (std::size_t i = 0; i < humans; ++i)
+            state.driver_binding_sets[i][0] = local_throttle_keys[i];
+    }
     state.player_emblems = {0, 1, 2, 3};
-    state.local_player_count = local ? 2 : 1;
+    state.local_player_count = humans;
     state.split_championship = local;
     state.screen = S::championship_options;
     const auto act = [&](A action) { return apply_frontend_action(state, action); };
@@ -135,16 +158,19 @@ void run(bool local, int emit_league = 0) {
             CHECK(session.championship()->progress.ledger[7].credits == cpu_before);
             CHECK(act(A::start_championship).effect == FrontendEffect::launch_championship);
         }
-        finish(session, state, local ? 1 : 0);
-        CHECK(state.post_race.rows[0].name == (local ? "Bravo" : "Alpha"));
+        finish(session, state, survivor);
+        CHECK(state.post_race.rows[0].name == state.driver_names[survivor]);
         CHECK(state.post_race.league == index / 10);
         const bool promote = index % 10 == 9 && index < 79;
         CHECK(state.post_race.promotion.has_value() == (promote && !local));
         (void)act(A::overall_rating_ok);
         if (index == 9 && local) {
-            CHECK(state.screen == S::not_qualified && state.post_race.eliminated.front() == "Alpha");
-            (void)act(A::not_qualified_ok);
-            CHECK(state.local_player_count == 1 && frontend_active_driver_slot(state) == 1);
+            CHECK(state.post_race.eliminated.size() == survivor);
+            for (std::size_t i = 0; i < survivor; ++i) {
+                CHECK(state.screen == S::not_qualified && state.post_race.eliminated[i] == state.driver_names[i]);
+                (void)act(A::not_qualified_ok);
+            }
+            CHECK(state.local_player_count == 1 && frontend_active_driver_slot(state) == survivor);
             CHECK(state.selected_driver_slot == 0);
         }
         if (promote) {
@@ -212,11 +238,12 @@ int main(int argc, char** argv) try {
         CHECK(argc == 3 && std::string_view(argv[1]) == "--snapshot");
         const auto league = std::stoi(argv[2]);
         CHECK(league > 0 && league < 8);
-        run(false, league);
+        run(1, league);
         return 0;
     }
-    run(false);
-    run(true);
+    run(1);
+    run(2);
+    run(3);
     return 0;
 } catch (const std::exception& e) {
     std::cerr << e.what() << '\n';

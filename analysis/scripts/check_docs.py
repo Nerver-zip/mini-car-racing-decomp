@@ -47,8 +47,11 @@ _SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 def tracked_files(root: Path) -> list[str]:
     """Tracked files via git, falling back to a directory walk."""
     try:
+        # A standalone source tree under an ignored scratch directory must
+        # not inherit the enclosing checkout's index or ignore rules.
         out = subprocess.run(
             ["git", "-C", str(root), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+            env={**os.environ, "GIT_CEILING_DIRECTORIES": str(root.resolve().parent)},
             check=True, capture_output=True,
         ).stdout.decode("utf-8")
         files = [f for f in out.split("\0") if f]

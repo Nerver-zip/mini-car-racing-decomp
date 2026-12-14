@@ -41,11 +41,21 @@ class Scenario:
     notices: tuple = ()
     outcome: str = "winner"
     difficulty: str = "easy"
+    promotions: tuple = ()
+    variant: str = ""
 
     @property
     def name(self):
         suffix = "-loss" if self.outcome == "out" else ""
-        return f"championship-season-{self.players}-{self.difficulty}{suffix}"
+        revision = f"-{self.variant}" if self.variant else ""
+        return f"championship-season-{self.players}-{self.difficulty}{suffix}{revision}"
+
+    def eliminated(self, number):
+        return self.notices if number == 80 else dict(self.promotions).get(number, ())
+
+    def humans(self, number):
+        eliminated = sum(len(names) for n, names in self.promotions if n < number)
+        return max(1, self.players) - eliminated
 
 
 SCENARIOS = (
@@ -56,6 +66,11 @@ SCENARIOS = (
              ("Bravo",)),
     Scenario(2, "d236fdce8037c5e6ead9ba7671f4c0d98c0959f902bff91bb505b285f00b0b18",
              notices=("Alpha", "Bravo"), outcome="out"),
+    Scenario(3, "7ba036e54c2eac78f5c509799b3ba4e8eb850c0edcc01058e1955ce41ee74b15",
+             starts=((71, 366),), notices=("Charlie",),
+             outcome="out", difficulty="medium", promotions=((70, ("Alpha", "Bravo")),),
+             variant="partial"),
+    # Preserve the earlier journal as a separately identified input protocol.
     Scenario(3, "64be467cd9563cef742205f2a08e2700d156aeb46f147ff358a63b6c124bfbba",
              starts=((71, 366),), notices=("Alpha", "Bravo", "Charlie"),
              outcome="out", difficulty="medium"),
@@ -64,9 +79,9 @@ SCENARIOS = (
 )
 
 
-def scenario(players, outcome="winner"):
+def scenario(players, outcome="winner", *, journal=None):
     for case in SCENARIOS:
-        if (players, outcome) == (case.players, case.outcome):
+        if (players, outcome) == (case.players, case.outcome) and journal in (None, case.journal):
             return case
     raise ValueError("unsupported season")
 
@@ -77,6 +92,7 @@ class Round(league.Race):
     accounts: list = field(default_factory=list)
     awards: list = field(default_factory=list)
     outcome: str = ""
+    scenario: Scenario | None = None
 
     def results(self):
         """Results panel order, followed by this participant's settled ledger."""
@@ -102,18 +118,22 @@ class Round(league.Race):
                 yield START, None, slot
 
 
-def parse_journal(text, players, *, outcome="winner"):
-    """The full-season pilots keep their original human slots through race 80."""
-    case = scenario(players, outcome)
-    humans = max(1, players)
+def parse_journal(text, players, *, outcome="winner", case=None):
+    """Keep surviving participants bound to their original physical input slots."""
+    case = case or scenario(players, outcome)
+    require((case.players, case.outcome) == (players, outcome), "wrong season protocol")
+    names = [name for name, _ in league.local.profile(max(1, players))["drivers"]]
     require(text.startswith("C,"), "unsupported season")
-    owners = [(i, i) for i in range(humans)]
+    owners = [(i, i) for i in range(len(names))]
     races = []
     for block in text.split("C,")[1:]:
         header, *lines = block.splitlines()
         i = len(races)
+        humans = len(owners)
         require(header == f"{i},{humans}" and i < 80, "wrong season sequence")
-        race = Round(i//10*5 + i%5, 0, [[] for _ in owners], [])
+        race = Round(i//10*5 + i%5, 0, [[] for _ in owners], [], scenario=case)
+        eliminated = case.eliminated(i+1)
+        remaining = [(row, slot) for row, slot in owners if names[slot] not in eliminated]
         for line in lines:
             if "=" in line:
                 require(race.end and not race.outcome, "unexpected input")
@@ -144,7 +164,8 @@ def parse_journal(text, players, *, outcome="winner"):
                 race.eliminated.extend(fields)
             elif tag == "T":
                 require(i%10 == 9 and not race.outcome and
-                        fields == [(outcome if i == 79 else "promotion"), str(humans)],
+                        fields == [(outcome if i == 79 else "promotion"),
+                                   str(humans if i == 79 else len(remaining))],
                         "wrong league outcome")
                 race.outcome = fields[0]
             else:
@@ -154,10 +175,13 @@ def parse_journal(text, players, *, outcome="winner"):
                 all(sorted(row[0] for row in rows) == list(range(8))
                     for rows in (*race.panels.values(), race.awards)) and
                 len(race.flags) == 8 and bool(race.outcome) == (i%10 == 9) and
-                tuple(race.eliminated) == (case.notices if i == 79 else ()),
+                tuple(race.eliminated) == eliminated,
                 f"incomplete race {i+1}")
         race.channels()
         races.append(race)
+        if i < 79:
+            require(remaining, "no surviving season driver")
+            owners = remaining
     require(len(races) == 80 and not races[0].upgrades, "expected 80 consecutive races")
     return races
 
@@ -166,7 +190,7 @@ def read_journal(path, players, *, outcome=None):
     sha = digest(path)
     for case in SCENARIOS:
         if (players, sha) == (case.players, case.journal) and outcome in (None, case.outcome):
-            return parse_journal(path.read_text(), players, outcome=case.outcome)
+            return parse_journal(path.read_text(), players, outcome=case.outcome, case=case)
     raise ValueError("changed season journal")
 
 
@@ -196,7 +220,7 @@ class Desktop:
             self.races, self.promoted = local_promotion(journal, players, difficulty)
         else:
             self.races = read_journal(journal, players)
-            require(scenario(players, self.races[-1].outcome).difficulty == difficulty,
+            require(self.races[0].scenario.difficulty == difficulty,
                     "desktop difficulty does not match the pinned season")
         self.out = out
         self.script = out / "input.txt"
@@ -278,7 +302,7 @@ def paced_click(action, shim):
 
 def plan(players, shim, races, keys):
     """Drive each garage with the same choices as on the desktop. No slot writes."""
-    case = scenario(players, races[-1].outcome)
+    case = races[0].scenario or scenario(players, races[-1].outcome)
     contract, base = ledger.entry_plan(case.difficulty, players, shim)
     # At most 80 finishes, with an explicit guard against an extra race.
     config = league.journal_config(base, 81) + "CAPTURE=480\n"
@@ -360,7 +384,7 @@ def season_tables(path, races):
 
 
 def check(root, players, races, keys, trace, tables, save):
-    case = scenario(players, races[-1].outcome)
+    case = races[0].scenario or scenario(players, races[-1].outcome)
     channels = (*league.CHANNELS, "circuit_terminal.bin", "circuit_moon.bin")
     require(json.loads((root / "plan.json").read_text())["shim_sha256"] in SEASON_OBSERVERS,
             "unknown Championship season observer")
@@ -384,19 +408,20 @@ def frame_path(root, number):
     return root / "qa-io/frames_full" / f"frame_full_{number}_000480.ppm"
 
 
-def panel_schedule(actions, players, shim=SEASON_SHIM, *, outcome="winner", promotion_notices=None):
+def panel_schedule(actions, players, shim=SEASON_SHIM, *, outcome="winner", promotion_notices=None,
+                   case=None):
     """Pair pre-click captures by race ordinal, including repeated course visits."""
     panels = {}
     promotion = promotion_notices is not None
     length = 10 if promotion else 80
-    notices = promotion_notices if promotion else scenario(players, outcome).notices
+    case = case or (None if promotion else scenario(players, outcome))
     number = 0
     for i, action in enumerate(actions):
         if action[0] != "circuit_settlement.bin":
             continue
         number += 1
         names = [f"results{number:02}", f"rating{number:02}"]
-        eliminated = notices if number == length else ()
+        eliminated = (promotion_notices if number == length else ()) if promotion else case.eliminated(number)
         next_league = number % 10 == 0 and (promotion or number < length)
         expected = ledger.panel_clicks(number, eliminated, promotion=next_league)
         names.extend(f"out{number:02}-{driver}" for driver in eliminated)
@@ -414,12 +439,14 @@ def panel_schedule(actions, players, shim=SEASON_SHIM, *, outcome="winner", prom
     return panels
 
 
-def menu_schedule(actions, players):
+def menu_schedule(actions, players, *, case=None):
     """Index each driver's last menu after shopping, just before Start."""
     menus = {}
     number, seat = 1, 0
     seats = max(1, players)
     for i, action in enumerate(actions):
+        if case is not None:
+            seats = case.humans(number)
         if action[0] == "menu" and tuple(action[-2:]) == START:
             require(i and number <= 80 and seat < seats, f"unexpected Start at race {number}")
             seat += 1
@@ -493,7 +520,7 @@ def compare_frames(root, desktop, players, *, preview=frames.PREVIEW, dat=DEFAUL
                 report["promoted"]["owners"] == [list(pair) for pair in races[10].owners],
                 "wrong promotion notices or survivors")
     else:
-        case = scenario(players, outcome)
+        case = scenario(players, outcome, journal=report["journal"])
         require(report["difficulty"] == case.difficulty, "wrong desktop difficulty")
         journal = case.journal
         notices = None
@@ -514,7 +541,8 @@ def compare_frames(root, desktop, players, *, preview=frames.PREVIEW, dat=DEFAUL
             plan_a["courses"] == courses,
             "missing independent season or inconsistent inputs")
     panels = panel_schedule(plan_a["qa_clicks"], players, plan_a["shim_sha256"],
-                            outcome=outcome, promotion_notices=notices)
+                            outcome=outcome, promotion_notices=notices,
+                            case=None if promotion else case)
     samples = []
     # The league observer reuses its filename at each launch. Only the
     # first B frame survives. The season observer retains every launch.
@@ -523,7 +551,7 @@ def compare_frames(root, desktop, players, *, preview=frames.PREVIEW, dat=DEFAUL
         require(digest(original) == digest(repeat / original.relative_to(root)),
                 f"changed original frame at race {number}")
         native = desktop / f"start{number:02}.ppm"
-        count = len(races[10].owners) if promotion else max(1, players)
+        count = len(races[10].owners) if promotion else case.humans(number)
         crops = frames.frame_regions(original, native, count)
         samples.append(dict(race=number, course=courses[number-1], tick=480,
                             original_sha256=digest(original), native_sha256=digest(native), regions=crops))
@@ -531,7 +559,7 @@ def compare_frames(root, desktop, players, *, preview=frames.PREVIEW, dat=DEFAUL
     templates = templates or capture.DIRECTORY.parent / "frontend-scenarios"
     comparisons, panel_failures = compare_panels(runs, desktop, panels, preview, dat, templates)
     menus = {} if promotion else compare_menus(
-        runs, desktop, menu_schedule(plan_a["qa_clicks"], players), preview, dat, templates,
+        runs, desktop, menu_schedule(plan_a["qa_clicks"], players, case=case), preview, dat, templates,
         report["schema"])
     diverged = failures or panel_failures or menus.get("menu_failures")
     return dict(schema=schema, status="DIVERGED" if diverged else "PASS",
@@ -569,7 +597,9 @@ def main():
         root = capture.DIRECTORY / f"championship-league-local-{players}-{level}"
     else:
         try:
-            case = scenario(players, args.outcome)
+            journal = (json.loads((args.desktop / "season.json").read_text())["journal"]
+                       if args.action == "frames" else None)
+            case = scenario(players, args.outcome, journal=journal)
         except ValueError as exc:
             parser.error(str(exc))
         root = capture.DIRECTORY / case.name

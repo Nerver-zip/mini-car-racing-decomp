@@ -48,13 +48,20 @@ def original_recording(root):
 
 def measure(folder, reference):
     path = folder / "ending.s16"
-    unity = json.loads((folder / "calibration.json").read_text())["unity"]
+    calibration = json.loads((folder / "calibration.json").read_text())
+    unity = calibration["unity"]
     require(0.99 <= unity <= 1.01, "null sink failed unity calibration")
     require(path.stat().st_size % 4 == 0 and path.stat().st_size >= 100 * sound.RATE * 4,
             "incomplete stereo recording")
     capture = sound.load_capture(path)
     result = sound.find_soundtrack(capture, reference, complete=True)
-    return dict(result, sha256=digest(path), unity=unity, seconds=len(capture) / sound.RATE)
+    # Keep the same interior interval across recordings, away from the two fades.
+    start = round(result["start"] * sound.RATE)
+    begin, end = start + 4 * sound.RATE, start + 100 * sound.RATE
+    interior = sound.stereo_silence(capture[begin:end]) if 0 <= begin < end <= len(capture) else None
+    return dict(result, sha256=digest(path), unity=unity, seconds=len(capture) / sound.RATE,
+                requested_audio_driver=calibration.get("driver"),
+                graph_quantum=calibration.get("quantum"), interior_silence=interior)
 
 
 def playback_volume(profile):

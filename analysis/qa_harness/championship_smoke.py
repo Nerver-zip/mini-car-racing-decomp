@@ -9,6 +9,7 @@ to check the display isolation and screenshot path without launching the game.
 from __future__ import annotations
 
 import argparse
+from contextlib import suppress
 import ctypes
 import ctypes.util
 import datetime
@@ -19,8 +20,10 @@ import os
 from pathlib import Path
 import re
 import shutil
+import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from typing import Iterable
@@ -294,8 +297,8 @@ def wait_state(path: Path, expected: Iterable[str], after: int,
 
 
 def wait_race_started(path: Path, after_size: int, process: subprocess.Popen,
-                      monitor: WindowMonitor, timeout: float = 45.0) -> None:
-    """The menu state logger stops while the native race view owns rendering."""
+                      monitor: WindowMonitor, timeout: float = 45.0) -> str:
+    """Return the startup log for the race launched after the recorded offset."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if process.poll() is not None:
@@ -306,7 +309,7 @@ def wait_race_started(path: Path, after_size: int, process: subprocess.Popen,
                 stream.seek(after_size)
                 appended = stream.read().decode("utf-8", errors="replace")
             if "original_drive_controls=" in appended:
-                return
+                return appended
         time.sleep(0.05)
     raise TimeoutError("native game did not log entry to the race view")
 
@@ -735,10 +738,12 @@ def moon_load_route(executable: Path, dat: Path, font8: Path, out: Path,
         send_click(444, 449, environment, xid, monitor)
         _, count = wait_state(states, ("championship_menu",), count, process, monitor)
         screenshot_checkpoint("moon_game_menu", out, environment, process, monitor)
-        send_click(55, 440, environment, xid, monitor)
         race_log = out / "process.log"
         race_log_offset = race_log.stat().st_size if race_log.exists() else 0
-        wait_race_started(race_log, race_log_offset, process, monitor)
+        send_click(55, 440, environment, xid, monitor)
+        startup_log = wait_race_started(race_log, race_log_offset, process, monitor)
+        if not re.search(r"^drive_start=course_resource=35(?: |$)", startup_log, re.MULTILINE):
+            raise RuntimeError("loading the final league did not launch its first course")
         wait_race_frame("moon_game_menu", "moon_race", out, environment, process, monitor)
         (out / "profile-hashes.json").write_text(json.dumps({
             "source_sha256": source_hash,
@@ -772,7 +777,7 @@ def exercise_local_motion(out, environment, process, xid, monitor, throttles):
                 raise RuntimeError("XTEST rejected key release")
         x11.XFlush(display)
 
-    def wait_for_inputs(active):
+    def wait_for_inputs(active, after_tick):
         deadline = time.monotonic() + 70
         while time.monotonic() < deadline:
             wait_visible(0.15, monitor, process)
@@ -782,7 +787,7 @@ def exercise_local_motion(out, environment, process, xid, monitor, throttles):
                     continue
                 row = dict(field.split("=", 1) for field in line.split()[1:])
                 tick, driver = int(row["tick"]), int(row["id"])
-                if tick > 360 and driver < len(throttles):
+                if tick > after_tick and driver < len(throttles):
                     rows.setdefault(tick, {})[driver] = (float(row["speed"]), float(row["throttle"]))
             for tick, samples in rows.items():
                 if len(samples) == len(throttles) and all(
@@ -802,12 +807,15 @@ def exercise_local_motion(out, environment, process, xid, monitor, throttles):
                 raise RuntimeError(f"XTEST rejected throttle {name}")
             held.append(code)
         x11.XFlush(display)
-        together = wait_for_inputs(len(throttles))
+        together = wait_for_inputs(len(throttles), after_tick=360)
         screenshot_checkpoint(f"{prefix}_held", out, environment, process, monitor)
         release(1)
-        separate = wait_for_inputs(1) if len(throttles) > 1 else None
+        separate = wait_for_inputs(1, after_tick=together["tick"]) if len(throttles) > 1 else None
+        release(0)
+        idle = wait_for_inputs(0, after_tick=(separate or together)["tick"])
         (out / "motion.json").write_text(json.dumps({
-            "simultaneous": together, "first_only": separate}, indent=2) + "\n")
+            "simultaneous": together, "first_only": separate, "all_released": idle,
+        }, indent=2) + "\n")
     finally:
         release(0)
         connection.close()
@@ -942,12 +950,17 @@ def worker(args: argparse.Namespace) -> None:
             {"drivers": [["Alpha", 0]], "players": [0]})
         if args.ending_audio:
             from analysis.scripts import mcr_frontend_audio_compare as sound
-            with sound.private_audio_server() as runtime:
+            with sound.private_audio_server(quantum=args.audio_quantum) as runtime:
+                driver = args.audio_driver or "pulseaudio"
+                audio = sound.private_audio_environment(runtime, driver=driver)
+                if args.audio_quantum:
+                    shutil.copyfile(runtime / "clock.log", out / "clock.log")
                 unity = sound.calibrate(runtime, out)
-                (out / "calibration.json").write_text(json.dumps(dict(unity=unity)))
+                (out / "calibration.json").write_text(json.dumps(
+                    dict(unity=unity, quantum=args.audio_quantum, driver=driver)))
                 with sound.recording(runtime, out / "ending.s16"):
                     ending_route(executable, dat, font8, out, environment, profile_bytes,
-                                 audio=sound.private_audio_environment(runtime))
+                                 audio=audio)
             if (out / "ending.s16").stat().st_size < 100 * sound.RATE * 2 * 2:
                 raise RuntimeError("incomplete recording of the Championship ending")
         elif args.route == "ending":
@@ -973,6 +986,30 @@ def worker(args: argparse.Namespace) -> None:
     if season:
         season.finish()
     print(f"PASS: {args.route}; native window XID unchanged; captures {out}")
+
+
+def run_xvfb_route(command, log, timeout: float) -> int:
+    # Give the wrapper, server and worker their own process group. Killing
+    # just xvfb-run skips its cleanup and can leave the worker and X server up.
+    # Keep both the outer directory and xvfb-run's nested authority under
+    # the private /tmp/xvfb-run.* namespace checked by the worker.
+    with tempfile.TemporaryDirectory(prefix="xvfb-run.mcr-", dir="/tmp") as tmp:
+        env = clean_environment()
+        env["TMPDIR"] = tmp
+        with subprocess.Popen(command, cwd=ROOT, env=env, stdout=log, stderr=log,
+                              start_new_session=True) as route:
+            try:
+                return route.wait(timeout=timeout)
+            except (subprocess.TimeoutExpired, KeyboardInterrupt):
+                with suppress(ProcessLookupError):
+                    os.killpg(route.pid, signal.SIGTERM)
+                    # Let Xvfb remove its socket before forcing stuck children
+                    # down. Keep the group leader unreaped between signals.
+                    try:
+                        time.sleep(0.5)
+                    finally:
+                        os.killpg(route.pid, signal.SIGKILL)
+                raise
 
 
 def run_xvfb(args: argparse.Namespace) -> int:
@@ -1008,6 +1045,10 @@ def run_xvfb(args: argparse.Namespace) -> int:
             command.append("--compare-local")
         if args.ending_audio:
             command.append("--ending-audio")
+            if args.audio_driver:
+                command.extend(["--audio-driver", args.audio_driver])
+            if args.audio_quantum:
+                command.extend(["--audio-quantum", str(args.audio_quantum)])
         if args.compare_ledger:
             command.extend(["--compare-ledger", args.compare_ledger])
         if args.season_journal:
@@ -1025,19 +1066,18 @@ def run_xvfb(args: argparse.Namespace) -> int:
         log_path = out / "runner.log"
         with log_path.open("wb") as log:
             try:
-                result = subprocess.run(command, cwd=ROOT, env=clean_environment(),
-                                        stdout=log, stderr=log, timeout=timeout)
+                exit_code = run_xvfb_route(command, log, timeout)
             except subprocess.TimeoutExpired:
                 log.write(f"\nFAIL: route exceeded {timeout}s timeout\n".encode())
-                result = subprocess.CompletedProcess(command, 124)
-        if result.returncode:
+                exit_code = 124
+        if exit_code:
             lines = log_path.read_text(errors="replace").splitlines()
             excerpt = "\n".join(lines[-30:])
             process_log = out / "process.log"
             if process_log.is_file() and process_log.stat().st_size:
                 process_lines = process_log.read_text(errors="replace").splitlines()
                 excerpt += "\nNative process log:\n" + "\n".join(process_lines[-25:])
-            raise RuntimeError(f"{route} failed with exit {result.returncode}:\n{excerpt}")
+            raise RuntimeError(f"{route} failed with exit {exit_code}:\n{excerpt}")
         print(log_path.read_text(errors="replace").strip())
     print(f"captures and isolated profile copies: {root}")
     return 0
@@ -1072,10 +1112,18 @@ def main() -> int:
     parser.add_argument("--league-journal", type=Path, help="local promotion and surviving seats in league B")
     parser.add_argument("--ending-audio", action="store_true",
                         help="record the prepared ending through an isolated null sink")
+    parser.add_argument("--audio-driver", choices=("pulseaudio", "pipewire"),
+                        help="select the SDL driver for the isolated ending recording (default: pulseaudio)")
+    parser.add_argument("--audio-quantum", type=int, choices=(256, 512, 1024, 2048),
+                        help="fix the private PipeWire graph cycle in frames during --ending-audio")
     parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.ending_audio and args.route != "ending":
         parser.error("--ending-audio requires --route ending")
+    if args.audio_driver and not args.ending_audio:
+        parser.error("--audio-driver requires --ending-audio")
+    if args.audio_quantum and not args.ending_audio:
+        parser.error("--audio-quantum requires --ending-audio")
     if args.league_journal and ((args.route, args.difficulty) not in (("local-2", "easy"), ("local-4", "hard"))
                                 or args.season_journal or args.compare_ledger or args.compare_local or args.probe_xvfb):
         parser.error("--league-journal needs local-2 easy or local-4 hard without other comparisons")

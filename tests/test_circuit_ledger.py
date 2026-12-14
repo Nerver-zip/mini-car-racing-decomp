@@ -104,6 +104,17 @@ class LedgerTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Overall Rating row 0"):
             self.settlement()
 
+    def test_qualification_rejects_swapped_drivers_with_the_same_count(self):
+        flags = [1, 0, *([0] * 6)]
+        rating = records.RATING.pack(1, *flags, *self.order)
+        def verify(markers):
+            return records.compare_panels(self.accounts[2], self.tables["A"], self.groups,
+                                          self.data, 0, records.RATING.unpack(markers), 1, flags)
+        verify(rating)
+        swapped = records.RATING.pack(1, 0, 1, *([0] * 6), *self.order)
+        with self.assertRaisesRegex(ValueError, "unexpected rating markers"):
+            verify(swapped)
+
     def test_tenth_settlement_is_checked_before_replacing_the_roster(self):
         race = league.Race(0, 0, [], [(0, 0), (1, 1)], self.groups, [0]*8)
         tables = dict(A=self.tables["A"]*10, B=self.tables["B"][:16]*10)
@@ -139,12 +150,16 @@ class LedgerTest(unittest.TestCase):
         flight = driver["longest"]
         self.assertEqual((flight["takeoff"], flight["apex"], flight["landing"]), (361, 362, 363))
         self.assertEqual((flight["duration"], flight["apex_z"]), (2, 3.5))
-        raw = bytearray(path.read_bytes())
-        raw[6*4] ^= 1
-        path.write_bytes(raw)
-        self.assertEqual(moon.check(path, data, native, [35], [367])["first_divergence"]["field"],
-                         "p0.mass_bits")
-        path.write_bytes(raw[:-1])
+        captured = path.read_bytes()
+        for offset, field in ((6 * 4, "p0.mass_bits"), (7 * 4, "p0.gravity_bits")):
+            with self.subTest(field=field):
+                changed = bytearray(captured)
+                changed[offset] ^= 1
+                path.write_bytes(changed)
+                divergence = moon.check(path, data, native, [35], [367])
+                self.assertEqual(divergence["status"], "DIVERGED")
+                self.assertEqual(divergence["first_divergence"]["field"], field)
+        path.write_bytes(captured[:-1])
         with self.assertRaisesRegex(ValueError, "truncated Moon contacts"):
             moon.check(path, data, native, [35], [367])
 
@@ -652,21 +667,64 @@ raise SystemExit(1)
 
     def test_medium_journal_keeps_the_difficulty_and_three_independent_seats(self):
         text = self.journal(3).replace("L,Bravo\nT,winner", "L,Alpha\nL,Bravo\nL,Charlie\nT,out")
-        races = season.parse_journal(text, 3, outcome="out")
+        case = season.scenario(3, "out", journal="64be467cd9563cef742205f2a08e2700d156aeb46f147ff358a63b6c124bfbba")
+        races = season.parse_journal(text, 3, outcome="out", case=case)
         keys = [r.keys() for r in races]
         self.assertEqual(keys[70][1080:1083], bytes((1, 9, 5)))
         self.assertEqual(season.pilot_args(3, "out"), ["--local-season", "3", "--pilot-start-at", "71", "366"])
-        case = season.scenario(3, "out")
         self.assertEqual(case.name, "championship-season-3-medium-loss")
         plan, _ = season.plan(3, season.BATCH_SEASON_SHIM, races, keys)
         self.assertEqual(plan["difficulty"], "medium")
         actions = plan["qa_clicks"]
         self.assertEqual(len(season.menu_schedule(actions, 3)), 240)
-        panels = season.panel_schedule(actions, 3, season.BATCH_SEASON_SHIM, outcome="out")
+        panels = season.panel_schedule(actions, 3, season.BATCH_SEASON_SHIM, outcome="out", case=case)
         self.assertEqual(list(panels)[-3:], ["out80-Alpha", "out80-Bravo", "out80-Charlie"])
         with patch.object(season, "read_journal", return_value=races), \
                 self.assertRaisesRegex(ValueError, "desktop difficulty"):
             season.Desktop(Path("journal"), 3, Path("desktop"), difficulty="easy")
+
+    def test_partial_elimination_preserves_charlies_original_channel_and_menu(self):
+        blocks = self.journal(3).split("C,")[1:]
+        for i, block in enumerate(blocks):
+            if i == 69:
+                blocks[i] = block.replace("T,promotion,3", "L,Alpha\nL,Bravo\nT,promotion,1")
+            elif i >= 70:
+                block = block.replace(f"{i},3\n", f"{i},1\n", 1)
+                for line in ("D,0,0\n", "D,1,1\n", "P1KEY=360:602:9\n", "P2KEY=360:602:5\n"):
+                    block = block.replace(line, "")
+                blocks[i] = block.replace("KEY=360:602:1", "KEY=360:602:5").replace(
+                    "L,Bravo\nT,winner,3", "L,Charlie\nT,out,1")
+        text = "".join("C,"+block for block in blocks)
+        races = season.parse_journal(text, 3, outcome="out")
+        case = races[0].scenario
+        self.assertEqual(case.name, "championship-season-3-medium-loss-partial")
+        self.assertEqual(races[69].owners, [(0, 0), (1, 1), (2, 2)])
+        self.assertEqual(races[70].owners, [(2, 2)])
+        self.assertEqual(races[70].keys()[1080:1083], bytes((0, 0, 5)))
+        self.assertEqual(list(races[70].menu()), [(season.START, None, 2)])
+        plan, _ = season.plan(3, season.BATCH_SEASON_SHIM, races, [r.keys() for r in races])
+        panels = season.panel_schedule(plan["qa_clicks"], 3, season.BATCH_SEASON_SHIM,
+                                       outcome="out", case=case)
+        self.assertIn("out70-Alpha", panels)
+        self.assertIn("out70-Bravo", panels)
+        self.assertEqual(list(panels)[-1], "out80-Charlie")
+        menus = season.menu_schedule(plan["qa_clicks"], 3, case=case)
+        self.assertEqual(len(menus), 220)
+        self.assertIn("menu71-p1", menus)
+        self.assertNotIn("menu71-p2", menus)
+        with tempfile.TemporaryDirectory() as folder:
+            journal = Path(folder) / "journal.txt"
+            journal.write_text(text)
+            with patch.object(season, "digest", return_value=case.journal):
+                self.assertEqual(season.read_journal(journal, 3)[70].owners, [(2, 2)])
+        for before, after in (("C,70,1\nD,2,2", "C,70,1\nD,2,0"),
+                              ("C,70,1\nD,2,2", "C,70,1\nD,0,2"),
+                              ("C,70,1\nD,2,2", "C,70,1\nD,2,2\nD,0,0"),
+                              ("L,Alpha\nL,Bravo", "L,Bravo\nL,Alpha"),
+                              ("T,promotion,1", "T,promotion,3"), ("T,out,1", "T,out,3")):
+            with self.subTest(before=before), self.assertRaises(ValueError):
+                self.assertIn(before, text)
+                season.parse_journal(text.replace(before, after, 1), 3, outcome="out")
 
     def test_four_seat_loss_retains_four_inputs_and_dismissals(self):
         text = self.journal(4).replace(
@@ -707,6 +765,24 @@ raise SystemExit(1)
         self.assertEqual(league.verify_terminal(terminal, "out", race_number=80)["film_calls"], 0)
         with self.assertRaises(ValueError):
             league.verify_terminal(terminal, "winner", race_number=80)
+
+    @unittest.skipIf(np is None, "NumPy is required for the RGB565 comparison")
+    def test_viewport_owner_swap_preserves_colors_but_changes_both_views(self):
+        original = np.zeros((480, 640), dtype=np.uint16)
+        boxes = dict(frames.regions(2))
+        native = original.copy()
+        for view, expected, swapped in (("p0.world", 13, 23), ("p1.world", 23, 13)):
+            x, y, width, height = boxes[view]
+            original[y:y + height, x:x + width] = expected
+            native[y:y + height, x:x + width] = swapped
+        self.assertTrue(np.array_equal(np.bincount(original.ravel()),
+                                       np.bincount(native.ravel())))
+        with patch.object(frames, "rgb565", side_effect=(original, native)):
+            captures = frames.frame_regions(Path("original"), Path("native"), 2)
+        for view in ("p0.world", "p1.world"):
+            self.assertEqual(captures[view]["mismatch"], captures[view]["pixels"])
+        for view in ("p0.status", "p1.status"):
+            self.assertEqual(captures[view]["mismatch"], 0)
 
     @unittest.skipIf(np is None, "NumPy is required for the RGB565 comparison")
     def test_pointer_phase_explains_only_the_rendered_pixels(self):
@@ -932,6 +1008,15 @@ class WindowTraceTest(unittest.TestCase):
         for address in ("0x12", "0x34"):
             with self.assertRaisesRegex(ValueError, "window or renderer"):
                 verify_handoffs(trace.replace(address, "0xab", 1), 1)
+
+    def test_renderer_replacement_is_rejected_even_if_driver_is_unchanged(self):
+        trace = self.log().replace("renderer=opengl", "renderer=opengl renderer_instance=0x42")
+        self.assertEqual(verify_handoffs(trace, 1, xid=123), ("2", "123"))
+        for replacement in ("renderer_instance=0x43 ", ""):
+            with self.subTest(replacement=replacement), self.assertRaisesRegex(ValueError, "renderer instance"):
+                verify_handoffs(trace.replace("renderer_instance=0x42 ", replacement, 1), 1, xid=123)
+        with self.assertRaisesRegex(ValueError, "missing renderer instance"):
+            verify_handoffs(trace.replace("renderer_instance=0x42", "renderer_instance=0"), 1, xid=123)
 
 
 if __name__ == "__main__":

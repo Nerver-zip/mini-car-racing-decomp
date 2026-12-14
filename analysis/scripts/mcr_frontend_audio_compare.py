@@ -330,6 +330,16 @@ def load_capture(path, sample_format="s16"):
     return data[:len(data) // 2 * 2].reshape(-1, 2)
 
 
+def stereo_silence(samples):
+    """Count runs of exact silence lasting at least 5 ms in a 48 kHz stereo capture."""
+    silent = ~np.any(samples, axis=1)
+    edges = np.flatnonzero(np.diff(np.r_[False, silent, False])).reshape(-1, 2)
+    lengths = edges[:, 1] - edges[:, 0]
+    gaps = lengths[lengths >= RATE // 200]
+    return dict(frames=len(samples), runs=len(gaps), silent_frames=int(gaps.sum()),
+                longest_run_frames=int(gaps.max(initial=0)))
+
+
 def analyze_capture(path, sample_format, method):
     capture = load_capture(path, sample_format)
     measured = find_soundtrack(capture, soundtrack())
@@ -361,7 +371,24 @@ def pair_events(original, native):
 
 SERVER = r'''
 set -eu
+if [ "$1" -gt 0 ]; then
+    # HOME is private tmpfs inside bwrap. Only the isolated server reads this.
+    mkdir -p "$HOME/.config/pipewire/pipewire.conf.d"
+    cat > "$HOME/.config/pipewire/pipewire.conf.d/99-mcr-clock.conf" <<EOF
+context.properties = {
+    default.clock.quantum = $1
+    default.clock.min-quantum = $1
+    default.clock.max-quantum = $1
+}
+EOF
+fi
 pipewire >"$R/pipewire.log" 2>&1 &
+# The session manager can exit if the private core is still starting.
+for attempt in $(seq 50); do
+    timeout 1 pw-cli info 0 >/dev/null 2>&1 && break
+    sleep 0.2
+done
+timeout 1 pw-cli info 0 >/dev/null
 pipewire-pulse >"$R/pulse.log" 2>&1 &
 wireplumber >"$R/wireplumber.log" 2>&1 &
 export PULSE_SERVER="unix:$R/pulse/native"
@@ -376,13 +403,21 @@ done
 [ "$(pactl get-default-sink)" = mcr_null ]
 [ "$(pactl list short sinks | cut -f2)" = mcr_null ]
 [ "$(pactl list short sources | cut -f2)" = mcr_null.monitor ]
+if [ "$1" -gt 0 ]; then
+    pw-metadata -n settings > "$R/clock.log"
+    for bound in min max; do
+        grep -Fq "key:'clock.$bound-quantum' value:'$1'" "$R/clock.log"
+    done
+fi
 touch "$R/.mcr-private-null-sink"
 wait
 '''
 
 
 @contextlib.contextmanager
-def private_audio_server(*, timeout=600):
+def private_audio_server(*, timeout=600, quantum=None):
+    if quantum is not None and (type(quantum) is not int or quantum <= 0):
+        raise ValueError("unsupported private PipeWire graph quantum")
     # A live recording owns its socket. Keep concurrent runs independent
     # and the socket name short enough for Unix domain sockets.
     runtime = OUT.parent / f"s{os.getpid():x}"
@@ -397,7 +432,8 @@ def private_audio_server(*, timeout=600):
         "--setenv", "PATH", "/usr/bin:/bin", "--setenv", "HOME", "/tmp",
         "--setenv", "R", inside, "--setenv", "XDG_RUNTIME_DIR", inside,
         "--setenv", "PIPEWIRE_RUNTIME_DIR", inside,
-        "timeout", str(timeout), "dbus-run-session", "--", "bash", "-c", SERVER])
+        "timeout", str(timeout), "dbus-run-session", "--", "bash", "-c", SERVER,
+        "mcr-private-audio", str(quantum or 0)])
     try:
         deadline = time.monotonic() + 20
         while not (runtime / ".mcr-private-null-sink").exists():
@@ -425,9 +461,16 @@ def recording(runtime, path):
         recorder.wait(timeout=10)
 
 
-def private_audio_environment(runtime):
-    return dict(SDL_AUDIODRIVER="pulseaudio", SDL_AUDIO_DRIVER="pulseaudio",
-                XDG_RUNTIME_DIR=str(runtime), PULSE_SERVER=f"unix:{runtime}/pulse/native")
+def private_audio_environment(runtime, *, driver="pulseaudio"):
+    environment = dict(SDL_AUDIODRIVER=driver, SDL_AUDIO_DRIVER=driver,
+                       XDG_RUNTIME_DIR=str(runtime), PULSE_SERVER=f"unix:{runtime}/pulse/native")
+    if driver == "pipewire":
+        if not (runtime / ".mcr-private-null-sink").is_file() or not (runtime / "pipewire-0").is_socket():
+            raise RuntimeError("private PipeWire socket is unavailable")
+        environment.update(PIPEWIRE_RUNTIME_DIR=str(runtime), PIPEWIRE_REMOTE="pipewire-0")
+    elif driver != "pulseaudio":
+        raise ValueError("unsupported private SDL audio driver")
+    return environment
 
 
 def calibrate(runtime, directory):

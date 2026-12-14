@@ -126,13 +126,16 @@ void WindowTrace::log(SDL_Window *window, const char *phase) const {
     const auto x11 = SDL_GetNumberProperty(properties, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0);
     const auto surface = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, nullptr);
     const auto toplevel = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_XDG_TOPLEVEL_POINTER, nullptr);
+    auto *renderer = SDL_GetRenderer(window);
+    const auto *renderer_name = renderer ? SDL_GetRendererName(renderer) : nullptr;
     int x{}, y{}, width{}, height{};
     SDL_GetWindowPosition(window, &x, &y);
     SDL_GetWindowSize(window, &width, &height);
     std::cerr << "window_trace phase=" << phase << " sdl_id=" << SDL_GetWindowID(window)
               << " x11_window=" << x11 << " wayland_surface=" << surface
               << " wayland_toplevel=" << toplevel << " driver=" << SDL_GetCurrentVideoDriver()
-              << " renderer=" << SDL_GetRendererName(SDL_GetRenderer(window))
+              << " renderer=" << (renderer_name ? renderer_name : "none")
+              << " renderer_instance=" << renderer
               << " display=" << SDL_GetDisplayForWindow(window) << " pos=" << x << ',' << y
               << " size=" << width << 'x' << height << " flags=" << SDL_GetWindowFlags(window) << '\n';
 }

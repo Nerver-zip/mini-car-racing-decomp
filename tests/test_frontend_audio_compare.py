@@ -1,7 +1,9 @@
 """Asset-free checks for the frontend audio comparison."""
 import importlib.util
 import pathlib
+import socket
 import struct
+import tempfile
 import unittest
 
 try:
@@ -25,6 +27,24 @@ class FrontendAudioCompareTest(unittest.TestCase):
         self.assertEqual(self.tool.law_gain(100, 2), 1.0)
         self.assertAlmostEqual(self.tool.law_gain(50, 1), 0.31441, places=4)
         self.assertAlmostEqual(self.tool.law_gain(50, 2), 0.09806, places=4)
+
+    def test_direct_audio_driver_requires_the_private_socket(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            runtime = pathlib.Path(scratch)
+            with self.assertRaisesRegex(RuntimeError, "private PipeWire socket"):
+                self.tool.private_audio_environment(runtime, driver="pipewire")
+            (runtime / ".mcr-private-null-sink").touch()
+            with socket.socket(socket.AF_UNIX) as endpoint:
+                endpoint.bind(str(runtime / "pipewire-0"))
+                direct = self.tool.private_audio_environment(runtime, driver="pipewire")
+                self.assertEqual(direct["SDL_AUDIO_DRIVER"], "pipewire")
+                self.assertEqual(direct["PIPEWIRE_RUNTIME_DIR"], str(runtime))
+                self.assertEqual(direct["PIPEWIRE_REMOTE"], "pipewire-0")
+            default = self.tool.private_audio_environment(runtime)
+            self.assertEqual(default["SDL_AUDIO_DRIVER"], "pulseaudio")
+            self.assertNotIn("PIPEWIRE_RUNTIME_DIR", default)
+            with self.assertRaisesRegex(ValueError, "unsupported"):
+                self.tool.private_audio_environment(runtime, driver="other")
 
     def test_matching_recovers_identity_gain_and_order(self):
         random = np.random.default_rng(1)
@@ -58,6 +78,16 @@ class FrontendAudioCompareTest(unittest.TestCase):
         self.assertEqual(complete["pieces"], 4)
         self.assertEqual(complete["matched_seconds"], 2.0)
         self.assertEqual(complete["gain_right"], 0.5)
+
+    def test_stereo_silence_requires_both_channels_for_five_milliseconds(self):
+        capture = np.ones((2048, 2))
+        self.assertEqual(self.tool.stereo_silence(capture)["runs"], 0)
+        capture[:240] = 0
+        capture[300:539] = 0
+        capture[600:900, 0] = 0
+        capture[-256:] = 0
+        self.assertEqual(self.tool.stereo_silence(capture), dict(
+            frames=2048, runs=2, silent_frames=496, longest_run_frames=256))
 
     def test_movie_matching_rejects_empty_or_silent_inputs(self):
         quiet = np.zeros((self.tool.RATE, 2))
