@@ -41,7 +41,11 @@ presentation.
 The renderer smoke test checks the X11 window number or Wayland `wl_surface`
 pointer, when SDL exposes them, after the renderer is shown, through race GL
 context creation/destruction, and after frontend rendering resumes. It also
-checks the SDL window ID and object pointer.
+checks the SDL window ID and object pointer. The application trace also
+records the SDL renderer address at each race handoff. The checker accepts
+older traces that recorded only the renderer name. When the address is
+present, the checker requires it throughout and rejects any change even if
+the renderer name stays the same.
 
 ## Verification
 
@@ -157,3 +161,47 @@ race per process. Window IDs can be reused across virtual displays.
 The [normal Championship checks](MCR-15-SMOKE.md) use the same build.
 These checks leave physical output placement and desktop focus policy
 on the owner's compositor open.
+
+The dev executable with SHA-256
+`f24e781e93027faea87eed6aafeff50020651b25caa29a59d58ee0fb2f9e4e61`
+passed all seven routes again in private Sway run
+`20261214T152736.496653Z`. The check used two rounds and `--failed-launch`.
+Each route recovered from the failed launch, returned from a windowed and
+a fullscreen race, and exited cleanly when closed during the last race.
+All 28 attempts kept each route's native surface and toplevel. The two
+virtual outputs both received tested routes.
+
+After adding renderer address logging, private run
+`20261214T153114.892941Z` used dev SHA-256
+`07f26f4845901bf39a074af8b8788341f94888f3122326d865aaa082bbb1f380`.
+Four-player Championship kept one renderer address in all seven trace
+records across the failed launch, a windowed race and a close during the
+last race. Replacing one address in the saved trace while keeping the
+renderer name caused the checker to reject it.
+
+### Full season on X11
+
+The `season73-single/single-new` replay completed all 80 races on Xvfb
+using release SHA-256
+`d33ac3b7a486286289c7a4897be7decbee63c25e76cf1d552d2b8d8d2ebf05b4`.
+The X server reported only XID `0x40003a` in all 74,306 samples over
+4,032 seconds. The application trace paired all 80 GL context creations
+with their destruction and reported SDL window ID 2 at all handoffs.
+The run checked 640 ordered result rows and seven promotion saves. It
+returned to the frontend after presenting 2,079 ending frames, with zero
+reported drops. It used recorded keyboard input, a disposable profile
+and dummy audio on one virtual display. This trace predates the renderer
+address field.
+
+### Cleanup on a desktop test timeout
+
+Killing only the `xvfb-run` wrapper during a disposable test left its worker,
+X server socket and Xauthority file behind. The Championship desktop runner
+now starts a separate process group with a per-run temporary directory. The
+timeout sent to a test worker that ignored `SIGTERM` stopped the worker and
+removed both the socket and the authority directory. A normal
+`--probe-xvfb` run still observed an empty private root and captured the
+expected 640×480 image. A forced timeout on the native `local-3` route
+reported timeout status 124 after the game had started. A check of the
+private display socket and process table found neither the X server socket
+nor the game using the disposable profile after the runner returned.

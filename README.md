@@ -32,7 +32,8 @@ the commercial executable, textures, sounds and other proprietary assets.
 | Offline Fun | All 33 mode and world combinations launch natively. [Rule comparisons](analysis/evidence/FUN-MODE-RULE-STATIC.md) describe the limits of solo play. |
 | MCR-12 and MCR-13 | Merged solo Fun and combat work. [Equipment comparison limits](analysis/evidence/MCR-13-PARITY-MATRIX.md) remain open. |
 | [MCR-14 opponents](analysis/evidence/MCR-14-CPU.md) | One local driver can race up to seven live CPUs. Course 0 has two-car differential checks at all three difficulties. All 35 tracks finish in native full-grid testing at each level. Original comparisons also cover a course 4 holdout, seven opponents at launch and high-budget equipment. |
-| Full campaign and mod tooling | Not started |
+| [MCR-15 Championship](docs/MCR-15-CHAMPIONSHIP-REPORT.md) | Solo and local campaigns run through the final league. Release validation and physical monitor checks remain open. |
+| Mod tooling | Not started |
 
 ## Quick start (Linux)
 

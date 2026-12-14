@@ -82,7 +82,7 @@ these two offline selectors.
 | C8 | 40 course resources and 80 scheduled starts | The [full panel check](../analysis/evidence/MCR-15-VIEWS.md#full-panels-at-the-first-settlement) compared 54 screens across 18 cases. The independent native sweep finished 40/40 with seven CPUs, maximum upgrades and 60000 tick cap. All 40 resources also appeared twice in each [uninterrupted comparison](#uninterrupted-campaigns). |
 | C9 | Final league, DAT 35–39 | The first [opening pairs](../analysis/evidence/MCR-15-MOON.md) used a loader substitution for 36–39. Two [earned-save pairs](../analysis/evidence/MCR-15-MOON.md#ten-race-motion-comparisons) later covered all ten H races with no substitutions, including movement, contact, push and recovery. |
 | C10 | Theme 5, all models and upgrade combinations | 1728 native setup checks. Prepared DAT 35–39 maximum motion error 1.78 × 10⁻¹⁵ over 481 ticks each. [Prepared x86 controls](../analysis/evidence/MCR-15-MOON.md#additional-motion-controls) matched all 20,215 checks. The probe supplies the landing plane. The two H pairs covered 6747 and 7592 complete flights. |
-| C11 | Both terminal policies | [Ending](../analysis/evidence/MCR-15-ENDING.md). Native tests cover 256 survivor masks. In two winning [desktop seasons](../analysis/evidence/MCR-15-SMOKE.md#complete-native-desktop-seasons) the winners reached all 2079 film frames and returned to the menu. The local route first dismissed Bravo's elimination notice. An earlier local run dropped five frames. The [x86 decoder comparison](../analysis/evidence/MCR-15-ENDING.md#ending-decoder-comparison) matched all 111,767,040 ending pixels. The [recorded audio](../analysis/evidence/MCR-15-ENDING.md#recorded-ending-audio) confirms the soundtrack starts. Continuous playback timing remains unverified. |
+| C11 | Both terminal policies | Native tests cover 256 survivor masks. In two winning desktop seasons the winners reached all 2,079 film frames and returned to the menu. The local route first dismissed Bravo's elimination notice. An earlier local run dropped five frames. The x86 decoder comparison matched all 111,767,040 ending pixels. The soundtrack played in both fixed-quantum native recordings. One recording was gap-free over the measured interval and the other had two 21.33 ms gaps. Physical audio remains unverified. [Desktop seasons](../analysis/evidence/MCR-15-SMOKE.md#complete-native-desktop-seasons), [decoder comparison](../analysis/evidence/MCR-15-ENDING.md#ending-decoder-comparison), [audio controls](../analysis/evidence/MCR-15-ENDING.md#generated-signal-through-the-native-audio-backend). |
 | C12 | Retained modes and oracle | Use the unfiltered [suite](QA-HARNESS.md#run-a-comparison-suite). The desktop and asset tests cover separate behavior. No certification result implies universal parity. |
 
 ## Reproduction
@@ -116,7 +116,7 @@ enabled. An earlier lower-priority rerun hit the five-second limit in
 a headless input helper argument check. That check also passed when
 repeated at normal priority.
 
-The current worktree's core CTest run passed 282 tests, with one
+The earlier pre-commit core CTest run passed 282 tests, with one
 skipped diagnostic that requires the historical native body vertex
 capture. The core preset disables the full movie decode. The restored
 Versus grid comparisons passed, including the full-grid rematch.
@@ -127,6 +127,75 @@ presets. The worktree's unfiltered certification passed all 148 cases
 with `certified=true`, including all required coverage rows. These
 results precede the final candidate commit. That commit requires its
 own recorded certification.
+
+The combined fixes and updated desktop tests were checked locally with
+both complete presets. On base `e1af3c8`, the tracked worktree diff had
+SHA-256 `2194a667d73dce7e6fe3d3b030eda398b54c983bf37e4379baa8015947e9bc23`
+throughout the runs. Core reported 281 passes and dev 290. The sole
+failure in either run was `docs-validator-unit`. Its temporary fixtures
+were under the checkout, so Git looked in the enclosing repository.
+The targeted CTest reruns passed in both presets with
+`GIT_CEILING_DIRECTORIES` set to the fixture parent. That gives 282 and
+291 passed cases across the full runs and targeted reruns, respectively.
+Each preset skipped the optional historical vertex capture test. Core
+also disabled the MSD decode, which passed in dev. Private run logs are
+under `analysis/raw/mcr15/validation91/`.
+
+The repeat under `validation96` finished both full presets with zero
+failures. Core passed 282 tests, skipped the historical native vertex
+capture, and disabled the full movie decode. Dev passed 291 tests,
+including the movie decode, and skipped the same historical capture.
+The documentation validator passed in both presets with private
+scratch inside the checkout. These runs preceded the direct PipeWire
+option and the added comparator controls.
+
+The asset-free circuit ledger tests reject a swapped award recipient,
+a duplicate settlement, a changed pickup slot, a changed order for tied
+drivers, an altered RNG draw, and a missing promotion save. The tests also
+swap standings flags between two drivers while keeping the qualifier count,
+change the lunar gravity bits while preserving the motion stream, and
+swap two viewports while preserving the frame's pixel histogram.
+
+#### Combined worktree certification
+
+On 2026-12-14, the unfiltered `mcr.oracle-suite.v1` run against
+`build/core` returned `certified=true` in 2,589 seconds. All 148 cases
+passed, with 23 complete coverage rows and 11 named repeat cases.
+The verifier checked the case order, executable digests, base commit
+`e1af3c8` and tracked diff SHA-256
+`0a969d89bf70c4ee35fbbe1ca2f1519e0ff08832ba0361e19e3d7e5904d9f352`.
+This identifies the tested local worktree before this report update.
+The verified summary and report are private under
+`analysis/raw/mcr15/cert94/`. The report SHA-256 is
+`e8ae96083be585810dfdb0138466be72029a97a47b4dd11e9cd608fbc2ff55c0`.
+
+An earlier attempt on the same source and binaries passed 143 cases.
+Five long league producers were invalidated by `EDQUOT` while writing to
+`/tmp`. A targeted system-call trace identified the failed writes. The
+unfiltered retry moved `TMPDIR` to disk-backed private scratch. Every
+affected case passed its strict reference repeat, exact discrete
+comparisons and motion tolerance of `1e-6` under
+`mcr.championship-league.v1`.
+
+| Case | Matching ledger ticks | Maximum absolute error |
+| --- | ---: | ---: |
+| Solo Easy, first league and next start | 134,633 | 3.553e-15 |
+| Two-player Easy, first league and next start | 136,654 | 7.550e-15 |
+| Four-player Hard, first league and next start | 132,637 | 2.274e-13 |
+| Moon win, ten races from an earned save | 202,648 | 5.329e-15 |
+| Moon loss, ten races from an earned save | 293,374 | 8.123e-13 |
+
+The whole-season comparisons and physical multi-monitor checks retain
+the scope and limits documented below. A generated audio control
+reproduced gaps in the private live audio path. With a fixed private
+graph cycle, two release ending runs matched 205 and 204 of 205
+audible windows, respectively. Both presented all 2,079 video frames.
+The second contained two 21.33 ms gaps. The cause and physical playback
+continuity remain open. The direct PipeWire CLI control matched all 205
+audible windows with zero measured drift, no gaps of at least 5 ms in the
+measured interval, and no video drops. Physical playback remains open.
+[Ending audio evidence](../analysis/evidence/MCR-15-ENDING.md#direct-pipewire-controls).
+Certification on the eventual PR head remains outstanding.
 
 #### Earlier checks
 
@@ -195,10 +264,55 @@ and [cosmetic state diagnostics](../analysis/evidence/MCR-15-VIEWS.md#continuous
 
 The [three-player Medium comparison](../analysis/evidence/MCR-15-BOUNDARIES.md#divergence-on-the-original-three-player-medium-route)
 confirmed the first 39 settlements and found a movement divergence on
-race 40. The native race finished. The original reached the tick cap
-under the same keys. A separate native run delayed the first input on
-race 40 and reached the final rating. The changed input schedule still
-needs an original run.
+race 40 in the earlier implementation. Swarmer constructor rounding
+caused that divergence. A corrected replay reproduced the first 39
+journals byte for byte and matched all 60,000 race-40 updates against
+the retained original with maximum motion error `4.441e-16` and exact
+discrete fields. Both reached the capture limit under those controls.
+Full validation of the correction remains incomplete.
+
+The corrected native three-player journal completed 80 races. Alpha and
+Bravo were eliminated at the seventh promotion. Charlie continued in
+participant row 2 with profile slot 2 and reached the final loss. The
+season checker now verifies survivor bindings and the reduced menu roster
+against the pinned journal. Its SHA-256 is
+`7ba036e54c2eac78f5c509799b3ba4e8eb850c0edcc01058e1955ce41ee74b15`.
+This run exercises the native simulator and keyboard pilot. The revised
+input schedule has no complete original comparison.
+
+The asset-free route test also drives a prepared three-player campaign
+through production menu actions and settlement. It checks two successive
+elimination notices, then uses the next launch's actual input and viewport
+maps to check that the sole survivor keeps profile slot 2. Keys from the
+eliminated profiles leave the survivor's throttle idle. The survivor's
+throttle key updates race row 2 only, and the single viewport follows that
+row. This test supplies the finishing order.
+
+Focused validation passed all 50 circuit replay tests and all 27 synthetic
+oracle cases. Core and dev both passed the championship route, input and
+viewport tests. Dev also passed the native renderer, frontend navigation
+and profile tests. The four ledger cases affected by the temporary rank
+experiment all passed after restoring the per-driver display and rebuilding.
+The interrupted full preset runs do not count as passes.
+
+The [current release desktop replays](../analysis/evidence/MCR-15-SMOKE.md#release-80-race-desktop-rechecks)
+finished all 80 races in solo Easy and three-player Medium. Both checked
+640 ordered result rows against their native journals. The solo route
+wrote all seven promotion saves and returned after the winning film.
+On the three-player route, the garage switched to profile slot 2 after
+two elimination notices at race 70. Charlie finished the last ten races
+alone and the final loss skipped the film. The local save blocks stayed
+unchanged. These replays confirm native progression through the desktop
+and the actual return path.
+
+The four-player Easy primary matched the current simulator on all
+1,413,218 updates and 80 settlements. The largest motion error was
+`1.137e-13` under the existing `1e-6` limit. The lunar check
+covered 205,881 updates with zero numerical error. The original
+dismissed all four drivers, returned to the menu without film playback,
+and retained all eight campaign save areas. The earlier yaw divergence
+exceeded the same limit at global tick 775376. The independent original
+repeat remains open. [Four-player evidence](../analysis/evidence/MCR-15-SEASONS.md#four-local-players-on-easy).
 
 ### Earlier release after the landing and turn corrections
 
@@ -352,12 +466,37 @@ rating. Model 6 and 7 trades also finished without the single-player title.
 
 ### Owner checks
 
-Use a disposable profile and follow the [player instructions](../README.md).
-Move the window to the secondary monitor. Check the visible surface and focus
-when starting, pausing, resuming, finishing, canceling and re-entering.
-Repeat after intentionally resizing or switching fullscreen where available.
-Test distinct keys for each local driver, especially after a failed qualification.
-Verify a promotion save by quitting mid-league and loading from a fresh process.
-On the Moon check both the first race and the return to the same course five
-races later. Check actual audio output, ranking graphics, the final film and
-return to the menu on the target desktop.
+Run from the repository root on the desktop being tested. Use the release
+binary under review. This creates a separate profile and keeps the trace
+private. Follow the [player instructions](../README.md#run-with-local-game-data)
+for the local DAT and system font.
+
+```sh
+umask 077
+mkdir -p analysis/raw
+check_dir=$(mktemp -d analysis/raw/mcr15-owner-XXXXXXXX)
+game=build/release/mini-car-racing
+sha256sum "$game" > "$check_dir/build.sha256"
+MCR_WINDOW_TRACE=1 "$game" --profile "$check_dir/profile.ini" \
+  2> "$check_dir/window.log"
+```
+
+1. Move the window to the second monitor and resize it. Start a race,
+   pause, resume, then cancel. Return through the results and start again.
+   Finish a race and return to the menu. At each handoff check that the
+   monitor, window position, size and keyboard focus stay where you left
+   them. Repeat in fullscreen if the compositor supports it.
+2. Run the same handoffs in Time Trial, Versus, each of the three Fun modes,
+   and solo and local Championship. On Wayland, the trace should keep the
+   same surface and toplevel addresses. On X11, check the XID. When available,
+   `renderer_instance` should remain the same on either backend. Record the
+   route and whether it was windowed or fullscreen if a handoff changes
+   the placement. Window placement on physical monitors remains open.
+3. In local Championship, give each driver distinct keys. When one leaves
+   at a promotion, check that the survivor can still drive and retains
+   their car and credits. For a solo save check, quit partway through a
+   promoted league and relaunch with the same disposable profile. Load
+   should resume at the promotion.
+4. On the final league, check the first course and its return five races
+   later. Observe sound output, final playback and the return to the menu
+   on the target desktop.

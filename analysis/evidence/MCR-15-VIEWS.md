@@ -723,6 +723,38 @@ A separate prepared pair of races 61 and 62 matched every recorded
 cosmetic word when seeded once before race 61. The uninterrupted
 season carries the barrier discrepancy into later Nitro frames.
 
+### Signed speed in the spark guard
+
+The native stage probe at race 13 tick 7659 records row 7 with speed
+magnitude `2.45307` and `speed_negative == true`. The original's
+`+0x730` carries that sign after a steered full-grip update. Native
+stores the magnitude and sign separately. The spark branch checked
+only the magnitude. REA's instruction path at `0x409a90..0x409aa9`
+requires signed speed greater than one and a negative cooldown.
+Twenty-seven prepared x86 checks confirm the comparison on speeds
+around zero and one, both signs, and cooldowns −1, 0 and 1.
+
+The corrected native guard also requires `!speed_negative`. The
+asset-free `original-physics` regression compares otherwise identical
+forward and reverse barrier states. Both retain the same damage and
+collision response. Only the forward case consumes a spark draw.
+The test fails at the reverse spark assertion when linked to the
+previous contact object and passes with the corrected implementation.
+
+An isolated 80-race replay using the corrected contact implementation
+reached the original cosmetic word `2267403174` at tick 7659 and
+`2643013217` at the end of race 13. All 240 start, capture and finish
+words matched each of the two original recordings. Its complete input
+and result journal was byte-identical to the verified solo route.
+The isolated executable SHA-256 is
+`2f4083ca8665f7ac2ec53620f9dcdbf4bedac33f9bf55eb45097ad0ecf7ad905`.
+The production desktop comparison and broader validation remain
+separate checks. The private report is
+`analysis/raw/mcr15/season24/cosmetics72-check.json`.
+The local diagnostic inputs and reports are under
+`analysis/raw/mcr15/season24/medium40-diagnostic/spark-guard71.*`
+and `analysis/raw/mcr15/season24/cosmetics72-*`.
+
 ### Two-seat desktop replays
 
 The review build completed the winning and losing two-seat seasons.

@@ -268,6 +268,10 @@ effects, RNG ordering or natural multiplayer parity from this adapter.
 Build the full core or dev preset first. The [suite](../analysis/qa_harness/oracle_suite.py)
 runs each selected producer anew and verifies the DAT once per batch.
 Use a private path under `analysis/raw/` for any retained JSON output.
+The league cases generate dense temporary CSV ledgers. If `/tmp` has
+a per-user quota, use a private disk-backed `TMPDIR` with enough space for
+the largest ledger. Free space reported by `df` can exceed the user's
+remaining quota, and an `EDQUOT` write failure invalidates the producer.
 
 ```bash
 qa=analysis/scripts/mcr_qa_harness.py
@@ -640,7 +644,8 @@ recordings private. To check the repeat, append `-repeat` to the
 original directory name.
 
 ```sh
-out=$(mktemp -d analysis/raw/mcr15-movie-XXXXXXXX)
+work=$(mktemp -d analysis/raw/mcr15-movie-XXXXXXXX)
+out="$work/native"
 python3 -m analysis.qa_harness.championship_smoke --exe build/release/mini-car-racing \
   --route ending --ending-audio --output "$out" --timeout 350
 python3 -m analysis.qa_harness.championship_soundtrack --native "$out/ending" \
@@ -654,6 +659,18 @@ can look up to one additional second ahead. The gap remains in the report.
 Compare matched duration, missed, clipped and quiet windows, per-channel
 gain and clock drift. A matching movie call sequence cannot establish
 audio continuity.
+
+For a controlled native repeat, add `--audio-quantum 1024` to the
+`championship_smoke` command. This sets the private PipeWire graph
+cycle and records its minimum and maximum in `clock.log`. The audio
+comparison reports runs of exact stereo silence lasting at least 5 ms
+during source seconds 4 through 100. To exercise the direct SDL
+PipeWire driver through the same private sink, add
+`--audio-driver pipewire`. The capture records the requested SDL
+driver and the comparison includes it in its JSON report. Use a fresh
+output directory for each backend. The runner waits for the private
+PipeWire server before starting its session manager and PulseAudio
+bridge. Both options apply only to the isolated recording.
 
 #### Complete Championship seasons
 
@@ -696,12 +713,21 @@ python3 -m analysis.qa_harness.championship_smoke --exe "$b/mini-car-racing" \
   --route local-4 --difficulty easy --season-journal "$dir/four.txt" --output "$out/$id-four"
 ```
 
+Each desktop route owns a private Xvfb process group and temporary authority
+directory. A timeout or keyboard interrupt closes that process group and
+removes the directory. Partial results and diagnostics remain in the chosen
+output directory.
+
 The pilot leaves the keys released until the specified tick of each
 one-based race in `--pilot-start-at`. These timings were selected on
 native test drives and frozen before the paired recordings. All other
 races use the normal start. With the same two local players and no
 delays, both lose the title. The [three-player Medium case](../analysis/evidence/MCR-15-BOUNDARIES.md#reproducible-alternate-start)
-delays only the first Moon start. All three lose. The four-player Easy
+delays only the first Moon start. In the current native journal, Alpha
+and Bravo leave after race 70. Charlie retains participant row 2 and
+keyboard profile 2 for all ten remaining races and loses at the final
+rating. The prior three-seat journal remains identifiable by its hash.
+The four-player Easy
 case uses the normal start and ends with all four eliminated. Exit 1 alone is
 insufficient to identify a loss. The checker requires the exact
 journal, all 80 ratings, each elimination notice, no film and a return

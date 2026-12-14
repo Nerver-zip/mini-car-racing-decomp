@@ -25,9 +25,19 @@ matched the original over 240 races under the circuit comparison policy.
 Solo and two-player victories returned to the frontend after film 359.
 When both local drivers lost, each received a notice and the film was
 skipped. [Race 40 on three-player Medium](../analysis/evidence/MCR-15-BOUNDARIES.md#divergence-on-the-original-three-player-medium-route)
-is the main open simulation comparison. The original stopped at the
-tick cap during that replay, and a new three-seat input journal is
-ready for a separate comparison. The [opening comparisons](../analysis/evidence/MCR-15-ROSTER.md#recorded-and-live-controllers)
+identified a Swarmer constructor rounding defect. The corrected
+replay matches all 60,000 recorded updates with maximum motion error
+`4.441e-16` and exact discrete fields. Both source corrections, the
+constructor and reverse spark gate, pass focused checks. The
+[release desktop replays](../analysis/evidence/MCR-15-SMOKE.md#release-80-race-desktop-rechecks)
+completed 80 races each in solo Easy and three-player Medium. The local
+replay continued with one driver after race 70. The
+[local preset results](MCR-15-CHAMPIONSHIP-REPORT.md#local-validation)
+include a targeted retest for the docs fixture in both presets. The
+[combined worktree certification](MCR-15-CHAMPIONSHIP-REPORT.md#combined-worktree-certification)
+passed all 148 cases. Certification on the eventual PR head remains
+outstanding.
+The [opening comparisons](../analysis/evidence/MCR-15-ROSTER.md#recorded-and-live-controllers)
 check live and recorded CPU commands separately at every difficulty.
 [Two local promotions](../analysis/evidence/MCR-15-PROGRESSION.md#natural-local-promotions)
 kept the correct seats into B, including Charlie alone on Hard.

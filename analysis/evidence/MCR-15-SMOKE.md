@@ -143,6 +143,20 @@ the actual sampled inputs. It also protects window enumeration from
 destruction between query and attribute reads, which had triggered an
 X11 BadWindow error in a previous run.
 
+The Medium four-seat run `release90-live-four-checked/local-4` used
+release SHA-256
+`8496e96853ca5ab97ddc93838920149037ea88f9096953df023e82f467a03e25`.
+The XTEST events went through the application's live keyboard input path.
+Throttle was held by all four drivers at tick 474, only the first at tick
+558 and none at tick 582. The runner now requires each sample to come from
+a later tick than the preceding phase, so it cannot satisfy a release
+check with an earlier sample. The same XID remained visible through
+cancellation and the return to the garage. The disposable profile hash
+also stayed the same. Physical keyboard rollover remains unverified.
+The one-seat control `release90-live-one-checked/local-1` similarly
+recorded throttle at tick 462 and release at tick 558, with the same XID
+and unchanged disposable profile through the return.
+
 ### Release menu comparisons
 
 Run `20261213T134618.704247Z` used release SHA-256
@@ -222,6 +236,17 @@ Run `20261213T143804.153026Z` repeated all six routes with the
 and the same earned checkpoint. Each route passed its input and
 window checks. Use `--route all` with the same `--moon-profile` option.
 
+Run `earned-load89/moon-load` used the profile written by the completed
+`season73-single/single-new` desktop campaign. The source profile had
+SHA-256 `d6ba81ae70ca1544516ad98960a94e505c510b9b7b623077f7fe802d8575c26f`.
+The release with SHA-256
+`8496e96853ca5ab97ddc93838920149037ea88f9096953df023e82f467a03e25`
+loaded its private copy in a fresh process through the normal driver picker.
+The launch trace identified course resource 35, the first course of the
+final league. The XID stayed `0x40003a` through launch. The source profile
+and its copy were byte-identical after the test. This run used normal
+inputs and did not supply a replay seed or scripted racing controls.
+
 ## Complete native desktop seasons
 
 Runs `season14-single/single-new` and `season14-local/local-2` used release
@@ -261,6 +286,28 @@ and the two-player digest was
 The [reproduction steps](../../docs/QA-HARNESS.md#complete-championship-seasons)
 use fresh output directories. Compare the separate `season.json`
 reports and keep the raw captures private.
+
+## Release 80-race desktop rechecks
+
+The release executable with SHA-256
+`8496e96853ca5ab97ddc93838920149037ea88f9096953df023e82f467a03e25`
+completed the native desktop routes `season79-single/single-new` and
+`season87-three/local-3`. They used separate private X11 displays.
+Both used scripted keyboard input and a disposable profile. The
+independent log check under `analysis/raw/mcr15/validation91/` verified
+all 80 course launches and 640 ordered result rows for each route
+against its native journal.
+
+| Native route | Window samples | Profile | Ending |
+| --- | ---: | --- | --- |
+| solo Easy | 31,486 | Seven matching promotion saves, latest retained at return | Winning film returned to the menu after all 2,079 frames, zero reported drops |
+| three-player Medium | 41,265 | Save blocks unchanged across all eight profile records | Charlie's final elimination returned to the menu without playback |
+
+Each process held one XID and one renderer address at every measured
+handoff. Alpha and Bravo left after race 70. The next garage showed
+active profile slot 2, then one Start launched course resource 35.
+Each of the last ten races used one local turn. The native journal kept
+Charlie on row 2 and profile slot 2.
 
 ## Desktop replays of the pinned seasons
 

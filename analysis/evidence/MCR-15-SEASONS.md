@@ -92,12 +92,32 @@ profile order, with no film expected by the protocol. This is a native
 simulation result. The desktop replay checks the actual notices and
 menu return separately.
 
-The original primary capture passed the isolated headless smoke before
-launch. A read-only comparison of its first 12 complete settlements
-matched the native journal's launch accounts, awards, final accounts,
-rating and qualification markers. The checked prefix spans 174,438
-updates. The terminal outcome and independent repeat require the full
-recordings.
+Recording `20261214T130842Z-1215016` passed the isolated headless smoke
+and completed all 80 races. The read-only settlement audit matched the
+current native journal's launch accounts, awards, final accounts,
+640 ordered results, ratings and qualification flags. The terminal
+trace records the four-player loss, zero film calls and a return to
+the frontend. The run exited cleanly and restored its disposable
+profile. All eight campaign save areas kept their initial bytes.
+
+The earlier native comparison first exceeded the motion limit on
+vehicle 6 yaw at global tick 775376, in race 47 on DAT 21. Its
+absolute error was `1.001258476e-6` radians against the existing
+`1e-6` limit. The current release simulator reports exact yaw
+agreement at that tick and at 775375 and 775377.
+
+The full primary comparison passed all 1,413,218 updates across
+328 fields under `mcr.championship-season.v1`. Discrete fields
+matched exactly. The largest continuous error was `1.137e-13`
+under the existing `1e-6` limit. The 88-field lunar comparison
+covered 205,881 updates with zero numerical error. Pickups,
+accounts, rating, save areas and the terminal trace passed.
+The launch comparison verified 9,818,426 total RNG draws.
+The candidate simulator SHA-256 was
+`0d9e54719b317db60bc9baa4afd932e84cd3b2e908d47a30c3f4d1ccbff75eb2`.
+The private `candidate95/four-primary.json` report has SHA-256
+`c2202e4d108524adc8b45966a00b0b89ca1f93871cf7b1acdfd687bfff94e503`.
+The independent original repeat remains open.
 
 ## Protocol and rejected attempts
 

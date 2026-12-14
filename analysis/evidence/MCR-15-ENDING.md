@@ -434,6 +434,119 @@ window. This repeats the gaps through the output path on the current
 build. The disk controls leave the SDL-to-sink path and scheduling as
 open variables.
 
+#### Generated signal through the native audio backend
+
+A later prepared release run recorded 203 of 205 audible windows and
+presented all 2,079 video frames. Its private null-sink capture contained
+thirteen runs of exact stereo silence lasting at least 5 ms. The total
+was 69.33 ms, with a maximum gap of 5.33 ms.
+
+A separate test played 106 seconds of a generated 997 Hz quadrature
+tone through the same `SdlAudioBackend` and mixer on SDL 3.4.22.
+The SDL disk driver recorded all 5,088,000 expected frames continuously.
+The private PulseAudio-compatible sink capture contained two blocks of
+exact stereo silence, each 256 frames or 5.33 ms. The adjacent tone
+segments agreed with the expected phase across both blocks to within
+`6e-5` radians. The total span still contained 5,088,000 frames.
+
+This reproduces the gap size without film data or rendering and shows
+that the observed silence in this control occupies existing sample
+positions. The paired capture isolates the difference to the path used
+by the live driver and recorder, including its scheduling. The
+individual stage responsible for the gaps, their attribution in the
+film recording, and physical-device playback remain unverified.
+Source, commands, hashes and measurements are in the private
+`analysis/raw/mcr15/cert94/audio-control/` directory.
+
+A follow-up recorded the same generated tone at the same time with
+`parec` and a native PipeWire recorder tapping the same private sink.
+With SDL playback, both recorders captured the same 256 zero frames
+starting at source frame 626688. Both measured a total span of
+5,088,000 frames. This places the shared gap upstream of the two
+recorders' individual delivery paths. Playing the same signal with
+`paplay` through the same sink produced all 5,088,000 frames cleanly
+in both recorders. The sink graph ran at 256 frames per processing
+cycle during the SDL run and 2,048 frames during direct playback.
+The two runs also used different sample formats at the playback input.
+This comparison leaves the effects of buffering, format and
+scheduling unresolved. Raw captures and measurements are in the
+private `audio-control/live-comparison/` subdirectory.
+
+A further control configured direct playback for the same 256-frame
+cycle and 48 kHz stereo float input observed with SDL. Both recording
+clients captured seven interior silences of 256 frames each. The
+PipeWire recording contained 8,704 fewer frames over the active span
+than the PulseAudio recording and did not preserve phase across all
+candidate shared gaps. The direct control establishes that this private
+pipeline can produce gaps without the application.
+
+The next SDL run requested a 1,024-frame device buffer via the SDL
+environment hint. The playback stream and sink graph still operated
+at 256 frames per cycle. Both captures contained gaps, so this
+experiment supplies no evidence for a larger effective buffer.
+The measurements are under private `audio-control/buffering/`.
+
+A final control used the same SDL test executable with a private
+PipeWire configuration whose minimum and maximum graph cycle were
+both 1,024 frames. The sink ran at 1,024 frames throughout playback.
+The SDL stream still reported 256 frames. Both recorders captured
+all 5,088,000 frames without a gap, and the monitored graph counters
+reported zero errors. The private capture is under
+`audio-control/fixed-quantum/`. This establishes gap-free delivery
+for that 106-second control under the recorded conditions.
+
+Two prepared ending runs used release SHA-256
+`8496e96853ca5ab97ddc93838920149037ea88f9096953df023e82f467a03e25`.
+Both used an isolated PipeWire graph set to 1,024 frames and
+calibrated the 48 kHz stereo recording. Both presented 2,079 frames
+with zero drops in about 103.906 seconds and returned in the same
+X11 window.
+
+| Native run | Matched audible windows | Exact stereo silence, source seconds 4–100 | Alignment change |
+| --- | ---: | --- | ---: |
+| `release95-ending` | 205 / 205 | Zero runs of 5 ms or longer | 0 ms |
+| `release95-ending-recheck` | 204 / 205 | Two runs of 1,024 frames each | 42.7 ms |
+
+The second run used the documented `championship_smoke` audio quantum
+option and missed the window at 59.0 seconds. Both runs measured unity
+of 0.999939 and three quiet windows in the source. The fixed graph
+cycle does not consistently prevent gaps. The underlying cause and
+physical playback remain open. Commands, calibration and timing logs,
+and compact reports are private under `analysis/raw/mcr15/candidate95/`
+and `analysis/raw/mcr15/native-smoke/`.
+
+#### Direct PipeWire controls
+
+The same release also ran the prepared ending through two SDL audio
+drivers on the isolated 1,024-frame sink. Both recorders captured
+26 shared gaps in the PulseAudio-compatible control. The surrounding
+waveform matched consecutive source positions within one frame at
+each gap. These gaps added 618.67 ms of silence to the PulseAudio
+recording. The application stream ran at 256 frames in that control.
+
+With the direct PipeWire driver, the application and sink both ran
+at 1,024 frames. The two direct runs had no shared gaps of 5 ms or
+longer during source seconds 4–100. The PulseAudio recorder matched
+205 of 205 audible windows with zero measured drift each time. The
+native PipeWire recorder matched 203 of 205 each time and logged
+errors in both runs. The game dropped two video frames in the first
+run and one in the repeat. Physical output and the source of the
+recorder errors remain open. [Commands](../../docs/QA-HARNESS.md).
+
+The documented CLI route then ran the same release with
+`--audio-driver pipewire --audio-quantum 1024`. The capture matched
+all 205 audible windows with zero measured drift and no exact stereo
+silence of 5 ms or longer during seconds 4–100. The film presented
+all 2,079 frames with zero drops, and the X11 window kept its identity.
+This run used one recorder and the same private null sink.
+
+Two startup attempts stopped before the game launched because the
+session manager could not connect to the private PipeWire core.
+Waiting for the core before starting the session manager and Pulse
+bridge succeeded in both direct runs and four additional private
+startup checks. Two checks used the default graph cycle and two
+used 1,024 frames.
+
 ## Both local drivers eliminated
 
 The unmodified two-seat Easy input timing produced a different
