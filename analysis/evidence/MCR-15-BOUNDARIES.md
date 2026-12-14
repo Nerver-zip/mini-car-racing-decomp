@@ -299,6 +299,76 @@ difference for human row 0 occurs at tick 843 in Y, height and vertical
 velocity. The read-only instruction evidence is kept under
 `analysis/raw/mcr15/season24/medium40-diagnostic/rea-{impact,impulse}69.json`.
 
+A prepared diagnostic executed the complete `0x40d1f0` routine in
+Unicorn with the original CRT's 53-bit x87 precision. All three
+velocity results and the grip clear matched the native helper exactly
+for 5,000 seeded finite cases with positive impulse magnitudes.
+The test samples positions in `[-16, 16]`, nearby float32 hit positions
+and incoming velocities in `[-4, 4]`. This bounds the helper arithmetic
+on that input set. The race-40 projectile positions and call-time
+vehicle inputs still require direct observation. The private report
+is `analysis/raw/mcr15/season24/medium40-diagnostic/impulse71.json`.
+
+A read-only diagnostic observer has been built for the call at
+`0x41271c`. It records the float32 hit position and magnitude plus
+the vehicle's retained state before and after the original impulse.
+It observes race 40 at ticks 510–520 and requests a diagnostic stop
+at tick 527. Its schema is `mcr.impact-call-diagnostic.v1` and its
+DLL SHA-256 is
+`0e555093ca733b8505dc9da1b45c327edce2adbe3a2b17c66e286663671400e6`.
+The private source, build and contract metadata are in
+`analysis/raw/mcr15/season24/medium40-diagnostic/observer73/`.
+Compilation establishes no runtime result. Capture and repeat
+validation remain pending. The stop bounds a diagnostic prefix.
+
+### Prepared Swarmer constructor arithmetic
+
+A read-only instruction check of `FUN_00411390` (RVA `0x11390`)
+identified two float32 endpoint stores at `0x411425` and `0x411434`.
+The slot blend remains on the x87 stack after `0x411474`. In the
+directional fan branch, each unnormalized direction is stored as
+float32 at `0x411541`. The final norm remains on the stack between
+`0x41156d` and the direction stores at `0x411586`.
+
+A prepared block execution on the pinned executable compared 100
+seeded muzzle configurations with six directional shots each. The
+production helper differed on 545 of the 600 directions, with maximum
+absolute error `4.6193599700927734e-7`. The isolated corrected helper
+matched all 600 positions and directions exactly. It reproduces the
+endpoint stores and retains double precision for the blend and final
+norm, under the original 53-bit control word. These results concern
+the constructor with supplied inputs. A further 324 prepared shots
+cover one, two and six shots, both spread branches, and spread values
+0, 0.06 and 0.2. The corrected helper matches their positions and
+directions exactly too.
+
+The fixed-input replay reproduced all 39 earlier race journals byte
+for byte. Its first 1,001 race-40 updates matched the retained original
+motion and discrete fields, including the previously failing impulse
+window and route decision at ticks 842–843. The maximum absolute
+motion error was `3.469446951953614e-18`. The existing comparison
+budgets were retained. The extended comparison then passed all
+60,000 updates with maximum absolute motion error
+`4.440892098500626e-16` and exact discrete fields. It reproduced the
+first 39 journals again. Both the corrected native replay and the
+original reach the capture limit under these retained controls.
+This resolves the observed race-40 divergence within that window.
+The complete campaign route and broader validation remain separate
+checks.
+
+The shared helper now follows those stores and x87 intermediates.
+The asset-free `fun-mode-session` regression pins all six Swarmer
+direction vectors bit for bit and checks the unchanged muzzle
+position. It passes with the corrected helper. The previous helper
+fails those exact vectors. Full core, dev and certification checks
+remain required on the combined constructor and spark corrections.
+
+The raw instruction and prepared reports are under
+`analysis/raw/mcr15/season24/medium40-diagnostic/spawn76.*`, with the
+isolated correction and comparison under `spawn77/`. The fixed-input
+native probe under `forced78/` stops after 1,001 updates of race 40.
+`forced80/` extends the same retained controls through update 59,999.
+
 A native diagnostic rerun used the same `c56af7b` release and delayed
 the scripted launch input to tick 366 in race 40. It retained the
 existing race 71 delay. The first 39 race journals were byte-identical

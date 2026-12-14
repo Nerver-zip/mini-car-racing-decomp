@@ -159,8 +159,10 @@ static void original_barrier_pass(
             // FUN_00409650 0x409a8a..0x409b91. Position is generated
             // before penetration correction. The Fun coordinator can
             // supply its shared cosmetic stream for this cooldown.
-            if (state.speed > 1.0 && state.collision_spark_cooldown < 0 &&
-                aspect > 0.0) {
+            // +0x730 is signed after a steered full-grip update. The native
+            // state keeps its magnitude and sign in separate fields.
+            if (!state.speed_negative && state.speed > 1.0 &&
+                state.collision_spark_cooldown < 0 && aspect > 0.0) {
                 const double along = stored((fy * ny + fx * nx) * params.bounding_radius / aspect);
                 const double across = stored((-fx * ny + fy * nx) * params.bounding_radius);
                 state.collision_spark_position = {

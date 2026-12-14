@@ -1355,6 +1355,32 @@ void test_offroad_themes_and_fatal_abyss() {
         assert(!cooldown_car.collision_spark_this_tick);
         assert(!cooldown_car.barrier_sound_this_tick);
 
+        // The original's signed speed comparison at 0x409a90 rejects a
+        // reverse impact even when its speed magnitude exceeds one.
+        auto forward_impact = cooldown_car;
+        forward_impact.car_active = false;
+        forward_impact.pos_x = 0.05;
+        forward_impact.pos_y = 0.0;
+        forward_impact.vel_x = -2.0;
+        forward_impact.vel_y = 0.0;
+        forward_impact.speed = 2.0;
+        forward_impact.speed_negative = false;
+        forward_impact.collision_spark_cooldown = -1;
+        for (auto& anchor : forward_impact.wheel_positions) anchor = {0.05, 0.0, 0.0};
+        auto reverse_impact = forward_impact;
+        reverse_impact.speed_negative = true;
+        const auto before_spark = reverse_impact.collision_spark_rng;
+        assert(step_inactive_original_barriers(forward_impact, params, wall_world));
+        assert(step_inactive_original_barriers(reverse_impact, params, wall_world));
+        assert(forward_impact.barrier_collided_this_tick && reverse_impact.barrier_collided_this_tick);
+        assert(forward_impact.collision_spark_this_tick);
+        assert(forward_impact.collision_spark_rng != before_spark);
+        assert(!reverse_impact.collision_spark_this_tick);
+        assert(reverse_impact.collision_spark_rng == before_spark);
+        assert(forward_impact.pos_x == reverse_impact.pos_x);
+        assert(forward_impact.vel_x == reverse_impact.vel_x);
+        assert(forward_impact.current_health == reverse_impact.current_health);
+
         // The coordinator still calls FUN_00409650 on inactive cars. This
         // synthetic wall fixture checks the isolated barrier pass without
         // claiming a match with the natural Keep trace's unidentified edge.
