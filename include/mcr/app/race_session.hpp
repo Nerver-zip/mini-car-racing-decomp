@@ -43,6 +43,7 @@ struct FrontendRaceRecord {
     std::optional<VersusSettings> versus;
     std::optional<ChampionshipSession> championship;
     ChampionshipLocalInputMap local_inputs{};
+    std::array<std::string, 4> local_names{};
     std::array<ChampionshipDriverBindingSet, 8> bindings{};
     struct CircuitFinish {
         std::size_t participant{};
@@ -78,11 +79,18 @@ struct RaceLaunch {
 
     [[nodiscard]] bool fun() const noexcept { return record.fun_session.has_value(); }
     [[nodiscard]] bool time_trial() const noexcept { return !fun() && !record.versus && !record.championship; }
+
+  private:
+    friend class RaceSession;
+    std::uint64_t launch_id_{};
 };
 
 struct RaceReturn {
     bool keep_running;
     bool save_profile;
+    // The accounts behind the results panel. At a league boundary the
+    // session already contains the next roster when complete() returns.
+    std::optional<decltype(simulation::ChampionshipProgress::ledger)> settled_accounts{};
 };
 
 // One owner for the roster between the setup menu and consecutive races.
@@ -97,8 +105,14 @@ class RaceSession {
     [[nodiscard]] RaceReturn complete(FrontendNavigationState &state, RaceLaunch race,
                                       RaceExit exit);
     [[nodiscard]] const std::optional<VersusSettings> &versus() const noexcept { return versus_; }
+    [[nodiscard]] const std::optional<ChampionshipSession> &championship() const noexcept {
+        return championship_;
+    }
 
   private:
+    // Keep the last committed roster until a launch actually returns.
+    std::uint64_t last_launch_{};
+    bool pending_{};
     std::optional<VersusSettings> versus_;
     std::optional<ChampionshipSession> championship_;
 };

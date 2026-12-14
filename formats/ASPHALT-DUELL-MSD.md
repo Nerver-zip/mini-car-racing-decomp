@@ -1,6 +1,6 @@
 ---
 title: "Asphalt Duell MSD0 record framing"
-summary: "Observed MSD0 framing and a tested native English intro decoder/player, with original pixel and audiovisual parity limits stated."
+summary: "Observed MSD0 framing, intro and ending decoder comparisons, and bounds on audiovisual playback evidence."
 category: specification
 status: in-progress
 tags:
@@ -16,9 +16,10 @@ It is not a complete media format or playback specification.
 
 The original first-payload frame decoder is partly mapped at the instruction
 and call-dataflow level. A native decoder and player now cover pinned English
-entries 358 and 359. Transform rounding, the original display masks, input timing,
-and original/native audiovisual parity remain unverified; see the
-[intro decoder evidence](../analysis/evidence/FRONTEND-INTRO-DECODER.md).
+entries 358 and 359. The [intro](../analysis/evidence/FRONTEND-INTRO-DECODER.md)
+and [ending](../analysis/evidence/MCR-15-ENDING.md#ending-decoder-comparison)
+match the original decoder with fixed RGB565 masks. The original live
+display masks and complete audiovisual timing remain open.
 
 Entries 358 and 359 start with a 40-byte header beginning `MSD0`.
 The parser preserves all header bytes. The native player reads the
@@ -62,8 +63,8 @@ tag 1 and a WAVEFORMAT structure at `0x44386a..0x4438b6`. The second payload
 is read into a buffer returned by `FUN_004439d0` and unlocked through
 `FUN_00443ad0` at `0x44e771..0x44e7c4`, or skipped when no pointer is
 returned. Thus its observed 88,200 bytes correspond to one second of stereo
-16-bit PCM. Timing, gain, audible behavior and the first payload's decoding
-remain unverified. See [frontend evidence](../analysis/evidence/FRONTEND-INVESTIGATION.md).
+16-bit PCM. The format alone cannot establish timing, gain or device
+output. See the [audio comparison](../analysis/evidence/FRONTEND-AUDIO.md).
 
 `parse_msd_container` is a portable, bounded framing inspector; it does not
 own or decode the payloads. It requires a terminal zero pair and exact end of
@@ -72,23 +73,22 @@ malformed-input handling. It rejects truncation and arithmetic overflow and
 returns resource-relative offsets. Synthetic tests cover payload order and
 malformed inputs. The `msd-local-asset` CTest uses the canonical DAT hash gate
 and checks both counts and second-payload lengths. It skips when the DAT is
-absent and fails on a wrong hash. These checks are format framing evidence,
-not audiovisual comparison. Reproduce after building the two test targets:
+absent and fails on a wrong hash. The dev preset enables the full asset
+check. The core preset retains the synthetic framing and decoder tests.
 
 ```sh
-cmake --preset core
-cmake --build --preset core --target mcr_msd_tests mcr_msd_asset_tests
-ctest --preset core -R '^(asphalt-duell-msd|msd-local-asset)$' --output-on-failure
+cmake --preset dev
+cmake --build --preset dev --target mcr_msd_tests mcr_msd_asset_tests
+ctest --preset dev -R '^(asphalt-duell-msd|msd-local-asset)$' --output-on-failure
 ```
 
 The shared audio service also exposes bounded `decode_pcm_s16le` for the
-observed PCM representation; its synthetic test checks signed conversion,
-stereo frame alignment and invalid parameters. The asset test decodes the
-entry-358 sound chunks into in-memory clips for native playback. Native video
-uses a 50 ms frame cadence and starts one decoded PCM chunk alongside each
-20-frame record; this schedules video and audio from the observed 20 fps / one
-second record sizes. This is an implementation policy, not a captured
-original/native synchronization result.
+observed PCM representation. Its synthetic test checks signed conversion,
+stereo frame alignment and invalid parameters. Entries 358 and 359 have
+the same header words for sample rate and channel count. The asset test
+round-trips every interleaved 16-bit sample from both entries. The
+[native player](../src/app/frontend/intro.cpp) concatenates the second
+payloads into one soundtrack and schedules video at 50 ms per frame.
 
 ## Native intro decoder and playback
 
@@ -99,19 +99,19 @@ symbols with bounded lookahead, applies the signed quantizer weights and
 table-based block transform, handles the tail update words, then expands the
 observed tiled luma and block-ordered chroma data into an RGB565 surface. The
 transform basis and color lookup are reconstructed from the mapped tables;
-RGB565 is the native SDL target format. The original DirectDraw masks were not
-captured, and the C++ floating-point table construction and channel packing
-have not been proven bit-identical to the original x86 path.
+RGB565 is the native SDL target format. For the 320×168 test configuration
+the x86 comparison checks the resulting pixels. Individual floating-point
+intermediates and other output masks remain unverified.
 
 The synthetic `asphalt-duell-msd-decoder` test covers a neutral frame, a short
 AC symbol, frame-size mismatch and truncated data. With the canonical DAT
-present, `msd-local-asset` checks the archive hash and framing, decodes all
-3,650 frames of entry 358 into complete RGB565 output, and validates the 183
-paired stereo PCM chunks. In the final full suites, the asset test took 58.60
-seconds in `dev` and 52.04 seconds in `core` on the validation host. This
-confirms supported input coverage, not exact pixel values against the original.
+present, `msd-local-asset` checks the archive hash and framing, 183 intro
+records and 104 ending records. The original RGB565 fingerprints are
+`b03e2ba4bf06a977` for all 3,650 intro frames and `f139b774c02b63a3`
+for all 2,079 ending frames. Use `mcr_msd_oracle.py --entry 359 --compare
+build/dev/mcr_msd_asset_tests` on x86 Linux for the ordered pixel comparison.
 
-At launch, the native frontend reads entry 358, decodes each paired PCM record
+At launch, the native frontend reads entry 358, decodes the soundtrack
 as 22,050 Hz stereo signed 16-bit audio, and presents 20 frames per second in
 a 320x168 viewport centered vertically in the native 640x480 window. A key or
 mouse-button event skips to Main; close exits. Natural completion also enters

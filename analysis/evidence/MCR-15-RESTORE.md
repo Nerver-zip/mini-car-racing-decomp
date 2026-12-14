@@ -119,11 +119,11 @@ noncanonical nonnegative row-zero ID instead of assigning it new semantics.
 The effective profile group and money defaults used for provisional setup are
 the offline values established above.
 
-**Unverified:** no original runtime capture of the CPU queue after loading a
-Championship save was made for this change. The C++ queue reconstruction is
-instruction-derived; standalone regressions establish deterministic native
-behavior, not parity for all loadouts. Later CPU decisions, their awards, and
-the loaded race's full coordinator state are outside this note.
+The initial reconstruction used instructions and standalone tests.
+The [B shopping pair](#original-league-b-shopping-control) later exposed
+a spending cap error. Those captures verify the resulting loadouts and
+setup draws. The [prepared shopping checks](MCR-15-ROSTER.md) also read
+the intermediate queues for their specified profiles.
 
 ## Native API and focused regressions
 
@@ -214,6 +214,33 @@ strict across 481 × 80 fields. Native maximum absolute error was
 These samples observe the queue's RNG calls and the installed equipment.
 They do not read every pending purchase or establish a natural promotion.
 
+## Original loads of earned checkpoints C through G
+
+Pilot 24 earned these Easy promotions with keyboard input in a native
+season. Each saved profile was opened twice in a fresh original process
+through the normal Load menu. The [capture reader](../qa_harness/championship_capture.py)
+pins the full SHA-256 of each profile in `EARNED`. The input class is
+`earned-native-save-load` and the projection is `mcr.championship-grid.v3`.
+This tests cross-loading independently of the uninterrupted promotion
+and its writer.
+
+| League | DAT | Original | Repeat | Setup draws | CPU identities in row order | Maximum absolute error |
+| --- | ---: | --- | --- | ---: | --- | ---: |
+| C | 10 | `20261213T202959Z-108307` | `20261213T203043Z-109252` | 569 | 11, 12, 2, 13, 14, 5, 6 | 2.77556e-17 |
+| D | 15 | `20261213T203133Z-110595` | `20261213T203213Z-111522` | 534 | 15, 16, 2, 17, 18, 5, 6 | 0 |
+| E | 20 | `20261213T203304Z-112713` | `20261213T203350Z-114364` | 624 | 19, 20, 2, 17, 21, 5, 22 | 2.65597e-21 |
+| F | 25 | `20261213T203445Z-115902` | `20261213T203548Z-118073` | 599 | 23, 24, 2, 17, 25, 5, 26 | 2.1684e-19 |
+| G | 30 | `20261213T203645Z-119992` | `20261213T203801Z-122258` | 593 | 27, 28, 2, 29, 25, 5, 30 | 1.11022e-16 |
+
+Native probe SHA-256
+`44a9453796878986cfa30f09c0c4e67498cdce11ca8973df54aae88a1c64e974`.
+Each strict repeat passed. The 80-field movement projection covers 481
+ticks per load. Discrete fields matched exactly, with absolute motion
+tolerance 1e−6. The paired control, decision, roster, target, equipment
+and setup checks passed. The draw column counts the setup comparison
+and excludes the seed. It does not count later gameplay draws.
+See the [reproduction commands](../../docs/QA-HARNESS.md#championship).
+
 ## Reproduction
 
 ```sh
@@ -255,3 +282,106 @@ A fresh process using the same command with `league-1.ini` instead of
 4800 to 4500. The uninterrupted `--pilot-profile 27` win repeated with
 `--record-promotions`, 6000 to 4400. Its League H checkpoint SHA-256
 was `d00584f34909c460b9b417c91ff9c7426642bb019488590b4a0ba3694b8dabd9`.
+
+## Overwrite, defeat and quitting between promotions
+
+The [earlier original observation](FRONTEND-LOAD-CHAMPIONSHIP.md#save-a)
+used a prepared promotion. Choosing New and declining the warning
+kept New selected. Accepting on the next attempt cleared only byte
++0x7e of that driver record before Championship Options. The rest of
+the saved roster remained in the file. The loss and final-league
+paths skip the promotion writer in the static analysis. The prepared
+save does not establish how often a player earns promotion.
+
+The [route test](../../tests/championship/route_test.cpp) branches at
+each of seven Single Player promotions from B through H. It uses real
+frontend actions and session settlement with supplied results. A fresh
+Load launches the first course of the saved league, then closing the
+window preserves the complete 6740 bytes. Another branch places the
+human last ten times. Each race, the failure notice and the return
+to the main menu preserve the same file, including the prior checkpoint.
+In the New branch, declining preserves all bytes and accepting changes
+only file offset 0x3ae for the first driver. The original loss and
+final-league file contents still need an independent observation.
+
+```sh
+ctest --preset core -R '^(championship-route|frontend-profile|asphalt-duell-profile)$' --output-on-failure
+```
+
+## Rear levels after a restore
+
+On the pinned EXE the installed level and the queue counter are
+separate fields. The [prepared shopping comparison](MCR-15-ROSTER.md#prepared-shopping-comparison)
+exercises every rear ID at every normal nonzero starting level.
+
+* At `0x41b909..0x41b937` an installed rear ID at level five or
+  higher skips the candidate. A lower level permits the same ID.
+  At `0x41b9b3..0x41b9ca` the candidate starts at 3 for IDs 1
+  and 2 and zero for the others. An installed level of four can
+  therefore queue two or five more purchases.
+* At `0x41bdfb..0x41be23` the live level, floored at zero, is the
+  second price argument. A signed `jg` leaves the first unaffordable
+  item in place. The successful path debits credits and increments
+  the installed field. No additional level test runs on that path.
+* `FUN_0044f1b0` allocates 25 DWORDs. `0x44f22f..0x44f238` indexes
+  them at `5 * id + level`. Above the ordinary range this selects
+  the next price row while the installed ID stays unchanged.
+  `FUN_0044fce0` loops over the full installed count at
+  `0x44fd30..0x44fd54`. Its gross value feeds the replacement budget
+  through the call at `0x41a015`.
+
+| Rear ID | Maximum after a rebuild from four | Cost of each level above five |
+| --- | ---: | ---: |
+| 0 | 9 | 1200 |
+| 1 | 6 | 1200 |
+| 2 | 6 | 2500 |
+| 3 | 9 | 3500 |
+| 4 | 5 | Outside the 25-word price table |
+
+For ID 4 with level five the x86 lookup reaches the saved return
+address `0x41be0d`. This exceeds the entire 250000-credit test balance.
+The native code stops at the end of the price table and never reads
+adjacent memory. Behavior with an artificial balance large enough to
+buy that value is outside the preservation boundary.
+
+The [catalog](../../include/mcr/core/vehicle_catalog.hpp) supplies
+the same bounded price to `advance_versus_cpu` and `garage_money_spent`.
+The [profile adapter](../../src/formats/asphalt_duell_profile.cpp)
+permits the higher levels only for named CPU rows after participant
+zero. Human purchases and all other level fields retain their previous
+limits. The [format tests](../../tests/formats/asphalt_duell_profile_test.cpp)
+round-trip the maxima, reject the next level and check that failure
+does not change profile bytes. The [shop regression](../../tests/championship/shopping_test.cpp)
+checks that a tire purchase queued behind a restored rear upgrade can
+still go through.
+
+### Original League B shopping control
+
+The prepared profile starts from the standard Easy B snapshot. Before
+loading it, the fixture gives slots 1–5 model 6, rear IDs 0–4 at level
+four, full other equipment and 25,000 credits. Slots 6–7 have a partial
+front installation on model 3 with 2900 and 13000 credits. Profile
+SHA-256 is `123436b323d0d7d1d45f823000ffcb952840fae9fb94be87013f7eccaf7f3165`.
+Only the save is prepared. The normal Load and Race buttons launch DAT 5.
+
+Headless runs `20261213T215112Z-266661` and `20261213T215250Z-269473`
+both published rear levels **9, 6, 6, 9, 5** at car +`0x95c`. On this
+same pair the earlier native probe
+`74311adb1841a75d2b0fd1f0f955d3993bc0593bbb8a17188e93fbd50bc85563`
+first diverged on vehicle 1 at setup sample −2, returning five in
+place of nine. Draw 229 also recorded `0x41b867` in place of `0x41b797`,
+with identical input state 3289599655, word 16582 and output 3234205390.
+
+Probe `293895fd67dfe9ddfb40f6eefe1fef3c1c8d9ac28ac19f98f01d19f0c30ecfd8`
+passed `mcr.championship-restore.v1` / `mcr.championship-grid.v3`.
+The independent repeat matched strictly. All 436 setup draws and 232
+equipment fields across 483 samples matched exactly, including both
+setup samples. Maximum absolute error over 80 live fields on ticks
+0–480 was `2.766e-21` (rounded up). The input profiles for this control,
+the standard B and H snapshots and the earned saves are checked against
+separate hashes. This test does not establish the frequency with which
+these purchases arise from a fresh Championship.
+
+```sh
+python3 -m analysis.qa_harness.championship_capture check easy --league 1 --shopping --native build/core/mcr_versus_tracks
+```

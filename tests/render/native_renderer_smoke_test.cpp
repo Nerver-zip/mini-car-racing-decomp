@@ -17,20 +17,23 @@ struct NativeWindowIdentity {
     SDL_WindowID id{};
     Sint64 x11_window{};
     void *wayland_surface{};
+    void *wayland_toplevel{};
 };
 
 NativeWindowIdentity native_window_identity(SDL_Window *window) {
     const auto properties = SDL_GetWindowProperties(window);
     return {SDL_GetWindowID(window),
             SDL_GetNumberProperty(properties, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0),
-            SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, nullptr)};
+            SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, nullptr),
+            SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_XDG_TOPLEVEL_POINTER, nullptr)};
 }
 
 void print_native_window_identity(const char *phase, SDL_Window *window) {
     const auto identity = native_window_identity(window);
     std::cout << phase << " sdl_window=" << identity.id
               << " native_window=" << identity.x11_window
-              << " wayland_surface=" << identity.wayland_surface << '\n';
+              << " wayland_surface=" << identity.wayland_surface
+              << " wayland_toplevel=" << identity.wayland_toplevel << '\n';
 }
 
 bool same_native_window(const NativeWindowIdentity &before,
@@ -39,7 +42,8 @@ bool same_native_window(const NativeWindowIdentity &before,
     if (before.x11_window != 0 || after.x11_window != 0)
         return before.x11_window != 0 && before.x11_window == after.x11_window;
     if (before.wayland_surface || after.wayland_surface)
-        return before.wayland_surface && before.wayland_surface == after.wayland_surface;
+        return before.wayland_surface && before.wayland_surface == after.wayland_surface &&
+               before.wayland_toplevel == after.wayland_toplevel;
     // SDL's platform handle is unavailable on this backend. The SDL object
     // check below still exercises the handoff, though OS identity is unverified.
     return true;
@@ -118,7 +122,11 @@ bool frontend_race_reuses_window() {
 // A window manager can make the race window larger than the 640x480 picture:
 // the overlay must stay centred, with the rest cleared.
 bool letterbox_follows_window_size() {
-    mcr::render::NativeRenderer renderer({"MCR renderer letterbox", 640, 480, true});
+    // On Wayland a hidden EGL window can report the requested size while
+    // still drawing into its initial buffer. Map it before the resize.
+    mcr::render::NativeRenderer renderer({"MCR renderer letterbox", 640, 480});
+    renderer.present();
+    if (!SDL_SyncWindow(renderer.window())) return false;
     if (!SDL_SetWindowSize(renderer.window(), 780, 500) ||
         !SDL_SyncWindow(renderer.window())) {
         return false;

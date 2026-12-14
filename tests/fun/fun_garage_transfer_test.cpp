@@ -109,7 +109,12 @@ void test_tables() {
                      expected_front_mounts.begin()),
           "front mount counts per model are 1,1,2,3,3,2,2,2");
 
+    // The QA route selects the sixth cell in the front list.
+    constexpr std::size_t emp_cell = 5;
+    check(frontend_weapon_order[emp_cell] == 6, "sixth garage cell selects the EMP");
     for (std::size_t m = 0; m < 8U; ++m) {
+        check(garage_item_available(m, GarageCategory::weapons, emp_cell) == (m >= 4 && m <= 6),
+              label("EMP is available only on models 4, 5 and 6", m, emp_cell));
         for (std::size_t c = 0; c < 9U; ++c) {
             check(garage_item_available(m, GarageCategory::weapons, c) == weapon_cell_available(m, c),
                   label("weapon availability follows runtime ID", m, c));

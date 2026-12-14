@@ -59,6 +59,9 @@ public:
     void update(std::span<const VersusResultDriverState> drivers);
 
     [[nodiscard]] bool race_finished() const noexcept { return race_finished_; }
+    [[nodiscard]] bool computer_controlled(std::size_t participant) const {
+        return computer_controlled_.at(participant);
+    }
     [[nodiscard]] std::uint32_t runout_remaining() const noexcept {
         return runout_remaining_;
     }
@@ -72,24 +75,31 @@ public:
     [[nodiscard]] std::uint8_t finish_sound_rank(std::size_t participant) const {
         return events_.at(participant).sound_rank;
     }
-    // Classification only. The results panel also includes the remaining
-    // computers in live rank order at the end of the human runout.
     void record_destruction(std::size_t victim, std::optional<std::size_t> source);
+    // Vehicle +0xb38, indexed by the two grid rows before settlement.
+    [[nodiscard]] const ChampionshipRaceEventMatrix& destructions() const noexcept {
+        return destructions_;
+    }
+    [[nodiscard]] std::uint32_t lap_passes(std::size_t participant) const {
+        return events_.at(participant).passes;
+    }
     [[nodiscard]] ChampionshipRaceResultRow championship_row(
         const VersusStanding& standing, std::uint32_t money_pickups) const;
     [[nodiscard]] VersusAward award(const VersusStanding& standing,
                                     std::uint32_t money_pickups) const;
     // Cancel (0x41fb3f) places unfinished CPUs before unfinished humans.
     [[nodiscard]] std::vector<VersusStanding> result_rows(bool cancelled = false) const;
+    // Classification only. result_rows also includes unfinished drivers.
     [[nodiscard]] std::vector<VersusStanding> standings() const;
 
 private:
     struct Events {
-        std::uint32_t human_kills{}, cpu_kills{}, accidents{}, passes{};
+        std::uint32_t passes{};
         std::uint8_t sound_rank{};
         std::array<std::int32_t, 8> lap_leads{};
     };
-    std::array<Events, 8> events_{};
+    std::array<Events, kChampionshipParticipantCapacity> events_{};
+    ChampionshipRaceEventMatrix destructions_{};
     std::vector<bool> computer_controlled_;
     std::vector<std::optional<std::size_t>> places_;
     std::vector<std::size_t> ranks_;

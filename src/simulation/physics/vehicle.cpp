@@ -218,8 +218,8 @@ OriginalVehicleParameters OriginalVehicleParameters::from_model_index(
     // Theme selection at 0x40d480..d4d3 precedes upgrades. The initial
     // division of +0x860 by four is overwritten at 0x40d6a8 with the
     // upgraded +0x868 float. Only the final lateral limit is observable.
+    p.mass_scale = original_course_mass_scale(course_theme);
     if (course_theme == 5U) {
-        p.mass_scale = 0.2F;
         p.top_speed /= 2.0;
         p.k_drag /= 3.0;
         p.k_roll /= 4.0;
@@ -448,8 +448,7 @@ std::array<std::array<float, 2>, 2> original_vehicle_probes(
     // 0x40c8fe..932 uses the movement matrix +0x56c and the current
     // position. A pair collision can change yaw without rotating the probes.
     // The position rounds to float before addition, the product does not.
-    const auto rotation = car.movement_rotation ? *car.movement_rotation
-                                                : original_vehicle_rotation_matrix(car);
+    const auto rotation = original_movement_rotation(car);
     const auto project = [&](std::size_t axis, float extent, double position) {
         return static_cast<float>(static_cast<double>(extent) * rotation[axis][0] +
                                   static_cast<float>(position) + rotation[axis][3]);

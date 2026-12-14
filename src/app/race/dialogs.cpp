@@ -163,7 +163,8 @@ run_race_dialog(render::NativeRenderer &renderer, std::span<const render::Fronte
         bool redraw = false;
         std::optional<int> activated;
         do {
-            if (event.type == SDL_EVENT_QUIT) return std::nullopt;
+            if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
+                return std::nullopt;
             if (event.type == SDL_EVENT_WINDOW_EXPOSED || event.type == SDL_EVENT_WINDOW_RESIZED) {
                 redraw = true;
             } else if (event.type == SDL_EVENT_KEY_DOWN) {

@@ -1,3 +1,5 @@
+#include "flat_ground.hpp"
+
 #include "mcr/render/native_drive_scene.hpp"
 #include "mcr/simulation/fun_combat_attribution.hpp"
 #include "mcr/simulation/fun_vehicle_lifecycle.hpp"
@@ -273,34 +275,7 @@ void test_original_model_contact_anchors() {
     assert(!original_model_contact_anchors(invalid_model));
 }
 
-[[nodiscard]] CourseCollisionWorld make_ground_world(float half_extent) {
-    // Faced flat ground at z = 0: four corners, two CW triangles sharing the
-    // diagonal, in the same winding/neighbor convention as append_cw_quad
-    // below. Unlike CourseCollisionWorld::flat_plane() (a face-less,
-    // heightfield-only world) driving here actually touches the mesh, so the
-    // face-found contact path of FUN_0040a0a0 runs every tick. The heightfield
-    // fallback (0x40a217 jl 0x40a5c3..0x40a637) exists only for off-mesh
-    // positions and never runs the landing block.
-    std::vector<mcr::formats::AsphaltDuellCoursePoint> verts{
-        {-half_extent, -half_extent, 0.0F},  // 0: SW
-        {half_extent, -half_extent, 0.0F},    // 1: SE
-        {half_extent, half_extent, 0.0F},    // 2: NE
-        {-half_extent, half_extent, 0.0F},   // 3: NW
-    };
-    std::vector<CourseTriangleFace> faces;
-    CourseTriangleFace tri0{};
-    tri0.vertices = {0, 3, 2};
-    tri0.neighbors = {0, 0, 1};  // diagonal links to tri1; outer edges closed
-    tri0.face_id = 0;
-    CourseTriangleFace tri1{};
-    tri1.vertices = {0, 2, 1};
-    tri1.neighbors = {0, 0, 0};  // diagonal links back to tri0
-    tri1.face_id = 1;
-    faces.push_back(tri0);
-    faces.push_back(tri1);
-    return CourseCollisionWorld::from_triangles(std::move(verts),
-                                                std::move(faces), half_extent);
-}
+using mcr::test::make_ground_world;
 
 void test_triangle_height_rounding() {
     // Identical synthetic input, distinct x87 spills in FUN_00409ee0
@@ -432,6 +407,18 @@ void test_wheel_anchors_keep_the_pre_contact_pose() {
     const auto settled =
         transform_original_vehicle_contact_anchors(state, anchors);
     assert(state.wheel_positions[0][2] < settled[0][2] - 1e-3);
+}
+
+void test_recovery_latch_rounds_alpha_before_blending() {
+    OriginalVehicleState car{};
+    car.contact_state = GroundContactState::on_ground;
+    car.ctrl_steer = -0x1.3f6f28p-1F;
+    car.recovery_timer = 89;
+    car.recovery_alpha = 89.0 / 90.0;
+    latch_original_vehicle_controls(car, {1.F, 1.F});
+    assert(car.ctrl_steer == -0x1.36322ep-1F);
+    assert(car.ctrl_throttle == 0x1.684bdep-3F);
+    assert(car.recovery_alpha == 89.0 / 90.0);
 }
 
 void test_drift_grip_loss_recovery_and_skid_marks() {
@@ -570,6 +557,25 @@ void test_skid_pool_capacity_cap() {
     assert(pool.render_generation() == generation + 1U);
     pool.add_segment(SkidMarkSegment{0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 100, 0U, true});
     assert(pool.segments().front().render_sequence == 0U);
+}
+
+void test_landing_sine_spill() {
+    // Isolate the second Championship course, driver 3, update 2175.
+    // Reuse the pre-contact velocity on a synthetic face with the same slope.
+    CourseTriangleFace face{};
+    face.vertices = {0, 1, 2};
+    face.slope_magnitude = 0x1.ab45d4p-3F;
+    const auto world = CourseCollisionWorld::from_triangles(
+        {{-2, -2, 0}, {0, 2, 0}, {2, -2, 0}}, {face}, 4.F);
+    OriginalVehicleState state{};
+    state.airborne_flag = 1;
+    state.contact_state = GroundContactState::airborne;
+    state.vel_x = -0x1.9fd3aa2ab08e4p+0;
+    state.vel_y = -0x1.df1d8153bc37dp-2;
+    state.vel_z = 0x1.055ce031c99efp-2;
+    step_original_vehicle_contact(state, OriginalVehicleParameters::from_model_index(0), world);
+    assert(state.contact_state == GroundContactState::landing);
+    assert(state.vel_z == 0x1.60936f0bc2ddbp-2);
 }
 
 void test_airborne_landing_on_flat_plane() {
@@ -827,6 +833,48 @@ void test_versus_turn_rounding() {
     assert(step_original_vehicle_motion(car, {-0.36072641611099243F, 0.89F, 0U},
                                         params, make_ground_world(8.0F)));
     assert(car.speed == 1.0655949885496248);
+}
+
+void test_moon_turn_drag_rounds_the_product() {
+    // Course 39, Moon loss diagnostic, row 5 at tick 12969. Remove
+    // drive and lateral friction to inspect the velocity after drag.
+    auto params = OriginalVehicleParameters::from_model_index(4, 2, 1, 0, 5);
+    params.base_accel = 0.0F;
+    params.max_lat_accel = 0.0;
+    OriginalVehicleState car{};
+    car.tick = 12969;
+    car.ctrl_steer = -0.45476114749908447F;
+    car.vel_x = -1.9289803752371242;
+    car.vel_y = 1.9621670426589897;
+    car.yaw = 2.5514967426636725;
+    car.forward_x = -0.8308873141774078;
+    car.forward_y = 0.55644071664378913;
+    car.grip_state = 0;
+    assert(step_original_vehicle_motion(car, {}, params, CourseCollisionWorld::flat_plane(), true));
+    assert(car.vel_x == -1.9187148592935523);
+    // Rounding FSIN itself to binary64 first yields 1.9517249161765513.
+    if constexpr (std::numeric_limits<long double>::digits > 53) {
+        assert(car.vel_y == 1.9517249161765515);
+    }
+}
+
+void test_near_straight_arc_rounds_before_subtracting_center() {
+    // Construct a radius of 2^19, with cos(d_theta) just above the
+    // double midpoint that rounds down after the x87 intermediate.
+    OriginalVehicleParameters params{};
+    params.k_drag = params.k_roll = 0;
+    params.nominal_speed = params.steer_sensitivity = 1.F;
+    params.front_axle_offset = 0.017508848F;
+    params.rear_axle_offset = 0.F;
+    OriginalVehicleState car{};
+    car.grip_state = 1;
+    car.yaw = std::numbers::pi / 2;
+    car.forward_x = 0.0;
+    car.forward_y = 1.0;
+    car.vel_y = 0x1.3985ac7ce3317p-26 * 0x1p19 * 120;
+    assert(step_original_vehicle_motion(car, {-0x1p-18F, 0.F}, params,
+                                        CourseCollisionWorld::flat_plane()));
+    assert(car.pos_x == 0x1p-33);
 }
 
 void test_tiny_steer_uses_exact_zero_test() {
@@ -1325,6 +1373,68 @@ void test_offroad_themes_and_fatal_abyss() {
         assert(inactive_car.barrier_collided_this_tick && inactive_car.pos_x != 0.05);
         assert(!inactive_car.car_active && inactive_car.tick == inactive_tick);
         assert(inactive_car.current_health <= -5);
+
+        // Two coincident boundary edges with opposite winding cancel
+        // exactly. Exercise the course-38 failure without any course data.
+        auto opposite = wall_face;
+        opposite.vertices = {2, 0, 1};
+        opposite.face_id = 1;
+        wall_face.flags = opposite.flags = 2U;
+        const auto seam = CourseCollisionWorld::from_triangles(
+            wall_verts, {wall_face, opposite}, 25.0F, 0U);
+        auto lunar = params;
+        lunar.nominal_speed = 3.6172516345977783F;
+        auto car = canonical_a1_initial_state();
+        car.pos_x = car.pos_y = 0.0;
+        car.pos_z = 0.14568639286949292;
+        car.forward_x = -1.0;
+        car.forward_y = 0.0;
+        car.yaw = std::numbers::pi;
+        car.contact_state = GroundContactState::airborne;
+        car.vel_z = -1.4205552576618401;
+        car.vel_x = -0.11402521709740997;
+        car.vel_y = 3.147836883958437;
+        car.fun_self_index = 6;
+        car.current_health = 127;
+        car.max_health = 140;
+        car.speed = 3.4555990590356869;
+        car.collision_spark_cooldown = -1;
+        const auto start = car;
+        FunVehicleLifecycle life(start, seam);
+        step_original_vehicle_contact(car, lunar, seam);
+        assert(car.barrier_collided_this_tick && car.barrier_sound_this_tick);
+        assert(car.collision_spark_this_tick && car.collision_spark_rng != start.collision_spark_rng);
+        assert(car.barrier_pose == BarrierPose::undefined_xy);
+        assert(car.current_health == 119 && car.fun_last_damage_source == 6);
+        assert(car.vel_x == 0.0 && car.vel_y == 0.0 && car.pos_x == 0.0 && car.pos_y == 0.0);
+        life.post_step(car);
+        assert(car.car_active && life.pre_step(car));
+        assert(step_original_vehicle(car, {}, lunar, seam));
+        assert(car.barrier_pose == BarrierPose::undefined_ground);
+        assert(car.current_health == -1 && car.fun_last_damage_source == 6);
+        assert(car.pos_z < start.pos_z && car.yaw == start.yaw && std::isfinite(car.ground_z));
+        life.post_step(car);
+        assert(!car.car_active && car.respawn_timer == 120);
+        for (int i = 1; i < 120; ++i) assert(!life.pre_step(car));
+        car.throttle_dir = 1U;
+        car.ctrl_steer = -1.0F;
+        assert(life.pre_step(car) && car.barrier_pose == BarrierPose::valid);
+        assert(car.throttle_dir == 0U && car.ctrl_steer == -1.0F);
+        assert(car.current_health == 140);
+
+        // An already inactive car takes one hit and keeps its countdown.
+        car = start;
+        car.current_health = -1;
+        car.vel_x = 0.10453173518180847;
+        car.vel_y = 2.6693642139434814;
+        life.post_step(car);
+        for (int i = 0; i < 2; ++i) {
+            assert(!life.pre_step(car));
+            assert(step_inactive_original_barriers(car, lunar, seam));
+            assert(car.barrier_collided_this_tick == (i == 0));
+            assert(car.barrier_pose == BarrierPose::undefined_xy);
+            assert(car.current_health == -7 && car.respawn_timer == 119 - i);
+        }
     }
 
     // Course hazard records (FUN_0040fcd0 kinds 10 and 12; verified against original
@@ -1821,12 +1931,16 @@ int main() {
     test_triangle_height_rounding();
     test_flat_face_signed_azimuth();
     test_model_parameters_differ();
+    test_recovery_latch_rounds_alpha_before_blending();
     test_drift_grip_loss_recovery_and_skid_marks();
     test_skid_pool_capacity_cap();
+    test_landing_sine_spill();
     test_airborne_landing_on_flat_plane();
     test_neutral_steer_yaw_snap_course4_recurrence();
     test_steering_direction_forward_and_reverse_two_models();
     test_versus_turn_rounding();
+    test_moon_turn_drag_rounds_the_product();
+    test_near_straight_arc_rounds_before_subtracting_center();
     test_tiny_steer_uses_exact_zero_test();
     test_steer_mirror_and_drive_key_mapping();
     test_multilayer_and_jump_acceptance_cases();

@@ -28,8 +28,15 @@ std::size_t active_local_row(const simulation::RaceDrivers &race,
 void DriveLoop::publish_versus() {
     const auto local_row = active_local_row(*versus, race.options.championship_inputs);
     race.state = versus->car(local_row);
+    // RaceDrivers already submitted this driver's barrier cue with the fleet.
+    race.state.barrier_sound_this_tick = false;
     // The just-completed coordinator step is -1 on initialization. Preserve
     // command bits so a frontend replay can be compared without rounding.
+    if (log_versus && std::getenv("MCR_QA_VERSUS_COSMETICS")) {
+        std::cout << "versus_cosmetics " << versus->tick() - 1 << ' '
+                  << race.cosmetic_rng.state_value() << '\n';
+        if (race.script.capture_due) std::cout.flush();
+    }
     if (log_commands) {
         for (std::size_t i = 0; i < versus->size(); ++i) {
             if (!race.options.versus_grid[i].controller) continue;
@@ -119,15 +126,35 @@ void DriveLoop::step_versus(simulation::OriginalVehicleInput &input) {
     } else if (championship_input_sample_tick(versus->tick())) {
         // All seats use the same keyboard snapshot at the same race tick.
         std::array<std::uint16_t, SDL_SCANCODE_COUNT> held{};
-        int count = 0;
-        const auto* keys = SDL_GetKeyboardState(&count);
         std::size_t n = 0;
-        for (int i = 1; i < count && i < SDL_SCANCODE_COUNT; ++i)
-            if (keys[i]) held[n++] = static_cast<std::uint16_t>(i);
+        if (race.script.inputs.empty()) {
+            int count = 0;
+            const auto *keys = SDL_GetKeyboardState(&count);
+            for (int i = 1; i < count && i < SDL_SCANCODE_COUNT; ++i)
+                if (keys[i]) held[n++] = static_cast<std::uint16_t>(i);
+        } else {
+            // QA playback packs the shim's P1KEY/P2KEY channels in the high
+            // bytes. Apply the same profile bindings and latch as a live grid.
+            const auto mask = race.script.current_mask();
+            constexpr std::array keys{
+                SDL_SCANCODE_W, SDL_SCANCODE_S, SDL_SCANCODE_A, SDL_SCANCODE_D,
+                SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_Z, SDL_SCANCODE_X,
+                SDL_SCANCODE_I, SDL_SCANCODE_K, SDL_SCANCODE_J, SDL_SCANCODE_L,
+                SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_U, SDL_SCANCODE_O};
+            for (std::size_t bit = 0; bit < keys.size(); ++bit)
+                if (mask & (1U << (bit + 16)))
+                    held[n++] = static_cast<std::uint16_t>(keys[bit]);
+        }
         (void)sample_championship_local_inputs(
             versus->tick(), std::span(held).first(n), owners,
             race.options.championship_bindings, race_inputs);
-        if (!race.script.inputs.empty()) race_inputs[*first_local].input = input;
+        // The low mask belongs to keyboard zero, even if that driver has
+        // been eliminated. Other survivors keep the keys sampled above.
+        if (!race.script.inputs.empty()) {
+            for (const auto &owner : owners)
+                if (owner.profile_slot == 0 && owner.race_row < versus->size())
+                    race_inputs[owner.race_row].input = input;
+        }
     }
     (void)versus->step(std::span(race_inputs).first(versus->size()), &race.skidmarks,
                        &race.smoke_pool, race.callbacks.on_versus_skid);

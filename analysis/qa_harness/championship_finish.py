@@ -19,13 +19,17 @@ FINISHES = (10615, 10708, 10714, 10768, 10772, 10807, 10829, 11009)
 ENDS = (11366, 480)
 
 
+def finish_config(config, *, limit=11999, steps=13000):
+    return (config.replace("RENDER_STRIDE=20", "RENDER_STRIDE=1000000000")
+            .replace("MAX_SIM_TICKS=490", f"MAX_SIM_TICKS={limit}")
+            .replace("MAX_TOTAL_STEPS=9000", f"MAX_TOTAL_STEPS={steps}")
+            .replace("FUN_COLLISION_TRACE=1\n", ""))
+
+
 def plan(shim, script):
     require(sha256(script.encode("ascii")).hexdigest() == SCRIPT_SHA, "unexpected key sequence")
     contract, config = campaign.plan("easy", shim)
-    config = (config.replace("RENDER_STRIDE=20", "RENDER_STRIDE=1000000000")
-              .replace("MAX_SIM_TICKS=490", "MAX_SIM_TICKS=11999")
-              .replace("MAX_TOTAL_STEPS=9000", "MAX_TOTAL_STEPS=13000")
-              .replace("FUN_COLLISION_TRACE=1\n", ""))
+    config = finish_config(config)
     config += f"FUN_SECOND_END={ENDS[1]}\nFUN_FINISH_TRACE=1\n" + script
     # Reserve time for a cold Wine desktop before the picker. The first
     # attempt timed out waiting for a visible surface during a concurrent build.
@@ -61,43 +65,76 @@ def verify_panels(results, rating, garage):
     require(garage == [GARAGE], f"wrong next garage: {garage}")
 
 
-def native_trace(native, dat):
-    verify_dat(dat)
-    result = subprocess.run([native, dat, "--season", "--emit-input",
-                             "--trace-finish", "--max-ticks", "40000", "--format", "shim"],
-                            capture_output=True, text=True, check=True, timeout=240)
-    lines = result.stdout.splitlines(keepends=True)
-    script = "".join(s for s in lines if s.startswith("KEY="))
+KEY_STREAMS = ("KEY", "P1KEY", "P2KEY", "P3KEY")
+
+
+def append_key(line, streams):
+    key, values = line.split("=")
+    require(key in KEY_STREAMS[:len(streams)], "unknown keyboard owner")
+    spans = streams[KEY_STREAMS.index(key)]
+    start, stop, mask = (int(v, 0) for v in values.split(":"))
+    require(start >= (spans[-1][1] if spans else 0) and start < stop and 0 < mask < 16,
+            "invalid input span")
+    spans.append((start, stop, mask))
+
+
+def parse_native(stdout, humans):
+    prefixes = tuple(key + "=" for key in KEY_STREAMS[:humans])
+    streams = [[] for _ in prefixes]
+    lines = stdout.splitlines(keepends=True)
+    script = "".join(s for s in lines if s.startswith(prefixes))
     roster = [s for s in lines if s.startswith("driver=")]
     groups = {key: [] for key in ("F", "R", "P", "G", "S")}
     for line in lines:
-        if line.startswith(("KEY=", "driver=")):
-            continue
-        key, *fields = line.split(",")
-        require(key in groups, "unexpected finish output")
-        groups[key].append(tuple(map(int, fields)))
+        if line.startswith(prefixes):
+            append_key(line, streams)
+        elif not line.startswith("driver="):
+            key, *fields = line.split(",")
+            require(key in groups, "unexpected finish output")
+            groups[key].append(tuple(map(int, fields)))
+    require(groups["S"] == [(1, ENDS[1])] and len(roster) == 8, "missing native second launch")
+    require(all(streams) and len(groups["G"]) == humans, "missing human stream or garage")
+    return script, streams, roster, groups
+
+
+def replay(native, dat, *, players=0, difficulty="easy", ledger=None, seed=10000):
+    verify_dat(dat)
+    route = ("--local-season", str(players)) if players else ("--season",)
+    output = ("--ledger", ledger) if ledger else ()
+    result = subprocess.run([native, dat, *route, "--seed", str(seed), "--emit-input", "--difficulty", difficulty,
+                             "--trace-finish", "--max-ticks", "40000", "--format", "shim", *output],
+                            capture_output=True, text=True, check=True, timeout=240)
+    script, streams, roster, groups = parse_native(result.stdout, max(1, players))
+    samples = list(decode_motion(result.stderr, ENDS[1], streams[0], 1, additional=streams[1:]))
+    return script, streams, groups, (roster, samples)
+
+
+def native_trace(native, dat):
+    script, _, groups, motion = replay(native, dat)
     verify_panels(groups["R"], groups["P"], groups["G"])
-    require(groups["S"] == [(1, ENDS[1])], "missing native second launch")
-    spans = [tuple(int(v, 0) for v in line.removeprefix("KEY=").split(":"))
-             for line in script.splitlines()]
-    return script, groups["F"], (roster, list(decode_motion(result.stderr, ENDS[1], spans, 1)))
+    return script, groups["F"], motion
+
+
+def verify_last_launch(io, end, inputs, humans, *, course=1, races=2):
+    state = dict(s.split("=", 1) for s in (io / "step_state.txt").read_text().splitlines() if "=" in s)
+    require(state["STATE"] == "DONE" and int(state["COURSE_ID"]) == course
+            and int(state["CALL_SEQ"]) == end + 1
+            and (io / "shim.log").read_text().count("hook_init_step race entered") == races,
+            "incomplete last Championship race")
+    telemetry = load_telemetry_bin(io / "telemetry.bin")
+    require(len(telemetry) == len(inputs) and all(
+        row.oracle_magic == ORACLE_MAGIC and row.game_tick == row.call_seq == row.sim_tick_index == t
+        and row.inv_hz == 120 and row.course_id == course and row.race_type == 0
+        and row.participant_count == humans and row.input_mask == inputs[t][0]
+        for t, row in enumerate(telemetry)), "invalid final launch telemetry")
+    return telemetry
 
 
 def check(root, script, rows, native_second):
     manifest, io = capture.validate_observation(
         NAME, root, lambda _, shim: plan(shim, script), versus_rematch.CHANNELS)
-    state = dict(s.split("=", 1) for s in (io / "step_state.txt").read_text().splitlines() if "=" in s)
-    require(state["STATE"] == "DONE" and int(state["COURSE_ID"]) == 1
-            and int(state["CALL_SEQ"]) == ENDS[1] + 1
-            and (io / "shim.log").read_text().count("hook_init_step race entered") == 2,
-            "incomplete second Championship race")
-    telemetry = load_telemetry_bin(io / "telemetry.bin")
     inputs = versus_rematch.inputs(script, ENDS[1])
-    require(len(telemetry) == len(inputs) and all(
-        row.oracle_magic == ORACLE_MAGIC and row.game_tick == row.call_seq == row.sim_tick_index == t
-        and row.inv_hz == 120 and row.course_id == 1 and row.race_type == 0
-        and row.participant_count == 1 and row.input_mask == inputs[t][0]
-        for t, row in enumerate(telemetry)), "invalid race two telemetry")
+    telemetry = verify_last_launch(io, ENDS[1], inputs, 1)
     versus_rematch.verify_finish((io / "fun_finish_trace.bin").read_bytes(), rows,
                                 ends=ENDS, finishes=FINISHES)
     # Each race publishes only its first 481 motion samples on this channel.

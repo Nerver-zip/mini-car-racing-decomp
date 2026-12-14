@@ -30,6 +30,7 @@ void run(SDL_Window *window) {
 
     FunGameplayRng gameplay;
     NativeOriginalDriveLoopOptions options;
+    options.frontend_session = true;
     options.fun_rng = &gameplay;
     options.fun_session.emplace();
     options.fun_equipment.emplace();
@@ -81,6 +82,14 @@ void run(SDL_Window *window) {
             event.key.key = SDLK_F;
             event.key.scancode = SDL_SCANCODE_F;
             require(SDL_PushEvent(&event), SDL_GetError());
+            // These may be bound by another local player. They must never
+            // reset the race or change the selected model behind the menu.
+            event.key.key = SDLK_R;
+            event.key.scancode = SDL_SCANCODE_R;
+            require(SDL_PushEvent(&event), SDL_GetError());
+            event.key.key = SDLK_1;
+            event.key.scancode = SDL_SCANCODE_1;
+            require(SDL_PushEvent(&event), SDL_GetError());
         }
     };
     callbacks.on_fun_combat_cues = [&](const auto &cues) {
@@ -94,6 +103,9 @@ void run(SDL_Window *window) {
                              : NativeDrivePauseChoice::cancel_race;
     };
     callbacks.on_reset = [&] { resets.push_back(steps); };
+    callbacks.on_key_down = [](SDL_Keycode, bool) -> std::optional<OriginalVehicleDriveContext> {
+        throw std::runtime_error("frontend input escaped to the diagnostic viewer");
+    };
 
     const auto result = run_native_original_drive_loop(window, std::move(context),
                                                        std::move(callbacks), std::move(options));

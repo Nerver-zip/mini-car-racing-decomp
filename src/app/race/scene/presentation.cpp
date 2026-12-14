@@ -121,6 +121,7 @@ void DriveScene::render_championship_view(
         viewer.frame.race_viewport_height = viewport.world_height;
         viewer.frame.race_viewport = viewport;
         viewer.frame.show_texture_atlas = false;
+        viewer.renderer.replace_race_tracers({});
         viewer.renderer.replace_race_weapon_quads({});
         viewer.renderer.replace_race_weapon_meshes({});
         viewer.renderer.replace_race_debris({});

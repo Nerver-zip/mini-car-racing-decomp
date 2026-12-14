@@ -37,10 +37,12 @@ dims is one `disabled` edge.
   position. The garage, game-menu car selector and game-menu Options do not
   put the game mode in the guard (the code does not read it), so one
   observation in any mode marks the edge.
-- Seeds: one driver, four drivers with one, two and four players, no driver,
-  usable and unusable saved championship. Post-race and network-panel states
-  exist only through diagnostic variables; edges found only from them are
-  marked `diagnostic` (27 edges).
+- The explorer starts with zero, one or four drivers, one, two or four
+  players and usable or unusable saves. At the return from a race it also
+  starts from representative Championship, Versus and Fun result reports.
+  These exercise menu navigation. Scoring and film playback are checked separately.
+- Only diagnostic starts reached the 19
+  edges marked `diagnostic`, including the simulated network panels.
 - The exploration is breadth-first over a coarse state key, so the list is
   the edges it found, not a proof that no other context exists.
 
@@ -55,22 +57,22 @@ model replays a step from `analysis/qa_harness/scenarios/` and reaches the expec
 screen. 74 of 90 scripts replay completely. The others
 stop at the first mismatch, which receives no credit. The replay
 does not run SDL, enter names or simulate keyboard focus.
-25 unit-test calls match no enumerated edge (states the test
+24 unit-test calls match no enumerated edge (states the test
 builds by hand, or inputs with no native control) and are not counted.
 
 ## Totals
 
-Native edges: **503**.
+Native edges: **516**.
 
 | Original \ native | scenario and unit | scenario only | unit only | neither | Total |
 | --- | --- | --- | --- | --- | --- |
-| observed | 172 | 140 | 38 | 63 | 413 |
-| static | 0 | 0 | 0 | 14 | 14 |
+| observed | 173 | 140 | 47 | 61 | 421 |
+| static | 0 | 0 | 0 | 19 | 19 |
 | inferred | 0 | 0 | 0 | 14 | 14 |
 | unobserved | 2 | 2 | 3 | 55 | 62 |
-| Total | 174 | 142 | 41 | 146 | 503 |
+| Total | 175 | 142 | 50 | 149 | 516 |
 
-Outside the 503: 16 original transitions native lacks and 22 hand-listed edges the model cannot see. Both lists are
+Outside the 516: 16 original transitions native lacks and 22 hand-listed edges the model cannot see. Both lists are
 known items, not complete denominators.
 
 ## Per screen
@@ -84,8 +86,8 @@ known items, not complete denominators.
 | `championship_menu` | 52 | 33 | 3 | 0 | 16 | 33 | 19 |
 | `championship_options` | 18 | 13 | 1 | 1 | 3 | 13 | 5 |
 | `championship_options_menu` | 8 | 8 | 0 | 0 | 0 | 8 | 0 |
-| `championship_pause` | 3 | 3 | 0 | 0 | 0 | 1 | 2 |
-| `championship_race` | 1 | 1 | 0 | 0 | 0 | 0 | 1 |
+| `championship_pause` | 3 | 3 | 0 | 0 | 0 | 2 | 1 |
+| `championship_race` | 1 | 1 | 0 | 0 | 0 | 1 | 0 |
 | `course_selector` | 32 | 31 | 0 | 0 | 1 | 28 | 4 |
 | `driver_configuration` | 21 | 21 | 0 | 0 | 0 | 13 | 8 |
 | `driver_delete_confirmation` | 6 | 6 | 0 | 0 | 0 | 5 | 1 |
@@ -104,9 +106,9 @@ known items, not complete denominators.
 | `network_sessions` | 4 | 3 | 0 | 0 | 1 | 3 | 1 |
 | `network_status_panel` | 5 | 0 | 0 | 0 | 5 | 2 | 3 |
 | `new_league` | 2 | 1 | 1 | 0 | 0 | 1 | 1 |
-| `not_qualified` | 2 | 1 | 1 | 0 | 0 | 1 | 1 |
+| `not_qualified` | 5 | 4 | 1 | 0 | 0 | 4 | 1 |
 | `options` | 8 | 8 | 0 | 0 | 0 | 7 | 1 |
-| `overall_rating` | 6 | 3 | 3 | 0 | 0 | 3 | 3 |
+| `overall_rating` | 16 | 8 | 8 | 0 | 0 | 8 | 8 |
 | `race_results` | 2 | 1 | 1 | 0 | 0 | 1 | 1 |
 | `savegame_lost_confirmation` | 3 | 3 | 0 | 0 | 0 | 3 | 0 |
 | `single_player_setup` | 15 | 15 | 0 | 0 | 0 | 13 | 2 |
@@ -395,9 +397,9 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | 198 | observed | 1 | [postrace](../analysis/evidence/FRONTEND-POSTRACE.md) | `Ok` opens `Overall Rating` |
 | 199 | observed | 1 | [postrace](../analysis/evidence/FRONTEND-POSTRACE.md) | `Ok` returns to the game menu after races 1 to 9. |
 | 200 | observed | 1 | [postrace](../analysis/evidence/FRONTEND-POSTRACE.md) | After the tenth rating without qualification |
-| 201 | observed | 1 | [postrace](../analysis/evidence/FRONTEND-POSTRACE.md) | After the tenth rating with the first place (state-injected) |
+| 201 | observed | 1 | [mcr15progress](../analysis/evidence/MCR-15-PROGRESSION.md) | After the tenth rating, Ok opened New League |
 | 202 | observed | 1 | [postrace](../analysis/evidence/FRONTEND-POSTRACE.md) | The button returns to the Main menu. |
-| 203 | observed | 1 | [postrace](../analysis/evidence/FRONTEND-POSTRACE.md) | `Ok` opens the game menu with `League B` |
+| 203 | observed | 1 | [mcr15progress](../analysis/evidence/MCR-15-PROGRESSION.md) | a second Ok returned to the game menu. |
 | 204 | static | 1 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | no control 2: Escape ignored |
 | 205 | static | 3 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | no control 2: Escape ignored |
 | 206 | static | 1 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | no control 2: Escape ignored |
@@ -464,6 +466,13 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | 267 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | \| `frontend-edges-first-run-plain` \| `20261130T065302Z-1165430` \| no profile: first driver, `Escape` on the unchanged configuration opens Main \| |
 | 268 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | \| `frontend-edges-delete-last` \| `20261130T065510Z-1168065` \| one driver: `Escape` leaves the delete box open \| |
 | 269 | observed | 3 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | A full list without a selected row ignores Controls, Delete and New Driver. |
+| 270 | observed | 1 | [mcr15accounts](../analysis/evidence/MCR-15-ACCOUNTING.md) | The local notices were Alpha then Bravo. |
+| 271 | observed | 2 | [mcr15progress](../analysis/evidence/MCR-15-PROGRESSION.md) | On Hard, Rating opened Alpha's notice and Delta's notice opened New League. |
+| 272 | observed | 2 | [mcr15ending](../analysis/evidence/MCR-15-ENDING.md) | Rating opened Bravo's notice. Dismissing it started film 359 and the game returned to the frontend. |
+| 273 | observed | 1 | [mcr15ending](../analysis/evidence/MCR-15-ENDING.md) | Both Single Player victories went directly from Rating to the film and then to frontend dispatch. |
+| 274 | static | 5 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | no control 2: Escape ignored |
+| 275 | observed | 1 | [funrules](../analysis/evidence/FUN-MODE-RULE-STATIC.md) | and the second returned to the Fun course selector. |
+| 276 | observed | 1 | [versusresults](../analysis/evidence/MCR-14-RESULTS.md) | Race results, Overall Rating and the game menu with 3100. |
 
 ## Matrix
 
@@ -656,7 +665,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| championship_pause_cancel_race | - | race_results | transitioned | observed | 196 | neither |
+| championship_pause_cancel_race | - | race_results | transitioned | observed | 196 | unit |
 | championship_pause_resume | - | championship_race | transitioned | observed | 197 | unit |
 | key_escape | - | (same) | unresolved | observed | 259 | neither |
 
@@ -664,7 +673,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| championship_race_escape | - | championship_pause | transitioned | observed | 195 | neither |
+| championship_race_escape | - | championship_pause | transitioned | observed | 195 | unit |
 
 ### course_selector
 
@@ -991,15 +1000,18 @@ Each row is one cited statement; the quote is checked to exist in its file.
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| key_escape `d` | - | (same) | ignored | static | 207 | neither |
-| new_league_ok `d` | - | championship_menu | transitioned | observed | 203 | unit, 1 scen. |
+| key_escape | - | (same) | ignored | static | 207 | neither |
+| new_league_ok | - | championship_menu | transitioned | observed | 203 | unit, 1 scen. |
 
 ### not_qualified
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| key_escape `d` | - | (same) | ignored | static | 206 | neither |
-| not_qualified_ok `d` | - | main_menu | transitioned | observed | 202 | unit, 1 scen. |
+| key_escape | - | (same) | ignored | static | 206 | neither |
+| not_qualified_ok | - | main_menu | transitioned | observed | 202 | unit, 1 scen. |
+| not_qualified_ok | notices=more | (same) | transitioned | observed | 270 | unit |
+| not_qualified_ok | outcome=new_league | new_league | transitioned | observed | 271 | unit |
+| not_qualified_ok | outcome=winner | main_menu | transitioned | observed | 272 | unit |
 
 ### options
 
@@ -1018,12 +1030,22 @@ Each row is one cited statement; the quote is checked to exist in its file.
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| key_escape `d` | outcome=new_league | (same) | ignored | static | 205 | neither |
+| key_escape | game=fun | (same) | ignored | static | 274 | neither |
+| key_escape | game=versus | (same) | ignored | static | 274 | neither |
+| key_escape | outcome=new_league | (same) | ignored | static | 205 | neither |
+| key_escape | outcome=new_league,notices=yes | (same) | ignored | static | 274 | neither |
 | key_escape | outcome=none | (same) | ignored | static | 205 | neither |
-| key_escape `d` | outcome=not_qualified | (same) | ignored | static | 205 | neither |
-| overall_rating_ok `d` | outcome=new_league | new_league | transitioned | observed | 201 | unit |
+| key_escape | outcome=not_qualified | (same) | ignored | static | 205 | neither |
+| key_escape | outcome=winner | (same) | ignored | static | 274 | neither |
+| key_escape | outcome=winner,notices=yes | (same) | ignored | static | 274 | neither |
+| overall_rating_ok | game=fun | course_selector | transitioned | observed | 275 | unit, 1 scen. |
+| overall_rating_ok | game=versus | championship_menu | transitioned | observed | 276 | unit |
+| overall_rating_ok | outcome=new_league | new_league | transitioned | observed | 201 | unit |
+| overall_rating_ok | outcome=new_league,notices=yes | not_qualified | transitioned | observed | 271 | unit |
 | overall_rating_ok | outcome=none | championship_menu | transitioned | observed | 199 | unit |
-| overall_rating_ok `d` | outcome=not_qualified | not_qualified | transitioned | observed | 200 | unit, 1 scen. |
+| overall_rating_ok | outcome=not_qualified | not_qualified | transitioned | observed | 200 | unit, 1 scen. |
+| overall_rating_ok | outcome=winner | main_menu | transitioned | observed | 273 | unit |
+| overall_rating_ok | outcome=winner,notices=yes | not_qualified | transitioned | observed | 272 | unit |
 
 ### race_results
 

@@ -724,27 +724,23 @@ and [suite](QA-HARNESS.md#run-a-comparison-suite) for the handoff.
 
 ## Championship
 
-MCR-15 is in progress. The native Single Player New/Load and local split-screen
-routes now share the Championship session and race coordinator. A
-private-Xvfb Single Player New smoke canceled a race and reached results,
-rating and the next-race menu. The native campaign can stage its next race,
-and local setup supports one through four selected drivers. Core accounting,
-qualification, roster carry and Moon course loading are implemented in bounded
-slices. The [direction-warning investigation](../analysis/evidence/MCR-15-DIRECTION.md)
-records the earlier false-warning path and current checks. The user's exact
-full-grid warning has not been reproduced. A paired Easy capture with seven
-CPUs and the maximum money, motor and tire settings matched no P0 warning
-through tick 480. The historical build, course and input remain unknown. Native
-race and menu routes share one SDL window, and private-Xvfb checks retained the
-same X11 ID on the sampled routes. Real multi-monitor behavior remains open.
-Network transport remains outside this milestone.
+MCR-15 connects Single Player New and Load and the offline local route
+for one through four drivers. Both share the Championship session, race
+coordinator and settlement with stable participant identities. The
+[comparison matrix](MCR-15-CHAMPIONSHIP-REPORT.md#coverage-matrix-v2)
+covers all three difficulties, independent inputs, full race ledgers,
+promotion and elimination. [Complete Easy runs](../analysis/evidence/MCR-15-SEASONS.md)
+cover a solo win, a local win and a local loss through the final Moon
+race. Original replays from earned H saves also cover solo defeat.
+The two modes share movie playback. Network transport remains outside this milestone.
 
-The evidence includes direct rule checks, prepared first-race captures at
-three difficulties, a prepared League H launch, and private-Xvfb frontend
-smokes. This covers specific setup and route behavior. Natural promotion into
-Moon, complete original/native accounting through a normal finish, independent
-input parity for every local seat, all Moon courses, and the final ending are
-still unverified or partial. See the [MCR-15 handoff](HANDOFF.md#where-to-start-championship)
+The [direction-warning investigation](../analysis/evidence/MCR-15-DIRECTION.md)
+reproduced the incorrect warning on an archived full-grid build. The
+owner confirmed its resolution. X11 and private two-output Wayland
+checks retained the same native window on the sampled transitions.
+The owner's physical monitor arrangement remains unverified.
+
+See the [MCR-15 handoff](HANDOFF.md#where-to-start-championship)
 and [session contract](../include/mcr/app/race_session.hpp) for current entry
 points and constraints. Detailed comparisons live in the
 [Championship evidence](../analysis/evidence/MCR-15-ROSTER.md) and the

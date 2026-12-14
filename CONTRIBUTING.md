@@ -129,8 +129,9 @@ local media or private traces to reproduce CI. List the registered tests with
 
 [PythonTests.cmake](cmake/PythonTests.cmake) and
 [OracleTests.cmake](cmake/OracleTests.cmake) register individual checks.
-For broader discovery, including additional MCR-06 tests, install Pillow
-and run this from the repository root.
+Install NumPy for the synthetic image comparison checks. For broader
+discovery, including additional MCR-06 tests, install Pillow and run
+this from the repository root.
 
 ```sh
 python3 -m unittest discover -s tests

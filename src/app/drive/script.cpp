@@ -64,6 +64,8 @@ void InputScript::load(bool enabled, bool versus) {
     if (!inputs.empty()) {
         captures = load_qa_race_ticks("MCR_QA_RACE_CAPTURE_TICKS");
         pauses = load_qa_race_ticks("MCR_QA_RACE_PAUSE_TICKS");
+        capture_only = versus && !captures.empty() &&
+                       std::getenv("MCR_QA_RENDER_ONLY_CAPTURE_TICKS") != nullptr;
     }
     // Later race attempts than this receive no scripted input.
     if (const char *text = std::getenv("MCR_QA_INPUT_RACES"))

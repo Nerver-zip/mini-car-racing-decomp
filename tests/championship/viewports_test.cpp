@@ -25,7 +25,7 @@ int main() {
               split->players[0].target.world_height == 220 &&
               split->players[1].target.status_height == 20,
           "observed two-player viewport and status bands");
-    check(split->players[1].target.preserve_framebuffer,
+    check(split->players[1].target.last(),
           "later viewport preserves the previous viewport");
     std::array<bool, 8U> active_rows{};
     active_rows[5U] = true;
@@ -58,7 +58,8 @@ int main() {
             const auto &view = views->players[i].target;
             check(view.width == 320 && view.world_height == 220 &&
                   view.x == (i % 2 ? 320 : 0) && view.y == (i < 2 ? 20 : 240) &&
-                  view.status_y == (i < 2 ? 0 : 460) && view.preserve_framebuffer == (i != 0),
+                  view.status_y == (i < 2 ? 0 : 460) && view.index == i &&
+                  view.last() == (i + 1 == views->count),
                   "shared three/four-player rectangles and outer status strips");
         }
     }
@@ -66,12 +67,27 @@ int main() {
               grid->players[3].target.y == 240,
           "four-player views keep local ownership order");
 
-    std::array<std::uint16_t, 640 * 220> raster{};
-    for (std::size_t i = 0; i < raster.size(); ++i)
-        raster[i] = static_cast<std::uint16_t>(i % 640 + i / 640);
-    mcr::render::frame_quadrant_world(raster);
-    for (std::size_t i = 0; i < raster.size(); ++i)
-        check(raster[i] == 160 + i % 640 / 2 + i / 640, "quadrant world crop preserves aspect");
+    std::vector<std::uint16_t> raster(640 * 480);
+    std::vector<std::uint16_t> screen;
+    for (const auto *views : {&*split, &*grid, &*three}) {
+        for (std::size_t i = 0; i < views->count; ++i) {
+            for (std::size_t j = 0; j < raster.size(); ++j)
+                raster[j] = static_cast<std::uint16_t>(1000 * i + j % 640 + j / 640);
+            const auto &view = views->players[i].target;
+            mcr::render::compose_race_view(screen, raster, view);
+            screen.at(view.status_y * 640 + view.x) = 42;
+        }
+        for (std::size_t i = 0; i < views->count; ++i) {
+            const auto &view = views->players[i].target;
+            check(screen.at(view.status_y * 640 + view.x) == 42, "previous HUD retained");
+            for (int y = 0; y < 220; ++y)
+                for (int x = 0; x < view.width; ++x)
+                    check(screen.at((view.y + y) * 640 + view.x + x) ==
+                              1000 * i + (640 - view.width) / 2 + x + y,
+                          "world crop preserves pixel scale");
+        }
+    }
+    check(screen[360 * 640 + 480] == 0 && screen.back() == 0, "unused quadrant cleared");
 
     four[3].race_row = 5;
     check(!championship_viewports(four), "duplicate race rows are rejected");

@@ -10,7 +10,7 @@
 
 namespace mcr::render {
 
-// The animated mouse pointer in DAT 139, registered at RVA 0x4513f..0x50165
+// The animated mouse pointer in DAT 139, registered at RVA 0x50165
 // (FUN_0043f2b0) and drawn by FUN_00429380 / FUN_0043f3a0.
 // Layout: u32 frames, width, height, hotspot x, hotspot y, unknown;
 // u32 offsets[frames]; then per frame and row a pixel count followed by
@@ -30,6 +30,7 @@ struct FrontendPointerPixel {
 struct FrontendPointer {
     int hot_x{};
     int hot_y{};
+    int width{};
     std::vector<std::vector<FrontendPointerPixel>> frames;
 };
 
@@ -52,6 +53,7 @@ struct FrontendPointer {
     FrontendPointer pointer;
     pointer.hot_x = static_cast<int>(u32(12U));
     pointer.hot_y = static_cast<int>(u32(16U));
+    pointer.width = static_cast<int>(width);
     std::size_t at = header_size + 4U * count;
     for (std::uint32_t frame = 0U; frame < count; ++frame) {
         auto& pixels = pointer.frames.emplace_back();
@@ -84,10 +86,18 @@ inline void draw_frontend_pointer(FrontendCanvas& canvas,
                                   const FrontendPointer& pointer, int mouse_x,
                                   int mouse_y, unsigned frame) noexcept {
     if (pointer.frames.empty()) return;
+    const int left = mouse_x - pointer.hot_x;
+    // VA 0x43f438..44b selects a separate path even for an exact fit.
+    // That path reads the row origin at 0x43f601 and writes at the
+    // accumulated X at 0x43f6c5. Only translucent pixels show the difference.
+    const bool clipped = left < 0 || left >= frontend_width - pointer.width;
     for (const auto& pixel : pointer.frames[frame % pointer.frames.size()]) {
-        const int x = mouse_x - pointer.hot_x + pixel.x;
+        const int x = left + pixel.x;
         const int y = mouse_y - pointer.hot_y + pixel.y;
-        const unsigned under = canvas.at(x, y);
+        // The visible pointer update uses an exclusive rectangle ending at
+        // (width-1, height-1), see 0x4414d9 and MCR-15-VIEWS.
+        if (x < 0 || y < 0 || x >= frontend_width - 1 || y >= frontend_height - 1) continue;
+        const unsigned under = canvas.at(clipped ? 0 : x, y);
         const unsigned alpha = pixel.alpha;
         const auto mix = [alpha](unsigned source, unsigned target) {
             return (source * alpha + target * (7U - alpha)) / 7U;

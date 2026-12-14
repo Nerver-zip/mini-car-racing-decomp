@@ -1,6 +1,7 @@
 #include "compositor.hpp"
 #include "drive.hpp"
 #include "projection.hpp"
+#include "race/random.hpp"
 
 #include "mcr/render/scene_state.hpp"
 #include "mcr/render/time_trial_hud.hpp"
@@ -23,6 +24,10 @@ void DriveScene::update_original_scene(const simulation::OriginalVehicleState &s
                                        const simulation::SkidMarkPool &active_skid_marks,
                                        const simulation::OriginalSmokePool &active_smoke_pool) {
     render_smoke_pool = &active_smoke_pool;
+    const auto &flame_bank = viewer.sprites.slot12_sprite_bank;
+    simulation::emit_nitro_flames(fleet.effect_sources(stepped_state),
+                                  flame_bank ? flame_bank->frame_count : 0,
+                                  process_fun_cosmetic_rng().state(), visuals.nitro_flames);
     if (split_championship()) {
         skids.synchronize(active_skid_marks);
         skids.trails.begin_frame();
@@ -42,6 +47,7 @@ void DriveScene::update_original_scene(const simulation::OriginalVehicleState &s
     // integrates past death must not move the presentation camera.
     const auto &active_state = hud.display_destroyed ? hud.frozen_state : stepped_state;
     ++scene_profile.scene_updates;
+    viewer.renderer.replace_race_tracers({});
     viewer.renderer.replace_race_weapon_quads({});
     viewer.renderer.replace_race_weapon_meshes({});
     viewer.renderer.replace_race_debris({});

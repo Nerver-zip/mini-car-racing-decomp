@@ -135,47 +135,75 @@ while original comparison remains case-bounded. See the current
 [Moon findings](../analysis/evidence/MCR-15-MOON.md), and
 [frontend smoke record](../analysis/evidence/MCR-15-SMOKE.md).
 
-The prepared first-race matrix compares Easy, Medium and Hard across an
-independent original repeat and the native candidate for 481 ticks. The
-projection covers 80 motion fields per tick, with separate comparisons for
-roster setup, CPU decisions and controls, RNG, and 483 by 232 equipment and
-event fields. [Prepared League H comparisons](../analysis/evidence/MCR-15-MOON.md)
+The first-race matrix compares Easy, Medium and Hard across two independent
+original runs and the native candidate for 481 ticks. The projection covers
+80 motion fields per tick and 483 samples of 232 equipment and event fields.
+The [CPU comparisons](../analysis/evidence/MCR-15-ROSTER.md#recorded-and-live-controllers)
+separate replayed commands from live decisions across 28 opening pairs.
+The comparison checks 95,036 controller samples including initialization.
+[Prepared League H comparisons](../analysis/evidence/MCR-15-MOON.md)
 passed on DAT 35–39. Each includes one independent strict original repeat
 and a 481-tick native comparison. For 36–39 the original loader substituted
 one resource on the same grid. These launches do not establish natural
 original progression, later laps or long airborne trajectories.
 
-The [local Easy launch](../analysis/evidence/MCR-15-LOCAL.md#two-driver-opening)
-checks two independent keyboard streams, six CPU slots and the same 80
-motion fields through tick 480. Original three- and four-seat motion,
-settlement and visual comparisons remain open.
+The [local launch matrix](../analysis/evidence/MCR-15-LOCAL.md#local-opening-matrix)
+checks all twelve seat-count and difficulty combinations through tick
+480. The first native comparison bounded motion error at `2.221e-16`. The
+[34 registered frames](../analysis/evidence/MCR-15-VIEWS.md) match
+every RGB565 pixel. The oldest two-player Easy run supplies one frame
+at tick 489. These samples cover the first start only.
 
 Native frontend smoke routes cover Single Player New, prepared and earned Load, the
 post-race results/rating path, a next-race menu, and one-to-four-player local
 entry. Private-Xvfb checks observe the same X11 top-level window ID on tested
-routes. They establish native route reachability and window identity. Separate RGB565 comparisons cover two game menus and their
-repeats. The stats regions match. Preview and control differences remain,
-as does the physical multi-monitor check. A smoke result must name its route and executable hash. A failed
-or still-running route is not evidence of completion.
+routes. Separate [Wayland tests](../analysis/evidence/MCR-15-WINDOW-LIFECYCLE.md)
+check surface and toplevel identity on two virtual outputs. Physical
+multi-monitor placement remains unverified. The [A2 preview check](../analysis/evidence/MCR-15-VIEWS.md#next-course-preview)
+matched 51 full preview rectangles, with A1 as a negative control. A
+whole-screen comparison additionally needs the menu chrome, driver
+details, animation phase and pointer.
 
-The early Versus false-warning report was reproduced in an earlier
-nearest-segment predicate replay. Static analysis of the pinned executable
-and controlled state captures establish the current direction-counter gate;
-a multi-course native sweep did not reproduce the owner's specific full-grid
-case. The [direction note](../analysis/evidence/MCR-15-DIRECTION.md) records
-the build and input bounds. It does not establish a visible HUD blink match
-for that unknown scenario. The Moon setup and booster rules are supported by
-instruction analysis and unit tests. Only the prepared course-35 window has a
-runtime motion comparison so far, and a natural pad-contact comparison remains
-open.
+The [archived Versus frontend](../analysis/evidence/MCR-15-DIRECTION.md#archived-frontend-comparison)
+showed Wrong Way during forward driving on course 0 at tick 453.
+The MCR-15 build showed Last Lap with identical inputs. Its direction
+counter matched the pinned original through tick 480. The original
+comparison covers simulation state. The HUD comparison covers the two
+native builds. The owner subsequently retested the current build and
+confirmed the reported warning was resolved. The [prepared Moon flight
+controls](../analysis/evidence/MCR-15-MOON.md#prepared-flight-and-object-controls)
+compare the airborne, landing, pad and object paths with a controlled
+contact plane. A natural pad encounter needs its own trace.
 
 The [input-only Easy finish](../analysis/evidence/MCR-15-ACCOUNTING.md#input-only-finish-and-settlement)
 matched the visible table, human balance, runout and 481 motion samples
-of the next race. A full original championship through the last Moon
-race and ending has yet to be observed.
-The final media path, natural accounting events, local-player qualification,
-save-write lifecycle, and broad course-by-course parity therefore remain
-unverified or partial, even where native state-machine tests pass.
+of the next race. The [paired ledgers](../analysis/evidence/MCR-15-ACCOUNTING.md#completed-paired-comparisons)
+check pickup recipients, matrix events, awards, ratings and balances.
+The [interrupted leagues](../analysis/evidence/MCR-15-ACCOUNTING.md#ten-race-cancellation-controls)
+check ten cancellations each for Single Player and two local players.
+The [first Easy promotion](../analysis/evidence/MCR-15-PROGRESSION.md#uninterrupted-single-player-league)
+matched the original save area. [Two local promotion pairs](../analysis/evidence/MCR-15-PROGRESSION.md#natural-local-promotions)
+matched through the first 481 samples of B. On Hard, Charlie remained
+in row 2 and was the only human to continue. Single Player
+[victory](../analysis/evidence/MCR-15-ENDING.md#single-player-victory-from-an-earned-save)
+and [defeat](../analysis/evidence/MCR-15-ENDING.md#single-player-defeat-from-an-earned-save)
+from earned saves matched 202648 and 293374 updates, respectively,
+including the terminal film decision and dispatch.
+The [prepared film comparison](../analysis/evidence/MCR-15-ENDING.md#ending-decoder-comparison)
+matched all 111,767,040 ending pixels. Desktop season playback, original
+terminal calls and the independent decoder comparison measure different
+parts of that route.
+
+The [full-season protocol](../analysis/evidence/MCR-15-SEASONS.md#full-season-comparisons)
+starts from New with keyboard masks and garage choices. Three Easy
+campaigns reached 80 settlements each. Original and native simulations
+agreed on awards, standings, promotion and terminal outcomes over
+4,163,913 updates. The largest motion difference was below
+`8.25e-13` under the `1e-6` absolute policy. The separate lunar
+projection had zero numerical error with reported signed-zero
+differences. Film 359 ran for the solo and two-player victories.
+Eliminating both local drivers led directly back to the frontend.
+Earlier truncated recordings support diagnosis only.
 
 ## MCR-10 skid raster record boundary
 

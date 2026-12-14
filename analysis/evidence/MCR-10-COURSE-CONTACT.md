@@ -192,9 +192,12 @@ broadphase is retired: the anchor AABB is the original's.
   verifies the weight spills and the distinct projectile precision. A
   horizontal edge retains the previous weight. For an initial horizontal
   edge native approximates the original pointer word with zero.
-- `FUN_0044cf80` port: float32 world coordinates, one-rounded grid mapping
-  `(coord + c) * dim / (2c)`, chop `FUN_00451f30` conversion, `[0, dim-1)`
-  clamp with 0.0 outside, float32 remainders, row-axis-first bilinear.
+- `FUN_0044cf80` takes float32 world coordinates. The original
+  investigation attributed the same rounding to both mapped axes.
+  [The later direct probe](MCR-15-BOUNDARIES.md#reactivation-and-terrain-precision)
+  places the early float32 store on X only. The caller truncates
+  `(coord + c) * dim / (2c)` toward zero, checks the integer against
+  `[0, dim-1)`, then uses float32 remainders for row-first interpolation.
 - `FUN_00409650` gates (0x4096ed..0x409922): barrier edges require
   `neighbor < 0`, face layer == driver `+0x7b8`, and `face flags & 2` or
   `|pos_z - ground_z| < 0.05` (double `0x45c488`). The barrier transform,

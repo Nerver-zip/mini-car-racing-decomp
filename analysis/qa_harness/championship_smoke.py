@@ -27,11 +27,14 @@ from typing import Iterable
 
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "analysis/scripts"))
 SMOKE_SCRIPT = ROOT / "analysis/scripts/mcr-native-frontend-smoke.py"
 SCENARIO_SCRIPT = ROOT / "analysis/scripts/mcr-frontend-scenario.py"
 CLICK_HELPER = ROOT / "analysis/scripts/mcr03-x11-click.py"
 KEY_HELPER = ROOT / "analysis/scripts/mcr03-x11-key.py"
+# A full Moon race can exceed three minutes under software rendering.
+RACE_RESULT_TIMEOUT = 330
 SNAPSHOT_GENERATOR = ROOT / "build/core/mcr_championship_route_tests"
 OUTPUT_ROOT = ROOT / "analysis/raw/mcr15/native-smoke"
 DISPLAY_VARS = ("DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET", "XAUTHORITY",
@@ -274,7 +277,7 @@ def latest_state_lines(path: Path) -> list[str]:
 
 def wait_state(path: Path, expected: Iterable[str], after: int,
                process: subprocess.Popen, monitor: WindowMonitor,
-               timeout: float = 20.0) -> tuple[str, int]:
+               timeout: float = 20.0, *, slot: int | None = None) -> tuple[str, int]:
     expected = set(expected)
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
@@ -284,7 +287,7 @@ def wait_state(path: Path, expected: Iterable[str], after: int,
         lines = latest_state_lines(path)
         for index in range(after, len(lines)):
             fields = lines[index].split()
-            if fields and fields[0] in expected:
+            if fields and fields[0] in expected and (slot is None or fields[1:2] == [str(slot)]):
                 return fields[0], len(lines)
         time.sleep(0.05)
     raise TimeoutError("native frontend did not reach state " + "/".join(sorted(expected)))
@@ -397,18 +400,21 @@ LOCAL_LOGS = ("MCR_QA_VERSUS_LOG", "MCR_QA_VERSUS_MOTION")
 
 
 def startup(executable: Path, dat: Path, font8: Path, profile: Path,
-            out: Path, environment: dict[str, str]) -> tuple[subprocess.Popen, X11Windows,
-                                                             WindowMonitor, int]:
+            out: Path, environment: dict[str, str], *,
+            replay: dict[str, str] | None = None) -> tuple[subprocess.Popen, X11Windows,
+                                                           WindowMonitor, int]:
     environment = environment.copy()
     environment["SDL_AUDIODRIVER"] = "dummy"
     environment["LIBGL_ALWAYS_SOFTWARE"] = "1"
     environment["MCR_FRONTEND_STATE_LOG"] = str(out / "states.txt")
-    # Discard inherited overrides. Inputs always come through the private X server.
+    # Discard inherited overrides. Only an explicit comparison may supply inputs.
     for key in tuple(environment):
         if key.startswith("MCR_QA_"):
             environment.pop(key)
-    if out.name.startswith("local-"):
+    if out.name.startswith("local-") and not (replay and "MCR_QA_CHAMPIONSHIP_LOG" in replay):
         environment.update(dict.fromkeys(LOCAL_LOGS, "1"))
+    if replay:
+        environment.update(replay)
     environment["MCR_WINDOW_TRACE"] = "1"
     log = (out / "process.log").open("wb")
     process = subprocess.Popen(
@@ -478,7 +484,11 @@ def cancel_and_rate(prefix, states, count, out, environment, process, xid, monit
     wait_pause_frame(f"{prefix}_pause2", True, out, environment, process, monitor)
     send_key("Up", environment, xid, monitor)  # initial focus is Ok; Up selects Cancel race.
     send_key("Return", environment, xid, monitor)
-    _, count = wait_state(states, ("race_results",), count, process, monitor, timeout=45)
+    return rate_race(prefix, states, count, out, environment, process, xid, monitor)
+
+
+def rate_race(prefix, states, count, out, environment, process, xid, monitor, timeout=45):
+    _, count = wait_state(states, ("race_results",), count, process, monitor, timeout=timeout)
     screenshot_checkpoint(f"{prefix}_race_results", out, environment, process, monitor)
     send_click(320, 389, environment, xid, monitor)
     _, count = wait_state(states, ("overall_rating",), count, process, monitor)
@@ -498,15 +508,132 @@ def cancel_and_rate(prefix, states, count, out, environment, process, xid, monit
     return count
 
 
+def wait_for_capture(path, monitor, process):
+    deadline = time.monotonic() + 60
+    while not path.is_file() or path.stat().st_size < 640 * 480 * 3:
+        if time.monotonic() > deadline:
+            raise TimeoutError(f"missing race capture at {path}")
+        wait_visible(0.1, monitor, process)
+    wait_visible(0.25, monitor, process)
+
+
+def finish_ledger(prefix, states, count, out, environment, process, xid, monitor, report,
+                  executable, dat):
+    from analysis.qa_harness import championship_frames
+    count = rate_race(prefix, states, count, out, environment, process, xid, monitor,
+                      timeout=RACE_RESULT_TIMEOUT)
+    # The desktop opens a fresh log and starts attempt numbering at 1
+    # for each race. Save the first set before starting the next one.
+    for log in ("audio.csv", "loops.csv"):
+        (out / log).rename(out / f"race1_{log}")
+    early = [t for t in report["samples"] if t <= report["second_end"]]
+    # Race two can pass the last requested tick while the comparisons
+    # run. Keep all first-race captures out of its output namespace.
+    first_dir = out / "first"
+    first_dir.mkdir()
+    for t in report["samples"]:
+        frame = out / f"race1_{t}.ppm"
+        frame.rename(first_dir / frame.name)
+    race_log = out / "process.log"
+    offset = race_log.stat().st_size
+    for seat in range(report["seats"]):
+        send_click(55, 440, environment, xid, monitor)
+        if seat + 1 < report["seats"]:
+            _, count = wait_state(states, ("championship_menu",), count, process, monitor)
+    wait_race_started(race_log, offset, process, monitor)
+    wait_for_capture(out / f"race1_{max(early)}.ppm", monitor, process)
+    for t in early:
+        (out / f"race1_{t}.ppm").rename(out / f"race2_{t}.ppm")
+    championship_frames.compare_ledger(
+        out, report, preview=executable.with_name("mcr_frontend_preview_states"), dat=dat)
+
+
+def verify_ending(trace):
+    lines = [line.split() for line in trace.read_text().splitlines()]
+    frames = [int(n) for kind, n, _ in lines if kind in ("drop", "present")]
+    if (not lines or lines[-1][0] != "completed" or frames != list(range(2079))
+            or not any(row[0] == "present" for row in lines)):
+        raise RuntimeError("incomplete Championship playback")
+    return dict(frames=len(frames), dropped=sum(row[0] == "drop" for row in lines))
+
+
+def finish_season(season, before, count, out, environment, process, xid, monitor):
+    """Begin at the first race, entered through the same setup as the short runs."""
+    from analysis.qa_harness import championship_ledger, championship_season
+    states = out / "states.txt"
+    timing = out / "timing.log"
+    # Starting the film replaces the intro log, even if the film is interrupted.
+    intro = timing.read_bytes() if season.races[-1].outcome == "out" else None
+
+    def visit(name, slot=None, timeout=30):
+        nonlocal count
+        _, count = wait_state(states, (name,), count, process, monitor, timeout, slot=slot)
+
+    def click(x, y):
+        send_click(x, y, environment, xid, monitor)
+
+    for number, race in enumerate(season.races, 1):
+        if number > 1:
+            seat = 0
+            for xy, name, slot in race.menu():
+                if xy == championship_season.START and not season.promoted:
+                    seat += 1
+                    screenshot_checkpoint(season.menu_name(number, seat), out, environment,
+                                          process, monitor)
+                click(*xy)
+                if name:
+                    visit(name, slot)
+        if season.promoted and number == len(season.races):
+            # The reference ends at the first start after qualification.
+            # Leave through Pause so the window lifecycle is checked too.
+            wait_for_capture(out / "race1_480.ppm", monitor, process)
+            cancel_and_rate("promoted", states, count, out, environment, process, xid, monitor)
+            season.verify_promotion(before)
+            break
+        visit("race_results", timeout=RACE_RESULT_TIMEOUT)
+        screenshot_checkpoint(f"results{number:02}", out, environment, process, monitor)
+        click(320, 389)
+        visit("overall_rating")
+        screenshot_checkpoint(f"rating{number:02}", out, environment, process, monitor)
+        click(320, 388)
+        for driver in race.eliminated:
+            visit("not_qualified")
+            screenshot_checkpoint(f"out{number:02}-{driver}", out, environment, process, monitor)
+            click(320, 457)
+        if race.outcome == "promotion":
+            visit("new_league")
+            screenshot_checkpoint(f"promotion{number:02}", out, environment, process, monitor)
+            click(*championship_ledger.PROMOTION[-2:])
+        if race.outcome in ("winner", "out"):
+            visit("main_menu", timeout=240)
+            screenshot_checkpoint("returned_to_menu", out, environment, process, monitor)
+        else:
+            visit("championship_menu", season.races[number].owners[0][1])
+        season.verify(number, before)
+    if intro is not None:
+        if not intro or timing.read_bytes() != intro:
+            raise RuntimeError("unexpected playback after elimination")
+        season.playback = dict(frames=0, dropped=0)
+    elif not season.promoted:
+        season.playback = verify_ending(timing)
+    season.xid = xid
+
+
 def single_new_route(executable: Path, dat: Path, font8: Path, out: Path,
                      environment: dict[str, str], profile_bytes: bytes,
-                     difficulty: str) -> None:
+                     difficulty: str, compare_ledger: str | None = None, season=None) -> None:
+    replay = season.start() if season else None
+    if compare_ledger:
+        from analysis.qa_harness import championship_frames
+        replay, report = championship_frames.ledger_setup(
+            out, difficulty, 0, profile_bytes, executable.parent / "mcr_versus_tracks", dat,
+            control=compare_ledger)
     profile = out / "profile.ini"
     profile.write_bytes(profile_bytes)
     original_profile_hash = sha256_bytes(profile_bytes)
     process = windows = monitor = None
     try:
-        process, windows, monitor, xid = startup(executable, dat, font8, profile, out, environment)
+        process, windows, monitor, xid = startup(executable, dat, font8, profile, out, environment, replay=replay)
         states = out / "states.txt"
         count = wait_for_startup(process, environment, states, monitor)
         record_action(out / "actions.jsonl", "skip_intro", xid)
@@ -524,13 +651,21 @@ def single_new_route(executable: Path, dat: Path, font8: Path, out: Path,
                    environment, xid, monitor)
         send_click(245, 300, environment, xid, monitor)
         _, count = wait_state(states, ("vehicle_selector",), count, process, monitor)
-        send_click(440, 432, environment, xid, monitor)  # Buy the first car through the UI.
+        send_click(439, 432, environment, xid, monitor)  # Match the original solo purchase.
         _, count = wait_state(states, ("championship_menu",), count, process, monitor)
-        screenshot_checkpoint("single_game_menu_race1", out, environment, process, monitor)
+        menu = season.menu_name(1, 1) if season else "single_game_menu_race1"
+        screenshot_checkpoint(menu, out, environment, process, monitor)
         race_log = out / "process.log"
         race_log_offset = race_log.stat().st_size if race_log.exists() else 0
         send_click(55, 440, environment, xid, monitor)
         wait_race_started(race_log, race_log_offset, process, monitor)
+        if season:
+            finish_season(season, profile_bytes, count, out, environment, process, xid, monitor)
+            return
+        if compare_ledger:
+            finish_ledger("single", states, count, out, environment, process, xid, monitor,
+                          report, executable, dat)
+            return
         wait_race_frame("single_game_menu_race1", "single_race1", out, environment, process, monitor)
 
         # Pause -> resume -> pause -> cancel, through normal keyboard input.
@@ -555,7 +690,7 @@ def single_new_route(executable: Path, dat: Path, font8: Path, out: Path,
         finish_process(process, monitor, windows)
 
 
-def ending_route(executable, dat, font8, out, environment, profile_bytes):
+def ending_route(executable, dat, font8, out, environment, profile_bytes, *, audio=None):
     """Prepare one winner, then exercise the production acknowledgement and movie."""
     profile = out / "profile.ini"
     profile.write_bytes(profile_bytes)
@@ -565,17 +700,14 @@ def ending_route(executable, dat, font8, out, environment, profile_bytes):
                                               "outcome=winner;rows=Alpha,0,0,0,0,0,6000,0")
     process = windows = monitor = None
     try:
-        process, windows, monitor, xid = startup(executable, dat, font8, profile, out, environment)
+        process, windows, monitor, xid = startup(executable, dat, font8, profile, out, environment,
+                                                 replay=audio)
         states = out / "states.txt"
         count = wait_for_startup(process, environment, states, monitor, "overall_rating")
         screenshot_checkpoint("prepared_rating", out, environment, process, monitor)
         send_click(320, 388, environment, xid, monitor)
         wait_state(states, ("main_menu",), count, process, monitor, timeout=180)
-        lines = [line.split() for line in trace.read_text().splitlines()]
-        frames = [int(n) for kind, n, _ in lines if kind in ("drop", "present")]
-        if (not lines or lines[-1][0] != "completed" or frames != list(range(2079))
-                or not any(row[0] == "present" for row in lines)):
-            raise RuntimeError("incomplete Championship playback")
+        verify_ending(trace)
         screenshot_checkpoint("returned_to_menu", out, environment, process, monitor)
     finally:
         finish_process(process, monitor, windows)
@@ -682,7 +814,8 @@ def exercise_local_motion(out, environment, process, xid, monitor, throttles):
 
 
 def local_route(count_players: int, executable: Path, dat: Path, font8: Path,
-                out: Path, environment: dict[str, str], difficulty: str) -> None:
+                out: Path, environment: dict[str, str], difficulty: str,
+                compare_local: bool = False, compare_ledger: str | None = None, season=None) -> None:
     drivers = [[name, emblem] for name, emblem in zip(
         ("Alpha", "Bravo", "Charlie", "Delta"), (0, 1, 2, 3))]
     players = list(range(count_players)) + [-1] * (4 - count_players)
@@ -692,11 +825,24 @@ def local_route(count_players: int, executable: Path, dat: Path, font8: Path,
     profile_bytes = scenario.seeded_profile({
         "drivers": drivers, "players": players,
         "bindings": [[i, 1, code] for i, (_, code) in enumerate(throttles)]})
+    replay = None
+    if compare_ledger or compare_local or season:
+        from analysis.qa_harness import championship_frames, championship_local
+        profile_bytes = scenario.seeded_profile(championship_local.profile(count_players))
+        if season:
+            replay = season.start()
+        elif compare_ledger:
+            replay, report = championship_frames.ledger_setup(
+                out, difficulty, count_players, profile_bytes, executable.parent / "mcr_versus_tracks", dat,
+                control=compare_ledger)
+        else:
+            replay, report = championship_frames.setup(out, difficulty, count_players, profile_bytes)
     profile = out / "profile.ini"
     profile.write_bytes(profile_bytes)
     process = windows = monitor = None
     try:
-        process, windows, monitor, xid = startup(executable, dat, font8, profile, out, environment)
+        process, windows, monitor, xid = startup(
+            executable, dat, font8, profile, out, environment, replay=replay)
         states = out / "states.txt"
         count = wait_for_startup(process, environment, states, monitor)
         send_click(82, 155, environment, xid, monitor)
@@ -715,18 +861,33 @@ def local_route(count_players: int, executable: Path, dat: Path, font8: Path,
         _, count = wait_state(states, ("vehicle_selector",), count, process, monitor)
         for player in range(count_players):
             send_click(440, 432, environment, xid, monitor)  # buy the player's initial car
+            _, count = wait_state(states, ("championship_menu",), count, process, monitor)
+            if season and not season.promoted:
+                screenshot_checkpoint(season.menu_name(1, player + 1), out, environment,
+                                      process, monitor)
+            elif player + 1 == count_players:
+                screenshot_checkpoint(f"local{count_players}_game_menu", out,
+                                      environment, process, monitor)
             if player + 1 < count_players:
-                _, count = wait_state(states, ("championship_menu",), count, process, monitor)
                 send_click(55, 440, environment, xid, monitor)
                 _, count = wait_state(states, ("vehicle_selector",), count, process, monitor)
             else:
-                _, count = wait_state(states, ("championship_menu",), count, process, monitor)
-                screenshot_checkpoint(f"local{count_players}_game_menu", out,
-                                      environment, process, monitor)
                 race_log = out / "process.log"
                 race_log_offset = race_log.stat().st_size if race_log.exists() else 0
                 send_click(55, 440, environment, xid, monitor)
                 wait_race_started(race_log, race_log_offset, process, monitor)
+        if season:
+            finish_season(season, profile_bytes, count, out, environment, process, xid, monitor)
+            return
+        if compare_ledger:
+            finish_ledger(f"local{count_players}", states, count, out, environment, process, xid,
+                          monitor, report, executable, dat)
+            return
+        if compare_local:
+            end = championship_frames.ticks(report["case"])[-1]
+            wait_for_capture(out / f"race1_{end}.ppm", monitor, process)
+            championship_frames.compare_frames(out, report)
+            return
         wait_race_frame(f"local{count_players}_game_menu", f"local{count_players}_race",
                         out, environment, process, monitor)
         prefix = f"local{count_players}"
@@ -754,11 +915,17 @@ def worker(args: argparse.Namespace) -> None:
                         (font8, "system font")):
         if args.route != "probe" and not path.is_file():
             raise RuntimeError(f"missing {label}: {path}")
+    season = None
+    if args.season_journal or args.league_journal:
+        from analysis.qa_harness import championship_season
+        players = int(args.route[-1]) if args.route.startswith("local-") else 0
+        season = championship_season.Desktop(args.season_journal or args.league_journal, players, out,
+                                            promotion=bool(args.league_journal), difficulty=args.difficulty)
     (out / "metadata.json").write_text(json.dumps({
         "route": args.route, "difficulty": "easy" if args.route == "moon-load" else args.difficulty,
         "backend": "private xvfb-run X11",
         "display": environment["DISPLAY"], "xauthority": "xvfb-run private temp",
-        "qa_flags": (LOCAL_LOGS if args.route.startswith("local-") else
+        "qa_flags": (list(season.environment()) if season else LOCAL_LOGS if args.route.startswith("local-") else
                      ["MCR_FRONTEND_POST_RACE", "MCR_FRONTEND_INTRO_LOG"] if args.route == "ending" else []),
         "capture_size": [640, 480],
         "native_executable": str(executable) if args.route != "probe" else None,
@@ -773,11 +940,21 @@ def worker(args: argparse.Namespace) -> None:
     if args.route in ("single-new", "ending"):
         profile_bytes = scenario.seeded_profile(
             {"drivers": [["Alpha", 0]], "players": [0]})
-        if args.route == "ending":
+        if args.ending_audio:
+            from analysis.scripts import mcr_frontend_audio_compare as sound
+            with sound.private_audio_server() as runtime:
+                unity = sound.calibrate(runtime, out)
+                (out / "calibration.json").write_text(json.dumps(dict(unity=unity)))
+                with sound.recording(runtime, out / "ending.s16"):
+                    ending_route(executable, dat, font8, out, environment, profile_bytes,
+                                 audio=sound.private_audio_environment(runtime))
+            if (out / "ending.s16").stat().st_size < 100 * sound.RATE * 2 * 2:
+                raise RuntimeError("incomplete recording of the Championship ending")
+        elif args.route == "ending":
             ending_route(executable, dat, font8, out, environment, profile_bytes)
         else:
             single_new_route(executable, dat, font8, out, environment, profile_bytes,
-                             args.difficulty)
+                             args.difficulty, args.compare_ledger, season)
     elif args.route == "moon-load":
         if args.moon_profile:
             prepared = args.moon_profile.read_bytes()
@@ -790,9 +967,11 @@ def worker(args: argparse.Namespace) -> None:
         moon_load_route(executable, dat, font8, out, environment, prepared, source)
     elif args.route.startswith("local-"):
         local_route(int(args.route.removeprefix("local-")), executable, dat, font8,
-                    out, environment, args.difficulty)
+                    out, environment, args.difficulty, args.compare_local, args.compare_ledger, season)
     else:
         raise RuntimeError(f"unsupported route: {args.route}")
+    if season:
+        season.finish()
     print(f"PASS: {args.route}; native window XID unchanged; captures {out}")
 
 
@@ -809,19 +988,38 @@ def run_xvfb(args: argparse.Namespace) -> int:
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
     root = args.output.resolve() if args.output else OUTPUT_ROOT / stamp
     root.mkdir(parents=True, exist_ok=False)
+    # -n after -a silently overwrites xvfb-run's free display number. Let
+    # Xvfb allocate atomically when supported. Older wrappers parse options
+    # in order, so set a starting number before asking them to search.
+    help_text = subprocess.run([xvfb_run, "--help"], capture_output=True,
+                               env=clean_environment(), text=True, check=True).stdout
     for index, route in enumerate(routes):
         out = root / route
         out.mkdir()
-        command = [xvfb_run, "-a", "-n", str(140 + index * 4),
+        display = ["--auto-display"] if "--auto-display" in help_text else [
+            "-n", str(140 + index * 4 + os.getpid() % 1000), "-a"]
+        command = [xvfb_run, *display,
                    "-e", str(out / "xvfb.log"), "-s", "-screen 0 640x480x24",
                    sys.executable, str(Path(__file__).resolve()), "--worker",
                    "--route", route, "--output", str(out),
                    "--exe", str(args.exe.resolve()), "--dat", str(args.dat.resolve()),
                    "--font8", str(args.font8.resolve()), "--difficulty", args.difficulty]
+        if args.compare_local:
+            command.append("--compare-local")
+        if args.ending_audio:
+            command.append("--ending-audio")
+        if args.compare_ledger:
+            command.extend(["--compare-ledger", args.compare_ledger])
+        if args.season_journal:
+            command.extend(["--season-journal", str(args.season_journal.resolve())])
+        if args.league_journal:
+            command.extend(["--league-journal", str(args.league_journal.resolve())])
         if route == "moon-load" and args.moon_profile:
             command.extend(["--moon-profile", str(args.moon_profile.resolve())])
         if args.timeout:
             timeout = args.timeout
+        elif args.season_journal or args.league_journal:
+            timeout = 7200
         else:
             timeout = 900 if route == "single-new" else 420
         log_path = out / "runner.log"
@@ -865,8 +1063,37 @@ def main() -> int:
                         help="fresh output directory under analysis/raw/mcr15/native-smoke")
     parser.add_argument("--timeout", type=int,
                         help="override the per-route process timeout in seconds")
+    parser.add_argument("--compare-ledger", nargs="?", const="standard",
+                        choices=("standard", "events", "contention", "holdout"),
+                        help="replay a paired first-race ledger through Results and Overall Rating")
+    parser.add_argument("--compare-local", action="store_true",
+                        help="replay the registered private opening and measure RGB565 differences")
+    parser.add_argument("--season-journal", type=Path, help="complete pinned Championship keyboard season")
+    parser.add_argument("--league-journal", type=Path, help="local promotion and surviving seats in league B")
+    parser.add_argument("--ending-audio", action="store_true",
+                        help="record the prepared ending through an isolated null sink")
     parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if args.ending_audio and args.route != "ending":
+        parser.error("--ending-audio requires --route ending")
+    if args.league_journal and ((args.route, args.difficulty) not in (("local-2", "easy"), ("local-4", "hard"))
+                                or args.season_journal or args.compare_ledger or args.compare_local or args.probe_xvfb):
+        parser.error("--league-journal needs local-2 easy or local-4 hard without other comparisons")
+    if args.season_journal:
+        from analysis.qa_harness.championship_season import SCENARIOS
+        supported = {("single-new" if not c.players else f"local-{c.players}", c.difficulty) for c in SCENARIOS}
+        if ((args.route, args.difficulty) not in supported or args.compare_ledger
+                or args.compare_local or args.probe_xvfb):
+            parser.error("--season-journal requires a pinned route and difficulty without other comparisons")
+    if args.compare_ledger and (args.compare_local or not (args.route.startswith("local-") or args.route == "single-new")):
+        parser.error("--compare-ledger needs a single-new or local-N route without --compare-local")
+    if args.compare_ledger == "events" and (args.route != "local-4" or args.difficulty != "easy"):
+        parser.error("--compare-ledger events requires --route local-4 --difficulty easy")
+    if args.compare_ledger in ("contention", "holdout") and (
+            args.route != "single-new" or args.difficulty != "easy"):
+        parser.error(f"--compare-ledger {args.compare_ledger} requires --route single-new --difficulty easy")
+    if args.compare_local and not args.route.startswith("local-"):
+        parser.error("--compare-local needs a local-N route")
     if args.worker:
         worker(args)
         return 0

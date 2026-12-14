@@ -26,7 +26,8 @@ course header, checkpoint tail, metadata and interactive prefix records using
 the offsets in `decode_asphalt_duell_course_payload`.
 
 The paired original DAT 35 launches below use a prepared League H save.
-Natural promotion into League H is still unverified.
+The later [uninterrupted solo recording](MCR-15-SEASONS.md#original-observations)
+reached H by qualifying in G on the same run and continued through H10.
 
 ## Course selection and resource identity
 
@@ -156,8 +157,9 @@ component still uses the original divisor from `+0x8b8` at `0x40e524`.
 The push lasts 40 ticks instead of 120. Courses 35, 38 and 39 contain
 these records. The four contact cases in
 `tests/simulation/original_physics_test.cpp` check both signs, timers and
-vector strength through the shared motion path. A positive lunar pad
-contact remains unverified against a live original trace.
+vector strength through the shared motion path. The
+[earned-save comparisons](#ten-race-motion-comparisons) cover positive
+push timers in both visits to all three courses.
 
 ## Prepared original League H launch
 
@@ -187,8 +189,32 @@ Under `mcr.championship-grid.v3` both original runs matched strictly
 on 481 × 80 motion fields. Native maximum absolute difference was
 1.7763568394002505e-15 on P6 X. Roster, decisions, controls, targets,
 684 setup draws excluding the seed (final state 4122507663), and
-483 × 232 equipment/event samples passed. Later motion, recovery
-and the natural original ending remain open.
+483 × 232 equipment/event samples passed. This opening alone stops
+before most jumps and the final decision.
+
+## Ten-race motion comparisons
+
+The [earned-save win](MCR-15-ENDING.md#single-player-victory-from-an-earned-save)
+and [loss](MCR-15-ENDING.md#single-player-defeat-from-an-earned-save)
+used separate native checkpoints and independent original repeats.
+No loader substitution was active. Each trace covers two visits to
+courses 35–39 with all eight cars. The
+[contact projection](../qa_harness/championship_moon.py) reports
+these counts per run, starting at tick 360 of each race.
+
+| Case | Complete flights | Airborne driver ticks | Positive push timer | Positive recovery timer |
+| --- | ---: | ---: | ---: | ---: |
+| moon-win | 6747 | 346260 | 17445 | 68874 |
+| moon-loss | 7592 | 367427 | 29631 | 91643 |
+
+The timer columns count driver updates. One contact may span many
+updates. Both runs had nonzero push timers on 35, 38 and 39 and none
+on 36 or 37. Flight counts require a change from contact to flight
+and a landing in the same race. Recovery and disabled cars break the
+sequence. An unfinished jump can contribute airborne ticks without
+a complete flight. All 88 lunar fields matched under the stated
+[motion policy](MCR-15-BOUNDARIES.md), including the signed barrier
+state comparison. The movement channel has its own finite residuals.
 
 ## Additional resource comparisons
 
@@ -217,3 +243,131 @@ checks cover setup RNG, roster, decisions, controls, target identity and
 | 37 | `20261213T142212Z-3925089` | `20261213T142701Z-3930353` | 564 | 418254391 | 1.0842021724855044e-19 | `p5.vy` |
 | 38 | `20261213T143254Z-3934661` | `20261213T143729Z-3938009` | 500 | 4084478199 | 5.551115123125783e-17 | `p1.vy` |
 | 39 | `20261213T144127Z-3942189` | `20261213T144501Z-3945069` | 668 | 3765042751 | 5.551115123125783e-17 | `p5.vx` |
+
+## Terminal contact projection
+
+The [ending observer](../qa_harness/shim/qa_circuit_ledger.h) adds
+`circuit_moon.bin` at the same post-movement call as each circuit
+sample. It writes 56 bytes per car, in participant order. The normal
+ledger and ordinary observer retain their previous formats. The separate
+ending DLL SHA-256 is
+`bbd779931d61e0ce006b4144dac3c3282dd07ab5b0ae8e2e4de7ff682d454cf0`.
+
+The [comparison](../qa_harness/championship_moon.py) checks the contact
+byte at +0x7a5, layer +0x7b8, published face +0xb60, surface +0x7c8,
+recovery +0x878, pad counter +0xa54 and the two binary32 bit patterns
+at +0x8bc and +0x8c0 exactly. Ground height, pitch and roll at +0x7b0,
++0x780 and +0x788 are binary64 with absolute tolerance 1e−6. The base
+projection already compares all positions, velocities and yaw.
+
+Before the full league, a private diagnostic emitted these native fields
+at the post-step boundary of the existing grid probe. The 88 fields
+agreed over each opening 481 ticks of the five prepared loads described
+above, with maximum absolute difference zero. These opening windows
+test the field mapping. They do not establish the length or outcome of
+a jump later in a race.
+
+A complete flight begins at the first airborne sample (contact zero)
+after an observed supported sample from tick 360 onward. It ends on
+the first nonzero contact. The reader records the preceding height,
+peak height and tick, first contact and its face, surface and layer.
+A disabled car or a positive recovery timer ends the measurement
+without recording a landing. Unfinished spans do not count as completed
+flights. The pad and recovery counts measure positive ticks, including
+any overlaps. They do not count distinct activations.
+
+## Prepared flight and object controls
+
+The [instruction harness](../qa_harness/championship_flight.py) maps the
+executable pinned above into Unicorn. The [native control](../../tests/championship/flight_test.cpp)
+uses the production motion, contact, equipment, debris and object code.
+Run it in the local oracle environment with the pinned EXE available.
+
+```sh
+cmake --build --preset core --target mcr_championship_flight_tests
+ctest --preset core -R '^championship-flight$' --output-on-failure
+python3 -m analysis.qa_harness.championship_flight build/core/mcr_championship_flight_tests
+```
+
+These are **prepared x86 comparisons**. REA and Ghidra 12.2 located the
+callers and consumers (local batch
+`ev_450f87cef2c068b84df76cf52f7b8413707484263ab51abcaaef285e9f73da31`).
+The ranges below were checked in the instructions. Subtract `0x400000`
+from a VA for its RVA. The CRT call at `0x4533ad..0x4533be` selects
+53-bit precision with value `0x10000`, mask `0x30000`. The emulator
+starts with control word `0x027f`. An exploratory run with the x87
+default `0x037f` differed by up to 2.78e−17.
+
+Both callers of `FUN_0044d750` read the same binary32 scale through
+the DWORD theme at course +0x3f6c. Both call `FUN_0044d770` for 5.0f.
+Vehicle setup stores these values at +0x8bc and +0x8c0. Debris setup
+(`FUN_004102a0`, block `0x4102a9..0x4102d7`) halves the second with
+`fmul` at `0x4102c5` and stores the pair at +0x1a8c and +0x1a90.
+The [shared constants and selector](../../include/mcr/simulation/course_forces.hpp)
+feed both native paths. Each call derives its scale from the current
+theme. No saved world or global gravity toggle is required.
+
+The same process runs theme 0, theme 5 and theme 0 again. Tick 1
+is the first update after activation. Heights are simulation units
+relative to a horizontal plane at zero. The table rounds for display.
+Rebound is vertical velocity immediately after the first contact.
+
+| Input | Ordinary apex (tick) | Moon apex (tick) | Ordinary / Moon landing | Ordinary / Moon rebound |
+| --- | --- | --- | --- | --- |
+| Jumpjet at rest | 0.125416660 (35) | 0.383541657 (105) | 70 / 211 | 0.271150034 / 0.273747263 |
+| Jumpjet at forward speed 0.75, pitch 0.125 | 0.153901907 (38) | 0.469805832 (116) | 77 / 233 | 0.296548999 / 0.301743401 |
+| Free fall from 0.375 | 0.375 (0) | 0.375 (0) | 60 / 104 | 0.467500079 / 0.270111136 |
+| Same fall with Nitro | 0.375 (0) | 0.375 (0) | 60 / 104 | 0.467500079 / 0.270111136 |
+| Debris at initial vertical speed 0.88 | 0.254479438 (70) | 0.770736933 (211) | 140 / 422 | Stop on plane crossing |
+
+* **Cars.** The action block starts at `0x40b229` after the input latch.
+  Jumpjet calls `FUN_0040d190` before the stop at `0x40b2a6`.
+  Airborne attempts and two consecutive Nitro requests execute through
+  the gate ending at `0x40b3b8`. Compare remaining charges, boost
+  timer, contact, Z and VZ both before and after contact. Each step runs
+  `0x408629..0x40868e` and `0x408dbb..0x408e23`. At Z ≤ 0 the x86
+  probe supplies a level face, AL=0 and BL=1 to `0x40a385..0x40a5c1`.
+  The native side selects a real flat test face. The x86 probe skips
+  the face search, planar drag, effect requests and race scheduler.
+* **Debris.** `FUN_00410620` updates vertical speed before displacement
+  at `0x410642..0x410645`. All nine binary32 position, velocity and
+  angle fields are compared to first crossing. Retirement is outside
+  this routine.
+* **Pads.** The full `FUN_0040e480` timer and all three impulse
+  components agree for each sign, direction (0.6, −0.8, 0.25) and
+  drag 0.125, 0.11 and 0.035. This isolates the response from the
+  original collision search.
+* **Other objects.** In `FUN_00411b40` the non-homing ID 4 shot travels
+  along (0.8, 0, 0.6) at 6 units per second. The XYZ stores at
+  `0x411d9a..0x411dc4` show no lunar acceleration. The manager handles
+  ground tests separately from `0x411879`. With no participants
+  `FUN_0040f900` reaches `0x40fa48..0x40fa66` directly. Two linked
+  records of kind 0 and 4 retain their initial heights 0.375 and
+  0.385 as their +0x10 lifetimes decrease. The native comparison
+  starts after deployment. All three objects run for 96 ticks per
+  theme, before expiry. Static inspection separately shows
+  `FUN_004101c0` passing ID 9 at `0x41023b` to `FUN_00411390` at
+  `0x41025c`. Homing, impacts, expiry and secondary effects are
+  outside this comparison.
+
+The initial result for `mcr.championship-flight.v1` with the local optimized test
+binary `8bef319b700fd517e7c6c64a1cc9e41cba4792979fc9e0d3bd73a2b72af27a0c`
+was PASS over 19,622 fields. All 1,186 vehicle updates matched with
+maximum absolute error zero against a 1e−12 bound on the four binary64
+values. The 702 debris steps, 18 pad vectors and 288 object steps use
+exact integer and binary32 comparisons. The second ordinary pass
+reproduced the first. The natural race evidence uses a separate
+post-movement projection and its own error budget.
+
+
+## Additional motion controls
+
+The [boundary investigation](MCR-15-BOUNDARIES.md) adds 81 terrain
+queries and two stores on each of 256 volcanic launches to the
+previous 19,622 checks. The independent executable blocks and the
+native fixture with SHA-256
+`67ebb5e44f8334422df9dd00bdbd1718e42274fbe94b60d38c7a4aa614f5c653`
+agreed on all 20,215 checks. That run included zero maximum error on
+the four trajectory measurements. These are prepared controls. The
+course-38 diagnostic separately follows the original cars through a
+barrier contact, destruction and reactivation.

@@ -182,8 +182,8 @@ def msd_audio(data):
         position += second + first
 
 
-def intro():
-    pcm = np.frombuffer(msd_audio(resource(358)), "<i2").astype(float) / 32768
+def soundtrack(entry=358):
+    pcm = np.frombuffer(msd_audio(resource(entry)), "<i2").astype(float) / 32768
     return resample(pcm.reshape(-1, 2), 22050)
 
 
@@ -239,44 +239,87 @@ def find_effects(capture, templates, threshold=0.8, limit=40):
     return sorted(events, key=lambda e: e["time"]), residual
 
 
-def find_intro(capture, reference, window=RATE // 2):
-    """Locate the intro in the capture and measure it in half-second pieces."""
+def movie_start(head, mono, window, complete):
+    # A stalled movie can break up the loudest half second. Locate the
+    # onset with a short probe, then score *every* full window separately.
+    if complete:
+        window = min(window, RATE // 20)
+    anchors = range(0, min(len(mono), 6 * RATE) - window + 1, window)
+    def power(at):
+        return float(np.mean(mono[at:at + window] ** 2))
+    anchor = (next((at for at in anchors if power(at) >= 0.01 ** 2), None)
+              if complete else max(anchors, key=power))
+    if anchor is None or power(anchor) < 0.01 ** 2:
+        raise RuntimeError("no audible movie audio anchor")
+    probe = mono[anchor:anchor + window]
+    if complete:
+        # Prefer the first occurrence when the music repeats. Overlap the
+        # search blocks so a probe can straddle their boundary.
+        block = 6 * RATE
+        for at in range(0, len(head) - window + 1, block):
+            score = correlate(head[at:at + block + window - 1], probe)
+            candidates = np.flatnonzero(score >= 0.9)
+            if len(candidates):
+                stop = int(candidates[0]) + RATE // 4
+                return at + int(np.argmax(score[:stop])) - anchor
+        raise RuntimeError("movie audio onset was not found in the capture")
+    return int(np.argmax(correlate(head, probe))) - anchor
+
+
+def find_soundtrack(capture, reference, window=RATE // 2, *, complete=False):
+    """Fit movie audio. Preserve gaps for a complete film and stop at an intro skip."""
     head = capture.mean(axis=1)
-    # Anchor on the loudest half second of the first six seconds of DAT 358.
     mono = reference.mean(axis=1)
-    anchors = range(0, min(len(mono), 6 * RATE) - window, window)
-    anchor = max(anchors, key=lambda a: float(np.dot(mono[a:a + window], mono[a:a + window])))
-    score = correlate(head, mono[anchor:anchor + window])
-    start = int(np.argmax(score)) - anchor
-    pieces = []
+    if window <= 0 or min(len(head), len(mono), 6 * RATE) < window:
+        raise ValueError("movie audio requires at least one complete window")
+    start = movie_start(head, mono, window, complete)
+    pieces, missed, clipped, quiet = [], [], [], []
     previous = start
-    for offset in range(0, len(reference) - window, window):
-        low = previous + offset - RATE // 4
-        if low < 0 or low + window + RATE // 2 > len(capture):
-            continue
+    next_sample = next_offset = 0
+    for offset in range(0, len(reference) - window + 1, window):
         template = reference[offset:offset + window]
         mono_template = template.mean(axis=1)
         if np.sqrt(np.mean(mono_template ** 2)) < 0.01:
+            quiet.append(offset / RATE)
             continue
-        local = correlate(capture[low:low + window + RATE // 2].mean(axis=1), mono_template)
+        predicted = previous + offset
+        low = max(next_sample, predicted - RATE // 4)
+        # After a gap, allow up to one extra second of playback delay.
+        # Never reuse captured samples or award credit for a missed window.
+        delay = min(RATE, offset - next_offset) if complete else 0
+        high = min(len(capture), predicted + window + RATE // 4 + delay)
+        if high - low < window:
+            clipped.append(offset / RATE)
+            continue
+        local = correlate(head[low:high], mono_template)
         best = int(np.argmax(local))
         if local[best] < 0.9:
-            if pieces:
+            truncated = predicted < 0 or predicted + window > len(capture)
+            (clipped if truncated else missed).append(offset / RATE)
+            if pieces and not complete:
                 break  # skipped
             continue
         at = low + best
+        if complete:
+            next_sample, next_offset = at + window, offset + window
         gains = stereo_gains(capture[at:at + window], template)
         previous = at - offset
         pieces.append({"offset": offset / RATE, "lag": (at - offset - start) / RATE,
                        "score": float(local[best]), "gain_left": gains[0],
                        "gain_right": gains[1]})
     if not pieces:
-        raise RuntimeError("the intro was not found in the capture")
+        raise RuntimeError("movie audio was not found in the capture")
     median = lambda key: round(float(np.median([p[key] for p in pieces])), 4)
-    return {"start": start / RATE, "heard_seconds": pieces[-1]["offset"] + 0.5,
-            "pieces": len(pieces), "score": median("score"),
-            "gain_left": median("gain_left"), "gain_right": median("gain_right"),
-            "lag_drift_seconds": round(pieces[-1]["lag"] - pieces[0]["lag"], 4)}
+    result = {"start": start / RATE, "heard_seconds": pieces[-1]["offset"] + window / RATE,
+              "pieces": len(pieces), "score": median("score"),
+              "gain_left": median("gain_left"), "gain_right": median("gain_right"),
+              "lag_drift_seconds": round(pieces[-1]["lag"] - pieces[0]["lag"], 4)}
+    if complete:
+        result.update(missed=missed, clipped=clipped, quiet=quiet,
+                      window_seconds=window / RATE,
+                      matched_seconds=len(pieces) * window / RATE,
+                      minimum_correlation=round(min(p["score"] for p in pieces), 5))
+    return result
 
 
 def load_capture(path, sample_format="s16"):
@@ -289,7 +332,7 @@ def load_capture(path, sample_format="s16"):
 
 def analyze_capture(path, sample_format, method):
     capture = load_capture(path, sample_format)
-    measured = find_intro(capture, intro())
+    measured = find_soundtrack(capture, soundtrack())
     # Effects are searched after the skip so intro material cannot match them.
     begin = measured["start"] + measured["heard_seconds"]
     events, _ = find_effects(capture[int(begin * RATE):].copy(),
@@ -317,22 +360,34 @@ def pair_events(original, native):
 # ---- original -----------------------------------------------------------
 
 SERVER = r'''
+set -eu
 pipewire >"$R/pipewire.log" 2>&1 &
 pipewire-pulse >"$R/pulse.log" 2>&1 &
 wireplumber >"$R/wireplumber.log" 2>&1 &
 export PULSE_SERVER="unix:$R/pulse/native"
 for i in $(seq 50); do pactl info >/dev/null 2>&1 && break; sleep 0.2; done
 pactl load-module module-null-sink sink_name=mcr_null rate=48000 >/dev/null
-pactl set-default-sink mcr_null
+# WirePlumber can take several iterations to select the only sink.
+for i in $(seq 50); do
+    [ "$(pactl get-default-sink)" = mcr_null ] && break
+    sleep 0.2
+done
+[ "$(pactl get-default-sink)" = mcr_null ] || pactl set-default-sink mcr_null
+[ "$(pactl get-default-sink)" = mcr_null ]
+[ "$(pactl list short sinks | cut -f2)" = mcr_null ]
+[ "$(pactl list short sources | cut -f2)" = mcr_null.monitor ]
 touch "$R/.mcr-private-null-sink"
 wait
 '''
 
 
 @contextlib.contextmanager
-def private_audio_server():
-    runtime = OUT / "rt"
-    shutil.rmtree(runtime, ignore_errors=True)
+def private_audio_server(*, timeout=600):
+    # A live recording owns its socket. Keep concurrent runs independent
+    # and the socket name short enough for Unix domain sockets.
+    runtime = OUT.parent / f"s{os.getpid():x}"
+    if len(os.fsencode(runtime / "pulse/native")) >= 108:
+        raise RuntimeError("private audio socket path too long")
     runtime.mkdir(parents=True, mode=0o700)
     inside = "/tmp/audio-runtime"
     server = subprocess.Popen([
@@ -342,7 +397,7 @@ def private_audio_server():
         "--setenv", "PATH", "/usr/bin:/bin", "--setenv", "HOME", "/tmp",
         "--setenv", "R", inside, "--setenv", "XDG_RUNTIME_DIR", inside,
         "--setenv", "PIPEWIRE_RUNTIME_DIR", inside,
-        "timeout", "600", "dbus-run-session", "--", "bash", "-c", SERVER])
+        "timeout", str(timeout), "dbus-run-session", "--", "bash", "-c", SERVER])
     try:
         deadline = time.monotonic() + 20
         while not (runtime / ".mcr-private-null-sink").exists():
@@ -353,6 +408,7 @@ def private_audio_server():
     finally:
         server.terminate()
         server.wait(timeout=10)
+        shutil.rmtree(runtime)
 
 
 @contextlib.contextmanager
@@ -367,6 +423,11 @@ def recording(runtime, path):
     finally:
         recorder.terminate()
         recorder.wait(timeout=10)
+
+
+def private_audio_environment(runtime):
+    return dict(SDL_AUDIODRIVER="pulseaudio", SDL_AUDIO_DRIVER="pulseaudio",
+                XDG_RUNTIME_DIR=str(runtime), PULSE_SERVER=f"unix:{runtime}/pulse/native")
 
 
 def calibrate(runtime, directory):
@@ -456,10 +517,7 @@ def run_native(volume, executable, race=False):
             else contextlib.nullcontext()), \
             (directory / "process.log").open("wb") as log:
         if race:
-            env.update({"SDL_AUDIODRIVER": "pulseaudio",
-                        "SDL_AUDIO_DRIVER": "pulseaudio",
-                        "XDG_RUNTIME_DIR": str(runtime),
-                        "PULSE_SERVER": f"unix:{runtime}/pulse/native"})
+            env.update(private_audio_environment(runtime))
         began = time.monotonic()
         process = subprocess.Popen(
             [str(executable), "--dat", str(DAT), "--font8",
@@ -554,10 +612,7 @@ def run_scripted(side, name, executable, mount):
         with private_audio_server() as runtime, \
                 recording(runtime, directory / "capture.raw"), \
                 (directory / "process.log").open("wb") as log:
-            env.update({"SDL_AUDIODRIVER": "pulseaudio",
-                        "SDL_AUDIO_DRIVER": "pulseaudio",
-                        "XDG_RUNTIME_DIR": str(runtime),
-                        "PULSE_SERVER": f"unix:{runtime}/pulse/native",
+            env.update({**private_audio_environment(runtime),
                         "MCR_QA_INPUT_SCRIPT": str(inputs),
                         "MCR_QA_INPUT_PACED": "1",
                         "MCR_AUDIO_EVENT_LOG": str(directory / "events.csv")})

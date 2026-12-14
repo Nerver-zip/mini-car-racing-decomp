@@ -154,6 +154,7 @@ private:
     struct Actions {
         std::int32_t rear_id{-1}, extra_id{-1};
         bool rear_ack{};
+        bool lap_refill_sound{};
         std::array<VersusPickupEvent, 2> events{};
         VersusPickupEvent attack{};
         std::int32_t last_lap{-1}; // car+0x9e0

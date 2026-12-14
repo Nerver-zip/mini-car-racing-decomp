@@ -103,6 +103,13 @@ public:
 
     void text(const formats::SystemFont& font, std::string_view value, int x,
               int y, std::uint16_t color) noexcept {
+        text_on(pixels_, font, value, x, y, color);
+    }
+
+    // Race overlays share the frontend font and the 640x480 RGB565 format.
+    static void text_on(std::span<std::uint16_t> pixels, const formats::SystemFont& font,
+                        std::string_view value, int x, int y, std::uint16_t color) noexcept {
+        if (pixels.size() != frontend_width * frontend_height) return;
         for (const unsigned char c : value) {
             const auto& glyph = font.glyphs[c];
             for (std::uint32_t gy = 0U; gy < glyph.height; ++gy) {
@@ -112,8 +119,8 @@ public:
                     const int px = x + static_cast<int>(gx);
                     const int py = y + static_cast<int>(glyph.y_offset + gy);
                     if (inside(px, py))
-                        pixels_[offset(px, py)] = frontend_glyph_blend_rgb565(
-                            pixels_[offset(px, py)], color, coverage);
+                        pixels[offset(px, py)] = frontend_glyph_blend_rgb565(
+                            pixels[offset(px, py)], color, coverage);
                 }
             }
             x += static_cast<int>(glyph.width + glyph.spacing);
@@ -157,11 +164,17 @@ public:
 
     void darken(FrontendRect area, unsigned red_shift, unsigned green_shift,
                 unsigned blue_shift) noexcept {
+        darken_on(pixels_, area, red_shift, green_shift, blue_shift);
+    }
+
+    static void darken_on(std::span<std::uint16_t> pixels, FrontendRect area,
+                          unsigned red_shift, unsigned green_shift, unsigned blue_shift) noexcept {
+        if (pixels.size() != frontend_width * frontend_height) return;
         for (int y = area.y; y < area.y + area.height; ++y)
             for (int x = area.x; x < area.x + area.width; ++x)
                 if (inside(x, y))
-                    pixels_[offset(x, y)] = frontend_darken_rgb565(
-                        pixels_[offset(x, y)], red_shift, green_shift,
+                    pixels[offset(x, y)] = frontend_darken_rgb565(
+                        pixels[offset(x, y)], red_shift, green_shift,
                         blue_shift);
     }
 

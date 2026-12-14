@@ -20,15 +20,57 @@ class SuiteTest(unittest.TestCase):
         from analysis.qa_harness import championship_local
         required = suite.PROFILES["certification"]
         self.assertEqual(set(suite.LUNAR.values()), {36, 37, 38, 39})
-        self.assertEqual(suite.CHAMPIONSHIP_LOCAL, championship_local.NAME)
-        for group in ("Championship Moon", "Championship local"):
+        self.assertEqual(set(suite.CHAMPIONSHIP_LOCAL), set(championship_local.CASES))
+        self.assertEqual(set(championship_local.CASES.values()),
+                         {(level, n) for level in ("easy", "medium", "hard") for n in range(1, 5)})
+        self.assertEqual(set(suite.CHAMPIONSHIP_LEDGER),
+                         {f"championship-ledger-{n}-{level}" for n in range(5)
+                          for level in ("easy", "medium", "hard")} |
+                         {"championship-ledger-0-easy-seed10041", "championship-ledger-0-easy-seed20000",
+                          "championship-ledger-4-easy-events"})
+        self.assertIn("test_circuit_ledger.py", suite.SYNTHETIC)
+        self.assertIn("championship-pickups", suite.MATRIX["Championship rules"])
+        self.assertEqual(required.count("championship-pickups"), 1)
+        self.assertIn("championship-shopping", suite.MATRIX["Championship rules"])
+        self.assertIn("championship-profiles", suite.MATRIX["Championship rules"])
+        self.assertIn("championship-easy-league1-shopping", suite.MATRIX["Championship restore"])
+        self.assertIn("mcr_championship_shopping_tests", suite.SYNTHETIC)
+        self.assertIn("championship-flight", suite.MATRIX["Championship Moon"])
+        self.assertIn("mcr_championship_flight_tests", suite.SYNTHETIC)
+        self.assertEqual(set(suite.CHAMPIONSHIP_LEAGUE.values()), {
+            "single-easy", "local-2-easy", "local-4-hard", "moon-win", "moon-loss",
+            "cancel-single", "cancel-local-2"})
+        self.assertEqual({n for _, n in suite.CHAMPIONSHIP.values()}, set(range(8)))
+        for group in ("Championship Moon", "Championship local", "Championship ledger",
+                      "Championship restore", "Championship leagues"):
             for case in suite.MATRIX[group]:
                 self.assertEqual(required.count(case), 1)
-        first, second = championship_local.STREAMS
+        first, second = championship_local.streams(championship_local.NAME)
         def keys(spans, tick):
             return next((m for start, stop, m in spans if start <= tick < stop), 0)
         self.assertEqual(next(t for t in range(championship_local.END + 1)
                               if keys(first, t) != keys(second, t)), 390)
+
+    def test_independent_local_keyboard_channels(self):
+        from analysis.qa_harness import championship_frames, championship_local as local
+        from analysis.qa_harness.circuit_launch import expand_keys
+        for case, (_, count) in local.CASES.items():
+            with self.subTest(case=case):
+                raw = expand_keys(local.END, local.keyboard_channels(case), 3)
+                packed = [0] * (local.END + 1)
+                for start, stop, word in championship_frames.packed_inputs(case):
+                    for t in range(start, min(stop, local.END + 1)):
+                        packed[t] |= word
+                self.assertEqual(packed, [a | (b << 16) | (c << 24) for a, b, c in raw])
+                for _, (x, y, w, h) in championship_frames.regions(count):
+                    self.assertTrue(0 <= x < x+w <= 640 and 0 <= y < y+h <= 480)
+                commands = expand_keys(local.END, local.streams(case), count)
+                self.assertEqual(len(set(zip(*commands))), count)
+                self.assertTrue(all(not any(row) for row in commands[:360]))
+                for row, (a, b, c) in zip(commands, raw, strict=True):
+                    drivers = [a, b & 63, c & 63, (b >> 6) | ((c >> 6) << 2)]
+                    self.assertEqual(drivers, row + [0] * (4 - count))
+                self.assertTrue(all(commands[-1]))
 
     def test_championship_panels_require_identity_and_order(self):
         from analysis.qa_harness.championship_finish import AWARDS, GARAGE, verify_panels

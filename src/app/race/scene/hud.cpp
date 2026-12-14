@@ -8,6 +8,7 @@
 #include "mcr/render/frontend_canvas.hpp"
 #include "mcr/render/time_trial_hud.hpp"
 #include "mcr/simulation/fun_mode_score.hpp"
+#include "mcr/simulation/time_trial_session.hpp"
 
 #include <algorithm>
 #include <array>
@@ -43,7 +44,11 @@ void RaceCompositor::load_hud_sprites() {
             }
             hud.fun_first_suffix = hud.ordinal_suffixes[0U];
             hud.colon = formats::decode_hud_sprite(viewer.dat.read(223U, 4096U, "HUD colon"));
-            hud.status_strip = formats::decode_hud_image(viewer.dat.read(227U, 8192U, "HUD strip"));
+            const auto *record = viewer.frontend_record;
+            const bool compact = record && record->championship &&
+                                 record->local_inputs[2].race_row != championship_no_driver;
+            hud.status_strip = formats::decode_hud_image(
+                viewer.dat.read(compact ? 226U : 227U, 8192U, "HUD strip"));
             hud.health_frames =
                 formats::decode_hud_image_set(viewer.dat.read(228U, 4096U, "HUD health"))
                     .value_or(std::vector<formats::HudImage>{});
@@ -131,7 +136,12 @@ void RaceCompositor::upload_with_hud() {
                       static_cast<std::ptrdiff_t>(full_width * world_rows),
                   full_frame_pixels.begin());
         HudFrame draw_hud(hud);
-        draw_hud.quadrant = viewer.frame.race_viewport && viewer.frame.race_viewport->width == 320;
+        draw_hud.viewport = viewer.frame.race_viewport;
+        if (draw_hud.viewport && draw_hud.viewport->count > 1 && viewer.dialogs &&
+            hud.participant_labels) {
+            draw_hud.tag_font = &viewer.dialogs->font;
+            draw_hud.local_name = viewer.frontend_record->local_names.at(draw_hud.viewport->index);
+        }
         auto &hud_state = draw_hud.state;
         hud_state.lap = hud.lap;
         hud_state.time_centis = hud.time_centis;
@@ -145,8 +155,11 @@ void RaceCompositor::upload_with_hud() {
         // The session's shadow car owns destruction/respawn; the
         // replayed state owns damage already present when the
         // replay starts. The lower value is the displayed health.
-        hud_state.health = std::min(hud.health, static_cast<int>(active_state.current_health));
-        hud_state.max_health = hud.max_health;
+        // A newly published grid has no post-step snapshot yet.
+        hud_state.health = hud.max_health > 0
+                               ? std::min(hud.health, static_cast<int>(active_state.current_health))
+                               : active_state.current_health;
+        hud_state.max_health = hud.max_health > 0 ? hud.max_health : active_state.max_health;
         if (const char *forced_health = std::getenv("MCR_DEBUG_FORCE_HEALTH")) {
             hud_state.health = std::atoi(forced_health); // QA aid only
         }
@@ -161,6 +174,8 @@ void RaceCompositor::upload_with_hud() {
                 ? fleet.scenes.at(fleet.scene_for_driver.at(drive.viewport_subject_row))
                 : viewer.vehicle;
         hud_state.marker_rgb = marker_vehicle.mesh.minimap_rgb;
+        if (championship && draw_hud.viewport && draw_hud.viewport->count > 1)
+            draw_hud.indicator = &fleet.championship_view_states.at(drive.viewport_subject_row).indicator;
         // FUN_0043c390 skips the marker of a destroyed driver
         // (+0x795 == 0, 0x43d1bb..0x43d1c3).
         hud_state.marker_visible =

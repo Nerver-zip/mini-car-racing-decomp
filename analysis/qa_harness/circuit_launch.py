@@ -1,11 +1,21 @@
 """Shared coordinator capture admission and eight-car circuit replay projection."""
+from dataclasses import dataclass
+from hashlib import sha256
 import subprocess
 
-from . import fun_capture as fc, race_commands
-from .state_oracle import Field, Sample
+from . import cpu_comparison as cpu, fun_capture as fc, race_commands, versus_grid as grid, versus_setup
+from .state_oracle import Field, Sample, compare
 from .versus_replay import SOURCES
 from .telemetry import mask_to_original_input
-from .versus_grid import controller_samples
+
+
+def expand_keys(end, streams, count):
+    inputs = [[0]*count for _ in range(end+1)]
+    for driver, spans in enumerate(streams):
+        for start, stop, mask in spans:
+            for tick in range(start, min(end+1, stop)):
+                inputs[tick][driver] = mask
+    return inputs
 
 
 def opening_frames(io, end, streams, course):
@@ -13,11 +23,7 @@ def opening_frames(io, end, streams, course):
                  if "=" in line)
     fc.require(state["STATE"] == "DONE" and int(state["COURSE_ID"]) == course and
                int(state["CALL_SEQ"]) == end + 10, "incomplete full-grid launch")
-    inputs = [[0, 0, 0] for _ in range(end+1)]
-    for driver, spans in enumerate(streams):
-        for start, stop, mask in spans:
-            for tick in range(start, min(end+1, stop)):
-                inputs[tick][driver] = mask
+    inputs = expand_keys(end, streams, 3)
     with (io / "fun_oracle.bin").open("rb") as stream:
         frames = list(fc.frames(stream, dict(end=end, world=course, roster=range(8)), inputs, mode=0))
     draws = list(fc.rng_rows((io / "fun_oracle_rng.bin").read_bytes()))
@@ -31,16 +37,38 @@ def opening_frames(io, end, streams, course):
     return frames, inputs
 
 
-def decode_launch(io, end, spans, difficulty, course=0, *, applied_inputs=None, additional=()):
+@dataclass(frozen=True)
+class ControllerTrace:
+    snapshots: dict
+    applied: dict
+    commands: str
+
+
+def replay_commands(decisions, end, humans):
+    """Only the sampled latch and contact side effect cross into the replay."""
+    slots = grid.cpu_rows(humans)
+    fc.require(list(decisions) == list(slots) and
+               all(len(rows) == end+2 for rows in decisions.values()), "invalid CPU stream extent")
+    lines = []
+    for tick in range(-1, end+1):
+        for who in slots:
+            decision = decisions[who][tick+1]
+            fc.require(decision.tick == tick, "misordered CPU command")
+            c = decision.command
+            lines.append(f"{tick} {who} {c.steering} {c.throttle} {c.buttons} {int(c.clear_contact)}\n")
+    return "".join(lines)
+
+
+def decode_launch(io, end, spans, difficulty, course=0, *, additional=(), channels=None):
     streams = (spans, *additional)
-    frames, inputs = opening_frames(io, end, streams, course)
+    frames, inputs = opening_frames(io, end, channels or streams, course)
+    if channels is not None:
+        inputs = expand_keys(end, streams, len(streams))
     controls = [[mask_to_original_input(row[i]) for row in inputs] for i in range(len(streams))]
     decisions = race_commands.decode_grid((io / "commands.bin").read_bytes(), end, frames, controls[0],
                                           additional_controls=controls[1:], players=8, controller=(io / "controller.bin").read_bytes())
-    snapshots, applied = controller_samples(decisions, difficulty)
-    if applied_inputs is not None:
-        applied_inputs.update(applied)
-    return frames, snapshots
+    snapshots, applied = grid.controller_samples(decisions, difficulty)
+    return frames, ControllerTrace(snapshots, applied, replay_commands(decisions, end, len(streams)))
 
 
 COLUMNS = dict(x="x", y="y", z="z", vx="vx", vy="vy", yaw="yaw",
@@ -57,17 +85,93 @@ def reference(frames):
                             for i in range(8) for k in COLUMNS for kind, offset in [LAYOUT[k]]})
 
 
-def native_rows(native, dat, options, end, spans, setup=None, course=0, *, trace=None):
+def native_rows(native, dat, options, end, spans, setup=None, course=0, *, trace=None,
+                additional=(), commands=None):
     result = subprocess.run([native, dat, "--course", str(course), "--sample-direction", str(end), *options],
-                            text=True, capture_output=True, timeout=120, check=True)
+                            input=commands, text=True, capture_output=True, timeout=120, check=True)
     if setup is not None:
         header = result.stdout.splitlines()
+        # --local-season stops after its first probe. The standalone
+        # course probe also prints one human-readable result line.
+        if "--local-season" not in options:
+            fc.require(header and header[-1].startswith("course="), "missing course summary")
+            header.pop()
         if trace is not None:
-            trace.extend(header[8:-1])
-            header = header[:8] + header[-1:]
-        fc.require(len(header) == 9, "missing participant metadata")
-        verify_roster(header[:8], setup)
-    yield from decode_motion(result.stderr, end, spans, course)
+            trace.extend(header[8:])
+            header = header[:8]
+        verify_roster(header, setup, humans=1+len(additional))
+    yield from decode_motion(result.stderr, end, spans, course, additional=additional)
+
+
+PARAMETERS = (*range(0x110, 0x148, 4), 0x1ac, 0x1b8)
+
+
+def profile_words(line, expected_row):
+    tag, row, *words = line.split(",")
+    fc.require(tag == "V" and int(row) == expected_row, "missing or reordered CPU profile")
+    values = tuple(map(int, words))
+    fc.require(len(values) == len(PARAMETERS) and all(0 <= v <= 0xffffffff for v in values),
+               "invalid CPU parameter block")
+    return values
+
+
+def compare_parameters(lines, snapshots, humans):
+    """Compare the initialized profile and difficulty-adjusted words as raw bits."""
+    expected, actual, fields = {}, {}, []
+    for line, slot in zip(lines, grid.cpu_rows(humans), strict=True):
+        before = snapshots[slot, 1, 0][0]
+        for offset, value in zip(PARAMETERS, profile_words(line, slot), strict=True):
+            name = f"cpu{slot}.parameter_{offset:x}"
+            fields.append(Field(name, "profile", f"controller+{offset:#x}", "u32", 0., f"CPU{slot}"))
+            expected[name] = grid.unpack(before, offset, "I")
+            actual[name] = value
+    return compare(tuple(fields), [Sample(-1, expected)], [Sample(-1, actual)],
+                   expected=1, start=-1, strict=True)
+
+
+def compare_launch(root, native, dat, options, course, channels, setup, first, second, original, repeat):
+    """Separate vehicle integration under original commands from live AI errors."""
+    humans = len(channels)
+    end = len(first) - 3
+    fc.require(original.commands == repeat.commands, "changed recorded CPU commands")
+    reports = dict(original_repeat=compare(FIELDS, reference(first), reference(second),
+                                           expected=end+1, strict=True))
+
+    def run(mode, **kwargs):
+        rows = native_rows(native, dat, [*options, mode], end, channels[0], setup, course,
+                           additional=channels[1:], **kwargs)
+        return compare(FIELDS, reference(first), rows, expected=end+1, strict=False)
+
+    reports["recorded"] = run("--replay-cpus", commands=original.commands)
+    reports["recorded"]["commands_sha256"] = sha256(original.commands.encode("ascii")).hexdigest()
+    lines = []
+    reports["live"] = run("--trace-cpus", trace=lines)
+    objects = [line for line in lines if line.startswith(("W,", "G,"))]
+    profiles = [line for line in lines if line.startswith("V,")]
+    output = "\n".join(line for line in lines if not line.startswith(("W,", "G,", "V,")))
+    observations, _, decisions, draws, roster, _, equipment, *_ = grid.parse_live(output, humans=humans)
+    reports["setup"] = versus_setup.compare_setup(root, draws)
+    reports["repeat_setup"] = versus_setup.compare_setup(root.with_name(root.name + "-repeat"), draws)
+    models = [row[1] for row in roster.values()]
+    paints = [row[2] for row in roster.values()]
+    fields = grid.GRID_EQUIPMENT
+    observed = list(cpu.equipment_samples(first, fields))
+    reports["equipment"] = compare(fields, observed, equipment, start=-2, expected=len(first), strict=True)
+    reports["repeat_equipment"] = compare(fields, observed, cpu.equipment_samples(second, fields),
+                                          start=-2, expected=len(first), strict=True)
+    for prefix, frames, trace in (("", first, original), ("repeat_", second, repeat)):
+        reports[prefix+"roster"] = grid.compare_live_roster(
+            roster, frames, trace.snapshots, models, paints, humans=humans)
+        reports[prefix+"parameters"] = compare_parameters(profiles, trace.snapshots, humans)
+        stream, *_ = grid.build_shadow_input(frames, trace.snapshots, humans=humans)
+        reports[prefix+"observations"] = grid.live_observation_comparison(
+            stream, observations, end, humans=humans)
+        decision, controls, targets, *_ = grid.compare_shadow(
+            decisions, trace.snapshots, trace.applied, end, humans=humans)
+        reports[prefix+"decision"] = decision
+        reports[prefix+"controls"] = controls
+        reports[prefix+"targets"] = targets
+    return reports, objects
 
 
 def verify_roster(header, setup, humans=1):

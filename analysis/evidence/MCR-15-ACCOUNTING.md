@@ -1,6 +1,6 @@
 ---
 title: "Championship accounting and end-of-league static investigation"
-summary: "Pinned-binary shared race-row construction, ledger transfer, cancellation path, qualification and progression evidence; natural accounting remains open."
+summary: "Pinned-binary shared race-row construction, ledger transfer, cancellation path, qualification and progression evidence; paired Championship races and remaining limits."
 category: evidence
 status: current
 tags:
@@ -23,8 +23,7 @@ image base `0x400000`. The [finish comparison](#input-only-finish-and-settlement
 The mode-6 Versus race-row formulas are not a separate Championship
 specification. The pinned executable calls the same row builder for selectors
 1, 5 and 6. This establishes the shared arithmetic and static row construction,
-while the Championship's natural event values and participant-value
-distribution still require runtime accounting evidence. Existing
+with the natural Medium event values checked in the two-race trace below. Existing
 `MCR-14-RESULTS.md` evidence separately records which mode-6 inputs were
 observed naturally and which remain synthetic.
 
@@ -193,12 +192,11 @@ profile-negative branch increments the expected non-controller count instead
 ordering predicate. Interpreting it as a human/controller row follows that
 setup context and the Versus completion gate.
 
-The observed campaign reached `Not Qualified` after ten naturally canceled
-races, consistent with cancellation advancing the race count and committing
-the same award path. No natural post-cancel row snapshot reconciles the exact
-event counters or resulting balances, so the prepared x86 tests below verify
-the shared code with constructed state rather than a natural race's numeric
-award.
+The first frontend run reached `Not Qualified` after ten canceled races.
+It lacked the account snapshots needed to check the awards. The
+[later cancellation runs](#ten-race-cancellation-controls) record the full
+ledger before and after every settlement. The prepared x86 tests below
+remain separate controls on constructed inputs.
 
 ### Prepared offline x86 differential fixture
 
@@ -292,12 +290,14 @@ qualification rule. It is not a direct capture of a natural end-of-season
 promotion decision. The memory-injected Single Player
 promotion demonstrates the dialog path only, and does not verify an earned
 qualification result. Mode 5's ordinary-league threshold and League 7 ranking
-pass are established statically; natural local Multiplayer qualification has
-not been captured.
+pass are checked in the [qualification study](MCR-15-PROGRESSION.md).
 
-### Local-seat qualification branch
+### Network seat and caption branch
 
-After setting participant qualification bytes, the coordinator at VA
+**Correction to the first static reading.** After setting participant
+qualification bytes, the coordinator first tests engine `+0x5e68` at
+`0x419c78..0x419c85`. Zero jumps directly to `0x419de3`. The nonzero
+path at VA
 `0x419c8b..0x419cc6` asks `FUN_004336b0` (RVA `0x336b0`) for each of four local
 seat ordinals. That helper scans eight rows and returns an index for a row whose
 two bytes at offsets `+0x78` and `+0x79` are both nonzero. The caller reads that
@@ -305,13 +305,22 @@ row's qualification byte; if any of the four mapped rows qualifies, it takes
 the `0x419ce2` branch. If none qualifies, it takes `0x419d97`. Thus the shared
 transition gate is “at least one mapped local seat qualifies,” not “every
 local seat qualifies.” On the qualifying path, the loop at
-`0x419ce2..0x419d61` visits all eight participant rows and invokes callback
-`0x426c70` with event `0x163` for a row whose qualification byte is zero and
-whose byte at participant offset `+0x00` is nonzero. The event's exact user-facing
-meaning is not established by this static trace; partial natural qualification
-has not been captured. The no-local-qualifier path reaches a separate state
-transition. It sets stack byte `+0x13`; at VA `0x419f28..0x419f37` that causes
-coordinator dword `+0x304c` to be zeroed before the later save guard.
+`0x419ce2..0x419d61` visits all eight rows. For an unqualified human
+it looks up localized caption **ID** `0x163` at `0x419d00..0x419d05`.
+The [caption lookup](MCR-02-STRUCTURED-RESOURCE-MAP.md) scans 12-byte
+records and returns the language pointer at `0x426c70..0x426cab`.
+The format accepts a name and reports the driver's failure to qualify.
+`0x419d13..0x419d26` formats it and passes the text to `0x4359f0`, which
+shifts four previous messages by 71 bytes apiece. The call at `0x419d45`
+reaches the network participant removal path at `0x432450`. Its
+`this+0x34` test uses the same location, engine `+0x5e34+0x34`.
+When no mapped seat qualifies, stack byte `+0x13` directs
+`0x419f28..0x419f37` to zero coordinator dword `+0x304c`.
+
+The offline notices have their own [later per-driver
+branch](MCR-15-ENDING.md#failed-local-participants) at `0x41a0ac`.
+The caption ID above supplies no extra offline dialog. No network
+session or remote delivery was tested.
 
 ### Single Player ranking and runtime evidence
 
@@ -319,9 +328,9 @@ The mode-1 branch skips the mode-5 threshold setup at VA
 `0x419bb9..0x419bea` and initializes all qualified bytes to zero. The common
 ranking pass therefore selects the top four/three score bands (or top one in
 league 7), with ties at any cutoff adding all tied rows. These are static
-selection rules, not a guaranteed exact number of qualifiers. No positive
-natural promotion capture exists in the available evidence; the observed
-injected League B screen cannot verify the earned mode-1 qualification result.
+selection rules. The original injected League B screen covered only the
+presentation. The [uninterrupted Easy pair](MCR-15-PROGRESSION.md#uninterrupted-single-player-league)
+later verified an earned mode-1 promotion and the resulting save.
 
 ### Budget calculation used when refilling CPU rows
 
@@ -459,31 +468,318 @@ to 2700 after the 1000 rank award. The next menu shows 300 points, rank
 4 and race 2 in League A. These displays bound the net award. They cannot
 identify unobserved intermediate writes, every pickup or CPU spending.
 
-## Remaining accounting and runtime questions
+## Two-race account and event traces
 
-- The full original race event ledger, internal fields 0–2 and balances
-  for each CPU. The [driven opening](MCR-15-PICKUPS.md) observes one
-  pickup. This result table cannot establish every event recipient or
-  the handling of simultaneous events.
-- Natural original cancellation, local race settlement, repeated UI
-  actions and end-to-end balances beyond race one.
-- Natural confirmation of the static qualification results: no naturally
-  earned promotion has been captured. Mode 5 leagues 0–6 use the inclusive
-  points threshold alone; mode 1 and mode 5 league 7 use the ranking pass.
-- The exact user-facing effect of local event `0x163` and the natural result of
-  partial local qualification, though the static branch enters the shared
-  transition when at least one mapped local seat qualifies.
-- Natural confirmation of the promotion increment, league maximum, final outcome and all save/delete
-  consequences for each completion and elimination branch.
-- The [pickup evidence](MCR-15-PICKUPS.md) covers the opening collection.
-  Simultaneous contacts and later respawns still need original comparisons.
-- The exact balance mutations from Championship purchases and race awards
-  across subsequent races.
+The opt-in `mcr.circuit-ledger.v1` observer uses the pinned executable and
+DAT above. Its shim SHA-256 is
+`815afd0eadc5de9101614e657efbfb00f1fe108e7a975b7520c99f570b1668e0`.
+The [reproduction commands](../../docs/QA-HARNESS.md#championship-race-ledgers)
+use a seeded profile, initial RNG, timed driving keys and ordinary menu clicks.
+The observers copy the following state without writing race outcomes.
 
-The next evidence step is to capture additional finishes and cancellation
-in mode 1 and local mode 5, with pre/post participant balances, all eight
-result dwords and ordered event channels, then reconcile beginning balance +
-each delta = final balance separately for credits and points. Prepared inputs around the mode-5
-thresholds can test the static qualification branches but cannot establish
-natural accounting or qualification. Include an independent original repeat
-before treating a new runtime channel as a regression oracle.
+- **Launch, return and settlement.** The owner calls RVA `0x1ac40` at
+  VA `0x419a66`, calls RVA `0x1b1c0` at `0x41b059` before computing
+  awards and reaches RVA `0x44750` at `0x419e47` with the settled rows.
+  The launch for the next course includes CPU purchases. The three observation
+  points require the sequence launch, unsettled, settled, launch. Ghidra
+  through REA (`ev_bf660768923ca6b4c73f05804e1a53bd1ccc369bc87d5faae3f7c4ce7aa2b881`)
+  supplied the control-flow leads. The stack cleanup at `0x41b0c7`
+  and `0x444766` is 8 and 28 bytes respectively. The latter and the
+  pushes at `0x419e19..37` establish seven stack arguments including the
+  mapping, despite the six-argument decompiler signature.
+- **Accounting.** Each snapshot contains owner `+0x3034..+0x36ff`.
+  Relative to the enclosing owner, `+0x305c` holds eight award DWORDs per
+  participant, `+0x315c` the cumulative rows and `+0x325c` the source by
+  victim matrix with negated diagonal. `+0x335c` maps place to participant
+  and `+0x337c` is the inverse. Each `+0x33a0 + 0x6c*i` record supplies
+  profile at +8, 16 car fields at +12, credits at +0x4c and points at +0x50.
+  The checks cover all eight rows at each stage and compare the unsettled
+  accounts to launch. Original calls and the native journal keep identity
+  distinct from placement. Both circuit modes use `VersusResults` and the
+  same signed addition and destruction-matrix reduction.
+- **Ranking.** At `0x437039`, RVA `0x36e60` invokes RVA `0x372c0`.
+  The latter sorts the index table at +0x1f54 by cumulative points with
+  stable ties (`0x43736e..3ab`) and writes the threshold markers at
+  +0x1f4c (`0x437462..4a2`). The observer at return `0x4374bc` reads
+  eight IDs and eight markers. REA/Ghidra cross-check
+  `ev_a8b54d60850a1fa9b9ac05bbdc79aa55262edf9737432df75c5d4198cae7d14a`.
+- **Timing.** The checkpoint at `0x41f234` follows movement and current
+  rank publication at coordinator +0x41018. It precedes the finish pass at
+  `0x41f378`. Timer +0x41014, finish count +0x41058 and places +0x41038
+  therefore refer to the previous publication. The 17-word header and
+  eight records of 34 integers and seven binary64 values also preserve
+  the keys, RNG cursors, damage source, HP, checkpoint, wrong-way state,
+  finish locks, event counters, combos, timers and raw matrix.
+  [Reader and field list](../qa_harness/circuit_records.py).
+
+### Completed paired comparisons
+
+| Seats | Difficulty | Primary | Repeat | Ticks | Max absolute error | Gameplay draws | CPU buyers |
+| --- | --- | --- | --- | ---: | ---: | ---: | --- |
+| Single | Easy | `20261213T172321Z-4076163` | `20261213T172752Z-4080763` | 11848 | 5.6843e-14 | 401 | 2, 5, 7 |
+| Single | Medium | `20261213T164645Z-4034952` | `20261213T165309Z-4043567` | 11655 | 1.7077e-10 | 348 | 2, 5, 6 |
+| Single | Hard | `20261213T171029Z-4062099` | `20261213T171642Z-4069300` | 11675 | 4.5475e-13 | 401 | 2 |
+| 1 | Easy | `20261213T190213Z-4193706` | `20261213T190605Z-4230` | 11848 | 5.6843e-14 | 401 | 2, 5, 7 |
+| 1 | Medium | `20261213T194250Z-43797` | `20261213T194725Z-50874` | 11655 | 1.7077e-10 | 348 | 2, 5, 6 |
+| 1 | Hard | `20261213T191731Z-13600` | `20261213T192203Z-19047` | 11675 | 4.5475e-13 | 401 | 2 |
+| 2 | Easy | `20261213T173231Z-4086523` | `20261213T173732Z-4091282` | 12005 | 5.6843e-14 | 365 | 3, 6 |
+| 2 | Medium | `20261213T193509Z-33219` | `20261213T193918Z-39092` | 11737 | 7.276e-12 | 387 | 3, 6, 7 |
+| 2 | Hard | `20261213T201651Z-90181` | `20261213T202029Z-94431` | 11584 | 9.3259e-15 | 365 | 6 |
+| 3 | Easy | `20261213T192525Z-21783` | `20261213T193009Z-26973` | 11888 | 8.3724e-07 | 308 | 7 |
+| 3 | Medium | `20261213T175909Z-4121558` | `20261213T183424Z-4160514` | 11679 | 1.819e-12 | 331 | 4, 7 |
+| 3 | Hard | `20261213T195711Z-61417` | `20261213T200300Z-72007` | 11698 | 1.819e-12 | 308 | 4, 7 |
+| 4 | Easy | `20261213T200743Z-77823` | `20261213T201224Z-83604` | 11988 | 2.4603e-08 | 295 | 5 |
+| 4 | Medium | `20261213T190922Z-6787` | `20261213T191318Z-10599` | 11682 | 5.6843e-14 | 329 | 5 |
+| 4 | Hard | `20261213T165834Z-4049734` | `20261213T170318Z-4055448` | 11551 | 5.2386e-10 | 295 | 5 |
+
+Every row uses the same original repeat and native error policies.
+The number of ticks includes 481 observations after the second launch.
+CPU buyers are zero-based participant IDs whose equipment changed in
+the shop between the settled and launch observations.
+
+### Single Player Medium
+
+Original runs `20261213T164645Z-4034952` and `20261213T165309Z-4043567`
+used seed 10000 and logical script SHA-256
+`1ea914007a12bba00d57473e636f987ad948e58ac2ea1dd3d8899570f09cd2ba`.
+The original semantic repeat was exact. The stock native replay matched
+all discrete fields across 11,655 ticks × 328 values on courses 0 and 1.
+The first binary64 bit difference was P0 VX at tick 360 (8.43e-23).
+The largest absolute error was 1.70774e-10 on P7 VY at 9283, within the
+existing 1e-6 motion policy. Of 44,051 recorded draws, 348 were gameplay
+draws compared to the native stream. Profiles 11–17 persisted in order.
+The 672 account fields, awards, ratings, slot changes and next menu matched.
+
+| Driver | Start | Extras | Rank credits | Settled | After shop | Points | Next slot |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 1700 | 0 | 1200 | 2900 | 2900 | 400 | 2 |
+| 1 | 400 | 100 | 400 | 900 | 900 | 0 | 6 |
+| 2 | 1700 | 0 | 1000 | 2700 | 200 | 300 | 3 |
+| 3 | 400 | 350 | 200 | 950 | 950 | 0 | 7 |
+| 4 | 950 | 350 | 800 | 2100 | 2100 | 200 | 4 |
+| 5 | 400 | 100 | 600 | 1100 | 100 | 100 | 5 |
+| 6 | 500 | 450 | 1400 | 2350 | 1350 | 600 | 1 |
+| 7 | 750 | 0 | 1600 | 2350 | 2350 | 1000 | 0 |
+
+The [pickup ledger](MCR-15-PICKUPS.md#full-race-collections) accounts for
+600 credits. At ticks 880, 1028, 2688, 5628 and 7134 the credited pairs
+(source, victim) were (3,0), (6,1), (6,2), (4,3) and (6,5). The five
+credits contribute 750. A destruction sound at 10721 adds no matrix
+entry. The two zero-point recipients retain their rating order, 1 then 3.
+
+### Four-player Hard
+
+The selector-5 pair above keeps profiles 22–25 across both launches. The
+four human balances, initially 1700 each, become 2900, 3200, 2000 and 2450.
+The 295 gameplay draws out of 26,205 total draws agree with the native
+calls. The maximum error is on P7 VX at tick 5319. P5 spends 2000 before
+race two. P2 and P6 both earn zero points. The finish order ends in 6, 2
+while the stable rating ends in 2, 6. Their starting slots for the next
+race remain 7 and 6 respectively for P2 and P6. This separates driver
+identity, finish order and rating in a natural local race.
+
+### Reader corrections and rejected evidence
+
+The first reader compared a null segment pointer at car +0xaf8 to a native
+index of -1 at tick 0. Initialization at `0x407cf8` and `0x407fa0` clears
+the pointer. The crossing at `0x40cb8e` stores a route reference. The
+reader now validates alignment and bounds against the recorded route base
+and count and hashes the index including the null sentinel. All 328 fields
+participate in the repeat signature.
+
+Run `20261213T164953Z-4039397` lost the runner footer after a shell
+source edit during execution. The profile was restored. This invalid run
+is excluded. In the valid pair the legacy finish stream differed in
+DWORD 3, a constant unused Fun limit (+0x41438). Only mode 2 branches at
+`0x42132e..35` to `0x42142b` and reads this limit at `0x421450`.
+The two initial values were `0x7b494c27` and `0x7ac24c27`. The reader
+requires a constant within each race and hashes the other six words
+exactly. A changing limit, differing meaningful field, incorrect recipient,
+missing release, duplicate settlement or changed tie order fails the
+[asset-free controls](../../tests/test_circuit_ledger.py).
+
+## Second course landing precision
+
+The first input-only single-player Easy league attempt
+`20261213T174113Z-4097255` is diagnostic. The previous journal SHA-256
+`d91faeca9c4a1549e5378d550c20fea7b3c25da3482a4eb08f57c119e18dca7f`
+and the landing-only correction first choose different keys on race five at
+tick 8520. The comparisons below concern only the common inputs on
+race two. These observations do not establish promotion.
+
+For the same pinned build, the first out-of-policy sample in the
+328-field circuit ledger was tick 16312 (race two, tick 4945), row 4
+VX at +0x738. The original had 0.07455229014158249, the port
+0.07455342262983322. The maximum absolute difference during the race
+reached 0.000020816922187805176. The first larger shift after position differences below
+2e−13 occurred at tick 2175 on row 3. VZ at +0x748 was
+0.34431241521153105 versus 0.3443124458259605.
+
+REA Ghidra batch
+`ev_2290d71afb4baba5cae45a0feba5e086605303c161a46e95d0c2ed0b95c9a7d`
+identified the math helpers. In RVA `0xa0a0`, VAs `0x40a263..275`
+compute the face cosine and sine and spill each to a DWORD. The landing
+angle spills at `0x40a41b`. Calls at `0x40a423` and `0x40a430` reach
+`FCOS` at `0x452832` and `FSIN` at `0x452782`. Only then do
+`0x40a428` and `0x40a435` spill to DWORD. The projected terms feed
+the QWORD VZ store at `0x40a4c4` and the shared landing factors.
+
+For the native pre-contact angle `0x1.9a9428p-3`, the float sine
+overload returned `0x1.97d580p-3`. Evaluating in double and storing
+to binary32 gives `0x1.97d57ep-3` and exactly the observed VZ.
+The shared [contact pass](../../src/simulation/physics/contact.cpp)
+now reuses the face pair for all branches and applies the same
+trigonometric rounding at landing. The [synthetic contact regression](../../tests/simulation/original_physics_test.cpp)
+uses the native entry velocity on a synthetic face. The same race-two
+keys then produced a maximum error of 4.55e−13 over 15489 updates
+with no discrete mismatches. The policy remains 1e−6. Other platforms'
+math libraries and general bitwise x87 equivalence remain unverified.
+
+## Recovery controls and near-straight turns
+
+The same diagnostic Easy run continued into course 3. A private
+fixed-input replay used the staged race-indexed keyboard files with
+zero continuation after the stream ended. It reproduced the first
+three race and rating panels. The old inputs did not complete the
+fourth race in the original. This is a rejected league capture,
+retained to localize movement errors. It cannot certify any outcome.
+
+Ghidra resolved the two routines in batches
+`ev_77aa9da694f04f7fe512f4dac7d11916a2bef446df6893126df9b12935b5e516`
+and
+`ev_676dfe266917517fa37670c8d83c6bb77f95a1105bc32002d519ff218958008c`.
+Instruction checks on the pinned EXE isolate two effects.
+
+1. At race-four tick 4122, row 6, yaw at +0x770 was
+   13.419216107125424 in the original and 13.419216108487619 in
+   the landing-corrected port. Health dropped from 21 to 16 on the
+   following update. RVA `0xd2b0` loads the recovery coefficient
+   from +0x880 as a QWORD and spills it to DWORD at VA `0x40d2e8`
+   for steering and `0x40d33b` for throttle. The traction computation
+   at `0x4087e1` still uses the full value. With alpha 89/90 and
+   steering +1 requested, the previous -0x1.3f6f28p-1 becomes
+   -0x1.36322ep-1. The unrounded blend yielded -0x1.363230p-1.
+   The resulting DWORD radius at `0x408b49` changed from
+   1.2203569412231445 to 1.2203570604324341. This recovered the
+   observed yaw and all seven pose and velocity fields at impact.
+2. The next shift exceeded 1e−11 in the same row at tick 10295.
+   X differed by 1.1641532182693481e−10. The first policy breach
+   after the latch correction was row 6 VY at 12397, error 1.29e−6.
+   At VA `0x408fed..409015` the signed angle is stored as QWORD,
+   then cosine and sine return through x87 and spill separately
+   to QWORD. The ordinary CRT paths execute FCOS and FSIN at
+   `0x452832` and `0x452782`. For native turn magnitude
+   `0x1.3985ac7ce3317p-26` and radius `0x1.98782ep+19`, direct
+   binary64 cosine gave `0x1.fffffffffffffp-1`. The extended result
+   rounds to `0x1.ffffffffffffep-1` on the QWORD store. The large
+   radius magnifies that bit when adding the centre at `0x40908d`.
+   The port uses the half-angle identity to round the small decrement
+   on the 64-significand-bit grid close to one. Elsewhere it uses
+   the platform's extended trig overload. This bounds the observed
+   case without claiming full CRT emulation.
+
+The diagnostic widened-trig build compared all 60000 updates of the
+fourth race, eight drivers, 34 discrete fields (including normalized
+route indices) and seven floating fields each. Maximum absolute error
+was 1.4210854715202004e−14, no discrete mismatches, no finish on either
+side. Allowing the pilot to choose new keys changes the fourth race
+starting at tick 11514. The [motion tests](../../tests/simulation/original_physics_test.cpp)
+exercise both control blends and a synthetic radius of 2^19.
+
+### Two-player Hard steering control
+
+Original run `20261213T195206Z-55486` is **invalid for settlement**.
+Seven cars finished before the 11999-update recording limit. The script
+`ab410c5ef1d65c11a6a7c19ce933653c0ff36b8b1f4579d58957c35c75947aa0`
+came from the earlier pilot build. Its first out-of-budget sample was
+driver 1 Y at tick 4758, absolute difference 1.2910187221493175e−6.
+The corrected build agrees up to the first changed steering decision,
+at tick 8892, when its driver 0 supplies mask 5 instead of 1.
+
+To separate pilot feedback from vehicle behavior, the private diagnostic
+fed the original two mask bytes per update back through the existing
+six-tick keyboard latch. It held the same grid and seed. All 11999 updates
+of the 328-field projection passed with the normal 1e−6 continuous bound,
+maximum 1.7763568394002505e−15, exact discrete fields and the same
+unfinished race. The normalized reference digest was
+`ec11b1e3773e3b634404a80818903e2d69d4122063ccb5f408c35a118eea39aa`.
+The raw capture and control are retained under
+`analysis/raw/mcr15/rejected13/`. The independently generated steering
+stream for new recordings is pinned in
+[the ledger scenarios](../qa_harness/championship_ledger.py).
+
+## Ten-race cancellation controls
+
+**Static evidence.** REA with Ghidra 12.2 returned all five requested
+procedures for the executable above, evidence
+`ev_319b0f8dc8124eec8b798c89595569ea3ae1850eeeefbd3d676ca2ca1e237c0d`.
+The batch covered RVAs `0x1efe0`, `0x1f960`, `0x231b0`, `0x1b1c0` and
+`0x19580`. The instructions resolve two ambiguities in the pseudocode.
+
+- At VA `0x423380..0x42338e`, a comparison with `0x1b` sets the byte
+  at `+0x414ad` for Escape. This is an instruction range outside the
+  recognized procedures in the inventory. The race loop reads it at
+  `0x41f1af`, clears it at `0x41f1c1` and passes a pointer to the result
+  at `0x41f1cd..0x41f1d6`. Ghidra omitted this stack argument. The
+  handler stores 2 through it at `0x41fb4a` after caching the ordering.
+- The zero branch at `0x41f97b..0x41f983` selects the offline dialogs.
+  The shared circuit setup stores zero at `+0x16d8` at `0x421f29`.
+  `0x41fa99..0x41fab0` therefore opens template `0x65` with Ok and
+  Cancel race. Time Trial stores one at `0x422303` and selects `0x8f`,
+  adding Start again. The separate template `0x85` has the network
+  controls including Leave Game and Kick. The decrement at `0x41fafa`
+  followed by subtraction of `0x42f` at `0x41fafd` selects control
+  `0x430` for Cancel race. The dialog and caption dump verifies both
+  labels and IDs. This corrects the earlier [Fun pause
+  interpretation](FUN-MODE-RULE-STATIC.md).
+
+**Input-only observations.** The [league checker](../qa_harness/championship_league.py)
+uses seed 10000, Easy, stock purchases and ordinary menu actions. After
+1,200 updates, the [observer](../qa_harness/shim/qa_circuit_ledger.h)
+posts Escape down and up to the active game window. The isolated runner
+then clicks Cancel race at (320, 260) and acknowledges each panel.
+It supplies no race result, qualification flags or balances. The last
+movement tick is 1199 and the runout counter remains 600. The native
+replay uses the same keys and calls `RaceSession::complete` with
+`RaceExit::cancelled` after the corresponding update.
+
+| Case | Original run | Independent repeat | Gameplay draws | After final tick | Pickup releases | Maximum absolute error |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| Single Player | `20261213T222546Z-334266` | `20261213T224508Z-379947` | 1188 | 115 | 18 | 3.553e−15 |
+| Two local players | `20261213T221232Z-308050` | `20261213T223516Z-359383` | 1099 | 58 | 22 | 6.662e−16 |
+
+Each run matched 12,000 updates of 328 fields, every award and all ten
+ratings. The first floating-point bit difference was P0 VX at tick 360,
+8.4261e−23. The motion tolerance is 1e−6. Discrete fields match exactly.
+All humans finished on zero points. The local notices were Alpha then
+Bravo. The primary captures `picker-qa-57.ppm` and `picker-qa-58.ppm`
+show the two names. All four runs returned to the frontend without
+playing the ending. All eight 614-byte championship areas retained
+their prior contents. The two pairs passed strict original repeats,
+including 6,961 and 9,293 RNG calls across all streams respectively.
+
+**First rejected check.** The reader originally rejected the last 58
+draws of the local run as trailing events. At `0x41a0e4..0x41a119` the
+coordinator builds CPUs for failed rows before testing for no remaining
+humans at `0x41a1da`. The original made two calls each at return sites
+`0x41b867` and `0x41b978`, 53 at `0x41bb62` and one at `0x41bc52`.
+The native session already emitted the same calls. The [reader](../qa_harness/championship_ledger.py)
+now includes these setup calls in the exact site, state and value
+comparison even when the next grid never opens. A presentation draw
+must precede setup and belong to the actual last movement tick. The
+bounded command window ends at tick 24 and cannot identify that tick.
+[Negative tests](../../tests/test_circuit_ledger.py) reject a missing
+pause, a one-update shift, reordered notices and draws in the wrong phase.
+
+Reproduce with [the league procedure](../../docs/QA-HARNESS.md#uninterrupted-league-observations)
+and the observer built with `--circuit-pause` (SHA-256
+`f3f56486e3ed4373db3d339f6eb57b1b60b5aa2d209941f33ba16ac0367725f8`).
+For the caption IDs, run
+`python3 analysis/scripts/dump_frontend_dialogs.py original/asphalt-duell/AsphaltDuell.exe --strings`.
+The first probe timed out before the race and the second supplied a
+DirectInput mask without opening Pause. The shorter Escape control
+`20261213T220707Z-296955` reached race two after 600 updates. These
+three probes contribute no ten-race comparisons.
+
+The observations do not cover every interruption time, every simultaneous
+object overlap, the network branch or host desktop timing.

@@ -1,4 +1,4 @@
-"""Circuit command observations for an opening grid with humans before CPUs.
+"""Circuit command observations for a grid with one or more human rows.
 
 Each decision encloses exactly one input latch. Verify both the live call stack
 and the permitted side effects before exposing a compact replay command.
@@ -49,13 +49,25 @@ def decode(data: bytes, end: int, frames, controls, *, controller: bytes | None 
     return decode_grid(data, end, frames, controls, players=2, controller=controller)[1]
 
 
+def route_index(pointer, base, count):
+    """Resolve +0xaf8 against the launch's CPU route table, never a native position."""
+    require(base and 0 < count <= 32768 and
+            (not pointer or (0 <= pointer-base < count*60 and (pointer-base) % 60 == 0)),
+            "invalid CPU route address")
+    return (pointer-base)//60 if pointer else -1
+
+
 def decode_grid(data: bytes, end: int, frames, controls, *, players: int, controller: bytes | None = None,
-                sequence_start: int = 0, additional_controls=()):
+                sequence_start: int = 0, additional_controls=(), human_rows=None):
     """Reject missing, extra, reordered or unsupported writes before admitting a grid."""
     require(2 <= players <= 8 and all(len(frame.cars) == players for frame in frames),
             "wrong participant count")
     streams = (controls, *additional_controls)
     humans = len(streams)
+    if human_rows is None:
+        human_rows = tuple(range(humans))
+    require(len(human_rows) == humans and len(set(human_rows)) == humans
+            and all(0 <= i < players for i in human_rows), "invalid human rows")
     require(humans < players, "expected at least one computer")
     computers = players - humans
     require(0 <= end <= 4000 and len(frames) == end+3 and all(len(stream) == end+1 for stream in streams),
@@ -117,12 +129,12 @@ def decode_grid(data: bytes, end: int, frames, controls, *, players: int, contro
         require(targets == (*a[10:13], a[12]), f"incorrect latch result at tick {tick}")
         return a, b
 
-    decisions = {i: [] for i in range(humans, players)}
+    decisions = {i: [] for i in range(players) if i not in human_rows}
     previous_command = {}
     for tick in range(-1, end+1):
         draws = frames[tick+1].draws
         if tick >= 0 and tick % 6 == 0:
-            for who, stream in enumerate(streams):
+            for who, stream in zip(human_rows, streams, strict=True):
                 human, _ = latch(HUMAN, 3)
                 observation(human)
                 require(human[10:13] == struct.unpack("<3I", struct.pack("<ffI", *stream[tick])),
@@ -180,10 +192,7 @@ def decode_grid(data: bytes, end: int, frames, controls, *, players: int, contro
                             f"unexpected controller write {lo:#x} at tick {tick}")
                 base, _, count = struct.unpack_from("<3I", before, 0x154)
                 ptr, = struct.unpack_from("<I", enter[-1], 0xaf8-CAR_START)
-                require(base and 0 < count <= 32768 and
-                        (not ptr or (0 <= ptr-base < count*60 and (ptr-base) % 60 == 0)),
-                        f"invalid CPU route address at tick {tick}")
-                segment = (ptr-base)//60 if ptr else -1
+                segment = route_index(ptr, base, count)
                 if fresh and active:
                     require(struct.unpack_from("<i", after, 0x160)[0] == segment,
                             f"wrong CPU segment at tick {tick}")

@@ -666,6 +666,17 @@ static uint32_t g_fun_duel_emp_trace = 0U;
  * too (default 0: batch only, as before). Research only. */
 static uint32_t g_fun_p1_input_script = 0U;
 static uint32_t g_fun_finish_trace = 0U;
+#ifdef MCR_QA_CIRCUIT_LEDGER
+static uint32_t g_circuit_ledger = 0U;
+static uint32_t g_circuit_races = 0U;
+#define CIRCUIT_MAX_TICKS 60000U
+static uint8_t g_circuit_keys[3U*CIRCUIT_MAX_TICKS + 2U];
+static uint32_t g_circuit_key_ticks = 0U;
+
+static uint8_t circuit_mask(uint32_t tick, unsigned channel) {
+    return tick < g_circuit_key_ticks ? g_circuit_keys[3U*tick + channel] : 0U;
+}
+#endif
 static uint32_t g_fun_upgrade_trace = 0U;
 static uint32_t g_audio_trace = 0U;
 static uint32_t g_frontend_audio_trace = 0U;
@@ -837,7 +848,12 @@ static void flush_hook_capture_rows(void) {
     if (g_sf_trace_handle != INVALID_HANDLE_VALUE) {
         DWORD written = 0;
         WriteFile(g_sf_trace_handle, buf, (DWORD)(p - buf), &written, 0);
-        FlushFileBuffers(g_sf_trace_handle);
+#ifdef MCR_QA_BATCH_DIAGNOSTICS
+        /* This diagnostic has no live consumer during a campaign.
+         * Write every record now, sync once per simulated second. */
+        if (g_sim_ticks % 120U == 0U)
+#endif
+            FlushFileBuffers(g_sf_trace_handle);
     }
 }
 
@@ -892,6 +908,9 @@ static int is_countdown_frozen(const uint8_t* coord) {
 }
 
 static uint16_t lookup_batch_mask(uint32_t sim_tick) {
+#ifdef MCR_QA_CIRCUIT_LEDGER
+    if (g_circuit_races) return circuit_mask(sim_tick, 0U);
+#endif
     uint16_t mask = 0U;
     for (uint32_t i = 0; i < g_num_key_spans; ++i) {
         if (sim_tick >= g_key_spans[i].start_tick && sim_tick < g_key_spans[i].end_tick) {
@@ -902,6 +921,9 @@ static uint16_t lookup_batch_mask(uint32_t sim_tick) {
 }
 
 static uint8_t lookup_p1_key_mask(uint32_t sim_tick) {
+#ifdef MCR_QA_CIRCUIT_LEDGER
+    if (g_circuit_races) return circuit_mask(sim_tick, 1U);
+#endif
     uint8_t mask = 0U;
     for (uint32_t i = 0; i < g_num_p1_key_spans; ++i) {
         if (sim_tick >= g_p1_key_spans[i].start_tick && sim_tick < g_p1_key_spans[i].end_tick) {
@@ -912,6 +934,9 @@ static uint8_t lookup_p1_key_mask(uint32_t sim_tick) {
 }
 
 static uint8_t lookup_p2_key_mask(uint32_t sim_tick) {
+#ifdef MCR_QA_CIRCUIT_LEDGER
+    if (g_circuit_races) return circuit_mask(sim_tick, 2U);
+#endif
     uint8_t mask = 0U;
     for (uint32_t i = 0; i < g_num_p2_key_spans; ++i) {
         if (sim_tick >= g_p2_key_spans[i].start_tick && sim_tick < g_p2_key_spans[i].end_tick) {
@@ -1236,6 +1261,12 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_emp_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_FINISH_TRACE")) {
         g_fun_finish_trace = parse_u32(val, 0);
+#ifdef MCR_QA_CIRCUIT_LEDGER
+    } else if (c_streq(key, "CIRCUIT_LEDGER")) {
+        g_circuit_ledger = parse_u32(val, 0) == 1U;
+    } else if (c_streq(key, "CIRCUIT_RACES")) {
+        g_circuit_races = parse_u32(val, 0);
+#endif
     } else if (c_streq(key, "AUDIO_TRACE")) {
         g_audio_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FRONTEND_AUDIO_TRACE")) {
@@ -3275,7 +3306,24 @@ typedef struct HookSite {
     void*       hook_fn;
 } HookSite;
 
+#ifdef MCR_QA_CIRCUIT_LEDGER
+static uint32_t oracle_bad;
+static void oracle_append(HANDLE*, const char*, const void*, uint32_t);
+#include "qa_circuit_ledger.h"
+#endif
+
 static const HookSite g_hook_sites[] = {
+#ifdef MCR_QA_CIRCUIT_LEDGER
+#ifdef MCR_QA_CIRCUIT_ENDING
+    { "circuit_film", 0x0041A18BU, CIRCUIT_FILM_VA, (void*)observe_circuit_film },
+    { "circuit_local_film", 0x0041A1CCU, CIRCUIT_FILM_VA, (void*)observe_circuit_film },
+    { "circuit_menu", 0x004501B7U, CIRCUIT_MENU_VA, (void*)observe_circuit_menu },
+#endif
+    { "circuit_rating", 0x00437039U, CIRCUIT_RATING_VA, (void*)observe_circuit_rating },
+    { "circuit_launch", 0x00419a66U, CIRCUIT_LAUNCH_VA, (void*)observe_circuit_launch },
+    { "circuit_rows", 0x0041b059U, CIRCUIT_ROWS_VA, (void*)observe_circuit_rows },
+    { "circuit_panel", 0x00419e47U, CIRCUIT_PANEL_VA, (void*)observe_circuit_panel },
+#endif
     { "cosmetic_full_405267", 0x00405267U, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_full },
     { "cosmetic_full_405283", 0x00405283U, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_full },
     { "cosmetic_full_409b50", 0x00409B50U, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_full },
@@ -3419,6 +3467,9 @@ static int install_hooks_fail_closed(void) {
     /* Pass 1: fail-closed verification of every 5-byte call rel32 signature. */
     for (unsigned int i = 0; i < count; ++i) {
         const HookSite* s = &g_hook_sites[i];
+#ifdef MCR_QA_CIRCUIT_LEDGER
+        if (!g_circuit_ledger && is_circuit_hook(s)) continue;
+#endif
         if ((s->hook_fn == (void*)hook_swarmer_smoke_pass || s->hook_fn == (void*)hook_swarmer_smoke_sorted) && !g_fun_swarmer_order_trace) continue;
         if (s->hook_fn == (void*)hook_car_effect_after_movement && !g_fun_car_effect_state) continue;
         if (s->hook_fn == (void*)hook_rear_bounds && !g_fun_rear_order_trace) continue;
@@ -3474,6 +3525,9 @@ static int install_hooks_fail_closed(void) {
     /* Pass 2: atomic per-site rel32 redirect. */
     for (unsigned int i = 0; i < count; ++i) {
         const HookSite* s = &g_hook_sites[i];
+#ifdef MCR_QA_CIRCUIT_LEDGER
+        if (!g_circuit_ledger && is_circuit_hook(s)) continue;
+#endif
         if ((s->hook_fn == (void*)hook_swarmer_smoke_pass || s->hook_fn == (void*)hook_swarmer_smoke_sorted) && !g_fun_swarmer_order_trace) continue;
         if (s->hook_fn == (void*)hook_car_effect_after_movement && !g_fun_car_effect_state) continue;
         if (s->hook_fn == (void*)hook_rear_bounds && !g_fun_rear_order_trace) continue;
@@ -3731,6 +3785,10 @@ static void write_rgb565_ppm_full(
 
     char path[128];
     char* fp = append_str(path, QA_FRAMES_FULL_DIR "\\frame_full_");
+#ifdef MCR_QA_CIRCUIT_SEASON
+    fp = append_u32(fp, g_fun_matches);
+    fp = append_str(fp, "_");
+#endif
     fp = append_u32_pad6(fp, sim_tick);
     fp = append_str(fp, ".ppm");
     *fp = '\0';
@@ -3780,6 +3838,13 @@ static void pump_win32_messages(void) {
 
 static void finish_and_exit_cleanly(const char* final_state) {
     g_race_coord = 0;
+#ifdef MCR_QA_BATCH_DIAGNOSTICS
+    if (g_sf_trace_handle != INVALID_HANDLE_VALUE) {
+        FlushFileBuffers(g_sf_trace_handle);
+        CloseHandle(g_sf_trace_handle);
+        g_sf_trace_handle = INVALID_HANDLE_VALUE;
+    }
+#endif
     if (g_telem_handle != INVALID_HANDLE_VALUE) {
         FlushFileBuffers(g_telem_handle);
         CloseHandle(g_telem_handle);
@@ -3988,6 +4053,22 @@ static void __fastcall hook_fun_candidate_builder(void* course, uint32_t unused_
 }
 
 static char __fastcall hook_init_step(void* coord) {
+#ifdef MCR_QA_CIRCUIT_LEDGER
+    if (g_circuit_races) {
+        ++g_fun_matches;
+        if (!load_circuit_inputs()) {
+            write_log_line("ERROR invalid circuit replay inputs");
+            oracle_bad = 1U;
+            finish_and_exit_cleanly("ERROR");
+            return 0;
+        }
+        oracle_phase = oracle_polls = 0U;
+        if (g_fun_matches == g_circuit_races) {
+            g_max_sim_ticks = g_fun_second_end + 1U;
+            g_fun_oracle_end = g_fun_second_end;
+        }
+    } else
+#endif
     if (g_fun_second_end) {
         ++g_fun_matches;
         if (g_fun_matches == 2U) {
@@ -4046,6 +4127,9 @@ static uint32_t __cdecl hook_clk_virtual(void) {
 }
 
 static uint32_t __cdecl hook_msg_pump(void) {
+#ifdef MCR_QA_CIRCUIT_PAUSE
+    request_circuit_pause();
+#endif
     /* Headless Xvfb captures can trigger focus-loss (engine_root+0xc5cc == 1), which
      * causes FUN_00426870 to spin forever inside GetMessageA waiting for focus. */
     pump_win32_messages();
@@ -4863,6 +4947,9 @@ static char __fastcall hook_loop_step(void* coord) {
     oracle_phase = 2U;
     char ok = real_fn(coord);
     oracle_checkpoint(cptr, 2U);
+#ifdef MCR_QA_CIRCUIT_LEDGER
+    observe_circuit_tick(cptr, active_mask);
+#endif
     oracle_phase = 3U;
 
     /* Research-only Keep probe. Let the original contact path award its
@@ -5513,7 +5600,11 @@ static char __fastcall hook_loop_step(void* coord) {
 
     /* Snapshot the five persistent driver audio handles after the race step.
      * These are queue state/parameters, not proof of DirectSound playback. */
-    if (g_audio_trace && g_in_race && coord) {
+    if (g_audio_trace && g_in_race && coord
+#ifdef MCR_QA_CIRCUIT_LEDGER
+        && (!g_circuit_ledger || g_sim_ticks % 120U == 0U)
+#endif
+    ) {
         const uint8_t* car = cptr + OFF_COORD_CAR0;
         const uint32_t queue_address = rd_u32(car, 0xa6cU);
         if (queue_address >= 0x10000U && queue_address < 0x7fff0000U) {

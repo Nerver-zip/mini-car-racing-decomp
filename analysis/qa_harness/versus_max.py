@@ -17,7 +17,7 @@ def main():
         print("Missing local DAT for the full-grid launch")
         return 77
     verify_dat(args.dat)
-    for money, armor in ((160000, 0), (162000, 5)):
+    for money, armor in ((160000, 0), (162000, 0), (162000, 5)):
         result = subprocess.run([
             args.native, args.dat, "--course", "0", "--computers", "7", "--money", str(money),
             "--upgrade", "5", "--armor", str(armor), "--sample-direction", "453",

@@ -38,9 +38,10 @@ the commercial executable, textures, sounds and other proprietary assets.
 
 ### Build and test without game files
 
-Both presets use CMake 3.21 or newer, Ninja and a C++20 compiler. Python 3
-enables additional checks. Start with `core` for the portable libraries,
-CLI tools and tests. This preset needs no SDL or OpenGL.
+Both presets use CMake 3.21 or newer, Ninja and a C++20 compiler. The
+full test suite uses Python 3 and NumPy for the asset-free image comparison
+checks. Start with `core` for the portable libraries, CLI tools and tests.
+This preset needs no SDL or OpenGL.
 
 ```sh
 cmake --preset core
@@ -100,7 +101,9 @@ For **local Championship**, choose Multiplayer without networking, select
 the drivers and Championship. Check each driver's controls for overlapping
 keys. Each player buys a car and presses Start in turn. The last Start launches
 one shared race with a view per remaining player. Local promotions stay in
-memory. See [the current limits](docs/HANDOFF.md#where-to-start-championship)
+memory. On the Moon, the final rating determines the champions. Each eliminated
+driver gets a notice. If a human wins, the ending film plays before the main
+menu returns. See [the current limits](docs/HANDOFF.md#where-to-start-championship)
 for the evidence behind these routes.
 
 ### Inspect local data

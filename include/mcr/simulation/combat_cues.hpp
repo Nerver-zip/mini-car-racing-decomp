@@ -38,9 +38,8 @@ struct CombatCueEvent {
     // terrain_impact events only: the expiry the sound is chosen from through
     // audio::terrain_impact_sound_for_expiry(terrain_reason, weapon_id).
     audio::TerrainExpiry terrain_reason{audio::TerrainExpiry::ground};
-    // collision_barrier spark events only (opt-in presentation data): the SetVolume byte
-    // that FUN_00443fc0 stores on the spark record. Absent for every other event; a
-    // consumer that ignores it plays the key exactly as before.
+    // Optional SetVolume byte stored by FUN_00443fc0, including positional
+    // driver contacts, wall impacts and ranked finishes.
     std::optional<std::uint8_t> volume{};
     // Resolved original table key when the shared RNG was supplied.
     std::optional<audio::SoundId> resolved_sound{};

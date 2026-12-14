@@ -118,7 +118,7 @@ public:
         });
     }
 
-    // Both pickups use contact radius 0.05. The recorded world-41 ammo
+    // Money uses radius 0.04, armor and ammo 0.05. The world-41 ammo
     // object is raised by 0.01 after placement; other themes remain unverified.
     Collected collect(std::span<Target> targets) {
         prune_evicted();

@@ -122,6 +122,9 @@ struct NativeOriginalDriveLoopCallbacks {
 };
 
 struct NativeOriginalDriveLoopOptions {
+    // The standalone viewer owns diagnostic shortcuts and a live title.
+    // Menu races reserve the keyboard for driver bindings and pause.
+    bool frontend_session{};
     std::optional<std::filesystem::path> record_trace_path;
     std::optional<std::filesystem::path> diagnostic_trace_path;
     bool collect_diagnostics{};

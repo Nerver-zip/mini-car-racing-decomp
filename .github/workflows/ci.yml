@@ -66,6 +66,7 @@ jobs:
             mesa-utils \
             ninja-build \
             python3 \
+            python3-numpy \
             python3-pil \
             xauth \
             xserver-xorg-core \
@@ -75,14 +76,14 @@ jobs:
           printf 'image: ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db\n'
           dpkg-query -W -f='${Package} ${Version}\n' \
             build-essential ccache cmake git libgl-dev libgl1-mesa-dri \
-            libglx-mesa0 libsdl3-dev mesa-utils ninja-build python3 python3-pil \
+            libglx-mesa0 libsdl3-dev mesa-utils ninja-build python3 python3-numpy python3-pil \
             xauth xserver-xorg-core xvfb
           cmake --version | sed -n '1p'
           g++ --version | sed -n '1p'
           ninja --version
           ccache --version | sed -n '1p'
           python3 --version
-          python3 -c "import PIL; print(f'Pillow {PIL.__version__}')"
+          python3 -c "import numpy, PIL; print(f'NumPy {numpy.__version__}, Pillow {PIL.__version__}')"
           # Fail before configure if a required tool is absent; otherwise CMake
           # would warn and silently omit the headless renderer tests.
           command -v ccache glxinfo xvfb-run

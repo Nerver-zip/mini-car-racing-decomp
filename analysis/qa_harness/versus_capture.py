@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -79,7 +80,21 @@ def capture(name, out):
     capture_observation(out, *plan(name, digest(SHIM_DLL)))
 
 
-def capture_observation(out, contract, config, *, timeout=420, multiplayer=True, profile=None):
+@contextmanager
+def profile_lock(directory):
+    # The Wine runner locks its prefix after the harness has staged the INI.
+    # Reserve the entire backup, observation and restore interval here.
+    import fcntl
+    with (directory / ".observation.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise ValueError("another observation owns the dedicated profile") from error
+        yield
+
+
+def capture_observation(out, contract, config, *, timeout=420, multiplayer=True, profile=None,
+                        circuit_keys=(), preserve_profile=False, audio_runtime=None):
     """Use the isolated runner with a synthetic single-player profile and entry gates."""
     require(out.resolve().parent == DIRECTORY.resolve(), "unexpected output location")
     require(digest(EXE) == fc.EXE_SHA and digest(DAT) == fc.DAT_SHA, "canonical media required")
@@ -88,9 +103,18 @@ def capture_observation(out, contract, config, *, timeout=420, multiplayer=True,
     if multiplayer:
         gates += (refs / "mp_entry.bin",)
     require(all(ref.is_file() for ref in gates[1:]), "missing private entry references")
+    with profile_lock(DIRECTORY):
+        _capture_locked(out, contract, config, timeout, profile, circuit_keys, preserve_profile,
+                        gates, audio_runtime)
+
+
+def _capture_locked(out, contract, config, timeout, profile, circuit_keys, preserve_profile,
+                    gates, audio_runtime):
     out.mkdir(exist_ok=False)
     io = out / "qa-io"
     io.mkdir()
+    for index, data in enumerate(circuit_keys, 1):
+        (io / f"circuit{index}.keys").write_bytes(data)
     cfg = out / "config.txt"
     cfg.write_text(config, encoding="ascii")
     (out / "plan.json").write_text(json.dumps(contract, indent=2))
@@ -100,9 +124,15 @@ def capture_observation(out, contract, config, *, timeout=420, multiplayer=True,
             args += ["--click-gated", *map(str, step), str(gates[i]), "60"]
         else:
             args += ["--click-after", *map(str, step)]
+    if contract.get("trace_bpf"):
+        args += ["--qa-trace-bpf"]
+    for action in contract.get("qa_clicks", ()):
+        args += ["--qa-click-on", *map(str, action)]
     for when in contract.get("menu_frames", ()):
         args += ["--capture-at", str(when)]
     env = {k: v for k, v in os.environ.items() if k not in UNSET_ENV}
+    if audio_runtime is not None:
+        env["MCR03_AUDIO_RUNTIME_DIR"] = str(audio_runtime)
     env.update(MCR03_TIMEOUT_SECONDS=str(timeout), MCR03_CAPTURE_SCREEN="1", MCR03_CAPTURE_DELAY_SECONDS=str(contract["route"][-1][0]+44))
     before = digest(PROFILE) if PROFILE.exists() else None
     backup = out / "profile-before.ini"
@@ -120,9 +150,16 @@ def capture_observation(out, contract, config, *, timeout=420, multiplayer=True,
                              text=True, capture_output=True)
         (out / "runner_stdout.log").write_text(run.stdout)
         (out / "runner_stderr.log").write_text(run.stderr)
-        evidence, = [s.removeprefix("Evidence directory: ") for s in run.stdout.splitlines()
-                     if s.startswith("Evidence directory: ")]
-        manifest.update(runner_exit=run.returncode, evidence_dir=evidence)
+        manifest["runner_exit"] = run.returncode
+        evidence = [s.removeprefix("Evidence directory: ") for s in run.stdout.splitlines()
+                    if s.startswith("Evidence directory: ")]
+        require(len(evidence) == 1, f"missing or duplicate evidence path (runner exit {run.returncode}, "
+                f"see {out / 'runner_stderr.log'})")
+        manifest["evidence_dir"] = evidence[0]
+        if preserve_profile and PROFILE.exists():
+            saved = out / "profile-after.ini"
+            shutil.copy2(PROFILE, saved)
+            manifest["profile_after_sha256"] = digest(saved)
         fc.verify_runner(out, manifest)
         require(not run.returncode and digest(SHIM_DLL) == contract["shim_sha256"], "runner or shim changed")
         manifest["status"] = "observed"
@@ -141,7 +178,8 @@ def capture_observation(out, contract, config, *, timeout=420, multiplayer=True,
         require(restored, "profile restore failed")
 
 
-def validate_observation(name, root, plan, channels):
+def observation_metadata(root):
+    """Admit a completed run and its recorded input schedule before reading captures."""
     m = json.loads((root / "manifest.json").read_text())
     require(m["status"] == "observed" and m["profile_restored"] is True and m["runner_exit"] == 0,
             "unfinished observation")
@@ -149,9 +187,21 @@ def validate_observation(name, root, plan, channels):
         require(digest(root / "profile-before.ini") == m["profile_before_sha256"], "changed profile backup")
     require(digest(root / "plan.json") == m["plan_sha256"], "changed observation plan")
     p = json.loads((root / "plan.json").read_text())
+    fc.verify_runner(root, m)
+    if p.get("qa_clicks"):
+        evidence = Path(m["evidence_dir"])
+        actual = (evidence / "qa-clicks.txt").read_text().splitlines()
+        expected = [" ".join(map(str, (i, *row))) for i, row in enumerate(p["qa_clicks"], 1)]
+        require(actual == expected, "missing or reordered QA menu actions")
+        require(all((evidence / f"picker-qa-{i}.ppm").stat().st_size > 0
+                    for i in range(1, len(actual)+1)), "missing QA menu frame")
+    return m, p
+
+
+def validate_observation(name, root, plan, channels):
+    m, p = observation_metadata(root)
     expected, config = plan(name, p["shim_sha256"])
     require(p == expected and len(bytes.fromhex(p["shim_sha256"])) == 32, "wrong observation plan")
-    fc.verify_runner(root, m)
     io = root / "qa-io"
     fc.verify_channels(io, m["outputs"], channels=channels)
     require((root / "config.txt").read_bytes() == (io / "config.txt").read_bytes() == config.encode("ascii"),

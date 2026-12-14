@@ -117,7 +117,7 @@ void test_simultaneous_checkpoints() {
 void test_countdown_stage_schedule() {
     TimeTrialSession s(make_config());
     auto car = make_car(-5.0);
-    CHECK(s.countdown_stage() == 0 && !s.green());
+    CHECK(s.countdown_stage() == 0 && !s.green() && s.lamp_flag());
     // Step k (0-based) matches the original's sim_tick k: stages 1/2/3 first
     // appear at k = 119 / 239 / 359 (observed in the false_start_long capture).
     for (int k = 0; k < 1200; ++k) {
@@ -144,6 +144,9 @@ void test_countdown_stage_schedule() {
     }
     tick(s, car);
     CHECK(s.countdown_stage() == -1 && s.green());
+    CHECK(s.lamps() == 0 && !s.lamp_flag());
+    tick(s, car);
+    CHECK(!s.lamp_flag());
     // Pre-green tick counters stay zero (0x42111e..0x421126) and then run.
     TimeTrialSession t(make_config());
     auto car2 = make_car(-5.0);
@@ -206,9 +209,12 @@ void test_false_start_destroys_and_pins_respawn() {
     while (s.countdown_stage() < kCountdownGreenStage) tick(s, car);
     CHECK(!car.car_active);
     CHECK(car.fun_last_damage_source == car.fun_self_index);
+    car.throttle_dir = 1U;
+    car.barrier_pose = BarrierPose::undefined_ground;
     int guard = 0;
     while (!car.car_active && guard++ < 1000) tick(s, car);
     CHECK(car.car_active && car.current_health == 80);
+    CHECK(car.throttle_dir == 0U && car.barrier_pose == BarrierPose::valid);
     CHECK(car.fun_last_damage_source == -1);
     CHECK(std::abs(car.pos_y) < 1e-6 && std::abs(car.pos_x - (-0.15)) < 1e-6);
     CHECK(std::abs(car.pos_z - 0.2) < 1e-6 && car.speed == 0.0);

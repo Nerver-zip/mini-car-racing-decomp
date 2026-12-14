@@ -2,6 +2,11 @@
  "executable_sha256": "75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af",
  "evidence": {
     "localedges": "analysis/evidence/FRONTEND-LOCAL-EDGES.md",
+  "mcr15accounts": "analysis/evidence/MCR-15-ACCOUNTING.md",
+  "mcr15progress": "analysis/evidence/MCR-15-PROGRESSION.md",
+  "mcr15ending": "analysis/evidence/MCR-15-ENDING.md",
+  "versusresults": "analysis/evidence/MCR-14-RESULTS.md",
+  "funrules": "analysis/evidence/FUN-MODE-RULE-STATIC.md",
   "graph": "docs/FRONTEND-STATE-GRAPH.md",
   "inv": "analysis/evidence/FRONTEND-INVESTIGATION.md",
   "multi": "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
@@ -894,7 +899,7 @@
    "edges": [
     "overall_rating overall_rating_ok[outcome=not_qualified] -> not_qualified:transitioned"
    ]},
-  {"status": "observed", "evidence": "postrace", "quote": "After the tenth rating with the first place (state-injected)",
+  {"status": "observed", "evidence": "mcr15progress", "quote": "After the tenth rating, Ok opened New League",
    "edges": [
     "overall_rating overall_rating_ok[outcome=new_league] -> new_league:transitioned"
    ]},
@@ -902,7 +907,7 @@
    "edges": [
     "not_qualified not_qualified_ok -> main_menu:transitioned"
    ]},
-  {"status": "observed", "evidence": "postrace", "quote": "`Ok` opens the game menu with `League B`",
+  {"status": "observed", "evidence": "mcr15progress", "quote": "a second Ok returned to the game menu.",
    "edges": [
     "new_league new_league_ok -> championship_menu:transitioned"
    ]},
@@ -1267,6 +1272,40 @@
     "drivers open_driver_configuration[row=none] -> drivers:ignored",
     "drivers open_driver_delete_confirmation[row=none] -> drivers:ignored",
     "drivers open_new_driver -> drivers:ignored"
+   ]},
+  {"status": "observed", "evidence": "mcr15accounts", "quote": "The local notices were Alpha then Bravo.",
+   "edges": [
+    "not_qualified not_qualified_ok[notices=more] -> not_qualified:transitioned"
+   ]},
+  {"status": "observed", "evidence": "mcr15progress", "quote": "On Hard, Rating opened Alpha's notice and Delta's notice opened New League.",
+   "edges": [
+    "not_qualified not_qualified_ok[outcome=new_league] -> new_league:transitioned",
+    "overall_rating overall_rating_ok[outcome=new_league,notices=yes] -> not_qualified:transitioned"
+   ]},
+  {"status": "observed", "evidence": "mcr15ending", "quote": "Rating opened Bravo's notice. Dismissing it started film 359 and the game returned to the frontend.",
+   "edges": [
+    "not_qualified not_qualified_ok[outcome=winner] -> main_menu:transitioned",
+    "overall_rating overall_rating_ok[outcome=winner,notices=yes] -> not_qualified:transitioned"
+   ]},
+  {"status": "observed", "evidence": "mcr15ending", "quote": "Both Single Player victories went directly from Rating to the film and then to frontend dispatch.",
+   "edges": [
+    "overall_rating overall_rating_ok[outcome=winner] -> main_menu:transitioned"
+   ]},
+  {"status": "static", "evidence": "keyboard", "quote": "no control 2: Escape ignored",
+   "edges": [
+    "overall_rating key_escape[game=fun] -> overall_rating:ignored",
+    "overall_rating key_escape[game=versus] -> overall_rating:ignored",
+    "overall_rating key_escape[outcome=new_league,notices=yes] -> overall_rating:ignored",
+    "overall_rating key_escape[outcome=winner,notices=yes] -> overall_rating:ignored",
+    "overall_rating key_escape[outcome=winner] -> overall_rating:ignored"
+   ]},
+  {"status": "observed", "evidence": "funrules", "quote": "and the second returned to the Fun course selector.",
+   "edges": [
+    "overall_rating overall_rating_ok[game=fun] -> course_selector:transitioned"
+   ]},
+  {"status": "observed", "evidence": "versusresults", "quote": "Race results, Overall Rating and the game menu with 3100.",
+   "edges": [
+    "overall_rating overall_rating_ok[game=versus] -> championship_menu:transitioned"
    ]}
  ],
  "missing": [

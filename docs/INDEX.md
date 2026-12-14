@@ -243,11 +243,13 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/MCR-15-ROSTER.md](../analysis/evidence/MCR-15-ROSTER.md) | CPU profiles, initial garage budgets and purchase order. |
 | [analysis/evidence/MCR-15-PROGRESSION.md](../analysis/evidence/MCR-15-PROGRESSION.md) | Advancement, replacement budget and promotion save intent. |
 | [analysis/evidence/MCR-15-LOCAL.md](../analysis/evidence/MCR-15-LOCAL.md) | Local driver mapping, simultaneous input and viewport evidence. |
+| [analysis/evidence/MCR-15-BOUNDARIES.md](../analysis/evidence/MCR-15-BOUNDARIES.md) | Race-to-race steering, cancelling wall normals, reactivation and terrain precision. |
 | [analysis/evidence/MCR-15-MOON.md](../analysis/evidence/MCR-15-MOON.md) | Moon resources and vehicle setup adjustments. |
 | [analysis/evidence/MCR-15-RESTORE.md](../analysis/evidence/MCR-15-RESTORE.md) | Saved roster and CPU queue setup during a load. |
 | [analysis/evidence/MCR-15-ENDING.md](../analysis/evidence/MCR-15-ENDING.md) | Terminal qualification sequence and DAT 359 playback. |
 | [analysis/evidence/MCR-15-VIEWS.md](../analysis/evidence/MCR-15-VIEWS.md) | Split-screen viewport geometry and per-seat rendering. |
 | [analysis/evidence/MCR-15-PICKUPS.md](../analysis/evidence/MCR-15-PICKUPS.md) | Cash placement, contested contact, consumption and award timing. |
+| [analysis/evidence/MCR-15-SEASONS.md](../analysis/evidence/MCR-15-SEASONS.md) | Full-season keyboard journals, original observations and comparison policy. |
 | [analysis/evidence/MCR-15-SMOKE.md](../analysis/evidence/MCR-15-SMOKE.md) | Isolated native Championship gameplay checks. |
 | [analysis/evidence/MCR-14-CPU.md](../analysis/evidence/MCR-14-CPU.md) | Opponent baseline, decision protocol, parity matrix and iteration history. |
 | [analysis/evidence/MCR-14-RESULTS.md](../analysis/evidence/MCR-14-RESULTS.md) | Versus live rank, ties, runout, awards, HUD and results-panel evidence. |

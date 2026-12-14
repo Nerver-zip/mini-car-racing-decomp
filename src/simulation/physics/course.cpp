@@ -407,10 +407,9 @@ double CourseCollisionWorld::sample_heightfield(double x,
     }
     // FUN_0044cf80 (RVA 0x4cf80), pinned AsphaltDuell.exe: callers round the
     // world coordinates to float32 (FUN_0040a0a0 0x40a5c3..0x40a5ea), the grid
-    // mapping (coord + c) * dim / (2c) is evaluated once and rounded to
-    // float32 (c = [course+0x3f4c] = world half extent), the index conversion
-    // is the chop-rounding __ftol helper (truncate toward zero), and the
-    // bilinear weights are the float32 remainders. Samples come from
+    // mapping (coord + c) * dim / (2c) spills X at 0x44cfaa. Y stays in
+    // the x87 stack across both __ftol calls until the remainder store
+    // at 0x44cff0. Both bilinear weights are binary32. Samples come from
     // [course+0x384c] row-major with stride dim; the second coordinate (y)
     // selects the row.
     const float xf = static_cast<float>(x);
@@ -419,26 +418,18 @@ double CourseCollisionWorld::sample_heightfield(double x,
     const double n = static_cast<double>(height_grid_dim_);
     const float gx_f = static_cast<float>(
         (static_cast<double>(xf) + c) * n / (c + c));
-    const float gy_f = static_cast<float>(
-        (static_cast<double>(yf) + c) * n / (c + c));
-    const std::int64_t ix_s = static_cast<std::int64_t>(
-        std::trunc(static_cast<double>(gx_f)));
-    const std::int64_t iy_s = static_cast<std::int64_t>(
-        std::trunc(static_cast<double>(gy_f)));
-    const std::int64_t max_idx = static_cast<std::int64_t>(height_grid_dim_) - 1;
-    // Matches FUN_0044cf80 0x44cff6..0x44d005: returns 0.0 outside
-    // [0, dim - 1) on either axis.
-    if (ix_s < 0 || ix_s >= max_idx || iy_s < 0 || iy_s >= max_idx) {
+    const double gy = (static_cast<double>(yf) + c) * n / (c + c);
+    // Check the chopped indices before narrowing. Values between -1 and
+    // zero truncate to cell zero and keep their negative remainders.
+    const double ix = std::trunc(static_cast<double>(gx_f));
+    const double iy = std::trunc(gy);
+    if (!(ix >= 0.0 && ix < n - 1.0 && iy >= 0.0 && iy < n - 1.0)) {
         return 0.0;
     }
-    const float tx = static_cast<float>(
-        static_cast<double>(gx_f) - static_cast<double>(
-            static_cast<float>(ix_s)));
-    const float ty = static_cast<float>(
-        static_cast<double>(gy_f) - static_cast<double>(
-            static_cast<float>(iy_s)));
-    const std::size_t ix0 = static_cast<std::size_t>(ix_s);
-    const std::size_t iy0 = static_cast<std::size_t>(iy_s);
+    const float tx = static_cast<float>(static_cast<double>(gx_f) - ix);
+    const float ty = static_cast<float>(gy - iy);
+    const std::size_t ix0 = static_cast<std::size_t>(ix);
+    const std::size_t iy0 = static_cast<std::size_t>(iy);
     const std::size_t ix1 = ix0 + 1U;
     const std::size_t iy1 = iy0 + 1U;
 

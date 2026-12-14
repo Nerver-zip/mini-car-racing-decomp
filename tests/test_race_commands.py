@@ -10,6 +10,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from analysis.qa_harness import race_commands as rc, fun_capture as fc
+from analysis.qa_harness import circuit_launch, versus_grid
 from analysis.qa_harness.versus_setup import compare_setup
 from analysis.qa_harness.versus_grid import (target_slots_in_order, collision_trace_summary, collision_summaries,
                                              compare_probes, PROBE_FIELDS, compare_effects, EFFECT_FIELDS,
@@ -21,6 +22,76 @@ from analysis.qa_harness.cpu_comparison import compare_objects, native_objects
 
 
 class GridTests(unittest.TestCase):
+    def test_profile_matrix_requires_all_levels_and_preserves_raw_words(self):
+        from analysis.qa_harness import championship_profiles as profiles
+
+        rows = [(level, profile, [level * 64 + profile] * len(circuit_launch.PARAMETERS))
+                for level in range(3) for profile in range(64)]
+        lines = [",".join(map(str, ["V", profile, *words])) for _, profile, words in rows]
+        self.assertEqual(profiles.compare(rows, lines)["words"], 3072)
+        for bad in (lines[:-1], lines[::-1], [*lines, lines[0]], [*lines[:-1], lines[-1] + ",1"],
+                    [*lines[:-1], lines[-1].rsplit(",", 1)[0] + ",-1"]):
+            with self.assertRaises(ValueError):
+                profiles.compare(rows, bad)
+        rows[-1][2][-1] ^= 0x80000000
+        report = profiles.compare(rows, lines)
+        self.assertEqual(report["status"], "DIVERGED")
+        self.assertEqual(report["first_divergence"]["offset"], "0x1b8")
+        self.assertEqual(report["first_divergence"]["profile"], 63)
+        self.assertEqual(report["first_divergence"]["level"], 2)
+
+    def test_controller_profile_checks_difficulty_words_and_float_bits(self):
+        lines = []
+        snapshots = {}
+        for slot in range(4, 8):
+            controller = bytearray(0x23c)
+            words = [slot * 100 + i for i in range(16)]
+            words[0] = 0x80000000  # -0.0f
+            for offset, bits in zip(circuit_launch.PARAMETERS, words, strict=True):
+                struct.pack_into("<I", controller, offset, bits)
+            snapshots[slot, 1, 0] = (controller, None)
+            lines.append(",".join(map(str, ["V", slot, *words])))
+        self.assertEqual(circuit_launch.compare_parameters(lines, snapshots, 4)["status"], "PASS")
+        for offset in (0x110, 0x144, 0x1ac, 0x1b8):
+            controller = snapshots[6, 1, 0][0]
+            controller[offset+3] ^= 0x80
+            result = circuit_launch.compare_parameters(lines, snapshots, 4)
+            self.assertEqual(result["first_divergence"]["field"], f"cpu6.parameter_{offset:x}")
+            controller[offset+3] ^= 0x80
+        for malformed in (lines[1:], lines[:-1], lines[::-1], [*lines, lines[-1]]):
+            with self.assertRaises(ValueError):
+                circuit_launch.compare_parameters(malformed, snapshots, 4)
+
+    def test_recorded_commands_keep_computer_row_order_and_initial_update(self):
+        inputs = {who: [Namespace(tick=tick, command=rc.Command(
+            -0.0, 0.5, who, clear_ack=True, clear_contact=tick == 0))
+            for tick in range(-1, 2)] for who in range(4, 8)}
+        lines = circuit_launch.replay_commands(inputs, 1, 4).splitlines()
+        self.assertEqual(len(lines), 12)
+        self.assertEqual(lines[0], "-1 4 -0.0 0.5 4 0")
+        self.assertEqual(lines[7], "0 7 -0.0 0.5 7 1")
+        self.assertEqual(lines[-1], "1 7 -0.0 0.5 7 0")
+        for humans in (0, 3, 5):
+            with self.assertRaises(ValueError):
+                circuit_launch.replay_commands(inputs, 1, humans)
+        with self.assertRaises(ValueError):
+            circuit_launch.replay_commands(dict(reversed(inputs.items())), 1, 4)
+        inputs[5][1].tick = -1
+        with self.assertRaises(ValueError):
+            circuit_launch.replay_commands(inputs, 1, 4)
+
+    def test_controller_projection_starts_at_the_first_cpu(self):
+        for humans in range(1, 5):
+            slots = versus_grid.cpu_rows(humans)
+            decisions = [f"C,{tick},{slot}" + ",0"*32 for tick in (-1, 0) for slot in slots]
+            decoded = versus_grid.parse_shadow("\n".join(decisions), humans=humans)
+            self.assertEqual(list(decoded), [(slot, tick) for tick in (-1, 0) for slot in slots])
+            fields = versus_grid.cpu_fields(versus_grid.APPLIED_FIELDS, slots)
+            self.assertEqual(len(fields), 3*len(slots))
+            self.assertEqual({f.entity for f in fields}, {f"CPU{i}" for i in slots})
+            with self.assertRaises(ValueError):
+                versus_grid.parse_shadow("\n".join(decisions[1:]), humans=humans)
+
     def test_sorted_candidates_and_stale_pointers(self):
         state = bytearray(0x23c)
         cars = 0x100000

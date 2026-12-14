@@ -143,8 +143,9 @@ PYTHON
 The portable championship_course lookup bounds both inputs. The menu keeps
 Moon preview slots separate from Fun indices 35–45. The skin test checks
 all 80 course, overlay and background triples. New and loaded menus start
-at race index zero. Race advancement, runtime course selection by mode,
-difficulty and roster, and the Moon assets in motion remain unverified.
+at race index zero. See the [advancement comparisons](MCR-15-PROGRESSION.md)
+for course changes in both modes and [Moon motion](MCR-15-MOON.md#ten-race-motion-comparisons)
+for all five lunar resources in the same league.
 
 ### Save adapter
 
@@ -157,9 +158,13 @@ AsphaltDuellSaveFile::set_championship encodes those fields after checking
 the existing decoder bounds. The frontend retains the complete decoded
 roster when moving driver records. Tests compare a synthetic complete
 profile with an independently packed buffer and exercise 21 league/difficulty
-pairs. Promotion write intent and native-to-original runtime loads remain open.
+pairs. Later [save and load comparisons](MCR-15-RESTORE.md) cover
+promotion writes and native saves consumed by the original.
 
-## Evidence required next
+## Initial questions for the runtime study
+
+The following list guided the [roster](MCR-15-ROSTER.md),
+[local](MCR-15-LOCAL.md) and [progression](MCR-15-PROGRESSION.md) studies.
 
 1. Trace Single Player New, Single Player Load and local Multiplayer
    Championship independently from the menu callback through coordinator

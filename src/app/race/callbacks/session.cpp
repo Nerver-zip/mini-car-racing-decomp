@@ -23,6 +23,7 @@ void OriginalDrive::update_session(const simulation::TimeTrialSession &session) 
         viewer.sound.play_sound(event.id, event.tick);
     }
     drive.hud.lamps = session.lamps();
+    drive.hud.participant_labels = session.lamp_flag();
     drive.hud.active = true;
     drive.hud.explosion_age = session.driver().explosion_age;
     // The false-start message is independent of

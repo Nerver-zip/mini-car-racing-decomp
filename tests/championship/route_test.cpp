@@ -45,6 +45,8 @@ void finish(RaceSession& session, FrontendNavigationState& state, std::size_t fi
     }
     auto outcome = session.complete(state, std::move(launch), RaceExit::finished);
     CHECK(outcome.keep_running && !outcome.save_profile && state.screen == S::race_results);
+    CHECK(outcome.settled_accounts && outcome.settled_accounts->at(first).points ==
+          int(state.post_race.race * 1000));
     CHECK(state.post_race.rows.size() == 8 && state.post_race.rows[0].total == 1800);
     CHECK(state.post_race.rows[0].participant == first);
     if (state.split_championship && state.post_race.league > 0)
@@ -52,6 +54,44 @@ void finish(RaceSession& session, FrontendNavigationState& state, std::size_t fi
     (void)apply_frontend_action(state, A::championship_results_ok);
     CHECK(state.screen == S::overall_rating);
     CHECK(state.post_race.rows[0].points == int(state.post_race.race * 1000));
+}
+
+// Branch from the same on-disk promotion as the ordinary Load route.
+void check_overwrite(FrontendNavigationState setup, mcr::formats::AsphaltDuellSaveFile file) {
+    const auto act = [&](A action) { return apply_frontend_action(setup, action); };
+    auto expected = file.bytes();
+    (void)act(A::select_new_championship);
+    (void)act(A::confirm_single_player_setup);
+    CHECK(setup.screen == S::savegame_lost_confirmation);
+    (void)act(A::confirm_prompt_no);
+    CHECK(setup.screen == S::single_player_setup);
+    store_frontend_profile(setup, file);
+    CHECK(file.bytes() == expected);
+    (void)act(A::confirm_single_player_setup);
+    (void)act(A::confirm_prompt_yes);
+    CHECK(setup.screen == S::championship_options);
+    store_frontend_profile(setup, file);
+    expected[mcr::formats::asphalt_duell_profile_record_offset + 0x7e] = std::byte{};
+    CHECK(file.bytes() == expected && !file.has_championship(0));
+}
+
+void check_loss(FrontendNavigationState loaded, mcr::formats::AsphaltDuellSaveFile file) {
+    const auto before = file.bytes();
+    RaceSession session;
+    session.begin_championship(loaded, 10000);
+    for (int race = 0; race < 10; ++race) {
+        (void)apply_frontend_action(loaded, A::start_championship);
+        finish(session, loaded, 1); // Participant 0 places last.
+        CHECK(!loaded.post_race.promotion);
+        (void)apply_frontend_action(loaded, A::overall_rating_ok);
+        CHECK(loaded.screen == (race == 9 ? S::not_qualified : S::championship_menu));
+        store_frontend_profile(loaded, file);
+        CHECK(file.bytes() == before);
+    }
+    (void)apply_frontend_action(loaded, A::not_qualified_ok);
+    CHECK(loaded.screen == S::main_menu && !loaded.post_race.ending_playbacks);
+    store_frontend_profile(loaded, file);
+    CHECK(file.bytes() == before);
 }
 
 void run(bool local, int emit_league = 0) {
@@ -78,6 +118,23 @@ void run(bool local, int emit_league = 0) {
                 CHECK(transition.effect == FrontendEffect::launch_championship);
         }
         CHECK(state.screen == S::championship_race);
+        if (index == 0 || index == 10) {
+            const auto before = session.championship()->objects_rng;
+            const auto cpu_before = session.championship()->progress.ledger[7].credits;
+            const auto turn = state.local_turn;
+            const auto credits = state.championship_credits;
+            auto failed = session.prepare(state);
+            auto& game = *failed.record.championship;
+            ++game.objects_rng;
+            game.progress.ledger[7].credits = -1;
+            const auto outcome = session.complete(state, std::move(failed), RaceExit::failed);
+            CHECK(outcome.keep_running && !outcome.save_profile && !outcome.settled_accounts);
+            CHECK(state.screen == S::championship_menu && state.local_turn == turn);
+            CHECK(state.championship_credits == credits && state.championship_race == 0);
+            CHECK(session.championship()->objects_rng == before);
+            CHECK(session.championship()->progress.ledger[7].credits == cpu_before);
+            CHECK(act(A::start_championship).effect == FrontendEffect::launch_championship);
+        }
         finish(session, state, local ? 1 : 0);
         CHECK(state.post_race.rows[0].name == (local ? "Bravo" : "Alpha"));
         CHECK(state.post_race.league == index / 10);
@@ -107,8 +164,10 @@ void run(bool local, int emit_league = 0) {
                 CHECK(loaded.screen == S::single_player_setup);
                 CHECK(loaded.single_player_choice == SinglePlayerChoice::load_championship);
                 CHECK(loaded.player_emblems[0] == saved.emblem);
+                check_overwrite(loaded, file);
                 (void)apply_frontend_action(loaded, A::confirm_single_player_setup);
                 CHECK(loaded.screen == S::championship_menu);
+                check_loss(loaded, file);
                 const auto restored = ChampionshipSession::restore(loaded, 10000);
                 CHECK(restored.snapshot() == *saved.roster);
                 RaceSession resumed;

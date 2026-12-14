@@ -71,6 +71,9 @@ TimeTrialSession::TimeTrialSession(TimeTrialConfig config)
     if (config_.start_stage > 0) {
         stage_ = std::clamp(config_.start_stage, 0, kCountdownGreenStage);
     }
+    // HUD +0x56 (coordinator +0x410d2) starts set at 0x43c1a5.
+    // The second light clears it. Ending the countdown does not set it again.
+    lamp_flag_ = stage_ < 2;
 }
 
 bool TimeTrialSession::begin_tick() noexcept {
@@ -160,7 +163,7 @@ void TimeTrialSession::post_step(OriginalVehicleState& car, CheckpointQuery& que
     // intersection tests only for an alive one (0x40ca18).
     ++driver_.lap_ticks;
     if (driver_.laps_started < config_.laps) ++driver_.total_ticks;
-    if (car.car_active) {
+    if (car.car_active && car.barrier_pose == BarrierPose::valid) {
         test_checkpoint_crossings(candidates);
         // 0x40ce35..91 uses the most recent crossing side and the 3D
         // forward velocity, evaluated in z, y, x order. Inactive cars
@@ -172,6 +175,9 @@ void TimeTrialSession::post_step(OriginalVehicleState& car, CheckpointQuery& que
             ++driver_.wrong_way_ticks;
         else
             driver_.wrong_way_ticks = 0;
+    } else if (car.car_active) {
+        // Unordered velocity at 0x40ce35 cannot establish forward travel.
+        driver_.wrong_way_ticks = 0;
     }
     update_countdown(car);        // FUN_00420fb0 (0x420b97)
     if (finished() && post_finish_ticks_ < kPostFinishTicks) ++post_finish_ticks_;
@@ -283,17 +289,7 @@ void TimeTrialSession::on_destroyed(OriginalVehicleState& car) {
 }
 
 void TimeTrialSession::respawn(OriginalVehicleState& car) {
-    // 0x40ab62 also clears the recorded damage source on reactivation.
-    car.fun_last_damage_source = -1;
-    car.low_health.clear();  // 0x40ab56
-    car.current_health = config_.max_health;
-    car.vel_x = car.vel_y = car.vel_z = 0.0;
-    car.speed = 0.0;
-    car.speed_2d = 0.0F;
-    car.signed_speed = 0.0F;
-    car.pitch = 0.0;
-    car.roll = 0.0;
-    car.car_active = true;
+    car.reactivate(config_.max_health);
     driver_.explosion_age = -1;
     driver_.false_start = false;
     driver_.false_start_ticks = 0;
@@ -325,10 +321,6 @@ void TimeTrialSession::respawn(OriginalVehicleState& car) {
     // 0x40ada4: Z += double(0.2f). The fallback when no segment was crossed
     // (face-centroid placement from +0xb60) is not reconstructed.
     car.pos_z += static_cast<double>(kRespawnLift);
-    // 0x40ab43..72 preserves the last poll through reactivation.
-    car.emp.mask = 0;
-    car.push_ticks = car.smoke_suppress_ticks = 0;
-    car.skidmark_active = 0;
     // 0x40add0..0x40aed8 rebuilds the matrix and both probe slots
     // before this tick's motion, including any immediate contact.
     car.movement_rotation = original_vehicle_rotation_matrix(car);

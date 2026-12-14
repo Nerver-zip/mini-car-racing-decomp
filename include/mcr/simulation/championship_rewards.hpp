@@ -64,66 +64,55 @@ struct ChampionshipParticipantLedger {
     std::int32_t points{};
 };
 
-namespace detail {
-
-[[nodiscard]] constexpr std::int32_t add_championship_dword(
+// The original credit, point and event accumulators all wrap at 32 bits.
+[[nodiscard]] constexpr std::int32_t add_circuit_score(
     std::int32_t left, std::int32_t right) noexcept {
     const auto left_bits = std::bit_cast<std::uint32_t>(left);
     const auto right_bits = std::bit_cast<std::uint32_t>(right);
     return std::bit_cast<std::int32_t>(left_bits + right_bits);
 }
 
+namespace detail {
+
 [[nodiscard]] constexpr std::int32_t multiply_championship_dword(
     std::int32_t value, std::uint32_t multiplier) noexcept {
     return std::bit_cast<std::int32_t>(std::bit_cast<std::uint32_t>(value) * multiplier);
 }
 
-[[nodiscard]] constexpr std::int32_t negate_championship_dword(
-    std::int32_t value) noexcept {
-    return std::bit_cast<std::int32_t>(0U - std::bit_cast<std::uint32_t>(value));
-}
-
 } // namespace detail
 
-// Shared incremental counterpart to the matrix fold's participant test.
-// Callers map their participant identity to the observed dword first.
-[[nodiscard]] constexpr std::size_t championship_race_event_component(
-    std::int32_t participant_value) noexcept {
-    return participant_value == -1 ? 0U : 1U;
+struct CircuitKills {
+    std::int32_t human{}, cpu{};
+};
+
+// FUN_0041b1c0 negates the diagonal in its panel scratch copy. The kill
+// tally skips that cell entirely. Only a victim profile of -1 is human.
+// Process one attacker at a time so a per-driver award reads its row once.
+[[nodiscard]] constexpr CircuitKills circuit_kills(
+    const ChampionshipRaceEventMatrix& events, std::size_t attacker,
+    std::span<const std::int32_t> profiles) noexcept {
+    CircuitKills kills{};
+    if (attacker >= profiles.size() || profiles.size() > events.size()) return kills;
+    for (std::size_t victim = 0; victim < profiles.size(); ++victim) {
+        if (victim == attacker) continue;
+        auto& count = profiles[victim] == -1 ? kills.human : kills.cpu;
+        count = add_circuit_score(count, events[attacker][victim]);
+    }
+    return kills;
 }
 
-// FUN_0041b1c0 reads the event matrix for the active participant square and
-// negates the diagonal in its scratch copy. Its attribution fold skips the
-// diagonal, then sums off-diagonal cells into two result fields according to
-// the corresponding participant dword at +0x33a8 + 0x6c*j. A value of -1
-// selects field 0; every other value selects field 1. The inactive portion
-// of the original 8x8 scratch matrix is zero after setup.
-[[nodiscard]] inline ChampionshipRaceEventComponents
+[[nodiscard]] constexpr ChampionshipRaceEventComponents
 aggregate_championship_race_event_matrix(
     const ChampionshipRaceEventMatrix& event_matrix,
     const std::array<std::int32_t, kChampionshipParticipantCapacity>& participant_values,
     std::size_t active_participant_count) noexcept {
     ChampionshipRaceEventComponents components{};
     if (active_participant_count > kChampionshipParticipantCapacity) return components;
-
-    ChampionshipRaceEventMatrix scratch{};
-    for (std::size_t row = 0U; row < active_participant_count; ++row) {
-        for (std::size_t column = 0U; column < active_participant_count; ++column) {
-            const auto value = event_matrix[row][column];
-            scratch[row][column] = row == column
-                                       ? detail::negate_championship_dword(value)
-                                       : value;
-        }
-    }
-
-    for (std::size_t row = 0U; row < kChampionshipParticipantCapacity; ++row) {
-        for (std::size_t column = 0U; column < kChampionshipParticipantCapacity; ++column) {
-            if (row == column) continue;
-            auto& component = championship_race_event_component(participant_values[column]) == 0U
-                                  ? components.minus_one_bucket[row]
-                                  : components.other_bucket[row];
-            component = detail::add_championship_dword(component, scratch[row][column]);
-        }
+    const auto profiles = std::span(participant_values).first(active_participant_count);
+    for (std::size_t row = 0; row < profiles.size(); ++row) {
+        const auto kills = circuit_kills(event_matrix, row, profiles);
+        components.minus_one_bucket[row] = kills.human;
+        components.other_bucket[row] = kills.cpu;
     }
     return components;
 }
@@ -152,7 +141,7 @@ inline constexpr ChampionshipRaceResultRow compose_championship_race_row(
     }
 
     row.fields[4] = detail::multiply_championship_dword(inputs.event_0_0x980, 100U);
-    const auto total_kills = detail::add_championship_dword(
+    const auto total_kills = add_circuit_score(
         inputs.kill_component_0, inputs.kill_component_1);
     row.fields[5] = detail::multiply_championship_dword(total_kills, 150U);
     row.fields[6] = detail::multiply_championship_dword(inputs.event_2_0x988, 500U);
@@ -230,7 +219,7 @@ inline void apply_championship_race_results(
 
         for (std::size_t field = 0U; field < kChampionshipRaceResultFieldCount; ++field) {
             ledger.cumulative_fields[field] =
-                detail::add_championship_dword(ledger.cumulative_fields[field], row[field]);
+                add_circuit_score(ledger.cumulative_fields[field], row[field]);
         }
 
         std::int32_t credit_award = 0;
@@ -238,10 +227,10 @@ inline void apply_championship_race_results(
              component < kChampionshipFirstCreditResultField +
                              kChampionshipCreditResultFieldCount;
              ++component) {
-            credit_award = detail::add_championship_dword(credit_award, row[component]);
+            credit_award = add_circuit_score(credit_award, row[component]);
         }
-        ledger.credits = detail::add_championship_dword(ledger.credits, credit_award);
-        ledger.points = detail::add_championship_dword(
+        ledger.credits = add_circuit_score(ledger.credits, credit_award);
+        ledger.points = add_circuit_score(
             ledger.points, row[kChampionshipPointsResultField]);
     }
 }

@@ -185,8 +185,8 @@ def check_natural(executable):
     shown = [(n, t) for kind, n, t in rows if kind == "present"]
     late = sorted((t - n * 50_000) / 1000 for n, t in shown)
     audio = load("mcr_audio", "mcr_frontend_audio_compare.py")
-    heard = audio.find_intro(audio.load_capture(intro.directory / "capture.raw", "f32"),
-                             audio.intro())
+    heard = audio.find_soundtrack(audio.load_capture(intro.directory / "capture.raw", "f32"),
+                                  audio.soundtrack())
     worst = max(shown, key=lambda item: item[1] - item[0] * 50_000)[0]
     result = {
         "latest_frame": worst,

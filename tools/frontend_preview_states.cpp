@@ -1,7 +1,6 @@
-// Writes every native animation state of the menu previews, garage items and
-// pointer for
-// analysis/scripts/mcr_frontend_sequence.py. The output holds game art and
-// belongs under analysis/raw/. Needs an OpenGL display (use xvfb-run).
+// Writes native menu, garage and pointer animation states for frontend QA.
+// Output holds game art and belongs under analysis/raw/. The car preview
+// needs an OpenGL display (use xvfb-run).
 #include "mcr/app/native_vehicle_preview.hpp"
 #include "mcr/formats/asphalt_duell_frontend_image.hpp"
 #include "mcr/formats/datfile_index.hpp"
@@ -9,11 +8,14 @@
 #include "mcr/render/frontend_pointer.hpp"
 
 #include <array>
+#include <charconv>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <stdexcept>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -52,22 +54,56 @@ void write_bank(std::ostream& output, std::span<const std::byte> bank) {
     }
 }
 
-// Each pointer frame over black then over white, 32x32 RGB565.
-void write_pointer(std::ostream& output, std::span<const std::byte> data) {
+using PointerTile = std::array<std::uint16_t, 32 * 32>;
+
+struct PointerBackground {
+    std::uint16_t x{}, y{};
+    std::array<std::uint16_t, 32> row_origins{};
+    PointerTile tile{};
+};
+static_assert(sizeof(PointerBackground) == (2 + 32 + 32 * 32) * 2);
+
+void write_frame(std::ostream& output, const mcr::render::FrontendPointer& pointer,
+                 unsigned frame, const PointerBackground& under) {
+    mcr::render::FrontendCanvas canvas;
+    for (int y = 0; y < 32; ++y) {
+        canvas.put(0, under.y + y, under.row_origins[y]);
+        for (int x = 0; x < 32; ++x)
+            canvas.put(under.x + x, under.y + y, under.tile[y * 32 + x]);
+    }
+    mcr::render::draw_frontend_pointer(canvas, pointer, under.x + pointer.hot_x,
+                                       under.y + pointer.hot_y, frame);
+    PointerTile result{};
+    for (int y = 0; y < 32; ++y)
+        for (int x = 0; x < 32; ++x) result[y * 32 + x] = canvas.at(under.x + x, under.y + y);
+    output.write(reinterpret_cast<const char*>(result.data()), sizeof(result));
+}
+
+void write_pointer(std::ostream& output, std::span<const std::byte> data,
+                   const char* backgrounds) {
     const auto pointer = mcr::render::decode_frontend_pointer(data);
     if (!pointer) throw std::runtime_error("invalid pointer sprite");
+    PointerBackground under;
+    if (backgrounds) {
+        // Draw every phase on each supplied 32x32 RGB565 panel tile.
+        std::ifstream input(backgrounds, std::ios::binary);
+        if (!input || input.peek() == std::char_traits<char>::eof())
+            throw std::runtime_error("missing pointer backgrounds");
+        while (input.read(reinterpret_cast<char*>(&under), sizeof(under))) {
+            if (under.x >= mcr::render::frontend_width || under.y >= mcr::render::frontend_height)
+                throw std::runtime_error("pointer outside panel");
+            for (unsigned frame = 0U; frame < pointer->frames.size(); ++frame)
+                write_frame(output, *pointer, frame, under);
+        }
+        if (!input.eof() || input.gcount())
+            throw std::runtime_error("incomplete pointer background");
+        return;
+    }
+    // Original sequence format: each phase over black then over white.
     for (unsigned frame = 0U; frame < pointer->frames.size(); ++frame) {
-        for (const std::uint16_t under : {0x0000U, 0xffffU}) {
-            mcr::render::FrontendCanvas canvas;
-            for (int y = 0; y < 32; ++y)
-                for (int x = 0; x < 32; ++x) canvas.put(x, y, under);
-            mcr::render::draw_frontend_pointer(canvas, *pointer, pointer->hot_x,
-                                               pointer->hot_y, frame);
-            for (int y = 0; y < 32; ++y)
-                for (int x = 0; x < 32; ++x) {
-                    const std::uint16_t value = canvas.at(x, y);
-                    output.write(reinterpret_cast<const char*>(&value), 2);
-                }
+        for (const std::uint16_t color : {0x0000U, 0xffffU}) {
+            under.tile.fill(color);
+            write_frame(output, *pointer, frame, under);
         }
     }
 }
@@ -76,12 +112,15 @@ void write_pointer(std::ostream& output, std::span<const std::byte> data) {
 
 int main(int argc, char** argv) try {
     const std::string mode = argc > 1 ? argv[1] : "";
-    if (argc < 4 || (mode != "course" && mode != "pointer" &&
-                     !((mode == "car" || mode == "item") && argc == 5) &&
-                     !(mode == "car" && argc == 6))) {
+    if (!((mode == "course" && argc == 4) ||
+          (mode == "championship" && argc == 5) ||
+          (mode == "pointer" && (argc == 4 || argc == 5)) ||
+          (mode == "item" && argc == 5) ||
+          (mode == "car" && (argc == 5 || argc == 6)))) {
         std::cerr << "usage: " << argv[0]
-                  << " course DAT OUTPUT | car DAT OUTPUT MODEL [PAINT] |"
-                     " item DAT OUTPUT RESOURCE | pointer DAT OUTPUT\n";
+                  << " course DAT OUTPUT | championship DAT OUTPUT RACE |"
+                     " car DAT OUTPUT MODEL [PAINT] |"
+                     " item DAT OUTPUT RESOURCE | pointer DAT OUTPUT [TILES]\n";
         return 2;
     }
     const std::filesystem::path path{argv[2]};
@@ -110,17 +149,31 @@ int main(int argc, char** argv) try {
         if (mode == "pointer") {
             write_pointer(output,
                           resource(dat, index,
-                                   mcr::render::frontend_pointer_resource_id));
+                                   mcr::render::frontend_pointer_resource_id),
+                          argc == 5 ? argv[4] : nullptr);
             return output ? 0 : 1;
         }
-        // The 35 league courses, then the 11 Fun tracks.
-        for (std::size_t course = 0;
-             course < mcr::render::frontend_course_preview_count; ++course) {
+        // A one-based season race uses the production preview selector,
+        // including repeated courses and the Championship-only Moon entries.
+        std::size_t first = 0;
+        std::size_t end = mcr::render::frontend_course_preview_count;
+        if (mode == "championship") {
+            constexpr auto length = mcr::simulation::championship_races_per_league;
+            const std::string_view arg(argv[4]);
+            std::size_t race{};
+            const auto result = std::from_chars(arg.data(), arg.data() + arg.size(), race);
+            if (result.ec != std::errc{} || result.ptr != arg.data() + arg.size() ||
+                !race || race > length * mcr::simulation::championship_leagues)
+                throw std::runtime_error("invalid Championship race");
+            first = mcr::render::frontend_championship_preview((race - 1) / length,
+                                                                (race - 1) % length);
+            end = first + 1U;
+        }
+        for (std::size_t course = first; course < end; ++course) {
             const auto image = std::get<mcr::formats::FrontendImage>(
                 mcr::formats::decode_asphalt_duell_frontend_image(
                     resource(dat, index,
-                             mcr::render::frontend_course_background_ids
-                                 [course])));
+                             mcr::render::frontend_course_background_id(course))));
             const auto sprite = mcr::render::decode_frontend_course_sprite(
                 resource(dat, index,
                          mcr::render::frontend_course_sprite_id(course)));

@@ -48,7 +48,6 @@ class RaceCompositor {
     void draw_mesh_experiment(std::array<float, 2U> offsets);
     void draw_object_experiment(std::array<float, 2U> offsets);
     void draw_texture_experiment(std::array<float, 2U> offsets);
-    void draw_lamps();
     void draw_sparks();
     void draw_flag();
 
@@ -56,7 +55,6 @@ class RaceCompositor {
     std::vector<render::NativeRaceEffectSprite> emp_sprites;
     std::optional<render::BoundedProjectionResult> owner_depth;
     void draw_plumes();
-    void draw_nitro();
     void queue_impacts();
     void draw_pickups_and_target();
     void draw_projectiles();

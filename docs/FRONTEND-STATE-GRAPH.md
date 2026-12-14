@@ -24,9 +24,9 @@ limits. The map is not complete while any such route remains unresolved.
 ## End-to-end route overview
 
 This overview connects the separately detailed state machines below. It shows
-the observed high-level paths and return points; control-level behavior and
-unresolved branches are defined in the detailed diagrams, which remain the
-authoritative route maps.
+the observed paths and return points. Labels mark additional branches derived
+from instructions. The detailed diagrams give the controls and unresolved
+branches.
 
 ```mermaid
 stateDiagram-v2
@@ -75,9 +75,10 @@ stateDiagram-v2
     VersusCourseSelector --> VersusRace: Ok with one local player
     VersusRace --> VersusPause: Escape
     VersusPause --> VersusRace: Resume
-    VersusPause --> VersusCourseSelector: Cancel race
+    VersusPause --> VersusResults: Cancel race (static)
     VersusRace --> VersusResults: Finish and runout
-    VersusResults --> VersusCourseSelector: Ok
+    VersusResults --> VersusOverallRating: Ok
+    VersusOverallRating --> LocalModeGameMenu: Ok
     SplitScreen --> MultiplayerChampionshipOptions: Championship, then Ok
     MultiplayerChampionshipOptions --> MultiplayerCarSelector: Medium, then Ok
     MultiplayerCarSelector --> ChampionshipMenu: Buy initial Micro
@@ -94,14 +95,20 @@ stateDiagram-v2
     ChampionshipExitPrompt --> ChampionshipMenu: No
     ChampionshipExitPrompt --> MainMenu: Yes; process remains active
     ChampionshipRace --> ChampionshipPause: Esc
+    ChampionshipRace --> RaceResults: Finish and runout
     ChampionshipPause --> RaceResults: Cancel race
     ChampionshipPause --> ChampionshipRace: Ok
     RaceResults --> OverallRating: Ok
     OverallRating --> ChampionshipMenu: Ok, races 1 to 9
-    OverallRating --> NotQualified: Ok after race 10 without qualification
-    NotQualified --> MainMenu: Really bad!
-    OverallRating --> NewLeague: Ok after race 10 qualified (state-injected run)
-    NewLeague --> ChampionshipMenu: Ok; next league
+    OverallRating --> NotQualified: Ok after race 10 with eliminated drivers
+    NotQualified --> NotQualified: Really bad! with more notices
+    NotQualified --> MainMenu: Last notice with no qualifiers
+    NotQualified --> NewLeague: Remaining qualifier in A through G (Hard A observed)
+    NotQualified --> ChampionshipEnding: Remaining winner in H (two local players observed)
+    OverallRating --> NewLeague: Ok after race 10 qualified in A through G
+    OverallRating --> ChampionshipEnding: Win H without eliminations (Single Player observed)
+    ChampionshipEnding --> MainMenu: Return from last film (Single Player observed)
+    NewLeague --> ChampionshipMenu: Ok for next league
     SinglePlayerSetup --> ChampionshipMenu: Load Championship (saved game), then Ok
     SinglePlayerSetup --> SavegameLostPrompt: New Championship over a saved game, then Ok
     SavegameLostPrompt --> SinglePlayerSetup: No
@@ -180,7 +187,7 @@ diagrams do not repeat these edges.
 | Launcher language, process start, and intro | [Launcher language and process start](#launcher-language-and-process-start) | English selection and `/s:0` launch observed; launcher Cancel, Instructions, DirectX, and natural intro completion remain unresolved. |
 | First run, drivers, main menu, About, Options, and exit | [Startup, profile, and main menu](#startup-profile-and-main-menu) | Observed English paths are mapped; remaining name editing, profile persistence, and first-run-from-intro behavior remain open. |
 | Single Player, Time Trial setup, course selection, race pause, and cancellation | [Single-player setup and Time Trial lifecycle](#single-player-setup-and-time-trial-lifecycle) | Observed selection, arrow/Random controls, selector Cancel prompt outcomes, retry, resume, cancellation, and one-lap completion are mapped; course IDs, post-finish UI, and the Pause `Quit` wording remain open. |
-| Multiplayer, Championship, garage, results, and rating | [Multiplayer and Championship lifecycle](#multiplayer-and-championship-lifecycle) | Observed routes are mapped; alternate modes/difficulties, several controls, normal finish, and some effects remain open. |
+| Multiplayer, Championship, garage, results, and rating | [Multiplayer and Championship lifecycle](#multiplayer-and-championship-lifecycle) | Championship has ordinary finishes on all three difficulties, promotions and final outcomes. Some secondary controls, network play and timing still need checks. |
 | Historical German startup, Single Player, Time Trial, and Options | [Historical German path observations](#historical-german-path-observations) | Captured intro, first-driver, Time Trial cancellation/re-entry, and Options Cancel paths are retained as historical evidence; other visible controls stay explicit gaps. |
 
 Every route observed so far is represented in one of these UML maps, including
@@ -599,22 +606,32 @@ stateDiagram-v2
     ReallyExitGame --> MainMenu: Yes from Championship game menu (English route observed; process remains active)
 
     ChampionshipRace --> ChampionshipPause: Esc scan code delivered by Win32 SendInput (English route observed in both Championship paths)
-    ChampionshipRace --> ChampionshipFinishUnknown: normal completion
-    ChampionshipPause --> RaceResults: Cancel race; Race results captured afterward in Single Player path (English; transition interval unsampled)
+    ChampionshipRace --> RaceResults: Normal completion and runout (observed)
+    ChampionshipPause --> RaceResults: Cancel race (Single Player and two local players observed)
     ChampionshipPause --> ChampionshipRace: Ok (observed)
     ChampionshipPause --> ChampionshipPauseInputUnknown: Esc or other keyboard input while paused (not captured)
-    RaceResults --> OverallRating: Ok after canceled Championship race (English route observed)
-    OverallRating --> ChampionshipMenu: Ok; same-process return after canceled Championship race (English route observed)
-    OverallRating --> NotQualified: Ok after race 10 without qualification (observed)
-    NotQualified --> MainMenu: Really bad! (observed)
-    OverallRating --> NewLeague: Ok after race 10 qualified (observed in a state-injected run)
+    RaceResults --> OverallRating: Ok after finish or cancellation (observed)
+    OverallRating --> ChampionshipMenu: Ok before race 10 (observed)
+    OverallRating --> NotQualified: Ok after race 10 with eliminations (observed)
+    NotQualified --> NotQualified: Really bad! with more notices (observed)
+    NotQualified --> MainMenu: Really bad! after last elimination without survivors (observed)
+    NotQualified --> NewLeague: Last notice with a qualifier in A through G (Hard A observed)
+    NotQualified --> ChampionshipEnding: Last notice with a winner in H (two local players observed)
+    OverallRating --> NewLeague: Ok after race 10 qualified (Easy A observed)
+    OverallRating --> ChampionshipEnding: Win H without eliminations (Single Player observed)
+    ChampionshipEnding --> MainMenu: Return from last film (Single Player observed)
     NewLeague --> ChampionshipMenu: Ok; League B (observed)
-    SinglePlayerSetup --> ChampionshipMenu: Load Championship, Ok, after a league promotion (observed; native dimmed)
+    SinglePlayerSetup --> ChampionshipMenu: Load Championship, Ok, after a league promotion (observed)
 ```
 
 Post-race screens, the Load Championship condition and the garage hover texts
-are in [post-race evidence](../analysis/evidence/FRONTEND-POSTRACE.md). Native
-reaches the post-race screens only through a diagnostic variable.
+are in [post-race evidence](../analysis/evidence/FRONTEND-POSTRACE.md).
+Ordinary New and Load sessions reach these panels through the shared race
+session. The [Easy and Hard promotions](../analysis/evidence/MCR-15-PROGRESSION.md)
+and [two-player cancellation](../analysis/evidence/MCR-15-ACCOUNTING.md#ten-race-cancellation-controls)
+used inputs alone. The [terminal branch](../analysis/evidence/MCR-15-ENDING.md)
+dispatches one film per winning local human. The frontend edge dump records
+the destination after playback.
 
 Versus, Fun-Mode and two-player routes and their edge table are recorded in
 [multiplayer routes](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md);
@@ -638,8 +655,8 @@ race for one to four local players. Multiple-human Versus and Fun remain
 unsupported. Finishing or cancelling an offline circuit race opens Race
 results and Overall Rating. Versus then returns to its game menu.
 [Original UI evidence](../analysis/evidence/MCR-14-RESULTS.md#natural-versus-results)
-covers one Versus finish. The [cancellation path](../analysis/evidence/MCR-15-ACCOUNTING.md)
-is instruction-derived. Keyboard input follows the
+covers one Versus finish. The [shared cancellation path](../analysis/evidence/MCR-15-ACCOUNTING.md#ten-race-cancellation-controls)
+has input-only Championship observations and static Versus evidence. Keyboard input follows the
 [keyboard note](../analysis/evidence/FRONTEND-KEYBOARD.md) (Enter moves a slider
 to its minimum; arrows only move the focus); the sliders add no release sound.
 
@@ -656,18 +673,23 @@ New Championship after buying the 10000 car. A fixed-time Win32 Escape opened
 Pause; `Cancel race` led to `Race results` by the next capture, `Ok` opened
 `Overall Rating`, and its `Ok` returned to `Gamemenü` in the same process. On
 that route the menu displayed 1500 credits before the race and 1700 after the
-results/rating screens, with Points 0 and Rank `7/2.race`; the reason for the
-change and restart persistence remain unverified. The results table showed
-Player in 8th place. The immediate interval after Cancel race remains
-unsampled, so a transient confirmation is not ruled out.
+results/rating screens, with Points 0 and Rank `7/2.race`. The player
+finished eighth. The later [accounting study](../analysis/evidence/MCR-15-ACCOUNTING.md)
+established that eighth pays 200 credits and zero points, consistent
+with that change. [Single Player persistence](../analysis/evidence/MCR-15-RESTORE.md)
+occurs on promotion. The immediate interval after Cancel race in this
+early capture remains unsampled.
 
 Garage, car-selector and game-menu behaviour (all eight cars, items, prices,
 level ladders, sales, swaps, money boxes and the local-mode routes) is recorded
 in the [garage routes note](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md); the
 native frontend implements those edges. `Controls` was left without changing a
-binding. Multiple-human races, network play and normal Championship
-completion remain unresolved. The Championship result and rating panels were observed after
-cancellation only.
+binding. The [later local routes](../analysis/evidence/MCR-15-LOCAL.md)
+exercise Championship with one to four humans. The [race comparisons](../analysis/evidence/MCR-15-ACCOUNTING.md#completed-paired-comparisons)
+cover Results and Rating after ordinary finishes on all three difficulties.
+[Full seasons](../analysis/evidence/MCR-15-SEASONS.md) reach the final
+league without a load. Network play and local multiplayer races in
+Versus and Fun remain outside this implementation.
 
 ## Route coverage rules
 

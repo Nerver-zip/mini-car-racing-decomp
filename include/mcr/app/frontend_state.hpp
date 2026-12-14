@@ -73,8 +73,8 @@ struct NetworkPanelReport {
     bool surrendered{};
 };
 
-// Post-race screens 0x7C, 0x87, 0x91 and 0x93. Versus and Fun populate rows
-// on return. Qualification and league changes still require diagnostic input.
+// RaceSession publishes results for screens 0x7C, 0x87, 0x91 and 0x93.
+// Any eliminated local drivers see their notices before the final outcome.
 enum class PostRaceOutcome : std::uint8_t {
     none,           // The rating returns to the game menu.
     not_qualified,  // The rating leads to 0x91.

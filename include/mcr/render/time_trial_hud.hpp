@@ -4,6 +4,8 @@
 #include "mcr/formats/asphalt_duell_minimap.hpp"
 #include "mcr/formats/asphalt_duell_texture_bank.hpp"
 
+#include "mcr/render/race_viewport.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -143,18 +145,18 @@ inline void hud_draw_sprite(std::vector<std::uint16_t>& pixels, std::size_t widt
 // roster; suffixes after 4th all reuse DAT 222 (`TH`).
 inline void hud_draw_ordinal_rank(
     std::vector<std::uint16_t>& pixels, std::size_t width, std::size_t height,
-    const std::array<std::optional<formats::HudSprite>, 10U>& big_digits,
+    const std::array<std::optional<formats::HudSprite>, 10U>& digits,
     const std::array<std::optional<formats::HudSprite>, 4U>& suffixes,
-    std::size_t place, std::uint16_t color565) {
+    std::size_t place, std::uint16_t color565, const RaceHudLayout& layout = {}) {
     if (place >= 8U) return;
-    const auto& digit = big_digits[place + 1U];
+    const auto& digit = digits[place + 1U];
     const auto& suffix = suffixes[std::min(place, suffixes.size() - 1U)];
     if (!digit || !suffix) return;
     const auto color = hud_expand_rgb565(color565);
     hud_draw_sprite(pixels, width, height,
-                    160L - static_cast<long>(digit->width), 0L, *digit,
+                    layout.rank_x - static_cast<long>(digit->width), layout.counter_y, *digit,
                     color[0], color[1], color[2]);
-    hud_draw_sprite(pixels, width, height, 160L, 9L, *suffix,
+    hud_draw_sprite(pixels, width, height, layout.rank_x, layout.counter_y + layout.suffix_offset, *suffix,
                     color[0], color[1], color[2]);
 }
 
@@ -352,8 +354,8 @@ struct FunBannerState {
 inline void hud_draw_fun_banners(std::vector<std::uint16_t>& pixels,
                                  std::size_t width, std::size_t height,
                                  const FunBannerSprites& sprites,
-                                 const FunBannerState& state) {
-    constexpr long kBaseY = 40L;
+                                 const FunBannerState& state,
+                                 const RaceHudLayout& layout = {}) {
     constexpr long kMaxYOffset = 219L;  // 0xdb
     long y_offset = 0L;
 
@@ -362,8 +364,8 @@ inline void hud_draw_fun_banners(std::vector<std::uint16_t>& pixels,
         const long sprite_h = static_cast<long>(sprite.height);
         if (y_offset + sprite_h + 2L > kMaxYOffset) return false;
         const auto color = hud_lerp_banner_color(timer_ticks, state.max_ticks);
-        const long x = static_cast<long>(width / 2) - static_cast<long>(sprite.width / 2);
-        hud_draw_sprite(pixels, width, height, x, kBaseY + y_offset, sprite,
+        const long x = layout.center_x - static_cast<long>(sprite.width / 2);
+        hud_draw_sprite(pixels, width, height, x, layout.banner_y + y_offset, sprite,
                         color.r, color.g, color.b);
         y_offset += sprite_h + 2L;
         return true;
@@ -377,13 +379,13 @@ inline void hud_draw_fun_banners(std::vector<std::uint16_t>& pixels,
             const auto color = hud_lerp_banner_color(
                 state.attack_bonus_ticks, state.max_ticks);
             if (digit) {
-                hud_draw_sprite(pixels, width, height, 320L, kBaseY + y_offset,
+                hud_draw_sprite(pixels, width, height, layout.center_x, layout.banner_y + y_offset,
                                 *digit, color.r, color.g, color.b);
             }
             if (sprites.combo_x) {
-                const long x_pos = 320L - static_cast<long>(sprites.combo_x->width);
+                const long x_pos = layout.center_x - static_cast<long>(sprites.combo_x->width);
                 hud_draw_sprite(pixels, width, height, x_pos,
-                                kBaseY + y_offset + 4L, *sprites.combo_x,
+                                layout.banner_y + y_offset + 4L, *sprites.combo_x,
                                 color.r, color.g, color.b);
             }
             if (digit) {
@@ -397,8 +399,8 @@ inline void hud_draw_fun_banners(std::vector<std::uint16_t>& pixels,
         const auto step = static_cast<long>(sprite.height) + 2;
         if (y_offset + step > kMaxYOffset) return false;
         if (false_start_banner_visible_for(state.race_tick)) {
-            const long x = static_cast<long>(width / 2) - static_cast<long>(sprite.width / 2);
-            hud_draw_sprite(pixels, width, height, x, kBaseY + y_offset, sprite, 255, 0, 0);
+            const long x = layout.center_x - static_cast<long>(sprite.width / 2);
+            hud_draw_sprite(pixels, width, height, x, layout.banner_y + y_offset, sprite, 255, 0, 0);
         }
         y_offset += step;
         return true;
@@ -415,17 +417,25 @@ inline void hud_draw_fun_banners(std::vector<std::uint16_t>& pixels,
     }
 }
 
-// Status strip background: DAT 227, copied to rows 460..479. Zero palette
-// entries are transparent (0x43e8ac).
-inline void hud_draw_status_strip(std::vector<std::uint16_t>& pixels,
-                                  std::size_t width, std::size_t height,
-                                  const formats::HudImage& strip) {
-    for (std::size_t y = 0U; y < strip.height && 460U + y < height; ++y) {
-        for (std::size_t x = 0U; x < strip.width && x < width; ++x) {
-            const auto colour = strip.pixels[y * strip.width + x];
-            if (colour != 0U) pixels[(460U + y) * width + x] = colour;
+// DAT 226/227 strips skip black. The health and equipment tiles are opaque.
+inline void hud_copy_tile(std::vector<std::uint16_t>& pixels,
+                          std::size_t width, std::size_t height, const auto& image,
+                          std::size_t left, std::size_t top, bool keyed = false) {
+    if (pixels.size() < width * height || left >= width || top >= height ||
+        image.pixels.size() != static_cast<std::size_t>(image.width) * image.height) return;
+    for (std::size_t y = 0; y < image.height && y < height - top; ++y) {
+        for (std::size_t x = 0; x < image.width && x < width - left; ++x) {
+            const auto color = image.pixels[y * image.width + x];
+            if (!keyed || color) pixels[(top + y) * width + left + x] = color;
         }
     }
+}
+
+inline void hud_draw_status_strip(std::vector<std::uint16_t>& pixels,
+                                  std::size_t width, std::size_t height,
+                                  const formats::HudImage& strip,
+                                  const RaceHudLayout& layout = {}) {
+    hud_copy_tile(pixels, width, height, strip, layout.status_x, layout.status_y, true);
 }
 
 [[nodiscard]] inline int hud_health_level(int health, int max_health) noexcept {
@@ -440,17 +450,13 @@ inline void hud_draw_status_strip(std::vector<std::uint16_t>& pixels,
 inline void hud_draw_status_health(std::vector<std::uint16_t>& pixels,
                                    std::size_t width, std::size_t height,
                                    std::span<const formats::HudImage> frames,
-                                   int health, int max_health) {
-    const auto level =
-        static_cast<std::size_t>(hud_health_level(health, max_health));
+                                   int health, int max_health,
+                                   const RaceHudLayout& layout = {}) {
+    const auto level = static_cast<std::size_t>(hud_health_level(health, max_health));
     if (level >= frames.size()) return;
-    const auto& frame = frames[level];
-    for (std::size_t y = 0U; y < frame.height && 462U + y < height; ++y) {
-        for (std::size_t x = 0U; x < frame.width && 161U + x < width; ++x) {
-            pixels[(462U + y) * width + 161U + x] =
-                frame.pixels[y * frame.width + x];
-        }
-    }
+    hud_copy_tile(pixels, width, height, frames[level],
+                  layout.status_x + (layout.compact ? 162U : 161U),
+                  layout.status_y + (layout.compact ? 3U : 2U));
 }
 
 // FUN_0043dc50 on the single-player 640x480 status strip. The original
@@ -460,7 +466,7 @@ inline void hud_draw_fun_front_equipment(
     std::vector<std::uint16_t>& pixels, std::size_t width, std::size_t height,
     const formats::TextureBank& icons, std::span<const formats::HudImage> amounts,
     const std::array<std::int32_t, 3U>& ids,
-    const std::array<std::uint32_t, 3U>& remaining) {
+    const std::array<std::uint32_t, 3U>& remaining, const RaceHudLayout& layout = {}) {
     if (pixels.size() < width * height || amounts.empty() || icons.frames.empty()) return;
     for (std::size_t slot = 0; slot < ids.size(); ++slot) {
         if (ids[slot] < 0) continue;
@@ -469,16 +475,9 @@ inline void hud_draw_fun_front_equipment(
             ? remaining[slot] / 10U + (remaining[slot] % 10U != 0U ? 1U : 0U)
             : remaining[slot];
         const auto& amount = amounts[count % amounts.size()];
-        const auto copy = [&](std::span<const std::uint16_t> source,
-                              std::size_t source_width, std::size_t source_height,
-                              std::size_t x_origin) {
-            if (source.size() != source_width * source_height) return;
-            for (std::size_t y = 0; y < source_height && 462U + y < height; ++y)
-                for (std::size_t x = 0; x < source_width && x_origin + x < width; ++x)
-                    pixels[(462U + y) * width + x_origin + x] = source[y * source_width + x];
-        };
-        copy(icon.pixels, icon.width, icon.height, 2U + slot * 26U);
-        copy(amount.pixels, amount.width, amount.height, 18U + slot * 26U);
+        const auto x = layout.status_x + 2U + slot * 26U;
+        hud_copy_tile(pixels, width, height, icon, x, layout.status_y + 2U);
+        hud_copy_tile(pixels, width, height, amount, x + 16U, layout.status_y + 2U);
     }
 }
 
@@ -487,29 +486,23 @@ inline void hud_draw_fun_front_equipment(
 inline void hud_draw_fun_rear_equipment(
     std::vector<std::uint16_t>& pixels, std::size_t width, std::size_t height,
     const formats::TextureBank& icons, std::span<const formats::HudImage> amounts,
-    std::int32_t id, std::uint32_t remaining, std::size_t x_origin = 90U) {
+    std::int32_t id, std::uint32_t remaining, std::size_t x_origin = 90U,
+    const RaceHudLayout& layout = {}) {
     if (id < 0 || pixels.size() < width * height || amounts.empty() || icons.frames.empty()) return;
     const auto& icon = icons.frames[static_cast<std::size_t>(id) % icons.frames.size()];
     const auto& amount = amounts[remaining % amounts.size()];
-    const auto copy = [&](std::span<const std::uint16_t> source,
-                          std::size_t source_width, std::size_t source_height,
-                          std::size_t x_origin) {
-        if (source.size() != source_width * source_height) return;
-        for (std::size_t y = 0; y < source_height && 462U + y < height; ++y)
-            for (std::size_t x = 0; x < source_width && x_origin + x < width; ++x)
-                pixels[(462U + y) * width + x_origin + x] = source[y * source_width + x];
-    };
-    copy(icon.pixels, icon.width, icon.height, x_origin);
-    copy(amount.pixels, amount.width, amount.height, x_origin + 16U);
+    const auto x = layout.status_x + x_origin;
+    hud_copy_tile(pixels, width, height, icon, x, layout.status_y + 2U);
+    hud_copy_tile(pixels, width, height, amount, x + 16U, layout.status_y + 2U);
 }
 
 // FUN_0043dc50 selects DAT 232 frame extra ID + 2 at x=120.
 inline void hud_draw_fun_extra_equipment(
     std::vector<std::uint16_t>& pixels, std::size_t width, std::size_t height,
     const formats::TextureBank& icons, std::span<const formats::HudImage> amounts,
-    std::int32_t id, std::uint32_t remaining) {
+    std::int32_t id, std::uint32_t remaining, const RaceHudLayout& layout = {}) {
     if (id < 0) return;
-    hud_draw_fun_rear_equipment(pixels, width, height, icons, amounts, id + 2, remaining, 120U);
+    hud_draw_fun_rear_equipment(pixels, width, height, icons, amounts, id + 2, remaining, 120U, layout);
 }
 
 // Draws a `mm:ss:cc` timer using the original small digits and colon sprites.
@@ -574,15 +567,17 @@ inline void draw_time_trial_hud(std::vector<std::uint16_t>& pixels,
                                 std::size_t width, std::size_t height,
                                 const TimeTrialHudSprites& sprites,
                                 const TimeTrialHudState& state,
-                                const formats::CourseMinimapMask* minimap) {
+                                const formats::CourseMinimapMask* minimap,
+                                const RaceHudLayout& layout = {}) {
+    const auto& digits = layout.compact ? sprites.small_digits : sprites.big_digits;
     if (sprites.lap_label) {
-        hud_draw_sprite(pixels, width, height, kHudLapLabelX, kHudLapLabelY,
+        hud_draw_sprite(pixels, width, height, layout.lap_x + kHudLapLabelX, layout.counter_y,
                         *sprites.lap_label, 255, 255, 255);
     }
     const int lap = ((state.lap % 10) + 10) % 10;
-    if (sprites.big_digits[static_cast<std::size_t>(lap)]) {
-        hud_draw_sprite(pixels, width, height, kHudLapDigitX, kHudLapDigitY,
-                        *sprites.big_digits[static_cast<std::size_t>(lap)],
+    if (digits[static_cast<std::size_t>(lap)]) {
+        hud_draw_sprite(pixels, width, height, layout.lap_x + kHudLapDigitX, layout.counter_y,
+                        *digits[static_cast<std::size_t>(lap)],
                         255, 255, 255);
     }
     if (minimap) {
@@ -621,14 +616,14 @@ inline void draw_time_trial_hud(std::vector<std::uint16_t>& pixels,
                         *sprites.wrong_way_banner, 255, 0, 0);
     }
     if (sprites.status_strip) {
-        hud_draw_status_strip(pixels, width, height, *sprites.status_strip);
+        hud_draw_status_strip(pixels, width, height, *sprites.status_strip, layout);
     }
     hud_draw_status_health(pixels, width, height, sprites.health_frames,
-                           state.health, state.max_health);
+                           state.health, state.max_health, layout);
     if (state.ordinal_place) {
-        hud_draw_ordinal_rank(pixels, width, height, sprites.big_digits,
+        hud_draw_ordinal_rank(pixels, width, height, digits,
                               sprites.ordinal_suffixes, *state.ordinal_place,
-                              state.ordinal_color565);
+                              state.ordinal_color565, layout);
     }
 }
 
@@ -739,30 +734,91 @@ inline constexpr std::uint16_t kHiddenVehicleArrowSourceColor = 0xffe3U;
     return x >= 0 && y >= 0 && x < viewport_width && y < viewport_height;
 }
 
-inline void hud_draw_hidden_vehicle_arrow(std::vector<std::uint16_t>& pixels,
-                                          std::size_t width, std::size_t height,
-                                          double cx, double cy,
-                                          double projected_heading) {
+template <std::size_t N, class Put>
+inline void rasterize_hidden_vehicle_polygon(
+    std::size_t width, std::size_t height, const std::array<std::int32_t, N>& point_x_16,
+    const std::array<std::int32_t, N>& point_y, Put put) {
     // FUN_004215c0 calls FUN_00438970 at VA 0x004218b3; that routine calls
     // FUN_00438b40 (RVA 0x38b40) at VA 0x00438994. In the pinned build,
     // FUN_00438b40 computes edge dx/dy with signed IDIV at 0x00438bdd,
     // takes signed 16.16 x integers with SAR at 0x00438e20/0x00438e26, and
     // fills [x_min, x_max) on rows [y_min, y_max). Reproduce that half-open
     // span rule; inclusive right edges add one pixel to each scanline.
+    struct Edge {
+        std::int32_t first_y{};
+        std::int32_t last_y{};
+        std::int32_t first_x_16{};
+        std::int32_t step_x_16{};
+    };
+    std::array<Edge, N> edges{};
+    std::size_t edge_count = 0U;
+    std::int32_t minimum_y = std::numeric_limits<std::int32_t>::max();
+    std::int32_t maximum_y = std::numeric_limits<std::int32_t>::min();
+    for (std::size_t i = 0U; i < N; ++i) {
+        const auto next = (i + 1U) % N;
+        const auto first_x = point_x_16[i];
+        const auto first_y = point_y[i];
+        const auto next_x = point_x_16[next];
+        const auto next_y = point_y[next];
+        if (first_y == next_y) continue;
+
+        const bool ascending = first_y < next_y;
+        const auto edge_first_y = ascending ? first_y : next_y;
+        const auto edge_last_y = ascending ? next_y : first_y;
+        const auto edge_first_x = ascending ? first_x : next_x;
+        const auto edge_last_x = ascending ? next_x : first_x;
+        const auto delta_y = edge_last_y - edge_first_y;
+        const auto delta_x = edge_last_x - edge_first_x;
+        edges[edge_count++] = {
+            edge_first_y, edge_last_y, edge_first_x,
+            delta_x / delta_y};
+        minimum_y = std::min(minimum_y, edge_first_y);
+        maximum_y = std::max(maximum_y, edge_last_y);
+    }
+
+    const auto fixed_to_floor = [](std::int32_t value) {
+        const std::int64_t wide = value;
+        if (wide >= 0) return wide / 65536;
+        return -((-wide + 65535) / 65536);
+    };
+    for (std::int32_t y = std::max<std::int32_t>(minimum_y, 0);
+         y < maximum_y && static_cast<std::size_t>(y) < height; ++y) {
+        std::array<std::int32_t, N> intersections{};
+        std::size_t intersection_count = 0U;
+        for (std::size_t edge_index = 0U; edge_index < edge_count;
+             ++edge_index) {
+            const auto& edge = edges[edge_index];
+            if (y < edge.first_y || y >= edge.last_y) continue;
+            intersections[intersection_count++] =
+                edge.first_x_16 + edge.step_x_16 *
+                    (y - edge.first_y);
+        }
+        if (intersection_count < 2U) continue;
+        // The arrow polygons have at most four intersections.
+        for (std::size_t i = 1U; i < intersection_count; ++i)
+            for (std::size_t j = i; j && intersections[j] < intersections[j-1]; --j)
+                std::swap(intersections[j], intersections[j-1]);
+        for (std::size_t i = 0U; i + 1U < intersection_count; i += 2U) {
+            const auto first_x = std::max<std::int64_t>(
+                0, fixed_to_floor(intersections[i]));
+            const auto last_x = std::min<std::int64_t>(
+                static_cast<std::int64_t>(width),
+                fixed_to_floor(intersections[i + 1U]));
+            for (std::int64_t x = first_x; x < last_x; ++x) {
+                put(x, y);
+            }
+        }
+    }
+}
+
+inline void hud_draw_hidden_vehicle_arrow(std::vector<std::uint16_t>& pixels,
+                                          std::size_t width, std::size_t height,
+                                          double cx, double cy,
+                                          double projected_heading) {
     const auto draw_polygon = [&](const auto& local_points) {
         using Points = std::remove_cvref_t<decltype(local_points)>;
-        struct Edge {
-            std::int32_t first_y{};
-            std::int32_t last_y{};
-            std::int32_t first_x_16{};
-            std::int32_t step_x_16{};
-        };
         std::array<std::int32_t, std::tuple_size_v<Points>> point_x_16{};
         std::array<std::int32_t, std::tuple_size_v<Points>> point_y{};
-        std::array<Edge, std::tuple_size_v<Points>> edges{};
-        std::size_t edge_count = 0U;
-        std::int32_t minimum_y = std::numeric_limits<std::int32_t>::max();
-        std::int32_t maximum_y = std::numeric_limits<std::int32_t>::min();
         for (std::size_t i = 0U; i < local_points.size(); ++i) {
             const auto transformed = hidden_vehicle_arrow_transform_point(
                 cx, cy, projected_heading, local_points[i].x,
@@ -777,62 +833,10 @@ inline void hud_draw_hidden_vehicle_arrow(std::vector<std::uint16_t>& pixels,
             point_x_16[i] = x_fixed(transformed[0]);
             point_y[i] = y_integer(transformed[1]);
         }
-        for (std::size_t i = 0U; i < local_points.size(); ++i) {
-            const auto next = (i + 1U) % local_points.size();
-            const auto first_x = point_x_16[i];
-            const auto first_y = point_y[i];
-            const auto next_x = point_x_16[next];
-            const auto next_y = point_y[next];
-            if (first_y == next_y) continue;
-
-            const bool ascending = first_y < next_y;
-            const auto edge_first_y = ascending ? first_y : next_y;
-            const auto edge_last_y = ascending ? next_y : first_y;
-            const auto edge_first_x = ascending ? first_x : next_x;
-            const auto edge_last_x = ascending ? next_x : first_x;
-            const auto delta_y = edge_last_y - edge_first_y;
-            const auto delta_x = edge_last_x - edge_first_x;
-            edges[edge_count++] = {
-                edge_first_y, edge_last_y, edge_first_x,
-                delta_x / delta_y};
-            minimum_y = std::min(minimum_y, edge_first_y);
-            maximum_y = std::max(maximum_y, edge_last_y);
-        }
-
-        const auto fixed_to_floor = [](std::int32_t value) {
-            const std::int64_t wide = value;
-            if (wide >= 0) return wide / 65536;
-            return -((-wide + 65535) / 65536);
-        };
-        for (std::int32_t y = std::max<std::int32_t>(minimum_y, 0);
-             y < maximum_y && static_cast<std::size_t>(y) < height; ++y) {
-            std::array<std::int32_t, std::tuple_size_v<Points>> intersections{};
-            std::size_t intersection_count = 0U;
-            for (std::size_t edge_index = 0U; edge_index < edge_count;
-                 ++edge_index) {
-                const auto& edge = edges[edge_index];
-                if (y < edge.first_y || y >= edge.last_y) continue;
-                intersections[intersection_count++] =
-                    edge.first_x_16 + edge.step_x_16 *
-                        (y - edge.first_y);
-            }
-            if (intersection_count < 2U) continue;
-            // The arrow polygons have at most four intersections.
-            for (std::size_t i = 1U; i < intersection_count; ++i)
-                for (std::size_t j = i; j && intersections[j] < intersections[j-1]; --j)
-                    std::swap(intersections[j], intersections[j-1]);
-            for (std::size_t i = 0U; i + 1U < intersection_count; i += 2U) {
-                const auto first_x = std::max<std::int64_t>(
-                    0, fixed_to_floor(intersections[i]));
-                const auto last_x = std::min<std::int64_t>(
-                    static_cast<std::int64_t>(width),
-                    fixed_to_floor(intersections[i + 1U]));
-                for (std::int64_t x = first_x; x < last_x; ++x) {
-                    hud_put(pixels, width, height, x, y,
-                            kHiddenVehicleArrowSourceColor);
-                }
-            }
-        }
+        rasterize_hidden_vehicle_polygon(width, height, point_x_16, point_y,
+            [&](auto x, auto y) {
+                hud_put(pixels, width, height, x, y, kHiddenVehicleArrowSourceColor);
+            });
     };
     draw_polygon(kHiddenVehicleArrowBody);
     draw_polygon(kHiddenVehicleArrowTip);

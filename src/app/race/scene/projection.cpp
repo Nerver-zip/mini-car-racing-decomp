@@ -6,8 +6,8 @@
 #include <bit>
 #include <cmath>
 #include <cstddef>
+#include <utility>
 #include <variant>
-#include <vector>
 
 namespace mcr::app::race {
 
@@ -60,6 +60,31 @@ constexpr std::array<std::uint32_t, 16U> captured_a1_face_orientation_matrix_bit
                                                           offset_y);
 }
 
+[[nodiscard]] std::optional<render::NativeRaceShadow>
+prepare_race_shadow(const render::NativeVisibilityMap &visibility,
+                    std::array<std::int32_t, 2U> camera,
+                    const render::NativeRaceGroundShadow &shadow, std::int32_t viewport_width,
+                    std::int32_t viewport_height, std::uint16_t shadow_mask,
+                    std::optional<std::uint16_t> flat_color) {
+    if (viewport_width <= 0 || viewport_height <= 0)
+        return std::nullopt;
+    const auto clamped_left = std::clamp(shadow.bounds[0U], 0, viewport_width);
+    const auto clamped_top = std::clamp(shadow.bounds[1U], 0, viewport_height - 1);
+    const auto clamped_right = std::clamp(shadow.bounds[2U], clamped_left, viewport_width);
+    const auto clamped_bottom = std::clamp(shadow.bounds[3U], clamped_top, viewport_height);
+    auto shadow_runs = render::build_native_visibility_runs(
+        visibility.grid(), {clamped_left, clamped_top, clamped_right, clamped_bottom}, camera[0],
+        camera[1]);
+    auto *ground = std::get_if<render::NativeVisibilityRuns>(&shadow_runs);
+    if (!ground)
+        return std::nullopt;
+    return render::NativeRaceShadow{{shadow.polygon.begin(), shadow.polygon.end()},
+                                    std::move(*ground),
+                                    clamped_top,
+                                    shadow_mask,
+                                    flat_color};
+}
+
 [[nodiscard]] bool
 submit_projected_ground_shadow(render::NativeRenderer &renderer,
                                const std::optional<render::NativeVisibilityMap> &visibility,
@@ -71,20 +96,11 @@ submit_projected_ground_shadow(render::NativeRenderer &renderer,
         renderer.clear_race_ground_shadow();
         return true;
     }
-    const auto clamped_left = std::clamp(shadow->bounds[0U], 0, viewport_width);
-    const auto clamped_top = std::clamp(shadow->bounds[1U], 0, viewport_height - 1);
-    const auto clamped_right = std::clamp(shadow->bounds[2U], clamped_left, viewport_width);
-    const auto clamped_bottom = std::clamp(shadow->bounds[3U], clamped_top, viewport_height);
-    auto shadow_runs = render::build_native_visibility_runs(
-        visibility->grid(), {clamped_left, clamped_top, clamped_right, clamped_bottom}, camera[0],
-        camera[1]);
-    const auto *ground = std::get_if<render::NativeVisibilityRuns>(&shadow_runs);
-    if (!ground) {
+    auto prepared = prepare_race_shadow(*visibility, camera, *shadow, viewport_width,
+                                        viewport_height, shadow_mask, flat_color);
+    if (!prepared)
         return false;
-    }
-    renderer.replace_race_ground_shadow(
-        std::vector<render::NativeProjectedVertex>(shadow->polygon.begin(), shadow->polygon.end()),
-        *ground, clamped_top, shadow_mask, flat_color);
+    renderer.replace_race_ground_shadow(std::move(*prepared));
     return true;
 }
 

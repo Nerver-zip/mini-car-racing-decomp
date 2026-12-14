@@ -49,6 +49,25 @@ int main() {
         render::FrontendCanvas canvas;
         render::draw_frontend_pointer(canvas, *pointer, 5, 5, 3U);
         CHECK(canvas.at(5, 5) == 0xf800U && canvas.at(6, 5) == (31U * 4U / 7U));
+        CHECK(pointer->width == 2);
+        // The visible rectangle excludes the last row and column. The
+        // ordinary path samples the destination, the clipped one column 0.
+        canvas.put(0, 478, 0xf800U);
+        canvas.put(638, 478, 0x07e0U);
+        render::draw_frontend_pointer(canvas, *pointer, 637, 478, 0);
+        CHECK(canvas.at(638, 478) == ((63U * 3U / 7U) << 5U | (31U * 4U / 7U)));
+        canvas.put(639, 478, 0x1234U);
+        render::draw_frontend_pointer(canvas, *pointer, 638, 478, 0);
+        CHECK(canvas.at(638, 478) == 0xf800U && canvas.at(639, 478) == 0x1234U);
+        render::draw_frontend_pointer(canvas, *pointer, 5, 479, 0);
+        CHECK(canvas.at(5, 479) == 0U && canvas.at(6, 479) == 0U);
+        // A three-column sprite ending exactly at 640 still blends the
+        // translucent pixel at x=638 against the first pixel of the row.
+        auto wider = *pointer;
+        wider.width = 3;
+        canvas.put(638, 478, 0x07e0U);
+        render::draw_frontend_pointer(canvas, wider, 637, 478, 0);
+        CHECK(canvas.at(638, 478) == ((31U * 3U / 7U) << 11U | (31U * 4U / 7U)));
         blob.pop_back();
         CHECK(!render::decode_frontend_pointer(blob));
     }

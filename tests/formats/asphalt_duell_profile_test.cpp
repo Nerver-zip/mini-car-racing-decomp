@@ -1,6 +1,7 @@
 #include "mcr/formats/asphalt_duell_profile.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -109,6 +110,28 @@ bool championship_checks() {
     invalid = *save;
     invalid.league = 0;
     ok &= check(!file.set_championship(0U, invalid) && file.bytes() == loaded->bytes());
+
+    // A CPU can keep purchasing from its rebuilt queue after level five.
+    // Only accept the reachable bounds, and only on a computer-owned row.
+    constexpr std::array limits{9, 6, 6, 9, 5};
+    for (std::size_t i = 0; i < limits.size(); ++i) {
+        auto restored = *save;
+        restored.driver_ids[1] = 0;
+        restored.cars[1].back = {static_cast<std::int32_t>(i), limits[i]};
+        auto copy = file;
+        ok &= check(copy.set_championship(0U, restored));
+        auto again = AsphaltDuellSaveFile::load(copy.bytes());
+        if (!again || !again->championship(0U)) return 1;
+        ok &= check(again->championship(0U)->cars[1].back.level == limits[i]);
+        ++restored.cars[1].back.level;
+        ok &= check(!copy.set_championship(0U, restored) && copy.bytes() == again->bytes());
+        restored.cars[1].back.level = 6;
+        restored.driver_ids[1] = -1;
+        ok &= check(!restored.valid());
+        restored.cars[1].back.level = 1;
+        restored.cars[0].back = {static_cast<std::int32_t>(i), 6};
+        ok &= check(!restored.valid());
+    }
 
     ok &= check(file.add_driver("B").has_value());
     for (std::uint8_t league = 1; league <= 7; ++league) {

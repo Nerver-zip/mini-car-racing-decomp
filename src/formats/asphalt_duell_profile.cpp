@@ -1,5 +1,7 @@
 #include "mcr/formats/asphalt_duell_profile.hpp"
 
+#include "mcr/core/vehicle_catalog.hpp"
+
 #include <algorithm>
 
 namespace mcr::formats {
@@ -48,17 +50,19 @@ static_assert(record_order_offset + 8U * 4U ==
 }
 
 [[nodiscard]] bool valid_item(const AsphaltDuellSavedItem& item,
-                              std::int32_t last_id) noexcept {
-    return in_range(item.id, -1, last_id) && in_range(item.level, 0, 5);
+                              std::int32_t last_id, std::int32_t max_level = 5) noexcept {
+    return in_range(item.id, -1, last_id) && in_range(item.level, 0, max_level);
 }
 
-[[nodiscard]] bool valid_car(const AsphaltDuellSavedCar& car) noexcept {
+[[nodiscard]] bool valid_car(const AsphaltDuellSavedCar& car, bool cpu) noexcept {
+    const auto rear_limit = cpu ? vehicle_catalog::cpu_rear_limit(car.back.id) : 5U;
     return in_range(car.model, 0, 7) && in_range(car.emblem, 0, 12) &&
            in_range(car.armor, 0, 5) && in_range(car.special, -1, 1) &&
            in_range(car.tires, 0, 5) && in_range(car.motor, 0, 5) &&
            std::all_of(car.front.begin(), car.front.end(),
                        [](const auto& item) { return valid_item(item, 8); }) &&
-           valid_item(car.back, 4) && valid_item(car.extra, 1);
+           valid_item(car.back, 4, static_cast<std::int32_t>(rear_limit)) &&
+           valid_item(car.extra, 1);
 }
 
 [[nodiscard]] bool valid_championship(
@@ -68,7 +72,8 @@ static_assert(record_order_offset + 8U * 4U ==
         return false;
     for (std::size_t i = 0; i < save.cars.size(); ++i) {
         if (save.money[i] < 0 || !in_range(save.driver_ids[i], -1, 63) ||
-            !in_range(save.order[i], 0, 7) || !valid_car(save.cars[i]))
+            !in_range(save.order[i], 0, 7) ||
+            !valid_car(save.cars[i], i != 0 && save.driver_ids[i] >= 0))
             return false;
     }
     return true;

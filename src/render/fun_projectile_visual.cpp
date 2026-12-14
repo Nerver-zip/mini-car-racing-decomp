@@ -263,10 +263,17 @@ std::array<float, 16U> compose_original_weapon_visual_transform(
     std::span<const float, 16U> view_basis,
     std::array<std::uint16_t, 3U> angle_words) noexcept {
     constexpr float radians_per_word = std::bit_cast<float>(0x38c90fdaU);
+    std::array<float, 3U> angles{};
+    for (std::size_t i = 0; i < angles.size(); ++i)
+        angles[i] = static_cast<float>(angle_words[i]) * radians_per_word;
+    return compose_original_scene_transform(view_basis, angles);
+}
+
+std::array<float, 16U> compose_original_scene_transform(
+    std::span<const float, 16U> view_basis, std::array<float, 3U> angles) noexcept {
     std::array<float, 16U> rotation{};
     rotation[0] = rotation[5] = rotation[10] = rotation[15] = 1.0F;
-    const auto rotate = [&](std::size_t first, std::size_t second, std::uint16_t word, bool reverse) {
-        const float angle = static_cast<float>(static_cast<double>(word) * radians_per_word);
+    const auto rotate = [&](std::size_t first, std::size_t second, float angle, bool reverse) {
         const double c = std::cos(static_cast<double>(angle));
         const double s = std::sin(static_cast<double>(angle)) * (reverse ? -1.0 : 1.0);
         for (std::size_t col = 0; col < 4U; ++col) {
@@ -275,9 +282,9 @@ std::array<float, 16U> compose_original_weapon_visual_transform(
             rotation[second * 4U + col] = static_cast<float>(s * a + c * b);
         }
     };
-    rotate(0U, 2U, angle_words[2], true); // axis 1
-    rotate(1U, 2U, angle_words[1], false); // axis 0
-    rotate(0U, 1U, angle_words[0], false); // axis 2
+    rotate(0U, 2U, angles[2], true); // axis 1
+    rotate(1U, 2U, angles[1], false); // axis 0
+    rotate(0U, 1U, angles[0], false); // axis 2
     std::array<float, 16U> result{};
     for (std::size_t row = 0; row < 4U; ++row) {
         for (std::size_t col = 0; col < 4U; ++col) {

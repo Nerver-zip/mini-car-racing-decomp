@@ -1,6 +1,7 @@
 #include "physics/damage.hpp"
 #include "physics/numeric.hpp"
 
+#include "mcr/formats/asphalt_duell_angle.hpp"
 #include "mcr/simulation/original_object_contact.hpp"
 #include "mcr/simulation/original_physics.hpp"
 
@@ -24,11 +25,34 @@ namespace {
 // 0x408982 snap constants read from .rdata: 0x45c468 = 3.141592502593994 (float pi) divides
 // the yaw before the 2x and 65536 scale; 0x45c460 = 6.283185308 converts back. Using exact 2*pi
 // in both directions loses one 1/65536 quantum when the product lands just below an integer.
-constexpr double kOriginalPiFloat = 3.141592502593994;
 constexpr double kOriginalTwoPiBack = 6.283185308;
 
 constexpr float kSteerDegToRadNegative = -0.017508848F;
 constexpr double kSlideYawMultiplier = 1.3;
+
+// 0x409003..08: FCOS (0x452832) produces an extended result before
+// FSTP QWORD. Near one, even one bit changes the centre subtraction.
+// Round the small decrement on the binary80 grid (spacing 2^-64)
+// explicitly so this case also works with binary64 long double.
+[[nodiscard]] double arc_cosine(double angle) noexcept {
+    if (std::abs(angle) < 0x1p-12) {
+        const double half_sine = std::sin(angle * 0.5);
+        return 1.0 - std::nearbyint(half_sine * half_sine * 0x1p65) * 0x1p-64;
+    }
+    return static_cast<double>(std::cos(static_cast<long double>(angle)));
+}
+
+// Both 0x408a56..97 and 0x4091f0..231 multiply the x87 trigonometric
+// results before the QWORD store. Rounding each factor first changes
+// the heading on banked roads and can change a later CPU aim decision.
+void refresh_pitched_forward(OriginalVehicleState& state) noexcept {
+    const long double yaw = state.yaw;
+    const long double pitch = state.pitch;
+    const long double scale = std::cos(pitch);
+    state.forward_x = static_cast<double>(std::cos(yaw) * scale);
+    state.forward_y = static_cast<double>(std::sin(yaw) * scale);
+    state.forward_z = static_cast<double>(std::sin(pitch));
+}
 
 void update_wheel_positions(OriginalVehicleState& state,
                             const OriginalVehicleParameters& params) noexcept {
@@ -71,7 +95,7 @@ double original_neutral_steer_yaw_snap(double yaw, double speed) noexcept {
         static_cast<std::int32_t>(std::floor(speed * 3000.0 / 120.0));
     const std::int32_t theta_fixed =
         static_cast<std::int32_t>(
-            std::trunc((yaw / kOriginalPiFloat / 2.0) * 65536.0)) &
+            std::trunc((yaw / formats::original_angle_pi / 2.0) * 65536.0)) &
         0xFFFF;
     const std::int32_t q = theta_fixed & 0x7FF;
     std::int32_t dq = (q <= 1023) ? -q : (2048 - q);
@@ -103,7 +127,9 @@ void latch_original_vehicle_controls(OriginalVehicleState& state,
     state.ctrl_throttle_target = throttle;
     state.ctrl_buttons = state.ctrl_buttons_target = requested_input.buttons;
     if (state.recovery_timer > 0) {
-        const double alpha = state.recovery_alpha;
+        // 0x40d2e2..e8 and 0x40d331..3b each spill +880 to a DWORD
+        // before blending. The traction calculation still uses the QWORD.
+        const double alpha = static_cast<float>(state.recovery_alpha);
         if (state.contact_state != GroundContactState::airborne) {
             state.ctrl_steer = static_cast<float>(
                 (1.0 - alpha) * steer + alpha * state.ctrl_steer);
@@ -296,15 +322,11 @@ bool step_original_vehicle_motion(
             // +0xb90 = 2, +0xa0c = own participant and +0x9ec is set only
             // when the resulting health is negative.
             self_damage(2);
-            const float speed_f = static_cast<float>(state.speed);
-            const float lava_arg =
-                (static_cast<float>(static_cast<std::int32_t>(u) + 0x100) * 0.88F /
-                 800.0F) *
-                speed_f / 3.0F;
-            const float dot_f = static_cast<float>(
-                state.forward_y * state.vel_y + state.forward_x * state.vel_x);
-            const float pitch_sin = static_cast<float>(std::sin(state.pitch));
-            state.vel_z = static_cast<double>(dot_f * pitch_sin + lava_arg);
+            // 0x40891b..0x40893f spills speed to a DWORD but keeps the
+            // intermediate factor on the x87 stack until the call.
+            const double factor = static_cast<double>(u + 0x100U) * 0.88F / 800.0;
+            state.launch_vertical(static_cast<float>(
+                factor * static_cast<float>(state.speed) / 3.0));
             state.oil_spin_dir =
                 static_cast<float>(static_cast<std::int32_t>(u) - 0x80) / 2000.0F;
         }
@@ -343,13 +365,10 @@ bool step_original_vehicle_motion(
     // while the pitched prediction gives -0.852611718; over the whole
     // turn window 823-833 the unpitched prediction tracks the capture at
     // 3-6e-08.
-    const double cos_pitch = std::cos(state.pitch);
-    if (ctrl_steer_eff == 0.0 &&
+    if (state.barrier_pose == BarrierPose::valid && ctrl_steer_eff == 0.0 &&
         static_cast<double>(state.ctrl_steer_target) == 0.0) {
         state.yaw = original_neutral_steer_yaw_snap(state.yaw, state.speed);
-        state.forward_x = std::cos(state.yaw) * cos_pitch;
-        state.forward_y = std::sin(state.yaw) * cos_pitch;
-        state.forward_z = std::sin(state.pitch);
+        refresh_pitched_forward(state);
     }
 
     // Speed-dependent steering attenuation (0x408aa1..0x408b55).
@@ -432,7 +451,9 @@ bool step_original_vehicle_motion(
     // QA capture to 5e-6 (MCR-10-RACE-LIFECYCLE.md); with it speed diverged by
     // 0.36 at tick 216. The flag is kept for state-digest compatibility only.
     if (state.contact_state != GroundContactState::airborne && delta != 0.0) {
-        dv_loss += (std::abs(std::sin(delta)) * v) / kOriginalIntegrationDivisor;
+        // 0x408d26..3d consumes FSIN directly in the speed product.
+        const auto sine = std::sin(static_cast<long double>(delta));
+        dv_loss += static_cast<double>(std::abs(sine) * v) / kOriginalIntegrationDivisor;
     }
     dv_loss = std::min(v, dv_loss);
     if (v > 0.0) {
@@ -469,7 +490,11 @@ bool step_original_vehicle_motion(
     const double dv_drive =
         (ctrl_throttle_eff * params.top_speed + slope_force) / kOriginalIntegrationDivisor;
 
-    if (state.grip_state != 0U &&
+    if (state.barrier_pose != BarrierPose::valid) {
+        // A cancelled barrier normal leaves the vertical integration above
+        // intact. Hold the last finite horizontal pose until ground contact.
+        state.vel_x = state.vel_y = 0.0;
+    } else if (state.grip_state != 0U &&
         state.contact_state != GroundContactState::airborne) {
         // Branch A: Full-Grip ICR circular arc orbit (0x408ecc..0x409108).
         state.vel_x += dv_drive * state.forward_x;
@@ -493,8 +518,8 @@ bool step_original_vehicle_motion(
             const double cy = state.pos_y - radius * state.forward_x;
             const double dx = state.pos_x - cx;
             const double dy = state.pos_y - cy;
-            const double c = std::cos(-d_theta);
-            const double s = std::sin(-d_theta);
+            const double c = arc_cosine(-d_theta);
+            const double s = static_cast<double>(std::sin(-static_cast<long double>(d_theta)));
             // 0x40905d..0x40909c stores both rotated offsets as QWORDs
             // before adding the centre. Cancellation on nearly straight
             // arcs is observable in the next computer steering request.
@@ -503,10 +528,11 @@ bool step_original_vehicle_motion(
             state.yaw = state.yaw + d_theta;
             // 0x4090c8..0x4090de: Branch A stores the UNPITCHED forward and
             // does not touch +0x760 (fwd_z keeps its previous value).
-            state.forward_x = std::cos(state.yaw);
-            state.forward_y = std::sin(state.yaw);
-            state.vel_x = horiz_speed * std::cos(state.yaw);
-            state.vel_y = horiz_speed * std::sin(state.yaw);
+            const long double yaw = state.yaw;
+            state.forward_x = static_cast<double>(std::cos(yaw));
+            state.forward_y = static_cast<double>(std::sin(yaw));
+            state.vel_x = horiz_speed * state.forward_x;
+            state.vel_y = horiz_speed * state.forward_y;
         } else {
             state.pos_x += state.vel_x / kOriginalIntegrationDivisor * dt_scale;
             state.pos_y += state.vel_y / kOriginalIntegrationDivisor * dt_scale;
@@ -533,9 +559,7 @@ bool step_original_vehicle_motion(
             d_yaw = -d_yaw;
         }
         state.yaw = state.yaw + d_yaw;
-        state.forward_x = std::cos(state.yaw) * cos_pitch;
-        state.forward_y = std::sin(state.yaw) * cos_pitch;
-        state.forward_z = std::sin(state.pitch);
+        refresh_pitched_forward(state);
 
         state.vel_x += dv_drive * state.forward_x;
         state.vel_y += dv_drive * state.forward_y;

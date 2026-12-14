@@ -356,7 +356,7 @@ target_link_libraries(mcr_damage_oracle PRIVATE mcr_vehicle_simulation)
 add_executable(mcr_state_oracle analysis/qa_harness/state_oracle.cpp)
 target_link_libraries(mcr_state_oracle PRIVATE mcr_vehicle_simulation)
 
-foreach(case IN ITEMS qualification rewards moon progress input session restore ending route viewports pickups)
+foreach(case IN ITEMS qualification rewards moon flight progress input session restore shopping ending route viewports pickups)
   add_executable(mcr_championship_${case}_tests tests/championship/${case}_test.cpp)
   target_link_libraries(mcr_championship_${case}_tests PRIVATE mcr_race_session)
   add_test(NAME championship-${case} COMMAND mcr_championship_${case}_tests)

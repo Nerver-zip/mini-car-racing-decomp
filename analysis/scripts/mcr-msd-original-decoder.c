@@ -1,5 +1,5 @@
 /*
- * Differential oracle for the intro video decoder: maps the pinned
+ * Differential oracle for the intro and ending decoder. Maps the pinned
  * AsphaltDuell.exe at its image base and calls the original routines
  * (constructor 0x405c30, setup 0x4061e0, decode 0x406190, convert 0x4061b0)
  * with RGB565 masks. Built and run by mcr_msd_oracle.py on x86 Linux only.

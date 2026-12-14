@@ -1,8 +1,10 @@
 #include "mcr/simulation/race_driver.hpp"
 #include "mcr/simulation/fun_damage.hpp"
 #include "mcr/simulation/fun_extra.hpp"
+#include "mcr/simulation/original_camera_anchor.hpp"
 #include "mcr/simulation/vehicle_collision_extents.hpp"
 
+#include <bit>
 #include <cmath>
 #include <stdexcept>
 #include <utility>
@@ -10,6 +12,16 @@
 namespace mcr::simulation {
 
 namespace {
+// FUN_0040d440 0x40d751..9d builds +0xabd from the signed ID and
+// capacity per level. Neither remaining charges nor extra slots affect it.
+bool lap_refill_sound(const RaceDriverSetup& driver) {
+    for (std::size_t i = 0; i < driver.front_ids.size(); ++i)
+        if (driver.front_ids[i] >= 0 &&
+            std::bit_cast<std::int32_t>(driver.inventory.front[i].multiplier) > 0)
+            return true;
+    return driver.rear_id >= 0 && std::bit_cast<std::int32_t>(driver.inventory.rear_multiplier) > 0;
+}
+
 VersusResults make_results(std::span<const RaceDriverSetup> grid) {
     if (grid.empty() || grid.size() > 8) throw std::invalid_argument("invalid race roster");
     std::array<bool, 8> computers{};
@@ -51,6 +63,7 @@ RaceDriverSetup make_race_driver(const formats::AsphaltDuellCoursePayloadView& c
     driver.car.face_id = prior.face;
     driver.car.original_contact_up = prior.up;
     driver.car.barrier_longitudinal = prior.barrier_longitudinal;
+    driver.car.oil_spin_dir = prior.oil_spin_dir;
     driver.car.original_contact_up_valid = true;
     driver.previous_route = prior.controller;
     driver.previous_render_anchor = prior.render_anchor;
@@ -144,6 +157,7 @@ RaceDrivers::RaceDrivers(const CourseCollisionWorld& world, std::span<const Race
     for (std::uint8_t i = 0; i < grid.size(); ++i) {
         cars_[i].fun_self_index = i;
         render_anchors_[i] = grid[i].previous_render_anchor;
+        actions_[i].lap_refill_sound = lap_refill_sound(grid[i]);
         actions_[i].front_ids = grid[i].front_ids;
         actions_[i].rear_id = grid[i].rear_id;
         actions_[i].extra_id = grid[i].extra_id;
@@ -161,10 +175,12 @@ void RaceDrivers::carry_grid(const VersusStanding& standing, VersusGridState& ne
     carry.face = cars_[id].published_face_id();
     carry.up = cars_[id].original_contact_up;
     carry.barrier_longitudinal = cars_[id].barrier_longitudinal;
+    carry.oil_spin_dir = cars_[id].oil_spin_dir;
     carry.last_segment_t = sessions_[id].driver().last_segment_t;
     carry.render_anchor = render_anchors_[id];
-    if (standing.computer_controlled) {
-        const auto& cpu = decision(id);
+    // Scripted opponents count as CPU finishers but have no live route memory.
+    if (const auto& controller = controllers_[id]) {
+        const auto& cpu = controller->state();
         carry.controller = {cpu.path, cpu.nearby_count, cpu.nearest};
     }
 }
@@ -300,19 +316,21 @@ void RaceDrivers::update_equipment(OriginalSmokePool* smoke) {
 }
 
 void RaceDrivers::publish_render_anchors() noexcept {
-    // FUN_0040b9c0 skips inactive drivers. The camera then overwrites
-    // the local car's +0xb68 even when inactive, using the double inputs
-    // directly (0x421638..65d) instead of the rounded mesh inputs.
-    for (std::size_t i = 1; i < size(); ++i)
-        if (cars_[i].car_active)
-            render_anchors_[i] = fun_render_anchor(cars_[i], parameters_[i]);
-    const auto& car = cars_.front();
-    const auto& model = parameters_.front().model_contact_anchors;
-    const auto axis = [centre = model ? model->center_offset : 0.F](double p, double f) {
-        return static_cast<float>(static_cast<long double>(p) - static_cast<long double>(f) * centre);
-    };
-    render_anchors_[0] = {axis(car.pos_x, car.forward_x), axis(car.pos_y, car.forward_y),
-                          axis(car.pos_z, car.forward_z)};
+    // The active mesh pass skips destroyed cars. The later camera pass
+    // (0x421610..65d) rewrites +0xb68 for every local view, even then.
+    // Attached effects read that value on the following rendered frame.
+    for (std::size_t i = 0; i < size(); ++i) {
+        const auto& car = cars_[i];
+        if (results_.computer_controlled(i)) {
+            if (car.car_active) render_anchors_[i] = fun_render_anchor(car, parameters_[i]);
+            continue;
+        }
+        const auto& model = parameters_[i].model_contact_anchors;
+        const auto anchor = original_race_camera_anchor(
+            {car.pos_x, car.pos_y, car.pos_z}, {car.forward_x, car.forward_y, car.forward_z},
+            model ? model->center_offset : 0.F);
+        if (anchor) render_anchors_[i] = {(*anchor)[0], (*anchor)[1], (*anchor)[2]};
+    }
 }
 
 FunVehicleCollisionReport RaceDrivers::step(std::span<const RaceRequest> requests,
@@ -377,10 +395,20 @@ FunVehicleCollisionReport RaceDrivers::step(std::span<const RaceRequest> request
     cues_.clear();
     // FUN_004201b0, 0x420344..72. Barrier sparks are world records
     // with the depth flag clear, before the equipment and burst passes.
-    for (const auto& car : cars_)
+    for (const auto& car : cars_) {
         if (car.collision_spark_this_tick)
             impacts_.add_world(11U, car.collision_spark_position,
                                static_cast<std::uint8_t>(car.current_layer), false);
+        // 0x409d78..d5 requests a positional voice for every driver.
+        if (tick_ >= 0 && car.barrier_sound_this_tick) {
+            CombatCueEvent event{audio::CombatCue::collision_barrier, -1,
+                                 static_cast<std::uint64_t>(tick_), true,
+                                 {float(car.pos_x), float(car.pos_y)}};
+            event.volume = car.barrier_sound_level;
+            event.source_participant = car.fun_self_index;
+            cues_.push(event);
+        }
+    }
     for (const auto& update : updates_) {
         if (update.motion != FunMotion::drive) continue;
         // 0x4095e9..fe decrements the timers in the movement pass only.
@@ -449,6 +477,10 @@ FunVehicleCollisionReport RaceDrivers::step(std::span<const RaceRequest> request
                         emit_segment_tracked_cue(&cues_, tick_, position, rank, static_cast<int>(size()));
                     else
                         emit_single_cue(&cues_, audio::CombatCue::finish, tick_, position);
+                } else if (next_lap != sessions_[i].config().laps && actions_[i].lap_refill_sound) {
+                    // 0x40cd21..58 includes the initial line crossing.
+                    emit_single_cue(&cues_, audio::CombatCue::ammo_pickup, tick_,
+                                    std::array{float(cars_[i].pos_x), float(cars_[i].pos_y)});
                 }
                 refill_fun_equipment(inventory_[i]);
             }

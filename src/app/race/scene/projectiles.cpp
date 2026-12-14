@@ -77,6 +77,13 @@ void RaceCompositor::draw_projectiles() {
                              return shot_depth(*a).point.depth < shot_depth(*b).point.depth;
                          });
     }
+    // Split views put all cars in the same depth queue. Solo views keep
+    // the owner's separate raster pass between the two depth partitions.
+    const auto after_owner = [&](const auto &depth) {
+        return !viewer.frame.race_viewport && body_depth && depth &&
+               depth.point.depth > body_depth.point.depth;
+    };
+    std::vector<render::NativeRaceTracer> deferred_tracers;
     std::vector<render::NativeRaceWeaponQuad> deferred_quads;
     std::vector<render::NativeRaceWeaponMesh> deferred_meshes;
     for (const auto *shot_ptr : ordered_shots) {
@@ -139,7 +146,7 @@ void RaceCompositor::draw_projectiles() {
                         {mesh->vertices, mesh->faces, transform, orientation, captured_a1_light,
                          screen, std::move(cover), cover_top,
                          static_cast<std::uint16_t>(rendered_shot.layer == 0 ? 6U : 4U),
-                         body_depth && depth && depth.point.depth > body_depth.point.depth,
+                         after_owner(depth),
                          depth ? depth.point.depth : 0});
                     continue;
                 }
@@ -254,10 +261,10 @@ void RaceCompositor::draw_projectiles() {
                 line.mask_b = 0x001FU;
                 line =
                     render::make_original_tracer_format(line, 0x00FFF080U, 5U, 11U, 6U, 5U, 5U, 0U);
-                render::draw_original_tracer_line(
-                    composited_raster_pixels, static_cast<std::int32_t>(viewer.course.raster.width),
-                    static_cast<std::int32_t>(viewer.course.raster.width),
-                    static_cast<std::int32_t>(viewer.course.raster.height), 0, line);
+                // 0x4243ce handles subtype 3 inside the sorted scene loop.
+                const auto depth = shot_depth(rendered_shot);
+                deferred_tracers.push_back(
+                    {line, after_owner(depth), depth ? depth.point.depth : 0});
                 continue;
             }
         }
@@ -278,6 +285,7 @@ void RaceCompositor::draw_projectiles() {
             }
         }
     }
+    viewer.renderer.replace_race_tracers(std::move(deferred_tracers));
     viewer.renderer.replace_race_weapon_quads(std::move(deferred_quads));
     viewer.renderer.replace_race_weapon_meshes(std::move(deferred_meshes));
     // Rear objects use the decoded DAT 357 BM15 banks when available

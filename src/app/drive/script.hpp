@@ -27,6 +27,7 @@ struct InputScript {
     std::vector<RaceTick> captures;
     std::vector<RaceTick> pauses;
     bool grid_stride{};
+    bool capture_only{};
     bool capture_due{};
     bool pause_due{};
 

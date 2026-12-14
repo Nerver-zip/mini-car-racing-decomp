@@ -2,7 +2,6 @@
 
 #include "mcr/simulation/fun_refill.hpp"
 #include "mcr/simulation/original_physics.hpp"
-#include <cmath>
 
 namespace mcr::simulation {
 
@@ -21,8 +20,7 @@ namespace mcr::simulation {
 }
 
 // FUN_0040aef0 0x40b244..0x40b2a1 calls FUN_0040d190(0.88f) only
-// for a grounded car. FUN_0040d190 rounds its dot product, sine and product
-// to float before adding the argument and storing the double result.
+// for a grounded car.
 [[nodiscard]] inline bool activate_fun_jumpjet(OriginalVehicleState& vehicle,
                                                FunRefillState& equipment,
                                                int extra_id, bool pressed) noexcept {
@@ -30,11 +28,7 @@ namespace mcr::simulation {
         equipment.extra_remaining == 0U || vehicle.airborne_flag != 0U)
         return false;
     --equipment.extra_remaining;
-    const float dot = static_cast<float>(vehicle.forward_x * vehicle.vel_x +
-                                         vehicle.forward_y * vehicle.vel_y);
-    const float sine = static_cast<float>(std::sin(vehicle.pitch));
-    const float product = dot * sine;
-    vehicle.vel_z = static_cast<double>(product) + static_cast<double>(0.88F);
+    vehicle.launch_vertical(0.88F);
     return true;
 }
 

@@ -20,6 +20,9 @@ struct VersusGridState {
         std::int32_t face{};
         std::array<float, 3> up{};
         float barrier_longitudinal{};
+        // Race setup clears the spin timers but leaves the steering
+        // increment at +0x88c in the existing car record.
+        float oil_spin_dir{};
         float last_segment_t{};
         std::array<double, 3> render_anchor{};
         CpuRouteMemory controller{};

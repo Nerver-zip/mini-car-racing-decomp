@@ -313,12 +313,22 @@ std::string guard_of(const FrontendNavigationState& s, A action) {
     }
     case S::unsupported_mode_notice:
         return "return=" + screen_name(s.notice_return);
-    case S::overall_rating:
-        return s.post_race.outcome == PostRaceOutcome::not_qualified
-                   ? "outcome=not_qualified"
-               : s.post_race.outcome == PostRaceOutcome::new_league
-                   ? "outcome=new_league"
-                   : "outcome=none";
+    case S::overall_rating: {
+        if (s.post_race.fun_result) return "game=fun";
+        if (s.post_race.versus_result) return "game=versus";
+        if (s.post_race.outcome == PostRaceOutcome::not_qualified) return "outcome=not_qualified";
+        if (s.post_race.outcome == PostRaceOutcome::none) return "outcome=none";
+        std::string guard = s.post_race.outcome == PostRaceOutcome::winner
+                                ? "outcome=winner" : "outcome=new_league";
+        if (!s.post_race.eliminated.empty()) guard += ",notices=yes";
+        return guard;
+    }
+    case S::not_qualified:
+        if (action != A::not_qualified_ok) return "";
+        if (s.post_race.failure_index + 1 < s.post_race.eliminated.size()) return "notices=more";
+        if (s.post_race.outcome == PostRaceOutcome::new_league) return "outcome=new_league";
+        if (s.post_race.outcome == PostRaceOutcome::winner) return "outcome=winner";
+        return "";
     case S::network_race_panel:
     case S::network_status_panel:
         return s.network_panel.client ? "role=client" : "role=host";
@@ -531,7 +541,12 @@ std::string abstract(const FrontendNavigationState& s) {
     case S::course_selector:
         session(); n(s.selected_course); n(s.selected_fun_track);
         break;
-    case S::overall_rating: n(s.post_race.outcome); break;
+    case S::race_results:
+    case S::overall_rating:
+    case S::not_qualified:
+        n(s.post_race.outcome); n(s.post_race.versus_result); n(s.post_race.fun_result);
+        n(s.post_race.eliminated.size()); n(s.post_race.failure_index);
+        break;
     case S::network_race_panel:
     case S::network_status_panel:
         n(s.network_panel.client); n(s.network_panel.surrendered);
@@ -590,10 +605,36 @@ std::vector<FrontendNavigationState> normal_seeds() {
         save.loadout.model = 1U;
         seeds.push_back(s);
     }
+    // The race loop hands these reports to the menu outside the action
+    // model. Drive the real Results -> Rating -> notice actions from each
+    // distinct return context. This does not exercise score calculation.
+    for (const auto outcome : {PostRaceOutcome::none, PostRaceOutcome::not_qualified,
+                               PostRaceOutcome::new_league, PostRaceOutcome::winner}) {
+        auto s = drivers_seed(4U);
+        s.screen = S::race_results;
+        s.vehicle_purchase_return = S::championship_menu;
+        s.post_race.outcome = outcome;
+        s.post_race.ending_playbacks = outcome == PostRaceOutcome::winner ? 1U : 0U;
+        if (outcome != PostRaceOutcome::not_qualified) seeds.push_back(s);
+        if (outcome != PostRaceOutcome::none) {
+            s.split_championship = true;
+            s.post_race.eliminated = {"Bravo", "Charlie"};
+            seeds.push_back(s);
+        }
+    }
+    for (const auto mode : {SplitScreenMode::versus, SplitScreenMode::fun}) {
+        auto s = drivers_seed(1U);
+        s.screen = S::race_results;
+        s.local_mode_session = true;
+        s.split_screen_mode = mode;
+        s.post_race.fun_result = mode == SplitScreenMode::fun;
+        s.post_race.versus_result = mode == SplitScreenMode::versus;
+        seeds.push_back(s);
+    }
     return seeds;
 }
 
-// States only the diagnostic environment variables can produce.
+// The scenario replayer also uses these seeds for explicit diagnostic starts.
 std::vector<FrontendNavigationState> diagnostic_seeds() {
     std::vector<FrontendNavigationState> seeds;
     for (const auto screen : {S::championship_pause, S::race_results,

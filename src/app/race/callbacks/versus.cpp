@@ -207,6 +207,9 @@ void OriginalDrive::on_versus(const simulation::RaceDrivers &race) {
             const auto &session = race.session(i);
             const auto &driver = session.driver();
             const auto &inventory = race.inventory(i);
+            auto &indicator = snapshot.indicator;
+            indicator.alpha = render::hidden_vehicle_arrow_next_alpha(indicator.alpha,
+                                                                        indicator.hidden);
             snapshot.rank = race.rank(i);
             snapshot.lap = std::clamp(driver.laps_started + 1, 0, 4);
             snapshot.time_centis = static_cast<int>(driver.total_ticks) * 100 / 120;

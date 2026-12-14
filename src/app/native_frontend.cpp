@@ -9,7 +9,6 @@
 #include "mcr/render/native_gl_config.hpp"
 
 #include <SDL3/SDL.h>
-#include <cstdlib>
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -67,6 +66,7 @@ int run_native_frontend(const std::filesystem::path &dat_path,
     // SDL may replace a window during renderer creation when it needs a
     // graphics-API-compatible surface. Create it while hidden, then retain the
     // renderer across race context handoffs to keep the visible native window.
+    frontend::WindowTrace trace;
     auto owned_window = std::unique_ptr<SDL_Window, decltype(&SDL_DestroyWindow)>(
         SDL_CreateWindow("Asphalt Duell", render::frontend_width, render::frontend_height,
                          SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN),
@@ -81,27 +81,7 @@ int run_native_frontend(const std::filesystem::path &dat_path,
         throw std::runtime_error("could not show frontend window: " +
                                  std::string(SDL_GetError()));
     }
-    const bool trace_window = std::getenv("MCR_WINDOW_TRACE") != nullptr;
-    const auto log_window = [&](const char *phase) {
-        if (!trace_window) return;
-        const auto properties = SDL_GetWindowProperties(window);
-        const auto x11_window = SDL_GetNumberProperty(
-            properties, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0);
-        const auto wayland_surface = SDL_GetPointerProperty(
-            properties, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, nullptr);
-        int x = 0;
-        int y = 0;
-        int width = 0;
-        int height = 0;
-        SDL_GetWindowPosition(window, &x, &y);
-        SDL_GetWindowSize(window, &width, &height);
-        std::cerr << "window_trace phase=" << phase << " sdl_id=" << SDL_GetWindowID(window)
-                  << " x11_window=" << x11_window << " wayland_surface=" << wayland_surface
-                  << " display=" << SDL_GetDisplayForWindow(window) << " pos=" << x << ',' << y
-                  << " size=" << width << 'x' << height << " flags="
-                  << SDL_GetWindowFlags(window) << '\n';
-    };
-    log_window("renderer-created");
+    trace.log(window, "renderer-created");
     for (;;) {
         // Keep the renderer alive with the window so SDL never replaces the
         // native window when a menu visit begins or ends.
@@ -112,9 +92,9 @@ int run_native_frontend(const std::filesystem::path &dat_path,
         intro_pending = false;
         persist();
         if (result == frontend::Menu::Result::quit) break;
-        log_window("enter-race");
+        trace.log(window, "enter-race");
         const auto outcome = frontend::play_race(state, races, dat_path, system_font8_path, window);
-        log_window("return-from-race");
+        trace.log(window, "return-from-race");
         if (outcome.save_profile) persist();
         if (!outcome.keep_running) break;
     }

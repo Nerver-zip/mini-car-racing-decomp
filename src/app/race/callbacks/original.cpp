@@ -68,6 +68,7 @@ int OriginalDrive::run() {
 NativeOriginalDriveLoopOptions
 OriginalDrive::make_options(OriginalVehicleDriveContext &original_context) {
     app::NativeOriginalDriveLoopOptions drive_options;
+    drive_options.frontend_session = viewer.options.frontend_session;
     drive_options.fun_rng = &process_fun_gameplay_rng();
     drive_options.fun_cosmetic_rng = &process_fun_cosmetic_rng();
     if (viewer.frontend_record) drive_options.fun_equipment = viewer.frontend_record->fun_equipment;
@@ -89,7 +90,7 @@ OriginalDrive::make_options(OriginalVehicleDriveContext &original_context) {
             auto candidates = simulation::build_fun_objective_candidates(drive.collision_world);
             std::cout << "fun_flag_world=candidates=" << candidates.size()
                       << " capture_line=" << (line ? 1 : 0)
-                      << " sprite=" << (viewer.sprites.flag_sprite_bank ? 1 : 0)
+                      << " sprite=" << (viewer.sprites.slot12_sprite_bank ? 1 : 0)
                       << " seed=1 approximation=collector_order_and_rng" << std::endl;
             drive_options.fun_world.emplace(std::move(candidates), line, 1U);
             drive_options.fun_probe_half_extent =

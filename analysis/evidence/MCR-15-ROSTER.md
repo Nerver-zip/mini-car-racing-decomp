@@ -64,9 +64,10 @@ The scaled money threshold is computed at `0x41b566–0x41b586` using signed mul
 
 After model selection, the rest of `FUN_0041b4a0` builds model-eligible front, rear, special/engine, motor, tire and armor candidates, randomizes their level queue, and applies purchases to the remaining balance (`0x41b5eb–0x41bca7`). The first front candidate is constrained to price at most 1,900; later candidates and the remaining upgrade queue use the common mode-independent path described with its table evidence in [MCR-14 setup](MCR-14-SETUP.md#versus-cpu-roster-and-budgeted-setup). `FUN_0041c120` tail-jumps to `FUN_0044ec20`, so setup purchases consume the current shared LCG state. `FUN_00419000` seeds that state from `GetTickCount` on the local/offline path at `0x41917c–0x4191ac`; the fresh profile sequence itself consumes no random values in selectors 1 or 5.
 
-The shared roster builder and the Single Player captures below now
-cover initial CPU purchases at all three difficulties. A complete purchase
-queue comparison and local multiplayer traces are still needed.
+The shared roster builder and the Single Player captures below cover
+initial purchases at all three difficulties. The [local opening matrix](MCR-15-LOCAL.md#local-opening-matrix)
+checks all four seat counts. The [prepared comparison](#prepared-shopping-comparison)
+also reads the internal queue before and after spending.
 
 ## Start-grid initialization boundary
 
@@ -77,8 +78,9 @@ The fresh Single Player traces below check all eight starting poses.
 The [second launch](MCR-15-ACCOUNTING.md#input-only-finish-and-settlement)
 checks the result of a new grid order and the [restore pair](MCR-15-RESTORE.md)
 exercises saved order. The local menu accepts one through four drivers.
-The static selector-5 path fills the remaining rows but the exact mode-5
-CPU name sequence and initial driver positions still need runtime checks.
+The [mode-5 ledgers](MCR-15-ACCOUNTING.md#completed-paired-comparisons)
+check the profile IDs, installed items, credits, grid and movement through
+the first finish and the next launch.
 
 ## Reproduction
 
@@ -90,7 +92,7 @@ objdump -d -Mintel --start-address=0x41b4a0 --stop-address=0x41bcb2 original/asp
 objdump -d -Mintel --start-address=0x44f060 --stop-address=0x44f078 original/asphalt-duell/AsphaltDuell.exe
 ```
 
-No Wine run or Championship runtime capture was performed for this note.
+These commands reproduce the initial static investigation.
 
 ## Original launch comparisons
 
@@ -137,3 +139,231 @@ Excluding the seed, ordered RNG caller, input state, value and output state
 matched on every draw. Easy and Hard each used 253 draws and ended at
 2351169126. Medium used 244 and ended at 2642361335. The comparison uses
 `versus_setup.compare_setup` and `cpu_comparison.equipment_fields`.
+
+## Prepared shopping comparison
+
+This is a prepared instruction test on the pinned EXE above. REA and
+Ghidra 12.2 batch
+`ev_3286f387b8e68fedfe7a2b06dd563ad356b7f671d1dda7b40c9f7f93beff1fa6`
+identified the constructor, profile, shopping and restore callers. The
+following checks use the actual x86 instructions. Subtract `0x400000`
+from each VA for the RVA.
+
+The [probe](../qa_harness/championship_shopping.py) calls the seed setter
+at `0x452a24` with zero and the profile initializer at `0x44eec0`, as at
+`0x418d77..0x418d7f`. An early probe omitted that startup step. All
+affordability words at `0x46d034 + 0x38 * profile` were zero. The
+resulting model differences were invalid evidence. See
+[MCR-14 setup](MCR-14-SETUP.md) for the two random streams and base rows.
+
+Each case has one active CPU preceded by human rows. `FUN_0041bfa0`
+receives the participant, model band, profile, funds and a zero paint
+flag. The separate paint allocator is outside this test. The probe
+runs the unmodified constructor and `FUN_0041b4a0` in Unicorn,
+including `FUN_0044f380` for eligibility and `FUN_0044f730` for mounts.
+The native [fixture](../../tests/championship/shopping_test.cpp)
+calls the shared roster, shopping, snapshot and installed-price code.
+
+| Control | Coverage |
+| --- | --- |
+| Constructor | 64 profiles in each of modes 5 and 6 at band zero, plus every profile at each of eight bands in modes 1 and 2. In total 1,152 initializations. The actual provisional load uses band zero. Higher mode-2 bands expose the first lookup in isolation. |
+| Balances | Modes 2, 5 and 6 use 11,500. Mode 1 uses 11,500, 16,000, 19,999, 26,500, 32,000, 48,000, 76,000 and 120,000 across bands 0–7. The fixture supplies internal RNG states 10000 or 20000 by profile parity, plus band for mode 1. |
+| Spending | Explicit credit additions 0, 1200, 6000 and 250000 followed by `FUN_0041bcc0`. Mode 6 also spends on construction. Mode 2 ends before shopping. After each mode-1 purchase pass call `FUN_0041b4a0(slot, false)` as at `0x41c33d`. The large amounts are synthetic stress inputs. |
+| Restore limits | Model 6 has all five rear choices. For each item at each installed level 1–5, fill the other slots, rebuild, spend and rebuild again. |
+| Observation | Check the 16 car words, cash, gross installed value from `FUN_0044fce0`, queue count at `+0x3000 + 4 * slot` and every live 12-byte record at `+0x600 * slot`. Compare each call to `FUN_0044ec20` through the jump at `0x41c120` by caller, prior state, output and next state. |
+
+### First differences and repairs
+
+1. Profile 0, mode 1, slot 3, band 2, 19,999 credits and internal
+   state 10002 left a front slot empty after shopping. On rebuilding,
+   both sides produced 32700 from 10002 and reached 2143089037.
+   The original called at `0x41b797`. The native report incorrectly
+   labeled that draw with the fresh-car site `0x41b867`. The two
+   branches now emit their own sites.
+2. Profile 0, slot 6, band 5, 48,000 credits and state 10005 exposed
+   an actual purchase divergence. After restoring a partially equipped
+   car, the final stress award let the original reach rear level 6
+   and continue to 159700 credits with no pending rows. The native
+   level-five cap blocked 13 entries. The [restored rear-item rule](MCR-15-RESTORE.md#rear-levels-after-a-restore)
+   now applies to purchasing, gross value and persistence.
+3. Extending the mode-2 control to every band exposed profile 2,
+   band 7, column zero. The original selected model 5 and consumed
+   46 draws. The previous native lookup selected model 7 and consumed
+   39. At `0x44f8fb`, EAX is still 3 when the first column is
+   stored at stack +0x70. Only +0x74, +0x78 and +0x7c receive 4.
+   The last row is now 3, 4, 4, 4. At `0x44f92c..0x44f95d` the
+   generated word selects the column, then profile parity selects a
+   model at `0x46de00`. The affordability loop uses the same parity
+   rule in `0x44f970..0x44f98e` and replaces this preliminary model in
+   modes 1, 5 and 6. This table correction has no demonstrated impact
+   on the usual band-zero load.
+
+The [portable catalog](../../include/mcr/core/vehicle_catalog.hpp)
+is shared by human garage choices and CPU purchases. Only the menu
+maps front IDs through its display order. `mcr.championship-shopping.v1`
+passed with release test SHA-256
+`b9cc9a1ef1a4c496eee92c60ed2347b4d05356e8d0207d715f72b52dbf101312`.
+All 5,835 snapshots, 134,715 pending triples and 88,570 draws matched
+exactly. There were 2,585 explicit shop passes plus 64 initial Versus
+passes and 2,098 queue rebuilds. The draw counts by VA were 637 at
+`0x41b797`, 2521 at `0x41b867`, 2944 at `0x41b978`, 81923 at
+`0x41bb62` and 545 at `0x41bc52`. Each snapshot counts all remaining
+rows, including those observed earlier. These are comparisons of
+prepared calls. The [league observations](MCR-15-PROGRESSION.md)
+separately check the actual sequence of races and purchases.
+
+```sh
+cmake --build --preset core --target mcr_championship_shopping_tests
+ctest --preset core -R '^championship-shopping$' --output-on-failure
+python3 -m analysis.qa_harness.championship_shopping build/core/mcr_championship_shopping_tests
+```
+
+## Profile initialization on a fixed car
+
+**Prepared x86 comparison.** At `0x421fe6..0x421ff7` the caller
+supplies difficulty, profile, interval 30, participant count, driver
+row and car array. `FUN_00403490` stores the row, binds the car at
+a stride of `0xbb8` and calls `FUN_0044f060`. The `rep movsd` at
+`0x4034df` copies 14 dwords from the selected entry. The second caller
+at `0x42006f..0x420088` passes the course, equipment table and race
+field to `FUN_00403530`. Difficulty selects constants and integer
+arithmetic in this routine. For example the branch at `0x4037e9`
+increments the controller's `+0x114` dword only on Hard. The
+[parameter table](MCR-14-SETUP.md#difficulty-adjustment) describes
+the separate scaling and clamping rules. REA with Ghidra 12.2 resolved
+`0x403490`, `0x403530`, `0x404af0` and `0x44eec0`. The 196-instruction
+listing for `0x403530` confirms the branch and call sites in the PE.
+
+The [profile check](../qa_harness/championship_profiles.py) runs the
+same zero-seed startup as the shopping check, then invokes both
+initializers in Unicorn for each of 64 profiles at each of the three
+difficulties. Each case uses row 3 of eight, a fresh controller,
+an empty route, three empty front mounts and values 1.0 at vehicle
+`+0x7d8` and `+0x86c`. The original function calls run through return,
+including the call to `FUN_00404af0` at `0x40381e`. The projected
+values exclude its address-dependent output at `+0x208`.
+
+All 3,072 raw words matched between the original and
+`original_cpu_parameters`. They cover `+0x110..+0x144`, `+0x1ac` and
+`+0x1b8`. This includes the startup-generated tail and all generated
+profiles 32–63. The test also checks the original pointers, difficulty,
+participant and profile before the second call. This establishes the
+adjusted fields under the stated setup. Other private fields of the
+controller remain outside the check.
+
+The `mcr.championship-profiles.v1` run used native SHA-256
+`4d9119f349b84eba3d11a3a2ddfecff9f98a1499585d8bf624817d594fe47944`.
+The 192 output lines from `mcr_versus_tracks --profile-parameters`
+had SHA-256 `eec098e61108cb023c9d290a3515f1fca4f59df0f787ecefa89bcc2d96c24eb7`.
+
+## Identities across eight leagues
+
+**Observed.** The three [full seasons](MCR-15-SEASONS.md) and their
+independent repeats used the same seed. The selector's participant
+table begins at `+0x33a0`. For each nonnegative profile in row `+8`,
+we compared the NUL-terminated name at `+0x58` with the
+[original profile table](MCR-14-RESULTS.md#driver-identity-and-result-layout).
+The comparison reads the 20-byte field at launch, before settlement
+and after settlement in `circuit_settlement.bin`. The profile sequence
+also matched the native accounts throughout each league. A retention
+counts the same CPU profile on the same participant row across one
+promotion. Starting positions are independent.
+
+| Easy run | Distinct CPU profiles | Retentions | Name reads | Profiles in row order on entering H, excluding humans |
+| --- | ---: | ---: | ---: | --- |
+| Solo | 35 | 21 | 1680 | 31, 32, 2, 33, 17, 34, 30 |
+| Local win | 26 | 22 | 1440 | 23, 1, 20, 17, 24, 25 |
+| Local loss | 26 | 22 | 1440 | 23, 1, 20, 17, 24, 25 |
+
+The counts are per recording. All 4,560 reads matched on each pass.
+Profile 2 occupied solo row 3 in every league, scored 35,600 points
+over 80 races and finished H second with 4900. In local play profile
+1 stayed on row 3 for all 80. Both local runs reached H with profile
+17 on row 5. It finished second with 5100 in the Alpha victory and
+first with 5900 when both humans lost. The change in human inputs
+affected the race outcomes. A strong repeat appearance alone does
+not establish a fixed ranking or a driver-specific reward.
+
+## Recorded and live controllers
+
+**Differential pass.** The `mcr.championship-grid.v4` comparison
+reuses the two original recordings for each of 28 launches. The
+[launch checker](../qa_harness/circuit_launch.py) first requires the
+same command stream and an exact motion repeat. It runs the eight-car
+simulation twice, with the same human key spans. The first pass supplies
+the sampled CPU steering, throttle, action bits and contact acknowledgement
+at the recorded row and tick. The second pass calls the live controllers
+without that stream. Neither pass supplies positions, equipment, target
+rows or corrected RNG state. Both use the same race coordinator.
+
+Each short recording contributes one initialization sample at −1 and
+481 updates per computer. The Easy drive extends through tick 1800.
+Across those pairs the checker compared 178 controller instances
+covering profiles 0–34. All 2,848 initialization words and 95,036
+per-controller decisions, applied controls and target selections
+matched. The target check includes the absence of a target. A matching
+selection alone does not demonstrate that an item was used.
+
+| Launches | Pairs | Updates per pass | CPUs | Decisions | Setup draws |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Single Player New, three difficulties | 3 | 1,443 | 21 | 10,122 | 750 |
+| Single Player Easy drive | 1 | 1,801 | 7 | 12,614 | 253 |
+| Easy B–H restores and additional B shopping case | 8 | 3,848 | 56 | 26,992 | 4,548 |
+| Prepared lunar resources 36–39 | 4 | 1,924 | 28 | 13,496 | 2,248 |
+| Local 1, three difficulties | 3 | 1,443 | 21 | 10,122 | 750 |
+| Local 2, three difficulties | 3 | 1,443 | 18 | 8,676 | 729 |
+| Local 3, three difficulties | 3 | 1,443 | 15 | 7,230 | 595 |
+| Local 4, three difficulties | 3 | 1,443 | 12 | 5,784 | 555 |
+| Total | 28 | 14,788 | 178 | 95,036 | 10,428 |
+
+The largest absolute motion difference on both passes was
+1.735 × 10⁻¹⁸ in row 5 Y velocity at Easy drive tick 1774. The
+largest observation difference was 1.111 × 10⁻¹⁶ in the forward Y
+component for row 7 seen by CPU 7 at tick 437 in the League B
+[shopping control](MCR-15-RESTORE.md#original-league-b-shopping-control).
+The comparison uses the circuit motion policy above. Discrete
+fields, including the ordered setup draws, must match exactly.
+[Reproduction and report fields](../../docs/QA-HARNESS.md#championship)
+separate these tests from the long [race ledgers](MCR-15-ACCOUNTING.md).
+The ledgers compare the outcomes of later decisions without recording
+every controller's private state through 80 races.
+
+## Which drivers were fastest on the same car?
+
+**Prepared native control.** Using the build from the profile
+initialization check, we fixed seed 10000, an eight-car grid,
+the initial shopping sequence and all equipment. We replaced only
+the parameters of the controller on row 3 or 5 after shopping.
+The [diagnostic command](../../docs/QA-HARNESS.md#championship) uses
+pilot 24 with the first allowed human input at tick 8400, four laps
+and a 60,000-tick cap. We ran DAT 0, 2 and 35 on each difficulty,
+for 18 combinations of row, course and difficulty. The test begins
+with League A purchases even when using lunar terrain. Reapplying
+the actual profile reproduced the baseline race summary in all 18.
+Each of the seven trial profiles finished in all 18 conditions.
+
+The course columns count how often the profile finished fastest
+among the seven substitutions in that condition. The last column
+gives the median number of ticks behind the fastest profile in
+each comparison. A first place counts a win against the rest of
+the grid in the actual simulated race.
+
+| Profile | Fastest on 0 | Fastest on 2 | Fastest on 35 | First places | Median gap in ticks |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 0 | 0 | 0 | 1 | 813 |
+| 1 | 1 | 0 | 1 | 1 | 563.5 |
+| 2 | 1 | 1 | 0 | 3 | 464.5 |
+| 6 | 1 | 1 | 3 | 2 | 290.5 |
+| 17 | 2 | 3 | 0 | 3 | 283.5 |
+| 20 | 0 | 0 | 2 | 3 | 470.5 |
+| 24 | 1 | 1 | 0 | 2 | 628.5 |
+
+On Easy DAT 0, profile 17 finished row 3 in 10,687 ticks against
+11,341 for profile 0. Profile 1 was fastest on row 5 at tick 10,903.
+Profiles 6 and 17 each led five trials overall. Only 6 led a trial on
+the Moon among those two. Profile-specific parameters affected
+performance on equal equipment, and the result depended on the
+course and row. Interactions with other cars can change after the
+substitution. These 126 simulations cannot establish a universal
+ranking, predict an individual race or establish that the original
+executable would have the same finish time for a substituted profile.

@@ -4,10 +4,12 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstdint>
 #include <iostream>
 #include <span>
+#include <string_view>
 #include <vector>
 
 using namespace mcr::simulation;
@@ -204,9 +206,48 @@ void test_near_miss_permanent_consumption_and_event_award() {
           "the circuit result awards 100 credits per cumulative event-zero pickup");
 }
 
+// The prepared x86 comparison supplies active flags and exact binary32
+// heights. Exercise the normal participant loop with one shared object.
+int stream_contacts(bool geometry) {
+    const auto course = CourseCollisionWorld::flat_plane(10.0F);
+    FunRefillWorld pickups(course);
+    unsigned active;
+    std::uint32_t height;
+    while (std::cin >> active >> height) {
+        GridTargets grid;
+        grid.put_all_at(0, 0, 0);
+        float x{}, y{};
+        if (geometry && !(std::cin >> x >> y)) return 2;
+        for (std::size_t i = 0; i < grid.cars.size(); ++i) {
+            auto& car = grid.cars[i];
+            auto& params = grid.parameters[i];
+            car.car_active = (active & (1U << i)) != 0;
+            params.bounding_radius = 0.1F;
+            if (geometry) {
+                auto& up = car.original_contact_up;
+                if (!(std::cin >> car.pos_x >> car.pos_y >> car.pos_z
+                               >> car.forward_x >> car.forward_y >> up[0] >> up[1] >> up[2]
+                               >> params.bounding_radius >> params.aspect_scale)) return 2;
+                car.original_contact_up_valid = true;
+            }
+        }
+        pickups.probe_set_objects({money_at(x, y, std::bit_cast<float>(height))});
+        const auto hit = pickups.collect(grid.targets);
+        std::array<VersusPickupEvent, 8> events{};
+        for (auto id : hit.participants) events.at(id).collect();
+        std::cout << pickups.objects().size() << ' ' << hit.event_zero;
+        for (const auto& e : events) std::cout << ' ' << e.count << ' ' << e.combo << ' ' << e.timer;
+        std::cout << '\n';
+    }
+    return std::cin.eof() ? 0 : 1;
+}
+
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--stream") return stream_contacts(false);
+    if (argc == 2 && std::string_view(argv[1]) == "--geometry") return stream_contacts(true);
+    if (argc != 1) return 2;
     test_shared_eight_row_placement();
     test_shared_eight_row_consumption_and_eligibility();
     test_near_miss_permanent_consumption_and_event_award();

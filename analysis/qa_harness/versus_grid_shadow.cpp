@@ -68,35 +68,6 @@ void emit_live_state(int tick, std::size_t slot, const RaceDrivers& race) {
     std::cout << '\n';
 }
 
-void emit_live_observation(int tick, std::size_t slot, const RaceDrivers& race) {
-    const auto out = [](auto value) { std::cout << ',' << +value; };
-    std::cout << "O," << tick << ',' << slot;
-    for (std::size_t i = 0; i < race.size(); ++i) {
-        const auto c = cpu_vehicle(race.car(i), race.parameters(i));
-        out(c.x); out(c.y); out(c.z); out(c.radius); out(c.active);
-        out(static_cast<int>(c.contact)); out(c.forward_x); out(c.forward_y);
-        out(c.response_field_7cc); out(c.last_damage_source);
-    }
-    const auto o = race.observe_cpu(slot);
-    out(o.forward_x); out(o.forward_y); out(o.vx); out(o.vy); out(o.speed);
-    out(o.segment); out(o.checkpoint); out(o.layer); out(o.started);
-    for (const auto value : o.up) out(value);
-    out(o.barrier_seconds); out(o.barrier_longitudinal); out(o.lateral_acceleration);
-    out(o.lateral_threshold);
-    out(o.tactics.course_field_3f68); out(o.tactics.course_route_count_3f50);
-    out(o.tactics.vehicle_pointer_low14); out(o.tactics.vehicle_field_acc);
-    out(o.tactics.vehicle_field_964); out(o.tactics.vehicle_rear_id);
-    out(o.tactics.vehicle_field_a38); out(o.tactics.vehicle_field_ad3);
-    out(o.tactics.vehicle_extra_id); out(o.tactics.vehicle_extra_charges);
-    out(o.tactics.positive_contact_latched); out(o.tactics.contact_side);
-    out(o.tactics.contact_along); out(o.tactics.contact_mode);
-    for (const auto& front : o.front) {
-        out(front.available); out(front.flag_1); out(front.flag_2);
-        out(front.flag_3); out(front.automatic);
-    }
-    std::cout << '\n';
-}
-
 void emit_live_damage(int tick, const FunVehicleCollisionReport& report,
                       const RaceDrivers& race) {
     std::size_t sequence = 0;
@@ -203,7 +174,7 @@ int run_live(const char* dat_path, CpuDifficulty difficulty, std::uint32_t seed,
             requests[0].input.steering = steering;
             requests[0].input.throttle = throttle;
             for (std::size_t slot = 1; slot < grid.size(); ++slot)
-                emit_live_observation(tick, slot, race);
+                qa::emit_live_observation(tick, slot, race);
             if (rematch) qa::emit_versus_finish(tick, race);
             const auto report = trace_cosmetics ? race.step(requests, &marks, nullptr, emit_skid)
                                                 : race.step(requests);

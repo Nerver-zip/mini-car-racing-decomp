@@ -148,9 +148,13 @@ static void original_barrier_pass(
         const double unscaled_x = stored(v_long * fx + v_lat * fy);
         const double unscaled_y = stored(v_long * fy - v_lat * fx);
         const double norm_len = stored(std::sqrt(unscaled_x * unscaled_x + unscaled_y * unscaled_y));
-        if (norm_len > 1e-12) {
-            const double nx = stored(unscaled_x / norm_len);
-            const double ny = stored(unscaled_y / norm_len);
+        if (std::isfinite(norm_len)) {
+            // 0x409a76/82 divide unconditionally, including exact cancellation
+            // of opposing edges. Preserve damage and the spark draw. A zero
+            // normal leaves a finite rendering anchor until the next ground pass.
+            const double nx = norm_len == 0.0 ? 0.0 : stored(unscaled_x / norm_len);
+            const double ny = norm_len == 0.0 ? 0.0 : stored(unscaled_y / norm_len);
+            if (norm_len == 0.0) state.barrier_pose = BarrierPose::undefined_xy;
 
             // FUN_00409650 0x409a8a..0x409b91. Position is generated
             // before penetration correction. The Fun coordinator can
@@ -245,6 +249,7 @@ bool step_inactive_original_barriers(
     state.barrier_collided_this_tick = false;
     state.barrier_sound_this_tick = false;
     state.collision_spark_this_tick = false;
+    if (state.barrier_pose != BarrierPose::valid) return true;
     std::vector<std::uint32_t> candidates;
     if (!world.empty_geometry()) {
         float min_x = static_cast<float>(state.wheel_positions[0][0]);
@@ -275,7 +280,7 @@ void step_original_vehicle_contact(
     std::uint8_t* fun_protection,
     std::size_t emitter_base, WheelEffects wheels) noexcept {
     std::vector<std::uint32_t> ground_candidates;
-    if (!world.empty_geometry()) {
+    if (!world.empty_geometry() && state.barrier_pose == BarrierPose::valid) {
         // FUN_004201b0 (0x42055x..0x4205xx) collects ONE candidate list from
         // the four transformed contact anchors' XY bounds (FUN_004083f0 ->
         // FUN_0044c4c0) and passes that same list to both FUN_0040a0a0
@@ -328,6 +333,15 @@ void step_original_vehicle_contact(
         }
     }
 
+    // 0x40a263..275 and 0x40a423..435 call the x87 cosine/sine helpers
+    // before spilling to DWORD. The float overload can round differently.
+    const auto trig = [](double angle) {
+        return std::array<double, 2>{store_x87_float(std::cos(angle)),
+                                     store_x87_float(std::sin(angle))};
+    };
+    const auto [cos_az, sin_az] = best_face_idx >= 0
+        ? trig(faces[static_cast<std::size_t>(best_face_idx)].slope_azimuth)
+        : std::array<double, 2>{};
     if (best_face_idx >= 0) {
         const auto& f = faces[static_cast<std::size_t>(best_face_idx)];
         state.ground_z = best_ground_z;
@@ -340,8 +354,6 @@ void step_original_vehicle_contact(
 
         // 0x40a25f..0x40a2f9: trig, forward vector and both atan
         // arguments are individually stored, the dot products are not.
-        const double cos_az = std::cos(f.slope_azimuth);
-        const double sin_az = std::sin(f.slope_azimuth);
         const double fx = static_cast<float>(state.forward_x);
         const double fy = static_cast<float>(state.forward_y);
         state.target_pitch = -std::atan(store_x87_float(
@@ -349,10 +361,16 @@ void step_original_vehicle_contact(
         state.target_roll = -std::atan(store_x87_float(
             (fx * sin_az - fy * cos_az) * f.slope_magnitude));
     } else {
-        state.ground_z = world.sample_heightfield(state.pos_x, state.pos_y);
+        // FUN_0044cf80 interpolates unordered XY to an unordered height.
+        // 0x40a5c3..0x40a621 then takes the same fatal path as a fall.
+        if (state.barrier_pose == BarrierPose::valid)
+            state.ground_z = world.sample_heightfield(state.pos_x, state.pos_y);
+        else
+            state.barrier_pose = BarrierPose::undefined_ground;
         state.face_id = -1;
         state.face_flags = 0U;
-        if (!world.empty_geometry() && state.pos_z < state.ground_z) {
+        if (!world.empty_geometry() &&
+            (state.barrier_pose == BarrierPose::undefined_ground || state.pos_z < state.ground_z)) {
             // Matches 0x40a5c3..0x40a637: falling below off-mesh heightfield
             // stores the fatal destruction state (+0x908 = -1 at 0x40a621,
             // +0xa0c and +0x9ec bookkeeping at 0x40a62b..0x40a631) for
@@ -393,14 +411,11 @@ void step_original_vehicle_contact(
             // including the projection before the restitution average.
             const double hypot_v = store_x87_float(std::hypot(state.vel_x, state.vel_y));
             const double v_horiz = hypot_v > 0.0 ? hypot_v : 1.0;
-            const double cos_az = std::cos(state.slope_azimuth);
-            const double sin_az = std::sin(state.slope_azimuth);
             const float ang = store_x87_float(
                 -((static_cast<float>(state.vel_y) * sin_az +
                    static_cast<float>(state.vel_x) * cos_az) / v_horiz) *
                 state.slope_magnitude);
-            const double cp = std::cos(ang);
-            const double sp = std::sin(ang);
+            const auto [cp, sp] = trig(ang);
             const double vz = static_cast<float>(state.vel_z);
             const double f7 = store_x87_float(vz * sp + v_horiz * cp);
             const double f8 = store_x87_float(vz * cp - v_horiz * sp) / -3.0F;
@@ -414,8 +429,6 @@ void step_original_vehicle_contact(
         } else {
             // 0x40a508..0x40a52e uses the same binary32 sine and
             // cosine, then stores the vertical slope speed as binary32.
-            const double cos_az = std::cos(state.slope_azimuth);
-            const double sin_az = std::sin(state.slope_azimuth);
             const double v_slope = -store_x87_float(
                 (cos_az * state.vel_x + sin_az * state.vel_y) * state.slope_magnitude);
             if (state.vel_z < v_slope) {

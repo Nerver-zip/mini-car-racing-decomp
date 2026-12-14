@@ -15,10 +15,26 @@ tags:
 simulation and results shared with Versus. Evidence for individual stages
 varies. The [goal report](MCR-15-CHAMPIONSHIP-REPORT.md) separates the
 80-race keyboard pilot runs from route tests with prepared placings.
-A native Easy pilot advanced through eight leagues and won the title, and an earned
-Moon checkpoint loaded through the release menu. A [prepared winner](../analysis/evidence/MCR-15-ENDING.md#prepared-native-playback)
-exercised the release movie and returned to the menu without dropped frames.
-The first Easy original finish has [published results and a second launch](../analysis/evidence/MCR-15-ACCOUNTING.md#input-only-finish-and-settlement).
+The [native desktop seasons](../analysis/evidence/MCR-15-SMOKE.md#complete-native-desktop-seasons)
+reached the title film and returned to the menu in Single Player and
+two-player Easy. Both used recorded controls. The release menu also loaded
+an earned Moon checkpoint. The [two-output window check](../analysis/evidence/MCR-15-WINDOW-LIFECYCLE.md#two-virtual-wayland-outputs)
+used private Sway displays. Physical multi-monitor testing is still open.
+Three [uninterrupted Easy campaigns](../analysis/evidence/MCR-15-SEASONS.md#full-season-comparisons)
+matched the original over 240 races under the circuit comparison policy.
+Solo and two-player victories returned to the frontend after film 359.
+When both local drivers lost, each received a notice and the film was
+skipped. [Race 40 on three-player Medium](../analysis/evidence/MCR-15-BOUNDARIES.md#divergence-on-the-original-three-player-medium-route)
+is the main open simulation comparison. The original stopped at the
+tick cap during that replay, and a new three-seat input journal is
+ready for a separate comparison. The [opening comparisons](../analysis/evidence/MCR-15-ROSTER.md#recorded-and-live-controllers)
+check live and recorded CPU commands separately at every difficulty.
+[Two local promotions](../analysis/evidence/MCR-15-PROGRESSION.md#natural-local-promotions)
+kept the correct seats into B, including Charlie alone on Hard.
+[Original H replays](../analysis/evidence/MCR-15-MOON.md#ten-race-motion-comparisons)
+from earned saves cover victory and defeat. See the
+[paired results](../analysis/evidence/MCR-15-ACCOUNTING.md#completed-paired-comparisons)
+for the shorter runs by roster and difficulty.
 
 Read the [code map](ARCHITECTURE.md) for ownership and entry points,
 [roadmap](ROADMAP.md) for scope and [comparison rules](COMPARISON.md) before
@@ -62,10 +78,10 @@ paths still need individual comparisons.
    crosses seven promotions, reloads the profile and exercises elimination.
 3. Compare [initial grids](../analysis/evidence/MCR-15-ROSTER.md) with
    `python3 -m analysis.qa_harness.championship_capture check easy`. Repeat
-   for Medium and Hard. Report prepared promotion loads separately. Whole
-   campaigns, all local seats, [Moon](../analysis/evidence/MCR-15-MOON.md)
-   trajectories and [endings](../analysis/evidence/MCR-15-ENDING.md) still
-   need natural original comparisons.
+   for Medium and Hard. Report prepared promotion loads and
+   [CPU shopping](../analysis/evidence/MCR-15-ROSTER.md#prepared-shopping-comparison)
+   separately. The [coverage matrix](MCR-15-CHAMPIONSHIP-REPORT.md#coverage-matrix-v2)
+   tracks full seasons, local seats, Moon trajectories and endings.
 
 ## Verify a change
 

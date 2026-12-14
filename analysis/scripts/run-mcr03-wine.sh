@@ -24,7 +24,7 @@ readonly -a NATIVE_DPLAY_FILES=(
 )
 
 usage() {
-  printf 'Usage: %s [--display-mode headless|host] [--launcher] [--smoke-only] [--native-directplay] [--drive] [--skip-trailer-after SECONDS] [--qa-shim-config PATH] [--qa-io-dir DIR] [--click-after SECONDS X Y]... [--click-gated SECONDS X Y REFERENCE|@visible TIMEOUT]... [--move-after SECONDS X Y]... [--key-hold-after SECONDS KEY MILLISECONDS]... [--win32-key-hold-after SECONDS KEY MILLISECONDS]... [--key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--win32-key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--trace-map-call-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-call-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-selector-state-after SECONDS ROW SLOT]... [--trace-course-environment-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-point-query-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-environment-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-loader-after SECONDS]... [--trace-mcr10-seed-boundary-after SECONDS] [--capture-at SECONDS]... [--capture-burst-after SECONDS COUNT INTERVAL_MS]... /path/to/read-only/ISO/mount\n' "$0" >&2
+  printf 'Usage: %s [--display-mode headless|host] [--launcher] [--smoke-only] [--native-directplay] [--drive] [--skip-trailer-after SECONDS] [--qa-shim-config PATH] [--qa-io-dir DIR] [--click-after SECONDS X Y]... [--qa-click-on CHANNEL BYTES DELAY_MS X Y]... [--qa-trace-bpf] [--click-gated SECONDS X Y REFERENCE|@visible TIMEOUT]... [--move-after SECONDS X Y]... [--key-hold-after SECONDS KEY MILLISECONDS]... [--win32-key-hold-after SECONDS KEY MILLISECONDS]... [--key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--win32-key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--trace-map-call-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-call-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-selector-state-after SECONDS ROW SLOT]... [--trace-course-environment-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-point-query-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-environment-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-loader-after SECONDS]... [--trace-mcr10-seed-boundary-after SECONDS] [--capture-at SECONDS]... [--capture-burst-after SECONDS COUNT INTERVAL_MS]... /path/to/read-only/ISO/mount\n' "$0" >&2
 }
 
 fail() {
@@ -113,6 +113,8 @@ QA_IO_DIR=""
 DRIVE_SCRIPT=""
 declare -a CLICK_ACTIONS=()
 declare -a GATED_CLICK_ACTIONS=()
+QA_PROGRESS_CLICKS=0
+QA_TRACE_BPF=0
 declare -a MOVE_ACTIONS=()
 declare -a KEY_HOLD_ACTIONS=()
 declare -a WIN32_KEY_HOLD_ACTIONS=()
@@ -181,6 +183,31 @@ while [[ $# -gt 0 ]]; do
       (( click_x < 1024 && click_y < 768 )) || fail '--click-after coordinates must fit the 1024x768 private display'
       CLICK_ACTIONS+=("$click_after:$click_x:$click_y")
       shift 4
+      ;;
+    --qa-trace-bpf)
+      QA_TRACE_BPF=1
+      shift
+      ;;
+    --qa-click-on)
+      # A relative click after a prior gate or a read-only QA publication.
+      # The sequencer runs inside the isolated display with the game's timeout.
+      [[ $# -ge 6 ]] || { usage; exit 2; }
+      [[ "$2" == menu || "$2" == circuit_settlement.bin || "$2" == circuit_rating.bin ||
+         "$2" == circuit_pause.bin ]] ||
+        fail 'unknown --qa-click-on channel'
+      [[ "$3" =~ ^(0|[1-9][0-9]{0,6})$ && "$4" =~ ^[1-9][0-9]{0,4}$ ]] ||
+        fail 'invalid --qa-click-on threshold or delay'
+      (( $4 <= 20000 )) || fail 'QA click delay exceeds 20 seconds'
+      if [[ "$2" == menu ]]; then
+        [[ "$3" == 0 ]] || fail 'menu delay has no byte threshold'
+      else
+        (( $3 > 0 )) || fail 'QA clicks need a positive byte threshold'
+      fi
+      [[ "$5" =~ ^(0|[1-9][0-9]{0,2})$ && "$6" =~ ^(0|[1-9][0-9]{0,2})$ ]] &&
+        (( $5 < 640 && $6 < 480 )) || fail 'QA click outside the private game window'
+      GATED_CLICK_ACTIONS+=("0:$5:$6:qa:$2:$3:$4")
+      QA_PROGRESS_CLICKS=1
+      shift 6
       ;;
     --click-gated)
       # Readiness-gated click (MCR-13 round 11): at or after SECONDS, wait until the root window
@@ -389,6 +416,12 @@ if [[ "$NATIVE_DPLAY" == 1 ]]; then
   WINE_PREFIX="$NATIVE_DPLAY_PREFIX"
 fi
 readonly WINE_PREFIX
+if (( QA_PROGRESS_CLICKS || QA_TRACE_BPF )); then
+  [[ -n "$QA_SHIM_CONFIG" ]] || fail 'QA progress clicks and trace filtering require --qa-shim-config'
+  if (( QA_TRACE_BPF )); then
+    strace --help | grep -- '--seccomp-bpf' >/dev/null || fail 'strace lacks --seccomp-bpf support'
+  fi
+fi
 if [[ -n "$QA_IO_DIR" && -z "$QA_SHIM_CONFIG" ]]; then
   fail '--qa-io-dir requires --qa-shim-config'
 fi
@@ -416,7 +449,18 @@ MAX_TIMEOUT_SECONDS=245
 if [[ -n "$QA_SHIM_CONFIG" || -n "$DRIVE_SCRIPT" ]]; then
   MAX_TIMEOUT_SECONDS=900
 fi
-[[ ${#TIMEOUT_SECONDS} -le 3 && ${#CAPTURE_DELAY} -le 3 ]] || fail "runtime and capture delay must be at most $MAX_TIMEOUT_SECONDS seconds"
+# Only the bounded Championship protocols need longer than a two-race
+# observation. A ten-race Moon win has over 206,000 updates before the
+# film. The step trace can take longer than real time on a busy disk.
+if (( QA_PROGRESS_CLICKS && QA_TRACE_BPF )) && grep -qx 'CIRCUIT_LEDGER=1' "$QA_SHIM_CONFIG"; then
+  if grep -qx 'CIRCUIT_RACES=11' "$QA_SHIM_CONFIG"; then
+    MAX_TIMEOUT_SECONDS=5400
+  elif grep -qx 'CIRCUIT_RACES=81' "$QA_SHIM_CONFIG"; then
+    # Eight leagues plus menu actions and the film. Race 81 is a stop condition.
+    MAX_TIMEOUT_SECONDS=28800
+  fi
+fi
+[[ ${#TIMEOUT_SECONDS} -le ${#MAX_TIMEOUT_SECONDS} && ${#CAPTURE_DELAY} -le 3 ]] || fail "runtime and capture delay must be at most $MAX_TIMEOUT_SECONDS seconds"
 (( TIMEOUT_SECONDS <= MAX_TIMEOUT_SECONDS && CAPTURE_DELAY <= MAX_TIMEOUT_SECONDS )) || fail "runtime and capture delay must be at most $MAX_TIMEOUT_SECONDS seconds"
 for capture_after in "${CAPTURE_ACTIONS[@]}"; do
   # A traced eight-car race can reach the results panel after four minutes.
@@ -791,6 +835,7 @@ run_isolated() {
     --setenv TEMP /tmp \
     --setenv TMP /tmp \
     --setenv MCR03_TRACE_FILE_IO "$TRACE_FILE_IO" \
+    --setenv MCR03_QA_TRACE_BPF "$QA_TRACE_BPF" \
     --setenv MCR03_LANGUAGE_ARG "$LANGUAGE_ARG" \
     --setenv MCR07_SCENE_OBJECT_TRACE "$TRACE_SCENE_OBJECTS" \
     --setenv MCR07_SCENE_ARRAY_TRACE "$TRACE_SCENE_ARRAYS" \

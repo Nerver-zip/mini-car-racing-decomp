@@ -1,6 +1,8 @@
 LIBRARY USER32.dll
 EXPORTS
 DispatchMessageA@4
+GetActiveWindow@0
 GetAsyncKeyState@4
 PeekMessageA@20
+PostMessageA@16
 TranslateMessage@4

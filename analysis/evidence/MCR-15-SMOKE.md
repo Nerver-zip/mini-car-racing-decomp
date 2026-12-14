@@ -221,3 +221,137 @@ Run `20261213T143804.153026Z` repeated all six routes with the
 [corrected release executable](MCR-15-ENDING.md#prepared-native-playback)
 and the same earned checkpoint. Each route passed its input and
 window checks. Use `--route all` with the same `--moon-profile` option.
+
+## Complete native desktop seasons
+
+Runs `season14-single/single-new` and `season14-local/local-2` used release
+SHA-256 `18f937a3a936419bb7d64eeba176856b72dd6437ef301a566a9adb3b95a64a32`.
+Each started a fresh Easy Championship in one process on its own private
+X11 display. The harness selected the drivers, purchased the first cars,
+clicked later upgrades, passed the controller to the next local buyer and
+acknowledged the race, rating, elimination and promotion screens. The
+normal frontend launched all 80 races and returned to the main menu.
+
+The [desktop runner](../qa_harness/championship_smoke.py) uses QA input.
+Seed 10000 and recorded held controls drive the simulation. The runner
+never writes ranks, car positions, money or outcomes. It renders a race
+sample at tick 480, saves both result screens and compares every result
+row and the promotion area of each profile with the [season journal](../qa_harness/championship_season.py).
+These are accelerated native route checks with dummy audio. They establish
+neither physical keyboard rollover nor sustained interactive frame rate.
+
+| Easy route | Updates | Result rows | Upgrades | Promotion writes | Final points | X11 samples | Elapsed through last sample |
+| --- | ---: | ---: | ---: | ---: | --- | ---: | ---: |
+| Single Player | 1,357,689 | 640 | 15 | 7 | Alpha 5400, closest CPU 5300 | 23,723 | 1206.880 s |
+| Two local | 1,412,806 | 640 | 30 | 0 | Alpha 5000, Bravo 4400, closest CPU 4300 | 38,839 | 2016.189 s |
+
+Each display retained XID `0x40003a` and SDL window ID 2 within its
+own process. The two independent displays happen to reuse these numbers.
+The local route required Bravo's elimination notice after race 80 and
+before the [film](MCR-15-ENDING.md#desktop-playback-after-eighty-races).
+The SP profile advanced after races 10–70 and retained H after the title.
+The local profiles kept their initial Championship bytes throughout.
+
+The journal generator had SHA-256
+`84c497cf1019508546a5a877a7017b5810c9b10438004e9f5eb35d1eb754a934`.
+The Single Player journal digest was
+`798498b7158f9e47a86cefabf073c02d22cf4d9d13b897e33c73ffb53a0198cc`
+and the two-player digest was
+`9a7b62e7e4eb8e87ead7e21b5fb0a65cbc459bc6ba74702ebafcdf2a0fce5204`.
+The [reproduction steps](../../docs/QA-HARNESS.md#complete-championship-seasons)
+use fresh output directories. Compare the separate `season.json`
+reports and keep the raw captures private.
+
+## Desktop replays of the pinned seasons
+
+The next three `mcr.championship-season.desktop.v1` runs used the
+[80-race journals](MCR-15-SEASONS.md#inputs-and-native-results) and
+three separate Xvfb displays. Each release reached all 80 post-race
+tables, retained SDL window 2 and XID `0x40003a`, and returned to the
+menu. The local victory dismissed Bravo's notice. The local defeat
+dismissed Alpha's notice, then Bravo's. Playback counts include
+skipped presentations. Drops under load were substantial on the two
+winning runs. See the [terminal comparisons](MCR-15-ENDING.md#local-winner-after-eighty-races)
+for the independent original recordings.
+
+| Run | Release executable SHA-256 | Ending frames | Dropped |
+| --- | --- | ---: | ---: |
+| season25-single | `38529453326a3bf8a4d83300eed963d2e1841ed66b9c20db5cd9e5e87f09ed79` | 2079 | 72 |
+| season25-local | `c8f5b05e33944db94c60f3e9774157cef2a2c6ad9d1ff9985c38cb2c31f3403e` | 2079 | 203 |
+| season25-out | `3976c25daad98d39e4461d0d8bddf18d3882fd8e4314f0dcdf99c206abac81e9` | 0 | 0 |
+
+On release `611ad41b17cd0271b7bf921f4bfdbc0ed1cfab5c2318323d97a633445d58ac1d`,
+`season40-single` and `season40-out` repeated the corresponding v1
+routes. The solo replay reported one drop. Neither the `season40-local`
+timeout while waiting for Results nor the `season43-local` image
+write failure after race 66 counts as a completed test.
+
+The solo replay `season46-single` on the same release completed
+`mcr.championship-season.desktop.v2`. It verified all 80 settlements
+and seven promotions while recording each menu before Start. SDL window
+2 retained XID `0x40003a` through the race handoffs and ending. The film
+clock accounted for 2079 frames, of which nine were dropped. The
+frontend returned after playback. The original screenshot comparison
+is a separate check of the recorded panels and race frames.
+
+The two-seat defeat replay `season46-out` completed the same v2
+verification. It checked all 80 settlements and kept the same X11
+window through the two dismissal notices and frontend return. The
+ending player was never started. Its original screenshot comparison
+is separate from this session and window check.
+
+The two-seat winning replay `season46-local` also verified 80
+settlements in one window, dismissed the eliminated driver, played
+the film and returned to the frontend. Its playback clock accounted
+for 2079 frames with 12 dropped.
+
+## Release without diagnostic switches
+
+The v2 desktop replays `season53-three53/local-3` on Medium and
+`season53-four49/local-4` on Easy each completed all 80 races on
+release SHA-256 `611ad41b17cd0271b7bf921f4bfdbc0ed1cfab5c2318323d97a633445d58ac1d`.
+Both checked seven promotions and returned to the frontend after
+dismissing every local driver in profile order. The three-seat run
+dismissed Alpha, Bravo and Charlie. The four-seat run also dismissed
+Delta. Both retained SDL window 2 and XID `0x40003a` throughout the
+run and never started the ending film. Their journals and original
+comparison limits are recorded in [season evidence](MCR-15-SEASONS.md).
+
+On 2026-12-14, the Linux x86-64 release
+`611ad41b17cd0271b7bf921f4bfdbc0ed1cfab5c2318323d97a633445d58ac1d`
+started from an unrelated working directory via a local wrapper that
+changes to the repository and executes `mini-car-racing` with no
+arguments. Neither the launcher nor the child received any `MCR_*`
+variables. The environment used a private home and XDG directories,
+a fresh Xvfb display, Mesa software rendering and dummy audio. An
+external monitor sampled mapped root windows. All 3905 samples had the
+single expected XID `0x40003a` within their respective processes.
+
+| Private run | Entry and selection | Observed course resources | X11 samples | Exit |
+| --- | --- | --- | ---: | ---: |
+| stock48-new | First run with no file, name editor, controls, New, Medium, initial purchase | 0 and 1 | 1294 | 0 |
+| stock48-load | Load an [earned Easy promotion](MCR-15-SEASONS.md#inputs-and-native-results) at H | 35 and 36 | 1047 | 0 |
+| stock48-local | Four configured local players, Medium, each buys a car and presses Start | 0 and 1 | 1564 | 0 |
+
+The same executable and launcher passed three additional ordinary-menu tests
+with one, two and three local seats (`stock55-1`, `stock55-2` and
+`stock55-3`). The external monitor recorded 1284, 1440 and 1562 samples,
+respectively. Each sample contained only XID `0x40003a` in its own private
+display. Each process reached Results, Rating and a second race, then exited
+with status 0 after a window close request. All three local profile files
+were byte-identical to their inputs after shutdown.
+
+Each route used ordinary XTEST clicks and keystrokes. After skipping
+the intro, selecting the route and entering the race, we held Up for
+1250 ms. Escape, Return, Escape, Up and Return exercised pause, resume
+and cancellation. Results and Rating led to the next set of game menus.
+Pressing Start for all active seats launched the second race. The
+compositor close request during its Pause dialog ended the process
+successfully. The local and load profiles were byte-identical before
+and after, with SHA-256 `4cddaa7d0841e5384149766c81874be9e24ce701182b83c4e5863c67bccd08f1`
+and `e79d6038103bf023e49e2979833b0c45ec75ce3310fb636b267ce0aaa6d9a472`
+respectively. The fresh route created its own 6740-byte profile.
+This test checks ordinary startup, transitions and shutdown. See
+[local driving](MCR-15-LOCAL.md#local-opening-matrix) for independent
+controls and [window evidence](MCR-15-WINDOW-LIFECYCLE.md) for compositor
+identity on two virtual outputs.

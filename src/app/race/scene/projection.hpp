@@ -22,6 +22,12 @@ inline constexpr std::array<std::int32_t, 3U> captured_a1_light{10498, 10498, 0}
 [[nodiscard]] bool apply_race_viewport(render::NativePickerProjection &projection,
                                        std::int32_t width, std::int32_t height,
                                        std::int32_t offset_x, std::int32_t offset_y);
+[[nodiscard]] std::optional<render::NativeRaceShadow>
+prepare_race_shadow(const render::NativeVisibilityMap &visibility,
+                    std::array<std::int32_t, 2U> camera,
+                    const render::NativeRaceGroundShadow &shadow, std::int32_t viewport_width,
+                    std::int32_t viewport_height, std::uint16_t shadow_mask,
+                    std::optional<std::uint16_t> flat_color);
 [[nodiscard]] bool submit_projected_ground_shadow(
     render::NativeRenderer &renderer, const std::optional<render::NativeVisibilityMap> &visibility,
     std::array<std::int32_t, 2U> camera,

@@ -178,10 +178,13 @@ int main() {
         return 1;
     }
     // r184 tick 545: tiny physical spin publishes byte zero for the victim.
-    constexpr double turn_step = 2.0 * static_cast<double>(3.14159265358979323846F) / 256.0;
+    constexpr float turn_step = 0x1.921fb4p-6F;
+    // The adjacent binary32 value of pi would put this third step at byte 2.
+    if (mcr::render::original_visual_wheel_angle(0x1.2d97dp-4F, 2.0) != 3.0F * turn_step)
+        return 1;
     if (mcr::render::original_visual_wheel_angle(8.110973794828169e-06, 2.0) != 0.0 ||
         mcr::render::original_visual_wheel_angle(0.03, 2.0) != turn_step ||
-        mcr::render::original_visual_wheel_angle(-0.03, 2.0) != 255.0 * turn_step) {
+        mcr::render::original_visual_wheel_angle(-0.03, 2.0) != 255.0F * turn_step) {
         std::cerr << "FAIL: wheel angles must use the Original wrapping byte\n";
         return 1;
     }

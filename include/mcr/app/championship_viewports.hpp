@@ -51,7 +51,7 @@ championship_viewports(const ChampionshipLocalInputMap& local_inputs) noexcept {
         const bool upper = result.count > 1U && index < columns;
         const int x = index % columns * width;
         const int y = upper ? 20 : 460 - height;
-        result.players[i].target = {x, y, width, height, 20, upper ? 0 : 460, i != 0U};
+        result.players[i].target = {x, y, width, height, 20, upper ? 0 : 460, i, result.count};
     }
     return result;
 }

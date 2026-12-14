@@ -54,6 +54,21 @@ void log_awards(const FrontendNavigationState &state, const VersusSettings &sess
     }
 }
 
+void log_championship(const FrontendNavigationState &state, const RaceReturn &outcome) {
+    if (!outcome.settled_accounts || !std::getenv("MCR_QA_CHAMPIONSHIP_LOG")) return;
+    // The next league may already have replaced some of the participants.
+    // Sample the accounts that supplied the panel, before its first redraw.
+    for (const auto &row : state.post_race.rows) {
+        const auto &account = outcome.settled_accounts->at(row.participant);
+        std::cout << "championship_result " << row.participant << ',' << row.kills << ','
+                  << row.accidents << ',' << row.extras << ',' << row.rank << ',' << row.total
+                  << ',' << row.points << ',' << account.credits << ',' << account.points;
+        for (const auto field : account.cumulative_fields) std::cout << ',' << field;
+        std::cout << '\n';
+    }
+    std::cout.flush();
+}
+
 } // namespace
 
 std::uint32_t versus_seed() {
@@ -86,6 +101,7 @@ RaceReturn play_race(FrontendNavigationState &state, RaceSession &races,
     const bool awards = race.record.versus && (exit == RaceExit::finished || exit == RaceExit::cancelled);
     const auto outcome = races.complete(state, std::move(race), exit);
     if (awards) log_awards(state, *races.versus());
+    log_championship(state, outcome);
     return outcome;
 }
 

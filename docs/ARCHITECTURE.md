@@ -84,8 +84,11 @@ mini-car-racing                           mcr_race_viewer
    can improve a record before a later attempt is cancelled.
 
 [ChampionshipSession](../src/app/championship_session.cpp) owns the eight
-participants across races. `RaceSession::prepare` transfers the active session
-to the race record and maps each local driver's controls to a stable row.
+participants across races. `RaceSession::prepare` stages the active roster
+in the race record and maps each local driver's controls to a stable row.
+The session keeps the last committed state until the launch returns. A
+failed launch returns to the initiating screen without committing CPU
+purchases, RNG draws or awards. Each launch can publish its results once.
 [RaceDrivers](../src/simulation/race_driver.cpp) runs the shared Versus and
 Championship grid. Both use the same `VersusResults` award calculation and
 next-grid carry path, keeping per-race accounting in one implementation. The

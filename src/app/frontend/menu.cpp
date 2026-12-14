@@ -175,7 +175,8 @@ Menu::Result Menu::run(bool play_intro) {
             mouse.reset();
             pointer_moved = true;
         }
-        if (event.type == SDL_EVENT_QUIT) return Result::quit;
+        if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
+            return Result::quit;
         const bool redraw = handle_event(event) || garage_moved || (tick && showing_preview);
         // Pointer motion never changes the screen, so its frames may wait
         // for the next refresh; every other change is drawn at once.

@@ -33,6 +33,12 @@ int main() {
         results.record_destruction(1, 0);
         results.record_destruction(1, 1);
         results.record_destruction(0, std::nullopt);
+        check(results.lap_passes(0) == 1 && results.lap_passes(1) == 0,
+              "whole-lap leads counted per driver");
+        const auto& matrix = results.destructions();
+        check(matrix[0][0] == 0 && matrix[1][0] == 0 &&
+              matrix[0][1] == 1 && matrix[1][1] == 1,
+              "retain attacker, victim and accident cells before folding");
         const auto first = results.award({0, 0, false}, 2);
         const auto second = results.award({1, 1, true}, 0);
         check(first.kills == 1 && first.accidents == 0 && first.extras == 850 &&
@@ -129,6 +135,8 @@ int main() {
         results.record_destruction(1, 0);
         results.record_destruction(4, 0);
         results.record_destruction(0, 0);
+        results.record_destruction(2, 0);
+        check(results.destructions()[0][2] == 0, "no awards for finished victims");
         const auto normal = results.result_rows();
         const auto cancel = results.result_rows(true);
         check(normal[0].participant == 2 && normal[1].participant == 4 &&

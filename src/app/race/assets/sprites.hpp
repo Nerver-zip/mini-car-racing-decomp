@@ -28,7 +28,6 @@ class RaceSprites {
     std::optional<formats::Bm15SpriteBank> fire_slot14_sprite_bank;
     std::optional<formats::Bm15SpriteBank> spark_sprite_bank;
     std::optional<formats::Bm15SpriteBank> low_health_sprite_bank;
-    std::optional<formats::Bm15SpriteBank> nitro_flame_sprite_bank;
     std::optional<formats::Bm15SpriteBank> laser_impact_sprite_bank;
     std::optional<formats::Bm15SpriteBank> emp_hit_sprite_bank;
     std::optional<formats::Bm15SpriteBank> emp_active_sprite_bank;
@@ -36,11 +35,11 @@ class RaceSprites {
     // FUN_004128f0 and FUN_0040fcd0 (slots 11, 12, 13, 19 and 20; see
     // fun_projectile_impact_effects.hpp).
     std::optional<formats::Bm15SpriteBank> impact_slot11_sprite_bank;
-    std::optional<formats::Bm15SpriteBank> impact_slot12_sprite_bank;
+    // DAT 357 offset 142829 is shared by impact 12, Nitro and flag entry 111.
+    std::optional<formats::Bm15SpriteBank> slot12_sprite_bank;
     std::optional<formats::Bm15SpriteBank> impact_slot13_sprite_bank;
     std::optional<formats::Bm15SpriteBank> impact_slot19_sprite_bank;
     std::optional<formats::Bm15SpriteBank> impact_slot20_sprite_bank;
-    std::optional<formats::Bm15SpriteBank> flag_sprite_bank;
     std::optional<formats::Bm15SpriteBank> refill_sprite_bank;
     std::optional<formats::Bm15SpriteBank> armor_sprite_bank;
     std::optional<formats::Bm15SpriteBank> attack_bonus_pickup_sprite_bank;

@@ -222,9 +222,13 @@ void test_post_race_routes(NavigationChecks &checks) {
     using S = FrontendScreen;
     using A = FrontendAction;
     FrontendNavigationState state;
-    state.screen = S::championship_pause;
+    state.screen = S::championship_race;
+    CHECK(checks.apply(state, A::championship_race_escape).to == S::championship_pause);
     static_cast<void>(checks.apply(state, A::championship_pause_resume));
     CHECK(state.screen == S::championship_race);
+    CHECK(checks.apply(state, A::championship_race_escape).to == S::championship_pause);
+    CHECK(checks.apply(state, A::championship_pause_cancel_race).to == S::race_results);
+    CHECK(checks.apply(state, A::championship_results_ok).to == S::overall_rating);
     const auto after_rating = [&](PostRaceOutcome outcome) {
         state.screen = S::overall_rating;
         state.post_race.outcome = outcome;
@@ -238,6 +242,19 @@ void test_post_race_routes(NavigationChecks &checks) {
     CHECK(after_rating(PostRaceOutcome::new_league) == S::new_league);
     static_cast<void>(checks.apply(state, A::new_league_ok));
     CHECK(state.screen == S::championship_menu);
+    CHECK(after_rating(PostRaceOutcome::winner) == S::main_menu);
+    for (const auto outcome : {PostRaceOutcome::not_qualified, PostRaceOutcome::new_league,
+                               PostRaceOutcome::winner}) {
+        state.post_race = {};
+        state.post_race.eliminated = {"Bravo", "Charlie"};
+        CHECK(after_rating(outcome) == S::not_qualified);
+        CHECK(state.post_race.failure_index == 0U);
+        CHECK(checks.apply(state, A::not_qualified_ok).to == S::not_qualified);
+        CHECK(state.post_race.failure_index == 1U);
+        const auto destination = outcome == PostRaceOutcome::new_league ? S::new_league : S::main_menu;
+        CHECK(checks.apply(state, A::not_qualified_ok).to == destination);
+    }
+    state.post_race = {};
     state.screen = S::race_results;
     state.post_race.fun_result = true;
     static_cast<void>(checks.apply(state, A::championship_results_ok));

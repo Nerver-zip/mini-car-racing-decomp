@@ -40,14 +40,12 @@ void RaceCompositor::compose() {
     // the scene queue, including P0. Avoid a second local blit.
     if (!viewer.versus_session && hud.explosion_age >= 0) draw_explosion();
 
-    draw_lamps();
     draw_sparks();
     draw_flag();
     owner_depth = viewer.versus_session && !fleet.states.empty()
                       ? std::optional{drive.versus_body_depth(drive.viewport_subject_row)}
                       : std::nullopt;
     draw_plumes();
-    draw_nitro();
     queue_impacts();
     draw_pickups_and_target();
     draw_projectiles();
@@ -128,60 +126,6 @@ void RaceCompositor::draw_projectile_shadows() {
     }
 }
 
-void RaceCompositor::draw_lamps() {
-    if (hud.lamps != 0U && art.lamp_sprite_bank) {
-        // Starting lamps at the gantry light points (metadata
-        // words 3..38): the type-1 sprites of DAT 357, projected
-        // like the other sprites. Stages 1 and 2 light red
-        // frames, stage 3 the green frame at the lower points.
-        const auto draw_lamp = [&](const formats::AsphaltDuellCoursePoint &p, std::size_t colour) {
-            const auto projected = render::project_original_race_world_point(
-                {p.x, p.y, p.z}, drive.camera_matrix, drive.course_camera_offsets());
-            if (!projected) return;
-            const auto &frame = art.lamp_sprite_bank->frames[colour];
-            const int left = (*projected)[0] - viewer.course.camera[0] + frame.x_offset;
-            const int top = (*projected)[1] - viewer.course.camera[1] + frame.y_offset;
-            for (int y = 0; y < frame.height; ++y) {
-                const int py = top + y;
-                if (py < 0 || py >= static_cast<int>(viewer.course.raster.height)) continue;
-                for (int x = 0; x < frame.width; ++x) {
-                    const int px = left + x;
-                    if (px < 0 || px >= static_cast<int>(viewer.course.raster.width)) continue;
-                    const auto pixel =
-                        static_cast<std::size_t>(y) * frame.width + static_cast<std::size_t>(x);
-                    const auto nibbles = std::to_integer<unsigned>(frame.alpha_nibbles[pixel / 2U]);
-                    const unsigned alpha = (pixel & 1U) == 0U ? nibbles >> 4U : nibbles & 0xfU;
-                    if (alpha == 0U) continue;
-                    const auto index = std::to_integer<std::size_t>(frame.color_indices[pixel]);
-                    if (index >= art.lamp_sprite_bank->palette.size()) continue;
-                    const unsigned src = art.lamp_sprite_bank->palette[index];
-                    auto &dst = composited_raster_pixels[static_cast<std::size_t>(py) *
-                                                             viewer.course.raster.width +
-                                                         static_cast<std::size_t>(px)];
-                    if (alpha >= 8U) {
-                        dst = static_cast<std::uint16_t>(src);
-                        continue;
-                    }
-                    const unsigned inv = 8U - alpha;
-                    const unsigned base = dst;
-                    dst = static_cast<std::uint16_t>(
-                        (((((src >> 11U) & 31U) * alpha + ((base >> 11U) & 31U) * inv) >> 3U)
-                         << 11U) |
-                        (((((src >> 5U) & 63U) * alpha + ((base >> 5U) & 63U) * inv) >> 3U) << 5U) |
-                        (((src & 31U) * alpha + (base & 31U) * inv) >> 3U));
-                }
-            }
-        };
-        for (std::size_t g = 0; g < viewer.course.payload.gantry_light_count(); ++g) {
-            const auto set = viewer.course.payload.gantry_light_set(g);
-            if (!set) continue;
-            if (hud.lamps & simulation::kLampRed) draw_lamp(set->red, 0U);
-            if (hud.lamps & simulation::kLampYellow) draw_lamp(set->yellow, 0U);
-            if (hud.lamps & simulation::kLampGreen) draw_lamp(set->green, 1U);
-        }
-    }
-}
-
 void RaceCompositor::draw_sparks() {
     // Collision billboard: original resource and frame cadence;
     // depth ordering and shared-RNG cooldown remain approximations.
@@ -233,7 +177,7 @@ void RaceCompositor::draw_flag() {
     // Flag effect bank and anchor are recovered. Its frames appear
     // to be distance levels; use a stable frame pending LOD evidence.
     // Depth ordering remains a presentation approximation.
-    if (art.flag_sprite_bank && !art.flag_sprite_bank->frames.empty() &&
+    if (art.slot12_sprite_bank && !art.slot12_sprite_bank->frames.empty() &&
         (visuals.ground_flag || visuals.flag_carried)) {
         const auto position =
             visuals.ground_flag
@@ -246,7 +190,7 @@ void RaceCompositor::draw_flag() {
         const auto projected = render::project_original_race_world_point(
             position, drive.camera_matrix, drive.course_camera_offsets());
         if (projected) {
-            const auto &sprite = art.flag_sprite_bank->frames.front();
+            const auto &sprite = art.slot12_sprite_bank->frames.front();
             const int left = (*projected)[0] - viewer.course.camera[0] + sprite.x_offset;
             const int top = (*projected)[1] - viewer.course.camera[1] + sprite.y_offset;
             for (int y = 0; y < sprite.height; ++y) {
@@ -260,8 +204,8 @@ void RaceCompositor::draw_flag() {
                     const unsigned alpha = (pixel & 1U) ? packed & 15U : packed >> 4U;
                     if (!alpha) continue;
                     const auto index = std::to_integer<std::size_t>(sprite.color_indices[pixel]);
-                    if (index >= art.flag_sprite_bank->palette.size()) continue;
-                    const auto src = art.flag_sprite_bank->palette[index];
+                    if (index >= art.slot12_sprite_bank->palette.size()) continue;
+                    const auto src = art.slot12_sprite_bank->palette[index];
                     auto &dst = composited_raster_pixels[static_cast<std::size_t>(py) *
                                                              viewer.course.raster.width +
                                                          px];

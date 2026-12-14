@@ -21,8 +21,24 @@ static void oracle_append(HANDLE* stream, const char* path, const void* bytes, u
 static void oracle_rng(uint32_t kind, uint32_t site, uint32_t before, uint32_t count,
                        uint32_t after, uint32_t value) {
     static HANDLE file = INVALID_HANDLE_VALUE;
+    /* A two-launch circuit ledger spans the complete runout and shop.
+     * g_call_seq stays at race one's exit value during the next allocation. */
+#ifdef MCR_QA_CIRCUIT_LEDGER
+    if (!g_circuit_ledger)
+#endif
     if (!g_fun_oracle_end || (g_in_race && g_call_seq > g_fun_oracle_end)) return;
-    if (oracle_draws >= 1000000U) {
+#if defined(MCR_QA_CIRCUIT_SEASON)
+    /* The 80-race single-player journal passed eight million calls during
+     * race 80. Records stream to disk, so this bound reserves no memory. */
+    const uint32_t draw_limit = 16000000U;
+#elif defined(MCR_QA_BATCH_DIAGNOSTICS)
+    /* Keep every gameplay and cosmetic call. A ten-race Moon recording
+     * alone can exceed one million draws before the final finish. */
+    const uint32_t draw_limit = 8000000U;
+#else
+    const uint32_t draw_limit = 1000000U;
+#endif
+    if (oracle_draws >= draw_limit) {
         if (!oracle_bad) write_log_line("ERROR Fun oracle RNG overflow");
         oracle_bad = 1U;
         return;

@@ -2,6 +2,7 @@
 
 #include "mcr/render/native_visibility_runs.hpp"
 #include "mcr/render/native_projection.hpp"
+#include "mcr/simulation/original_camera_anchor.hpp"
 #include "mcr/simulation/vehicle_simulation.hpp"
 
 #include <array>
@@ -79,14 +80,7 @@ make_native_drive_shadow_source_from_bounds(
 // inputs are statically observed; this does not model any later matrix update.
 [[nodiscard]] std::array<float, 16U> original_race_camera_matrix() noexcept;
 
-// Reproduces FUN_004215c0's float32 follow-anchor stores from its observed
-// position/vector/scalar fields. The source vector's semantic identity is
-// unresolved; callers must supply an independently established vector.
-[[nodiscard]] std::optional<std::array<float, 3U>>
-original_race_camera_anchor(
-    std::array<double, 3U> position,
-    std::array<double, 3U> source_vector,
-    float camera_center) noexcept;
+using simulation::original_race_camera_anchor;
 
 // Applies FUN_00424bf0/FUN_00424c30 projection, FUN_00451f30 truncation, and
 // FUN_004215c0 viewport-center subtraction to a float32 anchor. Course offsets

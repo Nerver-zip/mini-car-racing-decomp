@@ -1,6 +1,6 @@
 ---
 title: "MCR-15 native window lifecycle investigation"
-summary: "Checks native window identity across frontend and race renderer handoffs and records the remaining platform verification gap."
+summary: "Checks X11 and Wayland identity across frontend and race handoffs, including failure recovery, focus and fullscreen on two virtual outputs."
 category: evidence
 status: current
 tags:
@@ -92,6 +92,68 @@ xvfb-run -a -s '-screen 0 640x480x24 -nolisten tcp' python3 analysis/scripts/mcr
 ```
 
 See [Championship desktop coverage](MCR-15-SMOKE.md) for both offline
-selectors. Xvfb cannot establish physical multi-monitor placement, compositor
-focus behavior or fullscreen transitions. The native window is windowed by
-default. No Weston executable was available for Wayland verification.
+selectors. The native window is windowed by default.
+
+### Two virtual Wayland outputs
+
+The [desktop protocol](../../docs/QA-HARNESS.md#two-output-window-check)
+uses a private Sway 1.12 session, with Xwayland disabled. It places
+1280×720 and 1440×900 outputs side by side. The compositor moves the
+application to the other output and resizes it to 800×540 before the
+first launch. The check takes a new placement baseline after each
+explicit fullscreen change. The process must keep keyboard focus, one
+visible container, its chosen output and the baseline rectangle at
+each sampled handoff. Compositor screenshots must contain image detail.
+
+Run `20261213T204224.804383Z` used release SHA-256
+`18f937a3a936419bb7d64eeba176856b72dd6437ef301a566a9adb3b95a64a32`.
+Each row is a separate process. Container IDs below come from Sway.
+SDL ID 5, the native `wl_surface` and `xdg_toplevel` pointers and
+the frontend renderer stayed constant within each row.
+
+| Route | Container | Chosen output | Windowed origin | Launch attempts |
+| --- | ---: | --- | --- | ---: |
+| Time Trial | 7 | HEADLESS-1 | 240,90 | 7 |
+| Versus | 8 | HEADLESS-2 | 1600,180 | 7 |
+| Deathmatch | 9 | HEADLESS-1 | 240,90 | 7 |
+| Capture | 10 | HEADLESS-2 | 1600,180 | 7 |
+| Keep | 11 | HEADLESS-1 | 240,90 | 7 |
+| Single Player Championship | 12 | HEADLESS-2 | 1600,180 | 7 |
+| Four-player Championship | 13 | HEADLESS-1 | 240,90 | 7 |
+
+Each first launch deliberately requested a missing private input file.
+After return to the caller the harness supplied that file, retried,
+paused, resumed and cancelled five races, alternating windowed and
+fullscreen. The last race received a compositor close request and each
+process exited successfully. The [trace checker](../qa_harness/window_trace.py)
+requires one show and one final destruction, paired race GL context
+events and no replacement visible window. All 49 attempts passed.
+Negative controls reject an extra show, hidden window during handoff,
+changed surface or toplevel, mismatched context and missing return.
+
+Earlier release runs `20261213T195920.565017Z` (four rounds without a
+failed start) and `20261213T195729.734487Z` (one round plus recovery)
+also passed all seven routes. A move on real displays, mixed scaling,
+hardware presentation and focus policies of other compositors remain
+manual checks. The native race finish and long-session evidence is
+separate from this cancellation and re-entry test.
+
+### Review build confirmation
+
+On release SHA-256
+`611ad41b17cd0271b7bf921f4bfdbc0ed1cfab5c2318323d97a633445d58ac1d`,
+private Sway run `20261214T113039.960341Z` repeated the seven rows
+above. All seven process reports named that executable, recorded seven
+launch attempts and confirmed recovery. Each retained its own native
+identifiers for all 49 attempts in aggregate. A preliminary session
+could not load the private compositor library and stopped before
+starting the game. The successful run used the local Sway launcher.
+
+Separate Xvfb runs of the three commands above recorded renderer creation,
+race entry and return on the same SDL ID 2 in each process. Time Trial
+kept XID 2097210 through two races. Versus kept XID 4194362 through
+two races. Deathmatch, Capture and Keep each used XID 4194362 for one
+race per process. Window IDs can be reused across virtual displays.
+The [normal Championship checks](MCR-15-SMOKE.md) use the same build.
+These checks leave physical output placement and desktop focus policy
+on the owner's compositor open.

@@ -26,7 +26,9 @@ pinned executable in a 32-bit Linux process and calls the original constructor
 decode (`0x406190`) and convert (`0x4061b0`, pitch in pixels) routines on all
 3,650 frames of entry 358. After two corrections the native decoder's output is
 identical in all 196,224,000 pixels (FNV-1a `b03e2ba4bf06a977`, asserted by
-`msd-local-asset`).
+`msd-local-asset`). The [Championship comparison](MCR-15-ENDING.md#ending-decoder-comparison)
+also checks all 2,079 frames of DAT 359 and compares both RGB565 streams
+directly, with the same masks and pitch.
 
 - The scan order was wrong. The constructor stores the zigzag whose natural
   positions are `0,1,4,8,5,2,3,6,9,12,7,10,13,11,14,15`

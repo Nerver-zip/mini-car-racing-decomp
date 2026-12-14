@@ -3024,24 +3024,21 @@ Observed = read from the listing or a trace; inferred = derived from them.
 
 ### Cancel race: what the original writes (goal 1)
 
-**Observed (pseudocode).**
+**MCR-15 correction.** The first reading of the pseudocode associated
+`0x85` with offline Pause and read the race-loop return as zero.
+The [instructions and dialog IDs](MCR-15-ACCOUNTING.md#ten-race-cancellation-controls)
+resolve the template, result pointer and control captions.
 
-- Race loop `FUN_0041efe0` (`0x41efe0`): when byte `+0x414ad` is set it calls
-  the pause handler `FUN_0041f960`. A zero return calls the coordinator's
-  vtable slot `+0xc` and returns 0 at once. The coordinator (`FUN_004201b0`)
-  does not run again on that pass, so no carrier, score or counter update
-  follows the Cancel.
-- `FUN_0041f960` has two branches on `DAT_0046f164+0x5e68`. The first (flag
-  zero) opens the frontend dialogs with templates `0x8f`/`0x65`. The second is
-  the in-race branch: it posts message `0x46b` for each participant, then runs
-  the dialog at `+0x2db0` with template `0x85` (the two-button Pause dialog).
-  Its results: `1` returns true (resume, matches the observed Ok); `0x430`
-  calls `FUN_004231b0(this, 0)`, writes event result 2 and returns false;
-  `0x435` clears `+0x413ef` and returns false; `0x51e` writes 4 and returns
-  false. **Inferred:** `0x430` is Cancel race, because it is the only false
-  branch that rebuilds the standings before Race results, and `0x435` is not
-  identified. This corrects the FUNCTION_MAP row, which describes the function
-  as a selector-event handler.
+- When byte `+0x414ad` is set, the race loop `FUN_0041efe0` passes the
+  result address to `FUN_0041f960` at `0x41f1cd..0x41f1d6`. After Cancel,
+  the false handler return leads to vtable slot `+0xc` and the loop
+  returns event result 2. The coordinator (`FUN_004201b0`) does not run
+  again on that pass, so no carrier, score or counter update follows.
+- The zero branch on `DAT_0046f164+0x5e68` selects the offline templates.
+  Fun and offline circuits use `0x65`. Time Trial uses `0x8f` with
+  Start again (`0x435`). Template `0x85` has network controls. Ok
+  (`1`) resumes. Cancel race (`0x430`) calls `FUN_004231b0(this, 0)`,
+  writes event result 2 and returns false at `0x41fb3b..0x41fb53`.
 - `FUN_004231b0(this, 0)` (`0x4231b0`) writes only the rank flag `+0x41488 = 1`
   and the rank array `+0x4148c[]`. It resets the array to -1, places finished
   participants by finish index `+0x41038`, then unfinished participants with
@@ -3060,8 +3057,8 @@ Cancel exit writes nothing, so the observed "CTF 0 / Keep 1" after Cancel
 is the score already accrued at the Cancel. The native exit matches that
 write-set. The only original write not reproduced is the rank rebuild
 `FUN_004231b0`, which matters only with several participants.
-Still unverified: the vtable `+0xc` target (not resolved; it also runs on a
-normal finish), and the meaning of result `0x435`.
+The exact target of vtable slot `+0xc` remains unverified here. It also
+runs on a normal finish.
 
 **Open discrepancy.** In `fun-ctf-carry-expiry-20261207` the car score field
 goes from 0 to 1 at tick 500 and stays at 1 to tick 8158. The carrier field

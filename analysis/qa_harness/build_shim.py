@@ -22,7 +22,14 @@ def run_tool(cmd: list[str]) -> None:
     subprocess.run(cmd, check=True)
 
 
-def build_shim(out_root: Path = DEFAULT_OUT_DIR) -> Path:
+def build_shim(out_root: Path = DEFAULT_OUT_DIR, *, circuit_ledger: bool = False,
+               circuit_ending: bool = False, circuit_season: bool = False,
+               circuit_pause: bool = False, batch_diagnostics: bool = False) -> Path:
+    if batch_diagnostics and (circuit_pause or not (circuit_ending or circuit_season)):
+        raise ValueError("batched diagnostics require a terminal league or a full season")
+    if circuit_pause and circuit_season:
+        raise ValueError("choose a cancellation league or a full season")
+    circuit_ending = circuit_ending or circuit_season or circuit_pause
     for tool in ("clang", "llvm-dlltool", "lld-link"):
         if shutil.which(tool) is None:
             raise RuntimeError(f"Required toolchain binary not found in PATH: {tool}")
@@ -52,6 +59,11 @@ def build_shim(out_root: Path = DEFAULT_OUT_DIR) -> Path:
         "-O2", "-Wall", "-Wextra", "-Werror",
         "-ffreestanding", "-fno-builtin", "-fno-stack-protector",
         "-I", str(SHIM_DIR),
+        *(["-DMCR_QA_CIRCUIT_LEDGER"] if circuit_ledger or circuit_ending else []),
+        *(["-DMCR_QA_CIRCUIT_ENDING"] if circuit_ending else []),
+        *(["-DMCR_QA_CIRCUIT_SEASON"] if circuit_season else []),
+        *(["-DMCR_QA_CIRCUIT_PAUSE"] if circuit_pause else []),
+        *(["-DMCR_QA_BATCH_DIAGNOSTICS"] if batch_diagnostics else []),
         "-c", str(SHIM_DIR / "dinput_qa_shim.c"),
         "-o", str(obj_path),
     ])
@@ -74,8 +86,20 @@ def build_shim(out_root: Path = DEFAULT_OUT_DIR) -> Path:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out-root", type=Path, default=DEFAULT_OUT_DIR)
+    parser.add_argument("--circuit-ledger", action="store_true",
+                        help="include the optional paired Championship settlement observers")
+    parser.add_argument("--circuit-ending", action="store_true",
+                        help="include the circuit ledger and observe return from the last league")
+    parser.add_argument("--circuit-season", action="store_true",
+                        help="observe an entire Championship and retain frames by race number")
+    parser.add_argument("--circuit-pause", action="store_true",
+                        help="send Escape after 1200 updates in each race of a cancellation league")
+    parser.add_argument("--batch-diagnostics", action="store_true",
+                        help="defer slope trace disk sync during long terminal and season captures")
     args = parser.parse_args(argv)
-    dll_path = build_shim(args.out_root)
+    dll_path = build_shim(args.out_root, circuit_ledger=args.circuit_ledger,
+                          circuit_ending=args.circuit_ending, circuit_season=args.circuit_season,
+                          circuit_pause=args.circuit_pause, batch_diagnostics=args.batch_diagnostics)
     print(f"built {dll_path} sha256={sha256_file(dll_path)}")
     return 0
 

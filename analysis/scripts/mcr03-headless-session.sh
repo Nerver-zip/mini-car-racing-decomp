@@ -9,12 +9,12 @@ bounded_log() {
   python3 "$(dirname "$0")/mcr03-bounded-log.py" "$1"
 }
 capture_root_with_timing() {
-  local capture_path="$1"
+  local capture_path="$1" limit="${2:-5s}"
   local started_ns finished_ns capture_status
   printf 'capture_path=%s\n' "$capture_path"
   started_ns="$(date +%s%N)"
   printf 'capture_started_wall_clock_ns=%s\n' "$started_ns"
-  if timeout --signal=TERM --kill-after=1s 5s \
+  if timeout --signal=TERM --kill-after=1s "$limit" \
     import -window root -depth 8 "ppm:$capture_path"; then
     capture_status=0
   else
@@ -69,6 +69,13 @@ case "${1:-}" in
     trace_filter='open,openat'
     trace_string_limit=200
     trace_path_args=()
+    trace_options=()
+    # Keep exactly the same syscall selection, process following, file path
+    # reporting and logs. Ask strace to filter unrelated syscalls in-kernel.
+    if [[ "${MCR03_QA_TRACE_BPF:-0}" == 1 ]]; then
+      [[ "${MCR_QA_SHIM_ACTIVE:-0}" == 1 ]]
+      trace_options=(--seccomp-bpf)
+    fi
     if [[ "${MCR03_TRACE_FILE_IO:-0}" == 1 ]]; then
       trace_filter='open,openat,read,pread64,lseek,_llseek'
       trace_string_limit=0
@@ -92,7 +99,7 @@ case "${1:-}" in
       [[ -z "${MCR03_LANGUAGE_ARG:-}" ]] || language_args+=("$MCR03_LANGUAGE_ARG")
     fi
     timeout --verbose --signal=TERM --kill-after=3s "$seconds" \
-      strace -f -tt -yy -s "$trace_string_limit" \
+      strace -f "${trace_options[@]}" -tt -yy -s "$trace_string_limit" \
       -e "trace=$trace_filter" "${trace_path_args[@]}" \
       -o "/proc/self/fd/$trace_fd" \
       env WINEDEBUG=+file,+process,+ddraw wine explorer /desktop=mcr03,640x480 "$game_path" "${language_args[@]}" >&"$wine_fd" 2>&1 &
@@ -295,8 +302,30 @@ case "${1:-}" in
     done
     if (( ${#gated_entries[@]} > 0 )); then
       (
+        qa_index=0
         for entry in "${gated_entries[@]}"; do
-          IFS=: read -r g_after g_x g_y g_ref g_timeout <<<"$entry"
+          IFS=: read -r g_after g_x g_y g_ref g_timeout min_bytes pause_ms <<<"$entry"
+          if [[ "$g_ref" == qa ]]; then
+            [[ "${MCR_QA_SHIM_ACTIVE:-0}" == 1 ]]
+            channel="$WINEPREFIX/drive_c/qa-io/$g_timeout"
+            while (( min_bytes > 0 )); do
+              kill -0 "$game_pid" 2>/dev/null || exit 1
+              if [[ -f "$channel" ]] && (( $(stat -c %s -- "$channel") >= min_bytes )); then
+                break
+              fi
+              sleep 0.2
+            done
+            printf -v g_sleep '%d.%03d' $(( pause_ms / 1000 )) $(( pause_ms % 1000 ))
+            sleep "$g_sleep"
+            kill -0 "$game_pid" 2>/dev/null || exit 1
+            ((qa_index += 1))
+            # QA menus wait for this screenshot before receiving input. Allow
+            # for I/O contention on long traces, keeping the session deadline.
+            capture_root_with_timing "$MCR03_RUN_DIR/picker-qa-$qa_index.ppm" 20s
+            python3 "$(dirname "$0")/mcr03-x11-click.py" "$g_x" "$g_y"
+            echo "$qa_index $g_timeout $min_bytes $pause_ms $g_x $g_y" >>"$MCR03_RUN_DIR/qa-clicks.txt"
+            continue
+          fi
           now_ms=$(( ($(date +%s%N) - gate_t0_ns) / 1000000 ))
           wait_ms=$(( g_after * 1000 - now_ms ))
           if (( wait_ms > 0 )); then

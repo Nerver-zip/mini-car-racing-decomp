@@ -56,7 +56,9 @@ The native Versus callback reads session 0, and HudFrame draws DAT 235
 through the stacked banner path. Time Trial uses the separate session
 callback. Fun has no direction sprite wired into its banner set. The original
 counter and HUD predicate have no explicit selector check in those blocks.
-Fun runtime eligibility and future split viewport ownership remain open.
+The original Fun runtime eligibility is unverified here.
+In local Championship the [presentation loop](../../src/app/race/scene/presentation.cpp)
+copies the warning from each view's HUD into its own banner state.
 
 ## Prepared forward return
 
@@ -140,6 +142,35 @@ ticks, not distinct incidents or presented frames. This reproduces the
 early-build symptom. The owner's exact route and build remain unknown.
 Preserve the current crossing implementation, including the original's
 forward-return quirk.
+
+### Archived frontend comparison
+
+An independent frontend run reproduced the visible warning. Build
+`mini-car-racing` with the release preset in a clean export of
+`37c8c3e024a6dde96204e0352c085e1bb5f6b0bf` and in the MCR-15 tree.
+Use a separate temporary profile for each, an isolated 640×480 display
+and the same local DAT. Select Versus, one player, Easy, one lap,
+seven CPUs, 162000 credits, model 0, motor and tires 5, armor 0 and
+course 0. Buy the upgrades in the garage. Set `MCR_QA_VERSUS_SEED=10000`
+and `MCR_QA_VERSUS_MOTION=1`. Write the `SPANS` tuples from
+`analysis.qa_harness.versus_max_capture` as space-separated decimal
+triples, one per line, to the file named by `MCR_QA_INPUT_SCRIPT`.
+Set `MCR_QA_RACE_CAPTURE_DIR` to a private output directory and
+`MCR_QA_RACE_CAPTURE_TICKS` to
+`1:439,1:451,1:452,1:453,1:454,1:455,1:456,1:460,1:464,1:471,1:476,1:478,1:479,1:480`.
+
+| Linux release | Executable SHA-256 | Observed HUD |
+| --- | --- | --- |
+| Archived 37c8c3e | `1966ed7ed48e59fa80c2e309e2b16c6b94d715119cb5bf8087cc39794061f378` | Wrong Way at 453, 454, 455, 460 and 464 |
+| MCR-15 playtest | `f662555504630f7651daf0efaec56319c52a976db9463822ef773a348286d676` | Last Lap at all 14 sampled ticks, no Wrong Way |
+
+The 81 P0 motion log lines from 0 through 480 at six-tick intervals
+were identical. Tick 453 is the first sampled disagreement in the
+direction warning. The current counter also agrees with the pinned
+Asphalt Duell replay below. This establishes a visible regression in
+the older port and its absence on this replay. The owner confirmed on
+2026-12-13 that the reported bug was resolved in the updated build.
+The exact older build and route used in the initial report are unknown.
 
 ## Original comparison protocol
 
@@ -231,6 +262,35 @@ crossing routine on supplied states only. It does not establish original
 full-grid input, trajectory, collision or HUD equivalence. The old
 nearest-line failure and this delayed forward reset have different causes.
 
+### Five early courses at maximum money
+
+The expanded native sweep used seed 10000 and the assisted keyboard
+pilot. Run the following command for course IDs 0–4, models 0–7,
+Easy, Medium and Hard, and armor levels 0 and 5.
+
+```sh
+build/release/mcr_versus_tracks extracted/asphalt-duell/datfile.dat \
+  --course 0 --computers 7 --money 162000 --upgrade 5 --model 0 \
+  --armor 0 --difficulty easy --laps 3 --max-ticks 40000 --trace-direction
+```
+
+All 240 races finished. With stock armor P0 never reached count 241 in
+120 races. With full armor P0 reached 241 on 19 occasions in 11 of 120
+races. The earliest was tick 2433. Three entries had positive `along`.
+Replacing `--trace-direction` with `--sample-direction 6350` for those
+setups gave the following intervals. The reset tick is excluded.
+
+| Course | Difficulty | Model | At 241 | Reset | Ticks inside the HUD blink window |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 0 | Medium | 2 | 5845 | 5851 | 6 |
+| 3 | Easy | 5 | 2433 | 2446 | 0 |
+| 4 | Easy | 1 | 4966 | 4981 | 0 |
+
+These are simulated ticks. Only the first of those three recoveries
+could display the warning during the interval. Its prepared original
+comparison is described above. The sweep uses a single seed and input
+policy, so it cannot exclude other routes or incidents.
+
 ## Forward driving checks
 
 The one-CPU forward runs 20261213T115327Z-3778222 and
@@ -273,3 +333,32 @@ The comparison covers the opening straight through tick 480. It cannot
 exclude unrelated later warnings or establish the exact historical build
 or course in the owner's report. CTest runs this case as
 `state-oracle-local-cpu-versus-forward-max` when both captures are available.
+
+## Separate native directional-pad loop
+
+After the [landing and turn corrections](MCR-15-ACCOUNTING.md#recovery-controls-and-near-straight-turns),
+a keyboard pilot stalled on the second visit to course 7 in Easy
+Championship. This observation uses a different setup from the owner's
+Versus report. It has no corresponding original trace.
+
+```sh
+build/release/mcr_versus_tracks extracted/asphalt-duell/datfile.dat \
+  --season --difficulty easy --pilot-profile 27 --max-ticks 60000
+```
+
+On the recorded release build, SHA-256
+`96bd32e8c7077a09b30706a8665cd511718fa0794dc9a0d2d60eae1e46d05938`,
+the first 17 races finished. On race 18, motor 4 and stock tires,
+all seven CPUs finished while the pilot reached the tick cap.
+
+A private six-tick diagnostic sampled the same run. At tick 3216
+the driver held throttle alone, yaw 1.5708, forward velocity along Y
+2.48699. The push counter returned to 120, vector Y −1.16333.
+At tick 3222 velocity Y was −3.54731. At tick 3240 it was −4.67792.
+The direction counter was zero at all three samples. The six-tick
+samples saw 118 occurrences of the push counter at 120. Their highest
+direction count was 86, below the warning gate. Replacing only the
+pilot's keys with mask 5 (throttle plus left) for ticks [3420,3444)
+allowed the controller to leave that line and finish third, race exit
+23741. The input intervention ended its test after that race.
+No rule, route data or pilot threshold changed in the game.

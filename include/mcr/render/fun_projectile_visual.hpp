@@ -111,6 +111,10 @@ struct OriginalWeaponVisualVertex {
     std::int16_t y{};
 };
 
+// Shared Y, X, Z rotation and camera composition at 0x438760 and 0x4388e0.
+[[nodiscard]] std::array<float, 16U> compose_original_scene_transform(
+    std::span<const float, 16U> view_basis, std::array<float, 3U> angles) noexcept;
+
 // Compose the subtype-4 angle words with an already-prepared view basis.
 // Ordering and float stores follow FUN_00438760; input words use the original
 // unsigned 16-bit angle domain. Direction-to-angle conversion is separate.

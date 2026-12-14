@@ -1,5 +1,6 @@
 #include "mcr/simulation/versus_roster.hpp"
 
+#include "mcr/core/vehicle_catalog.hpp"
 #include "mcr/simulation/cpu_parameters.hpp"
 
 #include <algorithm>
@@ -20,6 +21,7 @@ constexpr std::uint32_t kLcgMultiplier = 214013U;
 constexpr std::uint32_t kLcgIncrement = 2531011U;
 constexpr std::uint32_t kProfileSite = 0x00419254U;
 constexpr std::uint32_t kFrontSite = 0x0041b867U;
+constexpr std::uint32_t kRestoredFrontSite = 0x0041b797U;
 constexpr std::uint32_t kRearSite = 0x0041b978U;
 constexpr std::uint32_t kShuffleSite = 0x0041bb62U;
 constexpr std::uint32_t kTireSwapSite = 0x0041bc52U;
@@ -42,23 +44,10 @@ struct Rng {
 }
 
 // FUN_0044f880's 32 dword lookup, indexed by car-choice*4 + (+0x144 & 3).
+// 0x44f8fb stores 3 at +0x70 before the final three stores of 4.
 constexpr std::array<std::array<std::uint8_t, 4>, 8> kChoiceBands{{
     {{0, 0, 0, 0}}, {{0, 0, 0, 1}}, {{0, 1, 1, 2}}, {{1, 2, 2, 2}},
-    {{2, 2, 3, 3}}, {{3, 3, 3, 4}}, {{3, 3, 4, 4}}, {{4, 4, 4, 4}},
-}};
-
-// The 9-byte rows are FUN_0044f380(model, group, id), read from its x86
-// stack lookup at VA 0x44f380..0x44f720. Groups are front, rear, and
-// special/engine. Each byte is one eligibility predicate.
-constexpr std::array<std::array<std::array<std::uint8_t, 9>, 3>, 8> kEligible{{
-    {{{1,0,1,1,1,0,0,0,0}, {0,1,0,0,0,0,0,0,0}, {0,0,1,0,0,0,0,0,0}}},
-    {{{1,0,1,1,1,0,0,0,0}, {0,1,1,0,0,0,0,0,0}, {1,0,1,0,0,0,0,0,0}}},
-    {{{1,0,1,1,0,0,0,0,1}, {1,0,0,0,0,0,0,0,0}, {1,1,1,0,0,0,0,0,0}}},
-    {{{1,0,1,1,1,1,0,0,1}, {1,1,1,0,1,0,0,0,0}, {1,0,1,1,0,0,0,0,0}}},
-    {{{1,1,1,1,1,1,1,0,0}, {1,1,1,1,0,0,0,0,0}, {1,1,0,1,0,0,0,0,0}}},
-    {{{1,1,0,1,0,1,1,1,0}, {1,0,0,1,1,0,0,0,0}, {1,1,1,1,0,0,0,0,0}}},
-    {{{1,1,1,1,1,1,1,1,0}, {1,1,1,1,1,0,0,0,0}, {0,1,1,0,0,0,0,0,0}}},
-    {{{1,1,1,0,1,0,0,1,1}, {1,0,0,1,1,0,0,0,0}, {0,1,0,1,0,0,0,0,0}}},
+    {{2, 2, 3, 3}}, {{3, 3, 3, 4}}, {{3, 3, 4, 4}}, {{3, 4, 4, 4}},
 }};
 
 constexpr std::array<std::array<std::uint32_t, 13>, 8> kVehicleResources{{
@@ -72,37 +61,17 @@ constexpr std::array<std::array<std::uint32_t, 13>, 8> kVehicleResources{{
     {{331,332,333,334,335,336,337,338,339,340,341,342,343}},
 }};
 
-constexpr std::array<std::uint32_t, 8> kCarPrices{
-    9800, 10000, 15000, 20000, 27000, 40000, 52000, 64000,
-};
-constexpr std::array<std::uint32_t, 9> kFrontPrices{
-    1200, 4000, 1100, 1000, 750, 3500, 3000, 3500, 1200,
-};
-constexpr std::array<std::uint32_t, 5> kRearPrices{1500, 1200, 1200, 2500, 3500};
-constexpr std::array<std::uint32_t, 5> kMotorPrices{5000, 6000, 7000, 8000, 9000};
-constexpr std::array<std::uint32_t, 5> kTirePrices{2500, 3000, 3500, 4000, 4500};
-constexpr std::array<std::uint32_t, 5> kArmorPrices{2000, 2500, 3000, 3500, 4000};
-constexpr std::array<std::uint32_t, 2> kSpecialPrices{3300, 4000};
-constexpr std::array<std::array<std::uint32_t, 5>, 2> kExtraPrices{{
-    {{1000,1000,1000,1000,1000}}, {{2000,2500,3000,3500,4000}},
-}};
-constexpr std::array<std::uint8_t, 8> kFrontSlots{1, 1, 2, 3, 3, 2, 2, 2};
 constexpr std::array<std::uint32_t, 10> kModelByParityAndChoice{0,1,2,2,3,4,5,6,7,7};
 
-[[nodiscard]] std::uint32_t front_cost(std::int32_t id, std::uint32_t level) noexcept {
-    return (id >= 0 && id < static_cast<std::int32_t>(kFrontPrices.size()) && level < 5U)
-        ? kFrontPrices[static_cast<std::size_t>(id)] : std::numeric_limits<std::uint32_t>::max();
-}
-
-[[nodiscard]] std::uint32_t rear_cost(std::int32_t id, std::uint32_t level) noexcept {
-    return (id >= 0 && id < static_cast<std::int32_t>(kRearPrices.size()) && level < 5U)
-        ? kRearPrices[static_cast<std::size_t>(id)] : std::numeric_limits<std::uint32_t>::max();
-}
-
 std::size_t execute_purchases(OriginalVersusCpuParticipant& cpu, std::int64_t& balance) noexcept {
+    // The first unaffordable row and everything after it stay in the queue.
+    const auto spend = [&balance](std::int32_t price) {
+        if (balance < price) return false;
+        balance -= price;
+        return true;
+    };
     for (std::size_t index = 0; index < cpu.pending_purchases.size(); ++index) {
         const auto& item = cpu.pending_purchases[index];
-        std::uint32_t cost = std::numeric_limits<std::uint32_t>::max();
         switch (item.kind) {
         case 1: {
             std::size_t slot = cpu.front_ids.size();
@@ -116,12 +85,12 @@ std::size_t execute_purchases(OriginalVersusCpuParticipant& cpu, std::int64_t& b
             }
             if (slot == cpu.front_ids.size()) break;
             const auto level = cpu.front_ids[slot] == item.id ? cpu.front_levels[slot] : 0U;
-            cost = front_cost(item.id, level);
-            if (balance >= cost) {
-                cpu.front_ids[slot] = item.id;
-                cpu.front_levels[slot] = level + 1U;
-                balance -= cost;
-            } else return index;
+            if (level >= 5U || item.id < 0 ||
+                static_cast<std::size_t>(item.id) >= vehicle_catalog::front_prices.size())
+                return index;
+            if (!spend(vehicle_catalog::front_prices[static_cast<std::size_t>(item.id)])) return index;
+            cpu.front_ids[slot] = item.id;
+            cpu.front_levels[slot] = level + 1U;
             break;
         }
         case 2: {
@@ -129,48 +98,39 @@ std::size_t execute_purchases(OriginalVersusCpuParticipant& cpu, std::int64_t& b
             // The candidate's third dword is its shuffle counter. FUN_0041bcc0
             // prices against the live row level, which is zero for a new rear.
             const auto level = cpu.rear_level;
-            cost = rear_cost(item.id, level);
-            if (balance >= cost) {
-                cpu.rear_id = item.id;
-                cpu.rear_level = level + 1U;
-                balance -= cost;
-            } else return index;
+            const auto price = vehicle_catalog::rear_price(item.id, level);
+            if (!price || !spend(*price)) return index;
+            cpu.rear_id = item.id;
+            cpu.rear_level = level + 1U;
             break;
         }
         case 3:
             if (item.id == 0 || item.id == 1) {
                 if (cpu.special_id >= 0) break;
-                cost = kSpecialPrices[static_cast<std::size_t>(item.id)];
-                if (balance >= cost) {
-                    cpu.special_id = item.id;
-                    balance -= cost;
-                } else return index;
+                if (!spend(vehicle_catalog::special_prices[static_cast<std::size_t>(item.id)])) return index;
+                cpu.special_id = item.id;
             } else if (item.id == 2 || item.id == 3) {
                 const auto engine = static_cast<std::size_t>(item.id - 2);
                 const auto level = cpu.extra_id == static_cast<std::int32_t>(engine)
                     ? cpu.extra_level : 0U;
                 if (cpu.extra_id >= 0 && cpu.extra_id != static_cast<std::int32_t>(engine)) break;
                 if (level >= 5U) break;
-                cost = kExtraPrices[engine][level];
-                if (balance >= cost) {
-                    cpu.extra_id = static_cast<std::int32_t>(engine);
-                    cpu.extra_level = level + 1U;
-                    balance -= cost;
-                } else return index;
+                const auto price = engine == 0 ? vehicle_catalog::special_prices[2]
+                                               : vehicle_catalog::nitro_prices[level];
+                if (!spend(price)) return index;
+                cpu.extra_id = static_cast<std::int32_t>(engine);
+                cpu.extra_level = level + 1U;
             }
             break;
         case 4: {
             std::uint32_t* level = nullptr;
-            const std::array<std::uint32_t, 5>* prices = nullptr;
-            if (item.id == 0) { level = &cpu.motor; prices = &kMotorPrices; }
-            else if (item.id == 1) { level = &cpu.tires; prices = &kTirePrices; }
-            else if (item.id == 2) { level = &cpu.armor; prices = &kArmorPrices; }
+            const vehicle_catalog::UpgradePrices* prices = nullptr;
+            if (item.id == 0) { level = &cpu.motor; prices = &vehicle_catalog::motor_prices; }
+            else if (item.id == 1) { level = &cpu.tires; prices = &vehicle_catalog::tire_prices; }
+            else if (item.id == 2) { level = &cpu.armor; prices = &vehicle_catalog::armor_prices; }
             if (!level || *level >= 5U) break;
-            cost = (*prices)[*level];
-            if (balance >= cost) {
-                ++*level;
-                balance -= cost;
-            } else return index;
+            if (!spend((*prices)[*level])) return index;
+            ++*level;
             break;
         }
         default:
@@ -288,7 +248,7 @@ std::size_t execute_purchases(OriginalVersusCpuParticipant& cpu, std::int64_t& b
         model = model_for_choice(0U);
         for (std::uint32_t choice = 0; choice < 5U; ++choice) {
             const auto candidate_model = model_for_choice(choice);
-            if (static_cast<std::int32_t>(kCarPrices[candidate_model]) <= threshold)
+            if (vehicle_catalog::car_prices[candidate_model] <= threshold)
                 model = candidate_model;
         }
     }
@@ -296,7 +256,7 @@ std::size_t execute_purchases(OriginalVersusCpuParticipant& cpu, std::int64_t& b
     cpu.vehicle_resource_id = kVehicleResources[model][paint_variant];
     cpu.credits = static_cast<std::int32_t>(initial_money);
     if (mode != OriginalCpuSetupMode::championship_restore_preload)
-        cpu.credits -= static_cast<std::int32_t>(kCarPrices[model]);
+        cpu.credits -= vehicle_catalog::car_prices[model];
 
     // Fresh and restored participants enter the same 0x41b4a0 queue
     // builder after the optional model selection and price deduction.
@@ -396,7 +356,8 @@ std::optional<OriginalCpuQueueReconstruction> original_cpu_rebuild_purchase_queu
     OriginalVersusCpuParticipant cpu, std::uint32_t rng_state) {
     if (cpu.participant_slot >= 8U || cpu.profile_id >= 64U || cpu.model_index >= 8U ||
         cpu.paint_variant >= 13U || cpu.credits < 0 || cpu.rear_id < -1 || cpu.rear_id >= 5 ||
-        cpu.rear_level > 5U || cpu.extra_id < -1 || cpu.extra_id >= 2 || cpu.extra_level > 5U ||
+        cpu.rear_level > vehicle_catalog::cpu_rear_limit(cpu.rear_id) ||
+        cpu.extra_id < -1 || cpu.extra_id >= 2 || cpu.extra_level > 5U ||
         cpu.special_id < -1 || cpu.special_id >= 2 || cpu.motor > 5U || cpu.tires > 5U ||
         cpu.armor > 5U)
         return std::nullopt;
@@ -409,10 +370,12 @@ std::optional<OriginalCpuQueueReconstruction> original_cpu_rebuild_purchase_queu
     cpu.pending_purchases.clear();
     cpu.purchase_draws.clear();
 
+    const auto& eligible = vehicle_catalog::equipment[model];
+    const auto mounts = vehicle_catalog::front_mounts[model];
     std::vector<std::int32_t> front_options;
-    for (std::int32_t id = 0; id < 9; ++id)
-        if (kEligible[model][0][static_cast<std::size_t>(id)]) front_options.push_back(id);
-    const bool has_installed_front = std::any_of(cpu.front_ids.begin(), cpu.front_ids.begin() + kFrontSlots[model],
+    for (std::int32_t id = 0; id < static_cast<std::int32_t>(vehicle_catalog::front_prices.size()); ++id)
+        if (eligible[0][static_cast<std::size_t>(id)] == '1') front_options.push_back(id);
+    const bool has_installed_front = std::any_of(cpu.front_ids.begin(), cpu.front_ids.begin() + mounts,
         [](std::int32_t id) { return id >= 0; });
     std::vector<VersusPurchase> candidates;
     const auto add = [&candidates](std::uint32_t kind, std::int32_t id, std::uint32_t level) {
@@ -423,7 +386,7 @@ std::optional<OriginalCpuQueueReconstruction> original_cpu_rebuild_purchase_queu
         // With no installed front, FUN_0041b4a0 uses its fresh-car path:
         // choose the first front repeatedly until it costs at most 1900,
         // then select the remaining front slots without that restriction.
-        for (std::uint32_t front_slot = 0; front_slot < kFrontSlots[model]; ++front_slot) {
+        for (std::uint32_t front_slot = 0; front_slot < mounts; ++front_slot) {
             if (front_options.empty()) return std::nullopt;
             std::size_t selected = 0;
             bool accepted = false;
@@ -431,7 +394,8 @@ std::optional<OriginalCpuQueueReconstruction> original_cpu_rebuild_purchase_queu
                 const auto draw = rng.draw(kFrontSite);
                 cpu.purchase_draws.push_back(draw);
                 selected = random_index(draw.value, front_options.size());
-                if (front_slot != 0U || front_cost(front_options[selected], 0U) <= 1900U) {
+                const auto id = static_cast<std::size_t>(front_options[selected]);
+                if (front_slot != 0U || vehicle_catalog::front_prices[id] <= 1900) {
                     accepted = true;
                     break;
                 }
@@ -449,12 +413,12 @@ std::optional<OriginalCpuQueueReconstruction> original_cpu_rebuild_purchase_queu
             const auto it = std::find(front_options.begin(), front_options.end(), id);
             if (it != front_options.end()) front_options.erase(it);
         }
-        for (std::size_t front_slot = 0; front_slot < kFrontSlots[model]; ++front_slot) {
+        for (std::size_t front_slot = 0; front_slot < mounts; ++front_slot) {
             auto id = cpu.front_ids[front_slot];
             auto level = cpu.front_levels[front_slot];
             if (id < 0) {
                 if (front_options.empty()) return std::nullopt;
-                const auto draw = rng.draw(kFrontSite);
+                const auto draw = rng.draw(kRestoredFrontSite);
                 cpu.purchase_draws.push_back(draw);
                 const auto selected = random_index(draw.value, front_options.size());
                 id = front_options[selected];
@@ -471,7 +435,7 @@ std::optional<OriginalCpuQueueReconstruction> original_cpu_rebuild_purchase_queu
     std::vector<std::int32_t> rear_options;
     if (cpu.rear_id < 0) {
         for (std::int32_t id = 0; id < 5; ++id)
-            if (kEligible[model][1][static_cast<std::size_t>(id)]) rear_options.push_back(id);
+            if (eligible[1][static_cast<std::size_t>(id)] == '1') rear_options.push_back(id);
     } else if (cpu.rear_level < 5U) {
         rear_options.push_back(cpu.rear_id);
     }
@@ -479,7 +443,7 @@ std::optional<OriginalCpuQueueReconstruction> original_cpu_rebuild_purchase_queu
         const auto draw = rng.draw(kRearSite);
         cpu.purchase_draws.push_back(draw);
         const auto id = rear_options[random_index(draw.value, rear_options.size())];
-        add(2U, id, (id == 1 || id == 2) ? 3U : 0U);
+        add(2U, id, vehicle_catalog::rear_queue_start(id));
     }
 
     // The 4-bit mask starts with all special/engine choices. Installed
@@ -490,7 +454,7 @@ std::optional<OriginalCpuQueueReconstruction> original_cpu_rebuild_purchase_queu
     if (cpu.extra_id == 0) special_mask &= ~0x08U;
     if (cpu.extra_id == 1) special_mask &= ~0x04U;
     for (std::int32_t id = 0; id < 4; ++id) {
-        if (!kEligible[model][2][static_cast<std::size_t>(id)] ||
+        if (eligible[2][static_cast<std::size_t>(id)] != '1' ||
             (special_mask & (1U << static_cast<std::uint32_t>(id))) == 0U)
             continue;
         add(3U, id, id < 2 ? 4U : cpu.extra_level);

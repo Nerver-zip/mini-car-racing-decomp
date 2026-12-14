@@ -18,6 +18,21 @@ The private working files stay outside Git. This report uses the
 [comparison levels](COMPARISON.md) and distinguishes prepared inputs, observed
 original routes and native-only checks.
 
+## What you can play
+
+Single Player and local Multiplayer both start at the normal menus.
+You can buy a car, race through all eight leagues, advance or lose
+drivers and reach the Moon ending. Single Player can also load the
+last promotion save. Local campaigns run for one session with one to
+four humans on an eight-car grid. Network play remains outside this change.
+
+The [uninterrupted comparisons](#uninterrupted-campaigns) cover a solo win,
+a local win with one elimination and a local loss. The
+[review build check](../analysis/evidence/MCR-15-SMOKE.md)
+starts the application without QA flags and exercises New, Load and
+all four local roster sizes through the second race. The longer
+desktop tests use scripted keys.
+
 ## Architecture and rules
 
 The [offline route](../README.md#quick-start-linux) goes through the existing
@@ -35,7 +50,10 @@ used by the panels and the Championship ledger. Credits combine rank,
 The first six places score 1000, 600, 400, 300, 200 and 100 points. The
 remaining two score zero. The CPU purchase queue builder is shared by
 fresh participants and [restored cars](../analysis/evidence/MCR-15-RESTORE.md).
-Only the mode-specific entry, shopping and season transition policies differ.
+The [vehicle catalog](../include/mcr/core/vehicle_catalog.hpp) supplies the
+same prices, mount counts and equipment eligibility to the human garage
+and the CPU queue. The display order of the front items stays in the menu.
+Each mode owns its entry, shopping and progression rules.
 
 [Eight leagues](../analysis/evidence/MCR-15-SETUP.md) each run five
 courses twice, four laps per race. [Qualification](../analysis/evidence/MCR-15-PROGRESSION.md)
@@ -48,23 +66,23 @@ The [ending path](../analysis/evidence/MCR-15-ENDING.md) presents failed
 local drivers before DAT 359 playback for survivors. Networking is outside
 these two offline selectors.
 
-## Coverage matrix v1
+## Coverage matrix v2
 
 | ID | Mode, setup and scope | Evidence and remaining limit |
 | --- | --- | --- |
-| FIX-W | Versus, courses 0–4 and full-grid controls | [Direction evidence](../analysis/evidence/MCR-15-DIRECTION.md). Reproduced the historical nearest-line error. The current crossing logic was already in main. Original and native agree on a bounded reverse/recovery quirk. The max-money, full motor and tires, seven-CPU course 0 opening pair matched for 481 ticks without a P0 warning. The owner's exact incident is unresolved. |
-| FIX-D | X11, renderer handoff and desktop races | [Lifecycle](../analysis/evidence/MCR-15-WINDOW-LIFECYCLE.md) and [route checks](../analysis/evidence/MCR-15-SMOKE.md). Window replacement reproduced and corrected. Physical multi-monitor and Wayland placement remain open. |
-| C1 | New Single Player, one human and seven CPUs, course 0, Easy/Medium/Hard | [Original launch pairs](../analysis/evidence/MCR-15-ROSTER.md). Strict repeats and native comparison through 480. Native Medium desktop cancellation to race two. Easy input-only finish and 481 samples of DAT 1. Medium and Hard normal original finishes remain open. |
-| C2 | Local, one to four seats with CPU fill | [Ownership](../analysis/evidence/MCR-15-LOCAL.md), [views](../analysis/evidence/MCR-15-VIEWS.md) and [desktop runs](../analysis/evidence/MCR-15-SMOKE.md). The two-player Easy trace checks both command latches and 481 motion samples for all eight cars. The x86 jump table confirms the three- and four-seat rectangles. Narrow HUD placement remains approximate. No original full local campaign replay. |
-| C3 | Easy, course 0, seed 10000, eight cars | [Pickup comparison](../analysis/evidence/MCR-15-PICKUPS.md). Ordered objects and row 7 collection at 776. Contention has native test coverage. Other seeds and same-tick contention in the original remain open. |
-| C4 | Both offline selectors and shared circuit results | [Accounting](../analysis/evidence/MCR-15-ACCOUNTING.md). 32 prepared x86 rows including cancellation. On Easy, the eight visible result rows, rating and next balance agree after a four-lap race. The internal event ledger and local settlement need separate captures. |
-| C5 | Fresh and restored CPUs | [Roster](../analysis/evidence/MCR-15-ROSTER.md). Launches on all difficulties plus Easy B and H restores. Observed RNG sites and resulting equipment. Internal pending queues have partial evidence. |
-| C6 | All eight leagues, both modes and all three difficulties | [240 prepared qualification vectors](../analysis/evidence/MCR-15-PROGRESSION.md). Native tests cover replacements, flags, ties, elimination and terminal ordering. Natural original transitions remain partial. |
-| C7 | Single Player native saves loaded in original | [Restore](../analysis/evidence/MCR-15-RESTORE.md). Promotion fixtures use supplied finishing orders. Both original pairs match 481 ticks, including 509 and 684 setup draws. Native restarts from earned B and H saves reached wins. Full natural save lifecycle remains open. |
-| C8 | 40 course resources and 80 scheduled starts | Independent native sweep finished 40/40 with seven CPUs, maximum upgrades and 60000 tick cap. Course pairs in one persistent season are reported separately below. |
-| C9 | Final league, DAT 35–39 | [Moon](../analysis/evidence/MCR-15-MOON.md). Independent pairs for all five. DAT 36–39 each use a single logged loader substitution on the DAT 35 roster. The original natural unlock is unverified. |
-| C10 | Theme 5, all models and upgrade combinations | 1728 native setup checks. Prepared DAT 35–39 maximum motion error 1.78e−15 over each opening 481 ticks. Pads have instruction and contact tests. Long trajectories, falls and pad contacts in the original are open. |
-| C11 | Both terminal policies | [Ending](../analysis/evidence/MCR-15-ENDING.md). Native scripted standings exercise winner and loss branches. 256 survivor masks check notice and film ordering. A prepared release winner presented all 2079 frames and returned to the menu. The first run caught a wrong header offset. Original full playback, sound and modal timing remain open. |
+| FIX-W | Versus, courses 0–4 and full-grid controls | Resolved and confirmed by the owner. [Archived frontend comparison](../analysis/evidence/MCR-15-DIRECTION.md#archived-frontend-comparison). With seven CPUs, maximum money, full motor and tires on course 0, 37c8c3e displayed Wrong Way at tick 453. MCR-15 displayed Last Lap. The fix was already in main. The current P0 counter matched the original through tick 480. A separate reverse/recovery quirk remains. |
+| FIX-D | X11 and native Wayland, all seven playable routes | [Lifecycle](../analysis/evidence/MCR-15-WINDOW-LIFECYCLE.md) and [desktop runs](../analysis/evidence/MCR-15-SMOKE.md). Window replacement reproduced and corrected. On two virtual Sway outputs, 49 launch attempts preserved the selected output, native surface, toplevel and renderer, including failed launches. Physical multi-monitor placement on the owner's compositor still needs checking. |
+| C1 | New Single Player, one human and seven CPUs, course 0, Easy/Medium/Hard | [Original launch pairs](../analysis/evidence/MCR-15-ROSTER.md). Strict repeats and native comparison through 480. Native Medium desktop cancellation to race two. [All three difficulties](../analysis/evidence/MCR-15-ACCOUNTING.md#completed-paired-comparisons) have paired first finishes, full per-tick ledgers, settlements, CPU purchases and 481 samples of DAT 1. |
+| C2 | Local, one to four seats with CPU fill | [Ownership](../analysis/evidence/MCR-15-LOCAL.md) and [desktop runs](../analysis/evidence/MCR-15-SMOKE.md). All 12 opening pairs passed with 481 motion samples per car and exact local latches. The [review build comparison](../analysis/evidence/MCR-15-VIEWS.md#full-panels-at-the-first-settlement) passed all 18 ledger cases, 197 registered race frames and 36 sound request comparisons. The [paired finishes](../analysis/evidence/MCR-15-ACCOUNTING.md#completed-paired-comparisons) cover settlement and 481 samples of the second race before elimination. |
+| C3 | Course 0, seeds 10000, 10041 and 20000, eight cars | [Pickup comparison](../analysis/evidence/MCR-15-PICKUPS.md). Medium Single Player and four-player Hard include per-driver collections and settlement. Every money position changed on returning to DAT 0–4. In the seed 10041 pair, row 0 collected slot 0 once at tick 480. [Recorded poses](../analysis/evidence/MCR-15-PICKUPS.md#two-cars-reach-the-same-cash-pickup) establish that row 1 also qualified. All 28 prepared variants and 262 synthetic contention and height checks matched. |
+| C4 | Both offline selectors and shared circuit results | [Accounting](../analysis/evidence/MCR-15-ACCOUNTING.md). 32 prepared x86 rows including cancellation. On Easy, the eight visible result rows, rating and next balance agree after a four-lap race. The [ledger pairs](../analysis/evidence/MCR-15-ACCOUNTING.md#completed-paired-comparisons) reconcile events, balances, stable ties and next-race purchases. Two [input-only cancellation pairs](../analysis/evidence/MCR-15-ACCOUNTING.md#ten-race-cancellation-controls) matched ten interrupted races each, including both ordered local notices. |
+| C5 | Fresh and restored CPUs | [Recorded and live controllers](../analysis/evidence/MCR-15-ROSTER.md#recorded-and-live-controllers) matched 95,036 decisions in 28 opening pairs. On the same car, [profiles 6 and 17](../analysis/evidence/MCR-15-ROSTER.md#which-drivers-were-fastest-on-the-same-car) each led five of 18 prepared native comparisons. All [3,072 initialized controller words](../analysis/evidence/MCR-15-ROSTER.md#profile-initialization-on-a-fixed-car) matched on a fixed car across three difficulties. [Eight-league histories](../analysis/evidence/MCR-15-ROSTER.md#identities-across-eight-leagues) matched 4,560 name reads per pass. Prepared x86 shopping on 64 profiles matched 5835 snapshots, 134715 queued triples and 88570 draws. The [independent B restore pair](../analysis/evidence/MCR-15-RESTORE.md#original-league-b-shopping-control) caught an incorrect cap on four cars and a mislabeled RNG call. All 436 setup draws and equipment matched after correction. |
+| C6 | All eight leagues, both modes and all three difficulties | [240 prepared qualification vectors](../analysis/evidence/MCR-15-PROGRESSION.md). The [uninterrupted Single Player pair](../analysis/evidence/MCR-15-PROGRESSION.md#uninterrupted-single-player-league) reached B with matching accounts over 134633 updates. The [local promotion pairs](../analysis/evidence/MCR-15-PROGRESSION.md#natural-local-promotions) matched 136654 updates with two qualifiers on Easy and 132637 with one of four on Hard. The maximum motion difference across the three cases was 9.095 × 10⁻¹³. |
+| C7 | Single Player native saves loaded in original | [Restore](../analysis/evidence/MCR-15-RESTORE.md). Prepared B and H pairs match 481 ticks with 509 and 684 setup draws. [C–G pairs](../analysis/evidence/MCR-15-RESTORE.md#original-loads-of-earned-checkpoints-c-through-g) use earned native saves. Native restarts from earned B and H saves reached wins. [Save lifecycle](../analysis/evidence/MCR-15-RESTORE.md#overwrite-defeat-and-quitting-between-promotions) checks all seven checkpoints for overwrite, quitting and loss. Original overwrite used a prepared save. The first input-only promotion wrote the same 614-byte block in the original and native profiles. |
+| C8 | 40 course resources and 80 scheduled starts | The [full panel check](../analysis/evidence/MCR-15-VIEWS.md#full-panels-at-the-first-settlement) compared 54 screens across 18 cases. The independent native sweep finished 40/40 with seven CPUs, maximum upgrades and 60000 tick cap. All 40 resources also appeared twice in each [uninterrupted comparison](#uninterrupted-campaigns). |
+| C9 | Final league, DAT 35–39 | The first [opening pairs](../analysis/evidence/MCR-15-MOON.md) used a loader substitution for 36–39. Two [earned-save pairs](../analysis/evidence/MCR-15-MOON.md#ten-race-motion-comparisons) later covered all ten H races with no substitutions, including movement, contact, push and recovery. |
+| C10 | Theme 5, all models and upgrade combinations | 1728 native setup checks. Prepared DAT 35–39 maximum motion error 1.78 × 10⁻¹⁵ over 481 ticks each. [Prepared x86 controls](../analysis/evidence/MCR-15-MOON.md#additional-motion-controls) matched all 20,215 checks. The probe supplies the landing plane. The two H pairs covered 6747 and 7592 complete flights. |
+| C11 | Both terminal policies | [Ending](../analysis/evidence/MCR-15-ENDING.md). Native tests cover 256 survivor masks. In two winning [desktop seasons](../analysis/evidence/MCR-15-SMOKE.md#complete-native-desktop-seasons) the winners reached all 2079 film frames and returned to the menu. The local route first dismissed Bravo's elimination notice. An earlier local run dropped five frames. The [x86 decoder comparison](../analysis/evidence/MCR-15-ENDING.md#ending-decoder-comparison) matched all 111,767,040 ending pixels. The [recorded audio](../analysis/evidence/MCR-15-ENDING.md#recorded-ending-audio) confirms the soundtrack starts. Continuous playback timing remains unverified. |
 | C12 | Retained modes and oracle | Use the unfiltered [suite](QA-HARNESS.md#run-a-comparison-suite). The desktop and asset tests cover separate behavior. No certification result implies universal parity. |
 
 ## Reproduction
@@ -83,6 +101,35 @@ analysis/raw/qa-harness/oracle-v1/env/bin/python analysis/scripts/mcr_qa_harness
 
 ### Local validation
 
+The expanded synthetic suite passed 27 of 27 cases in the local Python
+3.13 environment with NumPy 2.5.5 and Unicorn 2.1.4. A second run from a
+source copy without original data or capture directories also passed
+27 of 27. An earlier run in the same Python environment skipped five
+image tests before NumPy was installed. The full certification run uses
+the environment with those checks enabled.
+
+The cached 360-tick Time Trial viewer test timed out at 120 seconds with
+the debug viewer. The same fixture passed in 34.715 seconds with a fresh
+release viewer, including its five image comparisons. A subsequent run
+passed all 394 Python tests with the release viewer and cached fixture
+enabled. An earlier lower-priority rerun hit the five-second limit in
+a headless input helper argument check. That check also passed when
+repeated at normal priority.
+
+The current worktree's core CTest run passed 282 tests, with one
+skipped diagnostic that requires the historical native body vertex
+capture. The core preset disables the full movie decode. The restored
+Versus grid comparisons passed, including the full-grid rematch.
+The dev run passed 291 tests with the same optional diagnostic skipped.
+The full movie decode passed in dev. Separate probes for prepared
+pickups, flight, CPU shopping and CPU initialization passed in both
+presets. The worktree's unfiltered certification passed all 148 cases
+with `certified=true`, including all required coverage rows. These
+results precede the final candidate commit. That commit requires its
+own recorded certification.
+
+#### Earlier checks
+
 After correcting the ending header check, the full dev suite passed
 259 tests and core passed 250. Both skipped six private inputs. The
 historical vertex capture, late-grid pair, default and effect grids
@@ -90,25 +137,166 @@ and full-grid rematch were unavailable. The core preset disables the
 full MSD check, which passed in dev. The earlier dev run skipped five
 additional checks before the Unicorn package was on the Python path.
 An earlier core audit failure identified stale generated evidence links.
-Regeneration and both full reruns passed. The frontend coverage checker
-verified 503 edges, including 62 still unobserved.
+Regeneration and both full reruns passed. The first frontend report covered 503 edges. Modelling ordinary race
+reports and partial eliminations raised this to 516. Of these, 421
+have original observations, 19 have static evidence, 14 are inferred
+and 62 have no original evidence. Native scripts or unit tests
+exercise 367 edges. The five missing grid checks passed on a later
+core rerun after restoring eight local captures from a verified archive.
 
-The final CTest reruns used the same preset commands with `-j3` and
+Those CTest reruns used the same preset commands with `-j3` and
 the local Unicorn 2.1.4 module on `PYTHONPATH`. The unfiltered suite
 uses the documented virtual environment directly. These CTest and
 [desktop results](../analysis/evidence/MCR-15-SMOKE.md) are separate
 from the readiness matrix.
 
 The first draft at `6bbbe49` passed the 94-case unfiltered
-`mcr.oracle-suite.v1` registry with `certified=true`. The expanded
-registry requires 99 cases. Its five additions cover the Easy two-player
-opening and the four prepared resource probes for DAT 36–39.
+`mcr.oracle-suite.v1` registry with `certified=true`. At `e12f0a4` all 99 cases passed,
+including the Easy two-player opening and four prepared resource probes
+for DAT 36–39. The current registry requires 148 cases. It includes
+six new restoration pairs, the other eleven local openings, eighteen
+ledger pairs, seven full league pairs, synthetic ledger, shopping and
+flight checks, and prepared pickup, profile, shopping and flight comparisons.
 The complete run includes H1–H6, N1–N4, E1–E4 and Championship
 launch, restore, Moon, local, finish, collections and rules rows.
 Independent original pairs in those rows are additional to the eleven
 standalone strict repeats. See the PR for the final SHA and outcome.
 
-### Native endurance runs
+### Uninterrupted campaigns
+
+Use the [current season commands](QA-HARNESS.md#complete-championship-seasons)
+for release replays. The three [pinned journals](../analysis/evidence/MCR-15-SEASONS.md)
+cover a solo victory, two local players with one winner and a loss
+for both players. They use key timing to exercise different outcomes
+in H. All 240 races start through ordinary Championship progression.
+| Easy campaign | Updates | Largest absolute motion error | After the last rating |
+| --- | ---: | ---: | --- |
+| Single Player | 1,348,930 | 5.589 × 10⁻¹³ | Champion, film 359, frontend |
+| Local, two players | 1,405,356 | 8.248 × 10⁻¹³ | Bravo out, Alpha champion, film 359, frontend |
+| Local, both eliminated | 1,409,627 | 1.137 × 10⁻¹³ | Alpha out, Bravo out, frontend without film |
+
+The [simulation comparison](../analysis/evidence/MCR-15-SEASONS.md#full-season-comparisons)
+checks discrete decisions such as points, credits and elimination
+exactly. Motion uses a `1e-6` absolute limit. The separate 88-field
+lunar check had zero numerical error. It recorded differences in
+the sign of zero. All three campaigns also passed
+[strict independent repeats](../analysis/evidence/MCR-15-SEASONS.md#comparison-policy)
+over the same 80 races. The [desktop check](../analysis/evidence/MCR-15-SMOKE.md#complete-native-desktop-seasons)
+feeds the same purchases and keyboard inputs through the menus. It
+checks the panels, window identity, save writes and return path.
+The solo desktop run matched all 167 settlement and promotion panels
+and 80 pre-race menus. Nine of its 80 sampled race views differed
+around Nitro effects. Both two-seat replays matched every settlement,
+promotion and dismissal panel. Each matched 150 of 160 pre-race menus
+and 71 of 80 race views. The ten menu differences on each route were
+confined to the second driver's Moon rank field. See the
+[frame comparisons](../analysis/evidence/MCR-15-VIEWS.md#two-seat-desktop-replays)
+and [cosmetic state diagnostics](../analysis/evidence/MCR-15-VIEWS.md#continuous-solo-replay).
+
+The [three-player Medium comparison](../analysis/evidence/MCR-15-BOUNDARIES.md#divergence-on-the-original-three-player-medium-route)
+confirmed the first 39 settlements and found a movement divergence on
+race 40. The native race finished. The original reached the tick cap
+under the same keys. A separate native run delayed the first input on
+race 40 and reached the final rating. The changed input schedule still
+needs an original run.
+
+### Earlier release after the landing and turn corrections
+
+The [desktop runs](../analysis/evidence/MCR-15-SMOKE.md#complete-native-desktop-seasons)
+replayed the two winning seasons through the actual menu and garage.
+The release application kept a single window throughout each run and
+matched all 1280 result rows. Single Player wrote seven promotions.
+The local profiles retained their original Championship bytes. These
+checks use scripted keys and accelerated rendering. See the [QA procedure](QA-HARNESS.md#complete-championship-seasons)
+for both the desktop and original comparisons.
+
+Release `mcr_versus_tracks` SHA-256
+`96bd32e8c7077a09b30706a8665cd511718fa0794dc9a0d2d60eae1e46d05938`
+completed 80 races in both of these earlier Easy wins. The pilot supplies
+keyboard decisions and ordinary purchases. All awards come from
+the race simulation. The Single Player pilot finished 5400 to 5300.
+With two local seats the first two drivers finished on 5000 and 4400
+ahead of a CPU on 4300. The following invocations used that binary
+and the default seed 10000. The subsequent simulation corrections
+changed results for those same inputs.
+
+```sh
+track=build/release/mcr_versus_tracks
+dat=extracted/asphalt-duell/datfile.dat
+"$track" "$dat" --season --difficulty easy --pilot-profile 32 --max-ticks 60000
+"$track" "$dat" --local-season 2 --difficulty easy --max-ticks 60000
+```
+
+Recording the seven promotions in a new directory with
+`--record-promotions DIR` produced the same Single Player log byte
+for byte. Both logs have SHA-256
+`6dad3e154d8e4f05d3f59e5b9fe81b1266dfc0e815ca20ad9697362b2904c137`.
+Pilots 24, 25, 26 and 30 finished all 80 Single Player races and lost.
+Pilots 22 and 27 reached the tick cap on race 18. In a
+[separate input test](../analysis/evidence/MCR-15-DIRECTION.md#separate-native-directional-pad-loop)
+a brief left turn let pilot 27 leave a recurring pad contact.
+The [Moon save replays](../analysis/evidence/MCR-15-ENDING.md#return-from-the-terminal-league)
+start in fresh processes and exercise the last ten races separately.
+
+### Latest native roster matrix
+
+Release `mcr_versus_tracks` SHA-256
+`c56af7baa446b4c4ef100d94ee73fbcdd13aa3d8b42fb880c300fd797f692575`
+ran pilot 24 for all three difficulties and all five roster settings.
+The completed runs cover 1,030 races and 17,971,110 updates, including
+tick zero. All starts follow the scheduled course order.
+The three-player Medium pilot hit the tick cap on race 71. The
+[repeat with a six-tick later first input](../analysis/evidence/MCR-15-BOUNDARIES.md#reproducible-alternate-start)
+reproduced the first 70 races and reached the final rating. The total
+uses the complete replay for that row, so the two prefixes are counted
+once. Every completed run in this matrix ended without a human title.
+The separate winning journals above use different input schedules.
+
+Each digit counts the humans starting one league, beginning at A. A
+shorter sequence ends in elimination. The separate fresh-grid sweep on
+the same binary passed all 40 courses at maximum upgrades.
+
+| Mode | Easy | Medium | Hard |
+| --- | --- | --- | --- |
+| Single Player | 11111111 | 11111111 | 1 |
+| Local 1 | 11111111 | 11111111 | 1111111 |
+| Local 2 | 22222222 | 22222222 | 22211 |
+| Local 3 | 33333333 | 33333333 | 32221 |
+| Local 4 | 44444444 | 44433333 | 43211 |
+
+### Earlier native roster matrix
+
+With pilot 24, the same release completed 990 races across 15 fresh
+seasons, or 17,224,343 updates including tick zero at each launch.
+Every run reached a result without hitting the 60,000 tick cap. All
+990 course IDs followed the five-course sequence twice per league.
+The independent sweep also finished all 40 resources with seven CPUs
+and maximum upgrades.
+
+Each digit below counts the humans starting one league, in order from
+A to H. A shorter sequence ends at elimination. All rows reaching H
+lost the title except Local 2 Easy. For example, Local 4 Hard lost one
+driver after A and another after B. One human remained for D and E.
+
+| Mode | Easy | Medium | Hard |
+| --- | --- | --- | --- |
+| Single | 11111111 | 1111111 | 1 |
+| Local 1 | 11111111 | 1111111 | 11111 |
+| Local 2 | 22222222 | 22222222 | 22211 |
+| Local 3 | 33333333 | 33333333 | 32211 |
+| Local 4 | 44444444 | 44433331 | 43211 |
+
+Use the commands above with `--pilot-profile 24`, varying difficulty
+and seat count. A loss returns 1. Check the final `championship_won`
+line and each race's `status=PASS` separately. For the independent
+sweep use `--championship --all-tracks --upgrade 5 --max-ticks 60000`.
+These checks drive the native simulation and frontend actions headlessly.
+They do not establish desktop presentation or a complete original season.
+
+### Earlier native endurance runs
+
+The following results precede the landing and turn corrections.
+They document the previous release and are retained for comparison.
 
 The keyboard pilot takes discrete driving decisions from profile 24.
 It supplies no finish positions, balance changes or qualification flags.
