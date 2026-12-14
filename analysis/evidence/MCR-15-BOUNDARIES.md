@@ -434,4 +434,45 @@ continuous error of `6.999e-22`. All three velocity components matched
 exactly at ticks 731 and 733. The corrected replay logged the same
 planar hit positions at Z `0.03`, which is also the height inferred
 from the original knockback. The focused original call observation
-and the complete corrected season comparison are still pending.
+in `20261214T192910Z-1481377` confirmed the three impact coordinates
+at ticks 731 and 733 and the velocity at those ticks. The focused
+capture and replay agree across the same 49-update bounded window.
+The [corrected original season](MCR-15-SEASONS.md#original-observations)
+completed all 80 races and passed the separate settlement and ending audit.
+
+### Projectile contact after Moon landings
+
+The corrected three-player Medium journal matched all 80 settlements in
+`20261214T195317Z-1507863`. The per-tick comparison of candidate `07c4bcd`
+found its first discrete difference on race 72, DAT 36. A cluster fragment
+from row 3 subtracted 20 health from row 0 at native tick 3408. The
+original recorded the damage and its vehicle-impact draw at 3409. At
+tick 14449 a second row-3 fragment subtracted 20 from row 6 in native
+while the original held health at 66. Position and velocity agreed at
+both ticks. The row-6 health difference persisted until the final rating.
+
+On the canonical executable pinned above, the movement routine publishes
+vehicle up at `+0x798..+0x7a0` through the transform at `0x409537`.
+Ground contact later updates pitch and roll at `0x40a4f6..0x40a500`.
+The projectile predicate at RVA `0xa680` reads the saved up in the
+float32 accumulator at `0x40a6be..0x40a6eb`. The comparisons at
+`0x40a6f1..0x40a711` accept the vertical band from zero through 0.05.
+The projectile manager calls this predicate at `0x4118f8`.
+
+In the baseline native replay the row-0 fragment projected to 0.0362210
+with up recomputed from the landed pose and to 0.0923240 with saved up.
+The row-6 fragment projected to 0.0300000 and −0.00866533, respectively.
+The corrected predicate uses the same stored vector already used by
+object contact. The fixture fallback still derives up from the supplied
+pose before any movement update.
+
+The corrected replay hits row 0 at 3409 and rejects the row-6 fragment
+at 14449. It matches all 328 fields over ticks 3405–3411 and
+14446–14452 under the `1e-6` motion policy. The largest finite absolute
+difference is `2.168e-19`. The full 80-race native journal digest stayed
+`c32a2a29e66bc2f9637c2e2bf64cc33099ba35177a8eabcfc424a521248fbf99`.
+The projectile-owner regression distinguishes accepted and rejected
+segments when saved up and the landed pose disagree. Both assertions
+fail with the old predicate. The projectile owner, impact, expiry and
+object-contact tests pass with the correction. The private window proof is
+`analysis/raw/mcr15/candidate95/race69-owner-immunity-trial/moon-health-diagnostic/cached-windows-proof.json`.

@@ -776,6 +776,30 @@ status strips. Some differences intersect the shared-map rectangle.
 These comparisons retain all changed pixels and report the full
 frame divergences.
 
+### Four-seat desktop replay
+
+The Easy loss route matched all 80 sampled race frames and 171
+results, rating, promotion and dismissal panels against independent
+original recordings `20261214T130842Z-1215016` and
+`20261214T192527Z-1478337`. The pre-race comparison matched 290 of 320
+menus under the existing cursor and preview phase policy. Each of
+the other 30 differences was confined to the Rank value for a driver
+in local seats two through four on Moon. The credits, points, names
+and course preview matched under the same policy. The private audit is
+`analysis/raw/mcr15/candidate95/race69-owner-immunity-trial/four-release-desktop-rank-audit.json`.
+
+### Three-seat desktop replay
+
+The owner-immunity release and the primary original
+`20261214T195317Z-1507863` supplied 80 tick-480 frame pairs. The status
+strips and map matched across all 80 samples. The full-frame RGB565
+comparison at matching coordinates found 67 to 3,106 differing
+pixels per sample out of 307,200. This includes the single surviving
+viewport on Moon. The first 13 sampled frames of the independent
+original run also matched the primary original. These results
+bound the initial visual comparison. The private report is
+`analysis/raw/mcr15/candidate95/race69-owner-immunity-trial/three-release-visual-prefix-audit.json`.
+
 ## Next course preview
 
 The [two-race ledger](../../docs/QA-HARNESS.md#championship-race-ledgers)

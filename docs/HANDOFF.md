@@ -20,26 +20,20 @@ reached the title film and returned to the menu in Single Player and
 two-player Easy. Both used recorded controls. The release menu also loaded
 an earned Moon checkpoint. The [two-output window check](../analysis/evidence/MCR-15-WINDOW-LIFECYCLE.md#two-virtual-wayland-outputs)
 used private Sway displays. Physical multi-monitor testing is still open.
-Three [uninterrupted Easy campaigns](../analysis/evidence/MCR-15-SEASONS.md#full-season-comparisons)
-matched the original over 240 races under the circuit comparison policy.
-Solo and two-player victories returned to the frontend after film 359.
-When both local drivers lost, each received a notice and the film was
-skipped. [Race 40 on three-player Medium](../analysis/evidence/MCR-15-BOUNDARIES.md#divergence-on-the-original-three-player-medium-route)
-identified a Swarmer constructor rounding defect. The corrected
-replay matches all 60,000 recorded updates with maximum motion error
-`4.441e-16` and exact discrete fields. The follow-up three-player
-observation matched 68 settlements before the harness capped race 69.
-The [owner-immunity correction](../analysis/evidence/MCR-15-BOUNDARIES.md#owner-immunity-after-the-shooter-is-destroyed)
-matched the recorded race-69 motion through the first differing hit.
-The full corrected original campaign and strict repeat remain open. The
-[release desktop replays](../analysis/evidence/MCR-15-SMOKE.md#release-80-race-desktop-rechecks)
-completed 80 races each in solo Easy and three-player Medium. The local
-replay continued with one driver after race 70. The
-[local preset results](MCR-15-CHAMPIONSHIP-REPORT.md#local-validation)
-include a targeted retest for the docs fixture in both presets. The
-[combined worktree certification](MCR-15-CHAMPIONSHIP-REPORT.md#combined-worktree-certification)
-passed all 148 cases. Certification on the eventual PR head remains
-outstanding.
+Four [uninterrupted Easy campaigns](../analysis/evidence/MCR-15-SEASONS.md#full-season-comparisons)
+matched the original and passed strict independent repeats. Solo and
+two-player wins returned to the frontend after film 359. The two-player
+and [four-player losses](../analysis/evidence/MCR-15-SEASONS.md#four-local-players-on-easy)
+returned after dismissing every local driver. The owner-immunity candidate
+reproduced all four native ledgers byte for byte. A corrected
+[three-player Medium original run](../analysis/evidence/MCR-15-SEASONS.md#original-observations)
+and its [native desktop replay](../analysis/evidence/MCR-15-SMOKE.md#owner-immunity-release-recheck)
+also completed all 80 races and matched 640 result rows. Alpha and Bravo
+left after race 70, and Charlie retained profile slot 2 through Moon.
+The three-player per-tick and strict-repeat comparisons have separate
+evidence. The [local validation results](MCR-15-CHAMPIONSHIP-REPORT.md#local-validation)
+record the full core and dev presets and the synthetic suite for
+`07c4bcd`.
 The [opening comparisons](../analysis/evidence/MCR-15-ROSTER.md#recorded-and-live-controllers)
 check live and recorded CPU commands separately at every difficulty.
 [Two local promotions](../analysis/evidence/MCR-15-PROGRESSION.md#natural-local-promotions)

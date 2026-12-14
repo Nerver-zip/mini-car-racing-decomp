@@ -76,6 +76,7 @@ void reset_session(FrontendNavigationState &state, std::int32_t money) noexcept 
     state.local_players.fill({false, 0U, money, {}});
     state.championship_points = {};
     state.championship_rank = {1, 2, 3, 4};
+    state.championship_menu_rank = 1U;
     state.championship_slots.fill(frontend_no_player);
     state.post_race = {};
 }

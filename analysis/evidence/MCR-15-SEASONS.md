@@ -117,7 +117,25 @@ The candidate simulator SHA-256 was
 `0d9e54719b317db60bc9baa4afd932e84cd3b2e908d47a30c3f4d1ccbff75eb2`.
 The private `candidate95/four-primary.json` report has SHA-256
 `c2202e4d108524adc8b45966a00b0b89ca1f93871cf7b1acdfd687bfff94e503`.
-The independent original repeat remains open.
+Independent recording `20261214T192527Z-1478337` passed the same
+80-race comparison. Both runs produced the same normalized
+328-field ledger digest
+`7355b77f795d4718c3dead87c00fa8ae04a9e9f623a73870919ba011757fef39`.
+The 205,881 lunar updates and ordered pickup and RNG channels also
+matched. The repeat finished after all four drivers were dismissed,
+returned to the frontend without launching the film, and preserved all
+eight save blocks. The private comparison is
+`analysis/raw/mcr15/candidate95/four-pair-candidate.json`.
+
+The owner-immunity candidate simulator with SHA-256
+`be84c9c871bcee9f8931b01b73c2b079256447daff9cced7a1e9656343fdb6c8`
+reproduced the four-player journal and all 2,475,546,413 bytes of the
+uncompressed native ledger. Its ledger SHA-256 is
+`fefa3497fa19d4217f814506fa1dabb249e3220c4d02008bbceaa3f3aa28b289`.
+The streamed [comparison protocol](#comparison-policy) preserves the
+two original comparisons for this gameplay trace. The
+[desktop image comparison](MCR-15-VIEWS.md#four-seat-desktop-replay)
+covers rendering separately.
 
 ## Protocol and rejected attempts
 
@@ -156,10 +174,20 @@ The three-seat Medium recording `20261214T114206Z-1144106` matched
 the start and final accounts, result rows, ratings and qualification
 flags through its first 39 settlements. The
 [race-40 trajectory](MCR-15-BOUNDARIES.md#divergence-on-the-original-three-player-medium-route)
-diverged and reached the capture limit. The retained prefix does not
-establish motion parity over the first 39 races or the final outcome.
-A complete original capture and independent repeat are still required
-for that route.
+diverged and reached the capture limit. This settlement audit covers
+the completed prefix.
+
+The [owner-immunity correction](MCR-15-BOUNDARIES.md#owner-immunity-after-the-shooter-is-destroyed)
+has a separate journal with SHA-256
+`c32a2a29e66bc2f9637c2e2bf64cc33099ba35177a8eabcfc424a521248fbf99`.
+Original recording `20261214T195317Z-1507863` finished all 80 races
+and matched 640 ordered result rows against it. Alpha and Bravo left
+after race 70. Charlie retained participant row and profile slot 2,
+then lost after the tenth Moon race. The original returned to the
+frontend without calling the film and preserved all eight campaign
+save blocks. It exited cleanly and restored the disposable profile.
+The settlement audit spans 1,412,950 updates. The full per-tick
+comparison and repeat cover motion separately.
 
 The first complete solo recording, `20261214T023815Z-790036`,
 contains 1,348,930 ledger rows, 8,217,563 RNG records, 80 ratings
@@ -244,8 +272,9 @@ zero and restored the profile.
 | Solo | 5.589 × 10⁻¹³ | Row 3 X velocity, 1,214,303 | 835 | 580 | 12,897 |
 | Local win | 8.248 × 10⁻¹³ | Row 0 Y velocity, 1,371,843 | 824 | 543 | 12,807 |
 | Local loss | 1.137 × 10⁻¹³ | Row 7 Y, 46,860 | 820 | 545 | 12,807 |
+| Local four-player loss | 1.137 × 10⁻¹³ | Row 6 X, 1,092,791 | 765 | 519 | 13,118 |
 
-The first differing motion bits on all three routes were in the X
+The solo and two-player routes first differed in the X
 velocity of row 0 at tick 360, an absolute error of 8.43 × 10⁻²³.
 Maximum numerical error was zero in the 88-field lunar comparison.
 Pitch had 615,581, 645,540 and 668,599 signed-zero differences
@@ -261,6 +290,12 @@ matched the three journals, the seven promotion files and every byte
 of each uncompressed native ledger. This controls for the different
 generators used in the first runs. The following hashes are for the
 uncompressed native histories in the same order as the table.
+
+The owner-immunity candidate reproduced all three streams byte for byte
+during an independent generation, along with each pinned journal and the
+earned solo Moon checkpoint. The streaming audit retained the digests and
+results. Together with the separate four-player control above, this verifies
+that the correction preserves these four previously compared native routes.
 
 | Bytes | SHA-256 |
 | ---: | --- |

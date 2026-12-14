@@ -66,6 +66,26 @@ int main() {
     const auto check = [&](bool ok, const char* label) {
         if (!ok) { std::cerr << label << "\n"; ++failures; }
     };
+    // Contact uses the movement-published up vector after landing changes
+    // the current pose. The same swept XY segment exercises both height gates.
+    {
+        OriginalVehicleState car{};
+        car.car_active = true;
+        car.forward_x = 1.0;
+        car.forward_y = 0.0;
+        car.pitch = 0.5;
+        car.original_contact_up = {0.0F, 0.0F, 1.0F};
+        car.original_contact_up_valid = true;
+        OriginalVehicleParameters params{};
+        params.bounding_radius = 0.1F;
+        params.aspect_scale = 1.0F;
+        check(!original_projectile_vehicle_contact(
+                  car, params, {-0.05F, 0.0F, 0.06F}, {0.08F, 0.0F, 0.06F}),
+              "a shot above the stored contact plane misses after landing");
+        check(original_projectile_vehicle_contact(
+                  car, params, {-0.05F, 0.0F, 0.02F}, {0.08F, 0.0F, 0.02F}),
+              "a shot within the stored contact plane hits after landing");
+    }
     // Original r130 tick 596, first Laser contact: local point is produced
     // by the same accepted collision predicate used for damage.
     {

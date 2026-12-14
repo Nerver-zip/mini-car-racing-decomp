@@ -1220,13 +1220,15 @@
    "evidence": [
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/FUN-PLASMA-EDGE.md",
+    "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md",
     "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md",
+    "analysis/evidence/MCR-15-BOUNDARIES.md",
     "include/mcr/simulation/fun_front_projectile_world.hpp",
     "include/mcr/simulation/fun_projectile.hpp",
     "src/simulation/physics/vehicle.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Owner-contact predicate called by `FUN_004117c0` (`0x4118f8`). True when the shot is in the vertical band `0 <= dot(shot - car, up) <= 0.05` and the previous-to-current segment comes within the car's ellipse in mapped planar coordinates (forward scaled by the aspect; the previous point's lateral term divided by 1.3 and the current point's left undivided, `0x40a78f..0x40a7a7` vs `0x40a7f3..0x40a805`). A true result leaves the owner immunity byte unchanged; a false result decrements it while it is above zero.",
+   "fidelity_scope": "Prepared owner-contact and Laser controls match the sampled contact outcomes. MCR-15 race 72 adds two observed ID-9 fragment decisions after landing. Native uses the movement-published up vector from the original predicate at 0x40a6be..0x40a6eb and matches all 328 fields across the two seven-update windows. Other trajectories and complete predicate equivalence remain outside this check.",
    "id": "fn_0040a680",
    "implementation": "partial",
    "known_divergences": [],
@@ -3709,13 +3711,11 @@
     "analysis/evidence/MCR-15-PROGRESSION.md",
     "analysis/evidence/MCR-15-SETUP.md"
    ],
-   "fidelity": "known_divergence",
-   "fidelity_scope": "Two original runs verify the two-seat Moon menu values and the ID-zero rank display in both turns. Native matches the accounts, race number and threshold selection in this scope.",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Native matches the accounts, race number and threshold selection in the sampled menu checks. The corrected rank label matches 50 three- and four-seat Moon menus, including a sole survivor in participant row 2. Both four-seat originals agree. The bounded comparison covers rank glyphs and separately checked accounts and does not establish timing across all menus.",
    "id": "fn_0041c360",
    "implementation": "partial",
-   "known_divergences": [
-    "D-47: The original displays participant zero's Moon rank during both local garage turns. Native displays the active driver's rank. The ten second-driver menu comparisons differ only in the rank value."
-   ],
+   "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_0041c360",
    "primary_category": "game_logic"

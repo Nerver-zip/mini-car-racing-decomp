@@ -80,6 +80,7 @@ void publish_championship_results(FrontendNavigationState &state, ChampionshipSe
         sequence.acknowledge();
     }
     for (std::size_t i = 0; i < points.size(); ++i) points[i] = progress.ledger[i].points;
+    state.championship_menu_rank = static_cast<std::uint8_t>(championship_rank(points, 0U));
     state.screen = FrontendScreen::race_results;
     if (change.outcome == ChampionshipOutcome::eliminated) {
         report.outcome = PostRaceOutcome::not_qualified;

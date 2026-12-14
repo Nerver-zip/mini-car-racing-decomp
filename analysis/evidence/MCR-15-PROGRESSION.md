@@ -62,6 +62,32 @@ credits and points and all ten of Alpha's menus agreed. The [strict
 season repeat](MCR-15-SEASONS.md#comparison-policy) matched the
 underlying ratings, qualification and both loss notices.
 
+The four-seat Easy campaign independently repeated all 40 Moon menu
+rank values. The primary three-seat Medium recording
+`20261214T195317Z-1507863` also displayed participant zero's rank in
+each Moon menu after Charlie became the only local driver. At the
+first Moon launch, the original displayed `1/1. race` while the
+earlier native build displayed Charlie's `3/1. race`. By the last
+launch, the corresponding values were `8/10. race` and `3/10. race`.
+
+The audit compared the white RGB565 glyph coverage at the rank field
+with the local font's rendering of all eight possible ranks for the
+race number. Each original sample matched one complete reference.
+The diagnostic logs are private under
+`analysis/raw/mcr15/candidate95/race69-owner-immunity-trial/rank-audit/`.
+
+The game menu sorts all eight participant scores at
+`0x41c5b3..0x41c63e` and looks up participant zero at
+`0x41c64b..0x41c659`. The native frontend now publishes participant
+zero's display rank alongside per-driver points and credits. When
+participant zero is a CPU, the rank label still uses that row, and
+the active player's account and controls still follow their own row.
+The asset-free route test checks the display rank and survivor's rank
+after elimination. The composition test checks the same visible rank in
+two local turns with different individual ranks. The corrected compositor
+matches the rank glyph coverage in all 50 observed three- and four-seat
+Moon menus.
+
 ## Offline post-rating state
 
 Static, with asset-free tests in tests/championship/progress_test.cpp.

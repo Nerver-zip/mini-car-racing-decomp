@@ -274,6 +274,8 @@ struct FrontendNavigationState {
     std::array<SavedChampionship, 8U> saved_championships{};
     std::array<std::int32_t, frontend_local_player_limit> championship_points{};
     std::array<std::uint8_t, frontend_local_player_limit> championship_rank{1, 2, 3, 4};
+    // The original rank label tracks participant zero even after a local elimination.
+    std::uint8_t championship_menu_rank{1U};
     std::array<std::uint8_t, frontend_local_player_limit> championship_slots{
         frontend_no_player, frontend_no_player, frontend_no_player, frontend_no_player};
     std::uint8_t championship_league{};

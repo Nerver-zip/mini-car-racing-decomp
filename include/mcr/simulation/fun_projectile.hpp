@@ -205,16 +205,23 @@ struct FunMuzzleOrientation {
     formats::AsphaltDuellCoursePoint* local_impact = nullptr) noexcept {
     if (!car.car_active) return false;
     const auto f32 = [](double v) noexcept { return static_cast<double>(static_cast<float>(v)); };
-    const double cr = std::cos(car.roll), sr = std::sin(car.roll);
-    const double cp = std::cos(car.pitch), sp = std::sin(car.pitch);
-    const double up_x = -cr * sp * std::cos(car.yaw) + sr * std::sin(car.yaw);
-    const double up_y = -cr * sp * std::sin(car.yaw) - sr * std::cos(car.yaw);
+    // FUN_0040a680 reads +0x798..+0x7a0, published by movement before
+    // ground contact can change pitch or roll. Isolated queries without
+    // a movement update can derive the basis from the supplied pose.
+    auto up = car.original_contact_up;
+    if (!car.original_contact_up_valid) {
+        const double cr = std::cos(car.roll), sr = std::sin(car.roll);
+        const double cp = std::cos(car.pitch), sp = std::sin(car.pitch);
+        up = {static_cast<float>(-cr * sp * std::cos(car.yaw) + sr * std::sin(car.yaw)),
+              static_cast<float>(-cr * sp * std::sin(car.yaw) - sr * std::cos(car.yaw)),
+              static_cast<float>(cr * cp)};
+    }
     // 0x40a6c9..0x40a6eb: the position words, coefficients (car+0x798..+0x7a0)
     // and the running sum are float32; the sum is compared with 0 and 0.05.
     const double cx = f32(car.pos_x), cy = f32(car.pos_y), cz = f32(car.pos_z);
-    double vertical = f32((current.x - cx) * f32(up_x));
-    vertical = f32((current.y - cy) * f32(up_y) + vertical);
-    vertical = f32((current.z - cz) * f32(cr * cp) + vertical);
+    double vertical = f32((current.x - cx) * up[0]);
+    vertical = f32((current.y - cy) * up[1] + vertical);
+    vertical = f32((current.z - cz) * up[2] + vertical);
     if (vertical < 0.0 || vertical > 0.05) return false;
 
     // 0x40a717..0x40a7ef: forward vector and planar offsets, all float32.

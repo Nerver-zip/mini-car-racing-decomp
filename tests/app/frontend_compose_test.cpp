@@ -208,6 +208,40 @@ int main() {
     for (const auto& vehicle : app::frontend_vehicle_equipment)
         for (const auto category : vehicle) CHECK(category.size() == 9U);
 
+    // Moon keeps the participant-zero rank in each local driver's menu.
+    {
+        formats::SystemFont rank_font;
+        rank_font.line_height = 1U;
+        for (const char digit : std::string_view("123")) {
+            auto& glyph = rank_font.glyphs[static_cast<unsigned char>(digit)];
+            glyph.width = 2U;
+            glyph.height = 1U;
+            glyph.data_offset = static_cast<unsigned>(digit - '1');
+        }
+        rank_font.pixels = {15U, 0U, 15U, 15U};
+        app::FrontendComposeAssets menu_assets;
+        menu_assets.font = &rank_font;
+        app::FrontendNavigationState menu;
+        menu.screen = app::FrontendScreen::championship_menu;
+        menu.split_championship = true;
+        menu.championship_league = 7;
+        menu.championship_race = 1;
+        menu.championship_menu_rank = 3;
+        menu.championship_rank = {1, 2, 3, 4};
+        render::FrontendCanvas expected;
+        expected.label(rank_font, "3/2. race", {168, 154, 96, 18});
+        for (std::uint8_t seat = 0U; seat < 2U; ++seat) {
+            menu.local_turn = seat;
+            render::FrontendCanvas actual;
+            app::compose_frontend_screen(actual, menu_assets, menu, {});
+            bool matches = true;
+            for (int y = 154; y < 174; ++y)
+                for (int x = 168; x < 264; ++x)
+                    matches &= actual.at(x, y) == expected.at(x, y);
+            CHECK(matches);
+        }
+    }
+
     // Deathmatch results draw one row per participant (rank, name, kills, total).
     // A solo result must draw only the first row band; the header and the
     // second band stay identical to an empty result.

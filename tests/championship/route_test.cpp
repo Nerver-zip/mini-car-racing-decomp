@@ -228,6 +228,14 @@ void run(std::uint8_t humans, int emit_league = 0) {
                 CHECK(state.championship_credits == 1700 + int(index + 1) * 1800);
                 CHECK(state.championship_points[0] == int((index + 1) % 10) * 1000);
             }
+            if (index >= 69) {
+                // Promotion clears scores. Tied rows start in participant order.
+                const auto active_driver_rank = index == 69 ? survivor + 1 : 1;
+                CHECK(state.championship_rank[0] == active_driver_rank);
+                // In these local results, row zero leads the two zero-point rows.
+                const auto display_rank = local && index > 69 ? 7 : 1;
+                CHECK(state.championship_menu_rank == display_rank);
+            }
         }
     }
 }

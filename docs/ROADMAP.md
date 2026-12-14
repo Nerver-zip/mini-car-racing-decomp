@@ -761,11 +761,11 @@ Check the [handoff](HANDOFF.md) for the current implementation and the
       UI implements the mapped menu routes and same-process Time Trial
       pause/cancel/re-entry. The [UML route map](FRONTEND-STATE-GRAPH.md)
       records observed routes and unresolved original controls. Drivers, options
-      and course records persist locally. The MCR-15 native Single Player and
-      split-screen routes now enter Championship races. Single Player has reached
-      results, rating and the next-race menu in the private-Xvfb smoke. Full
-      campaign evidence, natural progression saves, complete route coverage, and
-      original picture, sound and timing comparisons remain open. See the
+      and course records persist locally. MCR-15 Single Player and local
+      split-screen Championship reach the final Moon outcome. The
+      [goal report](MCR-15-CHAMPIONSHIP-REPORT.md) records uninterrupted race
+      comparisons, earned promotion saves, independent repeat coverage and
+      remaining rendering, audio and physical placement checks. See the
       [investigation evidence](../analysis/evidence/FRONTEND-INVESTIGATION.md)
       and [intro decoder evidence](../analysis/evidence/FRONTEND-INTRO-DECODER.md).
 - [x] Add SDL3 window, event, keyboard, and mouse handling for the MCR-05

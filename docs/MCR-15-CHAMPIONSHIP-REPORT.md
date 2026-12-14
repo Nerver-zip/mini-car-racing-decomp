@@ -101,6 +101,12 @@ analysis/raw/qa-harness/oracle-v1/env/bin/python analysis/scripts/mcr_qa_harness
 
 ### Local validation
 
+Candidate `07c4bcdffa513ae442b54a53e1a05f0165955e0d` passed 282 core
+tests, 291 dev tests and all 27 synthetic oracle cases. Both presets
+skipped the optional historical body-vertex capture. Core disables the
+full movie decode, which passed in dev. The preset and synthetic logs
+are private under `analysis/raw/mcr15/validation100/`.
+
 The expanded synthetic suite passed 27 of 27 cases in the local Python
 3.13 environment with NumPy 2.5.5 and Unicorn 2.1.4. A second run from a
 source copy without original data or capture directories also passed
@@ -268,8 +274,8 @@ race 40 in the earlier implementation. Swarmer constructor rounding
 caused that divergence. A corrected replay reproduced the first 39
 journals byte for byte and matched all 60,000 race-40 updates against
 the retained original with maximum motion error `4.441e-16` and exact
-discrete fields. Both reached the capture limit under those controls.
-Full validation of the correction remains incomplete.
+discrete fields. Both reached the capture limit under those controls. Later
+runs use the corrected input journal below.
 
 The corrected native three-player journal completed 80 races. Alpha and
 Bravo were eliminated at the seventh promotion. Charlie continued in
@@ -277,8 +283,8 @@ participant row 2 with profile slot 2 and reached the final loss. The
 season checker now verifies survivor bindings and the reduced menu roster
 against the pinned journal. Its SHA-256 is
 `7ba036e54c2eac78f5c509799b3ba4e8eb850c0edcc01058e1955ce41ee74b15`.
-This run exercises the native simulator and keyboard pilot. The revised
-input schedule has no complete original comparison.
+This superseded journal completed in the native simulator and
+keyboard pilot. Its original capture ended after 68 settlements.
 
 The revised original run later matched 68 settlements and 544 result
 rows before the harness capped race 69. The [owner-immunity correction](../analysis/evidence/MCR-15-BOUNDARIES.md#owner-immunity-after-the-shooter-is-destroyed)
@@ -287,7 +293,14 @@ native pilot reproduced the first 68 journals byte for byte, completed
 all 80 races and retained Charlie in profile slot 2 after the seventh
 promotion. Its new journal has SHA-256
 `c32a2a29e66bc2f9637c2e2bf64cc33099ba35177a8eabcfc424a521248fbf99`.
-The corrected complete original route and its independent repeat remain open.
+The corrected original run completed all 80 races and matched 640 ordered
+result rows. It preserved all eight save blocks and returned to the
+frontend after Charlie's final elimination. The full per-tick
+comparison identified two health differences on race 72. The
+[landing correction](../analysis/evidence/MCR-15-BOUNDARIES.md#projectile-contact-after-moon-landings)
+matches both fragment-contact windows and reproduces the same native
+journal. The corrected full comparison and independent repeat check
+the surrounding campaign.
 
 The asset-free route test also drives a prepared three-player campaign
 through production menu actions and settlement. It checks two successive
@@ -314,14 +327,24 @@ alone and the final loss skipped the film. The local save blocks stayed
 unchanged. These replays confirm native progression through the desktop
 and the actual return path.
 
-The four-player Easy primary matched the current simulator on all
-1,413,218 updates and 80 settlements. The largest motion error was
-`1.137e-13` under the existing `1e-6` limit. The lunar check
-covered 205,881 updates with zero numerical error. The original
-dismissed all four drivers, returned to the menu without film playback,
-and retained all eight campaign save areas. The earlier yaw divergence
-exceeded the same limit at global tick 775376. The independent original
-repeat remains open. [Four-player evidence](../analysis/evidence/MCR-15-SEASONS.md#four-local-players-on-easy).
+The four-player Easy primary comparison and independent repeat passed
+all 1,413,218 updates and 80 settlements. The largest motion error in
+the native comparison was `1.137e-13` under the existing `1e-6` limit.
+The lunar check covered 205,881 updates with zero numerical error.
+Both originals dismissed all four drivers, returned to the menu
+without film playback and preserved all eight campaign save areas.
+The owner-immunity candidate reproduced the native ledger byte for byte.
+The [four-player evidence](../analysis/evidence/MCR-15-SEASONS.md#four-local-players-on-easy)
+retains the first yaw divergence and the corrected comparison.
+
+The [four-seat desktop comparison](../analysis/evidence/MCR-15-VIEWS.md#four-seat-desktop-replay)
+matched 80 race frames and 171 results, rating, promotion and dismissal
+panels. The earlier Moon Rank display differed in 30 of 320 pre-race
+menus. The [rank correction](../analysis/evidence/MCR-15-PROGRESSION.md#rank-display-in-the-local-moon-menu)
+matches 50 sampled original rank labels from the three- and four-seat
+campaigns. The [three-seat desktop comparison](../analysis/evidence/MCR-15-VIEWS.md#three-seat-desktop-replay)
+records full-frame visual differences separately from the matching
+status strips and map.
 
 ### Earlier release after the landing and turn corrections
 

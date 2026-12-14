@@ -26,13 +26,14 @@ void compose_championship_menu(Canvas &canvas, const FrontendComposeAssets &asse
     // Template 0xC3.
     canvas.label(font, "Gamemenu", {378, 23, 192, 19});
     canvas.label(font, driver_name(state), {467, 47, 160, 28});
-    // A single-player championship shows the rank line; the split screen shows
-    // the points needed (RVA 0x1c513 tests the game mode, not the difficulty).
+    // RVA 0x1c513 selects points needed for local leagues A–G.
+    // The rank path looks for participant zero at 0x41c64b.
     const auto difficulty = cpu_difficulty(state.championship_difficulty);
     const bool ranked = !state.split_championship || state.championship_league == 7;
-    const auto target = ranked ? std::to_string(state.championship_rank.at(state.local_turn)) + "/" + std::to_string(state.championship_race + 1) + ". race"
-                               : std::to_string(simulation::championship_threshold(
-                                     state.championship_league, difficulty));
+    const auto target = ranked
+        ? std::to_string(state.championship_menu_rank) + "/" +
+              std::to_string(state.championship_race + 1) + ". race"
+        : std::to_string(simulation::championship_threshold(state.championship_league, difficulty));
     const std::array<std::pair<std::string_view, std::string>, 4U> rows{
         {{"Credits", std::to_string(state.championship_credits) + " $"},
          {"Points", std::to_string(state.championship_points.at(state.local_turn))},

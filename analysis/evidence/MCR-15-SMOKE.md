@@ -309,6 +309,20 @@ active profile slot 2, then one Start launched course resource 35.
 Each of the last ten races used one local turn. The native journal kept
 Charlie on row 2 and profile slot 2.
 
+### Owner-immunity release recheck
+
+Release SHA-256
+`2fc964bc5944427b4062e982391c50bbc3d8c44fcbad9a08743c7cbccdc577ec`
+completed all 80 races on the corrected three-player Medium journal
+`c32a2a29e66bc2f9637c2e2bf64cc33099ba35177a8eabcfc424a521248fbf99`.
+The desktop audit checked 640 ordered result rows, 220 menu starts and
+88,742 window samples on the private X11 display. The driver binding
+stayed on profile slot 2 after Alpha and Bravo left at the seventh
+promotion. Charlie's final elimination returned to the frontend in
+the same window with zero film frames and all eight save blocks
+unchanged. The audit is private under
+`analysis/raw/mcr15/candidate95/race69-owner-immunity-trial/release-desktop-three-audit.json`.
+
 ## Desktop replays of the pinned seasons
 
 The next three `mcr.championship-season.desktop.v1` runs used the
