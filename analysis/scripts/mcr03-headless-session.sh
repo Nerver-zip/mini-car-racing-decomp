@@ -75,6 +75,10 @@ case "${1:-}" in
     if [[ "${MCR03_QA_TRACE_BPF:-0}" == 1 ]]; then
       [[ "${MCR_QA_SHIM_ACTIVE:-0}" == 1 ]]
       trace_options=(--seccomp-bpf)
+    elif [[ -n "${MCR03_PAIRED:-}" ]]; then
+      # Only the host is traced. Avoid stopping it on unrelated syscalls
+      # while the guest runs at the ordinary Wine speed.
+      trace_options=(--seccomp-bpf)
     fi
     if [[ "${MCR03_TRACE_FILE_IO:-0}" == 1 ]]; then
       trace_filter='open,openat,read,pread64,lseek,_llseek'

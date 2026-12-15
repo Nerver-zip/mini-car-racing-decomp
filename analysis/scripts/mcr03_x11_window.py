@@ -65,3 +65,23 @@ def wait_for_stable_pointer_window(
         f"{consecutive_samples} consecutive observations within "
         f"{timeout_seconds:.1f}s"
     )
+
+
+def verify_desktop(x11, display, target, desktop):
+    """The stable child under the pointer must belong to the selected desktop."""
+    for _ in range(32):
+        if target == desktop:
+            return
+        parent = ctypes.c_ulong()
+        root = ctypes.c_ulong()
+        children = ctypes.POINTER(ctypes.c_ulong)()
+        count = ctypes.c_uint()
+        if not x11.XQueryTree(ctypes.c_void_p(display), ctypes.c_ulong(target), ctypes.byref(root),
+                              ctypes.byref(parent), ctypes.byref(children), ctypes.byref(count)):
+            break
+        if children:
+            x11.XFree(children)
+        if parent.value in (0, root.value):
+            break
+        target = parent.value
+    raise RuntimeError("pointer left the requested private desktop")

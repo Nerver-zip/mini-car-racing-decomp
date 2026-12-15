@@ -100,8 +100,9 @@ MCR03_TIMEOUT_SECONDS=900 analysis/scripts/run-mcr03-wine.sh \
 | host `0x85` | `Quit Game` | box; `No` returns, `Yes` goes to Main menu |
 | host `0x85`, race alone | `Surrender`, `Ok` | race ends: results, rating, game menu |
 
-Typed characters never reached the chat field through XTest or Win32 SendInput
-(unverified in the original).
+Typed characters did not reach the field in these earlier experiments.
+The [MCR-16 pair](MCR-16-NETWORK.md#typed-chat-and-kick) subsequently
+verified one lowercase message on both peers.
 
 ## Address, modem and serial dialogs
 

@@ -6,7 +6,7 @@ import os
 import re
 import sys
 import time
-from mcr03_x11_window import wait_for_stable_pointer_window
+from mcr03_x11_window import verify_desktop, wait_for_stable_pointer_window
 
 
 def main() -> int:
@@ -112,13 +112,16 @@ def main() -> int:
             raise SystemExit(str(error)) from error
         # Xvfb runs without a window manager; set focus inside the private X
         # server before sending the synthetic click.
+        expected = os.environ.get("MCR03_EXPECT_WINDOW")
+        if expected:
+            verify_desktop(x11, display, target, int(expected, 16))
         x11.XSetInputFocus(display, target, 2, 0)
         x11.XSync(display, 0)
         focus = ctypes.c_ulong()
         revert = ctypes.c_int()
         if not x11.XGetInputFocus(display, ctypes.byref(focus), ctypes.byref(revert)):
             raise SystemExit("cannot verify focus on the selected X11 window")
-        if focus.value in (0, 1):
+        if focus.value in (0, 1) or (expected and focus.value != target):
             raise SystemExit("selected X11 window did not receive input focus")
         click_started_wall_ns = time.time_ns()
         if press and not xtst.XTestFakeButtonEvent(display, 1, 1, 0):

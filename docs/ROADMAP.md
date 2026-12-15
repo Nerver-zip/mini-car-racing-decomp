@@ -19,7 +19,7 @@ Compatibility with the eGames Mini Car Racing edition is not a milestone gate.
 See [ADR-0001](decisions/0001-ASPHALT-DUELL-REFERENCE.md).
 
 **Current direction.** Single-human Versus and offline Championship are
-playable. MCR-15 is in release validation. See [release readiness](MCR-15-CHAMPIONSHIP-REPORT.md#release-readiness)
+playable. MCR-16 is establishing a native Linux LAN route. See [release readiness](MCR-15-CHAMPIONSHIP-REPORT.md#release-readiness)
 for the remaining work and the [handoff](HANDOFF.md) for commands.
 
 ## M0 — Preserve and identify (static baseline)
@@ -744,6 +744,20 @@ and [session contract](../include/mcr/app/race_session.hpp) for current entry
 points and constraints. Detailed comparisons live in the
 [Championship evidence](../analysis/evidence/MCR-15-ROSTER.md) and the
 [comparison guide](COMPARISON.md).
+
+## MCR-16 — Native LAN multiplayer
+
+- [x] Reproduce desktop roles, Ready and host quit in the
+  [isolated pair](../analysis/evidence/MCR-16-NETWORK.md).
+- [ ] Validate portable session state, compatibility and the wire codec.
+- [ ] Exercise production LAN discovery, Join and the live frontend.
+- [ ] Finish A1 with two humans, settle once, rematch and swap hosts.
+- [ ] Exercise multiple local seats, all Fun modes, Championship and failure recovery.
+- [ ] Compare independent processes and release applications under delay and
+  verify the offline certification matrix.
+
+Linux is the first target. Native peers exchange game commands. The
+original remains a reference, with no DirectPlay compatibility requirement.
 
 ## M2 — Native vertical slice (weeks)
 

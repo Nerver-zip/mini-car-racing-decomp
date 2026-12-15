@@ -17,6 +17,58 @@ The differential QA harness lets engineers and local agents run reproducible
 `AsphaltDuell.exe` inside the isolated Wine/Xvfb runner, then compare every
 tick and pre-HUD frame against native `mcr_race_viewer`.
 
+## Paired original LAN observations
+
+Only use these commands for an authorized observation of the canonical
+read-only disc. Follow the [isolation procedure](WORKFLOW.md) and see
+[network evidence](../analysis/evidence/MCR-16-NETWORK.md). The
+controller runs the dedicated DirectPlay smoke test first. One bounded
+runner hosts two Wine servers on private loopback and a private Xvfb.
+It rejects the host display and the offline shim configuration.
+The test needs the ordinary headless prerequisites, Wine development
+tools, Pillow and the [shim toolchain](#components) for input recording.
+
+```bash
+python3 -m analysis.qa_harness.lan_original lobby
+python3 -m analysis.qa_harness.lan_original kick
+python3 -m analysis.qa_harness.lan_original versus
+python3 -m analysis.qa_harness.lan_original versus --capture inputs
+cmake --build --preset core --target mcr_versus_tracks
+python3 -m analysis.qa_harness.lan_original finish --capture inputs
+python3 -m analysis.qa_harness.lan_ticks "$run"
+python3 -m analysis.qa_harness.lan_ticks "$run" --repeat "$repeat"
+```
+
+Select the printed directory for each run. The default disc is
+`/mnt/asphalt`. The lobby path accepts `--seats 21` for two host seats
+and one guest seat. Versus and finish use one seat per peer.
+Screens mode uses the original input library. Inputs mode replaces
+DirectInput in disposable copies, verifies three relative call targets,
+supplies keyboard input per peer and records successful loop visits.
+Clocks remain live. Screen grabs, keyboard delivery, file writes and
+the input library can perturb timing. No operator writes to simulated
+state are allowed in this paired route. Both games must disappear after
+the Main Quit inputs. Then the driver stops residual Wine processes.
+Use `games-exited`, `result.txt` and `pair.json` together.
+
+The finish pilot derives waypoints from a native solo A1 run. Each pilot
+reads only its own observations, identifies the driven row using staggered
+starts, and sends accelerator and steering keys. The private
+`pilot.jsonl` and requested masks record the actual inputs. This is a
+feedback test. Different runs can start at different positions and
+sample the same requested keys at different times.
+
+The LNP3 observer records an initial coordinator step and every following
+step at the network-loop call sites, in fixed-width little-endian words.
+See [reader](../analysis/qa_harness/lan_ticks.py) and
+[observer](../analysis/qa_harness/shim/qa_lan.h). By default the command
+checks the **complete first race** and requires evidence of the following
+launch. The intentionally interrupted second race can have unequal
+lengths, which fail a complete comparison. Local wall time, key polls,
+requested keys and failed queue polls stay outside the shared comparison.
+A different repeat seed is reported as a difference. Do not infer exact
+repeatability from agreement between peers in one run.
+
 ## Design overview
 
 ```text

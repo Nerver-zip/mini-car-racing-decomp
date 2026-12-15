@@ -11,6 +11,10 @@ function(mcr_unit_test source)
   add_test(NAME "${name}" COMMAND ${target})
 endfunction()
 
+# Native multiplayer without sockets or game assets
+mcr_unit_test(lan/lan_protocol mcr_core)
+mcr_unit_test(lan/lan_session mcr_core)
+
 # Vehicle motion and replay
 add_executable(mcr_vehicle_simulation_tests
   tests/simulation/vehicle_simulation_test.cpp)

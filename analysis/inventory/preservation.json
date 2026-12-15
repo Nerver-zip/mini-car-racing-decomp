@@ -3937,16 +3937,18 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0001f3d0",
    "entry_va": "0x0041f3d0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Network race loop checks the queue every fourth tick and calls the simulation after input becomes available.",
    "id": "fn_0041f3d0",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0041f3d0",
    "primary_category": "game_logic"
   },
@@ -3961,6 +3963,7 @@
     "analysis/evidence/MCR-10-START-GRID-QA.md",
     "analysis/evidence/MCR-15-ACCOUNTING.md",
     "analysis/evidence/MCR-15-SETUP.md",
+    "analysis/evidence/MCR-16-NETWORK.md",
     "src/app/drive/events.cpp"
    ],
    "fidelity": "verified_indirect",
@@ -4399,16 +4402,18 @@
    "primary_category": "unclassified"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000233f0",
    "entry_va": "0x004233f0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Assigns the last free place to each flagged, unclassified participant before the network step.",
    "id": "fn_004233f0",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004233f0",
    "primary_category": "game_logic"
   },
@@ -7419,18 +7424,20 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00032450",
    "entry_va": "0x00432450",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Removes one seat, checking the outgoing queue before destroying a player.",
    "id": "fn_00432450",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00432450",
-   "primary_category": "game_logic"
+   "primary_category": "platform_integration"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -7545,18 +7552,20 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00032820",
    "entry_va": "0x00432820",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Drains DirectPlay messages and separates system from application senders.",
    "id": "fn_00432820",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00432820",
-   "primary_category": "game_logic"
+   "primary_category": "platform_integration"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -7587,16 +7596,18 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00032ac0",
    "entry_va": "0x00432ac0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Application dispatch resolves sender and recipient and routes tags 0x65 and 0x66.",
    "id": "fn_00432ac0",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00432ac0",
    "primary_category": "game_logic"
   },
@@ -7615,16 +7626,18 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00033090",
    "entry_va": "0x00433090",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Returns the host flag at manager offset +0x38.",
    "id": "fn_00433090",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00433090",
    "primary_category": "game_logic"
   },
@@ -7657,18 +7670,20 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00033180",
    "entry_va": "0x00433180",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Checks participant flags and reaches IDirectPlay4 SendEx.",
    "id": "fn_00433180",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00433180",
-   "primary_category": "game_logic"
+   "primary_category": "platform_integration"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -7839,16 +7854,18 @@
    "primary_category": "unclassified"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000336b0",
    "entry_va": "0x004336b0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Maps a local ordinal to an active seat across eight 0x48-byte records.",
    "id": "fn_004336b0",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004336b0",
    "primary_category": "game_logic"
   },
@@ -7979,16 +7996,18 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00033c50",
    "entry_va": "0x00433c50",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Host seeds the simulation and sends tag 9. Guest waits for the dispatch flag at +473a.",
    "id": "fn_00433c50",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00433c50",
    "primary_category": "game_logic"
   },
@@ -8287,18 +8306,20 @@
    "primary_category": "platform_integration"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000355b0",
    "entry_va": "0x004355b0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Pops a group of eight records from the network simulation ring.",
    "id": "fn_004355b0",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004355b0",
-   "primary_category": "platform_integration"
+   "primary_category": "game_logic"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -8399,32 +8420,36 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000362c0",
    "entry_va": "0x004362c0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Binds the five network chat controls and clears the 50-byte edit buffer.",
    "id": "fn_004362c0",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004362c0",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00036350",
    "entry_va": "0x00436350",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Formats the participant name and edit text in the outgoing queue and clears the field.",
    "id": "fn_00436350",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00436350",
-   "primary_category": "unclassified"
+   "primary_category": "game_logic"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -8441,32 +8466,36 @@
    "primary_category": "unclassified"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00036580",
    "entry_va": "0x00436580",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Updates five chat labels and requests repaint.",
    "id": "fn_00436580",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00436580",
-   "primary_category": "unclassified"
+   "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000365f0",
    "entry_va": "0x004365f0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Constructs the non-host emblem request in a 101-byte record.",
    "id": "fn_004365f0",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004365f0",
-   "primary_category": "platform_integration"
+   "primary_category": "game_logic"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -11494,16 +11523,18 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000480e0",
    "entry_va": "0x004480e0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Consumes per-seat command records and returns availability to the race loop.",
    "id": "fn_004480e0",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004480e0",
    "primary_category": "game_logic"
   },

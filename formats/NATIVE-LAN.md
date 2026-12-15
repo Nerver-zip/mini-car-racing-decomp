@@ -1,0 +1,138 @@
+---
+title: "Native LAN protocol v1"
+summary: "Native game commands, bounded framing, peer lifetime, lockstep windows and result agreement."
+category: specification
+status: in-progress
+tags:
+  - network
+  - formats
+  - multiplayer
+---
+
+# Native LAN protocol v1
+
+This protocol is for native ports of the game. The
+[reference pair](../analysis/evidence/MCR-16-NETWORK.md) motivated
+the design in [ADR-0003](../docs/decisions/0003-NATIVE-LAN.md).
+DirectPlay has a different format. Treat the LAN as a trusted group of
+players. Checks detect corruption, incompatible data and divergence.
+Traffic has no encryption or identity authentication.
+
+## Envelope
+
+All integers use little endian. Signed values use two's complement.
+A Boolean is a single byte, 0 or 1. Enumerations are u8, numbered from
+zero in declaration order in [protocol.hpp](../include/mcr/lan/protocol.hpp).
+A string is u8 length followed by that many bytes of scalar UTF-8.
+Reject control characters, line and paragraph separators, overlong
+encodings, surrogates, directional overrides and malformed sequences.
+Counts are u8. No alignment, implicit lengths or trailing bytes.
+The [independent fixtures](../tests/lan/lan_protocol_test.cpp) include a
+UTF-8 Hello and a full input window.
+
+| Offset | Width | Field |
+| --- | --- | --- |
+| 0 | 4 | ASCII MCRL |
+| 4 | 2 | Protocol version 1 |
+| 6 | 2 | Total frame length, 30 through 2,048 bytes inclusive |
+| 8 | 1 | Kind from the table below |
+| 9 | 1 | Reserved zero |
+| 10 | 8 | Session generation, nonzero except discovery query |
+| 18 | 4 | Race generation, zero until first load, increment on each new launch |
+| 22 | 4 | Sender, host 1, Hello and discovery query 0 |
+| 26 | 4 | Sequence, starts at 1 per direction per TCP connection, 0 on UDP |
+
+UDP carries one complete discovery frame. TCP frames run back to back.
+An incomplete TCP frame stays pending. A framing error ends the
+connection. Input buffered by the stream reader cannot exceed 16 KiB.
+The host binds sender identity to the connection that sent Hello. A
+public peer number stays unique within a session. The guest learns it
+from the first State. The host checks generation, sequence, ownership and
+phase before applying commands. Stale requests cannot change a new round.
+A participant number identifies a driver independently of the connection,
+local seat ordinal, label, original profile slot and current grid position.
+
+| Kind | Name | Body in order |
+| --- | --- | --- |
+| 1 | Hello | Compatibility, count 1 through 4, seats |
+| 2 | State | u32 recipient, Room |
+| 3 | Request | u32 revision, u8 operation, u32 driver, u8 value, u8 category, text up to 49 bytes |
+| 4 | Loaded | u64 frozen setup digest |
+| 5 | Input | u32 first tick divisible by 4, eight u16 game command masks |
+| 6 | Bundle | Input, u8 retirement mask by participant |
+| 7 | Check | u32 first tick, four u64 shared state digests |
+| 8 | Vote | u32 end of last window, u64 settlement digest |
+| 9 | Bye | Nonzero reason |
+| 10 | Ping | Empty |
+| 11 | Query | u32 nonce |
+| 12 | Listing | u32 nonce, Compatibility, host name, mode, u8 humans, u16 TCP port |
+
+Compatibility is u32 rules, u32 feature bits and u64 game content
+fingerprint. Rules version 1 requires lockstep (bit 0). Match data and
+rules exactly before admission. The receiver checks required feature bits.
+OS, CPU, executable, file locations and input bindings stay private.
+A seat contains a nonblank name up to 16 bytes, then u8 emblem 0 through 12.
+The host assigns a free emblem if two requests conflict.
+
+## Room and requests
+
+A Room begins with u32 revision, u32 seed, mode, u8 difficulty (0 through
+2), u8 laps (1 through 8), u8 computers, u8 money slider (0 through
+100), u8 limit (1 through 100), Boolean timed limit and u8 course ordinal.
+Modes are Championship, Versus, Deathmatch, Capture and Keep. Course
+ordinals cover 35 circuits or 11 arenas. Only Versus accepts an explicit
+CPU count. Championship fills a grid internally. Three lists follow.
+
+1. Up to eight peers, each with u32 ID, phase, Boolean ready and Boolean
+   connected. First peer is the host.
+2. One through eight human drivers in increasing participant order. Each
+   contains u32 ID, u32 peer, u8 seat (0 through 3), seat identity,
+   Boolean active, Boolean surrendered, i32 credits, i32 points and
+   Boolean has car. If present the car contains u8 model, motor, armor,
+   tires, then six pairs of u8 cell and level for front 1 through 3,
+   rear, special and extra. The authority replays the garage operations
+   to calculate balances.
+3. Up to five chat lines. The host prefixes a driver's name, greater-than
+   sign and space, for a maximum of 67 bytes per line.
+
+Operations 0 through 11 are Ready, cycle emblem, chat, buy car, buy
+item, upgrade, sell, swap, Start, pause, surrender and advance. The
+driver is mandatory for emblem changes and purchases. Chat defaults to
+seat zero. Surrender without a driver applies to all of the sender's
+seats. The value selects the model, category cell, installed slot or
+swap button. Only buy item uses category. Unused fields are zero or
+empty. Mode, options, course, kick, resume and launch are host actions.
+Changing roster, emblem or mode invalidates Ready. Changing to a new
+options panel and entering the garage each advance the revision.
+The host owns all subsequent State publications. Shopping and reading
+the results advance independently per peer.
+
+## Race and cancellation
+
+Game tick zero begins each new race. The simulation clock runs at 120 Hz.
+One game command covers four consecutive ticks. Each peer can offer at
+most two windows ahead of consumption. A peer supplies nonzero masks
+only for its own live human rows. The host issues one ordered Bundle
+after all connected peers have provided the corresponding Input. A
+missing window blocks progress. The receiver checks that its own input
+was preserved. Old committed windows retain their original retirement
+masks across a pause. Commands for dropped and surrendered drivers are
+retired explicitly in new windows.
+
+Digests use FNV-1a 64 over explicit little-endian fields. Floating point
+values are represented by IEEE binary32 or binary64 bits. Strings in
+digests carry a u32 byte length. No padding, camera, audio or private UI.
+The host compares Loaded before countdown, the four Check values in
+tick order, and every Vote before accepting settlement. A different
+state, tick or proposed ledger terminates the round without new awards.
+Credit and point balances in the results State are checked against the
+client's local proposal. A new race resets the window queues and votes.
+
+Heartbeat interval is 500 ms. Ten seconds of silence or lack of racing
+progress triggers a timeout. Loading allows 45 seconds. A waiting menu
+or a paused round continues exchanging heartbeats. Leaving the lobby
+removes all seats belonging to the connection. After shopping begins,
+a disconnected peer keeps its row identities. Driver commands retire
+and a running race pauses. A departure during load or pending settlement
+aborts the round. Host departure ends the session. No seat transfer,
+late join, reconnection or migration.

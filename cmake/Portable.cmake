@@ -1,4 +1,9 @@
 add_library(mcr_core STATIC
+  src/lan/lockstep.cpp
+  src/lan/menu.cpp
+  src/lan/protocol.cpp
+  src/lan/session.cpp
+  src/lan/validation.cpp
   src/app/frontend_navigation.cpp
   src/app/frontend/driver_actions.cpp
   src/app/frontend/garage_actions.cpp

@@ -48,6 +48,63 @@
   }
  },
  "classification_overrides": {
+  "fn_00436350": {
+   "primary_category": "game_logic",
+   "confidence": "high",
+   "subsystem_tags": [
+    "networking"
+   ],
+   "rationale": "Builds a chat line from a named participant and edit buffer for the host or guest queue. See MCR-16-NETWORK.md."
+  },
+  "fn_00436580": {
+   "primary_category": "game_logic",
+   "confidence": "high",
+   "subsystem_tags": [
+    "networking"
+   ],
+   "rationale": "Refreshes five chat controls from the session history and requests a redraw. See MCR-16-NETWORK.md."
+  },
+  "fn_004233f0": {
+   "primary_category": "game_logic",
+   "confidence": "high",
+   "subsystem_tags": [
+    "networking"
+   ],
+   "rationale": "Assigns places from the tail of the shared table on pending retirements before motion. See MCR-16-NETWORK.md."
+  },
+  "fn_004480e0": {
+   "primary_category": "game_logic",
+   "confidence": "high",
+   "subsystem_tags": [
+    "networking",
+    "input"
+   ],
+   "rationale": "Pops queued network input groups and applies seat commands before the simulation step. See MCR-16-NETWORK.md."
+  },
+  "fn_00433180": {
+   "primary_category": "platform_integration",
+   "confidence": "high",
+   "subsystem_tags": [
+    "networking"
+   ],
+   "rationale": "Checks participant flags and invokes DirectPlay SendEx. See MCR-16-NETWORK.md."
+  },
+  "fn_00432820": {
+   "primary_category": "platform_integration",
+   "confidence": "high",
+   "subsystem_tags": [
+    "networking"
+   ],
+   "rationale": "Drains DirectPlay Receive and separates system messages from application data. See MCR-16-NETWORK.md."
+  },
+  "fn_00432450": {
+   "primary_category": "platform_integration",
+   "confidence": "high",
+   "subsystem_tags": [
+    "networking"
+   ],
+   "rationale": "Drains the outgoing queue and calls DirectPlay DestroyPlayer. See MCR-16-NETWORK.md."
+  },
   "fn_00402df0": {
    "primary_category": "platform_integration",
    "confidence": "high",

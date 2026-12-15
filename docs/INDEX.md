@@ -90,6 +90,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | Document | Purpose |
 | --- | --- |
 | [formats/README.md](../formats/README.md) | Format overview. |
+| [formats/NATIVE-LAN.md](../formats/NATIVE-LAN.md) | Native LAN frames, compatibility, game commands and result agreement. |
 | [formats/DATFILE.md](../formats/DATFILE.md) | `datfile.dat` index specification. |
 | [formats/ASPHALT-DUELL-AUDIO.md](../formats/ASPHALT-DUELL-AUDIO.md) | DirectSound PCM formats and native decoder boundary. |
 | [formats/RESOURCE139.md](../formats/RESOURCE139.md) | Resource 139 structure. |
@@ -261,6 +262,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/QA-STATE-ORACLE.md](../analysis/evidence/QA-STATE-ORACLE.md) | Deterministic original repeats, closed-loop physics, paired Fun exports and single-step RNG evidence. |
 | [analysis/evidence/QA-DIFFERENTIAL-HARNESS.md](../analysis/evidence/QA-DIFFERENTIAL-HARNESS.md) | Canonical `75df2508...` PE hook signatures, telemetry offsets, and differential QA validation. |
 | [analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md](../analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md) | Provenance and validation record for the pinned Ghidra function inventory: analysis configuration, deterministic export hashes, reconciliation findings, representative checks and discovery gaps. |
+| [analysis/evidence/MCR-16-NETWORK.md](../analysis/evidence/MCR-16-NETWORK.md) | Paired DirectPlay sessions, role-specific screens and the network input queue. |
 
 ## Architecture decisions
 
@@ -268,6 +270,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | --- | --- |
 | [decisions/0001-ASPHALT-DUELL-REFERENCE.md](decisions/0001-ASPHALT-DUELL-REFERENCE.md) | Asphalt Duell as canonical reference. |
 | [decisions/0002-NATIVE-VEHICLE-RENDERER.md](decisions/0002-NATIVE-VEHICLE-RENDERER.md) | SDL3 and OpenGL for the viewer. |
+| [decisions/0003-NATIVE-LAN.md](decisions/0003-NATIVE-LAN.md) | Native LAN session roles, identity and synchronization. |
 
 ## Historical milestones
 

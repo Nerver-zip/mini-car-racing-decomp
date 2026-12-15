@@ -11,6 +11,13 @@ tags:
 
 # Project handoff
 
+**MCR-16 is in progress.** The
+[paired reference](../analysis/evidence/MCR-16-NETWORK.md) covers
+lobby roles and two-car Versus. Run the [paired harness](QA-HARNESS.md#paired-original-lan-observations)
+only in the authorized, isolated environment. The [portable session](../include/mcr/lan/session.hpp)
+and [wire format](../formats/NATIVE-LAN.md) have headless coverage in
+`lan-session` and `lan-protocol`. Native transport and gameplay are pending. DirectPlay is used only for reference observations.
+
 **Offline Championship is playable through the ending.** Start with
 [release readiness](MCR-15-CHAMPIONSHIP-REPORT.md#release-readiness)
 for the focus, profile and split-screen checks. [PR #27](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/27)

@@ -11,7 +11,7 @@ import sys
 import time
 
 from PIL import Image, ImageChops
-from mcr03_x11_window import wait_for_stable_pointer_window
+from mcr03_x11_window import verify_desktop, wait_for_stable_pointer_window
 
 
 RACE_START_LAMP_REGION = (294, 108, 365, 143)
@@ -72,6 +72,10 @@ def main() -> int:
         x, y = map(int, arguments)
     else:
         raise SystemExit("usage: mcr03-x11-key.py KEY [X Y] [--hold-ms MILLISECONDS]")
+    paired = os.environ.get("MCR03_PAIRED") and os.environ.get("MCR03_EXPECT_WINDOW")
+    if paired:
+        # XTest reached X11 but did not deliver the game's Escape callback.
+        sendinput_helper = os.path.join(os.environ["MCR03_RUN_DIR"], "paired-keys.exe.so")
     if sendinput_helper and (
         not hold_ms
         or not os.path.isfile(sendinput_helper)
@@ -154,13 +158,16 @@ def main() -> int:
             )
         except TimeoutError as error:
             raise SystemExit(str(error)) from error
+        expected = os.environ.get("MCR03_EXPECT_WINDOW")
+        if expected:
+            verify_desktop(x11, display, target, int(expected, 16))
         x11.XSetInputFocus(display, target, 2, 0)
         x11.XSync(display, 0)
         focus = ctypes.c_ulong()
         revert = ctypes.c_int()
         if not x11.XGetInputFocus(display, ctypes.byref(focus), ctypes.byref(revert)):
             raise SystemExit("cannot verify focus on the selected X11 window")
-        if focus.value in (0, 1):
+        if focus.value in (0, 1) or (expected and focus.value != target):
             raise SystemExit("selected X11 window did not receive input focus")
         gate_detail = ""
         if wait_for_green_start_seconds:
@@ -177,10 +184,24 @@ def main() -> int:
             x11.XSync(display, 0)
             if not x11.XGetInputFocus(display, ctypes.byref(focus), ctypes.byref(revert)):
                 raise SystemExit("cannot re-verify focus after the race-start gate")
-            if focus.value in (0, 1):
+            if focus.value in (0, 1) or (expected and focus.value != target):
                 raise SystemExit("selected X11 window lost input focus before key press")
         if sendinput_helper:
             run_dir = os.environ.get("MCR03_RUN_DIR")
+            desktop = "mcr03"
+            env = os.environ.copy()
+            if paired:
+                title = ctypes.c_char_p()
+                if not x11.XFetchName(ctypes.c_void_p(display), ctypes.c_ulong(int(expected, 16)),
+                                      ctypes.byref(title)) or not title.value:
+                    raise SystemExit("missing paired desktop title")
+                desktop = title.value.split(b" ")[0].decode("ascii")
+                x11.XFree(title)
+                if desktop not in ("guest", "mcr03") or not run_dir:
+                    raise SystemExit("unexpected paired desktop")
+                env["WINEPREFIX"] = os.path.join(run_dir, "prefix-" + desktop)
+                if not os.path.isfile(os.path.join(env["WINEPREFIX"], "system.reg")):
+                    raise SystemExit("missing paired prefix")
             sendinput_log_path = (
                 os.path.join(run_dir, "tmp", "mcr03-sendinput-result.txt")
                 if run_dir
@@ -199,7 +220,7 @@ def main() -> int:
                     [
                         wine,
                         "explorer",
-                        "/desktop=mcr03,640x480",
+                        f"/desktop={desktop},640x480",
                         sendinput_helper,
                         key_name,
                         str(hold_ms),
@@ -207,7 +228,7 @@ def main() -> int:
                     check=False,
                     capture_output=True,
                     text=True,
-                    timeout=hold_ms / 1000 + 20,
+                    env=env, timeout=hold_ms / 1000 + 20,
                 )
             except subprocess.TimeoutExpired as error:
                 raise SystemExit(
@@ -228,6 +249,9 @@ def main() -> int:
                     f"{gate_detail}; Wine SendInput helper failed "
                     f"({helper_result.returncode}): {detail}"
                 )
+            if paired and ("key-down=1 key-up=1 key-up-error=0" not in helper_log
+                           or "class=AsphaltDuell " not in helper_log):
+                raise SystemExit("missing SendInput delivery to the selected game window")
             print(
                 f"window 0x{target:x} stable for {stable_seconds:.2f}s; "
                 f"{gate_detail}; focused X11 window 0x{focus.value:x}; "

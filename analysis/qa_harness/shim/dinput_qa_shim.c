@@ -6432,6 +6432,10 @@ static void __fastcall hook_hud_unlock(void* ddraw_mgr, uint32_t unused_edx, uin
 
 /* ---------------- Minimal DirectInput COM Implementation ---------------- */
 
+#ifdef MCR_QA_PAIRED
+#include "qa_lan.h"
+#endif
+
 static HRESULT __stdcall kbd_QueryInterface(void* self, const void* riid, void** ppv) {
     (void)self; (void)riid;
     if (ppv) *ppv = 0;
@@ -6453,6 +6457,10 @@ static HRESULT __stdcall kbd_GetDeviceState(void* self, DWORD cbData, void* lpvD
     if (cbData < 256U) return DI_OK;
 
     uint8_t* keys = (uint8_t*)lpvData;
+#ifdef MCR_QA_PAIRED
+    paired_keys(keys);
+    return DI_OK;
+#endif
     if (!g_in_race) {
         /* Forward navigation keys from X11 while navigating intro/menus. */
         if (GetAsyncKeyState(0x0D) & 0x8000) keys[DIK_RETURN] = 0x80U;
@@ -6597,6 +6605,9 @@ BOOL __stdcall DllMainCRTStartup(HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpv
     (void)lpvReserved;
     if (fdwReason == 1U) {
         DisableThreadLibraryCalls(hinstDLL);
+#ifdef MCR_QA_PAIRED
+        return paired_install();
+#endif
         load_config_file();
         if (g_mode != QA_MODE_DISABLED) {
             install_hooks_fail_closed();

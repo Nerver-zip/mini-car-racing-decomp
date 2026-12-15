@@ -24,7 +24,12 @@ def run_tool(cmd: list[str]) -> None:
 
 def build_shim(out_root: Path = DEFAULT_OUT_DIR, *, circuit_ledger: bool = False,
                circuit_ending: bool = False, circuit_season: bool = False,
-               circuit_pause: bool = False, batch_diagnostics: bool = False) -> Path:
+               circuit_pause: bool = False, batch_diagnostics: bool = False,
+               paired: bool = False) -> Path:
+    if paired and (circuit_ledger or circuit_ending or circuit_season or circuit_pause or batch_diagnostics):
+        raise ValueError("paired input observation cannot use offline QA options")
+    if paired and out_root.resolve() == DEFAULT_OUT_DIR.resolve():
+        raise ValueError("build the paired observer in a separate run directory")
     if batch_diagnostics and (circuit_pause or not (circuit_ending or circuit_season)):
         raise ValueError("batched diagnostics require a terminal league or a full season")
     if circuit_pause and circuit_season:
@@ -59,6 +64,7 @@ def build_shim(out_root: Path = DEFAULT_OUT_DIR, *, circuit_ledger: bool = False
         "-O2", "-Wall", "-Wextra", "-Werror",
         "-ffreestanding", "-fno-builtin", "-fno-stack-protector",
         "-I", str(SHIM_DIR),
+        *(["-DMCR_QA_PAIRED"] if paired else []),
         *(["-DMCR_QA_CIRCUIT_LEDGER"] if circuit_ledger or circuit_ending else []),
         *(["-DMCR_QA_CIRCUIT_ENDING"] if circuit_ending else []),
         *(["-DMCR_QA_CIRCUIT_SEASON"] if circuit_season else []),
@@ -86,6 +92,7 @@ def build_shim(out_root: Path = DEFAULT_OUT_DIR, *, circuit_ledger: bool = False
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out-root", type=Path, default=DEFAULT_OUT_DIR)
+    parser.add_argument("--paired", action="store_true", help="network keyboard and real-clock observer")
     parser.add_argument("--circuit-ledger", action="store_true",
                         help="include the optional paired Championship settlement observers")
     parser.add_argument("--circuit-ending", action="store_true",
@@ -97,7 +104,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--batch-diagnostics", action="store_true",
                         help="defer slope trace disk sync during long terminal and season captures")
     args = parser.parse_args(argv)
-    dll_path = build_shim(args.out_root, circuit_ledger=args.circuit_ledger,
+    dll_path = build_shim(args.out_root, paired=args.paired, circuit_ledger=args.circuit_ledger,
                           circuit_ending=args.circuit_ending, circuit_season=args.circuit_season,
                           circuit_pause=args.circuit_pause, batch_diagnostics=args.batch_diagnostics)
     print(f"built {dll_path} sha256={sha256_file(dll_path)}")
