@@ -19,6 +19,8 @@ struct ChampionshipDriverViewState {
     VehicleIndicator indicator;
     std::size_t rank{};
     int lap{};
+    int score{};
+    int ammo_ticks{-1};
     int time_centis{};
     int health{};
     int max_health{80};

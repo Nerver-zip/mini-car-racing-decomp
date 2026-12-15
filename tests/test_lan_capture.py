@@ -20,6 +20,53 @@ def record(*, tick=1, count=2, ms=1, request=0, steer=0):
 
 
 class TickComparison(unittest.TestCase):
+    def test_missing_seat_is_distinct_from_a_neutral_update(self):
+        from analysis.qa_harness import lan_differential as cross
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            trace = bytearray(b"LNP3" + b"".join(record(tick=t) for t in (0, 0, 1, 2, 3, 4)))
+            for i, model in enumerate((266, 280)):
+                struct.pack_into("<I", trace, 4+4*(16+40*i+22), model)
+            (path / "lan.bin").write_bytes(trace)
+            data = b"LND1" + lan_ticks.DELIVERY.pack(1, 0, 1, 0)
+            stream = path / "delivery.bin"
+            stream.write_bytes(data + lan_ticks.DELIVERY.pack(1, 4, 3, 0))
+            a = lan_ticks.deliveries(path, 1)
+            self.assertEqual(cross.instructions(trace, a), ["1 0 0 0\n", "1 0 0 512\n1 4 0 0\n"])
+            self.assertEqual(lan_ticks.compare_delivery(a, a[:1])["first"]["tick"], 4)
+            for bad in (data, data+b"x", data+lan_ticks.DELIVERY.pack(1, 4, 2, 2),
+                        data+lan_ticks.DELIVERY.pack(1, 4, 4, 0), data+lan_ticks.DELIVERY.pack(1, 8, 1, 0)):
+                stream.write_bytes(bad)
+                with self.assertRaises(ValueError):
+                    lan_ticks.deliveries(path, 1)
+
+    def test_objective_stream(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            frames = [bytearray(record(tick=i)) for i in (0, 0, 1)]
+            for frame in frames:
+                struct.pack_into("<I", frame, 4*4, 2)
+            (path / "lan.bin").write_bytes(b"LNP3" + b"".join(frames))
+            stream = b"LNF2"+b"".join(lan_ticks.FUN.pack(1, tick, 2, 10, 0, 0, 1, 0, 0, 0, 90)
+                                       for tick in (0, 0, 1))
+            (path / "goals.bin").write_bytes(stream)
+            rows = lan_ticks.goals(path, 1)
+            self.assertEqual(rows[-1]["keep_counter"], 90)
+            for variant, owner, xyz, counter in ((0, 1, 0, 0), (2, 2, 0, 240),
+                                                 (0, 0xffffffff, 1, 0), (1, 0, 0, 1)):
+                raw = bytearray(stream)
+                struct.pack_into("<I", raw, 12, variant)
+                struct.pack_into("<II", raw, 28, owner, xyz)
+                struct.pack_into("<I", raw, 44, counter)
+                (path / "goals.bin").write_bytes(raw)
+                with self.assertRaises(ValueError):
+                    lan_ticks.goals(path, 1)
+            for corrupt in (stream[:-1], stream[4:], stream[:-44], stream + stream[4:48],
+                            stream[:8]+b"\1"+stream[9:]):
+                (path / "goals.bin").write_bytes(corrupt)
+                with self.assertRaises(ValueError):
+                    lan_ticks.goals(path, 1)
+
     def test_seed_inversion(self):
         for seed in (0, 1, 0xffffffff, 25743):
             state = seed
@@ -150,7 +197,8 @@ class PairSafety(unittest.TestCase):
         optional, = struct.unpack_from("<H", data, pe+20)
         sections = [struct.unpack_from("<III", data, pe+24+optional+40*i+12)
                     for i in range(count)]
-        for rva, target in ((0x1f4f3, 0x201b0), (0x1f62a, 0x480e0), (0x1f6ed, 0x201b0)):
+        for rva, target in ((0x1f4f3, 0x201b0), (0x1f62a, 0x480e0), (0x1f6ed, 0x201b0),
+                            (0x480ea, 0x355b0)):
             offset, = [at + rva - base for base, size, at in sections if base <= rva < base+size-4]
             op, rel = struct.unpack_from("<Bi", data, offset)
             self.assertEqual((op, rva+5+rel), (0xe8, target))

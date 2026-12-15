@@ -161,7 +161,7 @@ template <class IO> void input(IO &io, Input &i) {
         io.ok = false;
     for (auto &b : i.buttons) {
         io.number(b);
-        if (b > button_mask)
+        if (!valid_command(b))
             io.ok = false;
     }
 }

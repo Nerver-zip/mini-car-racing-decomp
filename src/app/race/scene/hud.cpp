@@ -144,10 +144,22 @@ void RaceCompositor::upload_with_hud() {
         }
         auto &hud_state = draw_hud.state;
         hud_state.lap = hud.lap;
+        hud_state.lap_visible = !viewer.options.sandbox_course;
+        if (viewer.options.sandbox_course && viewer.frontend_record &&
+            viewer.frontend_record->fun_session) {
+            draw_hud.keep_flag =
+                viewer.frontend_record->fun_session->mode == simulation::FunMode::keep_flag;
+            const auto scale = viewer.course.payload.minimap_world_scale();
+            if (const auto &ground = visuals.ground_flag)
+                draw_hud.flag = formats::course_minimap_marker_pixel(ground->position.x,
+                                                                     ground->position.y, scale);
+            else if (const auto &p = visuals.carried_position)
+                draw_hud.flag = formats::course_minimap_marker_pixel(p->x, p->y, scale);
+        }
         hud_state.time_centis = hud.time_centis;
         hud_state.best_centis = viewer.record_centis;
         hud_state.time_trial_details_visible = viewer.options.time_trial;
-        if (viewer.versus_session && fleet.player_rank < fleet.scene_for_driver.size()) {
+        if (viewer.grid_session && fleet.player_rank < fleet.scene_for_driver.size()) {
             hud_state.ordinal_place = fleet.player_rank;
             hud_state.ordinal_color565 =
                 render::versus_rank_color565(fleet.player_rank, fleet.scene_for_driver.size());
@@ -179,29 +191,24 @@ void RaceCompositor::upload_with_hud() {
         // FUN_0043c390 skips the marker of a destroyed driver
         // (+0x795 == 0, 0x43d1bb..0x43d1c3).
         hud_state.marker_visible =
-            hud.minimap.has_value() && !hud.display_destroyed && !viewer.versus_session;
+            hud.minimap.has_value() && !hud.display_destroyed && !viewer.grid_session;
         if (std::getenv("MCR_DEBUG_MINIMAP_MARKER") != nullptr) {
             std::cout << "marker tick=" << active_state.tick << " x=" << marker.x
                       << " y=" << marker.y << " pos=" << active_state.pos_x << ','
                       << active_state.pos_y << '\n';
         }
-        hud_state.wrong_way_banner_visible = !viewer.versus_session && hud.wrong_way_banner_visible;
+        hud_state.wrong_way_banner_visible = !viewer.grid_session && hud.wrong_way_banner_visible;
         hud_state.false_start_banner_visible =
-            !viewer.versus_session && hud.false_start_banner_visible;
-        if (viewer.versus_session) {
+            !viewer.grid_session && hud.false_start_banner_visible;
+        if (viewer.grid_session) {
             // FUN_0043c390 runs after the sorted scene. At V14
             // tick 540 a rotating pickup passes behind the rank.
             viewer.frame.race_hud = {};
             if (!std::getenv("MCR_QA_CAPTURE_PRE_HUD")) {
-                draw_hud.versus = render::FunBannerSprites{art.fun_attack_bonus_banner,
-                                                           art.fun_combo_x_sprite,
-                                                           art.fun_armor_banner,
-                                                           {},
-                                                           hud.small_digits,
-                                                           hud.wrong_way_banner,
-                                                           hud.last_lap_banner,
-                                                           hud.false_start_banner,
-                                                           hud.cash_banner};
+                draw_hud.versus = render::FunBannerSprites{
+                    art.fun_attack_bonus_banner, art.fun_combo_x_sprite, art.fun_armor_banner,
+                    art.fun_ammo_banner,         hud.small_digits,       hud.wrong_way_banner,
+                    hud.last_lap_banner,         hud.false_start_banner, hud.cash_banner};
                 if (hud.minimap) {
                     for (std::size_t i = 0; i < fleet.states.size(); ++i) {
                         const auto &driver = fleet.states[i];

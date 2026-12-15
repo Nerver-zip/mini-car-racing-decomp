@@ -4,6 +4,7 @@ Run as python3 -m analysis.qa_harness.lan_original lobby. The caller never
 connects to an X server. The existing isolated driver owns all X11 interaction.
 """
 import argparse
+from contextlib import nullcontext
 import hashlib
 import json
 import os
@@ -67,6 +68,15 @@ CAPTIONS = {
     "micro": ((452, 334, 530, 351), "936a4feafa10a81f6de0"),
     "small": ((452, 334, 530, 351), "b84d5af803c7100289a8"),
     "garage": ((403, 21, 533, 43), "af8c9d24de0841fdc509"),
+    "budget55": ((264, 243, 345, 270), "d80874aee9a0a005982d"),
+    "one_point": ((264, 195, 336, 219), "f9d1d76ea7598c0617a0"),
+    "item0": ((31, 40, 119, 61), "029803a7b6aa9c7e6491"),
+    "item1": ((31, 40, 119, 61), "48344009bcfb80bd65be"),
+    "item2": ((31, 40, 119, 61), "e35c5ab2c232a5ed38c4"),
+    "item3": ((31, 40, 119, 61), "0f4592beb779ac591555"),
+    "item4": ((31, 40, 119, 61), "1c18e04b98b029410311"),
+    "item5": ((31, 40, 119, 61), "6a11601e5b4eefd2a5e0"),
+    "equipment": ((297, 347, 504, 367), "81e870de7799716488d1"),
     "paid_micro": ((169, 106, 260, 125), "e1509fb8e97ea2b42641"),
     "paid_small": ((169, 106, 260, 125), "ad914873d34558e250e2"),
     "quit_game": ((410, 396, 505, 414), "8202bcc9c5e74d9c01e3"),
@@ -141,6 +151,15 @@ def matches(image, labels):
             edge = image.crop((0, 0, 3, 18)).tobytes()
             if (white < 80 or hashlib.sha256(edge).hexdigest()[:20] != "fe7009805dd20e6a5cbe"
                     or not matches(image, "arena_hud")):
+                return False
+            continue
+        if label == "armed_hud":
+            # A purchased item occupies the left edge of the health frame.
+            for box, expected in (((0, 462, 3, 478), "310784a929cb5f383098"),
+                                  ((635, 462, 640, 478), "5f9a916a2a19869cd6fa")):
+                if hashlib.sha256(image.crop(box).tobytes()).hexdigest()[:20] != expected:
+                    return False
+            if any(matches(image, name) for name in ("quit_race", "leave_game", "confirm")):
                 return False
             continue
         if label in ("lap", "arena_hud"):
@@ -474,7 +493,7 @@ def chat_and_kick(pair):
     pair.click(HOST, (231, 299), "main", 1.5)
 
 
-def fun_round(pair, first):
+def fun_round(pair, first, equipment):
     if first:
         pair.click(HOST, (55, 440), "quit_game")
         pair.expect(GUEST, "garage")
@@ -484,7 +503,7 @@ def fun_round(pair, first):
         pair.expect(GUEST, "course arena disabled")
     pair.action(HOST, "click 442 449")
     time.sleep(5 if first else 4)
-    pair.expect(HOST, "arena_hud")
+    pair.expect(HOST, "armed_hud" if equipment else "arena_hud")
     pair.expect(GUEST, "arena_hud")
 
 
@@ -494,33 +513,65 @@ def fun_choice(frame, mode):
     return g > r+20 and g > b+20
 
 
+def equip(pair):
+    # The Weapons tab opens on the first cell. Save each intermediate
+    # screen locally. The finished route also requires a credited kill.
+    pair.action(HOST, "click 170 441")
+    for level in range(6):
+        time.sleep(1.4 if not level else .55)
+        pair.expect(HOST, f"equipment item{level}", 6)
+        if level < 5:
+            pair.action(HOST, "click 54 402")
+    pair.click(HOST, (599, 452), "garage", 1.4)
+
+
 def arena(pair, name):
+    score = pair.objectives
+    equipment = score and name == "death"
     pair.click(HOST, (532, 412), "lobby kick ok")
     pair.expect(GUEST, "lobby blocked")
     pair.click(HOST, (441, 448), "fun fun_host")
     pair.expect(GUEST, "fun fun_guest")
     if name != "death":
         pair.click(HOST, (292, 157 if name == "keep" else 127), "fun fun_active")
-    pair.click(HOST, (180, 224), "fun fun_active")
-    host = pair.click(HOST, (431, 215), "fun fun_active minute")
-    guest = pair.expect(GUEST, "fun fun_guest minute")
+    pair.click(HOST, (180, 194 if score else 224), "fun" if score else "fun fun_active")
+    if equipment:
+        pair.click(HOST, (497, 257), "fun fun_active")
+    host = pair.click(HOST, (431, 215), "fun fun_active" if score else "fun fun_active minute")
+    guest = pair.expect(GUEST, "fun fun_guest" if score else "fun fun_guest minute")
     for frame in (host, guest):
-        if not fun_choice(frame, name) or not fun_choice(frame, "time"):
+        if equipment and not matches(frame, "budget55 one_point"):
+            raise ValueError("expected 55,000 credits and a one-point match")
+        if not fun_choice(frame, name) or not fun_choice(frame, "score" if score else "time"):
             raise ValueError("option or limit not selected")
     pair.click(HOST, (241, 299), "choose micro", 1.8)
     pair.expect(GUEST, "choose micro")
     pair.click(GUEST, (530, 373), "choose small")
-    pair.click(HOST, (439, 432), "garage paid200", 1.6)
-    pair.click(GUEST, (439, 432), "garage paid0", 1.6)
-    fun_round(pair, True)
-    pair.expect(HOST, "results", 210)
-    pair.expect(GUEST, "results")
+    pair.click(HOST, (439, 432), "garage paid_micro" if equipment else "garage paid200", 1.6)
+    pair.click(GUEST, (439, 432), "garage paid_small" if equipment else "garage paid0", 1.6)
+    if equipment:
+        equip(pair)
+    if score:
+        from .lan_fun_pilot import drive
+    with drive(pair.run, name) if score else nullcontext():
+        fun_round(pair, True, equipment)
+        pair.expect(HOST, "results", 210)
+        pair.expect(GUEST, "results")
     for role in (GUEST, HOST):
         pair.click(role, (315, 387), "rating")
     pair.click(GUEST, (315, 387), "leave_wait")
     pair.expect(HOST, "rating")
     pair.click(HOST, (315, 387), "course arena select")
-    fun_round(pair, False)
+    fun_round(pair, False, equipment)
+    if pair.delivery:
+        # The guest opens the panel. Leave confirmation sometimes
+        # stalls when the same player opens both dialogs.
+        pause(pair, GUEST)
+        pair.click(HOST, (450, 405), "confirm")
+        pair.click(HOST, (231, 299), "main", 1.5)
+        pair.expect(GUEST, "host_quit")
+        pair.click(GUEST, (320, 292), "main")
+        return
     pause(pair, GUEST)
     pair.click(GUEST, (450, 405), "confirm")
     pair.click(GUEST, (231, 299), "main", 1.5)
@@ -638,6 +689,8 @@ def launch(name, iso, capture, seats):
                 raise RuntimeError("expected isolated loopback")
             pair = Pair(run, process, time.monotonic() + 875)
             pair.seats = seats
+            pair.delivery = capture == "delivery"
+            pair.objectives = capture in ("objectives", "delivery")
             scenario(pair, name)
             status = process.wait(timeout=45)
             if (status not in (0, 1) or not (run / "games-exited").exists() or
@@ -655,7 +708,7 @@ def launch(name, iso, capture, seats):
             (run / "pair.json").write_text(json.dumps({
                 "scenario": name, "capture": capture, "seats": seats, "exit": status,
                 "media": media, "files": files,
-                "observer": digest(run / "observer/bin/dinput.dll") if capture == "inputs" else None,
+                "observer": digest(run / "observer/bin/dinput.dll") if capture in ("inputs", "objectives", "delivery") else None,
                 "termination": "both game processes gone before forced Wine server cleanup",
                 "revision": subprocess.check_output(["git", "rev-parse", "HEAD"],
                                                     cwd=ROOT, text=True).strip()}, indent=2))
@@ -676,9 +729,11 @@ def main():
     parser.add_argument("scenario", choices=["lobby", "kick", "versus", "finish", "withdraw",
                                              "mixed", "death", "capture", "keep", "championship", "seats"])
     parser.add_argument("--iso", default="/mnt/asphalt")
-    parser.add_argument("--capture", choices=["screens", "inputs"], default="screens")
+    parser.add_argument("--capture", choices=["screens", "inputs", "objectives", "delivery"], default="screens")
     parser.add_argument("--seats", default="11")
     args = parser.parse_args()
+    if args.capture in ("objectives", "delivery") and args.scenario not in ("death", "capture", "keep"):
+        parser.error("objective capture takes a Fun mode")
     if args.scenario == "finish" and args.capture != "inputs":
         parser.error("finish requires --capture inputs")
     if args.scenario == "seats" and args.seats not in ("21", "44"):

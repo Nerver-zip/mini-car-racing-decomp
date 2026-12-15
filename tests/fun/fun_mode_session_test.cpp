@@ -1935,6 +1935,10 @@ int main() {
         three.record_combat_result(2U, 0U);
         three.tick();
         const auto ranked = three.standings();
+        check(ranked.at(0).eliminations_by_rank == std::vector<int>{0, 1, 1} &&
+                  ranked.at(1).eliminations_by_rank == std::vector<int>{1, 0, 0} &&
+                  ranked.at(2).eliminations_by_rank == std::vector<int>{0, 1, 0},
+              "Deathmatch matrix uses the same order on both axes");
         // Scores are P0=1, P1=1, P2=2; P2 eliminated twice.
         check(ranked.size() == 3U && ranked[0].participant == 2U && ranked[0].score == 2 &&
               ranked[0].eliminations == 2 && ranked[1].participant == 0U &&
@@ -1955,8 +1959,10 @@ int main() {
         solo.record_combat_result(0U, 0U);
         const auto solo_rows = solo.standings();
         check(solo_rows.size() == 1U && solo_rows[0].rank == 1U &&
-              solo_rows[0].self_destructions == 1 && solo_rows[0].eliminations == 0 &&
-              solo_rows[0].score == 0, "solo standings contain one row with rank 1");
+                  solo_rows[0].eliminations_by_rank == std::vector<int>{-1} &&
+                  solo_rows[0].total() == -1 && solo_rows[0].self_destructions == 1 &&
+                  solo_rows[0].eliminations == 0 && solo_rows[0].score == 0,
+              "solo standings contain one row with rank 1");
     }
     return failures == 0 ? 0 : 1;
 }

@@ -40,6 +40,13 @@ a participant to its peer and original seat ordinal. Profile slots, keys,
 viewports and menu focus stay local. Starting slots are separately
 permuted. An opponent can only be a computer if the shared roster says so.
 
+Circuit races and arenas share vehicle storage and one ordered contact
+pass. Each race type owns its scoring and end conditions. An arena
+has human rows only. It can change the flag owner, replace a pickup
+or respawn a destroyed car while preserving the driver's seat. Results
+use a single order for both axes of the Deathmatch table. Continue the
+gameplay RNG between matches. Local sound and drawing never advance it.
+
 Publish the whole small roster on changes. Bind Ready to the visible
 revision. Invalidate it when the participant list, an emblem or the game
 mode changes. Lock the mode when shopping starts. Reuse the garage
@@ -65,6 +72,13 @@ the same TCP connections in the lobby and the race. This avoids a
 second handshake and a separate reliability mechanism. A lost TCP
 segment can delay subsequent commands. Measure that delay and keep the
 timeout and queue limits independent of frame rate.
+
+Exact replication is sensitive to rounding. A scored Keep the Flag
+match [isolated a one-bit velocity difference](../../analysis/evidence/MCR-16-NETWORK.md#last-bit-of-the-heading-during-a-slide)
+in the heading calculation. Use the extended x87 cosine and sine
+on the verified target. The portable heading calculation on another
+processor needs its own repeat, including sliding and steering, before
+we can claim compatibility. Keep checking every committed tick.
 
 Distribute no new windows during a pause. Let each machine finish all
 published windows before opening its panel. The observed original can

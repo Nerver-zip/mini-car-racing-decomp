@@ -22,10 +22,14 @@ run_native_original_drive_loop(SDL_Window *window, OriginalVehicleDriveContext c
         throw std::invalid_argument(
             "original drive loop requires a window and scene/render callbacks");
     }
-    if (!options.versus_grid.empty() &&
-        (!options.versus_objects_rng || options.time_trial || options.playback_replay ||
-         options.record_trace_path || options.fun_session))
-        throw std::invalid_argument("Versus requires an independent race session");
+    if (!options.versus_grid.empty()) {
+        const bool arena = options.network_race && options.fun_session &&
+                           options.fun_session->participants == options.versus_grid.size();
+        const bool circuit = !options.fun_session && options.versus_objects_rng;
+        if ((!arena && !circuit) || options.time_trial || options.playback_replay ||
+            options.record_trace_path)
+            throw std::invalid_argument("invalid multiplayer race configuration");
+    }
     if (options.time_trial && options.record_trace_path) {
         throw std::invalid_argument(
             "the Time Trial session cannot be combined with replay recording");

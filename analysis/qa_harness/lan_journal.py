@@ -50,6 +50,8 @@ class Journal:
     windows: dict = field(default_factory=dict)
     stamps: list = field(default_factory=list)
     pauses: list = field(default_factory=list)
+    objectives: list = field(default_factory=list)
+    arena_tick: int = -2
     awards: list = field(default_factory=list)
     frames: int = 0
     count: int = 0
@@ -70,13 +72,13 @@ class Journal:
         return [x for x in self.header[6:] if x != 255]
 
     def append(self, code, v):
-        shape = dict(S=8, B=5, E=2, R=1, I=10, W=12, T=8, G=7, C=2+len(CAR), D=7, H=5, O=3, P=2, F=3, A=9, L=5)
+        shape = dict(S=8, B=5, E=2, R=1, I=10, W=12, T=8, G=7, U=10, C=2+len(CAR), D=7, H=5, O=3, P=2, F=3, A=9, L=5)
         need(code in shape and len(v) == shape[code], f"bad {code} shape {len(v)}")
         tick = v[0]
         if code == "I":
             need(tick == 4*len(self.commands) and tick <= len(self.stamps)+4,
                  "missing or excessive local input")
-            need(all(0 <= mask <= 511 and (i in self.local or not mask)
+            need(all(0 <= mask <= 512 and (i in self.local or not mask)
                      for i, mask in enumerate(v[2:])), "input on unowned seat")
             self.commands[tick] = v[1:]
         elif code == "W":
@@ -122,10 +124,25 @@ class Journal:
                     self.initial = self.last
                     self.count = len(self.last)
                     need(1 <= self.count <= 8, "missing grid")
+                    if self.header[4] >= 2:
+                        need(self.arena_tick == -1 and self.objectives and
+                             (self.objectives[0][1] == 255 or self.objectives[0][1] < self.count),
+                             "missing setup or invalid initial carrier")
                 self.last = []
                 self.grid_tick = tick
                 self.contacts += v[4]
                 self.pickups += v[5]
+            elif code == "U":
+                need(self.header[4] in (2, 3, 4) and tick == self.grid_tick == self.arena_tick+1,
+                     "missing, repeated or misplaced objective")
+                self.arena_tick = tick
+                need(v[4] == 255 or (0 <= v[4] < (self.count or 8) and
+                                         self.header[4] != 2 and not v[6]),
+                     "invalid carrier or duplicated flag")
+                need(v[6] in (0, 1) and (self.header[4] != 2 or not any(v[6:])),
+                     "invalid ground flag")
+                if not self.objectives or v[4] != self.objectives[-1][1]:
+                    self.objectives.append((tick, v[4]))
             elif code == "C":
                 need(tick == self.grid_tick and v[1] == len(self.last), "wrong row order")
                 self.last.append(v[2:])
@@ -135,6 +152,7 @@ class Journal:
                 need(tick == self.grid_tick == len(self.stamps) and
                      len(self.last) == self.count and (tick//4)*4 in self.windows,
                      "missing tick, vehicle, or command")
+                need(self.header[4] < 2 or tick == self.arena_tick, "missing objective state")
                 self.stamps.append(v[-1])
                 v = v[:-1]
             self.shared.append((code, *v))
@@ -208,18 +226,20 @@ def compare(journals, bounds=None):
         digest.update((" ".join(map(str, row))+"\n").encode())
     return dict(round=ref.header[0], seed=ref.header[2], course=ref.header[3], mode=ref.header[4],
                 setup=ref.header[5], ticks=len(ref.stamps), digest=digest.hexdigest(),
-                contacts=ref.contacts, pickups=ref.pickups, cpus=sorted(ref.cpu),
+                objectives=ref.objectives, contacts=ref.contacts, pickups=ref.pickups, cpus=sorted(ref.cpu),
                 final=[dict(zip(CAR, row, strict=True)) for row in ref.last],
                 start=[row[:2] for row in ref.initial], grid=ref.grid(), slots=ref.slots[:ref.count],
                 awards=ref.awards, receipt=ref.ledger,
                 peers=[journal.metrics(bounds) for journal in journals])
 
 
-def verify(paths, count, *, timed=None, opening=None):
+def verify(paths, count, *, timed=None, opening=None, first_check=None):
     rows = []
     for group in zip_longest(*(rounds(p) for p in paths)):
         need(None not in group, "missing peer round")
         current = compare(group, timed if not rows else None)
+        if first_check and not rows:
+            current.update(first_check(group[0]))
         if opening and not rows:
             current["opening"] = [j.metrics(opening, opening=True) for j in group]
         need(current["round"] == len(rows)+1, "nonconsecutive session")

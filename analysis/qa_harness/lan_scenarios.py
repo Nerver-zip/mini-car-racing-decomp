@@ -217,6 +217,23 @@ def lobby(host, guest):
     exit_prompt(guest, 565, 448)
 
 
+def incompatible(host, guest):
+    generation = discover(host, [])
+    browse(guest)
+    expect(guest, "network_sessions", games=1)
+    click(guest, SCENARIO["client"][0])
+    guest.shot("incompatible")
+    guest.click(220, 396)
+    # Following Cancel must return directly to the multiplayer selector.
+    # A successful or in-flight Join cannot take this edge.
+    guest.click(65, 397, "multiplayer_entry")
+    check(all(r["phase"] not in ("lobby", "connecting") for r in observations(guest)),
+          "incompatible guest passed browser preflight")
+    guest.click(42, 366, "main_menu")
+    expect(host, "network_lobby", generation=generation, drivers=1)
+    exit_prompt(host, 565, 448)
+
+
 def admission(host, middle, last):
     overflow = middle.seats == 4
     generation = discover(host, [middle] if overflow else [middle, last])
@@ -282,7 +299,7 @@ def versus(host, guests, computers):
     return first
 
 
-def buy(w, model):
+def buy(w, model, budget=55000, *, after_purchase=None):
     for turn in range(w.seats):
         expect(w, "vehicle_selector", turn=turn)
         choice = (model+turn) % 2
@@ -292,8 +309,10 @@ def buy(w, model):
                 w.until(lambda: int(w.rows()[-1].split()[2]) == choice, "car selection", 8)
         w.click(439, 432, "championship_menu")
         expect(w, "championship_menu", turn=turn, model=choice,
-               credits=45000 if choice else 45200)
+               credits=budget-(10000 if choice else 9800))
         w.shot("purchase")
+        if after_purchase:
+            after_purchase(w, turn)
         if turn+1 < w.seats:
             w.click(55, 440, "vehicle_selector")
 

@@ -43,7 +43,7 @@ def run(args, endpoints):
         from .lan_differential import plan
         check(args.reference and args.seats == "11" and not args.computers,
               "expected a paired reference and two drivers")
-        args.route, args.seed, args.commands = plan(args.reference)
+        args.route, args.seed, args.commands, args.swap, args.limit = plan(args.reference)
     if args.network == "loopback":
         endpoints = endpoints[:1]*len(seats)
     elif args.swap:
@@ -63,7 +63,7 @@ def run(args, endpoints):
             count = seats[index]
             prefix, interface = endpoints[index]
             executable = args.guest_exe if index and args.guest_exe else args.exe
-            swap_players = args.swap and args.case != "replay"
+            swap_players = args.swap
             identity = 1-index if swap_players and index < 2 else index
             if args.case == "admission":
                 identity = 0  # Identical profiles on different machines.
@@ -88,6 +88,10 @@ def run(args, endpoints):
         if args.case == "lobby":
             check(seats == [1, 1], "lobby fixture takes one seat per peer")
             lobby(*peers)
+        elif args.case == "incompatible":
+            from .lan_scenarios import incompatible
+            check(args.guest_exe and args.seats == "11", "expected an incompatible guest build")
+            incompatible(*peers)
         elif args.case == "admission":
             from .lan_scenarios import admission
             check(args.seats in ("441", "422"), "admission requires 441 or 422")
@@ -95,6 +99,10 @@ def run(args, endpoints):
         elif args.case == "recovery":
             from .lan_recovery import exercise
             meta["recovery"] = exercise(peers, args, start_peer)
+        elif args.case == "fun" or (args.case == "replay" and args.route != "finish"):
+            from .lan_arena import play
+            meta.update(route=args.route, limit=args.limit, handoff=args.handoff)
+            meta["races"] = play(peers, args)
         elif args.case == "shop":
             shop(peers[0], peers[1:], args.computers)
         else:
@@ -132,11 +140,14 @@ def main():
     parser.add_argument("--network", choices=["loopback", "lan"], default="loopback")
     parser.add_argument("--degraded", action="store_true")
     parser.add_argument("--swap", action="store_true")
-    parser.add_argument("--case", choices=["lobby", "admission", "shop", "versus", "grid", "replay", "recovery"], default="lobby")
+    parser.add_argument("--case", choices=["lobby", "admission", "incompatible", "shop", "versus", "grid", "replay", "recovery", "fun"], default="lobby")
     parser.add_argument("--at", choices=["lobby", "garage", "loading", "race", "settlement"],
                         default="settlement")
     parser.add_argument("--actor", choices=["guest", "host"], default="guest")
     parser.add_argument("--fault", choices=["leave", "kill", "hang", "kick"], default="leave")
+    parser.add_argument("--route", choices=["death", "capture", "keep"], default="death")
+    parser.add_argument("--handoff", action="store_true", help="retire the first Keep carrier")
+    parser.add_argument("--limit", choices=["minutes", "score"], default="minutes")
     parser.add_argument("--seats", default="11")
     parser.add_argument("--computers", type=int, default=0)
     parser.add_argument("--seed", type=int, default=10000)
@@ -151,7 +162,11 @@ def main():
             parser.error("recovery uses two machines and no CPUs")
         if args.fault == "kick" and (args.at not in ("lobby", "race") or not args.target):
             parser.error("kick targets a guest at the lobby or race panel")
-    if args.fast and args.case == "versus":
+    if args.handoff and (args.case, args.route, args.limit) != ("fun", "keep", "minutes"):
+        parser.error("carrier handoff requires a live timed Keep match")
+    if args.case in ("fun", "replay") and (args.computers or args.course):
+        parser.error("this scenario uses the opening course with no computers")
+    if args.fast and args.case in ("versus", "fun"):
         parser.error("live drivers require the real clock")
     with isolated("analysis.qa_harness.lan_application", args.network, args.degraded) as endpoints:
         run(args, endpoints)

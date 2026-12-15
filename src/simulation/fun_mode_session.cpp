@@ -24,7 +24,7 @@ void FunModeSession::reset() {
     countdown_stage_ = 0;
 }
 
-void FunModeSession::tick() {
+void FunModeSession::tick(bool all_retired) {
     for (auto& bonus : attack_bonus_) {
         if (bonus.started_this_update) bonus.started_this_update = false;
         else if (bonus.ticks > 0) --bonus.ticks;
@@ -46,6 +46,8 @@ void FunModeSession::tick() {
         score_scratch_[i] = score_.score(i);
     }
     limit_.update(!green(), score_scratch_);
+    if (all_retired)
+        limit_.end_match();
     // On the original one-minute CTF trace, remaining time is -1 at tick
     // 7559 and the finish timer is 600. This maps to native update 7560.
     if (finished()) finish_runout_remaining_ = 600U;
@@ -110,7 +112,7 @@ std::vector<FunScoreEvent> FunModeSession::take_score_events() {
     return std::exchange(score_events_, {});
 }
 
-std::vector<FunStanding> FunModeSession::standings() const {
+std::vector<FunStanding> FunModeSession::standings(std::span<const std::uint8_t> ranks) const {
     const std::size_t n = config_.participants;
     std::vector<FunStanding> rows(n);
     for (std::size_t p = 0; p < n; ++p) {
@@ -123,12 +125,26 @@ std::vector<FunStanding> FunModeSession::standings() const {
             else row.eliminations += value;
         }
     }
-    // Negated-score key, ascending. stable_sort keeps participant order for
-    // equal keys; see the header for what the evidence does and does not show.
-    std::stable_sort(rows.begin(), rows.end(), [](const FunStanding& a, const FunStanding& b) {
-        return -a.score < -b.score;
+    if (!ranks.empty() && ranks.size() != n)
+        throw std::invalid_argument("missing Fun rank");
+    std::stable_sort(rows.begin(), rows.end(), [ranks](const FunStanding &a, const FunStanding &b) {
+        if (!ranks.empty())
+            return ranks[a.participant] < ranks[b.participant];
+        return a.score > b.score;
     });
-    for (std::size_t i = 0; i < n; ++i) rows[i].rank = i + 1U;
+    for (std::size_t i = 0; i < n; ++i) {
+        auto &row = rows[i];
+        row.rank = i + 1U;
+        if (config_.mode != FunMode::deathmatch)
+            continue;
+        // 0x445104..13c indexes the matrix through BOTH sorted axes.
+        row.eliminations_by_rank.reserve(n);
+        for (const auto &victim : rows) {
+            const auto value = combat_result(row.participant, victim.participant);
+            row.eliminations_by_rank.push_back(row.participant == victim.participant ? -value
+                                                                                     : value);
+        }
+    }
     return rows;
 }
 

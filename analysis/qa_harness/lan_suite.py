@@ -20,6 +20,15 @@ def cases(group):
         yield "split", "--case grid --seats 21 --network lan --course 1 --computers 5"
         yield "eight", "--case grid --seats 44 --network lan --degraded"
         yield "three", "--case grid --seats 212 --course 1 --computers 3"
+    elif group == "fun":
+        for route in ("death", "capture", "keep"):
+            for limit in ("score", "minutes"):
+                extra = " --network lan" if limit == "score" else ""
+                if route == "keep" and limit == "score":
+                    extra += " --degraded"
+                yield f"{route}-{limit}", f"--case fun --route {route} --limit {limit}{extra}"
+        yield "handoff", "--case fun --route keep --limit minutes --handoff --network lan"
+        yield "split", "--case fun --route keep --limit minutes --seats 21 --network lan"
     elif group == "admission":
         yield "overflow", "--case admission --seats 441"
         yield "compaction", "--case admission --seats 422"
@@ -37,7 +46,7 @@ def cases(group):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("group", choices=["versus", "seats", "admission", "recovery"])
+    parser.add_argument("group", choices=["versus", "seats", "admission", "recovery", "fun"])
     parser.add_argument("--exe", type=Path)
     parser.add_argument("--guest-exe", type=Path)
     parser.add_argument("--only", nargs="+", help="run selected rows for diagnosis")

@@ -30,7 +30,10 @@ LanTrace::LanTrace(const FrontendRaceRecord &record) {
         for (auto owner : record.local_inputs)
             log_ << ' ' << +owner.race_row;
         log_ << std::endl;
-        if (record.versus || record.championship) {
+        if (record.fun_session) {
+            log_ << "S 0 1 2 3 4 5 6 7\n";
+            log_ << "R " << record.arena_rng << '\n';
+        } else if (record.versus || record.championship) {
             const auto &starts =
                 record.versus ? record.versus->starts : record.championship->starts;
             log_ << "S";
@@ -49,7 +52,7 @@ LanTrace::LanTrace(const FrontendRaceRecord &record) {
         std::uint32_t round, tick, seat, value;
         while (in >> round) {
             if (!(in >> tick >> seat >> value) || seat >= scripts_.size() ||
-                tick % lan::ticks_per_input || !round || value > lan::button_mask)
+                tick % lan::ticks_per_input || !round || !lan::valid_command(value))
                 throw std::runtime_error("malformed local LAN input");
             if (round == r.round)
                 scripts_[seat][tick] = static_cast<std::uint16_t>(value);
@@ -92,36 +95,66 @@ void LanTrace::starts(std::span<const simulation::RaceDriverSetup> grid) {
 
 void LanTrace::grid(std::int32_t tick, const simulation::RaceDrivers &race,
                     const simulation::FunVehicleCollisionReport &report) {
-    if (!log_.is_open())
-        return;
-    log_ << "G " << tick << ' ' << race.session(0).countdown_stage() << ' '
-         << race.results().runout_remaining() << ' ' << race.cosmetic_state() << ' '
+    if (log_.is_open())
+        write_grid(tick, race, report, &race, nullptr);
+}
+
+void LanTrace::arena(std::int32_t tick, const simulation::FunDrivers &race,
+                     const simulation::FunVehicleCollisionReport &report) {
+    if (log_.is_open())
+        write_grid(tick, race, report, nullptr, &race);
+}
+
+void LanTrace::write_grid(std::int32_t tick, const simulation::VehicleFleet &race,
+                          const simulation::FunVehicleCollisionReport &report,
+                          const simulation::RaceDrivers *circuit,
+                          const simulation::FunDrivers *arena) {
+    const auto *fun = arena ? &arena->session() : nullptr;
+    const auto *results = circuit ? &circuit->results() : nullptr;
+    const auto stage = arena ? arena->countdown_stage() : circuit->session(0).countdown_stage();
+    const auto timer = fun ? (fun->finished() ? fun->finish_runout_remaining() : 600U)
+                           : results->runout_remaining();
+    log_ << "G " << tick << ' ' << stage << ' ' << timer << ' ' << race.cosmetic_state() << ' '
          << report.contacts << ' ' << race.collected().total() << ' '
          << race.projectiles().hits().size() << '\n';
+    if (fun) {
+        const bool ground = arena->flags() && arena->flags()->ground_flag();
+        const auto &position = arena->flag_position();
+        log_ << "U " << tick << ' ' << arena->gameplay_state() << ' ' << fun->remaining_ticks()
+             << ' ' << fun->score_limit() << ' ' << fun->carrier().value_or(255) << ' '
+             << fun->keep_counter() << ' ' << ground << ' ' << bits(position.x) << ' '
+             << bits(position.y) << ' ' << bits(position.z) << '\n';
+    }
     for (std::size_t i = 0; i < race.size(); ++i) {
         if (tick == -1)
-            log_ << "E " << i << ' ' << bits(race.session(i).config().probe_half_extent) << '\n';
+            log_ << "E " << i << ' ' << bits(race.half_extent(i)) << '\n';
         const auto &c = race.car(i);
-        const auto &d = race.session(i).driver();
-        const auto &results = race.results();
+        const auto *d = circuit ? &circuit->session(i).driver() : nullptr;
+        const auto rank = circuit ? circuit->rank(i) : arena->rank(i);
+        const auto place = circuit ? results->place(i).value_or(0xffffffffU)
+                                   : arena->place(i).value_or(0xffffffffU);
         log_ << "C " << tick << ' ' << i << ' ' << bits(c.pos_x) << ' ' << bits(c.pos_y) << ' '
              << bits(c.vel_x) << ' ' << bits(c.vel_y) << ' ' << bits(c.yaw) << ' '
              << bits(c.ctrl_steer_target) << ' ' << bits(c.ctrl_throttle_target) << ' '
-             << c.ctrl_buttons_target << ' ' << c.current_health << ' ' << race.rank(i) << ' '
-             << results.place(i).value_or(0xffffffffU) << ' ' << c.car_active << ' '
-             << d.laps_started << ' ' << d.checkpoint_progress << ' ' << d.route_remaining << ' '
-             << 0 << ' ' << results.lap_passes(i) << ' '
+             << c.ctrl_buttons_target << ' ' << c.current_health << ' ' << rank << ' ' << place
+             << ' ' << c.car_active << ' ' << (d ? d->laps_started : -1) << ' '
+             << (d ? d->checkpoint_progress : 1) << ' ' << (d ? d->route_remaining : 0) << ' '
+             << (fun ? fun->score(i) : 0) << ' ' << (results ? results->lap_passes(i) : 0) << ' '
              << simulation::original_cpu_vehicle_resource_id(
                     static_cast<std::uint32_t>(race.model(i)),
                     static_cast<std::uint32_t>(race.paint(i)))
                     .value_or(0)
              << ' ' << race.pickup_event(i, false).count << ' ' << race.attack_bonus(i).count << ' '
-             << race.pickup_event(i, true).count << ' ' << d.crossing_flag << ' ' << d.finish_lock;
-        for (auto v : results.destructions().at(i))
-            log_ << ' ' << v;
+             << race.pickup_event(i, true).count << ' ' << (d ? d->crossing_flag : 1) << ' '
+             << (d ? d->finish_lock : c.finish_lock);
+        for (std::size_t j = 0; j < 8; ++j)
+            log_ << ' '
+                 << (results           ? results->destructions().at(i).at(j)
+                     : j < race.size() ? fun->combat_result(i, j)
+                                       : 0);
         log_ << ' ' << bits(c.pos_z) << ' ' << bits(c.vel_z) << '\n';
-        if (results.computer_controlled(i)) {
-            const auto &decision = race.decision(i);
+        if (results && results->computer_controlled(i)) {
+            const auto &decision = circuit->decision(i);
             log_ << "D " << tick << ' ' << i << ' ' << bits(decision.command.steering) << ' '
                  << bits(decision.command.throttle) << ' ' << decision.command.buttons << ' '
                  << decision.nearest << ' ' << decision.segment << '\n';

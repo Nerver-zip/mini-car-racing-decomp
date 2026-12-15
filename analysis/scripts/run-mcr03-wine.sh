@@ -24,7 +24,7 @@ readonly -a NATIVE_DPLAY_FILES=(
 )
 
 usage() {
-  printf 'Usage: %s [--display-mode headless|host] [--launcher] [--smoke-only] [--native-directplay] [--drive] [--paired-capture screens|inputs] [--paired-seats 11] [--skip-trailer-after SECONDS] [--qa-shim-config PATH] [--qa-io-dir DIR] [--click-after SECONDS X Y]... [--qa-click-on CHANNEL BYTES DELAY_MS X Y]... [--qa-trace-bpf] [--click-gated SECONDS X Y REFERENCE|@visible TIMEOUT]... [--move-after SECONDS X Y]... [--key-hold-after SECONDS KEY MILLISECONDS]... [--win32-key-hold-after SECONDS KEY MILLISECONDS]... [--key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--win32-key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--trace-map-call-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-call-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-selector-state-after SECONDS ROW SLOT]... [--trace-course-environment-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-point-query-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-environment-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-loader-after SECONDS]... [--trace-mcr10-seed-boundary-after SECONDS] [--capture-at SECONDS]... [--capture-burst-after SECONDS COUNT INTERVAL_MS]... /path/to/read-only/ISO/mount\n' "$0" >&2
+  printf 'Usage: %s [--display-mode headless|host] [--launcher] [--smoke-only] [--native-directplay] [--drive] [--paired-capture screens|inputs|objectives|delivery] [--paired-seats 11] [--skip-trailer-after SECONDS] [--qa-shim-config PATH] [--qa-io-dir DIR] [--click-after SECONDS X Y]... [--qa-click-on CHANNEL BYTES DELAY_MS X Y]... [--qa-trace-bpf] [--click-gated SECONDS X Y REFERENCE|@visible TIMEOUT]... [--move-after SECONDS X Y]... [--key-hold-after SECONDS KEY MILLISECONDS]... [--win32-key-hold-after SECONDS KEY MILLISECONDS]... [--key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--win32-key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--trace-map-call-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-call-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-selector-state-after SECONDS ROW SLOT]... [--trace-course-environment-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-point-query-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-environment-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-loader-after SECONDS]... [--trace-mcr10-seed-boundary-after SECONDS] [--capture-at SECONDS]... [--capture-burst-after SECONDS COUNT INTERVAL_MS]... /path/to/read-only/ISO/mount\n' "$0" >&2
 }
 
 fail() {
@@ -148,7 +148,7 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     --paired-capture)
-      [[ "${2:-}" =~ ^(screens|inputs)$ ]] || fail '--paired-capture requires screens or inputs'
+      [[ "${2:-}" =~ ^(screens|inputs|objectives|delivery)$ ]] || fail '--paired-capture requires screens, inputs, objectives or delivery'
       PAIRED_CAPTURE="$2"
       shift 2
       ;;
@@ -470,6 +470,10 @@ CAPTURE_DELAY="${MCR03_CAPTURE_DELAY_SECONDS:-6}"
 MAX_TIMEOUT_SECONDS=245
 if [[ -n "$QA_SHIM_CONFIG" || -n "$DRIVE_SCRIPT" ]]; then
   MAX_TIMEOUT_SECONDS=900
+fi
+# A paired ten-race network league with driven races exceeds 900 seconds.
+if [[ -n "$PAIRED_CAPTURE" ]]; then
+  MAX_TIMEOUT_SECONDS=1800
 fi
 # Only the bounded Championship protocols need longer than a two-race
 # observation. A ten-race Moon win has over 206,000 updates before the
@@ -978,8 +982,15 @@ if [[ "$NATIVE_DPLAY" == 1 ]]; then
     strace --help | grep -- '--seccomp-bpf' >/dev/null || fail 'strace lacks --seccomp-bpf support'
     winegcc -o "$RUN_DIR/paired-keys.exe" "$REPO_ROOT/analysis/scripts/mcr03-win32-sendinput.c" -luser32
     [[ -x "$RUN_DIR/paired-keys.exe.so" ]] || fail 'missing paired Win32 input helper'
-    if [[ "$PAIRED_CAPTURE" == inputs ]]; then
-      python3 "$REPO_ROOT/analysis/qa_harness/build_shim.py" --paired --out-root "$RUN_DIR/observer"
+    if [[ "$PAIRED_CAPTURE" == inputs || "$PAIRED_CAPTURE" == objectives || "$PAIRED_CAPTURE" == delivery ]]; then
+      PAIRED_FLAGS=(--paired)
+      if [[ "$PAIRED_CAPTURE" == objectives || "$PAIRED_CAPTURE" == delivery ]]; then
+        PAIRED_FLAGS+=(--objectives)
+        if [[ "$PAIRED_CAPTURE" == delivery ]]; then
+          PAIRED_FLAGS+=(--delivery)
+        fi
+      fi
+      python3 "$REPO_ROOT/analysis/qa_harness/build_shim.py" "${PAIRED_FLAGS[@]}" --out-root "$RUN_DIR/observer"
       overrides+=';dinput=n'
     fi
     DPLAY_ENV_ARGS=(--setenv MCR03_PAIRED "$PAIRED_CAPTURE" --setenv MCR03_SEATS "${PAIRED_SEATS:-11}")

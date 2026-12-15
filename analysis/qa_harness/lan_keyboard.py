@@ -87,6 +87,10 @@ class Pilot:
         while not source.is_file():
             if self.stop.wait(.01):
                 return
+        arena = isinstance(path, dict) and "arena" in path
+        if arena:
+            from .lan_objectives import Driver, objective
+        carrier, flag = 255, None
         controls = {}
         pending = b""
         with source.open("rb") as journal, (self.out / "pilot.log").open("a", buffering=1) as log:
@@ -101,6 +105,9 @@ class Pilot:
                     if f[0] == b"MCRJ1" and int(f[1]) == self.number:
                         for seat, row in enumerate(map(int, f[7:])):
                             if row != 255:
+                                if arena:
+                                    controls[row] = (seat, Driver(path, row, 408+24*seat))
+                                    continue
                                 # Launch the nonzero row first. Each driver follows
                                 # the road using its own yaw and offset from the line.
                                 # The first model can catch the second in
@@ -110,12 +117,20 @@ class Pilot:
                                 controls[row] = (seat, Control(path, row, delay))
                     if not controls:
                         continue
+                    if f[0] == b"U" and arena:
+                        carrier, flag = objective(f)
                     if f[0] == b"F":
                         return
                     if f[0] == b"C" and int(f[2]) in controls:
                         tick, row = int(f[1]), int(f[2])
                         seat, driver = controls[row]
-                        mask = driver.command(tick, f)
+                        if arena:
+                            if tick % 4 != 3:
+                                continue
+                            pos = tuple(floating(int(v)) for v in f[3:5])
+                            mask = driver.next(tick, pos, floating(int(f[7])), carrier, flag)
+                        else:
+                            mask = driver.command(tick, f)
                         names = (keyboard.held - set(KEYS[seat])) | {
                             key for bit, key in enumerate(KEYS[seat]) if mask & (1 << bit)}
                         if names != keyboard.held:

@@ -107,6 +107,15 @@ void DriveScene::render_player_view(std::size_t subject_row,
         hud.fun_rear_ammo = view_hud.rear_ammo;
         hud.fun_extra_id = view_hud.extra_id;
         hud.fun_extra_ammo = view_hud.extra_ammo;
+        if (viewer.options.sandbox_course) {
+            hud.fun_score = view_hud.score;
+            hud.fun_banners = {};
+            hud.fun_banners.attack_bonus_ticks = view_hud.attack_bonus_ticks;
+            hud.fun_banners.attack_bonus_combo = view_hud.attack_bonus_combo;
+            hud.fun_banners.ammo_up_ticks = view_hud.ammo_ticks;
+            hud.fun_banners.armor_up_ticks = view_hud.armor_ticks;
+            hud.fun_banners.race_tick = static_cast<int>(rendered_tick);
+        }
         hud.versus_banners = {};
         hud.versus_banners.race_tick = static_cast<int>(rendered_tick);
         hud.versus_banners.wrong_way = view_hud.wrong_way;

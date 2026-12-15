@@ -99,7 +99,7 @@ void RaceCompositor::draw_plumes() {
 void RaceCompositor::queue_impacts() {
     // The Fun encounter uses a separate target fireball path.
     // Versus submits these attachments to the shared queue below.
-    if (!viewer.versus_session && art.laser_impact_sprite_bank)
+    if (!viewer.grid_session && art.laser_impact_sprite_bank)
         for (const auto &effect : visuals.laser_impact_visuals) {
             if (effect.frame >= art.laser_impact_sprite_bank->frames.size()) continue;
             const auto &sprite = art.laser_impact_sprite_bank->frames[effect.frame];
@@ -160,9 +160,9 @@ void RaceCompositor::queue_impacts() {
         if (!projected) return;
         const int left = (*projected)[0] - viewer.course.camera[0] + sprite.x_offset;
         const int top = (*projected)[1] - viewer.course.camera[1] + sprite.y_offset;
-        if (viewer.versus_session && (left >= static_cast<int>(viewer.course.raster.width) ||
-                                      top >= static_cast<int>(viewer.course.raster.height) ||
-                                      left + sprite.width <= 0 || top + sprite.height <= 0))
+        if (viewer.grid_session && (left >= static_cast<int>(viewer.course.raster.width) ||
+                                    top >= static_cast<int>(viewer.course.raster.height) ||
+                                    left + sprite.width <= 0 || top + sprite.height <= 0))
             return;
         std::optional<render::NativeVisibilityRuns> cover;
         if (viewer.course.visibility) {
@@ -194,7 +194,7 @@ void RaceCompositor::queue_impacts() {
     for (const auto &record : visuals.nitro_flames)
         queue_sprite({record.position, 12U, record.frame, record.layer, false},
                      art.slot12_sprite_bank);
-    if (viewer.versus_session)
+    if (viewer.grid_session)
         for (const auto &effect : visuals.laser_impact_visuals) {
             queue_sprite({effect.position, 16U, effect.frame, effect.layer},
                          art.laser_impact_sprite_bank);
@@ -207,7 +207,8 @@ void RaceCompositor::queue_impacts() {
         case 12U: bank_slot = &art.slot12_sprite_bank; break;
         case 13U: bank_slot = &art.impact_slot13_sprite_bank; break;
         case 14U:
-            if (viewer.versus_session) bank_slot = &art.fire_slot14_sprite_bank;
+            if (viewer.grid_session)
+                bank_slot = &art.fire_slot14_sprite_bank;
             break;
         case 15U: bank_slot = &art.emp_hit_sprite_bank; break;
         case 16U: bank_slot = &art.laser_impact_sprite_bank; break;
@@ -215,7 +216,8 @@ void RaceCompositor::queue_impacts() {
         case 19U: bank_slot = &art.impact_slot19_sprite_bank; break;
         case 20U: bank_slot = &art.impact_slot20_sprite_bank; break;
         case 24U:
-            if (viewer.versus_session) bank_slot = &art.fire_sprite_bank;
+            if (viewer.grid_session)
+                bank_slot = &art.fire_sprite_bank;
             break;
         default: break;
         }

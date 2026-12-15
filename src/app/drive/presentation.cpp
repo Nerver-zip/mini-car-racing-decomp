@@ -1,4 +1,5 @@
 #include "loop.hpp"
+#include "mcr/app/race_session.hpp"
 
 #include "mcr/app/native_original_drive_loop.hpp"
 #include "mcr/simulation/time_trial_session.hpp"
@@ -13,7 +14,7 @@
 namespace mcr::app::drive {
 
 void DriveLoop::publish_scene() {
-    fun.publish_effects(versus ? &*versus : nullptr);
+    fun.publish_effects(fleet());
     race.callbacks.update_scene(presentation_state(), race.skidmarks, race.smoke_pool);
     ++scene_updates;
     race.scene_changed = false;
@@ -77,6 +78,13 @@ bool DriveLoop::finish_race() {
         }
         race.options.time_trial->best_record_ticks = result.best_record_ticks;
         reset_active_session();
+    }
+    if (arena && arena->ready_for_results()) {
+        auto &record = *race.options.network_race;
+        record.arena_rng = arena->gameplay_state();
+        record.fun_standings = arena->standings();
+        drive_exit = NativeOriginalDriveLoopExit::race_finished;
+        return true;
     }
     if (versus && versus->results().race_finished()) {
         if (race.callbacks.on_versus_finish) race.callbacks.on_versus_finish(*versus);

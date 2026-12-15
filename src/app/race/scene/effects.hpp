@@ -28,6 +28,7 @@ struct WorldVisuals {
     std::vector<simulation::FunRearMineWorld::Mine> rear_mines;
     bool flag_placement_failed{};
     bool flag_carried{};
+    std::optional<formats::AsphaltDuellCoursePoint> carried_position;
     bool capture_mode{};
     std::optional<simulation::FunCaptureLine> capture_line;
     struct CollisionSpark {

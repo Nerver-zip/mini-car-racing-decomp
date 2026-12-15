@@ -59,6 +59,8 @@ add_library(mcr_vehicle_simulation STATIC
   src/simulation/fun_participant_combat.cpp
   src/simulation/fun_vehicle_collision_pass.cpp
   src/simulation/race_driver.cpp
+  src/simulation/vehicle_fleet.cpp
+  src/simulation/fun_drivers.cpp
   src/simulation/versus_results.cpp
   src/simulation/versus_roster.cpp
   src/simulation/championship_restore.cpp

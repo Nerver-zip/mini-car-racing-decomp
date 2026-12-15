@@ -60,7 +60,7 @@ void RaceCompositor::load_object_textures() {
 }
 
 void RaceCompositor::queue_versus_debris() {
-    if (viewer.versus_session && viewer.destruction_assets && !fleet.states.empty()) {
+    if (viewer.grid_session && viewer.destruction_assets && !fleet.states.empty()) {
         std::vector<render::NativeRaceDebris> pieces;
         const bool per_driver =
             viewer.frontend_record && viewer.frontend_record->has_driver_scenes();

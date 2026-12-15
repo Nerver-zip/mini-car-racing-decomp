@@ -10,8 +10,8 @@ bool owned(const Room &room, PeerId peer, const Buttons &buttons) noexcept {
     for (std::size_t i = 0; i < buttons.size(); ++i) {
         if (!buttons[i])
             continue;
-        if (buttons[i] > button_mask || i >= room.drivers.size() || room.drivers[i].peer != peer ||
-            !room.drivers[i].active)
+        if (!valid_command(buttons[i]) || i >= room.drivers.size() ||
+            room.drivers[i].peer != peer || !room.drivers[i].active)
             return false;
     }
     return true;

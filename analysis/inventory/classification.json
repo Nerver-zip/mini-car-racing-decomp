@@ -10,9 +10,9 @@
  },
  "category_total": 1359,
  "confidence_counts": {
-  "high": 747,
+  "high": 748,
   "low": 146,
-  "medium": 466
+  "medium": 465
  },
  "functions": [
   {
@@ -2306,21 +2306,24 @@
   {
    "body_size": 65,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x0000ed70",
    "entry_va": "0x0040ed70",
    "id": "fn_0040ed70",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040ed70",
    "outgoing_code_refs": 3,
    "primary_category": "game_logic",
    "qualified_name": "FUN_0040ed70",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "rendering",
+    "vehicle_data"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -15244,7 +15247,7 @@
   {
    "body_size": 269,
    "classification_basis": [
-    "Pops queued network input groups and applies seat commands before the simulation step. See MCR-16-NETWORK.md."
+    "Consumes eight-row input groups. Independent length and tag checks at 0x448105..114 can leave one driver's controls untouched. See MCR-16-NETWORK.md."
    ],
    "classification_confidence": "high",
    "classification_rule": "R-MANUAL",
@@ -28180,7 +28183,7 @@
  ],
  "generated_by": "mcr_preservation_audit.py",
  "inventory_schema_version": "1.0.0",
- "mapped_function_count": 334,
+ "mapped_function_count": 335,
  "rules_version": "1.0.0",
  "subsystem_tag_counts": {
   "analysis/evidence/QA-STATE-ORACLE.md": 1,
@@ -28195,11 +28198,11 @@
   "persistence": 59,
   "physics": 40,
   "race_lifecycle": 24,
-  "rendering": 121,
+  "rendering": 122,
   "resources": 51,
   "startup": 64,
   "timing": 6,
-  "vehicle_data": 37,
+  "vehicle_data": 38,
   "windowing": 23
  },
  "unclassified_count": 146,

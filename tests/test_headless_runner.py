@@ -354,7 +354,7 @@ class RunnerSafetyTest(unittest.TestCase):
               "--qa-shim-config", "anything"), "cannot be combined"),
             (("--paired-capture", "inputs", "--native-directplay", "--drive",
               "--click-after", "2", "10", "10"), "accepts driver inputs only"),
-            (("--paired-capture", "../../config"), "screens or inputs"),
+            (("--paired-capture", "../../config"), "screens, inputs, objectives or delivery"),
             (("--paired-seats", "51"), "one digit per peer"),
             (("--paired-seats", "21"), "requires --paired-capture"),
         ):
@@ -368,6 +368,10 @@ class RunnerSafetyTest(unittest.TestCase):
         from analysis.qa_harness.build_shim import build_shim
         with self.assertRaisesRegex(ValueError, "separate run directory"):
             build_shim(paired=True)
+        with self.assertRaisesRegex(ValueError, "paired input"):
+            build_shim(self.bin, objectives=True)
+        with self.assertRaises(ValueError):
+            build_shim(self.bin, delivery=True)
         with self.assertRaisesRegex(ValueError, "offline QA options"):
             build_shim(self.bin, paired=True, circuit_ledger=True)
 

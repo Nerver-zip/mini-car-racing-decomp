@@ -416,7 +416,7 @@ void admission() {
     transfer(g, h, 4, 1);
     transfer(h, third, 1, 5);
     REQUIRE(third.room().drivers.size() == 5 && third.room().drivers[4].id == keep);
-    Session legacy({2, 1, 0});
+    Session legacy({1, 1, 0});
     REQUIRE(legacy.join(7, {{"Old", 1}}));
     transfer(legacy, h, 6, 1, false);
     transfer(h, legacy, 1, 6);

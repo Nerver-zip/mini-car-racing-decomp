@@ -13,15 +13,16 @@ tags:
 
 **MCR-16 is in progress.** The
 [paired reference](../analysis/evidence/MCR-16-NETWORK.md) covers
-lobby roles, Versus, timed Fun modes and the first Championship races. Run the [paired harness](QA-HARNESS.md#paired-original-lan-observations)
+lobby roles, Versus, timed and scored Fun matches and the first Championship races. Run the [paired harness](QA-HARNESS.md#paired-original-lan-observations)
 only in the authorized, isolated environment. The [portable session](../include/mcr/lan/session.hpp)
 and [wire format](../formats/NATIVE-LAN.md) have headless coverage in
 `lan-session` and `lan-protocol`. The [Linux adapter](../src/platform/lan_linux.cpp) and native lobby drive
-real sockets. Linux games can play Versus, compare earnings and rematch.
-The [LAN report](MCR-16-LAN-REPORT.md) covers real-keyboard driving,
-three machines on private loopback, two namespaces on a virtual LAN and
-the first strict original comparisons. Continue with network Fun matches
-and Championship. DirectPlay is used only for reference observations.
+real sockets. Linux games support Versus and three human-only Fun
+modes. The [LAN report](MCR-16-LAN-REPORT.md) covers real-keyboard
+driving, three processes on private loopback, two namespaces on a
+virtual LAN, failure recovery and original comparisons. Continue with
+network Championship. Keep the [delivery evidence](../analysis/evidence/MCR-16-NETWORK.md#per-seat-delivery)
+separate from the earlier traces without per-driver command presence. DirectPlay is used only for reference observations.
 
 **Offline Championship is playable through the ending.** Start with
 [release readiness](MCR-15-CHAMPIONSHIP-REPORT.md#release-readiness)

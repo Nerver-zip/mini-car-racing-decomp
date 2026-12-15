@@ -5,6 +5,7 @@ from pathlib import Path
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from analysis.qa_harness import lan_arena
 from analysis.qa_harness import lan_differential as cross
 from analysis.qa_harness import lan_journal as native
 from analysis.qa_harness.lan_ticks import CAR
@@ -122,6 +123,68 @@ class JournalTest(unittest.TestCase):
         menus[0][0][6] += 1
         with self.assertRaises(ValueError):
             native.check_versus([result], menus, natural=True)
+
+    def test_arena_per_tick_objectives(self):
+        def arena(peer):
+            lines = []
+            for line in script(peer).replace("882 0 1 3456", "882 0 4 3456").splitlines():
+                lines.append(line)
+                if line.startswith("G "):
+                    tick = int(line.split()[1])
+                    lines.append(f"U {tick} 8 0 10 1 221 0 0 0 0")
+            return "\n".join(lines)+"\n"
+        for i, path in enumerate(self.paths, 1):
+            path.write_text(arena(i))
+        race, = native.verify(self.paths, 1)
+        self.assertEqual(race["objectives"], [(-1, 1)])
+        journal, = native.rounds(self.paths[0])
+        source = [dict(round=1, tick=max(0, t), remaining=0, duration=0,
+                       limit=10, variant=2, owner=1, keep_counter=221, flag_x=0, flag_y=0, flag_z=0) for t in range(-1, 6)]
+        self.assertFalse(cross.objective_frames(journal, source)["mismatches"])
+        source[2]["flag_x"] = 0x3f800000
+        report = cross.objective_frames(journal, source)
+        self.assertEqual(report["max_abs"]["flag_x"], 1)
+        self.assertEqual(report["first"]["field"], "flag_x")
+        source[2]["flag_x"] = 0
+        source[4]["owner"] = 0
+        report = cross.objective_frames(journal, source)
+        self.assertEqual((report["first"]["field"], report["first"]["tick"]), ("owner", 3))
+        for fault in ("", "U 1 8 0 10 2 221 0 0 0 0\n", "U 1 8 0 10 1 221 1 1 1 1\n"):
+            self.paths[1].write_text(arena(2).replace("U 1 8 0 10 1 221 0 0 0 0\n", fault))
+            with self.assertRaises(ValueError):
+                native.verify(self.paths, 1)
+
+        for tick in (-1, 3):
+            for i, path in enumerate(self.paths, 1):
+                path.write_text(arena(i).replace(f"U {tick} 8 0 10 1", f"U {tick} 8 0 10 2"))
+            with self.assertRaisesRegex(ValueError, "carrier"):
+                native.verify(self.paths, 1)
+
+    def test_arena_award_clock_and_owner(self):
+        def fixture(winner=1, first_lock=1, duration=600):
+            j = native.Journal((1, 1, 0, 0, 3, 0, 0, 255, 255, 255), count=2)
+            j.stamps = list(range(duration))
+            for tick in range(-1, duration):
+                owner = 1 if tick < 0 else 255
+                j.shared.append(("G", tick, 0, 600-max(0, tick), 0, 0, 0, 0))
+                j.shared.append(("U", tick, 8, 0, 1, owner, 1, int(owner == 255), 0, 0, 0))
+                for row in range(2):
+                    car = dict.fromkeys(CAR, 0)
+                    car["score"] = int(row == winner and tick >= 0)
+                    car["finish_lock"] = int(tick >= first_lock)
+                    car["rank"] = row if tick < 1 else 1-row
+                    car["place"] = 0xffffffff if tick < 1 else (row if tick == 1 else 1-row)
+                    j.shared.append(("C", tick, row, *car.values()))
+                if tick >= 0:
+                    j.shared.append(("T", tick))
+            return j
+
+        good = lan_arena.first_match(fixture(), False)
+        self.assertEqual(good, {"score_changes": [(0, 1, 1)], "expiry": 0})
+        for options, why in ((dict(winner=0), "non-carrier"), (dict(first_lock=2), "lock"),
+                             (dict(duration=599), "runout")):
+            with self.assertRaisesRegex(RuntimeError, why):
+                lan_arena.first_match(fixture(**options), False)
 
     def test_masks(self):
         car = dict(buttons=19, throttle=0x3f800000, steer=0xbf800000)

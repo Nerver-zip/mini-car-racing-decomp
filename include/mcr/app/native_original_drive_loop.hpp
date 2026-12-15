@@ -2,21 +2,22 @@
 
 #include "mcr/app/championship_input.hpp"
 
-#include <array>
 #include "mcr/simulation/combat_cues.hpp"
-#include "mcr/simulation/race_driver.hpp"
-#include "mcr/simulation/original_vehicle_replay.hpp"
-#include "mcr/simulation/time_trial_session.hpp"
-#include "mcr/simulation/fun_mode_session.hpp"
-#include "mcr/simulation/fun_flag_world.hpp"
-#include "mcr/simulation/fun_gameplay_rng.hpp"
-#include "mcr/simulation/fun_refill_world.hpp"
-#include "mcr/simulation/fun_front_projectile_world.hpp"
-#include "mcr/simulation/fun_laser_impact_effects.hpp"
+#include "mcr/simulation/fun_drivers.hpp"
 #include "mcr/simulation/fun_emp_impact_effects.hpp"
-#include "mcr/simulation/fun_projectile_impact_effects.hpp"
+#include "mcr/simulation/fun_flag_world.hpp"
+#include "mcr/simulation/fun_front_projectile_world.hpp"
+#include "mcr/simulation/fun_gameplay_rng.hpp"
+#include "mcr/simulation/fun_laser_impact_effects.hpp"
+#include "mcr/simulation/fun_mode_session.hpp"
 #include "mcr/simulation/fun_participant_combat.hpp"
+#include "mcr/simulation/fun_projectile_impact_effects.hpp"
 #include "mcr/simulation/fun_rear_mine_world.hpp"
+#include "mcr/simulation/fun_refill_world.hpp"
+#include "mcr/simulation/original_vehicle_replay.hpp"
+#include "mcr/simulation/race_driver.hpp"
+#include "mcr/simulation/time_trial_session.hpp"
+#include <array>
 
 #include <SDL3/SDL.h>
 
@@ -77,6 +78,7 @@ struct NativeOriginalDriveLoopCallbacks {
     std::function<void(const simulation::TimeTrialSession&)> on_session;
     std::function<void(const simulation::FunModeSession&)> on_fun_session;
     std::function<void(const simulation::RaceDrivers&)> on_versus;
+    std::function<void(const simulation::FunDrivers &)> on_arena;
     simulation::RaceDrivers::SkidEmitter on_versus_skid;
     std::function<void(const simulation::RaceDrivers&)> on_versus_finish;
     std::function<void(simulation::FunScoreEvent, std::uint64_t)> on_fun_score_event;

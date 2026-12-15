@@ -42,6 +42,13 @@ python3 -m analysis.qa_harness.lan_original withdraw --capture inputs
 python3 -m analysis.qa_harness.lan_original death --capture inputs
 python3 -m analysis.qa_harness.lan_original capture --capture inputs
 python3 -m analysis.qa_harness.lan_original keep --capture inputs
+cmake --build --preset core --target mcr_course_graph
+python3 -m analysis.qa_harness.lan_original death --capture objectives
+python3 -m analysis.qa_harness.lan_original capture --capture objectives
+python3 -m analysis.qa_harness.lan_original keep --capture objectives
+# Also capture per-seat command delivery for turning and off-road replays.
+python3 -m analysis.qa_harness.lan_original capture --capture delivery
+python3 -m analysis.qa_harness.lan_original keep --capture delivery
 python3 -m analysis.qa_harness.lan_original championship --capture inputs
 python3 -m analysis.qa_harness.lan_ticks "$run"
 python3 -m analysis.qa_harness.lan_ticks "$run" --repeat "$repeat"
@@ -82,6 +89,36 @@ lengths, which fail a complete comparison. Local wall time, key polls,
 requested keys and failed queue polls stay outside the shared comparison.
 A different repeat seed is reported as a difference. Do not infer exact
 repeatability from agreement between peers in one run.
+
+For the three Fun routes, `inputs` runs the one-minute match and
+`objectives` runs a score-limited match with a pair of feedback drivers.
+The Deathmatch driver buys five charges, backs up and turns towards the
+second car. Shots can miss. The flag drivers use the first arena's
+course graph and the observed flag position. Keep awards a point for
+each completed hold interval. The lowest selectable limit means ten
+Keep points and one point in either other mode. An unsuccessful pilot,
+timeout or missed end panel counts as incomplete. Never splice runs.
+
+With `objectives`, check both files for each peer. The second stream
+starts with LNF2. It has eleven little-endian 32-bit words per LNP3
+sample, in order of round, tick, variant, score limit, duration,
+remaining time, owner (all bits set for nobody), three float coordinate
+words, then the active Keep counter. Deathmatch positions and an
+inactive counter are canonical zero. The reader checks every timestamp,
+all three coordinates (also while carried), bounds on ownership, row
+count and inactive fields. See [scope and reference instructions](../analysis/evidence/MCR-16-NETWORK.md#fun-objectives-and-the-runout-boundary).
+
+The optional `delivery` observer includes the same LNP3 and LNF2
+records plus `delivery.bin`. This file starts with LND1. Each four-tick
+window contributes four little-endian 32-bit words giving the round,
+window start tick, delivered-seat bits and retired-seat bits. The
+observer reads only the presence, tag and sentinel tests on the group
+returned at RVA `480ea`. It writes the masks after the caller releases
+the queue lock. The reader rejects missing, extra or overlapping masks.
+Keep each independent repeat on the same observer. LNP3 alone cannot
+distinguish an unchanged target from a missing control update in a
+nonempty group. A missing row and a zero key mask have different
+effects on a sliding car. See [the original queue](../analysis/evidence/MCR-16-NETWORK.md#per-seat-delivery).
 
 ## Native LAN checks
 
@@ -135,6 +172,8 @@ python3 -m analysis.qa_harness.lan_suite versus
 python3 -m analysis.qa_harness.lan_suite seats
 python3 -m analysis.qa_harness.lan_suite admission
 python3 -m analysis.qa_harness.lan_suite recovery
+cmake --build --preset release --target mcr_course_graph
+python3 -m analysis.qa_harness.lan_suite fun
 ```
 
 For Versus the supervisor additionally recomputes the earnings from
@@ -157,8 +196,17 @@ The resumed race after a dropped guest must settle. A failed barrier
 must leave all accounts uncommitted. Timing limits below apply to
 the live races, independently of these fault injections.
 
+The Fun group drives both limit types on each route with live keys.
+It checks a second match, a split view and a carrier surrender followed
+by a new scorer. The arena `U` record after each `G` gives the tick,
+gameplay RNG, remaining time, limit, carrier (255 if absent), Keep
+counter, ground presence and three position words. The referee checks
+each participant's place, eliminations, self-destructions, score,
+cumulative points and balance. Journal samples include initialization
+and runout, including the last step before Results.
+
 For a **separate** strict comparison use one completed, verified original
-`finish` directory. This replays delivered commands. It cannot replace
+`finish`, `death`, `capture` or `keep` directory. This replays delivered commands. It cannot replace
 the independent keyboard test.
 
 ```sh

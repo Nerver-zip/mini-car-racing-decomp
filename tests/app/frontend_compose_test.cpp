@@ -265,11 +265,12 @@ int main() {
                     if (a.at(x, y) != b.at(x, y)) return true;
             return false;
         };
-        const auto compose = [&](const std::vector<app::PostRaceRow>& rows) {
+        const auto compose = [&](const std::vector<app::PostRaceRow> &rows,
+                                 bool deathmatch = true) {
             app::FrontendNavigationState results;
             results.screen = app::FrontendScreen::race_results;
             results.post_race.fun_result = true;
-            results.post_race.fun_deathmatch_result = true;
+            results.post_race.fun_deathmatch_result = deathmatch;
             results.post_race.rows = rows;
             render::FrontendCanvas canvas;
             app::compose_frontend_screen(canvas, results_assets, results, {});
@@ -313,7 +314,14 @@ int main() {
         const auto duel = compose({self_row, cpu_row});
         CHECK(band_differs(duel, empty, 198));
         CHECK(band_differs(duel, solo, 198));
-        CHECK(!band_differs(duel, solo, 178));
+        CHECK(band_differs(duel, solo, 178)); // Additional victim column.
+        CHECK(band_differs(duel, solo, 148));
+        // Two flag-mode rows. The player and points centers are 338 and 438.
+        const auto flag = compose({self_row, cpu_row}, false);
+        CHECK(flag.at(332, 184) == 0U);
+        CHECK(flag.at(333, 184) != 0U);
+        CHECK(flag.at(435, 184) != 0U);
+        CHECK(flag.at(434, 204) != 0U);
 
         // "Accidents" is measured with 8-pixel advances, then drawn
         // in the small font. It overlaps its neighbors at both edges.
@@ -328,6 +336,9 @@ int main() {
         CHECK(rating_canvas.at(247, 148) < rating_canvas.at(246, 148));
         CHECK(rating_canvas.at(323, 148) < rating_canvas.at(324, 148));
         CHECK(rating_canvas.at(530, 148) == rating_canvas.at(500, 148));
+        const auto headers = compose({self_row, cpu_row});
+        CHECK(headers.at(400, 148) == headers.at(170, 148));
+        CHECK(headers.at(400, 148) < headers.at(620, 148));
     }
 
     return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;

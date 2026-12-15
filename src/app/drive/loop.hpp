@@ -43,6 +43,16 @@ class DriveLoop {
     std::optional<simulation::TimeTrialSession> trial;
 
     std::optional<simulation::RaceDrivers> versus;
+    std::optional<simulation::FunDrivers> arena;
+    [[nodiscard]] simulation::VehicleFleet *fleet() {
+        if (arena)
+            return &*arena;
+        return versus ? &*versus : nullptr;
+    }
+    void start_arena();
+    void publish_arena();
+    void publish_objects(const simulation::VehicleFleet &grid, std::size_t local_row);
+    void grid_effects(const simulation::VehicleFleet &grid);
     std::array<simulation::RaceRequest, 8> race_inputs{};
     bool log_versus{};
     bool log_commands{};

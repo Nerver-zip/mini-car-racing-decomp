@@ -70,6 +70,7 @@ struct FrontendRaceRecord {
         std::string cpu_name;
     };
     std::vector<CircuitFinish> circuit_finish;
+    std::uint32_t arena_rng{}; // session-owned stream, advanced by the network match
     // Present for both practice and network Fun matches.
     std::optional<simulation::FunModeSessionConfig> fun_session;
     // Per-participant results from the finished session, in standings order.
@@ -143,6 +144,7 @@ class RaceSession {
     lan::Generation generation_{};
     std::uint32_t network_round_{};
     bool pending_{};
+    std::uint32_t arena_rng_{};
     std::optional<VersusSettings> versus_;
     std::optional<ChampionshipSession> championship_;
 };

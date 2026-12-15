@@ -80,13 +80,15 @@ void fun_return() {
               race.record.fun_session->limit == 3 && race.record.fun_loadout->motor == 2 &&
               race.record.fun_equipment->rear_remaining == 2,
           "Fun world, limit and equipment");
-    race.record.fun_standings = {{1, 9, 4, 2, 1}, {0, 2, 3, 1, 2}};
+    race.record.fun_standings = {{1, 9, 4, 2, 1, {-2, 4}}, {0, 2, 3, 1, 2, {3, -1}}};
     const auto result = session.complete(state, std::move(race), RaceExit::finished);
     const auto &report = state.post_race;
     check(result.keep_running && !result.save_profile && report.fun_deathmatch_result &&
               report.fun_result && report.rows.size() == 2 &&
               report.rows[0].name == "Participant 2" && report.rows[1].name == "Player" &&
-              report.rows[1].total == 3 && report.rows[1].rank == 2 && report.rows[1].points == 2,
+              report.rows[0].total == 2 && report.rows[0].eliminations_by_rank.at(1) == 4 &&
+              report.rows[1].eliminations_by_rank.at(1) == -1 && report.rows[1].total == 2 &&
+              report.rows[1].rank == 2 && report.rows[1].points == 2,
           "Fun standings and eliminations");
     (void)apply_frontend_action(state, FrontendAction::championship_results_ok);
     (void)apply_frontend_action(state, FrontendAction::overall_rating_ok);

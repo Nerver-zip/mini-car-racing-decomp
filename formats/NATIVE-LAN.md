@@ -58,7 +58,7 @@ local seat ordinal, label, original profile slot and current grid position.
 | 2 | State | u32 recipient, Room |
 | 3 | Request | u32 revision, u8 operation, u32 driver, u8 value, u8 category, text up to 49 bytes |
 | 4 | Loaded | u64 frozen setup digest |
-| 5 | Input | u32 first tick divisible by 4, eight u16 game command masks |
+| 5 | Input | u32 first tick divisible by 4, eight u16 game commands |
 | 6 | Bundle | Input, u8 retirement mask by participant |
 | 7 | Check | u32 first tick, four u64 shared state digests |
 | 8 | Vote | u32 end of last window, u64 settlement digest |
@@ -68,7 +68,8 @@ local seat ordinal, label, original profile slot and current grid position.
 | 12 | Listing | u32 nonce, Compatibility, host name, mode, u8 humans, u16 TCP port, u16 session protocol version |
 
 Compatibility is u32 rules, u32 feature bits and u64 game content
-fingerprint. Rules version 1 requires lockstep (bit 0). Match data and
+fingerprint. Rules version 2 adds Fun matches to the original native
+Versus rules and requires lockstep (bit 0). Match data and
 rules exactly before admission. The receiver checks required feature bits.
 OS, CPU, executable, file locations and input bindings stay private.
 A seat contains a nonblank name up to 16 bytes, then u8 emblem 0 through 12.
@@ -144,6 +145,15 @@ windows with their original retirement masks before displaying the panel.
 A finish in that prefix takes precedence over the pause. Commands for dropped and surrendered drivers are
 retired explicitly in new windows.
 
+Each live human normally supplies the keys as a mask. Bits in order
+from 0 to 8 are forward, reverse, left, right, three front channels,
+extra and rear. Zero releases all keys. The standalone value 0x200
+means retain the previously latched controls for one window. Reject
+all larger values. Reference replays use this command when a verified
+original queue group omits a human seat. This lets throttle decay, for
+example on an oil patch. The live sender always transmits a fresh key
+sample. A timeout never synthesizes a retain command.
+
 Digests use FNV-1a 64 over explicit little-endian fields. Floating point
 values are represented by IEEE binary32 or binary64 bits. Strings in
 digests carry a u32 byte length. No padding, camera, audio or private UI.
@@ -152,6 +162,28 @@ tick order, and every Vote before accepting settlement. A different
 state, tick or proposed ledger terminates the round without new awards.
 Credit and point balances in the results State are checked against the
 client's local proposal. A new race resets the window queues and votes.
+
+For arenas, all drivers are humans. A player selects the limit type
+and the host confirms an integer value in 1..100. In time mode, use
+7,200 ticks per minute, decrement on green and end below zero. In score
+mode multiply the value by ten for Keep the Flag. The other two modes
+use the value directly. Detect exact equality. A collective surrender
+also ends a match. The first step after expiry locks input. Publish
+Results after the runout counter reaches one.
+
+A new arena starts from the shared gameplay generator carried from the
+preceding match. The arena check includes the current limit, countdown,
+expiry, flag location, carrier, hold counter, each participant's score
+and retirement, event timers, the destruction matrix, ranks and places.
+Start from the previous rank order. Sort by descending score using
+pair exchanges for strictly higher scores. Sample these keys after
+eliminations and before flag awards. During runout each place reflects
+the previous step's rank. Both modes of
+play also compare vehicle, inventory, course object, collision and
+projectile state. The Fun vote includes the sorted rows and the signed
+Deathmatch cells in display order. Add the match scores to cumulative
+points once. After Rating the peer waits for the others at the course
+selector. The host picks a new arena with the existing purchases.
 
 Heartbeat interval is 500 ms. Ten seconds of silence or lack of racing
 progress triggers a timeout. If a guest's last packet trails the last

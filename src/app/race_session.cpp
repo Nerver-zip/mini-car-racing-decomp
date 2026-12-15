@@ -123,10 +123,9 @@ void publish_fun_results(FrontendNavigationState &state, const FrontendRaceRecor
     report.fun_deathmatch_result = record.fun_session->mode == simulation::FunMode::deathmatch;
     for (const auto &standing : record.fun_standings) {
         PostRaceRow row;
-        // FUN-MODE-RULE-STATIC, prepared duel. The displayed kill total
-        // counts credited eliminations. Self-destruction display is unverified.
-        row.kills = static_cast<std::int32_t>(standing.eliminations);
-        row.total = row.kills;
+        row.kills = standing.eliminations;
+        row.total = standing.total();
+        row.eliminations_by_rank = standing.eliminations_by_rank;
         row.rank = static_cast<std::int32_t>(standing.rank);
         row.points = standing.score;
         const bool self = standing.participant == 0;

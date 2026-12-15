@@ -226,8 +226,11 @@ static void original_barrier_pass(
             // 0x409dda..0x409e92 narrows coefficient, local velocity,
             // and both results before publishing them in QWORD fields.
             const double coeff = stored(0.99F + 0.5 * v_dot_n);
-            const double normal = stored(-(vx * nx + vy * ny) * coeff);
-            const double tangent = stored((vy * nx - vx * ny) * coeff);
+            // 0x409e20 negates the first product before FSUBP.
+            // 0x409e52 negates the stored tangent. Moving either FCHS
+            // across a subtraction can change a resting car's zero sign.
+            const double normal = stored((-(vx * nx) - vy * ny) * coeff);
+            const double tangent = -stored((vx * ny - vy * nx) * coeff);
             state.vel_x = stored(normal * nx - tangent * ny);
             state.vel_y = stored(normal * ny + tangent * nx);
 

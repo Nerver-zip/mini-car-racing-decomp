@@ -17,12 +17,11 @@ namespace mcr::app::race {
 
 namespace {
 
-std::optional<DialogAssets> prepare_dialogs(const Options &options, DatFile &dat,
-                                            bool versus_session, bool has_replay) {
+std::optional<DialogAssets> prepare_dialogs(const Options &options, DatFile &dat, bool grid_session,
+                                            bool has_replay) {
     if (!options.frontend_session) return std::nullopt;
-    if (!options.drive_mode ||
-        (!options.time_trial && !options.sandbox_course && !versus_session) || has_replay ||
-        options.legacy_drive_mode) {
+    if (!options.drive_mode || (!options.time_trial && !options.sandbox_course && !grid_session) ||
+        has_replay || options.legacy_drive_mode) {
         throw std::invalid_argument("--frontend-session requires an interactive race");
     }
     return load_dialog_assets(dat, options.system_font8_path);
@@ -50,9 +49,9 @@ load_qa_target(DatFile &dat, const LoadedVehicle &vehicle,
 
 std::optional<DestructionGeometry>
 load_geometry(const std::optional<DestructionAssets> &destruction_assets,
-              const LoadedVehicle &vehicle, bool versus_session) {
+              const LoadedVehicle &vehicle, bool grid_session) {
     std::optional<DestructionGeometry> destruction_geometry;
-    if (destruction_assets && (vehicle.model == canonical_vehicle_model || versus_session)) {
+    if (destruction_assets && (vehicle.model == canonical_vehicle_model || grid_session)) {
         destruction_geometry = build_destruction_geometry(destruction_assets->meshes, vehicle);
         if (!destruction_geometry) {
             throw std::runtime_error("invalid destruction component geometry");
@@ -124,9 +123,9 @@ Playbacks::Playbacks(const Options &options) {
 
 Viewer::Viewer(const Options &options, FrontendRaceRecord *record, SDL_Window *window)
     : options(options), frontend_record(record),
-      versus_session(record && (record->versus || record->championship)), playback(options),
-      dat(options.dat_path),
-      dialogs(prepare_dialogs(options, dat, versus_session, playback.original.has_value())),
+      grid_session(record && (record->versus || record->championship || record->network)),
+      playback(options), dat(options.dat_path),
+      dialogs(prepare_dialogs(options, dat, grid_session, playback.original.has_value())),
       record_ticks(options.best_record_ticks), record_centis(options.best_time_centis),
       sample_rows(options.car_graphics == 2U ? 2 : 1), wheel_texture(load_wheel_texture(options)),
       smoke_noise_table(load_smoke_noise_table(options)),
@@ -137,7 +136,7 @@ Viewer::Viewer(const Options &options, FrontendRaceRecord *record, SDL_Window *w
       course(load_course(dat, options.initial_course)),
       vehicle(load_vehicle(dat, options.initial_model, options.initial_variant, wheel_texture)),
       qa_emp_target_vehicle(load_qa_target(dat, vehicle, wheel_texture)),
-      destruction_geometry(load_geometry(destruction_assets, vehicle, versus_session)),
+      destruction_geometry(load_geometry(destruction_assets, vehicle, grid_session)),
       scene(initial_scene(options, course)), renderer(renderer_settings(options, window)),
       sound(dat, options),
       drive_profile_enabled(

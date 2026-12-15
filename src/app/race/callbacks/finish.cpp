@@ -31,8 +31,8 @@ NativeDrivePauseChoice OriginalDrive::on_pause() {
         viewer.sound.resume();
         return choice;
     }
-    if (viewer.versus_session || (viewer.options.sandbox_course && viewer.frontend_record &&
-                                  viewer.frontend_record->fun_session)) {
+    if (viewer.grid_session || (viewer.options.sandbox_course && viewer.frontend_record &&
+                                viewer.frontend_record->fun_session)) {
         const auto choice = run_race_dialog(
             viewer.renderer, render::fun_pause_box_buttons, 1, capture_race_canvas(viewer.renderer),
             [&](render::FrontendCanvas &canvas, int focused, int pressed) {

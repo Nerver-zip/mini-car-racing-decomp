@@ -754,7 +754,9 @@ points and constraints. Detailed comparisons live in the
 - [x] Finish A1 with two humans, settle once, rematch and swap hosts.
 - [x] Verify [live 2+1, 4+4 and three-peer races](MCR-16-LAN-REPORT.md#live-versus).
 - [x] Compare every observed tick of two original two-driver finishes.
-- [ ] Exercise all Fun modes, Championship and failure recovery.
+- [x] Verify host and guest departure, hangs and process loss with [recovery](MCR-16-LAN-REPORT.md).
+- [x] Exercise both limit types, scoring and rematches in [each network Fun mode](MCR-16-LAN-REPORT.md#live-fun-modes).
+- [ ] Complete network Championship through qualification, elimination and the ending.
 - [ ] Compare independent processes and release applications under delay and
   verify the offline certification matrix.
 

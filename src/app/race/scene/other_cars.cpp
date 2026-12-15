@@ -139,7 +139,7 @@ void DriveScene::update_ghost_car() {
 }
 
 std::optional<std::uint16_t> DriveScene::race_shadow_color() const {
-    if ((!viewer.versus_session && !viewer.options.sandbox_course) ||
+    if ((!viewer.grid_session && !viewer.options.sandbox_course) ||
         viewer.options.realistic_car_shadow)
         return std::nullopt;
     return render::original_flat_ground_shadow_rgb565(viewer.course.payload.metadata_words[39U]);
@@ -159,7 +159,7 @@ render::BoundedProjectionResult DriveScene::versus_body_depth(std::size_t i) con
 }
 
 void DriveScene::update_versus_opponents() {
-    update_versus_opponents(viewer.versus_session ? viewport_subject_row : 0U);
+    update_versus_opponents(viewer.grid_session ? viewport_subject_row : 0U);
 }
 
 void DriveScene::update_versus_opponents(std::size_t subject_row, bool include_subject) {

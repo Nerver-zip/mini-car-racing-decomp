@@ -128,6 +128,7 @@ struct PostRaceRow {
     std::uint8_t emblem{};  // 0..12 for DAT 125..137.
     std::int32_t rating_points{};
     std::size_t participant{};
+    std::vector<int> eliminations_by_rank{};
 };
 
 struct PostRaceReport {

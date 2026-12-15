@@ -657,3 +657,380 @@ did not eliminate that failure. The successful repeat used no
 concurrent builds. A cause for the intermittent Wine behavior remains
 unverified. These captures do not establish how DirectPlay handles a
 third computer or a ninth participant.
+
+## Arena replay investigations
+
+**Stationary contact.** A replay of timed Deathmatch
+`20261215T060238Z-1968188` first disagreed at step 805 in driver
+zero's X velocity, original `8000000000000000` vs native
+`0000000000000000`. The other differing fields were Y and Z
+velocity, all with zero absolute error. This still failed strict
+comparison on 7,354 of 8,160 samples.
+
+In the barrier response called at `20344`, `9e18..30` multiplies
+the X velocity and normal, negates the product with FCHS, subtracts
+the Y product with FSUBP, then scales and stores a float. At
+`9e34..54` it subtracts the products in the other axis, scales and
+stores a float **before** reversing the sign. The recombination at
+`9e58..92` rounds both results to float before writing doubles.
+The earlier native expressions reversed a sum and interchanged
+subtraction operands. They yield a different sign for some exact
+zeros. The native contact pass now follows the two negations in
+order. The synthetic stationary wall probe in
+`tests/simulation/original_physics_test.cpp` checks both signs.
+
+**Deathmatch table.** The timed results panel also failed its
+mask comparison on both machines. It lacked the second participant's
+column. The [accounting path](MCR-15-ACCOUNTING.md#shared-race-row-construction-for-selectors-1-5-and-6)
+negates the destruction matrix diagonal at `1b27a` and excludes it
+from fields 0 and 1. The caller at `19e13..47` passes pointers to
+the order, matrix and result rows, retained at `4479c..af`.
+`44e62..7c` formats one numbered heading per participant. The
+`45104..13c` loop uses **both** axes of the sorted order to read
+`matrix[8 * attacker + victim]`. At `4513e..17a` it adds the signed
+diagonal back to the sum of the first two result fields. The
+[prepared solo evidence](FUN-MODE-RULE-STATIC.md#deathmatch-results-matrix-and-self-destruction)
+distinguishes this signed Total from the score. The native standings
+now carry those cells through to the panel and settlement digest.
+The session tests cover a nontrivial permutation and a negative
+self cell.
+
+## Fun objectives and the runout boundary
+
+**Projection.** LNP3 alone contains score, health, lifecycle, controls
+and the destruction matrix. The separate, opt-in `objectives` build
+also writes LNF2 with each corresponding row. Its SHA-256 is
+`73eca860385946185debb5dbc0217f362d07e3f4ba81f86badb2480abc8ab497`.
+The ordinary paired observer still hashes to
+`d09eafa395f71fa06c1753c6e424491162ad024f91868da199fae9dfc8823d1e`.
+Both use the same three checked callers. The added projection is a
+read-only sample at the coordinator return, before the network loop's
+finish test. It does not set RNG, scores, positions, time or damage.
+The driving harness sends keyboard bits only. The clocks, placement
+of flags and delivery times are live.
+
+The pilot `2229979` reached a natural point and the end table. It
+timed out looking for the unequipped HUD at the left edge of the
+health bar, which is different with an item fitted. The route now
+checks both edges and every purchase. The first complete trials
+`2235981` and `2241542` used experimental LNF1
+(`eb7c33b1724bf16d93d424347383ad3dd01ff68b8ddf05088a52e766591b4d98`).
+They **failed** the original-peer check on all 1,177 and 1,190 rows,
+first at `flag_x` (row 1, XOR `1005e`). LNP3 agreed. The failures
+were in the three flag coordinates and the Keep timer in Deathmatch.
+
+**Instruction check.** At `22d57..5f`, variant zero jumps to
+`22dbf` (owner = -1) and skips flag allocation and the three stores
+at `23126..48`. Only a Keep pickup initializes the active countdown
+at `207f6..20820`. The [mode rules](FUN-MODE-RULE-STATIC.md#flag-modes-variants-1-and-2)
+describe its decrement and reset. LNF2 writes zero without consulting
+the unused position storage in Deathmatch or the inactive timer.
+It checks every owner and all coordinates in the flag modes, including
+a moving carrier. At `20989..9b4`, a nonnegative owner selects the
+vehicle at `+234b8 + 0xbb8 * owner`. `ed70..edae` tests activity
+and signed face, then converts three consecutive doubles starting at
+`+6f8` to floats at `+41444`. The native arena uses those coordinates
+for its map and retains the last position during a lost contact.
+Sprite frame selection and occlusion remain approximate.
+
+**First score replay.** In `20261215T143206Z-2246837`, tick 580
+credited Alpha, incremented row 0 column 1 and deactivated Echo.
+Both locks were zero and the timer was 600. At 581 both locks were set,
+both places were published and the timer was 599. Echo was active
+again at 700. The first native attempt agreed on those fields, every
+LNF2 sample and both end masks, but failed at 581, car 0 X
+`401716e7510a9630` vs `401716c179b7de7f` (XOR `2628bd484f`).
+The native step had allowed one extra motion before consuming the
+lock. After the sampled return, `1f868` calls `21320` and writes
+`+23f8b + row * 0xbb8` (vehicle `+ad3`) at `2147e` on exact
+score equality or `214d4` for a negative signed timer. The lock
+already clears input at `8515..21` and adds drag at `8cdd..8d05`
+in the next step. The arena now sets that lock before motion.
+`lan-fun` keeps the accelerator held across expiry to check it.
+
+Release replay `20261215T145326.278785Z-replay` against `2246837`
+then matched all 1,181 steps in both projections, including the
+previously failing bit pattern. All four Results and Rating row masks
+matched. `20261215T143528Z-2251886` is a failed attempt at an
+independent repeat. The turn ended after 60 delivered steps, the shots
+missed and neither peer reached Results within the bound.
+
+**Independent repeat.** `20261215T145317Z-2268955` put Alpha second.
+The peers agreed on 1,194 LNP3/LNF2 samples and both end masks. The
+win occurred at tick 593. Strict repeat against `2246837` **failed**
+at the initial RNG word `73d16ca1` vs `fa6adbac`, XOR `89bbb70d`.
+LNF2 first differed in length (1,194 vs 1,181).
+
+## Pickup counters and result columns
+
+**Observed failure.** The one-minute Capture replay
+`20261215T145730.234254Z-replay` against `1973093` differed only in
+car 1's repair statistic at tick 558 onward, 7,601 samples of 8,160.
+LNP3 read `+990 = 0`. Native reported 1 (XOR 1). Health and RNG agreed.
+The two Rating masks matched. The two Results masks failed. The
+next run `20261215T145847.687029Z-replay` was incomplete.
+A reader and caller loaded on opposite sides of a test edit
+disagreed over the `first_check` argument. No mixed-version result
+is used as acceptance.
+
+**Static.** The [item dispatch](MCR-13-PICKUP-REPLACEMENT.md#1-static-audit-static)
+passes event 4 for repair and 5 for ammunition. The caller at
+`22d08..12` passes the variant at `+368` to `ecf0`, which stores it
+at vehicle `+aec`. At `eb50..61` the incremented selector chooses
+a target through `ecd8`. Only the circuit branch at `eb68`
+increments `+980 + 4 * event` (`eb6c..74`). In Deathmatch, events
+4 and 5 reach `ec1a..4d`, updating the combo and 180-tick timer.
+The two flag variants enter at `ec58` and `ec80`. Both store 1
+to the combo at `ecc6`. The timer uses three times the 120 Hz
+clock divided by two, with CDQ, subtraction and SAR for signed
+truncation. The native event now keeps the statistics separate
+from the banner, including on repeat contacts.
+
+**Presentation.** Dialog `0x7c` has 50-pixel controls at X 213, 263,
+313, 363 and 413 (header IDs `477`–`47a` and `47c`). Original
+`1973093`, host frame 164, places Rank, Player and Points on the
+first, third and fifth. The native player and points centers were
+five pixels left. The entire header from 213 through 462 is shaded.
+In Deathmatch, original `2246837` retains background plates for the
+other six unused victim columns. Native now paints those controls too.
+The comparator checks bright text in the row bands and excludes plate
+colors, the pointer and the rest of the screen.
+
+**Scope of contention tests.** The native `lan-fun` fixture makes
+two eligible cars touch a single flag, repair and ammunition in
+one object pass. Only the first receives them. With that car inactive
+the second gets all three. Another test retires the current Keep
+carrier, drives the second to the new flag and checks the first
+periodic point. Those synthetic checks do not establish that these
+exact simultaneous overlaps occurred in the paired original games.
+
+## Capture score observations
+
+The LNF2 controller used the face graph from the local arena and
+each player's own LNP3 car pose. Each keyboard steered to the ground
+flag. The carrier then drove to the midpoint of the first capture
+segment. Neither script set position, score, ownership or RNG.
+
+| Original pair | Seed inferred | First owner | Tick acquired → scored | Shared samples |
+| --- | ---: | --- | --- | ---: |
+| `20261215T145642Z-2275092` | 585127321 | Alpha, row 1 | 1340 → 1853 | 2,454 |
+| `20261215T150339Z-2286205` | 585547711 | Echo, row 1 | 3204 → 9243 | 9,844 |
+
+Both pairs completed a rematch launch, guest leave and host quit.
+Within each pair all LNP3 and LNF2 samples and both end masks
+matched. New ground coordinates appeared at the scoring tick. The
+independent repeat against the first run failed immediately on
+`e2ec3579` vs `b57b5b5b` (RNG XOR `57976e22`) and `c0700000` vs
+`40340000` (flag X XOR `80440000`). Launches do not produce fixed
+positions or durations.
+
+Original `20261215T150000Z-2280806` also reached a second arena.
+The guest's frame 113 shows the Leave confirmation. Frame 115,
+after Yes, reads “Server timed out, connection lost!” over the
+confirmation and the paused table. The driver failed waiting for
+Main. The timing cause is unknown. This is an incomplete run,
+excluded from the comparison.
+
+## Keep score observations
+
+Both original runs used a score limit of one in the menu. In Keep
+that means ten points. Alpha (resource 266, row 1) held the flag all
+the way to expiry. Both peers matched on every LNP3 and LNF2 field
+and end-panel mask within each pair.
+
+| Pair | Seed inferred | First point | Second | Tenth | Lock first visible | Last step | Samples |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `20261215T150827Z-2293277` | 585833270 | 1873 | 2113 | 4041 | 4042 | 4640 | 4,642 |
+| `20261215T151216Z-2298824` | 586055617 | 2652 | 2892 | 4820 | 4821 | 5419 | 5,421 |
+
+The counter read 239 on pickup. A further 240 updates earned
+point two and left the counter at 240. Later points came every
+241 updates. The counter stayed at 240 during the last 599 steps.
+The independent repeat first differed at initialization on RNG
+`1af96d83` vs `cb900ff4` (XOR `d1696277`) and flag Y `c0870000`
+vs `3f700000` (XOR `fff70000`). The comparison includes the
+unequal lengths.
+
+## Steering, rank and place on a capture
+
+First divergence against pair `2275092` was car 1 at tick 706.
+The yaw word was identical, as was X velocity. Y velocity was
+`bfc2b0b180b15d51` in the original and `bfc2b0b180b15d52` in
+the native replay (XOR 3, absolute error 2.7755575615628914e-17).
+At `90c8..de` the code calls `52800` and `52750` and stores two
+QWORDs. At `90f6..9102` it multiplies by the signed speed. An
+independent x87 arithmetic probe on yaw `0x1.842f73a1ec65ap+1`
+reproduced the FSIN at `52782`. The extended result was
+`0xd.e9355f5f5f92bffp-7`, one step below the library result
+`0xd.e9355f5f5f92cp-7`. Rounding the former to binary64 before
+multiplying by `-0x1.57f379ef95142p+0` gives the observed bits.
+The portable implementation extends the earlier two-part quadrant
+reduction to steered headings. This tests the captured range only.
+
+Two more records differed. On tick 1853 the original still gave
+the carrier rank 1 even as the winning score appeared. On 1854
+its rank was 0 but place was 1. At `206fb..20756` the coordinator
+indexes the negated score by previous rank (`+41018`) before
+handling the flag at `2077e..209c5`. At `20a10..36` strictly
+better pairs are exchanged, with the JLE at `20a18` skipping equal
+keys. A third car can reverse two tied rows. `20a88` publishes
+zero-based ranks. After the observer returns, `1f868` calls
+`21320`. The finish path at `2147e..214e6` sets the lock and
+copies these ranks to `+41038`. This repeats on runout updates.
+The native HUD, end report, place projection and shared checks now
+use this order. With both changes the comparison passed all 2,454
+samples and all four end masks on Linux x86-64.
+
+## Per-seat delivery
+
+LNP3 shows the command targets after motion. It cannot distinguish
+a new command with unchanged values from a seat with no record.
+In Capture pair `2286205`, replaying every observed target as a
+new command first differed at tick 1428 in guest X
+(`bffd66b1bf2a3b2b` vs `bffd66f57906116e`). The car was off-road
+and throttle decayed on each step. The replay failed to finish.
+The first Keep comparison against `2293277` differed at 1688 during
+a spin in guest X (`3fde4bc027380c28` vs `3fde4bdd00182a4b`).
+Pair `2298824` first differed at tick 2540 in guest X
+(`4017a38d154bf38c` vs `4017a38582ea66d4`). The latter differed
+on 2,880 of 5,421 records. Both Keep replays still matched the
+complete objective stream and end masks. No tolerance was added.
+
+At `354ec..35502` a single nonempty tag-4 record sets a group flag.
+At `3551e..3553f` that flag admits the group. For every participant
+`48105..48166` tests length and tag before calling `d2b0`. Missing
+rows do not refresh smoothed controls. The network cadence is
+different from the offline six-tick input path. In particular the
+throttle multiplier at `861b` and spin scaling at `8803..66`
+operate on the stored throttle between refreshes.
+
+The read-only LND1 addition observes the return of `355b0` at
+`480ea` and records the delivered and retired bitmaps for each
+dequeued group. It does not log payloads. Writes occur after
+the queue lock is released. Observer SHA-256
+`443a65a14775961256188facebb2440886cb7d07e4e2348592c7a94a274d0b8a`.
+The older LNP3-only and LNP3/LNF2 builds retain their earlier hashes.
+Both roles in `20261215T160601Z-2350825` reached a second match.
+Among 610 first-match windows the host saw 560 both-seat and 50
+host-only groups. Guest rematch Leave again showed the server
+timeout (frame 168). This is an incomplete run. Subsequent LND1
+experiments use host Quit in the rematch with a separate guest
+notice gate. Original group omissions in the two earlier Keep runs
+remain an inference because those runs lack LND1.
+
+A second failed exit, `20261215T161021Z-2357550`, used host Pause
+and host Quit. Even after the second press the host image stayed
+on the highlighted Yes at frames 178 through 208. In
+`20261215T161654Z-2364112` the controller process stopped during the
+first Capture race. Reattaching for guest Pause, host Quit and both
+Main exits succeeded. The changed inputs disqualify that run.
+`20261215T162605Z-2372813` reached the rematch but stalled on host
+confirmation despite the other player opening the pause panel.
+The cause of these original exit stalls remains unverified.
+
+### Scored matches with command presence
+
+These observations used the delivery observer above, base
+`ba227e37599c34542b7e5a94ba0bb825587ae944`, guest Pause on the
+second match, host Quit and guest dismissal. Both applications had
+to exit via Main before the runner shut the Wine servers down.
+For each accepted run the two original peers are compared first.
+The following native comparison uses the original selector seed,
+both local input scripts and the same participant order. Every
+dequeued window is checked, including windows with identical input
+values and a different presence mask. No numerical allowance.
+
+The Keep pair `20261215T170247Z-2406304` contains 4,151 synchronized
+observations. Keep `2369164` and this pair both had the guest as
+participant zero. Of 1,038 deliveries in the latter, 91 were host-only.
+The two launches first differ at tick 0 in the selector RNG
+(`4a4a4177` versus `d313dd1f`, XOR `99599c68`), in the flag X word
+(`bfb40000` versus `c0520000`, XOR `7fe60000`) and at tick 32 in
+delivery (2 versus 3). No claim of strict repeat equality.
+
+Capture `20261215T170711Z-2412691` exceeded the 210-second results
+deadline. The pilot had possession but oscillated near a corner.
+Both processes were still in the first match at tick 22,155. The
+runner performed forced cleanup (Wine status 1). Excluded.
+
+### Last bit of the heading during a slide
+
+The first native Keep replay of `2406304` differed at tick 1336 in
+participant zero's X velocity (`3fbd61018ecfe247` in the original
+versus `3fbd61018ecfe249`, XOR `e`). Only X velocity differed, on
+40 records. Maximum error was 1.1102230246251565e-16. All LND1,
+LNF2 and panel comparisons passed. The prior yaw and both velocity
+components agreed exactly. This failure persisted with the portable
+quarter-turn reduction used at the previous checkpoint.
+
+At RVA `91f0`, `FUN_00408590` calls `52800` with yaw. After the
+pitch cosine the FMULP at `9200` and FSTP QWORD at `9202` publish
+forward X. At `9271..927d` the game multiplies that value by the
+drive increment and adds the post-drag velocity. The lateral
+contribution at `9352..935e` precedes the final writeback. For
+the shared yaw `0x1.128f08c1eca5cp+1`, a standalone Linux x86-64
+probe of FCOS (opcode D9 FF at `52832`) returned
+`-0x8.b0c6712d4080cp-4`. Both the library and reduced forms
+returned `-0x8.b0c6712d4080bffp-4`. The former is exactly on
+a binary64 tie. The two stores produce `-0x1.1618ce25a8102p-1`
+and `-0x1.1618ce25a8101p-1` respectively.
+
+The asset-free test `test_lan_sliding_heading` starts from the
+tick 1335 velocity and yaw, model 1 on a flat plane. An inferred
+wheelbase `0x1.383cf4p-3` reproduces the single-precision radius
+`0x1.63ca68p-1`. Changing just the heading calculation in the probe
+reproduced both velocity words. Replaying the original through two
+test binaries with that change agreed on all 4,151 records, 1,038
+delivery groups and four panels. The test binary SHA-256 was
+`8137a957e0b2aa5dafb635cb91d9f996875104f3cbad5b4ae10ad08ebe806c5f`.
+The native path now uses the separate FCOS and FSIN instructions
+where GNU-style x87 extended precision is available. This is
+evidence for the tested Intel processor. The portable reduction
+remains available on other targets. Neither other processors nor
+different floating-point libraries have been certified for LAN play.
+
+### Scored flag repeats
+
+In `20261215T171352Z-2422019` and `20261215T171825Z-2428457` the
+host was participant zero. It took the flag on ticks 1956 and 1188
+respectively. The score went to 1 and the carrier cleared on ticks
+4150 and 1844. Runout started one tick later. The two games reached
+the next launch, guest pause, host quit and Main exits in both runs.
+LNP3, LNF2 and LND1 agree exactly within each pair. As with Keep,
+the independent starts are different. Comparing the later capture
+to the earlier, first differences occur at tick 0 in RNG
+(`c00a9d0e` vs `5c726dde`, XOR `9c78f0d0`) and flag X (`3f700000`
+vs `c0960000`, XOR `ffe60000`). The largest absolute differences
+in flag X/Y/Z are 9.690258502960205, 10.12765121459961 and 0.
+The first differing delivery is at 12 (1 vs 3).
+
+| Mode and original | Inferred seed | LNP3 and LNF2 records | LND1 groups | Host only | First score | Winning score |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Keep 2369164 | 590265517 | 4541 | 1135 | 84 | 1772 | 3940 |
+| Keep 2406304 | 592733485 | 4151 | 1038 | 91 | 1382 | 3550 |
+| Capture 2422019 | 593398416 | 4751 | 1188 | 98 | 4150 | 4150 |
+| Capture 2428457 | 593675708 | 2445 | 611 | 56 | 1844 | 1844 |
+
+LNP3 log SHA-256 values from `mcr.lan.original-ticks.v3` identify
+the exact inputs. Host and guest logs include local clock values.
+
+| Pair | Host | Guest |
+| --- | --- | --- |
+| 2369164 | `840ccb5a3d88630d1ab38c7794d92508f1080ae5876dac60f41f1d25f825f078` | `49cecb64acf503b111cbf197b528a325ca75ad9136696c341dea52d21b2ba9bb` |
+| 2406304 | `9b7d1b2d386252c30aff8ed1b5552d3aafef12a09159b55da5c791e13d22bfe8` | `ca9a4241bae25f446c3dff0b70c94e71bf7b16819fe094a111c80110387d1073` |
+| 2422019 | `ce6f7d0a75df2be77d3b2f4be851206ce918708a5fa0afae2e3b9396e6560e53` | `a394d3242aac4ff2b6a8e1af55498441172328500c3d4cadd939d0f2cfbc5565` |
+| 2428457 | `3cdfa1ef5de017ac421f67f1154df670bf61fe93d1b61ec78b1276060c740879` | `022db2a8711e265789f08651543b38e33b6999c70b33dc06f55130c5d8f77e65` |
+
+Against Release GCC SHA-256
+`e287dff789218ae944dac73e2ad9edcd6226bf8e0db835d7754b27e2f9eee486`
+at engine source digest
+`d84be4da1fd7536e3bda0ddf405cb84b34ba15427fa8462c162cde5095e05a19`
+on base `ba227e37599c34542b7e5a94ba0bb825587ae944`, each of the
+four native replays passed with zero differing bits on the shared
+projection. LNF2 agreed on every row including flag location
+(maximum absolute error 0 for X, Y and Z). LND1 agreed for every
+group. Both end panels matched for both peers per run. This covers
+15,888 records and 3,972 groups, using each original match's own
+delivered input. It does not establish equality of successive starts
+or measure real-time latency. The earlier three failures without
+delivery records remain unresolved.

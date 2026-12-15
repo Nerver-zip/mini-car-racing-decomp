@@ -29,10 +29,17 @@ inline constexpr std::size_t max_text = 49;
 inline constexpr std::size_t max_frame = 2048;
 inline constexpr std::uint16_t discovery_version = 1;
 inline constexpr std::uint16_t protocol_version = 1;
-inline constexpr std::uint32_t rules_version = 1;
+inline constexpr std::uint32_t rules_version = 2;
 inline constexpr std::uint32_t lockstep = 1;
 inline constexpr std::uint32_t ticks_per_input = 4;
 inline constexpr std::uint16_t button_mask = 0x1ff;
+// A standalone command, mutually exclusive with the key mask. Used by
+// original replays where the group contained no update for this seat.
+// A missing native packet always blocks the simulation.
+inline constexpr std::uint16_t retain_controls = 0x200;
+[[nodiscard]] constexpr bool valid_command(std::uint32_t value) noexcept {
+    return value <= button_mask || value == retain_controls;
+}
 
 enum class Mode : std::uint8_t { championship, versus, deathmatch, capture, keep };
 [[nodiscard]] constexpr bool fun(Mode mode) noexcept { return mode >= Mode::deathmatch; }
@@ -180,7 +187,7 @@ struct Loaded {
     Digest setup{};
 };
 
-// Bits 0..8 are game commands. Rows always use participant order.
+// Each participant supplies a complete key mask or an explicit retain command.
 using Buttons = std::array<std::uint16_t, max_drivers>;
 struct Input {
     std::uint32_t tick{};

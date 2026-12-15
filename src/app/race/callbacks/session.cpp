@@ -17,7 +17,7 @@ void OriginalDrive::update_session(const simulation::TimeTrialSession &session) 
     for (const auto &event : session.sound_events()) {
         // Versus publishes destruction and finish at each car,
         // not through the local Time Trial sound schedule.
-        if (viewer.versus_session && event.id != audio::SoundId::countdown &&
+        if (viewer.grid_session && event.id != audio::SoundId::countdown &&
             event.id != audio::SoundId::green)
             continue;
         viewer.sound.play_sound(event.id, event.tick);
@@ -78,7 +78,7 @@ void OriginalDrive::update_explosion(const simulation::TimeTrialSession &session
         drive.hud.frozen_state.vel_z = 0.0;
         drive.hud.display_destroyed = true;
     }
-    if (!viewer.versus_session && session.driver().explosion_age == 0) {
+    if (!viewer.grid_session && session.driver().explosion_age == 0) {
         drive.destruction.fireball_sprite.x = session.driver().destruction_x;
         drive.destruction.fireball_sprite.y = session.driver().destruction_y;
         drive.destruction.fireball_sprite.z = session.driver().destruction_z;
@@ -91,7 +91,7 @@ void OriginalDrive::update_explosion(const simulation::TimeTrialSession &session
 }
 
 void OriginalDrive::update_debris(const simulation::TimeTrialSession &session) {
-    const bool canonical_a1_destruction = !viewer.versus_session &&
+    const bool canonical_a1_destruction = !viewer.grid_session &&
                                           viewer.course.resource_id == canonical_course_resource &&
                                           viewer.vehicle.model == canonical_vehicle_model;
     if (session.driver().explosion_age == 0 && canonical_a1_destruction &&

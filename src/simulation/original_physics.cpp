@@ -42,23 +42,37 @@ constexpr double kSlideYawMultiplier = 1.3;
     return static_cast<double>(std::cos(static_cast<long double>(angle)));
 }
 
-// The snap uses 6.283185308, so quarter turns have a small residual.
-// FCOS / FSIN (0x452832 and 0x452782) reduce them against a 66-bit
-// approximation of pi/2. Subtract the two pieces in order to preserve
-// the residual even on a host with binary64 long double. See MCR-16.
+// FCOS / FSIN (0x452832 and 0x452782) return an extended result.
+// The final bit of their approximation can resolve a binary64 tie.
 struct Heading {
     long double x, y;
 };
 
-[[nodiscard]] Heading pitched_heading(double yaw) noexcept {
+[[nodiscard]] Heading original_heading(double yaw) noexcept {
+#if (defined(__GNUC__) || defined(__clang__)) && (defined(__i386__) || defined(__x86_64__)) &&     \
+    defined(__LDBL_MANT_DIG__) && __LDBL_MANT_DIG__ == 64
+    // Outside the x87 argument range FCOS and FSIN can leave ST(0)
+    // unchanged. All measured headings are far inside this range.
+    if (std::abs(yaw) < 0x1p63) {
+        const long double angle = yaw;
+        Heading value;
+        __asm__("fcos" : "=t"(value.x) : "0"(angle));
+        __asm__("fsin" : "=t"(value.y) : "0"(angle));
+        return value;
+    }
+#endif
+    // Portable approximation of the 66-bit pi/2 reduction. Keep both
+    // parts for cancellation near multiples of a quarter turn.
     constexpr double high = 0x1.921fb54442d18p0;
     constexpr double low = 0x1.1a6p-54;
     const auto quarter = std::nearbyint(yaw / high);
-    if (quarter >= 1 && quarter <= 4 && yaw == quarter * (kOriginalTwoPiBack / 4)) {
-        const long double angle = (yaw - quarter * high) - quarter * low;
+    // Normal driving spans just over one revolution. Bound the integral
+    // conversion and keep the high product exact for outlying yaw.
+    if (std::abs(quarter) <= 8) {
+        const long double angle = (static_cast<long double>(yaw) - quarter * high) - quarter * low;
         const auto s = std::sin(angle);
         const auto c = std::cos(angle);
-        switch (static_cast<int>(quarter)) {
+        switch ((static_cast<int>(quarter) + 8) % 4) {
         case 1:
             return {-s, c};
         case 2:
@@ -76,7 +90,7 @@ struct Heading {
 // results before the QWORD store. Rounding each factor first changes
 // the heading on banked roads and can change a later CPU aim decision.
 void refresh_pitched_forward(OriginalVehicleState& state) noexcept {
-    const auto heading = pitched_heading(state.yaw);
+    const auto heading = original_heading(state.yaw);
     const long double pitch = state.pitch;
     const long double scale = std::cos(pitch);
     state.forward_x = static_cast<double>(heading.x * scale);
@@ -555,9 +569,9 @@ bool step_original_vehicle_motion(OriginalVehicleState &state, OriginalVehicleIn
             state.yaw = state.yaw + d_theta;
             // 0x4090c8..0x4090de: Branch A stores the UNPITCHED forward and
             // does not touch +0x760 (fwd_z keeps its previous value).
-            const long double yaw = state.yaw;
-            state.forward_x = static_cast<double>(std::cos(yaw));
-            state.forward_y = static_cast<double>(std::sin(yaw));
+            const auto heading = original_heading(state.yaw);
+            state.forward_x = static_cast<double>(heading.x);
+            state.forward_y = static_cast<double>(heading.y);
             state.vel_x = horiz_speed * state.forward_x;
             state.vel_y = horiz_speed * state.forward_y;
         } else {

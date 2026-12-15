@@ -11,7 +11,7 @@
 
 namespace mcr::app::drive {
 
-void FunRace::publish_effects(const simulation::RaceDrivers *versus) {
+void FunRace::publish_effects(const simulation::VehicleFleet *versus) {
     if (qa_participants && race.callbacks.on_fun_qa_target)
         race.callbacks.on_fun_qa_target(qa_participants->car(0));
     const auto participant = [&](std::uint8_t id) {

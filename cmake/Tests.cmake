@@ -27,6 +27,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 mcr_unit_test(lan/lan_session mcr_core)
 mcr_unit_test(lan/lan_navigation mcr_frontend_compose)
+mcr_unit_test(lan/lan_fun mcr_race_session)
 mcr_unit_test(lan/lan_grid mcr_race_session mcr_frontend_compose)
 
 # Vehicle motion and replay
@@ -359,6 +360,8 @@ foreach(component IN ITEMS cpu_parameters opponent_course_navigation cpu_driver
   add_test(NAME ${test_name} COMMAND mcr_${component}_tests)
 endforeach()
 
+add_executable(mcr_course_graph analysis/qa_harness/course_graph_dump.cpp)
+target_link_libraries(mcr_course_graph PRIVATE mcr_vehicle_simulation)
 add_executable(mcr_fun_grid analysis/qa_harness/fun_grid.cpp)
 target_link_libraries(mcr_fun_grid PRIVATE mcr_vehicle_simulation mcr_vehicle_render_data)
 add_executable(mcr_fun_pair_replay analysis/qa_harness/fun_pair_replay.cpp)

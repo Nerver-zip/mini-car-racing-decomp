@@ -1199,7 +1199,15 @@ runs the observed commands from one original round. It requires every
 projected discrete field and floating-point bit to match at the same
 observation boundary. Compare the separate results and rating regions
 on both machines. A masked screenshot establishes only those pixels.
-No numerical allowance applies. Passing a replay cannot establish
+No numerical allowance applies. For a [score-limited arena](../analysis/evidence/MCR-16-NETWORK.md#fun-objectives-and-the-runout-boundary)
+require the auxiliary LNF2 projection as well. Compare the float words
+of a ground or carried flag and the active Keep clock at each step.
+For LND1 captures compare each delivered and retired participant
+bitmap over the complete command stream. No target alone can show
+whether a repeated command was received again.
+The timed LNP3 samples predate those channels. They cover scores, cars,
+RNG, finish and end panels but cannot certify the owner or coordinate
+words on their own. Passing a replay cannot establish
 live playability, full executable equivalence or compatibility with
 DirectPlay. The [harness guide](QA-HARNESS.md#native-lan-checks)
 lists the independent checks and timing bounds.

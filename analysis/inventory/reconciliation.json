@@ -965,7 +965,8 @@
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND12.md",
      "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md",
      "analysis/evidence/MCR-15-BOUNDARIES.md",
-     "analysis/evidence/MCR-15-MOON.md"
+     "analysis/evidence/MCR-15-MOON.md",
+     "analysis/evidence/MCR-16-NETWORK.md"
     ]
    },
    {
@@ -6384,8 +6385,8 @@
    "role": "Largest code gap with a function-like prologue; candidate undiscovered function, unverified"
   }
  ],
- "function_map_rows": 319,
- "function_map_unique_addresses": 338,
+ "function_map_rows": 320,
+ "function_map_unique_addresses": 339,
  "generated_by": "mcr_preservation_audit.py",
  "linked_functions": [
   {
@@ -7878,7 +7879,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for neutral-steer yaw snap, course-4 ramp+booster jump (MATCH 1398 ticks), `c3_drift_lean` (MATCH 1134 ticks, aligned `pitch`/`roll` <= 5.2e-7 rad, Branch B `lat_accel` lean), `c8_offroad_dust` (MATCH 1737 ticks), `flash2_row0_left_turn` (100% grip), and course 27 / theme 9 volcanic off-road (MATCH 1184 ticks, peak raw pose 6.9e-6; `MCR-10-VOLCANIC-SURFACE.md`), and the MCR-13 two-car steering capture (P0 left steer, ticks 504..545, position and planar velocity within 1.2e-9 of the original in the asset-free `combat-scenario` test; `MCR-13-PAIR-REPLAY-STEERING.md`). C21 ORC1 matches applied throttle exactly across the spin and ice transitions (2334 samples).",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Ports `FUN_00408590`, `FUN_0040a0a0`, `FUN_00409650`, and `FUN_00409ee0`. Low-health emitter source uses the model-derived local offset and pre-contact pose; its calculation matches 87 captured movement-boundary snapshots, and native shifts a 24-point history (round 121). Ring-to-render integration remains open. OPEN: the first full-grip turning tick on `c4_bounce_replay` (tick 823) carries a `-4.17e-4` speed residual (~6% of slope force), plus course-24 reverse-phase drift from tick 223 (`MCR-10-COURSE-4-BOUNCE.md`). Airborne slip now uses the original surface-adjusted `+0x860` denominator; native friction keeps its previous threshold pending independent validation. The theme-9 effect's `+0xb0c/+0xb90/+0xa0c/+0x9ec` HUD/damage bookkeeping fields are not modeled. Wheel spin matches original telemetry within 9.2e-5 rad over cached captures once `+0x7e8` is the per-model radius (`FRONTEND-GHOST.md`). ORC1 confirms the negative cooldown, airborne threshold and grip, and rounded steering radius on the bounded driving battery. The input-only mask permits a yaw of one turn at lap C0 tick 2924. Strict forward-vector bits differ. The course-0 Versus replay exercises movement scaling after the two drivers diverge on their routes. Rotated QWORD offsets precede the center addition at VA 0x40905d..0x40909c. V10, V11 and V14 check consumers of the movement matrix across same-update collisions. Prepared x86 vertical updates and boost timers match through first flat landing for themes 0, 5 and 0 again. See [flight controls](../analysis/evidence/MCR-15-MOON.md#prepared-flight-and-object-controls). The volcanic caller now preserves the intermediate factor up to 0x40893f. Course 39 exposed early rounding of the heading products and steering sine at 0x408d2d. The regression checks velocity after drag on hosts with extended precision. The MCR-16 A1 pair exposed the x87 quarter-turn reduction at 0x408a56. The movement path now preserves the small FCOS and FSIN components on the snapped axes.",
+     "limitations": "Ports `FUN_00408590`, `FUN_0040a0a0`, `FUN_00409650`, and `FUN_00409ee0`. Low-health emitter source uses the model-derived local offset and pre-contact pose; its calculation matches 87 captured movement-boundary snapshots, and native shifts a 24-point history (round 121). Ring-to-render integration remains open. OPEN: the first full-grip turning tick on `c4_bounce_replay` (tick 823) carries a `-4.17e-4` speed residual (~6% of slope force), plus course-24 reverse-phase drift from tick 223 (`MCR-10-COURSE-4-BOUNCE.md`). Airborne slip now uses the original surface-adjusted `+0x860` denominator; native friction keeps its previous threshold pending independent validation. The theme-9 effect's `+0xb0c/+0xb90/+0xa0c/+0x9ec` HUD/damage bookkeeping fields are not modeled. Wheel spin matches original telemetry within 9.2e-5 rad over cached captures once `+0x7e8` is the per-model radius (`FRONTEND-GHOST.md`). ORC1 confirms the negative cooldown, airborne threshold and grip, and rounded steering radius on the bounded driving battery. The input-only mask permits a yaw of one turn at lap C0 tick 2924. Strict forward-vector bits differ. The course-0 Versus replay exercises movement scaling after the two drivers diverge on their routes. Rotated QWORD offsets precede the center addition at VA 0x40905d..0x40909c. V10, V11 and V14 check consumers of the movement matrix across same-update collisions. Prepared x86 vertical updates and boost timers match through first flat landing for themes 0, 5 and 0 again. See [flight controls](../analysis/evidence/MCR-15-MOON.md#prepared-flight-and-object-controls). The volcanic caller now preserves the intermediate factor up to 0x40893f. Course 39 exposed early rounding of the heading products and steering sine at 0x408d2d. The regression checks velocity after drag on hosts with extended precision. The MCR-16 A1 pair exposed the x87 quarter-turn reduction at 0x408a56. The movement path now preserves the small FCOS and FSIN components on the snapped axes. The x87 reduction also reproduces the steered FSIN and velocity at 0x4090d9..9102 on Capture tick 706. Keep tick 1336 required the last bit of FCOS at 0x452832 before the slide stores at 0x409202 and 0x40927d. Linux x86-64 GCC and Clang use the x87 instructions for finite in-range headings. The fallback reduction remains approximate.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp",
@@ -7906,19 +7907,21 @@
       "R10P",
       "QSO",
       "CPU",
-      "CH"
+      "CH",
+      "LAN"
      ],
      "evidence_docs": [
       "analysis/evidence/MCR-10-COURSE-CONTACT.md",
       "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
       "analysis/evidence/QA-STATE-ORACLE.md",
       "analysis/evidence/MCR-14-CPU.md",
-      "analysis/evidence/MCR-15-SETUP.md"
+      "analysis/evidence/MCR-15-SETUP.md",
+      "analysis/evidence/MCR-16-NETWORK.md"
      ],
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for oriented ellipse projection, normal accumulation, sliding damping, and drift trigger against x86 instruction sequence. The attribution inputs match across the sampled respawn. A strike at the cutoff remains unobserved.",
      "implementation_status": "IMPLEMENTED",
-     "limitations": "Full multi-car collision and dynamic barrier mesh deformation are not modeled. A prepared canonical world-41 replay matches 119 natural inactive Keep XY/velocity samples within 1e-6 and health exactly, then matches first post-activation XY/Z/yaw/pitch. Wheel anchors are approximated; the original edge and call were not recorded. The conditional billboard spawn is implemented with approximate RNG and draw order (D-13); event `0x170` at `0x409da2` is emitted by native and matches the captured course-0 ticks; see [collision investigation](../analysis/evidence/MCR-11-2-COLLISION-SPARK.md). Barrier damage source now follows the 40-tick recent-hit window `+0xb0c`/`+0xa0c` (DH, D1); fidelity is still static only. ORC1 confirms the rounded collision response on wall_hit and the course-4 jump route. The N1 grid producer matches the shared spark draw at 628 (QSO). Arbitrary impacts remain unverified. E3 isolates the signed source selection with a controlled amount after 39, 40 or 41 updates. The controller observes the contact duration and longitudinal response at +8f8/+8fc. V14 observes the spark cooldown and shared cosmetic state. V16 observes the retained longitudinal response on the next start. MCR-15 observes seven wall enqueues at 0x409da7 on Medium. The first desktop comparison missed these requests. Eleven zero-normal intervals on course 38 are represented by tagged poses with finite rendering coordinates. The first two recordings were diagnostic failures and do not establish complete consumer behavior. Two [solo season recordings](../analysis/evidence/MCR-15-VIEWS.md#continuous-solo-replay) agree on a wall impact at race 13 tick 7659. The native path consumes an additional spark draw while the observed vehicle state matches (D-13). The native row was reversing with its magnitude above one. The corrected guard uses the separate sign flag to reproduce the signed comparison. The asset-free reverse-impact regression passes. Full replay and production presentation validation of that correction remain pending.",
+     "limitations": "Full multi-car collision and dynamic barrier mesh deformation are not modeled. A prepared canonical world-41 replay matches 119 natural inactive Keep XY/velocity samples within 1e-6 and health exactly, then matches first post-activation XY/Z/yaw/pitch. Wheel anchors are approximated; the original edge and call were not recorded. The conditional billboard spawn is implemented with approximate RNG and draw order (D-13); event `0x170` at `0x409da2` is emitted by native and matches the captured course-0 ticks; see [collision investigation](../analysis/evidence/MCR-11-2-COLLISION-SPARK.md). Barrier damage source now follows the 40-tick recent-hit window `+0xb0c`/`+0xa0c` (DH, D1); fidelity is still static only. ORC1 confirms the rounded collision response on wall_hit and the course-4 jump route. The N1 grid producer matches the shared spark draw at 628 (QSO). Arbitrary impacts remain unverified. E3 isolates the signed source selection with a controlled amount after 39, 40 or 41 updates. The controller observes the contact duration and longitudinal response at +8f8/+8fc. V14 observes the spark cooldown and shared cosmetic state. V16 observes the retained longitudinal response on the next start. MCR-15 observes seven wall enqueues at 0x409da7 on Medium. The first desktop comparison missed these requests. Eleven zero-normal intervals on course 38 are represented by tagged poses with finite rendering coordinates. The first two recordings were diagnostic failures and do not establish complete consumer behavior. Two [solo season recordings](../analysis/evidence/MCR-15-VIEWS.md#continuous-solo-replay) agree on a wall impact at race 13 tick 7659. The native path consumes an additional spark draw while the observed vehicle state matches (D-13). The native row was reversing with its magnitude above one. The corrected guard uses the separate sign flag to reproduce the signed comparison. The asset-free reverse-impact regression passes. Full replay and production presentation validation of that correction remain pending. The FCHS order at 0x409e18..54 preserves the sign of stationary velocity in two network Deathmatch replays. Full collision equivalence remains open.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/physics/contact.cpp",
@@ -8368,7 +8371,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Builds two probe points from local `(+0x80c,0,0)` and `(+0x808,0,0)` using the movement matrix at `+0x56c`; keeps previous and current XY.",
-     "row_index": 314,
+     "row_index": 315,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -8406,7 +8409,7 @@
       "src/simulation/race_driver.cpp"
      ],
      "responsibility": "Swept probe-vs-checkpoint segment test; kind 2 sets `+0xad1`, advances laps `+0xac4`; kind 1 advances `+0xad4` in order; stores last segment `+0xaf8/+0xafc`.",
-     "row_index": 312,
+     "row_index": 313,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -8452,7 +8455,7 @@
       "tests/fun/fun_flag_world_test.cpp"
      ],
      "responsibility": "Active-object contact test: checks vertical separation against `[-0.02, +0.02]`, transforms the XY offsets and tests the summed radius with strict `<`. Before the radius test, nonzero mode writes the owner-filtered contact latch `+0xa39/+0xa3c/+0xa40/+0xa44`: raw along is in `(0, +7d0 * 5.0f)`, absolute side is `< 2 * +7d8`, and the owner is sign-extended from its byte. It compares the prior normalized `+a40` against new raw along, then stores side/along normalized by `+7d8/+7d0`.",
-     "row_index": 299,
+     "row_index": 300,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -8526,17 +8529,19 @@
      "evidence_codes": [
       "R10P",
       "QSO",
-      "CPU"
+      "CPU",
+      "LAN"
      ],
      "evidence_docs": [
       "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
       "analysis/evidence/QA-STATE-ORACLE.md",
-      "analysis/evidence/MCR-14-CPU.md"
+      "analysis/evidence/MCR-14-CPU.md",
+      "analysis/evidence/MCR-16-NETWORK.md"
      ],
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` via the course-4 ramp jump and course-10 bridge round trip (the target/split gate decides the airborne yaw snap: target 0 + smoothed 0 snaps \u2014 course-4 post-touchdown bounce steps \u2014 while an airborne span switch to nonzero steering latches a nonzero target and freezes the yaw \u2014 bridge tick 2748). C4 Time Trial records a new target and applied throttle on an inactive human poll at driving tick 2820.",
      "implementation_status": "IMPLEMENTED",
-     "limitations": "The steering target drives the snap gate (`0x408982`) and the visual steering angle (`0x408b16 -> +0x778`); the smoothed value drives the steering dynamics. ORC1 lap C0 distinguishes retained requests from cleared applied controls after the finish at tick 3290. The Versus computer calls this latch each tick, including held commands between refreshes. N3 observes front action bit 0 at ticks 504\u2013509 after the request at 500. The subsequent finish lock also clears inactive controls in V16.",
+     "limitations": "The steering target drives the snap gate (`0x408982`) and the visual steering angle (`0x408b16 -> +0x778`); the smoothed value drives the steering dynamics. ORC1 lap C0 distinguishes retained requests from cleared applied controls after the finish at tick 3290. The Versus computer calls this latch each tick, including held commands between refreshes. N3 observes front action bit 0 at ticks 504\u2013509 after the request at 500. The subsequent finish lock also clears inactive controls in V16. Network 0x448105..166 only refreshes controls for a delivered tag-4 seat, even when other seats advance.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp",
@@ -8583,7 +8588,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Destroyed-driver handler: clears `+0x795`, sets respawn timer `+0x90c = +0x8b8 (120)`, retains the applied control latch, clears electronics and protection, and raises HUD event 7. The caller then spawns the model-specific burst with `FUN_00410460`. Consumes +0x9ec before the coordinator credits the result (0x40d40c..0x40d432).",
-     "row_index": 305,
+     "row_index": 306,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -8750,7 +8755,7 @@
       "src/simulation/physics/contact.cpp"
      ],
      "responsibility": "Type-2 hazard handler (object kind 12): if `+0x7a8 == 0`, applies `FUN_0040ef00(20, self)` (result ignored) and arms `+0x7a8 = 24`; returns `+0x7ac == 0` for the sound gate. At 0x40e55d the source is always +0xaa4, even after a recent opponent hit.",
-     "row_index": 302,
+     "row_index": 303,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -8776,7 +8781,7 @@
       "include/mcr/simulation/fun_emp_state.hpp"
      ],
      "responsibility": "EMP effect: index `ftol(low16(ftol((+0x750 * 687 + +0x740) * 65536)) / 65536 * 3.9999)` in 0..3 (inputs `+0x750`, `+0x740`); protection check first (blocks and consumes `+0xb8c`, sound 416), otherwise assigns the 360-tick timer and sets the mask bit, returning whether the mask was previously empty.",
-     "row_index": 303,
+     "row_index": 304,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -8857,19 +8862,21 @@
       "FM",
       "QSO",
       "CPU",
-      "CH"
+      "CH",
+      "LAN"
      ],
      "evidence_docs": [
       "analysis/evidence/MCR-10-START-GRID-QA.md",
       "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
       "analysis/evidence/QA-STATE-ORACLE.md",
       "analysis/evidence/MCR-14-CPU.md",
-      "analysis/evidence/MCR-15-SETUP.md"
+      "analysis/evidence/MCR-15-SETUP.md",
+      "analysis/evidence/MCR-16-NETWORK.md"
      ],
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for credited Deathmatch elimination, Keep pickup/periodic scoring, and Attack Bonus banner cadence",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Prepared world-41 Laser elimination confirms event-1 timer 180 at tick 596 and 176 at tick 600; native renders the banner at the corresponding elimination offset. Original multi-kill combo and audio parity remain open. See [Laser evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#deathmatch-elimination-banner-timing). E3 compares Deathmatch points and the victim column for two eligible drivers. N4 checks the P1 event clocks on Ammo Up and Armor Up including full inventory. Versus counts, combos and clocks for events 0 and 4. Prepared money contention matches all eight count, combo and timer triples for 256 active masks.",
+     "limitations": "Prepared world-41 Laser elimination confirms event-1 timer 180 at tick 596 and 176 at tick 600; native renders the banner at the corresponding elimination offset. Original multi-kill combo and audio parity remain open. See [Laser evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#deathmatch-elimination-banner-timing). E3 compares Deathmatch points and the victim column for two eligible drivers. N4 checks the P1 event clocks on Ammo Up and Armor Up including full inventory. Versus counts, combos and clocks for events 0 and 4. Prepared money contention matches all eight count, combo and timer triples for 256 active masks. Vehicle +0xaec selects the event handler. Fun contacts update timers and combos without incrementing circuit +0x980 statistics. A paired Capture replay first exposed an erroneous repair count at tick 558. Tests also check the two flag branches' fixed combo of one.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/fun_mode_score.cpp",
@@ -8916,6 +8923,34 @@
    ]
   },
   {
+   "entry_rva": "0x0000ed70",
+   "entry_va": "0x0040ed70",
+   "function_id": "fn_0040ed70",
+   "name": "FUN_0040ed70",
+   "primary_category": "game_logic",
+   "row_count": 1,
+   "rows": [
+    {
+     "address": "0x0040ed70",
+     "evidence_codes": [
+      "LAN"
+     ],
+     "evidence_docs": [
+      "analysis/evidence/MCR-16-NETWORK.md"
+     ],
+     "fidelity_status": "NONE",
+     "fidelity_text": "LNF2 observes carried XYZ during Capture and Keep wins. Exact comparison on the first Capture win.",
+     "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The layer copy and hidden-surface ordering are unverified.",
+     "mapping": "one_to_one",
+     "native_paths": [],
+     "responsibility": "After the activity and signed face checks at `0x40ed70..82`, narrows three QWORD positions at vehicle `+0x6f8` to floats and copies the field at `+0xb60` to the second output. Called at `0x4209b4` for the flag owner.",
+     "row_index": 298,
+     "section": "Vehicle input and update (MCR-09)"
+    }
+   ]
+  },
+  {
    "entry_rva": "0x0000edc0",
    "entry_va": "0x0040edc0",
    "function_id": "fn_0040edc0",
@@ -8942,7 +8977,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Tests the carrier's two previous/current XY probe segments against the selected Capture line; the coordinator calls it before carrier-loss handling.",
-     "row_index": 313,
+     "row_index": 314,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -8981,7 +9016,7 @@
       "src/simulation/physics/damage.hpp"
      ],
      "responsibility": "Applies damage: `+0x908 -= amount`, records cause `+0xa0c`, calls `FUN_0040c840` (health < 0). Protection blocks damage strictly between 15 and 1000, requests positional sound 416 and consumes one charge. Accepted hits set +0xb0c to 40. Only a self hit leaving health negative sets +0x9ec.",
-     "row_index": 304,
+     "row_index": 305,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -9014,7 +9049,7 @@
       "tests/formats/asphalt_duell_bm15_test.cpp"
      ],
      "responsibility": "Round 210: stores the type-5 course radius 0.14 in the definition-12 row `+0x10` (`0x40f436`) and zero for definitions 6, 7 and 8 (section 22). Initializes Fun world-object and pickup/rear-mine definitions, mapping definitions `0..4` to `DAT 357` effect IDs `{40,50,51,41,42}` and `9..10` to `{121,122}`. Static recovery: Rear entries 0..4 hold charge 1 per level (record `+8`), so rear initial charges equal the level. Round 209: the initializer also writes the per-definition dispatch keys read by `FUN_0040fcd0` (`0x40f4f8..0x40f5d5`): definition 0 to key 0, 1 to 10, 2 to 11, 6 to 10, 7 to 11, 8 to 12, 9 to 21, 10 to 22, 11 to 23 and 12 to 13 ([section 21](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#21-static-course-objects-and-flag-contact-order-round-209)). Versus definition 5 maps to key 20, radius .04, cue 418 and effect 60.",
-     "row_index": 315,
+     "row_index": 316,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -9095,7 +9130,7 @@
       "include/mcr/simulation/fun_rear_pool.hpp"
      ],
      "responsibility": "Iterates active world objects and vehicle participants, calls `FUN_0040cf60` at `0x40f9d0..0x40f9f4`, then dispatches a successful contact through `FUN_0040fcd0` at `0x40fa12`; coordinator call `0x4204ec` follows projectile update `0x4204e1` (round 75), with a prepared same-tick blocked Missile and damaging mine matching native (round 76). Static recovery: Lifetime: timers decrement per tick over 64 buckets; a negative timer unlinks the object (kind 4 calls `FUN_004101c0`). See `analysis/evidence/MCR-13-REAR-POOL-LIMITS.md` section 3. Round 210: course-record entries join this pass with owner -1 (section 22).",
-     "row_index": 298,
+     "row_index": 299,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -9173,7 +9208,7 @@
       "include/mcr/simulation/fun_refill_world.hpp"
      ],
      "responsibility": "Dispatches object interactions, including type-0 mine damage and persistent type-1 oil/type-2 glue, type-3 EMP and type-4 cluster. The flag branch at `0x410083..0x4100ad` deactivates the ground object and publishes its position and vehicle index to manager `+0x58e4/+0x58e0`, then enqueues key 421 unpositioned at `0x4100f5` (round 16: the native `FunFlagWorld::flag_collected_by` drives the cue, static only; `analysis/evidence/MCR-13-ROUND16-NATIVE.md` section 2); kind 22 invokes event 5, reloads through `FUN_0040ed20`, consumes the object and increments manager `+0x58dc`. Round 210: definitions 6, 7, 8 and 12 (keys 10 to 13) dispatch through `FunRearMineWorld::dispatch_course_object` in the pass (section 22). Round 209: the switch key is the dword at `this + 32*def`, not the definition, so definitions 6, 7, 8 and 12 dispatch through keys 10, 11, 12 and 13 (cases 3 to 6; [section 21](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#21-static-course-objects-and-flag-contact-order-round-209)). Static recovery: Armor Up branch `0x410034..0x410081`: clears `+0xa14`, sets `+0x908 = +0x904`, consumes the object, `+0x58d8++` (`fun_armor_up_pickup`; with the latch passed to `FunRefillWorld::collect`, tested in `fun-low-health-latch`). Ammo Up branch `0x410003` calls `FUN_0040ed20` with no full/empty check. See `analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md` section 3. Key 20 consumes definition 5 and sends event 0.",
-     "row_index": 301,
+     "row_index": 302,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -9203,7 +9238,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "On cluster-mine expiration, requests sound and creates eight radial ID-9 projectiles.",
-     "row_index": 300,
+     "row_index": 301,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -9231,7 +9266,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Initialize the destruction rings, gravity and per-car counts.",
-     "row_index": 307,
+     "row_index": 308,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -9261,7 +9296,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Integrates the destruction-particle ring: `pos += vel/[mgr+0x1a94]`, `vel_z -= [mgr+0x1a90]*[mgr+0x1a8c]/[mgr+0x1a94]`, angles += angular velocity.",
-     "row_index": 308,
+     "row_index": 309,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -9298,7 +9333,7 @@
       "tests/fun/fun_destruction_effects_test.cpp"
      ],
      "responsibility": "Destruction burst spawn: sets the per-driver emit flag, visits `[mgr+0x1a60+driver*4]` pretyped entries in the driver slice at `[mgr+0x1a40+driver*4]` (stride 56), with random cone velocity (`angle1 = rng*9.5877e-5`, `angle2 = rng*2.3969e-5 - pi/2`, radius `rng*1.068e-5 + 0.55`), `car velocity * 0.25 + direction`, random angular velocity divided by `[mgr+0x1a94]` (120), and the car layer `+0x7b8`.",
-     "row_index": 306,
+     "row_index": 307,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -9326,7 +9361,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Advance one debris record in binary32 at 120 Hz.",
-     "row_index": 309,
+     "row_index": 310,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -9356,7 +9391,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Particle ground kill: queries the terrain height at the particle XY (`FUN_0044cf80`), subtracts `0.1f` (`0x45c3a8`, the same constant as `kRespawnSegmentMin`) and clears the particle when its z is below that height.",
-     "row_index": 310,
+     "row_index": 311,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -11548,7 +11583,8 @@
       "FKS",
       "R13C",
       "QSO",
-      "CPU"
+      "CPU",
+      "LAN"
      ],
      "evidence_docs": [
       "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
@@ -11563,12 +11599,13 @@
       "analysis/evidence/MCR-12-FUN-KEEP-LATE-SCORE.md",
       "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
       "analysis/evidence/QA-STATE-ORACLE.md",
-      "analysis/evidence/MCR-14-CPU.md"
+      "analysis/evidence/MCR-14-CPU.md",
+      "analysis/evidence/MCR-16-NETWORK.md"
      ],
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for the arrow alpha sequences, one-player natural CTF minute expiry, target-guided natural world-41 Keep pickup/thirteen periodic points, one further periodic award from a prepared score-14 baseline, and one natural plus one prepared Keep loss/replacement sequence, with the prepared carrier/score/counter timing now replayed natively, a prepared pre-green solo self-destruction matrix update, one prepared Keep contact followed by same-update destruction, and a prepared Keep periodic sound request 424",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Capture score sound 422 is statically supported and tested natively only; audio playback parity is unverified. The broader update routine (freeze check, AI, movement, collision, contact and checkpoints) is not ported here. The natural loss trace observes a 120-update respawn in this one world; uninterrupted natural awards after the thirteenth, other loss causes/worlds, finish guards and pause remain unverified. The pair loop calls `FUN_0040d9b0` at `0x4202bd`. The opt-in native pass (`resolve_fun_vehicle_collisions`) follows the same pair order inside the Fun drive loop when `fun_vehicle_collisions` is set (default off) (R13C). QSO verifies the course-0 Versus decision phase before motion and the post-route scale pass with recorded P1 driving commands. QSO N2 verifies the ordered barrier, destruction and finalization draws through a P1 reactivation. E3 isolates the scoring block for a P0 victim. N3 covers global slot order for three moving drivers. N4 covers a natural Keep goal and consecutive same-course initialization. RaceDrivers also verifies the autonomous Easy course-0 pre-motion dispatch. Live rank at +0x41018 uses strict signed comparisons and swaps from the previous order (`VersusResults::update`). V10\u2013V16 check credited damage changes, finish locks, bursts before low-health emissions, both random streams and rematches. Pair comparisons check damage in order. The Championship driver snapshots advance the hidden indicator once per simulation update. See [MCR-15 views](../analysis/evidence/MCR-15-VIEWS.md#local-labels-hidden-car-and-line-ordering).",
+     "limitations": "Capture score sound 422 is statically supported and tested natively only; audio playback parity is unverified. The broader update routine (freeze check, AI, movement, collision, contact and checkpoints) is not ported here. The natural loss trace observes a 120-update respawn in this one world; uninterrupted natural awards after the thirteenth, other loss causes/worlds, finish guards and pause remain unverified. The pair loop calls `FUN_0040d9b0` at `0x4202bd`. The opt-in native pass (`resolve_fun_vehicle_collisions`) follows the same pair order inside the Fun drive loop when `fun_vehicle_collisions` is set (default off) (R13C). QSO verifies the course-0 Versus decision phase before motion and the post-route scale pass with recorded P1 driving commands. QSO N2 verifies the ordered barrier, destruction and finalization draws through a P1 reactivation. E3 isolates the scoring block for a P0 victim. N3 covers global slot order for three moving drivers. N4 covers a natural Keep goal and consecutive same-course initialization. RaceDrivers also verifies the autonomous Easy course-0 pre-motion dispatch. Live rank at +0x41018 uses strict signed comparisons and swaps from the previous order (`VersusResults::update`). V10\u2013V16 check credited damage changes, finish locks, bursts before low-health emissions, both random streams and rematches. Pair comparisons check damage in order. The Championship driver snapshots advance the hidden indicator once per simulation update. See [MCR-15 views](../analysis/evidence/MCR-15-VIEWS.md#local-labels-hidden-car-and-line-ordering). LAN world 41 includes live human control, combat, flag contact and respawn. Two-player Deathmatch replays check a natural elimination, 120-step recovery, the scoreboard and the last runout tick. 0x420739..756 snapshots negative scores by prior rank before flag awards. Capture ticks 1853..54 distinguish this from a post-award sort.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_destruction_effects.hpp",
@@ -11722,18 +11759,20 @@
       "R10Q",
       "FM",
       "FMR",
-      "CPU"
+      "CPU",
+      "LAN"
      ],
      "evidence_docs": [
       "analysis/evidence/MCR-10-START-GRID-QA.md",
       "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
       "analysis/evidence/MCR-12-FUN-TIME-LIMIT.md",
-      "analysis/evidence/MCR-14-CPU.md"
+      "analysis/evidence/MCR-14-CPU.md",
+      "analysis/evidence/MCR-16-NETWORK.md"
      ],
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for the first new-record request in one captured route and the one-participant natural CTF minute timer sequence against original state values",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Original CTF trace: green/first decrement at tick 359, remaining time -1 at tick 7559, first finished participant at tick 7560, and a one-player zero-point Results panel. The native unit sequence maps these to one-based updates 360, 7560 and 7561 and checks the full 600-update result runout. The original trace ends with finish timer 1; its zero transition, tied standings, pause/resume, and natural-timeout confirmation clicks remain open. A prepared expiry run exercised the signed branch and both result confirmations through the Fun selector. See [MCR-12 timer evidence](../analysis/evidence/MCR-12-FUN-TIME-LIMIT.md) and [race audio evidence](../analysis/evidence/MCR-11-2-RACE-AUDIO.md). Versus assigns successive places in roster order, counts humans and waits 600 qualifying updates. Exceptional classifications remain open.",
+     "limitations": "Original CTF trace: green/first decrement at tick 359, remaining time -1 at tick 7559, first finished participant at tick 7560, and a one-player zero-point Results panel. The native unit sequence maps these to one-based updates 360, 7560 and 7561 and checks the full 600-update result runout. The original trace ends with finish timer 1; its zero transition, tied standings, pause/resume, and natural-timeout confirmation clicks remain open. A prepared expiry run exercised the signed branch and both result confirmations through the Fun selector. See [MCR-12 timer evidence](../analysis/evidence/MCR-12-FUN-TIME-LIMIT.md) and [race audio evidence](../analysis/evidence/MCR-11-2-RACE-AUDIO.md). Versus assigns successive places in roster order, counts humans and waits 600 qualifying updates. Exceptional classifications remain open. On paired Deathmatch expiry the first subsequent step consumes +0xad3 before motion. Verified at the first point and the one-minute limit. Other lock callers remain open. Capture tick 1854 shows prior rank copied to place by 0x421481..84, then updated on the next runout tick.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Checks driver completion and, in mode 1, compares coordinator `+0x41424` against driver `+0xae8`; the greater branch arms ten event-422 requests, otherwise queues event 363 (`0x42135b..0x4213c1`). The Fun time branch compares signed remaining time `+0x414bc` with zero and prepares the participant finish state when negative.",
@@ -11941,18 +11980,20 @@
       "R10Q",
       "FM",
       "FT",
-      "R13C"
+      "R13C",
+      "LAN"
      ],
      "evidence_docs": [
       "analysis/evidence/MCR-10-START-GRID-QA.md",
       "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
       "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
-      "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md"
+      "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
+      "analysis/evidence/MCR-16-NETWORK.md"
      ],
      "fidelity_status": "INDIRECT",
      "fidelity_text": "`VERIFIED_INDIRECT` for purchased Jumpjet ID/capacity and one-level upgrade attributes in one Fun race; direct setup-call trace remains absent",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Only its participant-map and descriptor-building path is documented here; the full routine is not reconstructed. On the normal selectors 7/8/9 path, it clears each participant flag and sets mask 0x1 for each active descriptor row (VA 0x422a6f..0x422a9a); it does not set the CPU mask 0x2. This conclusion is scoped to this constructor and is detailed in [MCR-14 modes](../analysis/evidence/MCR-14-MODES.md). Descriptor values are input-dependent, and no evidence maps this route to Zeitfahren or the C2 capture. Native setup models one human, score/minute limits, flags and respawn. Full participant setup, winner/tie outcomes, RNG state, and original event flow remain unreconstructed or unverified. It stores `+0xb08 = 1` for row special 0 (`0x422c72`) and `+0xb09 = 1` for special 1 (`0x422c80`) in the loop `0x422bed\u20130x422ca3`, and copies `+0xb09` to `+0xb8c` through `FUN_0040ed20` (`0x422d19`). The row special is `R+0x1c` (coordinator block `0x33a0+0x6c*i`, field `0x33bc+0x6c*i`; an earlier `R+0x14` reading was wrong). The two static writers found (`FUN_0041bfa0` at `0x41c01b` and the reset loop in `FUN_00419580` at `0x41a68a`) store `0`, which sets Ram-Booster for that row. Observed 2026-12-07: a purchased Ram-Booster row sets `+0xb08 = 1` and a purchased Active armor row sets `+0xb09 = 1` and `+0xb8c = 1` at tick 504 of a Fun race; unpurchased Fun cars hold 0 for both (R13C; `analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md`, Observed section).",
+     "limitations": "Only its participant-map and descriptor-building path is documented here; the full routine is not reconstructed. On the normal selectors 7/8/9 path, it clears each participant flag and sets mask 0x1 for each active descriptor row (VA 0x422a6f..0x422a9a); it does not set the CPU mask 0x2. This conclusion is scoped to this constructor and is detailed in [MCR-14 modes](../analysis/evidence/MCR-14-MODES.md). Descriptor values are input-dependent, and no evidence maps this route to Zeitfahren or the C2 capture. Native setup models one human, score/minute limits, flags and respawn. Full participant setup, winner/tie outcomes, RNG state, and original event flow remain unreconstructed or unverified. It stores `+0xb08 = 1` for row special 0 (`0x422c72`) and `+0xb09 = 1` for special 1 (`0x422c80`) in the loop `0x422bed\u20130x422ca3`, and copies `+0xb09` to `+0xb8c` through `FUN_0040ed20` (`0x422d19`). The row special is `R+0x1c` (coordinator block `0x33a0+0x6c*i`, field `0x33bc+0x6c*i`; an earlier `R+0x14` reading was wrong). The two static writers found (`FUN_0041bfa0` at `0x41c01b` and the reset loop in `FUN_00419580` at `0x41a68a`) store `0`, which sets Ram-Booster for that row. Observed 2026-12-07: a purchased Ram-Booster row sets `+0xb08 = 1` and a purchased Active armor row sets `+0xb09 = 1` and `+0xb8c = 1` at tick 504 of a Fun race; unpurchased Fun cars hold 0 for both (R13C; `analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md`, Observed section). LAN setup uses one equipped vehicle per human. Paired world-41 replays check both vehicle IDs and the post-setup gameplay RNG including the first flag draw. Other arenas remain unverified on the network.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Selector-value-7/8/9 setup route. It checks per-row participant records at input `+0x08` with stride `0x6c`, copies descriptor dwords from input `+0x378` into a local array, then calls `FUN_0041fce0` at VA `0x422cb8`. Static recovery: Per-participant garage-to-vehicle copy (stride `0x6c`): front ID/level, rear cell/level, extra cell/raw level, special cell (`+0xb08` for cell 0, `+0xb09` for cell 1). The `call 0x41fce0` in this routine is at `0x422244`; the `0x422cb8` address above was not re-checked.",
@@ -13291,7 +13332,7 @@
      "fidelity_status": "NONE",
      "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
-     "limitations": "Queue capacity under load remains untested.",
+     "limitations": "At least one active tag-4 record admits the group at 0x4354ec..553f. Queue saturation remains untested.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Pops a group of eight records from the network simulation ring.",
@@ -14468,7 +14509,7 @@
       "tests/render/time_trial_hud_test.cpp"
      ],
      "responsibility": "Draws vertically stacked Fun event banners (`Attack Bonus!` `DAT 236` + combo `2..9` `x` `DAT 224`, `Armor up!` `DAT 239`, `Ammo up!` `DAT 234`) from `y=40` up to `y<=219` (`0xdb`).",
-     "row_index": 316,
+     "row_index": 317,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -14585,7 +14626,7 @@
       "src/app/race/scene/hud.cpp"
      ],
      "responsibility": "Draws Fun `PTS:` label (`DAT 241`) and score digits, formatting Keep the Flag as `X.Y` with decimal dot `DAT 225` at `base_y + 14` (`0x43e5e3..0x43e6a2`).",
-     "row_index": 317,
+     "row_index": 318,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -14960,7 +15001,7 @@
       "tests/render/time_trial_hud_test.cpp"
      ],
      "responsibility": "Interpolates 24-bit RGB banner tint from `0xffb000` (amber-orange) toward `0xffffff` (white) over the 180-tick banner timer.",
-     "row_index": 318,
+     "row_index": 319,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -15534,16 +15575,18 @@
      "address": "0x00444d30",
      "evidence_codes": [
       "R10Q",
-      "CPU"
+      "CPU",
+      "LAN"
      ],
      "evidence_docs": [
       "analysis/evidence/MCR-10-START-GRID-QA.md",
-      "analysis/evidence/MCR-14-CPU.md"
+      "analysis/evidence/MCR-14-CPU.md",
+      "analysis/evidence/MCR-16-NETWORK.md"
      ],
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for the sampled Versus scope",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "No write-through to the retained array was identified in this function body. This display consumer follows setup and does not explain a pre-copy slot value; the discovered WndProc path has no direct map/descriptor store, while direct `+0x2c/+0x90` `WM_PAINT` targets show no direct map/descriptor store, while nested child callbacks remain unresolved. V16 matches all eight results rows including kills and accidents. The pointer is outside the compared table.",
+     "limitations": "No write-through to the retained array was identified in this function body. This display consumer follows setup and does not explain a pre-copy slot value; the discovered WndProc path has no direct map/descriptor store, while direct `+0x2c/+0x90` `WM_PAINT` targets show no direct map/descriptor store, while nested child callbacks remain unresolved. V16 matches all eight results rows including kills and accidents. The pointer is outside the compared table. The two-player Deathmatch panel uses both sorted matrix indices, the signed diagonal and a net total. Paired tied and scored end masks agree. Colors are outside those masks.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Reads the helper's retained `+0x16ec` pointer as a participant-order array and uses its non-`-1` entries to select names from the helper's record array for display (`0x444efa`, `0x444f35\u20130x4451dd`). Mode 6 projects damage, bonuses and points (0x444f23..508e).",
@@ -15747,7 +15790,7 @@
      "fidelity_status": "NONE",
      "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
-     "limitations": "Two simultaneous surrenders observed. Exact timing remains open.",
+     "limitations": "LND1 records delivery separately from the command target at 0x4480ea. Network scheduling remains open.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Consumes per-seat command records and returns availability to the race loop.",
@@ -16045,7 +16088,7 @@
       "src/simulation/time_trial_session.cpp"
      ],
      "responsibility": "Collect ordered checkpoint candidates from the swept probe bounds.",
-     "row_index": 311,
+     "row_index": 312,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -18830,8 +18873,8 @@
   "tests/simulation/original_physics_test.cpp": true,
   "tests/simulation/vehicle_attributes_test.cpp": true
  },
- "recognized_addresses": 334,
- "recognized_function_links": 334,
+ "recognized_addresses": 335,
+ "recognized_function_links": 335,
  "status_adjudications": {
   "fn_00407ce0": {
    "address": "0x00407ce0",

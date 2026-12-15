@@ -21,6 +21,13 @@ void fixtures() {
     REQUIRE(m && m->session == expected.session && m->round == expected.round && m->sender == 9 &&
             m->sequence == 3 &&
             std::get<Input>(m->payload).buttons == std::get<Input>(expected.payload).buttons);
+    auto retain = input;
+    retain[34] = 0;
+    retain[35] = 2;
+    REQUIRE(decode(retain) &&
+            std::get<Input>(decode(retain)->payload).buttons[0] == retain_controls);
+    retain[34] = 1;
+    REQUIRE(!decode(retain));
     const Bytes hello = {0x4d, 0x43, 0x52, 0x4c, 1, 0, 52, 0, 1, 0, 1, 0, 0,   0,    0,    0, 0, 0,
                          0,    0,    0,    0,    0, 0, 0,  0, 1, 0, 0, 0, 1,   0,    0,    0, 1, 0,
                          0,    0,    1,    2,    3, 4, 5,  6, 7, 8, 1, 3, 'B', 0xc3, 0xa9, 12};
@@ -31,7 +38,8 @@ void fixtures() {
                            0,   0,   0,   0,   0, 0, 0,   1,   0,  0, 0,    0,    0, 0, 0,
                            42,  0,   0,   0,   1, 0, 0,   0,   1,  0, 0,    0,    0, 0, 0,
                            0,   0,   0,   0,   0, 2, 'P', '1', 1,  3, 0x34, 0x12, 2, 0};
-    REQUIRE(encode({35, 0, 1, 0, Listing{42, {}, "P1", Mode::versus, 3, 0x1234, 2}}) == listing);
+    REQUIRE(encode({35, 0, 1, 0, Listing{42, {1, 1, 0}, "P1", Mode::versus, 3, 0x1234, 2}}) ==
+            listing);
     REQUIRE(decode(listing) && std::get<Listing>(decode(listing)->payload).version == 2);
     for (auto data : {input, hello, listing}) {
         for (std::size_t n = 0; n < data.size(); ++n)
@@ -156,9 +164,9 @@ void envelope() {
     REQUIRE(!valid(Action{Op::buy_item, 1, 8, 2}));
     REQUIRE(!valid(Action{Op::upgrade, 1, 9}));
     REQUIRE(!valid(Action{Op::chat, 1, 0, 0, std::string(max_text + 1, 'x')}));
-    REQUIRE(compatible({}, {2, 1, 0}) == Reason::rules);
-    REQUIRE(compatible({}, {1, 0, 0}) == Reason::capabilities);
-    REQUIRE(compatible({}, {1, 1, 1}) == Reason::content);
+    REQUIRE(compatible({}, {1, 1, 0}) == Reason::rules);
+    REQUIRE(compatible({}, {rules_version, 0, 0}) == Reason::capabilities);
+    REQUIRE(compatible({}, {rules_version, 1, 1}) == Reason::content);
     Hash h;
     h.add(std::uint32_t{0x04030201});
     Hash b;

@@ -1,4 +1,5 @@
 #include "mcr/app/race_session.hpp"
+#include "mcr/simulation/fun_gameplay_rng.hpp"
 
 #include "mcr/app/frontend_lan.hpp"
 #include "mcr/lan/digest.hpp"
@@ -137,8 +138,8 @@ void publish_fun(PostRaceReport &report, const FrontendRaceRecord &record,
         points = add_circuit_score(points, standing.score);
         report.rows.push_back({lan_caption(d.identity.name), standing.eliminations,
                                standing.self_destructions, 0, static_cast<int>(standing.rank),
-                               standing.eliminations, standing.score, d.identity.emblem, points,
-                               id});
+                               standing.total(), standing.score, d.identity.emblem, points, id,
+                               standing.eliminations_by_rank});
     }
 }
 } // namespace
@@ -147,6 +148,8 @@ lan::Digest network_setup_digest(const FrontendRaceRecord &record) {
     lan::Hash h;
     if (record.versus)
         hash_versus(h, *record.versus);
+    if (record.fun_session)
+        h.add(record.arena_rng);
     return h.value();
 }
 
@@ -163,6 +166,11 @@ void RaceSession::begin_network(const lan::Session &session) {
     championship_.reset();
     if (room.settings.mode == lan::Mode::versus)
         versus_ = versus_grid(room);
+    if (lan::fun(room.settings.mode)) {
+        FunGameplayRng rng;
+        rng.seed_once(room.seed);
+        arena_rng_ = rng.state_value();
+    }
 }
 
 void RaceSession::network_opponents(NetworkPanelReport &panel,
@@ -236,6 +244,7 @@ RaceLaunch RaceSession::prepare_network(const FrontendNavigationState &state,
         record.fun_session = FunModeSessionConfig{
             mode, room.settings.minutes ? FunLimitKind::minutes : FunLimitKind::score,
             room.settings.limit, room.drivers.size()};
+        record.arena_rng = arena_rng_;
         record.fun_equipment = fun_front_refill_state(*primary.car);
     } else {
         throw std::logic_error("missing network Championship roster");
@@ -277,6 +286,8 @@ lan::Settlement RaceSession::settle_network(PostRaceReport &report, RaceLaunch r
         publish_versus(report, *versus_, record, result);
         hash_versus(h, *versus_);
     } else if (record.fun_session) {
+        arena_rng_ = record.arena_rng;
+        h.add(arena_rng_);
         publish_fun(report, record, result);
     }
     for (const auto &row : report.rows) {
@@ -289,6 +300,8 @@ lan::Settlement RaceSession::settle_network(PostRaceReport &report, RaceLaunch r
         h.add(row.total);
         h.add(row.points);
         h.add(row.rating_points);
+        for (int cell : row.eliminations_by_rank)
+            h.add(cell);
     }
     result.ledger = h.value();
     return result;

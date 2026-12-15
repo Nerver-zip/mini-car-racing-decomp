@@ -259,21 +259,19 @@ inline void hud_draw_minimap_flag_marker(std::vector<std::uint16_t>& pixels,
 // Fun score display: FUN_0043e4c0 draws PTS: (DAT 241), optional hundreds digit,
 // then either Keep the Flag's X.Y decimal format (0x43e5e3..0x43e6a2 with DAT 225
 // dot at +14y from 0x43e641..0x43e656) or integer digits for Deathmatch / Capture.
-inline void hud_draw_fun_score(
-    std::vector<std::uint16_t>& pixels, std::size_t width, std::size_t height,
-    const std::optional<formats::HudSprite>& pts_label,
-    const std::optional<formats::HudSprite>& dot_sprite,
-    const std::array<std::optional<formats::HudSprite>, 10U>& small_digits,
-    int score, bool keep_flag_mode) {
-    constexpr long base_x = 500L;
-    constexpr long base_y = 20L;
+inline void
+hud_draw_fun_score(std::vector<std::uint16_t> &pixels, std::size_t width, std::size_t height,
+                   const std::optional<formats::HudSprite> &pts_label,
+                   const std::optional<formats::HudSprite> &dot_sprite,
+                   const std::array<std::optional<formats::HudSprite>, 10U> &small_digits,
+                   int score, bool keep_flag_mode, long base_x = 500L, long base_y = 20L) {
     if (pts_label) {
-        hud_draw_sprite(pixels, width, height, base_x, 19L, *pts_label, 255, 255, 255);
+        hud_draw_sprite(pixels, width, height, base_x, base_y - 1L, *pts_label, 255, 255, 255);
     }
     long pen_x = base_x + (pts_label ? static_cast<long>(pts_label->width) + 2L : 29L);
     if (score < 0 && !keep_flag_mode) {
         for (long dx = 0; dx < 7L; ++dx) {
-            hud_put(pixels, width, height, pen_x + dx, 29L, 0xffffU);
+            hud_put(pixels, width, height, pen_x + dx, base_y + 9L, 0xffffU);
         }
         pen_x += kHudDigitAdvance;
         score = -score;
@@ -561,6 +559,7 @@ struct TimeTrialHudState {
     std::uint16_t ordinal_color565{};
     bool false_start_banner_visible{};
     bool wrong_way_banner_visible{};
+    bool lap_visible{true};
 };
 
 inline void draw_time_trial_hud(std::vector<std::uint16_t>& pixels,
@@ -570,12 +569,12 @@ inline void draw_time_trial_hud(std::vector<std::uint16_t>& pixels,
                                 const formats::CourseMinimapMask* minimap,
                                 const RaceHudLayout& layout = {}) {
     const auto& digits = layout.compact ? sprites.small_digits : sprites.big_digits;
-    if (sprites.lap_label) {
+    if (state.lap_visible && sprites.lap_label) {
         hud_draw_sprite(pixels, width, height, layout.lap_x + kHudLapLabelX, layout.counter_y,
                         *sprites.lap_label, 255, 255, 255);
     }
     const int lap = ((state.lap % 10) + 10) % 10;
-    if (digits[static_cast<std::size_t>(lap)]) {
+    if (state.lap_visible && digits[static_cast<std::size_t>(lap)]) {
         hud_draw_sprite(pixels, width, height, layout.lap_x + kHudLapDigitX, layout.counter_y,
                         *digits[static_cast<std::size_t>(lap)],
                         255, 255, 255);

@@ -18,7 +18,10 @@ DriveLoop::DriveLoop(SDL_Window *window, Runtime &race)
     if (race.options.time_trial) trial.emplace(*race.options.time_trial);
     log_versus = std::getenv("MCR_QA_VERSUS_LOG") != nullptr;
     log_commands = log_versus && std::getenv("MCR_QA_VERSUS_COMMANDS");
-    if (!race.options.versus_grid.empty()) start_versus();
+    if (race.options.fun_session && race.options.network_race)
+        start_arena();
+    else if (!race.options.versus_grid.empty())
+        start_versus();
     replay.begin(trial.has_value());
     if (!race.options.network_race)
         race.script.load((race.options.time_trial || race.options.fun_session || versus) &&
@@ -158,7 +161,12 @@ bool DriveLoop::step_once(simulation::OriginalVehicleInput input) {
     // keeps integrating past the death tick; the c4-bounce compare
     // accepts divergence after tick 2801 for this reason.
     // Fun motion runs with the hosted cars in the group update below.
-    if (versus) {
+    if (arena) {
+        contacts = arena->step(std::span(race_inputs).first(arena->size()), &race.skidmarks,
+                               &race.smoke_pool, race.callbacks.on_versus_skid);
+        grid_effects(*arena);
+        publish_arena();
+    } else if (versus) {
         step_versus(input);
     } else if (run_physics) {
         if (!fun.session &&
@@ -183,7 +191,7 @@ bool DriveLoop::step_once(simulation::OriginalVehicleInput input) {
     if (fun.session) fun.step(input, run_physics);
 
     // A grid advances every car in RaceDrivers, including the local one.
-    if (!versus) {
+    if (!fleet()) {
         auto &car = hud_shadow_authoritative ? hud_shadow_state : race.state;
         car.step_damage_smoke(&race.cosmetic_rng.state());
     }
@@ -201,7 +209,7 @@ bool DriveLoop::step_once(simulation::OriginalVehicleInput input) {
         trial->post_finish_elapsed()) {
         return true;
     }
-    if ((versus && versus->results().race_finished()) ||
+    if ((arena && arena->ready_for_results()) || (versus && versus->results().race_finished()) ||
         (fun.session && fun.session->ready_for_results()) || race.script.capture_due ||
         race.script.pause_due)
         return true;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mcr/lan/digest.hpp"
+#include "mcr/simulation/fun_drivers.hpp"
 #include "mcr/simulation/race_driver.hpp"
 
 namespace mcr::lan {
@@ -26,6 +27,7 @@ struct Checkpoint {
                    const simulation::FunRefillWorld::Collected &collected,
                    const simulation::FunFrontProjectileWorld &shots,
                    const simulation::FunRearMineWorld &mines);
+    void arena(const simulation::FunDrivers &drivers);
     void circuit(const simulation::RaceDrivers &drivers);
 };
 

@@ -39,7 +39,7 @@ def prepare(prefix: Path, peer: str) -> None:
     ini = windows / "AsphaltDuell.ini"
     ini.unlink(missing_ok=True)
     shutil.copyfile(profile, ini)
-    if os.environ["MCR03_PAIRED"] == "inputs":
+    if os.environ["MCR03_PAIRED"] in ("inputs", "objectives", "delivery"):
         drive = prefix / "dosdevices/o:"
         drive.unlink(missing_ok=True)
         drive.symlink_to(out)

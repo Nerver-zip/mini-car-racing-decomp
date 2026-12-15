@@ -123,4 +123,39 @@ void Checkpoint::circuit(const RaceDrivers &grid) {
     objects.add(grid.cosmetic_state());
     equipment(grid.pickups(), grid.collected(), grid.projectiles(), grid.rear_world());
 }
+
+void Checkpoint::arena(const FunDrivers &grid) {
+    const auto &session = grid.session();
+    fields(route, grid.tick(), static_cast<std::uint8_t>(session.mode()), grid.countdown_stage(),
+           session.score_limit(), session.remaining_ticks(), session.finished(),
+           session.finish_runout_remaining(),
+           static_cast<std::uint8_t>(session.carrier().value_or(0xff)), session.keep_counter());
+    for (std::size_t i = 0; i < grid.size(); ++i) {
+        vehicle(grid.car(i), grid.inventory(i));
+        for (const auto &e : {grid.pickup_event(i, false), grid.pickup_event(i, true)})
+            fields(events, e.count, e.combo, e.timer);
+        const auto &bonus = session.attack_bonus(i);
+        fields(route, grid.retired(i), session.score(i), bonus.ticks, bonus.combo,
+               static_cast<std::uint8_t>(grid.rank(i)),
+               static_cast<std::uint8_t>(grid.place(i).value_or(0xff)));
+        for (std::size_t j = 0; j < grid.size(); ++j)
+            events.add(session.combat_result(i, j));
+    }
+    fields(objects, grid.gameplay_state(), grid.cosmetic_state());
+    if (const auto &flags = grid.flags()) {
+        const auto &position = grid.flag_position();
+        fields(objects, position.x, position.y, position.z);
+        const auto ground = flags->ground_flag();
+        fields(objects, flags->pass_order(), flags->placement_failed(), ground.has_value());
+        if (ground) {
+            const auto &p = ground->position;
+            fields(objects, ground->face_index, ground->grid_x, ground->grid_y, p.x, p.y, p.z,
+                   ground->layer);
+        }
+        events.add(static_cast<std::uint8_t>(flags->flag_collected_by().value_or(0xff)));
+    }
+    for (const auto &event : grid.score_events())
+        events.add(static_cast<std::uint8_t>(event));
+    equipment(grid.pickups(), grid.collected(), grid.projectiles(), grid.rear_world());
+}
 } // namespace mcr::lan

@@ -44,11 +44,14 @@ NativeOriginalDriveLoopExit DriveLoop::run_network() {
     auto &link = *record.network->drive;
     auto &session = link.session;
     LanTrace trace(record);
-    if (!versus)
+    if (!fleet())
         throw std::logic_error("LAN grid is missing");
     const auto checkpoint = [&] {
         lan::Checkpoint check;
-        check.circuit(*versus);
+        if (arena)
+            check.arena(*arena);
+        else
+            check.circuit(*versus);
         check.contacts(contacts);
         return check;
     };
@@ -58,7 +61,13 @@ NativeOriginalDriveLoopExit DriveLoop::run_network() {
     initial.add(network_setup_digest(record));
     initial.add(checkpoint().digest());
     trace.starts(race.options.versus_grid);
-    trace.grid(-1, *versus, contacts);
+    const auto trace_grid = [&](std::int32_t at) {
+        if (arena)
+            trace.arena(at, *arena, contacts);
+        else
+            trace.grid(at, *versus, contacts);
+    };
+    trace_grid(-1);
     if (!session.loaded(initial.value()))
         return Exit::race_cancelled;
     link.pump();
@@ -146,17 +155,21 @@ NativeOriginalDriveLoopExit DriveLoop::run_network() {
                 for (std::size_t i = 0; i < record.network->setup.drivers.size(); ++i) {
                     if (!record.network->setup.drivers[i].active)
                         continue; // replacement CPU
-                    race_inputs[i] = {lan::controls(bundle->input.buttons[i]), nullptr, false, true,
-                                      (bundle->surrendered & (1U << i)) != 0};
+                    race_inputs[i] = {lan::controls(bundle->input.buttons[i]),
+                                      nullptr,
+                                      false,
+                                      true,
+                                      (bundle->surrendered & (1U << i)) != 0,
+                                      bundle->input.buttons[i] == lan::retain_controls};
                 }
             }
             finished = step_once({});
             // The explosion origin is also carried to the next grid. Update
             // it at a shared tick boundary, independent of local redraws.
-            versus->publish_render_anchors();
+            fleet()->publish_render_anchors();
             const auto check = checkpoint();
             hashes[sub] = check.digest();
-            trace.grid(static_cast<std::int32_t>(tick), *versus, contacts);
+            trace_grid(static_cast<std::int32_t>(tick));
             trace.tick(tick, check);
             ++tick;
             deadline += std::chrono::nanoseconds(8333333 + (tick % 3 == 0 ? 1 : 0));

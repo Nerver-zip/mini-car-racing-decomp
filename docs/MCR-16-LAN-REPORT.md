@@ -47,6 +47,14 @@ interoperability is outside this protocol.
    each panel. Spend the new balance or press Start to race again. Quit
    and confirm to return to Main.
 
+For **Fun modes**, choose Fun in the lobby. The host picks Deathmatch,
+Capture the Flag or Keep the Flag, sets a time or score limit and chooses
+a budget. There are no CPU cars. Buy equipment for Deathmatch before
+starting. Use the assigned fire keys to score eliminations. In Capture,
+pick up the flag and return it to base. In Keep, holding the flag earns
+points and each unit of the limit means ten points. The next match
+goes directly to arena selection after both ratings are dismissed.
+
 ## How to verify the results
 
 Follow the [headless and application commands](QA-HARNESS.md#native-lan-checks).
@@ -173,6 +181,93 @@ a different session ID. Interrupted processes were replaced as needed.
 A silent process was killed only after the survivor made its decision.
 These checks do not cover loss between the final commit and delivery
 of its last byte to every peer.
+
+## Live Fun modes
+
+All eight rows of `20261215T164934.299578Z-suite-fun` passed on the
+same pair of Release executables. The GCC host and engine inputs match
+the [Fun replay comparisons](#fun-replay-comparisons). The Clang guest
+was `209966abb2015897f5deddb4714a1f2e290b5548a896ac6f70bbd7b1e83926fe`.
+Each game ran on a private display with its own keyboard pilot and
+profile. These runs requested 60 and 31 fps. Every row checked scoring,
+expiry, both results and rating, another launch, independent turns,
+a guest pause, surrender and another settlement, then host exit and
+guest dismissal. All used one seat per machine except split (2+1).
+No computers took part.
+
+The timing columns follow [live Versus](#live-versus). Scores list
+participants in setup order. Wait is the longest single command wait
+in milliseconds. Handoff uses the first 2,136 ticks before pause for
+timing, including the first point. It ran to tick count 8,159.
+
+| Row | Link | Scores | Sample ticks | Hz | Delay | Wait | Sent bytes | Quit |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Deathmatch score | veth | 1–0 | 1,187 | 120.00 | 48.996 | 8.833 | 114,539 | 791 |
+| Deathmatch minute | loopback | 1–0 | 8,159 | 120.00 | 49.059 | 7.812 | 412,212 | 822 |
+| Capture score | veth | 0–1 | 4,096 | 120.02 | 48.220 | 15.531 | 237,938 | 759 |
+| Capture minute | loopback | 0–1 | 8,159 | 120.01 | 50.377 | 7.223 | 413,540 | 889 |
+| Keep score | impaired veth | 0–10 | 4,816 | 120.06 | 51.251 | 44.285 | 268,080 | 792 |
+| Keep minute | loopback | 0–23 | 8,159 | 120.01 | 48.888 | 7.936 | 410,748 | 888 |
+| Keep handoff | veth | 15–1 | 2,136 | 120.40 | 48.846 | 7.819 | 413,869 | 823 |
+| Keep split | veth | 0–0–24 | 8,159 | 120.01 | 53.123 | 12.295 | 413,857 | 888 |
+
+The guest acquired the flag at tick 2,048 in handoff, surrendered at
+the shared pause and released the flag at 2,137. The host scored
+at 3,949. Timed Capture included five pickups and three contacts.
+The split case had 52 contacts. Across these runs the maximum send
+backlog was 263 bytes. The peers queued at most two command windows
+and four outbound messages in the measured races.
+
+In loopback run `20261215T170233.216626Z-incompatible`, a guest
+from the preceding rules version
+(`16e6bba5d6bd9b5387869967fa6a78dbd4adc540f58ef0ff19c5bcae4fb62174`)
+discovered the new host, displayed “Different simulation versions.”
+and disabled Join. Neither a connection attempt nor a lobby event
+occurred on that guest. The host retained its only driver and both
+games exited normally.
+
+## Fun replay comparisons
+
+Using base `ba227e37599c34542b7e5a94ba0bb825587ae944`, engine input hash
+`9b269170b5679298bec4ef5ea10624b06b6df9f62be3f3fb5ae1de78e965203b`
+and GCC Release `3eebb2e9c72448b0ea885bb7eb8515f8aa4ca0847fb3ebf234fb6bb18b0b972d`,
+two native applications replayed the delivered targets from a single
+two-seat Wine match per case. Each accepted comparison requires exact
+bits and four matching results and rating text masks. The
+[delivery evidence](../analysis/evidence/MCR-16-NETWORK.md#per-seat-delivery)
+explains why targets alone can be insufficient.
+
+| Captures | Scope | Result |
+| --- | --- | --- |
+| One minute, two independent runs in each Fun mode | LNP3, 8,160 observations per run | All six exact. No scoring in these matches |
+| Scored Deathmatch | LNP3 and LNF2 | 1,181 and 1,194 exact |
+| Scored Capture, original `2275092` | LNP3 and LNF2 | 2,454 exact |
+| Scored Capture `2286205`, Keep `2293277` and `2298824` | LNP3 and LNF2 without delivery bits | Failed at ticks 1,428, 1,688 and 2,540. The Capture replay did not finish |
+| Versus A1 regression | LNP3 | 3,911 and 3,828 exact |
+
+After [reproducing a last-bit velocity difference](../analysis/evidence/MCR-16-NETWORK.md#last-bit-of-the-heading-during-a-slide),
+the same base with engine input hash
+`d84be4da1fd7536e3bda0ddf405cb84b34ba15427fa8462c162cde5095e05a19`
+and GCC Release `e287dff789218ae944dac73e2ad9edcd6226bf8e0db835d7754b27e2f9eee486`
+passed the following [delivery comparisons](../analysis/evidence/MCR-16-NETWORK.md#scored-flag-repeats).
+Each row requires exact state, flag position, ownership, scores,
+delivery masks and both panels on each peer.
+
+| Scored mode | Original pairs | Observations | Four-tick groups |
+| --- | --- | ---: | ---: |
+| Keep the Flag | 2369164 and 2406304 | 4,541 and 4,151 | 1,135 and 1,038 |
+| Capture the Flag | 2422019 and 2428457 | 4,751 and 2,445 | 1,188 and 611 |
+
+With that last build I also repeated all six timed Fun comparisons,
+the two scored Deathmatches, Capture 2275092 and the two A1 Versus
+regressions. All 15 accepted runs together match on 77,416 LNP3 rows
+and 60 end-panel text masks. The separate runs without enough input
+evidence remain failed.
+
+The replay clock is accelerated. Live application measurements use
+independent driver inputs. The exact replay counts apply to each
+capture separately. Independent Wine starts change seed, row order
+or both.
 
 ## Local checks through live Versus
 
