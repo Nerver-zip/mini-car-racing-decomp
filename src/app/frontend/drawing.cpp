@@ -140,24 +140,23 @@ unsigned Menu::pointer_frame() const {
 void Menu::present_with_pointer(const std::optional<std::filesystem::path> &capture) {
     const bool in_capture = pointer_qa != nullptr;
     if (capture && !in_capture)
-        present_canvas(renderer.get(), canvas_texture.get(), canvas, capture);
+        present_canvas(renderer, canvas_texture.get(), canvas, capture);
     if (!mouse) {
         if (!capture || in_capture)
-            present_canvas(renderer.get(), canvas_texture.get(), canvas, capture);
+            present_canvas(renderer, canvas_texture.get(), canvas, capture);
         return;
     }
     render::FrontendCanvas topped = canvas;
     render::draw_frontend_pointer(topped, media.pointer, mouse->first, mouse->second,
                                   pointer_frame());
-    present_canvas(renderer.get(), canvas_texture.get(), topped,
+    present_canvas(renderer, canvas_texture.get(), topped,
                    in_capture ? capture : std::nullopt);
 }
 
 void Menu::update_focus() {
     const std::pair view{state.screen, frontend_box_open(state)};
     if (last_view == view) return;
-    enter_pressed = -1;
-    mouse_pressed = -1;
+    cancel_presses();
     state.combo_highlight.reset();
     if (last_view && last_view->first != state.screen &&
         (last_view->first == FrontendScreen::main_menu ||
@@ -248,11 +247,11 @@ void Menu::update_course(const FrontendNavigationState &visible) {
         visible.screen == FrontendScreen::course_selector && frontend_fun_course_selector(visible)
             ? render::frontend_league_course_count + visible.selected_fun_track
             : visible.selected_course;
-    // The championship menu previews the league's first course.
     const bool championship_menu = visible.screen == FrontendScreen::championship_menu;
     const std::size_t shown_preview =
         !championship_menu ? preview_index
-                           : render::frontend_championship_preview(visible.championship_league);
+                           : render::frontend_championship_preview(visible.championship_league,
+                                                                 visible.championship_race);
     if ((visible.screen == FrontendScreen::course_selector || championship_menu) &&
         shown_preview < media.course_sprites.size()) {
         if (preview_course != shown_preview ||
@@ -301,7 +300,7 @@ void Menu::draw_slide(const FrontendComposeAssets &assets,
                 step_path =
                     std::filesystem::path(dir) / (std::string(frontend_screen_name(state.screen)) +
                                                   "-" + std::to_string(step) + ".bmp");
-            present_canvas(renderer.get(), canvas_texture.get(), frame, step_path);
+            present_canvas(renderer, canvas_texture.get(), frame, step_path);
             // Inferred 60 Hz pacing: the original has no timer here
             // and waits for one DirectDraw flip per step.
             SDL_Delay(16);

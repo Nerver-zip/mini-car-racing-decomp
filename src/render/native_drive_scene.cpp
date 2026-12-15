@@ -289,27 +289,6 @@ std::array<float, 16U> original_race_camera_matrix() noexcept {
     return matrix;
 }
 
-std::optional<std::array<float, 3U>> original_race_camera_anchor(
-    std::array<double, 3U> position,
-    std::array<double, 3U> source_vector,
-    float camera_center) noexcept {
-    if (!std::isfinite(camera_center)) return std::nullopt;
-    std::array<float, 3U> anchor{};
-    for (std::size_t axis = 0; axis < 3U; ++axis) {
-        if (!std::isfinite(position[axis]) ||
-            !std::isfinite(source_vector[axis])) {
-            return std::nullopt;
-        }
-        const long double value =
-            static_cast<long double>(position[axis]) -
-            static_cast<long double>(source_vector[axis]) *
-                static_cast<long double>(camera_center);
-        anchor[axis] = static_cast<float>(value);
-        if (!std::isfinite(anchor[axis])) return std::nullopt;
-    }
-    return anchor;
-}
-
 std::optional<std::array<std::int32_t, 2U>>
 project_original_race_camera_anchor(
     std::array<float, 3U> anchor,

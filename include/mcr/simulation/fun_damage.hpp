@@ -68,12 +68,15 @@ struct OriginalBarrierImpact {
     const float ny = static_cast<float>(normal_y);
     const float vx = static_cast<float>(vel_x);
     const float vy = static_cast<float>(vel_y);
+    // A cancelled normal represents the two unordered divisions at
+    // 0x409a76/82. The x87 clamps select head = 0 and ratio = -1.
+    const bool cancelled = nx == 0.0F && ny == 0.0F;
 
     // Head-on term: 1 + (forward . normal), stored as float and clamped to [0, 0.5].
     const double d = static_cast<double>(fy) * static_cast<double>(ny) +
                      static_cast<double>(fx) * static_cast<double>(nx);
     float head = static_cast<float>(0.5 - ((-d) - 0.5));
-    if (head < 0.0F) {
+    if (cancelled || !(head >= 0.0F)) {
         head = 0.0F;
     } else if (head > 0.5F) {
         head = 0.5F;
@@ -82,7 +85,7 @@ struct OriginalBarrierImpact {
 
     // Planar speed and normal speed, both stored as float.
     const float speed = static_cast<float>(std::sqrt(vel_x * vel_x + vel_y * vel_y));
-    float normal_speed_ratio = static_cast<float>(
+    float normal_speed_ratio = cancelled || speed == 0.0F ? -1.0F : static_cast<float>(
         (static_cast<double>(vy) * static_cast<double>(ny) +
          static_cast<double>(vx) * static_cast<double>(nx)) /
         static_cast<double>(speed));
@@ -101,7 +104,7 @@ struct OriginalBarrierImpact {
     const double half_nominal = static_cast<double>(nominal_speed) / 2.0;
     float strength = static_cast<float>(raw / half_nominal * static_cast<double>(1.4F) -
                                         static_cast<double>(0.45F));
-    if (strength < 0.0F) {
+    if (!(strength >= 0.0F)) {
         strength = 0.0F;
     } else if (strength > 1.0F) {
         strength = 1.0F;

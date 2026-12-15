@@ -1,6 +1,6 @@
 ---
 title: "Project handoff"
-summary: "Playable modes, evidence limits, local verification and where to begin Championship work."
+summary: "Playable modes, evidence limits, local verification and Championship integration."
 category: handoff
 status: current
 tags:
@@ -11,10 +11,29 @@ tags:
 
 # Project handoff
 
-**Championship is next.** The English frontend has routes for setup, saved
-entries, buying a car, the garage and results. Race execution and progression
-are still open. The latest playable milestone is single-human Versus with
-native CPU drivers, merged in PR #25.
+**Offline Championship is playable through the ending.** Start with
+[release readiness](MCR-15-CHAMPIONSHIP-REPORT.md#release-readiness)
+for the focus, profile and split-screen checks. [PR #27](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/27)
+records the current candidate, its certification and remaining limits.
+
+Five [80-race comparisons](MCR-15-CHAMPIONSHIP-REPORT.md#uninterrupted-campaigns)
+cover four Easy campaigns and a three-player Medium loss. The
+[native desktop seasons](../analysis/evidence/MCR-15-SMOKE.md#complete-native-desktop-seasons)
+used recorded controls. Solo and two-player wins played the ending and
+returned to the menu. The release menu loaded an earned Moon checkpoint.
+The [three-player replay](../analysis/evidence/MCR-15-SMOKE.md#owner-immunity-release-recheck)
+kept Charlie on profile slot 2 after two eliminations at race 70.
+The [two-output checks](../analysis/evidence/MCR-15-WINDOW-LIFECYCLE.md#two-virtual-wayland-outputs)
+used private Sway displays. Physical placement and speaker output remain open.
+
+The [opening comparisons](../analysis/evidence/MCR-15-ROSTER.md#recorded-and-live-controllers)
+check live and recorded CPU commands separately at every difficulty.
+[Two local promotions](../analysis/evidence/MCR-15-PROGRESSION.md#natural-local-promotions)
+kept the correct seats into B, including Charlie alone on Hard.
+[Original H replays](../analysis/evidence/MCR-15-MOON.md#ten-race-motion-comparisons)
+from earned saves cover victory and defeat. See the
+[paired results](../analysis/evidence/MCR-15-ACCOUNTING.md#completed-paired-comparisons)
+for the shorter runs by roster and difficulty.
 
 Read the [code map](ARCHITECTURE.md) for ownership and entry points,
 [roadmap](ROADMAP.md) for scope and [comparison rules](COMPARISON.md) before
@@ -28,9 +47,10 @@ preserve previous milestones and historical test counts.
 | English frontend | Intro, drivers, bindings, options, mapped menu routes and local profile I/O. Use `--no-profile` for a disposable session. | [Routes](FRONTEND-STATE-GRAPH.md), [coverage](FRONTEND-TRANSITION-COVERAGE.md), [gaps](FRONTEND-GAPS.md) |
 | Time Trial | In-process race, countdown, laps, pause, restart, cancellation and course records. | [Time Trial report](MCR-10-TIME-TRIAL-REPORT.md), [contact and recovery](../analysis/evidence/QA-STATE-ORACLE.md) |
 | Versus | One human, zero to seven computers, three difficulties, equipment, awards, rating and rematches. | [CPU evidence](../analysis/evidence/MCR-14-CPU.md), [results and presentation](../analysis/evidence/MCR-14-RESULTS.md) |
+| Championship | Single Player New and Load, local turns and simultaneous controls, CPU grid, results, promotion and terminal handling. | [Setup](../analysis/evidence/MCR-15-SETUP.md), [advancement](../analysis/evidence/MCR-15-PROGRESSION.md), [views](../analysis/evidence/MCR-15-VIEWS.md) |
 | Fun | Solo Deathmatch, Capture the Flag and Keep the Flag on 11 selectable worlds. The ordinary setup creates no CPU opponents. | [Eligibility](../analysis/evidence/MCR-14-MODES.md#fun-modes-and-cpu-eligibility), [combat and equipment](../analysis/evidence/MCR-13-PARITY-MATRIX.md) |
 
-Split-screen and network race execution, full Championship saves,
+Network play, multi-human Versus and Fun,
 and general visual and audio equivalence remain open. Prepared QA
 participants and poses are fixtures. Keep their results separate from
 natural races.
@@ -46,24 +66,21 @@ paths still need individual comparisons.
 
 ## Where to start Championship
 
-1. Follow the [existing cases](../tests/app/navigation/championship.cpp)
-   through [setup](../src/app/frontend/setup_actions.cpp),
-   [garage](../src/app/frontend/garage_actions.cpp) and
-   [race navigation](../src/app/frontend/race_actions.cpp).
-   [SavedChampionship](../include/mcr/app/frontend_state.hpp) describes
-   the fields available today. Starting Championship from the game
-   menu returns `launch_unsupported_championship`. The course selector
-   shares this effect for unsupported rosters. [Menu events](../src/app/frontend/events.cpp)
-   currently launch Time Trial, Versus or Fun.
-2. Trace one original entry through the first race and the return to the
-   menu. Record what survives cancel, restart and finish. Establish the
-   participant order, economy, grid, points, qualification and save timing
-   from the pinned build before sharing any Versus rules.
-3. Use [RaceSession](../include/mcr/app/race_session.hpp) for state that
-   crosses the menu boundary. Keep per-tick rules in
-   [simulation](../src/simulation/) and cover them with [headless tests](../tests/).
-   The [existing session tests](../tests/app/race_session_test.cpp) exercise
-   a complete round trip without a window or game data.
+1. [RaceSession](../src/app/race_session.cpp) transfers the active campaign
+   between the menus and race. [ChampionshipSession](../src/app/championship_session.cpp)
+   binds cars and driver records to participant IDs. Grid slots and surviving
+   local seats have separate maps.
+2. [Circuit settlement](../src/simulation/race_driver.cpp) projects one award
+   per participant. Check [accounting](../analysis/evidence/MCR-15-ACCOUNTING.md)
+   and [qualification](../analysis/evidence/MCR-15-PROGRESSION.md) before changing
+   the shared calculation. The [route test](../tests/championship/route_test.cpp)
+   crosses seven promotions, reloads the profile and exercises elimination.
+3. Compare [initial grids](../analysis/evidence/MCR-15-ROSTER.md) with
+   `python3 -m analysis.qa_harness.championship_capture check easy`. Repeat
+   for Medium and Hard. Report prepared promotion loads and
+   [CPU shopping](../analysis/evidence/MCR-15-ROSTER.md#prepared-shopping-comparison)
+   separately. The [coverage matrix](MCR-15-CHAMPIONSHIP-REPORT.md#coverage-matrix-v2)
+   tracks full seasons, local seats, Moon trajectories and endings.
 
 ## Verify a change
 

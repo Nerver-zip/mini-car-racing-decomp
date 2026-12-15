@@ -96,7 +96,7 @@ is a deviation (D-09).
 | 5 | Per-tick physics, contact, collision, damage | `0x4201b0`, `0x408470`, `0x408590`, `0x40a0a0`, `0x4117c0`, `0x412190`, `0x412ad0`, `0x409650`, `0x40b460`, `0x40c9f0` | `step_original_vehicle` (`src/simulation/original_physics.cpp`), `CourseCollisionWorld` (`src/simulation/physics/course.cpp`), `step_original_vehicle_contact` (`src/simulation/physics/contact.cpp`), `TimeTrialSession` | Five official scenario MATCHes; wall hit; start-grid contact | Course-24 reverse-phase drift; c4-bounce post-death; car-car/obstacle/high-speed collisions; per-sample contact values |
 | 6 | Camera and pose | `0x4215c0`, `0x41ed10`, `0x4234f0`, `0x423590`, `0x424bf0`, `0x424c30`, `0x441740` | `src/render/native_drive_scene.cpp`, `src/app/race/scene/drive.cpp`, `src/app/race/scene/frame.cpp` | C2 numeric transform/origin; start-grid framing | Continuous camera motion and full-frame parity unverified; D-08 |
 | 7 | Scene composition, tiles, vehicle, shadow, ribbons | `0x423c50`, `0x44bd80`, `0x4176d0`, `0x413700`, `0x413a60`, `0x417830`, `0x4138d0`, `0x413a10`, `0x4399a0`, `0x439b20`, `0x43a7d0`, `0x43a090`, `0x43aa10`, `0x420e80`, `0x423a20`, `0x424610` | `NativeRaceViewer`, `native_projection.cpp`, `native_visibility_runs.cpp`, `src/render/native/scanline_pass.cpp` | Tile backgrounds 294,400/294,400 at three cameras; c3/c8 ribbon frames; airborne shadow placement | D-10 shadow edge; off-map repetition; static scenery/materials; bridge list dispatch |
-| 8 | HUD, lamps, messages | `0x421170` | Approximate native HUD; `formats/ASPHALT-DUELL-HUD-SPRITE.md` | Digits 198–217 and `BZ:` label decoded | `LAP`/colon sprites, status bar, event banners, lamp sprite; HUD-visible capture needed |
+| 8 | HUD, lamps, messages | `0x421170`, `0x424540` | `src/app/race/scene/hud_frame.cpp`, `src/app/race/scene/effects.cpp` | [Championship frame comparisons](../analysis/evidence/MCR-15-VIEWS.md), including split views | Other modes and unsampled message phases |
 | 9 | Audio dispatch | `0x443e10`, `0x444260`, `0x443050`, `0x443170`, `0x442d00` | `src/audio/`, `src/platform/sdl_audio_backend.cpp`, viewer/session | Course-0 countdown, destruction and barrier events, course-23 glue/oil events, and course-3 engine/skid controls match bounded queue traces | Event 422, booster and respawn semantics, original mixing parameters; D-14 |
 
 ## Stage detail
@@ -149,8 +149,9 @@ first-update activation helper reached from `0x408470`.
 Verified: course-0 model-row-2 false start (crossing at sim tick 35, health
 `-999920`, physics frozen from tick 37), all 35 courses reproducing the false
 start under full throttle, post-green respawn, finish lock and post-finish
-braking on a 3,468-tick one-lap capture. **Open:** explosion renderer, lamp
-sprite, sounds, lives counter, other modes, lap totals beyond course 0.
+braking on a 3,468-tick one-lap capture. See section 8 for gantry lights.
+This capture alone leaves explosions, sounds, the lives counter, other
+modes and lap totals beyond course 0 open.
 
 ### 4. Input acquisition and control latch
 
@@ -246,11 +247,12 @@ scenery/material path, bridge list dispatch, multi-car scene lists.
 
 ### 8. HUD and lamps
 
-`0x421170` is the countdown lamp path. HUD digit resources 198–217 and the
-`BZ:` label 252 are decoded from the DAT. The native HUD is approximate:
-`LAP`/colon sprites, the status bar, event banners and the lamp sprite are
-placeholders or absent. A HUD-visible original capture or a renderer trace is
-needed; the QA harness frames are pre-HUD.
+At `0x420fa1` the scene builder calls `0x421170`. This queues the selected
+gantry lights via `0x424540` using DAT 357 entry 160. Each camera projects
+those records before drawing the status strips and map. HUD digit resources
+198–217 and the `BZ:` label 252 are decoded from the DAT. The
+[Championship comparisons](../analysis/evidence/MCR-15-VIEWS.md)
+include the visible HUD. Earlier pre-HUD captures cannot verify it.
 
 ### 9. Audio
 

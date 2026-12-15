@@ -31,6 +31,7 @@ struct HudState {
     std::uint8_t lamps{};
     // Time Trial HUD (layout from an original race screenshot; placeholder font).
     bool active{};
+    bool participant_labels{}; // coordinator +0x410d2, common to every local view
     int explosion_age{-1};
     bool false_start_banner_visible{};
     bool wrong_way_banner_visible{};
@@ -46,7 +47,7 @@ struct HudState {
     int max_health{80};
     std::optional<formats::HudSprite> lap_label;          // resource 218
     std::optional<formats::HudSprite> colon;              // resource 223
-    std::optional<formats::HudImage> status_strip;        // resource 227
+    std::optional<formats::HudImage> status_strip; // DAT 226 for quadrants, otherwise 227
     std::vector<formats::HudImage> health_frames;         // resource 228
     std::vector<formats::HudImage> fun_ammo_frames;       // resource 229
     std::optional<formats::TextureBank> fun_weapon_icons; // resource 230

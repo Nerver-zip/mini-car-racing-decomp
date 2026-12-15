@@ -1,8 +1,13 @@
 #pragma once
 
+#include "mcr/simulation/fun_cosmetic_rng.hpp"
+#include "mcr/simulation/original_physics.hpp"
+
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 namespace mcr::simulation {
@@ -27,6 +32,14 @@ inline constexpr std::size_t kNitroFlameNozzles = 2U;
 // past the block into the position doubles at +0x6f8. The port refuses them.
 inline constexpr std::int32_t kNitroFlameMaxCount = 10;
 
+// 0x41ff62..0x41ff98: bank 111, signed frame count at +0x6a,
+// stored at car +0x308 with a signed upper bound of ten.
+[[nodiscard]] inline constexpr std::int32_t original_nitro_flame_count(
+    std::uint16_t bank_frames) noexcept {
+    const auto count = std::bit_cast<std::int16_t>(bank_frames);
+    return count > kNitroFlameMaxCount ? kNitroFlameMaxCount : count;
+}
+
 struct FunNitroFlameInputs {
     // car +0x56c: row-major 3x4 orientation matrix. Columns 0 to 2 are the rotation. Column 3
     // is the zero translation of the identity init (FUN_004250e0); the flame reads columns 0
@@ -43,7 +56,7 @@ struct FunNitroFlameInputs {
     std::array<float, kNitroFlameNozzles> nozzle_lateral{};
     std::int32_t booster_timer{};  // car +0x874
     bool car_active{};             // car +0x795 != 0
-    // car +0x308. The writer is not located; the observed value for model 7 is 10.
+    // car +0x308, after the bank-dependent limit above.
     std::int32_t count{kNitroFlameMaxCount};
     std::uint8_t layer{};          // car +0x7b8 at emission (record +0x0c)
 };
@@ -155,6 +168,37 @@ template <typename NextRandom15>
         }
     }
     return records;
+}
+
+// FUN_00420e80 builds the world records in car row order before the view
+// loop. Every camera projects the same samples, including the random offsets.
+inline void emit_nitro_flames(std::span<const OriginalVehicleState> cars,
+                              std::uint16_t bank_frames,
+                              std::uint32_t& cosmetic_state,
+                              std::vector<FunNitroFlameRecord>& scene) {
+    scene.clear();
+    const auto count = original_nitro_flame_count(bank_frames);
+    if (count <= 0) return;
+    for (const auto& car : cars) {
+        if (!car.car_active || car.booster_timer <= 0 ||
+            !car.nitro_nozzle_base || !car.nitro_nozzle_lateral)
+            continue;
+        FunNitroFlameInputs inputs;
+        inputs.count = count;
+        // 0x40bef9..0x40bf58 transforms the nozzles with +0x56c,
+        // then adds the current position, including contact displacement.
+        inputs.matrix = original_movement_rotation(car);
+        inputs.position = {car.pos_x, car.pos_y, car.pos_z};
+        inputs.nozzle_base = *car.nitro_nozzle_base;
+        inputs.nozzle_lateral = *car.nitro_nozzle_lateral;
+        inputs.booster_timer = car.booster_timer;
+        inputs.car_active = car.car_active;
+        inputs.layer = static_cast<std::uint8_t>(car.current_layer); // +0x7b8
+        const auto records = original_nitro_flame_records(inputs, [&cosmetic_state] {
+            return next_fun_cosmetic_random(cosmetic_state);
+        });
+        scene.insert(scene.end(), records.begin(), records.end());
+    }
 }
 
 } // namespace mcr::simulation

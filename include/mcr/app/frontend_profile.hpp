@@ -16,6 +16,15 @@ namespace mcr::app {
 [[nodiscard]] std::optional<std::uint16_t> sdl_scancode_from_directinput(
     std::uint32_t code) noexcept;
 
+[[nodiscard]] VehicleLoadout championship_loadout(const formats::AsphaltDuellSavedCar& car);
+// Convert the garage list positions back to the profile's installed IDs.
+[[nodiscard]] formats::AsphaltDuellSavedCar championship_car(
+    const VehicleLoadout& loadout, std::uint8_t emblem);
+// Stage one complete single-player promotion before the New League dialog.
+// A rejected snapshot leaves the old save and its menu projection intact.
+[[nodiscard]] bool stage_championship_promotion(
+    FrontendNavigationState& state, const formats::AsphaltDuellSavedChampionship& snapshot);
+
 // Copy drivers, bindings, pilot, options and Time Trial records from the
 // profile into the frontend state.
 void load_frontend_profile(const formats::AsphaltDuellSaveFile& file,
@@ -27,7 +36,7 @@ void store_frontend_profile(const FrontendNavigationState& state,
 // nullopt when the file is missing or is not a version 2 profile.
 [[nodiscard]] std::optional<formats::AsphaltDuellSaveFile>
 read_frontend_profile(const std::filesystem::path& path);
-// Replaces the file through a temporary sibling. Returns false on I/O failure.
+// Replaces the file by renaming a private staged write. Returns false on I/O failure.
 [[nodiscard]] bool write_frontend_profile(
     const std::filesystem::path& path,
     const formats::AsphaltDuellSaveFile& file);

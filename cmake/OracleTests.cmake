@@ -11,6 +11,7 @@ add_test(NAME state-oracle-local-fun
 set_tests_properties(state-oracle-local-fun PROPERTIES SKIP_RETURN_CODE 77)
 mcr_python_test(state-oracle-commands-unit test_race_commands.py)
 mcr_python_test(state-oracle-suite-unit test_oracle_suite.py)
+mcr_python_test(state-oracle-circuit-ledger-unit test_circuit_ledger.py)
 add_test(NAME state-oracle-damage-unit
   COMMAND "${CMAKE_COMMAND}" -E env "MCR_QA_DAMAGE=$<TARGET_FILE:mcr_damage_oracle>"
           "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_damage_oracle.py")
@@ -52,7 +53,36 @@ function(mcr_cpu_test scenario module)
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" SKIP_RETURN_CODE 77)
 endfunction()
 
+mcr_cpu_test(versus-max versus_max --native "$<TARGET_FILE:mcr_versus_tracks>")
+mcr_cpu_test(versus-forward-max versus_max_capture check --native "$<TARGET_FILE:mcr_versus_tracks>")
+foreach(level IN ITEMS easy medium hard)
+  mcr_cpu_test("championship-launch-${level}" championship_capture check "${level}"
+               --native "$<TARGET_FILE:mcr_versus_tracks>")
+  foreach(players RANGE 0 4)
+    mcr_cpu_test("championship-ledger-${players}-${level}" championship_ledger check
+                 --players "${players}" --difficulty "${level}" --native "$<TARGET_FILE:mcr_versus_tracks>")
+  endforeach()
+endforeach()
+mcr_cpu_test(championship-finish championship_finish check
+             --native "$<TARGET_FILE:mcr_versus_tracks>")
+mcr_cpu_test(championship-drive championship_capture check easy --drive
+             --native "$<TARGET_FILE:mcr_versus_tracks>")
+mcr_cpu_test(championship-shopping championship_capture check easy --league 1 --shopping
+             --native "$<TARGET_FILE:mcr_versus_tracks>")
+foreach(seed IN ITEMS 10041 20000)
+  mcr_cpu_test("championship-ledger-0-easy-seed${seed}" championship_ledger check
+               --seed ${seed} --native "$<TARGET_FILE:mcr_versus_tracks>")
+endforeach()
+mcr_cpu_test(championship-ledger-4-easy-events championship_ledger check
+             --players 4 --events --native "$<TARGET_FILE:mcr_versus_tracks>")
+foreach(league RANGE 1 7)
+  mcr_cpu_test("championship-restore-${league}" championship_capture check easy
+               --league "${league}" --native "$<TARGET_FILE:mcr_versus_tracks>")
+endforeach()
 set(replay "$<TARGET_FILE:mcr_versus_replay>")
+foreach(case IN ITEMS versus-direction versus-forward)
+  mcr_cpu_test("${case}" versus_direction "${case}" --native "${replay}")
+endforeach()
 set(shadow "$<TARGET_FILE:mcr_versus_grid_shadow>")
 foreach(phase IN ITEMS repeat replay substitution offline live)
   mcr_cpu_test("${phase}" cpu_comparison --phase "${phase}" --native "${replay}")

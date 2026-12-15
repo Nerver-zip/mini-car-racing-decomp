@@ -27,7 +27,7 @@ VehicleCollisionBody collision_body(const FunCollisionMember& member) {
     body.extents = member.inputs.extents;
     body.nominal_mass = member.inputs.mass;
     body.participant = static_cast<std::int32_t>(member.id);
-    body.alive = car.car_active;
+    body.alive = car.car_active && car.barrier_pose == BarrierPose::valid;
     body.grip = car.grip_state != 0U;
     body.ram_booster = car.fun_ram_booster_source;
     body.geometry_dirty = true;

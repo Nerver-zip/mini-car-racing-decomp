@@ -3,8 +3,10 @@
 #include "mcr/app/frontend_controls.hpp"
 
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <iostream>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -14,10 +16,19 @@ namespace mcr::app::frontend {
 
 namespace {
 
+bool SDLCALL watch_window(void *, SDL_Event *event) {
+    if (event->type >= SDL_EVENT_WINDOW_FIRST && event->type <= SDL_EVENT_WINDOW_LAST) {
+        // An SDL watch can run off the UI thread. Only read the event.
+        const auto &w = event->window;
+        std::fprintf(stderr, "window_event sdl_id=%u type=%u data=%d,%d\n",
+                     w.windowID, w.type, w.data1, w.data2);
+    }
+    return true;
+}
+
 // Diagnostic only: MCR_FRONTEND_POST_RACE opens a post-race screen with a
 // table transcribed from an original capture, so its composition can be
-// compared. Championship races remain unavailable; solo Fun modes reach
-// the results and rating screens through their finish path.
+// compared independently of the normal race and settlement paths.
 // "screen=...;race=N;qualifying=N;outcome=...;rows=name,kills,accidents,
 // extras,rank,total,points,emblem|..."
 void apply_post_race_diagnostic(const char *spec, FrontendNavigationState &state) {
@@ -54,7 +65,9 @@ void apply_post_race_diagnostic(const char *spec, FrontendNavigationState &state
         } else if (key == "outcome") {
             state.post_race.outcome = value == "not_qualified" ? PostRaceOutcome::not_qualified
                                       : value == "new_league"  ? PostRaceOutcome::new_league
+                                      : value == "winner"      ? PostRaceOutcome::winner
                                                                : PostRaceOutcome::none;
+            state.post_race.ending_playbacks = state.post_race.outcome == PostRaceOutcome::winner ? 1U : 0U;
         } else if (key == "rows") {
             for (const auto &row : split(value, '|')) {
                 const auto cells = split(row, ',');
@@ -98,6 +111,34 @@ void apply_network_panel_diagnostic(const std::string &spec, FrontendNavigationS
 }
 
 } // namespace
+
+WindowTrace::WindowTrace() {
+    if (std::getenv("MCR_WINDOW_TRACE")) active_ = SDL_AddEventWatch(watch_window, nullptr);
+}
+
+WindowTrace::~WindowTrace() {
+    if (active_) SDL_RemoveEventWatch(watch_window, nullptr);
+}
+
+void WindowTrace::log(SDL_Window *window, const char *phase) const {
+    if (!active_) return;
+    const auto properties = SDL_GetWindowProperties(window);
+    const auto x11 = SDL_GetNumberProperty(properties, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0);
+    const auto surface = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, nullptr);
+    const auto toplevel = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_XDG_TOPLEVEL_POINTER, nullptr);
+    auto *renderer = SDL_GetRenderer(window);
+    const auto *renderer_name = renderer ? SDL_GetRendererName(renderer) : nullptr;
+    int x{}, y{}, width{}, height{};
+    SDL_GetWindowPosition(window, &x, &y);
+    SDL_GetWindowSize(window, &width, &height);
+    std::cerr << "window_trace phase=" << phase << " sdl_id=" << SDL_GetWindowID(window)
+              << " x11_window=" << x11 << " wayland_surface=" << surface
+              << " wayland_toplevel=" << toplevel << " driver=" << SDL_GetCurrentVideoDriver()
+              << " renderer=" << (renderer_name ? renderer_name : "none")
+              << " renderer_instance=" << renderer
+              << " display=" << SDL_GetDisplayForWindow(window) << " pos=" << x << ',' << y
+              << " size=" << width << 'x' << height << " flags=" << SDL_GetWindowFlags(window) << '\n';
+}
 
 void configure_diagnostics(FrontendNavigationState &state) {
     if (const char *diagnostic = std::getenv("MCR_FRONTEND_POST_RACE"))

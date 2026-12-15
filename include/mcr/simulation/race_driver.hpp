@@ -117,7 +117,9 @@ public:
     [[nodiscard]] FunVehicleCollisionReport step(std::span<const RaceRequest> requests,
         SkidMarkPool* marks = nullptr, OriginalSmokePool* smoke = nullptr,
         const SkidEmitter& emit_skid = {});
-    // Settle a completed single-human race once, before returning to the menus.
+    // All circuit selectors publish one row per driver in finishing order.
+    [[nodiscard]] std::vector<VersusResultRow> circuit_results(VersusGridState& next) const;
+    // Settle a finished or cancelled single-human race once, before returning to the menus.
     [[nodiscard]] std::vector<VersusResultRow> settle_versus(
         OriginalVersusCpuRoster& roster, VersusGridState& next) const;
     [[nodiscard]] const VersusResults& results() const noexcept { return results_; }
@@ -143,6 +145,7 @@ public:
     [[nodiscard]] const TimeTrialSession& session(std::size_t i) const { return sessions_.at(i); }
 
 private:
+    void carry_grid(const VersusStanding& standing, VersusGridState& next) const;
     void update_equipment(OriginalSmokePool* smoke);
     CourseCollisionWorld world_; // hazard ownership is local to the session
     VersusResults results_;
@@ -151,6 +154,7 @@ private:
     struct Actions {
         std::int32_t rear_id{-1}, extra_id{-1};
         bool rear_ack{};
+        bool lap_refill_sound{};
         std::array<VersusPickupEvent, 2> events{};
         VersusPickupEvent attack{};
         std::int32_t last_lap{-1}; // car+0x9e0

@@ -8,6 +8,8 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <stdexcept>
 #include <string>
 
@@ -209,6 +211,9 @@ NativeRenderer::Impl::Impl(const NativeRendererConfig &config) {
         if (window == nullptr) sdl_error("SDL window creation failed");
         context = SDL_GL_CreateContext(window);
         if (context == nullptr) sdl_error("OpenGL context creation failed");
+        if (!owns_window && std::getenv("MCR_WINDOW_TRACE"))
+            std::fprintf(stderr, "window_gl create=%p sdl_id=%u\n", static_cast<void *>(context),
+                         SDL_GetWindowID(window));
         if (!SDL_GL_MakeCurrent(window, context)) sdl_error("OpenGL context activation failed");
         (void)SDL_GL_SetSwapInterval(1);
 
@@ -291,7 +296,12 @@ void NativeRenderer::Impl::cleanup() noexcept {
     if (scanline_frame_program != 0U) glDeleteProgram(scanline_frame_program);
     if (texture_program != 0U) glDeleteProgram(texture_program);
     if (mesh_program != 0U) glDeleteProgram(mesh_program);
-    if (context != nullptr) SDL_GL_DestroyContext(context);
+    if (context != nullptr) {
+        if (!owns_window && std::getenv("MCR_WINDOW_TRACE"))
+            std::fprintf(stderr, "window_gl destroy=%p sdl_id=%u\n", static_cast<void *>(context),
+                         SDL_GetWindowID(window));
+        SDL_GL_DestroyContext(context);
+    }
     context = nullptr;
     if (owns_window && window != nullptr) SDL_DestroyWindow(window);
     window = nullptr;

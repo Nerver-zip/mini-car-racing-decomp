@@ -24,7 +24,7 @@ RaceSprites::RaceSprites(DatFile &dat) {
               std::tuple<std::size_t, std::size_t, std::optional<formats::Bm15SpriteBank> *>(
                   130138U, 10U, &impact_slot11_sprite_bank),
               std::tuple<std::size_t, std::size_t, std::optional<formats::Bm15SpriteBank> *>(
-                  142829U, 23U, &impact_slot12_sprite_bank),
+                  142829U, 23U, &slot12_sprite_bank),
               std::tuple<std::size_t, std::size_t, std::optional<formats::Bm15SpriteBank> *>(
                   178661U, 19U, &impact_slot13_sprite_bank),
               std::tuple<std::size_t, std::size_t, std::optional<formats::Bm15SpriteBank> *>(
@@ -36,9 +36,15 @@ RaceSprites::RaceSprites(DatFile &dat) {
             if (fire_sprite_bank_data.size() <= offset) continue;
             const auto parsed = formats::parse_bm15_sprite_bank(
                 std::span<const std::byte>{fire_sprite_bank_data}.subspan(offset));
-            if (const auto *candidate = std::get_if<formats::Bm15SpriteBank>(&parsed);
-                candidate && candidate->frames.size() == frames)
-                *bank = *candidate;
+            const auto *candidate = std::get_if<formats::Bm15SpriteBank>(&parsed);
+            if (!candidate || candidate->frames.size() != frames) continue;
+            if (bank == &slot12_sprite_bank) {
+                const auto &first = candidate->frames.front();
+                if (candidate->frame_count != 23U || first.width != 76U || first.height != 55U ||
+                    first.x_offset != -38 || first.y_offset != -17)
+                    continue;
+            }
+            *bank = *candidate;
         }
         // Effect entries 3, 1, 0 and 2 supply Swarmer, Missile, Homing and EMP models.
         // Source data stays local to the user's canonical resource.
@@ -105,18 +111,6 @@ RaceSprites::RaceSprites(DatFile &dat) {
                 bank->frames[10].width == 40U && bank->frames[10].height == 29U)
                 low_health_sprite_bank = *bank;
         }
-        // DAT 357 BM15 Nitro flame bank: 23 frames, frame 0 76x55 at (-38,-17). Observed
-        // in the Nitro capture (analysis/evidence/MCR-13-NITRO-FLAME-EMITTER.md).
-        constexpr std::size_t nitro_flame_bank_offset = 142829U;
-        if (fire_sprite_bank_data.size() > nitro_flame_bank_offset) {
-            const auto parsed = formats::parse_bm15_sprite_bank(
-                std::span<const std::byte>{fire_sprite_bank_data}.subspan(nitro_flame_bank_offset));
-            if (const auto *bank = std::get_if<formats::Bm15SpriteBank>(&parsed);
-                bank && bank->frame_count == 23U && bank->frames.size() == 23U &&
-                bank->frames[0].width == 76U && bank->frames[0].height == 55U &&
-                bank->frames[0].x_offset == -38 && bank->frames[0].y_offset == -17)
-                nitro_flame_sprite_bank = *bank;
-        }
         // Original attached Laser vehicle-hit bank, observed in r129.
         constexpr std::size_t laser_impact_bank_offset = 474534U;
         if (fire_sprite_bank_data.size() > laser_impact_bank_offset) {
@@ -162,15 +156,6 @@ RaceSprites::RaceSprites(DatFile &dat) {
                 bank->frames[0].width == 8U && bank->frames[0].height == 7U &&
                 bank->frames[0].x_offset == -4 && bank->frames[0].y_offset == 0)
                 fragment_sprite_bank = *bank;
-        }
-        // DAT 357 effect entry 111 points to this 23-frame BM15 bank.
-        constexpr std::size_t flag_bank_offset = 142829U;
-        if (fire_sprite_bank_data.size() > flag_bank_offset) {
-            const auto parsed_flag = formats::parse_bm15_sprite_bank(
-                std::span<const std::byte>{fire_sprite_bank_data}.subspan(flag_bank_offset));
-            if (const auto *bank = std::get_if<formats::Bm15SpriteBank>(&parsed_flag);
-                bank && bank->frame_count == 23U)
-                flag_sprite_bank = *bank;
         }
         // DAT 357 effect entry 121 is the definition-9 repair pickup.
         constexpr std::size_t armor_bank_offset = 703254U;

@@ -80,21 +80,11 @@ void NativeRenderer::replace_race_visibility(NativeVisibilityRuns runs, std::int
 
 void NativeRenderer::clear_race_visibility() { impl_->race_visibility.reset(); }
 
-void NativeRenderer::replace_race_ground_shadow(std::vector<NativeProjectedVertex> polygon,
-                                                NativeVisibilityRuns runs, std::int32_t top,
-                                                std::uint16_t mask,
-                                                std::optional<std::uint16_t> flat_color) {
-    impl_->ground_shadow_flat_color = flat_color;
-    impl_->ground_shadow_polygon = std::move(polygon);
-    impl_->ground_shadow_runs = std::move(runs);
-    impl_->ground_shadow_top = top;
-    impl_->ground_shadow_mask = mask;
+void NativeRenderer::replace_race_ground_shadow(NativeRaceShadow shadow) {
+    impl_->ground_shadow = std::move(shadow);
 }
 
-void NativeRenderer::clear_race_ground_shadow() {
-    impl_->ground_shadow_runs.reset();
-    impl_->ground_shadow_polygon.clear();
-}
+void NativeRenderer::clear_race_ground_shadow() { impl_->ground_shadow.reset(); }
 
 void NativeRenderer::set_race_smoke_noise_table(
     std::span<const std::uint8_t, kNativeSmokeNoiseRows * kNativeSmokeNoiseWidth> noise_table) {
@@ -118,11 +108,19 @@ void NativeRenderer::replace_race_weapon_meshes(std::vector<NativeRaceWeaponMesh
 }
 
 void NativeRenderer::replace_race_debris(std::vector<NativeRaceDebris> pieces) {
+    // FUN_00424610 takes the right run on equal signed depth (0x424708,
+    // 0x424825). Reverse submission before the stable scene sort so that
+    // two overlapping fragments with equal keys resolve in that order.
+    std::reverse(pieces.begin(), pieces.end());
     impl_->race_debris = std::move(pieces);
 }
 
 void NativeRenderer::replace_race_effect_sprites(std::vector<NativeRaceEffectSprite> sprites) {
     impl_->race_effect_sprites = std::move(sprites);
+}
+
+void NativeRenderer::replace_race_tracers(std::vector<NativeRaceTracer> lines) {
+    impl_->race_tracers = std::move(lines);
 }
 
 void NativeRenderer::replace_race_weapon_quads(std::vector<NativeRaceWeaponQuad> quads) {
@@ -140,6 +138,7 @@ void NativeRenderer::replace_scene(const VehicleMesh &mesh, const DiagnosticMate
     impl_->race_ghost_scene.reset();
     impl_->race_ghost.reset();
     impl_->race_opponents.clear();
+    impl_->race_opponent_shadows.clear();
     impl_->race_opponent_scenes.clear();
     impl_->race_projection.reset();
     impl_->race_projection_clipping_succeeded = false;
@@ -152,7 +151,7 @@ void NativeRenderer::replace_race_ghost_scene(const VehicleMesh &mesh,
 }
 
 void NativeRenderer::replace_race_opponent_scenes(std::span<const NativeRaceOpponentScene> scenes) {
-    if (scenes.size() > 7U)
+    if (scenes.size() > 8U)
         throw std::invalid_argument("race opponent scene count exceeds the supported roster");
     impl_->make_current();
     std::vector<std::unique_ptr<Impl::GpuScene>> replacements;
@@ -164,10 +163,12 @@ void NativeRenderer::replace_race_opponent_scenes(std::span<const NativeRaceOppo
     }
     impl_->race_opponent_scenes = std::move(replacements);
     impl_->race_opponents.clear();
+    impl_->race_opponent_shadows.clear();
 }
 
-void NativeRenderer::replace_race_opponents(std::vector<NativeRaceOpponent> opponents) {
-    if (opponents.size() > 7U)
+void NativeRenderer::replace_race_opponents(std::vector<NativeRaceOpponent> opponents,
+                                            std::vector<NativeRaceShadow> shadows) {
+    if (opponents.size() > 8U || shadows.size() > 8U)
         throw std::invalid_argument("race opponent count exceeds the prepared model scenes");
     for (const auto &opponent : opponents) {
         if (opponent.scene_index >= impl_->race_opponent_scenes.size() ||
@@ -179,6 +180,7 @@ void NativeRenderer::replace_race_opponents(std::vector<NativeRaceOpponent> oppo
     std::stable_sort(opponents.begin(), opponents.end(),
                      [](const auto &a, const auto &b) { return a.scene_depth < b.scene_depth; });
     impl_->race_opponents = std::move(opponents);
+    impl_->race_opponent_shadows = std::move(shadows);
 }
 
 void NativeRenderer::draw(const OrbitCamera &camera, const NativeFrameOptions &options) {
@@ -249,7 +251,7 @@ void NativeRenderer::draw(const OrbitCamera &camera, const NativeFrameOptions &o
             viewport_width, viewport_height, options.backface_culling,
             options.reverse_scanline_winding, options.show_native_wheels,
             options.picker_vehicle_projection ? &*options.picker_vehicle_projection : nullptr,
-            options.race_hud);
+            options.race_hud, options.race_viewport ? &*options.race_viewport : nullptr);
     } else {
         glUseProgram(impl_->mesh_program);
         glUniformMatrix4fv(glGetUniformLocation(impl_->mesh_program, "uMvp"), 1, GL_FALSE,

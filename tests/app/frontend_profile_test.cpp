@@ -3,6 +3,8 @@
 #include "mcr/app/frontend_navigation.hpp"
 
 #include <filesystem>
+#include <fstream>
+#include <iostream>
 
 namespace {
 
@@ -153,7 +155,7 @@ int main() {
         bytes[record + 0x7eU] = std::byte{2};
         bytes[record + 0x7fU] = std::byte{1};
         put(0x84U, 1234);
-        for (std::size_t i = 0U; i < 8U; ++i) put(0xa4U + 4U * i, -1);
+        for (std::size_t i = 0U; i < 8U; ++i) put(0xa4U + 4U * i, static_cast<int>(i) - 1);
         // model, emblem, armor, special, tires, motor, front ids 4/3/none,
         // back 1, extra Nitro.
         constexpr int car[16]{3, 9, 2, 0, 4, 5, 4, 1, 3, 2, -1, 0, 1, 3, 1, 2};
@@ -176,6 +178,31 @@ int main() {
         ok &= check(loadout.back.cell == 1U && loadout.back.level == 3U &&
                     loadout.special.cell == 0U && loadout.special.level == 1U &&
                     loadout.extra.cell == 3U && loadout.extra.level == 2U);
+        ok &= check(mcr::app::championship_car(loadout, entry.emblem) == entry.roster->cars[0]);
+        auto promoted = *entry.roster;
+        promoted.league = 3;
+        promoted.driver_ids[7] = 32;
+        promoted.money[7] = 4321;
+        promoted.cars[7].motor = 4;
+        promoted.order[7] = 6;
+        auto campaign = loaded;
+        campaign.selected_driver_slot = 0;
+        campaign.split_championship = true;
+        ok &= check(!mcr::app::stage_championship_promotion(campaign, promoted));
+        campaign.split_championship = false;
+        auto invalid = promoted;
+        invalid.cars[7].model = 8;
+        ok &= check(!mcr::app::stage_championship_promotion(campaign, invalid));
+        ok &= check(campaign.saved_championships[0].roster == entry.roster);
+        ok &= check(mcr::app::stage_championship_promotion(campaign, promoted));
+        campaign.championship_credits = 1;
+        campaign.loadout.tires = 0;
+        auto promoted_file = saved;
+        mcr::app::store_frontend_profile(campaign, promoted_file);
+        FrontendNavigationState resumed;
+        mcr::app::load_frontend_profile(promoted_file, resumed);
+        ok &= check(resumed.saved_championships[0].roster == promoted &&
+                    !resumed.saved_championships[0].promoted);
         const auto before = saved.bytes();
         mcr::app::store_frontend_profile(loaded, saved);
         auto expected_bytes = before;
@@ -204,6 +231,31 @@ int main() {
         ok &= check(two.driver_count() == 1U && two.has_championship(0U));
     }
 
+    // Identical human projections can still be different saves. Keep the
+    // surviving CPU roster even if deleting a namesake moves its record.
+    {
+        auto twins = AsphaltDuellSaveFile::defaults(0U);
+        ok &= check(twins.add_driver("Same") && twins.add_driver("Same"));
+        mcr::formats::AsphaltDuellSavedChampionship roster;
+        roster.league = 1;
+        roster.next_driver = 23;
+        for (int i = 0; i < 8; ++i) {
+            roster.driver_ids[i] = i - 1;
+            roster.order[i] = 7 - i;
+        }
+        ok &= check(twins.set_championship(0, roster));
+        roster.cars[7].motor = 4;
+        ok &= check(twins.set_championship(1, roster));
+        FrontendNavigationState loaded;
+        mcr::app::load_frontend_profile(twins, loaded);
+        ok &= check(loaded.saved_championships[1].roster == roster);
+        loaded.driver_names[1].clear();
+        loaded.saved_championships[0] = loaded.saved_championships[1];
+        loaded.saved_championships[1] = {};
+        mcr::app::store_frontend_profile(loaded, twins);
+        ok &= check(twins.driver_count() == 1 && twins.championship(0) == roster);
+    }
+
     const auto directory = std::filesystem::temp_directory_path() /
                            "mcr-frontend-profile-test";
     std::filesystem::remove_all(directory);
@@ -212,6 +264,42 @@ int main() {
     ok &= check(mcr::app::write_frontend_profile(path, file));
     const auto read = mcr::app::read_frontend_profile(path);
     ok &= check(read && read->bytes() == file.bytes());
+
+    // A previous writer's temporary paths may still be present. A save
+    // must leave them alone and atomically replace the destination profile.
+    const auto stale = directory / "AsphaltDuell.ini.tmp";
+    const auto occupied = directory / "AsphaltDuell.ini.tmp.0";
+    std::filesystem::create_directory(stale);
+    std::filesystem::create_directory(occupied);
+    std::ofstream(stale / "marker") << "old writer";
+    std::ofstream(occupied / "marker") << "other writer";
+    auto updated = file;
+    updated.set_volume(25U);
+    const bool saved = mcr::app::write_frontend_profile(path, updated);
+    const auto after = mcr::app::read_frontend_profile(path);
+    if (!saved || !after || after->bytes() != updated.bytes()) {
+        std::cerr << "saving a profile failed when temporary paths were occupied\n";
+        ok = false;
+    }
+    ok &= check(std::filesystem::is_regular_file(stale / "marker"));
+    ok &= check(std::filesystem::is_regular_file(occupied / "marker"));
+    ok &= check(!std::filesystem::exists(directory / "AsphaltDuell.ini.tmp.1"));
+
+    // A failed final rename leaves the destination and the other writer's
+    // staging area intact, and removes our own temporary files.
+    const auto blocked = directory / "blocked.ini";
+    std::filesystem::create_directory(blocked);
+    std::ofstream(blocked / "marker") << "keep";
+    ok &= check(!mcr::app::write_frontend_profile(blocked, updated));
+    ok &= check(std::filesystem::is_regular_file(blocked / "marker"));
+    ok &= check(!std::filesystem::exists(directory / "blocked.ini.tmp.0"));
+
+    const auto malformed = directory / "malformed.ini";
+    std::filesystem::copy_file(path, malformed);
+    std::filesystem::resize_file(malformed, file.bytes().size() + 1U);
+    ok &= check(!mcr::app::read_frontend_profile(malformed));
+    std::filesystem::resize_file(malformed, file.bytes().size() - 1U);
+    ok &= check(!mcr::app::read_frontend_profile(malformed));
     std::filesystem::remove_all(directory);
 
     return ok ? 0 : 1;

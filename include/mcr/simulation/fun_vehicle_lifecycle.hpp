@@ -77,20 +77,8 @@ private:
                 car.forward_x = initial_.forward_x; car.forward_y = initial_.forward_y;
             }
         }
-        car.low_health.clear();  // 0x40ab56
-        car.current_health = car.max_health;
-        car.fun_last_damage_source = -1;  // 0x40ab62 leaves +0xb0c alone.
-        car.fun_self_damage_penalty = false;
-        car.vel_x = car.vel_y = car.vel_z = car.speed = 0.0;
-        car.speed_2d = car.signed_speed = 0.0F;
-        car.pitch = car.roll = 0.0;
+        car.reactivate(car.max_health);
         car.pos_z += static_cast<double>(0.2F);
-        // 0x40ab00 also preserves the current human poll.
-        // FUN_0040ab00 0x40ab43 clears the electronics mask on activation.
-        car.emp.mask = 0U;
-        car.push_ticks = car.smoke_suppress_ticks = 0;
-        car.skidmark_active = 0U;
-        car.car_active = true;
     }
     OriginalVehicleState initial_;
     const CourseCollisionWorld* world_;

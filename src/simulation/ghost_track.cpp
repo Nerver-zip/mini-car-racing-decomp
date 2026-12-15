@@ -1,4 +1,5 @@
 #include "mcr/simulation/ghost_track.hpp"
+#include "mcr/formats/asphalt_duell_angle.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -18,23 +19,14 @@ namespace {
 }
 
 constexpr double half_pi = 1.5707963705062866;  // 0x45c508
-constexpr double angle_pi = 3.141592502593994;   // 0x45c468
 
 [[nodiscard]] std::uint8_t double_angle_byte(double radians) noexcept {
-    return low_byte(radians / 2.0 / angle_pi * 255.89999389648438);
-}
-
-[[nodiscard]] std::uint8_t float_angle_byte(float radians) noexcept {
-    return low_byte(static_cast<double>(radians) / 2.0 / angle_pi * 255.99989318847656);
+    return low_byte(radians / 2.0 / formats::original_angle_pi * 255.89999389648438);
 }
 
 // Playback angle of a byte: `(b << 8) * 0x45cfac` and `b * 0x45cfa8`.
 [[nodiscard]] float word_angle(std::uint8_t value) noexcept {
     return static_cast<float>(value << 8U) * 9.587379463482648e-05F;
-}
-
-[[nodiscard]] float byte_angle(std::uint8_t value) noexcept {
-    return static_cast<float>(value) * 0.02454369142651558F;
 }
 
 }  // namespace
@@ -58,8 +50,8 @@ GhostRecord encode_ghost_record(const OriginalVehicleState& car,
     record.yaw = double_angle_byte(car.yaw - half_pi);
     record.pitch = double_angle_byte(car.pitch);
     record.roll = double_angle_byte(car.roll);
-    record.steer = float_angle_byte(car.visual_steer_angle);
-    record.spin = float_angle_byte(car.wheel_spin);
+    record.steer = formats::encode_wheel_angle(car.visual_steer_angle);
+    record.spin = formats::encode_wheel_angle(car.wheel_spin);
     record.layer = static_cast<std::uint8_t>(car.surface_material) & 0x7fU;
     return record;
 }
@@ -104,8 +96,8 @@ std::optional<GhostPose> GhostTrack::sample(std::uint64_t race_tick) const noexc
     pose.yaw = word_angle(here.yaw);
     pose.pitch = word_angle(here.pitch);
     pose.roll = word_angle(here.roll);
-    pose.steer = byte_angle(here.steer);
-    pose.spin = byte_angle(here.spin);
+    pose.steer = formats::decode_wheel_angle(here.steer);
+    pose.spin = formats::decode_wheel_angle(here.spin);
     pose.layer = here.layer;
     return pose;
 }

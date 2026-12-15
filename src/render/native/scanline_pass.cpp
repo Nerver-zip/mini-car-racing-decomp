@@ -18,6 +18,17 @@
 #include <vector>
 
 namespace mcr::render {
+namespace {
+
+void draw_effect(std::vector<std::uint16_t> &pixels, int width, int height,
+                 const NativeRaceEffectSprite &sprite) {
+    if (!composite_original_weapon_sprite(
+            pixels, width, height, sprite.frame, sprite.palette, sprite.left, sprite.top,
+            sprite.layer, sprite.visibility ? &*sprite.visibility : nullptr, sprite.shadow_palette))
+        throw std::runtime_error("race effect sprite rejected its frame buffer");
+}
+
+} // namespace
 
 void NativeRenderer::Impl::prepare_ground(int surface_width, int surface_height, int world_height,
                                           bool race_projection_enabled,
@@ -59,29 +70,20 @@ void NativeRenderer::Impl::prepare_ground(int surface_width, int surface_height,
         throw std::runtime_error("invalid race viewport height");
     auto world_pixels =
         std::span(resolved_pixels).first(static_cast<std::size_t>(world_height) * surface_width);
-    if (race_projection_enabled && race_ghost && race_ghost->shadow) {
-        const auto &shadow = *race_ghost->shadow;
-        if (!apply_native_ground_shadow_rgb565(world_pixels, surface_width, world_height,
-                                               shadow.polygon, shadow.visibility, shadow.top,
-                                               shadow.mask, shadow.flat_color))
-            throw std::runtime_error("target ground shadow exceeds its bounded surface or runs");
-    }
     if (race_projection_enabled) {
-        for (const auto &opponent : race_opponents) {
-            if (!opponent.shadow) continue;
-            const auto &shadow = *opponent.shadow;
+        const auto draw_shadow = [&](const NativeRaceShadow &shadow) {
             if (!apply_native_ground_shadow_rgb565(world_pixels, surface_width, world_height,
                                                    shadow.polygon, shadow.visibility, shadow.top,
                                                    shadow.mask, shadow.flat_color))
-                throw std::runtime_error(
-                    "race opponent ground shadow exceeds its bounded surface or runs");
-        }
+                throw std::runtime_error("race ground shadow exceeds its bounded surface or runs");
+        };
+        if (race_ghost && race_ghost->shadow) draw_shadow(*race_ghost->shadow);
+        for (const auto &shadow : race_opponent_shadows) draw_shadow(shadow);
+        if (ground_shadow) draw_shadow(*ground_shadow);
+        for (const auto &sprite : race_effect_sprites)
+            if (sprite.vehicle_phase == NativeRaceEffectSprite::ground_phase)
+                draw_effect(resolved_pixels, surface_width, surface_height, sprite);
     }
-    if (race_projection_enabled && ground_shadow_runs &&
-        !apply_native_ground_shadow_rgb565(
-            world_pixels, surface_width, world_height, ground_shadow_polygon, *ground_shadow_runs,
-            ground_shadow_top, ground_shadow_mask, ground_shadow_flat_color))
-        throw std::runtime_error("race ground shadow exceeds its bounded surface or runs");
     // FUN_00423c50 pass order: terrain + skids (0x423cbb) -> ground shadows
     // (0x423dbc) -> smoke/dust ribbons (0x424093) -> vehicle bodies (0x42410a).
     if (race_projection_enabled && !race_smoke_ribbons.empty() &&
@@ -97,7 +99,8 @@ void NativeRenderer::Impl::draw_scanline_preview(
     int viewport_x, int viewport_y, int viewport_width, int viewport_height,
     int display_viewport_width, int display_viewport_height, bool backface_culling,
     bool reverse_scanline_winding, bool show_native_wheels,
-    const NativePickerProjection *picker_vehicle, const NativeRaceHud &race_hud) {
+    const NativePickerProjection *picker_vehicle, const NativeRaceHud &race_hud,
+    const NativeRaceViewport *race_viewport) {
     const auto setup_start = profiling_enabled ? std::chrono::steady_clock::now()
                                                : std::chrono::steady_clock::time_point{};
     scanline_native_viewport_clipping_succeeded = false;
@@ -180,13 +183,6 @@ void NativeRenderer::Impl::draw_scanline_preview(
     prepare_ground(surface_width, surface_height, world_height, race_projection_enabled,
                    background_pixel);
 
-    const auto draw_effect = [&](const NativeRaceEffectSprite &sprite) {
-        if (!composite_original_weapon_sprite(
-                resolved_pixels, surface_width, surface_height, sprite.frame, sprite.palette,
-                sprite.left, sprite.top, sprite.layer,
-                sprite.visibility ? &*sprite.visibility : nullptr, sprite.shadow_palette))
-            throw std::runtime_error("race effect sprite rejected its frame buffer");
-    };
     scanline_geometry_pixels = 0U;
     scanline_visible_geometry_spans = 0U;
 
@@ -237,13 +233,20 @@ void NativeRenderer::Impl::draw_scanline_preview(
         covered.assign(render_pixel_count, 0U);
         rasterizer.draw(race_opponent_scenes[opponent.scene_index].get(), &opponent.projection,
                         opponent.visibility ? &*opponent.visibility : nullptr,
-                        opponent.visibility_top, opponent.visibility_mask, false);
+                        opponent.visibility_top, opponent.visibility_mask, opponent.viewport_subject);
         rasterizer.composite_car(resolved_pixels, true);
     };
-    // FUN_00424610 merges flagged type 0, 1 and 2 records using signed
+    const auto draw_weapon_quad = [&](const NativeRaceWeaponQuad &quad) {
+        if (quad.width != surface_width || quad.height > surface_height ||
+            !rasterize_original_weapon_visual_unoccluded(
+                resolved_pixels, quad.width, quad.height, quad.vertices, quad.lookup,
+                quad.palette, quad.hidden))
+            throw std::runtime_error("deferred weapon quad rejected its frame buffer");
+    };
+    // FUN_00424610 merges flagged scene records using signed
     // depth. A puff or loose part can pass between two CPU vehicles.
     // Phase 1 is the gap between the QA ghost and the local car.
-    enum class Kind { smoke, sprite, debris, mesh, opponent };
+    enum class Kind { smoke, sprite, debris, mesh, tracer, opponent, quad };
     struct Entry {
         std::int32_t depth;
         Kind kind;
@@ -253,7 +256,11 @@ void NativeRenderer::Impl::draw_scanline_preview(
     const auto enqueue = [&](const auto &records, Kind kind, auto phase_of) {
         for (std::size_t i = 0; i < records.size(); ++i) {
             const auto &r = records[i];
-            queues.at(phase_of(r)).push_back({r.scene_depth, kind, i});
+            const auto phase = phase_of(r);
+            if (kind == Kind::sprite && phase == NativeRaceEffectSprite::ground_phase) continue;
+            // Split views have no separate player pass. All sorted records
+            // share one depth order with all eight participant bodies.
+            queues.at(race_viewport ? 0U : phase).push_back({r.scene_depth, kind, i});
         }
     };
     const auto phase = [](const auto &r) { return r.vehicle_phase; };
@@ -262,7 +269,10 @@ void NativeRenderer::Impl::draw_scanline_preview(
     enqueue(race_effect_sprites, Kind::sprite, phase);
     enqueue(race_debris, Kind::debris, side);
     enqueue(race_weapon_meshes, Kind::mesh, side);
+    enqueue(race_tracers, Kind::tracer, side);
     enqueue(race_opponents, Kind::opponent, [](const auto &r) { return r.over_player ? 2U : 0U; });
+    if (race_viewport)
+        enqueue(race_weapon_quads, Kind::quad, [](const auto &) { return 0U; });
     const auto draw_queue = [&](std::size_t index) {
         auto &entries = queues[index];
         std::stable_sort(entries.begin(), entries.end(),
@@ -270,7 +280,10 @@ void NativeRenderer::Impl::draw_scanline_preview(
         for (const auto &[depth, kind, i] : entries) {
             switch (kind) {
             case Kind::opponent: draw_opponent(race_opponents[i]); break;
-            case Kind::sprite: draw_effect(race_effect_sprites[i]); break;
+            case Kind::quad: draw_weapon_quad(race_weapon_quads[i]); break;
+            case Kind::sprite:
+                draw_effect(resolved_pixels, surface_width, surface_height, race_effect_sprites[i]);
+                break;
             case Kind::smoke:
                 if (!composite_native_smoke_ribbons_rgb565(
                         resolved_pixels, surface_width, surface_height, race_sorted_smoke[i].quads,
@@ -282,6 +295,10 @@ void NativeRenderer::Impl::draw_scanline_preview(
                     auto &dst = resolved_pixels.at(pixel.index);
                     dst = native_opaque_car_2x2_rgb565(pixel.samples, dst);
                 }
+                break;
+            case Kind::tracer:
+                draw_original_tracer_line(resolved_pixels, surface_width, surface_width,
+                                          world_height, 0, race_tracers[i].line);
                 break;
             case Kind::mesh: {
                 const auto &mesh = race_weapon_meshes[i];
@@ -324,18 +341,20 @@ void NativeRenderer::Impl::draw_scanline_preview(
         draw_queue(2);
         if (ghost_over) draw_ghost();
         if (save_player) covered.swap(player_covered);
-        for (const auto &quad : race_weapon_quads) {
-            if (quad.width != surface_width || quad.height > surface_height ||
-                !rasterize_original_weapon_visual_unoccluded(
-                    resolved_pixels, quad.width, quad.height, quad.vertices, quad.lookup,
-                    quad.palette, quad.hidden)) {
-                throw std::runtime_error("deferred weapon quad rejected its frame buffer");
-            }
-        }
+        if (!race_viewport)
+            for (const auto &quad : race_weapon_quads)
+                draw_weapon_quad(quad);
+        if (race_viewport)
+            compose_race_view(split_screen_pixels, resolved_pixels, *race_viewport);
         if (race_hud) {
-            race_hud(resolved_pixels);
-            if (resolved_pixels.size() != pixel_count)
+            auto &surface = race_viewport ? split_screen_pixels : resolved_pixels;
+            race_hud(surface, scanline_visible_geometry_spans);
+            if (surface.size() != pixel_count)
                 throw std::runtime_error("race HUD resized the surface");
+        }
+        if (race_viewport) {
+            if (!race_viewport->last()) return;
+            resolved_pixels.swap(split_screen_pixels);
         }
     }
     for (int y = 0; y < surface_height; ++y) {

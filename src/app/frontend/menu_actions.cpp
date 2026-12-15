@@ -8,6 +8,7 @@ namespace mcr::app::frontend {
 
 // A game of one player, or none yet.
 void leave_local_game(FrontendNavigationState &state) noexcept {
+    state.championship_slots.fill(frontend_no_player);
     state.local_player_count = 1U;
     state.local_turn = 0U;
 }

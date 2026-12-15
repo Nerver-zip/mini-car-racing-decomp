@@ -1,8 +1,8 @@
 # Mini Car Racing — decompilation & native Linux port
 
 This independent C++20 project reconstructs **Asphalt Duell** for Linux.
-Time Trial, single-human Versus and solo Fun modes are playable with local
-game data. Championship is the next increment. Compatibility with the
+The native game runs Time Trial, single-human Versus, solo Fun modes and
+offline Championship using local game data. Compatibility with the
 eGames Mini Car Racing edition is unverified and outside the project scope.
 
 [Build and test](#quick-start-linux) · [Find code and tests](docs/ARCHITECTURE.md#where-to-change-something) · [Current handoff](docs/HANDOFF.md) · [Documentation index](docs/INDEX.md)
@@ -27,20 +27,22 @@ the commercial executable, textures, sounds and other proprietary assets.
 | MCR-05 native vehicle viewer | Complete; SDL3/OpenGL viewer renders the 104-resource catalog |
 | MCR-06 vehicle appearance reconstruction | Complete; indexed body textures, supported wheel assembly, and reproducible 104-resource pipeline; full original-image comparison remains open |
 | MCR-07 course environment reconstruction | Native runtime loads all 11 Fun worlds (DAT 41–51); broad original/native scene parity remains open |
-| Frontend route model | The English frontend launches Time Trial, single-human Versus and three offline Fun modes. Drivers, settings and course records persist locally. Championship gameplay remains open. |
+| Frontend route model | The English frontend launches Time Trial, single-human Versus, three offline Fun modes and Championship. Drivers, settings, records and Single Player promotions persist locally. |
 | Native game window/input/audio | SDL3 frontend and race window stay in one process; race and menu audio are integrated, with output parity still open |
 | Offline Fun | All 33 mode and world combinations launch natively. [Rule comparisons](analysis/evidence/FUN-MODE-RULE-STATIC.md) describe the limits of solo play. |
 | MCR-12 and MCR-13 | Merged solo Fun and combat work. [Equipment comparison limits](analysis/evidence/MCR-13-PARITY-MATRIX.md) remain open. |
 | [MCR-14 opponents](analysis/evidence/MCR-14-CPU.md) | One local driver can race up to seven live CPUs. Course 0 has two-car differential checks at all three difficulties. All 35 tracks finish in native full-grid testing at each level. Original comparisons also cover a course 4 holdout, seven opponents at launch and high-budget equipment. |
-| Full campaign and mod tooling | Not started |
+| [MCR-15 Championship](docs/MCR-15-CHAMPIONSHIP-REPORT.md) | Solo and local campaigns run through the final league. Release validation and physical monitor checks remain open. |
+| Mod tooling | Not started |
 
 ## Quick start (Linux)
 
 ### Build and test without game files
 
-Both presets use CMake 3.21 or newer, Ninja and a C++20 compiler. Python 3
-enables additional checks. Start with `core` for the portable libraries,
-CLI tools and tests. This preset needs no SDL or OpenGL.
+Both presets use CMake 3.21 or newer, Ninja and a C++20 compiler. The
+full test suite uses Python 3 and NumPy for the asset-free image comparison
+checks. Start with `core` for the portable libraries, CLI tools and tests.
+This preset needs no SDL or OpenGL.
 
 ```sh
 cmake --preset core
@@ -76,8 +78,8 @@ authorized copy. To select other paths, pass `--dat` and `--font8`.
 Time Trial stores course records and driver names in the local profile.
 The three [Fun modes](analysis/evidence/FUN-MODE-RULE-STATIC.md) run on
 [11 worlds](analysis/evidence/FUN-TRACK-WORLD-MAPPING.md). These are
-solo sessions. Only Versus initializes CPU competitors. Split-screen and
-network races remain open. See the [frontend route map](docs/FRONTEND-STATE-GRAPH.md)
+solo sessions. Versus and Championship initialize CPU competitors. Local
+split-screen racing is available in Championship. Network races remain open. See the [frontend route map](docs/FRONTEND-STATE-GRAPH.md)
 for menu coverage.
 
 To race the computer, open Multiplayer and choose one driver, no network
@@ -85,8 +87,25 @@ and Versus-Mode. Select the difficulty, laps, computer count and budget.
 Buy a car and use Start to choose a track. The defaults are Medium, four
 laps, seven computers and 10,000 credits. Escape opens the race menu. After finishing, acknowledge
 Race results and Overall Rating, then use Start again for another race.
-Computer names are displayed as CPU plus slot number. Championship and
-additional human drivers remain outside this route.
+The game reads CPU names from a matching local executable when available.
+
+For **Championship**, choose Single Player, a driver and New Championship.
+Choose a difficulty, buy a car and spend any remaining credits in the garage.
+Start launches the scheduled four-lap race. Cash pickups contribute to Extras
+at settlement. Both finishing and cancelling lead to results, then ratings.
+After ten races the qualifiers advance. Seven promotions lead to the Moon.
+Load Championship resumes at the last saved league entry for that driver.
+Quitting mid-league loses progress since that promotion. Starting over asks
+before clearing a save. Use a separate profile for testing.
+
+For **local Championship**, choose Multiplayer without networking, select
+the drivers and Championship. Check each driver's controls for overlapping
+keys. Each player buys a car and presses Start in turn. The last Start launches
+one shared race with a view per remaining player. Local promotions stay in
+memory. On the Moon, the final rating determines the champions. Each eliminated
+driver gets a notice. If a human wins, the ending film plays before the main
+menu returns. See [the current limits](docs/HANDOFF.md#where-to-start-championship)
+for the evidence behind these routes.
 
 ### Inspect local data
 

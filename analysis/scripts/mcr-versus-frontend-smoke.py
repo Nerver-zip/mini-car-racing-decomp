@@ -253,18 +253,18 @@ def main():
                         raise RuntimeError("missing Hard destruction or respawn")
             if args.finish:
                 scenario.wait_state(state_log, {"expect": "race_results"}, 0, process, timeout=180)
-                shutil.copyfile(scenario.settled_capture(directory, .2), directory / "results.bmp")
-                checkpoint(319, 386, "overall_rating")
-                shutil.copyfile(scenario.settled_capture(directory, .2), directory / "rating.bmp")
-                checkpoint(319, 386, "championship_menu")
-                shutil.copyfile(scenario.settled_capture(directory, .2), directory / "return.bmp")
-                checkpoint(55, 440, "course_selector")
                 boxes = 1
             else:
                 smoke.key("Escape", 320, 240, env)
                 scenario.wait_race_box(process_log, 2, process)
-                checkpoint(319, 261, "course_selector")
+                checkpoint(319, 261, "race_results")
                 boxes = 2
+            shutil.copyfile(scenario.settled_capture(directory, .2), directory / "results.bmp")
+            checkpoint(319, 386, "overall_rating")
+            shutil.copyfile(scenario.settled_capture(directory, .2), directory / "rating.bmp")
+            checkpoint(319, 386, "championship_menu")
+            shutil.copyfile(scenario.settled_capture(directory, .2), directory / "return.bmp")
+            checkpoint(55, 440, "course_selector")
             # The next race reopens the log. Preserve the completed first run.
             shutil.copyfile(audio_log, directory / "race1-audio.csv")
             # A wheel can only continue its own stepped raster endpoint.
@@ -306,7 +306,7 @@ def main():
                 scenario.wait_race_frame(directory / "race1_980.ppm", process)
                 smoke.key("Escape", 320, 240, env)
                 scenario.wait_race_box(process_log, boxes + 2, process)
-            checkpoint(319, 261, "course_selector")
+            checkpoint(319, 261, "race_results")
             expected = f"versus_grid participants={1 + args.computers} difficulty={args.level} laps={args.laps} money={args.money}"
             lines = process_log.read_text(errors="replace").splitlines()
             setup = [dict(pair.split("=") for pair in line.split()[1:])
@@ -331,15 +331,18 @@ def main():
                     "versus_result id=1 extras=0 total=1400 points=600 credits=400",
                 ]
                 expected_setup = ("2", "400", "1")
+            results = [s for s in lines if s.startswith("versus_result ")]
+            if len(results) != 2 * (1 + args.computers):
+                raise RuntimeError("expected one result per participant on each exit")
             if expected_results is not None:
-                if [s for s in lines if s.startswith("versus_result ")] != expected_results:
+                if results[:1 + args.computers] != expected_results:
                     raise RuntimeError("wrong Versus result or post-race credits")
                 if len(setup) != 2 or (setup[1]["level"], setup[1]["credits"], setup[1]["grid"]) != expected_setup:
                     raise RuntimeError("wrong CPU purchase or grid position after finish")
             if len(setup) != 2 * args.computers:
                 raise RuntimeError("missing CPU setup on course relaunch")
             for first, second in zip(setup[:args.computers], setup[args.computers:], strict=True):
-                for key in (("seed", "id", "profile", "model", "paint") if args.finish else first):
+                for key in ("seed", "id", "profile", "model", "paint"):
                     if first[key] != second[key]:
                         raise RuntimeError(f"CPU {first['id']} changed {key} on relaunch")
             if lines.count(expected) != 2:

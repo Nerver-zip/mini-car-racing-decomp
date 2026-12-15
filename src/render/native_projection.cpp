@@ -1,4 +1,5 @@
 #include "mcr/render/native_projection.hpp"
+#include "mcr/formats/asphalt_duell_angle.hpp"
 #include "mcr/render/vehicle_mesh.hpp"
 
 #include <algorithm>
@@ -988,10 +989,7 @@ bool apply_native_picker_viewport_mode2(
 }
 
 double original_visual_wheel_angle(double value, double half_turn) noexcept {
-    constexpr float kPi = 3.14159265358979323846F;
-    const auto byte = static_cast<std::uint8_t>(static_cast<std::int64_t>(
-        value / half_turn / static_cast<double>(kPi) * static_cast<double>(255.99989F)));
-    return static_cast<double>(byte) * (2.0 * static_cast<double>(kPi) / 256.0);
+    return formats::decode_wheel_angle(formats::encode_wheel_angle(value, half_turn));
 }
 
 float original_render_angle(double radians) noexcept {

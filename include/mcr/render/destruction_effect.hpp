@@ -1,5 +1,7 @@
 #pragma once
 
+#include "mcr/simulation/course_forces.hpp"
+
 #include <array>
 #include <algorithm>
 #include <bit>
@@ -322,11 +324,13 @@ inline std::size_t spawn_canonical_destruction_burst(
 inline void integrate_destruction_particle(
     DestructionParticle& particle, std::uint32_t theme) noexcept {
     if (!particle.active) return;
-    const double mass = theme == 5U ? 0.2F : 0.6F;
-    particle.vz = static_cast<float>(particle.vz - mass * 2.5 / 120.0);
-    particle.x = static_cast<float>(particle.x + particle.vx / 120.0);
-    particle.y = static_cast<float>(particle.y + particle.vy / 120.0);
-    particle.z = static_cast<float>(particle.z + particle.vz / 120.0);
+    const double mass = simulation::original_course_mass_scale(theme);
+    constexpr double gravity = simulation::kOriginalGravityScale * 0.5F;
+    constexpr double rate = simulation::kOriginalIntegrationDivisor;
+    particle.vz = static_cast<float>(particle.vz - mass * gravity / rate);
+    particle.x = static_cast<float>(particle.x + particle.vx / rate);
+    particle.y = static_cast<float>(particle.y + particle.vy / rate);
+    particle.z = static_cast<float>(particle.z + particle.vz / rate);
     particle.angle_x += particle.omega_x;
     particle.angle_y += particle.omega_y;
     particle.angle_z += particle.omega_z;

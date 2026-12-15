@@ -45,6 +45,8 @@ NativeOriginalDriveLoopExit DriveLoop::run() {
                   << (race.options.playback_live_clock ? "live_clocked" : "trace_paced")
                   << " steps=" << race.options.playback_replay->step_count
                   << " start_tick=" << race.state.tick << '\n';
+    } else if (race.options.frontend_session) {
+        std::cout << "original_drive_controls=driver bindings; Esc pause\n";
     } else {
         std::cout << "original_drive_controls=W/Up accelerate; S/Down brake/reverse; "
                      "A/Left steer left; D/Right steer right; R reset; Esc exit\n";
@@ -62,9 +64,14 @@ NativeOriginalDriveLoopExit DriveLoop::run() {
 
         const auto frame_time = std::chrono::steady_clock::now();
         advance_frame(frame_time);
-        if (race.scene_changed) publish_scene();
-        update_title(frame_time);
-        render();
+        // The isolated original can compose only at requested ticks.
+        // FUN_004392d0 ages skid records at composition, so even an
+        // unpublished scene update would change the next replacement draw.
+        if (!race.script.capture_only || race.script.capture_due || race.script.pause_due) {
+            if (race.scene_changed) publish_scene();
+            if (!race.options.frontend_session) update_title(frame_time);
+            render();
+        }
         if (finish_race()) break;
         ++rendered_frames;
         int swap_interval{};

@@ -268,8 +268,10 @@ namespace mcr::app::race {
     // object's faces by average camera depth. Preserve those two levels
     // instead of globally interleaving faces from different particle objects.
     std::stable_sort(faces.begin(), faces.end(),
-                     [](const PreparedFace &lhs, const PreparedFace &rhs) {
-                         if (lhs.record_depth != rhs.record_depth) {
+                     [deferred](const PreparedFace &lhs, const PreparedFace &rhs) {
+                         // The scene queue uses the signed, quantized key.
+                         // Preserve particle submission order until that pass.
+                         if (!deferred && lhs.record_depth != rhs.record_depth) {
                              return lhs.record_depth > rhs.record_depth;
                          }
                          if (lhs.record_order != rhs.record_order) {

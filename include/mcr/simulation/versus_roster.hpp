@@ -57,6 +57,55 @@ struct OriginalVersusCpuParticipant {
     std::vector<OriginalVersusSetupDraw> purchase_draws;
 };
 
+enum class OriginalCpuSetupMode : std::uint32_t {
+    championship_restore_preload = 2,
+    championship_single_player = 1,
+    championship_local_multiplayer = 5,
+    versus = 6,
+};
+
+struct OriginalCpuParticipantRequest {
+    OriginalCpuSetupMode mode{OriginalCpuSetupMode::versus};
+    std::uint32_t participant_slot{};
+    std::uint32_t profile_id{};
+    // FUN_0041bfa0's car-choice argument; fresh Championship uses 0 and the
+    // promotion replacement caller passes the current league.
+    std::uint32_t car_choice{};
+    // The row's +0x10 paint value is assigned by the surrounding roster path.
+    std::uint32_t paint_variant{};
+    // FUN_0041bfa0's starting balance, before the car and equipment purchases.
+    std::uint32_t initial_money{};
+    // Current internal LCG state immediately before FUN_0041b4a0. This API
+    // continues the stream and does not apply the seed helper again.
+    std::uint32_t rng_state{};
+};
+
+struct OriginalCpuParticipantConstruction {
+    OriginalVersusCpuParticipant participant;
+    std::uint32_t final_rng_state{};
+};
+
+struct OriginalCpuQueueReconstruction {
+    OriginalVersusCpuParticipant participant;
+    std::uint32_t final_rng_state{};
+};
+
+// Reconstructs one call to FUN_0041bfa0 and its shared purchase routine. The
+// selector chooses the mode-specific car affordability constants; the RNG
+// state is continued through front selection and the purchase queue.
+[[nodiscard]] std::optional<OriginalCpuParticipantConstruction>
+original_cpu_participant(const OriginalCpuParticipantRequest& request);
+
+// Rebuild FUN_0041b4a0's equipment queue from an already-installed row, as
+// used by FUN_0041c220 after loading a saved Championship car. The supplied
+// RNG state is current state (the caller has already applied startup seeding).
+[[nodiscard]] std::optional<OriginalCpuQueueReconstruction>
+original_cpu_rebuild_purchase_queue(OriginalVersusCpuParticipant participant,
+                                    std::uint32_t rng_state);
+
+[[nodiscard]] std::optional<std::uint32_t> original_cpu_vehicle_resource_id(
+    std::uint32_t model_index, std::uint32_t paint_variant) noexcept;
+
 // Apply the award once on a completed race. The next grid uses the
 // remaining queue, without drawing another profile or reshuffling.
 void advance_versus_cpu(OriginalVersusCpuParticipant& cpu, std::int32_t award) noexcept;
@@ -99,5 +148,35 @@ struct OriginalVersusCpuRosterRequest {
 // Invalid roster inputs or pathological retry loops return nullopt.
 [[nodiscard]] std::optional<OriginalVersusCpuRoster> original_versus_cpu_roster(
     const OriginalVersusCpuRosterRequest& request);
+
+struct OriginalChampionshipCpuRoster {
+    std::vector<OriginalVersusCpuParticipant> computers;
+    std::array<std::int32_t, 8> participant_paints{};
+    std::uint32_t next_profile_cursor{};
+    std::uint32_t final_rng_state{};
+};
+
+struct OriginalChampionshipCpuRosterRequest {
+    OriginalCpuSetupMode mode{OriginalCpuSetupMode::championship_single_player};
+    // CPU participant rows, in coordinator iteration order.
+    std::span<const std::uint32_t> computer_slots;
+    // Initial row +0x10 values. Supply eight entries when known, using -1 for
+    // unassigned rows; an empty span means all eight rows start unassigned.
+    std::span<const std::int32_t> participant_paints;
+    // The value copied to +0x3048. Fresh mode 5 sets this to 1; the mapping
+    // 0/1/2 -> profile cursors 0/11/22 is shared with selector 6.
+    std::uint32_t profile_group{};
+    std::uint32_t car_choice{};
+    std::uint32_t initial_money{};
+    // Raw GetTickCount value passed to the original seed helper at 0x4191a7.
+    std::uint32_t rng_seed{};
+};
+
+// Reconstructs the sequential fresh roster path for selector 1 or 5. CPU
+// profiles are consecutive from profile_group*11; the original makes no
+// profile draws or duplicate scan on this path. Profile-name identity,
+// purchases, paint allocation, and final setup RNG are returned for review.
+[[nodiscard]] std::optional<OriginalChampionshipCpuRoster>
+original_championship_cpu_roster(const OriginalChampionshipCpuRosterRequest& request);
 
 } // namespace mcr::simulation

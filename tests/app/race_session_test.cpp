@@ -55,8 +55,10 @@ void time_trial() {
           "record survives cancellation");
     for (const auto exit : {RaceExit::finished, RaceExit::failed, RaceExit::window_closed}) {
         const auto next = session.complete(state, session.prepare(state), exit);
-        check(next.keep_running == (exit == RaceExit::finished) && !next.save_profile,
+        check(next.keep_running == (exit != RaceExit::window_closed) && !next.save_profile,
               "finish versus leaving the application");
+        if (exit == RaceExit::failed)
+            check(state.screen == FrontendScreen::course_selector, "failed Time Trial retry");
     }
 }
 
@@ -93,6 +95,10 @@ void fun_return() {
     const auto cancelled = session.complete(state, session.prepare(state), RaceExit::cancelled);
     check(cancelled.keep_running && state.screen == FrontendScreen::course_selector,
           "Fun cancellation without standings");
+    const auto failure = session.complete(state, session.prepare(state), RaceExit::failed);
+    check(failure.keep_running && !failure.save_profile &&
+              state.screen == FrontendScreen::course_selector,
+          "failed Fun race returns to the course picker");
 }
 
 void versus_rematch() {
@@ -108,9 +114,24 @@ void versus_rematch() {
     state.championship_credits = 1200;
     session.begin_versus(state, 10000);
     state.loadout.armor = 4; // bought after the roster was selected
+    auto broken = session.prepare(state);
+    broken.record.versus->objects_rng = 9;
+    const auto credits = broken.record.versus->roster.computers[0].credits;
+    ++broken.record.versus->roster.computers[0].credits;
+    auto stale = broken;
+    const auto failure = session.complete(state, std::move(broken), RaceExit::failed);
+    check(failure.keep_running && !failure.save_profile &&
+              state.screen == FrontendScreen::course_selector && session.versus() &&
+              session.versus()->objects_rng == 383362357U &&
+              session.versus()->roster.computers[0].credits == credits,
+          "failed Versus launch must preserve the roster and RNG");
     auto race = session.prepare(state);
-    check(!session.versus() && race.record.versus && race.record.fun_loadout,
-          "the active race owns the Versus roster and player loadout");
+    try {
+        (void)session.complete(state, std::move(stale), RaceExit::cancelled);
+        check(false, "accepted a stale launch");
+    } catch (const std::logic_error &) {}
+    check(race.record.versus && race.record.fun_loadout,
+          "the active race owns the working Versus roster and player loadout");
     auto &settings = *race.record.versus;
     check(!race.fun() && !race.time_trial() && settings.money == 11000 &&
               settings.difficulty == CpuDifficulty::easy && settings.laps == 3 &&
@@ -127,9 +148,14 @@ void versus_rematch() {
     settings.starts.slots[1] = 0;
     settings.starts.slots[0] = 1;
     settings.roster.computers[0].credits = 27;
-    race.record.versus_finish = {{1, {0, 0, 0, 1600, 1000}, "CPU 1"},
+    race.record.circuit_finish = {{1, {0, 0, 0, 1600, 1000}, "CPU 1"},
                                  {0, {2, 1, 300, 1400, 600}, ""}};
+    auto duplicate = race;
     const auto result = session.complete(state, std::move(race), RaceExit::finished);
+    try {
+        (void)session.complete(state, std::move(duplicate), RaceExit::finished);
+        check(false, "awarded a completed race twice");
+    } catch (const std::logic_error &) {}
     check(result.keep_running && !result.save_profile && state.post_race.race == 1 &&
               state.post_race.versus_result && state.post_race.rows.size() == 2 &&
               state.post_race.rows[0].name == "CPU 1" && state.post_race.rows[0].emblem == 2 &&
@@ -145,9 +171,9 @@ void versus_rematch() {
     check(again.record.versus && again.record.versus->points[1] == 1000 &&
               again.record.versus->points[0] == 600 &&
               again.record.versus->objects_rng == 0x12345678 &&
-              again.record.versus->starts.slots[0] == 1 && again.record.versus_finish.empty(),
+              again.record.versus->starts.slots[0] == 1 && again.record.circuit_finish.empty(),
           "rematch carries grid, scores and object RNG but clears result rows");
-    again.record.versus_finish = {{0, {0, 0, 0, 1600, 1000}, ""},
+    again.record.circuit_finish = {{0, {0, 0, 0, 1600, 1000}, ""},
                                   {1, {0, 0, 0, 1400, 600}, "CPU 1"}};
     (void)session.complete(state, std::move(again), RaceExit::finished);
     (void)apply_frontend_action(state, FrontendAction::championship_results_ok);
@@ -156,10 +182,18 @@ void versus_rematch() {
               state.post_race.rows[1].points == 1600 && state.championship_credits == 4500,
           "cumulative rating");
     (void)apply_frontend_action(state, FrontendAction::overall_rating_ok);
-    (void)session.complete(state, session.prepare(state), RaceExit::cancelled);
-    check(state.screen == FrontendScreen::course_selector && session.versus() &&
-              session.versus()->races == 2 && state.championship_credits == 4500,
-          "cancel leaves session intact without awards");
+    auto cancelled = session.prepare(state);
+    cancelled.record.circuit_finish = {{1, {0, 0, 0, 1600, 1000}, "CPU 1"},
+                                       {0, {0, 0, 0, 1400, 600}, ""}};
+    (void)session.complete(state, std::move(cancelled), RaceExit::cancelled);
+    check(state.screen == FrontendScreen::race_results && session.versus() &&
+              session.versus()->races == 3 && state.championship_credits == 5900 &&
+              state.post_race.rows.at(0).participant == 1,
+          "cancel awards the cached interrupted order once");
+    (void)apply_frontend_action(state, FrontendAction::championship_results_ok);
+    (void)apply_frontend_action(state, FrontendAction::overall_rating_ok);
+    check(state.screen == FrontendScreen::championship_menu && state.championship_credits == 5900,
+          "rating acknowledgement must not award the race twice");
 
     state.versus_computer = 0;
     state.championship_credits = std::numeric_limits<std::int32_t>::max();
@@ -168,7 +202,7 @@ void versus_rematch() {
     check(fresh.record.versus && fresh.record.versus->seed == 0 &&
               fresh.record.versus->races == 0 && fresh.record.versus->roster.computers.empty(),
           "fresh roster with literal zero seed");
-    fresh.record.versus_finish = {{0, {0, 0, 1, 0, 0}, ""}};
+    fresh.record.circuit_finish = {{0, {0, 0, 1, 0, 0}, ""}};
     (void)session.complete(state, std::move(fresh), RaceExit::finished);
     check(state.championship_credits == std::numeric_limits<std::int32_t>::min(),
           "32-bit award wrap");

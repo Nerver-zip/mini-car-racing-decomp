@@ -1,6 +1,5 @@
 #include "compositor.hpp"
 #include "projection.hpp"
-#include "race/random.hpp"
 
 #include "mcr/render/destruction_effect.hpp"
 #include "mcr/render/fun_projectile_visual.hpp"
@@ -8,7 +7,6 @@
 #include "mcr/render/scene_state.hpp"
 #include "mcr/simulation/fun_emp_impact_effects.hpp"
 #include "mcr/simulation/fun_low_health_particle_position.hpp"
-#include "mcr/simulation/fun_nitro_flame_emitter.hpp"
 #include "mcr/simulation/original_physics.hpp"
 
 #include <algorithm>
@@ -21,9 +19,9 @@
 namespace mcr::app::race {
 
 void RaceCompositor::draw_plumes() {
-    // Original queues the car-local plume sprites by projected
-    // depth. The prepared target fireball follows these records
-    // in the captured encounter; broader scene ordering is open.
+    // The deferred pass shares its order with the other type-1 records.
+    // The direct pass draws immediately into the course raster.
+    const bool deferred = owner_depth && *owner_depth;
     struct PlumeDraw {
         simulation::FunLowHealthParticlePosition value;
         std::uint8_t layer;
@@ -54,12 +52,16 @@ void RaceCompositor::draw_plumes() {
                 plume_draws.push_back({*position, particle.layer, projected.point.depth});
         }
     };
-    collect_plume(stepped_state);
+    for (const auto &car : fleet.effect_sources(stepped_state)) collect_plume(car);
     if (drive.qa_target_view) collect_plume(*drive.qa_target_view);
-    for (std::size_t i = 1; i < fleet.states.size(); ++i) collect_plume(fleet.states[i]);
-    std::reverse(plume_draws.begin(), plume_draws.end());
-    std::stable_sort(plume_draws.begin(), plume_draws.end(),
-                     [](const auto &a, const auto &b) { return a.depth < b.depth; });
+    if (!deferred) {
+        // 0x424708 and 0x424825 take the later record first on ties.
+        // queue_impacts already reverses the deferred list before its
+        // stable depth sort. Reversing both times loses that tie break.
+        std::reverse(plume_draws.begin(), plume_draws.end());
+        std::stable_sort(plume_draws.begin(), plume_draws.end(),
+                         [](const auto &a, const auto &b) { return a.depth < b.depth; });
+    }
     for (const auto &draw : plume_draws) {
         const auto &sprite = art.low_health_sprite_bank->frames[draw.value.frame];
         const auto p = render::project_original_race_world_point(
@@ -76,7 +78,7 @@ void RaceCompositor::draw_plumes() {
                 viewer.course.camera[1]);
             if (const auto *runs = std::get_if<render::NativeVisibilityRuns>(&built)) cover = *runs;
         }
-        if (owner_depth && *owner_depth) {
+        if (deferred) {
             // 0x40be1a marks the type-1 plume. 0x423a7b
             // adds 10000 before the signed queue sort.
             const auto key = render::original_biased_scene_depth(draw.depth);
@@ -92,56 +94,6 @@ void RaceCompositor::draw_plumes() {
             art.low_health_sprite_bank->palette, left, top, draw.layer, cover ? &*cover : nullptr,
             true);
     }
-}
-
-void RaceCompositor::draw_nitro() {
-    // Nitro flame (FUN_0040b9c0 0x40be41..): one record per nozzle sample while
-    // boosting, drawn from the DAT 357 bank through the original compositor. The
-    // cosmetic stream is advanced once per drawn frame, as the capture shows.
-    // Emission order only; global scene ordering against other effects is open.
-    const auto draw_nitro = [&](const simulation::OriginalVehicleState &car) {
-        if (!art.nitro_flame_sprite_bank || !car.car_active || car.booster_timer <= 0 ||
-            !car.nitro_nozzle_base || !car.nitro_nozzle_lateral)
-            return;
-        simulation::FunNitroFlameInputs nitro_inputs;
-        nitro_inputs.matrix = simulation::original_vehicle_rotation_matrix(car);
-        nitro_inputs.position = {car.pos_x, car.pos_y, car.pos_z};
-        nitro_inputs.nozzle_base = *car.nitro_nozzle_base;
-        nitro_inputs.nozzle_lateral = *car.nitro_nozzle_lateral;
-        nitro_inputs.booster_timer = car.booster_timer;
-        nitro_inputs.car_active = car.car_active;
-        nitro_inputs.layer = static_cast<std::uint8_t>(car.surface_material);
-        auto &cosmetic = process_fun_cosmetic_rng();
-        const auto flame = simulation::original_nitro_flame_records(nitro_inputs, [&cosmetic] {
-            return simulation::next_fun_cosmetic_random(cosmetic.state());
-        });
-        for (const auto &record : flame) {
-            if (record.frame >= art.nitro_flame_sprite_bank->frames.size()) continue;
-            const auto &sprite = art.nitro_flame_sprite_bank->frames[record.frame];
-            const auto projected = render::project_original_race_world_point(
-                {record.position[0], record.position[1], record.position[2]}, drive.camera_matrix,
-                drive.course_camera_offsets());
-            if (!projected) continue;
-            const int left = (*projected)[0] - viewer.course.camera[0] + sprite.x_offset;
-            const int top = (*projected)[1] - viewer.course.camera[1] + sprite.y_offset;
-            std::optional<render::NativeVisibilityRuns> cover;
-            if (viewer.course.visibility) {
-                const auto built = render::build_native_visibility_runs(
-                    viewer.course.visibility->grid(),
-                    {left, top, left + sprite.width, top + sprite.height}, viewer.course.camera[0],
-                    viewer.course.camera[1]);
-                if (const auto *runs = std::get_if<render::NativeVisibilityRuns>(&built))
-                    cover = *runs;
-            }
-            (void)render::composite_original_weapon_sprite(
-                composited_raster_pixels, static_cast<std::int32_t>(viewer.course.raster.width),
-                static_cast<std::int32_t>(viewer.course.raster.height), sprite,
-                art.nitro_flame_sprite_bank->palette, left, top, record.layer,
-                cover ? &*cover : nullptr);
-        }
-    };
-    draw_nitro(active_state);
-    for (std::size_t i = 1; i < fleet.states.size(); ++i) draw_nitro(fleet.states[i]);
 }
 
 void RaceCompositor::queue_impacts() {
@@ -198,7 +150,8 @@ void RaceCompositor::queue_impacts() {
         if (target) emp_target_depth = target.point.depth;
     }
     const auto queue_sprite = [&](const simulation::FunEmpImpactVisual &effect,
-                                  const std::optional<formats::Bm15SpriteBank> &bank) {
+                                  const std::optional<formats::Bm15SpriteBank> &bank,
+                                  bool ground = false) {
         if (!bank || effect.frame >= bank->frames.size()) return;
         const auto &sprite = bank->frames[effect.frame];
         const auto projected = render::project_original_race_world_point(
@@ -227,7 +180,8 @@ void RaceCompositor::queue_impacts() {
                          : effect.biased_depth
                              ? render::original_biased_scene_depth(depth.point.depth)
                              : depth.point.depth;
-        const auto phase = depth && emp_owner_depth
+        const auto phase = ground ? render::NativeRaceEffectSprite::ground_phase
+                           : depth && emp_owner_depth
                                ? render::effect_vehicle_draw_phase(key, emp_owner_depth.point.depth,
                                                                    emp_target_depth)
                                : 2U;
@@ -235,6 +189,11 @@ void RaceCompositor::queue_impacts() {
                                key, static_cast<std::uint8_t>(phase), effect.effect_id,
                                effect.effect_id == 60U});
     };
+    // A flame is a type-1 scene sprite. VA 0x40c0bf sets the depth-list
+    // flag and 0x40c0c3 clears the bias. A car can pass behind the flame.
+    for (const auto &record : visuals.nitro_flames)
+        queue_sprite({record.position, 12U, record.frame, record.layer, false},
+                     art.slot12_sprite_bank);
     if (viewer.versus_session)
         for (const auto &effect : visuals.laser_impact_visuals) {
             queue_sprite({effect.position, 16U, effect.frame, effect.layer},
@@ -245,7 +204,7 @@ void RaceCompositor::queue_impacts() {
         const std::optional<formats::Bm15SpriteBank> *bank_slot = nullptr;
         switch (effect.effect_id) {
         case 11U: bank_slot = &art.impact_slot11_sprite_bank; break;
-        case 12U: bank_slot = &art.impact_slot12_sprite_bank; break;
+        case 12U: bank_slot = &art.slot12_sprite_bank; break;
         case 13U: bank_slot = &art.impact_slot13_sprite_bank; break;
         case 14U:
             if (viewer.versus_session) bank_slot = &art.fire_slot14_sprite_bank;
@@ -263,9 +222,26 @@ void RaceCompositor::queue_impacts() {
         if (!bank_slot) continue;
         queue_sprite(effect, *bank_slot);
     }
+    // FUN_0040fb10 clears +0x0e even though it sets the +0x19 depth bias.
+    // The list at +0x1ac0c is prepended, hence the same reversal below.
     for (const auto &pickup : visuals.versus_pickup_visuals)
         queue_sprite(pickup, pickup.effect_id == 60U ? art.attack_bonus_pickup_sprite_bank
-                                                     : art.armor_sprite_bank);
+                                                     : art.armor_sprite_bank, true);
+    // FUN_00421170 queues DAT 357 object 160 after pickups. All three
+    // calls to 0x424540 pass layer -1, sorted +0xe and biased +0x19.
+    if (hud.lamps && art.lamp_sprite_bank) {
+        const auto lamp = [&](const formats::AsphaltDuellCoursePoint &point, std::uint8_t frame) {
+            queue_sprite({{point.x, point.y, point.z}, 160U, frame, 0xffU, true},
+                         art.lamp_sprite_bank);
+        };
+        for (std::size_t g = 0; g < viewer.course.payload.gantry_light_count(); ++g) {
+            const auto set = viewer.course.payload.gantry_light_set(g);
+            if (!set) continue;
+            if (hud.lamps & simulation::kLampRed) lamp(set->red, 0U);
+            if (hud.lamps & simulation::kLampYellow) lamp(set->yellow, 0U);
+            if (hud.lamps & simulation::kLampGreen) lamp(set->green, 1U);
+        }
+    }
     // The original merge takes the right run first at equal depth.
     std::reverse(emp_sprites.begin(), emp_sprites.end());
 

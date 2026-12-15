@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -22,8 +23,24 @@ DIRECTORY = RUN_ROOT / "readiness"
 SEED = {"drivers": [["Alpha", 0]], "players": [0, -1, -1, -1]}
 CHANNELS = ("commands.bin", "fun_oracle.bin", "fun_oracle_rng.bin", "telemetry.bin")
 # End inclusive, initial money slider X, human inputs in coordinator ticks.
+CONTROLLER_CASES = {"cpu-lap", "cpu-gear", "versus-direction", "versus-forward"}
 CASES = {
     "versus-2": (960, 486, ((500, 780, 1),)),
+    # P0 keys from mcr_versus_tracks, course 0, default seed, one CPU.
+    # The retired nearest-line rule warned at tick 922 in this forward turn.
+    "versus-forward": (960, 386, (
+        (360, 384, 1), (384, 402, 5), (402, 438, 1), (438, 444, 9),
+        (444, 456, 1), (456, 462, 5), (462, 468, 1), (468, 474, 9),
+        (474, 486, 1), (486, 492, 5), (492, 498, 1), (498, 504, 9),
+        (504, 510, 1), (510, 516, 5), (516, 522, 1), (522, 528, 9),
+        (528, 540, 1), (540, 546, 9), (546, 600, 1), (600, 606, 5),
+        (606, 612, 1), (612, 618, 9), (618, 768, 1), (768, 780, 9),
+        (780, 792, 1), (792, 846, 9), (846, 852, 1), (852, 864, 9),
+        (864, 888, 1), (888, 894, 9), (894, 900, 1), (900, 906, 5),
+        (906, 912, 1), (912, 924, 9), (924, 930, 5), (930, 948, 1),
+        (948, 954, 5), (954, 960, 1),
+    )),
+    "versus-direction": (1350, 386, ((360, 420, 1), (420, 540, 5), (540, 1350, 1))),
     "versus-lap": (4000, 386, ((360, 438, 5), (438, 540, 1))),
 }
 CASES["cpu-lap"] = CASES["versus-lap"]
@@ -42,7 +59,7 @@ RENDER_STRIDE=20
 MAX_SIM_TICKS={end+10}
 MAX_TOTAL_STEPS=9000
 EXIT_ON_DONE=1
-COMMAND_TRACE={2 if name in ("cpu-lap", "cpu-gear") else 1}
+COMMAND_TRACE={2 if name in CONTROLLER_CASES else 1}
 FUN_ORACLE_END={end}
 FUN_ORACLE_SEED=10000
 FUN_RNG_TRACE=1
@@ -52,7 +69,7 @@ FUN_COLLISION_TRACE=1
     if name == "cpu-gear":
         config += f"FUN_TRACE=1\nFUN_REAR_TRACE=1\nFUN_REAR_TRACE_END={end}\n"
     config += "".join(f"KEY={start}:{stop}:0x{mask:02x}\n" for start, stop, mask in spans)
-    contract = dict(schema=CPU_SCHEMA if name in ("cpu-lap", "cpu-gear") else SCHEMA, route=route, seed_profile=SEED, end=end,
+    contract = dict(schema=CPU_SCHEMA if name in CONTROLLER_CASES else SCHEMA, route=route, seed_profile=SEED, end=end,
                     exe_sha256=fc.EXE_SHA, dat_sha256=fc.DAT_SHA, shim_sha256=shim,
                     config_sha256=hashlib.sha256(config.encode("ascii")).hexdigest(),
                     profile_sha256=hashlib.sha256(load_seeded_profile(SEED)).hexdigest())
@@ -63,16 +80,41 @@ def capture(name, out):
     capture_observation(out, *plan(name, digest(SHIM_DLL)))
 
 
-def capture_observation(out, contract, config, *, timeout=420):
+@contextmanager
+def profile_lock(directory):
+    # The Wine runner locks its prefix after the harness has staged the INI.
+    # Reserve the entire backup, observation and restore interval here.
+    import fcntl
+    with (directory / ".observation.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise ValueError("another observation owns the dedicated profile") from error
+        yield
+
+
+def capture_observation(out, contract, config, *, timeout=420, multiplayer=True, profile=None,
+                        circuit_keys=(), preserve_profile=False, audio_runtime=None):
     """Use the isolated runner with a synthetic single-player profile and entry gates."""
     require(out.resolve().parent == DIRECTORY.resolve(), "unexpected output location")
     require(digest(EXE) == fc.EXE_SHA and digest(DAT) == fc.DAT_SHA, "canonical media required")
     refs = DIRECTORY / "entry-refs"
-    gates = ("@visible", refs / "main_menu.bin", refs / "mp_entry.bin")
+    gates = ("@visible", refs / "main_menu.bin")
+    if multiplayer:
+        gates += (refs / "mp_entry.bin",)
     require(all(ref.is_file() for ref in gates[1:]), "missing private entry references")
+    with profile_lock(DIRECTORY):
+        _capture_locked(out, contract, config, timeout, profile, circuit_keys, preserve_profile,
+                        gates, audio_runtime)
+
+
+def _capture_locked(out, contract, config, timeout, profile, circuit_keys, preserve_profile,
+                    gates, audio_runtime):
     out.mkdir(exist_ok=False)
     io = out / "qa-io"
     io.mkdir()
+    for index, data in enumerate(circuit_keys, 1):
+        (io / f"circuit{index}.keys").write_bytes(data)
     cfg = out / "config.txt"
     cfg.write_text(config, encoding="ascii")
     (out / "plan.json").write_text(json.dumps(contract, indent=2))
@@ -82,9 +124,15 @@ def capture_observation(out, contract, config, *, timeout=420):
             args += ["--click-gated", *map(str, step), str(gates[i]), "60"]
         else:
             args += ["--click-after", *map(str, step)]
+    if contract.get("trace_bpf"):
+        args += ["--qa-trace-bpf"]
+    for action in contract.get("qa_clicks", ()):
+        args += ["--qa-click-on", *map(str, action)]
     for when in contract.get("menu_frames", ()):
         args += ["--capture-at", str(when)]
     env = {k: v for k, v in os.environ.items() if k not in UNSET_ENV}
+    if audio_runtime is not None:
+        env["MCR03_AUDIO_RUNTIME_DIR"] = str(audio_runtime)
     env.update(MCR03_TIMEOUT_SECONDS=str(timeout), MCR03_CAPTURE_SCREEN="1", MCR03_CAPTURE_DELAY_SECONDS=str(contract["route"][-1][0]+44))
     before = digest(PROFILE) if PROFILE.exists() else None
     backup = out / "profile-before.ini"
@@ -96,15 +144,22 @@ def capture_observation(out, contract, config, *, timeout=420):
 
     prior = signal.signal(signal.SIGTERM, interrupted)
     try:
-        PROFILE.write_bytes(load_seeded_profile(SEED))
+        PROFILE.write_bytes(load_seeded_profile(SEED) if profile is None else profile)
         require(digest(PROFILE) == contract["profile_sha256"], "profile write failed")
         run = subprocess.run([*args, "/mnt/asphalt"], env=env, cwd=ROOT, timeout=timeout+140,
                              text=True, capture_output=True)
         (out / "runner_stdout.log").write_text(run.stdout)
         (out / "runner_stderr.log").write_text(run.stderr)
-        evidence, = [s.removeprefix("Evidence directory: ") for s in run.stdout.splitlines()
-                     if s.startswith("Evidence directory: ")]
-        manifest.update(runner_exit=run.returncode, evidence_dir=evidence)
+        manifest["runner_exit"] = run.returncode
+        evidence = [s.removeprefix("Evidence directory: ") for s in run.stdout.splitlines()
+                    if s.startswith("Evidence directory: ")]
+        require(len(evidence) == 1, f"missing or duplicate evidence path (runner exit {run.returncode}, "
+                f"see {out / 'runner_stderr.log'})")
+        manifest["evidence_dir"] = evidence[0]
+        if preserve_profile and PROFILE.exists():
+            saved = out / "profile-after.ini"
+            shutil.copy2(PROFILE, saved)
+            manifest["profile_after_sha256"] = digest(saved)
         fc.verify_runner(out, manifest)
         require(not run.returncode and digest(SHIM_DLL) == contract["shim_sha256"], "runner or shim changed")
         manifest["status"] = "observed"
@@ -123,7 +178,8 @@ def capture_observation(out, contract, config, *, timeout=420):
         require(restored, "profile restore failed")
 
 
-def validate_observation(name, root, plan, channels):
+def observation_metadata(root):
+    """Admit a completed run and its recorded input schedule before reading captures."""
     m = json.loads((root / "manifest.json").read_text())
     require(m["status"] == "observed" and m["profile_restored"] is True and m["runner_exit"] == 0,
             "unfinished observation")
@@ -131,9 +187,21 @@ def validate_observation(name, root, plan, channels):
         require(digest(root / "profile-before.ini") == m["profile_before_sha256"], "changed profile backup")
     require(digest(root / "plan.json") == m["plan_sha256"], "changed observation plan")
     p = json.loads((root / "plan.json").read_text())
+    fc.verify_runner(root, m)
+    if p.get("qa_clicks"):
+        evidence = Path(m["evidence_dir"])
+        actual = (evidence / "qa-clicks.txt").read_text().splitlines()
+        expected = [" ".join(map(str, (i, *row))) for i, row in enumerate(p["qa_clicks"], 1)]
+        require(actual == expected, "missing or reordered QA menu actions")
+        require(all((evidence / f"picker-qa-{i}.ppm").stat().st_size > 0
+                    for i in range(1, len(actual)+1)), "missing QA menu frame")
+    return m, p
+
+
+def validate_observation(name, root, plan, channels):
+    m, p = observation_metadata(root)
     expected, config = plan(name, p["shim_sha256"])
     require(p == expected and len(bytes.fromhex(p["shim_sha256"])) == 32, "wrong observation plan")
-    fc.verify_runner(root, m)
     io = root / "qa-io"
     fc.verify_channels(io, m["outputs"], channels=channels)
     require((root / "config.txt").read_bytes() == (io / "config.txt").read_bytes() == config.encode("ascii"),
@@ -142,7 +210,7 @@ def validate_observation(name, root, plan, channels):
 
 
 def load(name, root):
-    channels = (*CHANNELS, "controller.bin") if name in ("cpu-lap", "cpu-gear") else CHANNELS
+    channels = (*CHANNELS, "controller.bin") if name in CONTROLLER_CASES else CHANNELS
     if name == "cpu-gear":
         channels = (*channels, "fun_rear_objects.bin")
     m, io = validate_observation(name, root, plan, channels)
@@ -172,7 +240,7 @@ def decode_race(m, io, end, spans, *, course, seed, controller):
 
 def observe(name, root):
     manifest, frames, decisions, _ = load(name, root)
-    return dict(status="PASS", schema=CPU_SCHEMA if name in ("cpu-lap", "cpu-gear") else race_commands.SCHEMA,
+    return dict(status="PASS", schema=CPU_SCHEMA if name in CONTROLLER_CASES else race_commands.SCHEMA,
                 evidence_class="observation-only",
                 run=Path(manifest["evidence_dir"]).name, manifest_sha256=digest(root / "manifest.json"),
                 drivers=2, first_tick=-1, last_tick=decisions[-1].tick, ticks=len(decisions),

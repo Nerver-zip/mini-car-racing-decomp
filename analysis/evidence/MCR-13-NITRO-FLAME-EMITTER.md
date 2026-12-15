@@ -32,11 +32,11 @@ with the capture below. The driver sources are `analysis/qa_harness/nitro_flame_
 | Record positions, frame byte, layer byte | 0 mismatches over 40 records (20 per tick). |
 | Cosmetic RNG (60 draws per emission) | Observed: LCG 60 steps from the tick-520 state equal the tick-521 dump. |
 | RGB565 flame draws (DAT 357, portable compositor on captured pre-rasters, no visibility cover) | 80 of 80 blits exact; 0 mismatches inside or outside the blit rectangles; 33,906 changed pixels on both sides. |
-| Native viewer draw | Draws one view for the player and Versus opponents. [Native launch check](MCR-14-RESULTS.md#stallion-launch-and-nitro-exhaust) passes. Original frame correspondence remains unverified. |
+| Native viewer draw | The [Versus launch check](MCR-14-RESULTS.md#stallion-launch-and-nitro-exhaust) passes. [Championship](MCR-15-VIEWS.md#later-starts-and-the-shared-scene) shares one emission across the local views. The original Fun capture below still lacks a matched native replay. |
 | Second original blit group (+120,+45 translated, second raster base) | Identity (2026-12-11): the copy on raster `0x2dcb020` is the flame in the presented upper (P1) viewport (exact match with the pre-HUD frame at 520). Its offset from the other copy is `+120,+45` at tick 520 and `+197,+18` at 560. The other copy (raster `0x2d86420`, P0-centred by origin motion) is not in the pre-HUD frame. Native draws one copy through its P0 camera (inferred: the other copy); whether that matches the original is **unverified** (`MCR-13-SPECIAL-VISUAL.md`). |
 | Jumpjets | Observed 2026-12-11: no sprite or effect record emitted (press against control, `MCR-13-SPECIAL-VISUAL.md`). The static reasoning below still holds. |
 | Active armor absorption | Observed 2026-12-11: an absorbed hit draws nothing; the unprotected control draws the impact explosion that the absorb suppresses (`MCR-13-SPECIAL-VISUAL.md`). |
-| `count` (`+0x308`) and sprite index (`+0x300`) writers | Not located. Native uses count 10 for model 7. |
+| `count` (`+0x308`) and sprite index (`+0x300`) writers | [Located in MCR-15](MCR-15-VIEWS.md#setup) at `0x41ff62..0x41ff8e`. Slot 12 supplies 23 frames, capped to ten per nozzle. |
 
 ## Inputs (observed in the car dump, `fun_nitro_car.bin`, ticks 520..560)
 
@@ -50,8 +50,9 @@ with the capture below. The driver sources are `analysis/qa_harness/nitro_flame_
   The ±0.09 values in an earlier draft were wrong and are not used. The header default is now zero, and
   callers must supply the model values.
 - Timer `+0x874` 152 at tick 520, 112 at tick 560. Active byte `+0x795 = 1`. Surface layer `+0x7b8 = 0`.
-- Count `+0x308 = 10` and sprite index `+0x300 = 12` are observed. Their writers are not located; the native
-  port takes count 10 as its default and does not use `+0x300`.
+- Count `+0x308 = 10` and sprite index `+0x300 = 12` are observed. The native
+  viewer resolves the shared DAT 357 bank and applies the signed upper bound
+  in `original_nitro_flame_count`. The standalone input defaults to ten.
 
 ## Record check (observed)
 
@@ -90,14 +91,16 @@ Frame bytes are `[0,1,2,3,4,5,6,6,8,8]` per nozzle for count 10. The frame byte 
 - **Limit:** this compares the portable compositor with captured rasters. It does not compare a native
   frame.
 
-## Native viewer (`src/app/native_race_viewer.cpp`)
+## Native viewer
 
-- Draws records for the presented player and each Versus opponent once per scene
-  update after the plume loop, independently of the solo low-health callback. The bank is loaded from resource 357 at offset 142829 and validated.
-- The origin arithmetic (`projection - camera + frame offset`) matches the existing plume draw.
-- Cosmetic RNG is the shared `process_fun_cosmetic_rng()`, which the drive loop also uses (`fun_cosmetic_rng`).
-- One copy is drawn through the P0 camera (`camera_origin_for_state(orig_state)`). The other original copy,
-  including its second viewport, remains outside this path. Draw order against other effects is not checked.
+The [shared emitter](../../include/mcr/simulation/fun_nitro_flame_emitter.hpp)
+uses the movement matrix, current position and layer of every active boosted
+car. [DriveScene](../../src/app/race/scene/frame.cpp) calls it once before
+the view loop with `process_fun_cosmetic_rng()`. Each
+[compositor](../../src/app/race/scene/effects.cpp) projects the same records
+and submits them as sorted type-1 sprites with no depth bias. See the
+[MCR-15 setup and call order](MCR-15-VIEWS.md#later-starts-and-the-shared-scene)
+for the instruction references and the limits of this change.
 
 ## Jumpjets (static)
 
@@ -124,10 +127,9 @@ Frame bytes are `[0,1,2,3,4,5,6,6,8,8]` per nozzle for count 10. The frame byte 
 2. Which native copy matches the presented flame: the P1-view copy on raster `0x2dcb020` (presented, not drawn
    natively) or the P0-view copy on raster `0x2d86420` (drawn natively through the P0 camera, not in the pre-HUD frame).
    Needs a viewport-registered native compare (not run).
-3. Writers of `count` (`+0x308`) and sprite index (`+0x300`). Count 10 is the model-7 default in the port.
-4. The per-render RNG cadence against the original, and the ordering of cosmetic draws with the low-health
+3. The per-render RNG cadence of this Fun capture, and the ordering of cosmetic draws with the low-health
    latch (`fun_low_health->tick` also takes the cosmetic RNG).
-5. Models other than 7, boost durations, and Jumpjet captures.
+4. A per-model record comparison beyond model 7, boost durations and Jumpjet captures.
 
 ## Capture
 

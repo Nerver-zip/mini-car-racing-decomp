@@ -234,8 +234,7 @@ std::array<float, 3U> original_attached_effect_position(
     const OriginalVehicleState& state, float center_offset,
     const std::array<float, 3U>& local,
     const std::array<double, 3>* previous_render_anchor) noexcept {
-    const auto matrix = state.movement_rotation ? *state.movement_rotation
-                                                : original_vehicle_rotation_matrix(state);
+    const auto matrix = original_movement_rotation(state);
     const std::array<double, 3U> pos{state.pos_x, state.pos_y, state.pos_z};
     const std::array<double, 3U> forward{state.forward_x, state.forward_y, state.forward_z};
     std::array<float, 3U> out{};

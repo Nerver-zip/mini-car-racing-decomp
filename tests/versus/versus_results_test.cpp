@@ -33,6 +33,12 @@ int main() {
         results.record_destruction(1, 0);
         results.record_destruction(1, 1);
         results.record_destruction(0, std::nullopt);
+        check(results.lap_passes(0) == 1 && results.lap_passes(1) == 0,
+              "whole-lap leads counted per driver");
+        const auto& matrix = results.destructions();
+        check(matrix[0][0] == 0 && matrix[1][0] == 0 &&
+              matrix[0][1] == 1 && matrix[1][1] == 1,
+              "retain attacker, victim and accident cells before folding");
         const auto first = results.award({0, 0, false}, 2);
         const auto second = results.award({1, 1, true}, 0);
         check(first.kills == 1 && first.accidents == 0 && first.extras == 850 &&
@@ -119,6 +125,30 @@ int main() {
         results.update(drivers);
         check(results.place(0U) == 0U && results.runout_remaining() == 599U,
               "single human can finish and starts the mode-zero runout");
+    }
+
+    {
+        VersusResults results(std::array{false, true, false, true, false});
+        results.update(std::array<VersusResultDriverState, 5>{{
+            {2, 4, false, 10}, {0, 4, false, 30}, {4, 4, true, 0},
+            {1, 4, false, 15}, {2, 4, false, 5}}});
+        results.record_destruction(1, 0);
+        results.record_destruction(4, 0);
+        results.record_destruction(0, 0);
+        results.record_destruction(2, 0);
+        check(results.destructions()[0][2] == 0, "no awards for finished victims");
+        const auto normal = results.result_rows();
+        const auto cancel = results.result_rows(true);
+        check(normal[0].participant == 2 && normal[1].participant == 4 &&
+              normal[2].participant == 0, "ordinary order keeps unfinished rank");
+        check(cancel[0].participant == 2 && cancel[1].participant == 3 &&
+              cancel[2].participant == 1 && cancel[3].participant == 4 &&
+              cancel[4].participant == 0, "Cancel respects finishers and groups by controller");
+        const auto award = results.award(cancel[4], 2);
+        check(award.points == 200 && award.rank_credit == 800 && award.accidents == 1 &&
+              award.kills == 2 && award.breakdown.fields[0] == 1 && award.breakdown.fields[1] == 1 &&
+              award.breakdown.fields[4] == 200 && award.breakdown.fields[5] == 300,
+              "Cancel awards follow the cached order and exclude self kills");
     }
 
     throws_invalid_argument([] {

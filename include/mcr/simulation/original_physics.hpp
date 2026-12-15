@@ -4,11 +4,13 @@
 
 #include "mcr/formats/asphalt_duell_course.hpp"
 #include "mcr/formats/asphalt_duell_mesh_payload.hpp"
+#include "mcr/simulation/course_forces.hpp"
 #include "mcr/simulation/vehicle_attributes.hpp"
 #include "mcr/simulation/fun_emp_state.hpp"
 #include "mcr/simulation/fun_low_health_latch.hpp"
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -16,7 +18,6 @@
 
 namespace mcr::simulation {
 
-inline constexpr std::uint32_t kOriginalIntegrationDivisor = 120U;
 inline constexpr double kOriginalTimestepSeconds =
     1.0 / static_cast<double>(kOriginalIntegrationDivisor);
 inline constexpr float kOriginalSkidMarkSlipThreshold = 50.0F;
@@ -230,8 +231,8 @@ struct OriginalVehicleParameters {
     float steer_sensitivity{12.0F};
     float rear_axle_offset{-0.2F};
     float front_axle_offset{0.2F};
-    float mass_scale{0.6F};
-    float gravity_scale{5.0F};
+    float mass_scale{original_course_mass_scale(0U)};
+    float gravity_scale{kOriginalGravityScale};
     float dt_scale{1.0F};
     float wheel_radius{0.03F};
     float bounding_radius{0.135F};
@@ -260,7 +261,8 @@ struct OriginalVehicleParameters {
         std::size_t model_index,
         int engine_upgrade_level = 2,
         int tire_upgrade_level = 2,
-        int armor_upgrade_level = 0) noexcept;
+        int armor_upgrade_level = 0,
+        std::uint32_t course_theme = 0U) noexcept;
 };
 
 struct OriginalVehicleInput {
@@ -415,6 +417,11 @@ enum class GroundContactState : std::uint8_t {
     on_ground = 2,
 };
 
+// Opposing edges can cancel exactly at 0x409a76. Keep the last finite
+// coordinates for presentation and model the two unordered x87 states
+// explicitly until FUN_0040ab00 restores a position.
+enum class BarrierPose : std::uint8_t { valid, undefined_xy, undefined_ground };
+
 enum class OriginalRaceMode : std::uint8_t {
     time_trial,
 };
@@ -550,6 +557,7 @@ struct OriginalVehicleState {
     // MCR-13-CAR-COLLISION-RAM-BOOSTER.md (reachability in the Fun race unverified).
     bool fun_ram_booster_source{};
     bool car_active{true};
+    BarrierPose barrier_pose{BarrierPose::valid};
     std::int32_t respawn_timer{};
     std::int32_t booster_timer{};
     float booster_accel{};
@@ -613,6 +621,34 @@ struct OriginalVehicleState {
         skidmark_active = 0;
         push_ticks = 0;
         emp.mask = 0;
+    }
+
+    // FUN_0040d190. Sine, planar projection and their product each
+    // spill to a DWORD. The final addition goes directly to a QWORD.
+    void launch_vertical(float impulse) noexcept {
+        const float sine = static_cast<float>(std::sin(pitch));
+        const float forward = static_cast<float>(forward_x * vel_x + forward_y * vel_y);
+        const float vertical = forward * sine;
+        vel_z = static_cast<double>(vertical) + impulse;
+    }
+
+    // Shared FUN_0040ab00 prefix, 0x40ab19..0x40ab96. The last input
+    // poll and damage clock survive, but +0x7a4 is cleared at 0x40ab78.
+    // The caller supplies the mode-specific placement and vertical lift.
+    void reactivate(std::int32_t health) noexcept {
+        current_health = health;
+        low_health.clear();
+        fun_last_damage_source = -1;
+        fun_self_damage_penalty = false;
+        vel_x = vel_y = vel_z = speed = 0.0;
+        speed_2d = signed_speed = 0.0F;
+        pitch = roll = 0.0;
+        emp.mask = 0U;
+        push_ticks = smoke_suppress_ticks = 0;
+        skidmark_active = 0U;
+        throttle_dir = 0U;
+        barrier_pose = BarrierPose::valid;
+        car_active = true;
     }
 
     // Telemetry / diagnostics
@@ -684,6 +720,14 @@ transform_original_vehicle_contact_anchors(
 [[nodiscard]] inline OriginalVehicleRotation original_vehicle_rotation_matrix(
     const OriginalVehicleState& state) noexcept {
     return original_vehicle_rotation_matrix(state.yaw, state.pitch, state.roll);
+}
+
+// The action and scene passes read +0x56c even if contact has since
+// changed the angles. A newly initialized state may precede movement.
+[[nodiscard]] inline OriginalVehicleRotation original_movement_rotation(
+    const OriginalVehicleState& state) noexcept {
+    return state.movement_rotation ? *state.movement_rotation
+                                   : original_vehicle_rotation_matrix(state);
 }
 
 // FUN_0040c8a0. Forward and rear checkpoint probes (+0x720..+0x72c).

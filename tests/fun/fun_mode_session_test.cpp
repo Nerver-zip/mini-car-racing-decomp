@@ -13,6 +13,8 @@
 #include "mcr/simulation/fun_vehicle_lifecycle.hpp"
 
 #include <array>
+#include <bit>
+#include <cstdint>
 #include <iostream>
 
 using namespace mcr::simulation;
@@ -703,6 +705,33 @@ int main() {
           std::abs(missile_direction_shot[0].direction.x - missile_muzzle.direction.x) < 0.000001F &&
           std::abs(missile_direction_shot[0].direction.y - missile_muzzle.direction.y) < 0.000001F,
           "Missile uses the zero-spread straight launch branch");
+    // Pinned x86 constructor stores, 0x411425..0x411586, with 53-bit precision.
+    // These directions distinguish endpoint spills and the unspilled fan norm.
+    const auto precise_fan = spawn_fun_straight_projectiles(
+        {-2.5888671875F, 9.003708839416504F, 0.04F},
+        {-1.6377204656600952F, 8.694969177246094F, 0.04F},
+        {-0.3087393343448639F, -0.95114666223526F, 0.0F},
+        0.2F, 3.0F, 6U, true);
+    constexpr std::array<std::array<std::uint32_t, 3U>, 6U> precise_directions{{
+        {0xbe59aa7bU, 0xbf7a264fU, 0x00000000U},
+        {0xbe809fbcU, 0xbf77ca49U, 0x00000000U},
+        {0xbe944e1dU, 0xbf75067aU, 0x00000000U},
+        {0xbea7c7dfU, 0xbf71dd4cU, 0x00000000U},
+        {0xbebaf525U, 0xbf6e529dU, 0x00000000U},
+        {0xbecdbf46U, 0xbf6a6baeU, 0x00000000U},
+    }};
+    check(precise_fan.size() == precise_directions.size(), "Swarmer preserves all six shots");
+    if (precise_fan.size() == precise_directions.size()) {
+        for (std::size_t i = 0; i < precise_fan.size(); ++i) {
+            const auto& shot = precise_fan[i];
+            check(std::bit_cast<std::uint32_t>(shot.direction.x) == precise_directions[i][0] &&
+                  std::bit_cast<std::uint32_t>(shot.direction.y) == precise_directions[i][1] &&
+                  std::bit_cast<std::uint32_t>(shot.direction.z) == precise_directions[i][2],
+                  "Swarmer fan matches the original direction bits");
+            check(shot.position.x == -2.5888671875F && shot.position.y == 9.003708839416504F &&
+                  shot.position.z == 0.04F, "Swarmer fan retains the muzzle origin");
+        }
+    }
     const auto* disruptor_definition = fun_front_weapon_definition(8);
     check(disruptor_definition && disruptor_definition->maximum_speed == 7.5F &&
           disruptor_definition->acceleration == 10.0F &&

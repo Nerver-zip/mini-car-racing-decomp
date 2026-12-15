@@ -117,7 +117,7 @@ void test_simultaneous_checkpoints() {
 void test_countdown_stage_schedule() {
     TimeTrialSession s(make_config());
     auto car = make_car(-5.0);
-    CHECK(s.countdown_stage() == 0 && !s.green());
+    CHECK(s.countdown_stage() == 0 && !s.green() && s.lamp_flag());
     // Step k (0-based) matches the original's sim_tick k: stages 1/2/3 first
     // appear at k = 119 / 239 / 359 (observed in the false_start_long capture).
     for (int k = 0; k < 1200; ++k) {
@@ -144,6 +144,9 @@ void test_countdown_stage_schedule() {
     }
     tick(s, car);
     CHECK(s.countdown_stage() == -1 && s.green());
+    CHECK(s.lamps() == 0 && !s.lamp_flag());
+    tick(s, car);
+    CHECK(!s.lamp_flag());
     // Pre-green tick counters stay zero (0x42111e..0x421126) and then run.
     TimeTrialSession t(make_config());
     auto car2 = make_car(-5.0);
@@ -206,9 +209,12 @@ void test_false_start_destroys_and_pins_respawn() {
     while (s.countdown_stage() < kCountdownGreenStage) tick(s, car);
     CHECK(!car.car_active);
     CHECK(car.fun_last_damage_source == car.fun_self_index);
+    car.throttle_dir = 1U;
+    car.barrier_pose = BarrierPose::undefined_ground;
     int guard = 0;
     while (!car.car_active && guard++ < 1000) tick(s, car);
     CHECK(car.car_active && car.current_health == 80);
+    CHECK(car.throttle_dir == 0U && car.barrier_pose == BarrierPose::valid);
     CHECK(car.fun_last_damage_source == -1);
     CHECK(std::abs(car.pos_y) < 1e-6 && std::abs(car.pos_x - (-0.15)) < 1e-6);
     CHECK(std::abs(car.pos_z - 0.2) < 1e-6 && car.speed == 0.0);
@@ -581,6 +587,40 @@ void test_reverse_input_alone_is_not_wrong_way() {
     CHECK(session.driver().wrong_way_ticks == 0);
 }
 
+// Prepared FUN_0040c9f0 control in analysis/qa_harness/direction_latch.py.
+// Heading and velocity turn together before the next checkpoint crossing.
+void test_direction_latch_on_forward_return() {
+    auto config = make_config();
+    config.start_stage = kCountdownGreenStage;
+    config.probe_half_extent = 0;
+    config.segments.front().kind = 0;
+    TimeTrialSession session(config);
+    auto car = make_car(0.5);
+    tick(session, car);
+    car.pos_x = -0.5;
+    car.forward_x = -1;
+    car.vel_x = -0.02;
+    for (int k = 1; k <= 240; ++k) {
+        tick(session, car);
+        CHECK(!session.driver().crossing_flag && session.driver().wrong_way_ticks == k);
+        CHECK(!session.driver().wrong_way());
+    }
+    car.pos_x = -0.4;
+    car.forward_x = 1;
+    car.vel_x = 0.02;
+    tick(session, car);
+    CHECK(session.driver().wrong_way() && session.driver().wrong_way_ticks == 241);
+    car.car_active = false;
+    car.vel_x = 0;
+    tick(session, car);
+    CHECK(session.driver().wrong_way_ticks == 241);
+    car.car_active = true;
+    car.pos_x = 0.5;
+    car.vel_x = 0.02;
+    tick(session, car);
+    CHECK(session.driver().crossing_flag && session.driver().wrong_way_ticks == 0);
+}
+
 void test_wrong_way_requires_sustained_forward_motion_after_bad_crossing() {
     auto config = make_config();
     config.start_stage = kCountdownGreenStage;
@@ -656,6 +696,7 @@ int main() {
     test_simultaneous_checkpoints();
     test_movement_scale();
     test_reverse_input_alone_is_not_wrong_way();
+    test_direction_latch_on_forward_return();
     test_wrong_way_requires_sustained_forward_motion_after_bad_crossing();
     test_record_comparison_and_post_finish_run_out();
     test_finish_locks_controls();

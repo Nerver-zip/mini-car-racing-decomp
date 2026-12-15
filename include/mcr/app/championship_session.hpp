@@ -1,0 +1,50 @@
+#pragma once
+
+#include "mcr/app/frontend_state.hpp"
+#include "mcr/simulation/championship_progress.hpp"
+#include "mcr/simulation/versus_grid.hpp"
+#include "mcr/simulation/versus_roster.hpp"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+
+namespace mcr::app {
+
+[[nodiscard]] constexpr simulation::CpuDifficulty cpu_difficulty(ChampionshipDifficulty difficulty) {
+    switch (difficulty) {
+    case ChampionshipDifficulty::easy: return simulation::CpuDifficulty::easy;
+    case ChampionshipDifficulty::hard: return simulation::CpuDifficulty::hard;
+    default: return simulation::CpuDifficulty::medium;
+    }
+}
+
+// Participant order stays fixed even if a local driver is eliminated and
+// the remaining human drivers no longer occupy consecutive participant IDs.
+struct ChampionshipParticipant {
+    std::uint8_t driver_slot{frontend_no_player};
+    std::uint8_t paint{};
+    VehicleLoadout car{};
+    std::optional<simulation::OriginalVersusCpuParticipant> cpu;
+};
+
+struct ChampionshipSession {
+    static constexpr int laps = 4; // Selector +0x3044 via 0x41ade7.
+    simulation::ChampionshipProgress progress;
+    std::array<ChampionshipParticipant, 8> participants{};
+    simulation::VersusGridState starts;
+    std::uint32_t objects_rng{};
+    std::uint8_t paint_cursor{};
+
+    [[nodiscard]] static ChampionshipSession create(const FrontendNavigationState& state,
+                                                     std::uint32_t seed);
+    [[nodiscard]] static ChampionshipSession restore(const FrontendNavigationState& state,
+                                                      std::uint32_t seed);
+    void prepare_cpus();
+    [[nodiscard]] std::size_t course() const;
+    [[nodiscard]] formats::AsphaltDuellSavedChampionship snapshot() const;
+    [[nodiscard]] simulation::ChampionshipTransition advance();
+};
+
+} // namespace mcr::app

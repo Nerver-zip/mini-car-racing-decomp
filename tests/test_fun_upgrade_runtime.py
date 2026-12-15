@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pathlib
-import re
 import struct
 import sys
 import unittest
@@ -106,16 +105,6 @@ class DecodeUpgradeCarTest(unittest.TestCase):
             decode_upgrade_car(b"\0" * (CAR_LEN - 1))
 
 
-def _weapon_mountability() -> dict[int, str]:
-    """Per-model weapon string ('1' = mountable) from frontend_vehicle_tables.hpp."""
-    header = (ROOT / "include/mcr/app/frontend_vehicle_tables.hpp").read_text(encoding="utf-8")
-    block = header[header.index("frontend_vehicle_equipment{{"):]
-    block = block[:block.index("}};")]
-    rows = re.findall(r'\{"([01]{9})", "[01]{9}", "[01]{9}"\}', block)
-    assert len(rows) == 8, len(rows)
-    return dict(enumerate(rows))
-
-
 class PurchaseRouteModelTest(unittest.TestCase):
     def test_default_model_keeps_the_emp_purchase_schedule(self) -> None:
         route = build_route("weapon:6", 6)
@@ -167,13 +156,13 @@ class PurchaseRouteModelTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             plan_route("none", 6, drivers=2, buy2="weapon:3")
 
-    def test_weapon_six_is_mountable_only_on_models_four_five_six(self) -> None:
-        # Weapon ID 6 (EMP-Missile) is cell 6 in the Weapons tab: list position 5
-        # maps to ID frontend_weapon_order[5] == 6.
-        self.assertEqual([4, 0, 3, 2, 8, 6, 5, 1, 7][5], 6)
-        mount = _weapon_mountability()
-        mountable = [m for m in range(8) if mount[m][6] == "1"]
-        self.assertEqual(mountable, [4, 5, 6])
+    def test_emp_route_selects_the_sixth_cell_on_every_supported_model(self) -> None:
+        # fun_garage_transfer_test checks availability through the actual garage.
+        for model in (4, 5, 6):
+            with self.subTest(model=model):
+                clicks = [(x, y) for _, x, y in build_route("weapon:6", 6, model)]
+                self.assertEqual(clicks.count((528, 368)), model)
+                self.assertEqual(clicks.count((384, 402)), 1)
 
 
 class NamedClicksTest(unittest.TestCase):

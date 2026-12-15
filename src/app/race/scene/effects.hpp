@@ -7,6 +7,7 @@
 #include "mcr/simulation/fun_front_projectile_world.hpp"
 #include "mcr/simulation/fun_initial_pickups.hpp"
 #include "mcr/simulation/fun_laser_impact_effects.hpp"
+#include "mcr/simulation/fun_nitro_flame_emitter.hpp"
 #include "mcr/simulation/fun_objective_candidates.hpp"
 #include "mcr/simulation/fun_rear_mine_world.hpp"
 #include "mcr/simulation/original_physics.hpp"
@@ -34,6 +35,7 @@ struct WorldVisuals {
         std::uint64_t tick;
     };
     std::vector<CollisionSpark> collision_sparks;
+    std::vector<simulation::FunNitroFlameRecord> nitro_flames;
     std::vector<simulation::FunLaserImpactVisual> laser_impact_visuals;
     std::vector<simulation::FunEmpImpactVisual> emp_impact_visuals, versus_pickup_visuals;
     std::vector<std::array<std::int32_t, 3U>> emp_depth_trace;

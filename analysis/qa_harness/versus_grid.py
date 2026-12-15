@@ -306,7 +306,18 @@ def _car_value(car: bytes, offset: int, kind: str):
     return struct.unpack_from("<" + kind, car, offset - fc.CAR_START)[0]
 
 
-def build_shadow_input(frames, snapshots):
+def cpu_rows(humans):
+    """Opening grids place the local rows first, regardless of starting positions."""
+    fc.require(1 <= humans <= 4, "expected one to four local rows")
+    return range(humans, 8)
+
+
+def cpu_fields(fields, computers):
+    entities = {f"CPU{i}" for i in computers}
+    return tuple(field for field in fields if field.entity in entities)
+
+
+def build_shadow_input(frames, snapshots, *, humans=1):
     end = len(frames) - 3
     resources = {value: (model, paint)
                  for model, row in enumerate(VEHICLE_RESOURCE_IDS)
@@ -320,13 +331,13 @@ def build_shadow_input(frames, snapshots):
         paints.append(paint)
         steering_sensitivity.append(_car_value(car, 0x86c, "f"))
         nominal_speed.append(_car_value(car, 0xaa8, "f"))
-        if who:
+        if who >= humans:
             key = (who, 1, 0)
             profiles[who] = unpack(snapshots[key][1], 0x228, "I")
 
     lines = [" ".join(str(v) for i in range(8)
                        for v in ((models[i], paints[i], steering_sensitivity[i], nominal_speed[i])
-                                 if i == 0 else
+                                 if i < humans else
                                  (models[i], paints[i], profiles[i], steering_sensitivity[i],
                                   nominal_speed[i])))]
     for sample_tick in range(-1, end + 1):
@@ -343,7 +354,7 @@ def build_shadow_input(frames, snapshots):
             lines.append(" ".join(map(str, values)))
         phase = 1 if sample_tick == -1 else 2
         game_tick = 0 if sample_tick == -1 else sample_tick
-        for who in range(1, 8):
+        for who in cpu_rows(humans):
             before, after = snapshots[(who, phase, game_tick)][0], snapshots[(who, phase, game_tick)][1]
             car = frame.cars[who]
             route_base = unpack(before, 0x154, "I")
@@ -444,7 +455,8 @@ def compare_effects(frames, native, snapshots):
     return report
 
 
-def parse_live(stdout: str):
+def parse_live(stdout: str, *, humans=1):
+    computers = cpu_rows(humans)
     observations = {}
     states = {}
     decisions = []
@@ -475,7 +487,7 @@ def parse_live(stdout: str):
             fc.require(len(raw) == 3 + len(LIVE_CAR_FIELDS) * 8 + len(LIVE_CPU_FIELDS),
                        f"malformed live observation: {line[:120]}")
             tick, who = int(raw[1]), int(raw[2])
-            fc.require((tick + 1, who - 1) == divmod(len(observations), 7),
+            fc.require((tick + 1, who - humans) == divmod(len(observations), len(computers)),
                        "missing, duplicate or reordered live observation")
             pos = 3
             values = {}
@@ -520,10 +532,10 @@ def parse_live(stdout: str):
                                victim=victim, amount=amount, blocked=blocked))
         else:
             raise ValueError(f"unexpected live output row {tag!r}")
-    return observations, states, parse_shadow("\n".join(decisions)), setup, roster, damage, equipment, shots, probes, effects
+    return observations, states, parse_shadow("\n".join(decisions), humans=humans), setup, roster, damage, equipment, shots, probes, effects
 
 
-def expected_live_observations(stream: str, end):
+def expected_live_observations(stream: str, end, *, humans=1):
     rows = iter(stream.splitlines())
     next(rows)  # model/paint/profile/controller parameter header
     result = []
@@ -531,7 +543,7 @@ def expected_live_observations(stream: str, end):
         fc.require(int(next(rows)) == sample_tick, "misaligned offline observation projection")
         participants = [next(rows).split() for _ in range(8)]
         expected = {}
-        for who in range(1, 8):
+        for who in cpu_rows(humans):
             for participant, tokens in enumerate(participants):
                 fc.require(len(tokens) == len(LIVE_CAR_FIELDS), "bad participant observation row")
                 for (name, kind, _), token in zip(LIVE_CAR_FIELDS, tokens, strict=True):
@@ -550,7 +562,7 @@ def expected_live_observations(stream: str, end):
     return result
 
 
-def compare_live_roster(roster, frames, snapshots, models, paints):
+def compare_live_roster(roster, frames, snapshots, models, paints, *, humans=1):
     resources = {value: (model, paint)
                  for model, row in enumerate(VEHICLE_RESOURCE_IDS)
                  for paint, value in enumerate(row)}
@@ -560,7 +572,7 @@ def compare_live_roster(roster, frames, snapshots, models, paints):
         row = roster[slot]
         car = frames[0].cars[slot]
         model, paint = resources.get(_car_value(car, 0xb00, "I"), (None, None))
-        expected_profile = -1 if slot == 0 else unpack(snapshots[(slot, 1, 0)][1], 0x228, "I")
+        expected_profile = -1 if slot < humans else unpack(snapshots[(slot, 1, 0)][1], 0x228, "I")
         checks = [("model", row[1], model), ("paint", row[2], paint),
                   ("profile", row[3], expected_profile)]
         cursor = 4
@@ -575,7 +587,7 @@ def compare_live_roster(roster, frames, snapshots, models, paints):
             ("rear.multiplier", row[15], _car_value(car, 0x960, "I")),
             ("extra.id", row[16], _car_value(car, 0x970, "i")),
             ("extra.capacity", row[17], _car_value(car, 0x974, "I")),
-            ("special.capacity", row[18], _car_value(car, 0xb8c, "B")),
+            ("special.capacity", row[18], _car_value(car, 0xb09, "B")),
             ("top_speed", row[22], _car_value(car, 0x848, "d")),
             ("drag", row[23], _car_value(car, 0x850, "d")),
             ("rolling", row[24], _car_value(car, 0x858, "d")),
@@ -636,19 +648,20 @@ def live_state_comparison(frames, native_states, shot_lines):
                    strict=False, pools={"shots": fun_grid.SHOT_FIELDS})
 
 
-def live_observation_comparison(stream, native_observations, end):
-    expected = expected_live_observations(stream, end)
-    fc.require(len(native_observations) == 7 * len(expected), "missing live CPU observations")
+def live_observation_comparison(stream, native_observations, end, *, humans=1):
+    computers = cpu_rows(humans)
+    expected = expected_live_observations(stream, end, humans=humans)
+    fc.require(len(native_observations) == len(computers) * len(expected), "missing live CPU observations")
     observed = []
     for tick in range(-1, end + 1):
         values = {}
-        for slot in range(1, 8):
+        for slot in computers:
             fc.require((tick, slot) in native_observations,
                        f"missing native CPU observation at {tick}/{slot}")
             values.update(native_observations[(tick, slot)])
         observed.append(Sample(tick, values))
-    return compare(LIVE_OBS_FIELDS, expected, observed, expected=len(expected), start=-1,
-                   strict=False)
+    return compare(cpu_fields(LIVE_OBS_FIELDS, computers), expected, observed,
+                   expected=len(expected), start=-1, strict=False)
 
 
 def live_damage_comparison(frames, collision, native_damage):
@@ -713,7 +726,8 @@ def live_damage_comparison(frames, collision, native_damage):
     return report
 
 
-def parse_shadow(stdout: str):
+def parse_shadow(stdout: str, *, humans=1):
+    computers = cpu_rows(humans)
     result = {}
     for line in stdout.splitlines():
         raw = line.split(",")
@@ -730,7 +744,7 @@ def parse_shadow(stdout: str):
         values = {}
         for name, value in zip(names, raw[3:], strict=True):
             values[name] = float(value) if name in {"memory", "override", "score", "steering", "throttle"} else int(value)
-        fc.require((tick + 1, who - 1) == divmod(len(result), 7),
+        fc.require((tick + 1, who - humans) == divmod(len(result), len(computers)),
                    f"missing, duplicate or reordered shadow sample CPU{who}/{tick}")
         result[(who, tick)] = values
     return result
@@ -823,15 +837,16 @@ def check_frontend(log: Path, dat: Path, grid: Grid | None = None):
           7 * (plan["end"] + 2), "max XY error", maximum)
 
 
-def compare_shadow(shadow, snapshots, applied, end):
-    fc.require(len(shadow) == 7 * (end + 2), "wrong number of controller decisions")
+def compare_shadow(shadow, snapshots, applied, end, *, humans=1):
+    computers = cpu_rows(humans)
+    fc.require(len(shadow) == len(computers) * (end + 2), "wrong number of controller decisions")
     expected, observed = [], []
     expected_applied, observed_applied = [], []
     targets = []
     for sample_tick in range(-1, end + 1):
         want_row, got_row = {}, {}
         expected_applied_row, observed_applied_row = {}, {}
-        for who in range(1, 8):
+        for who in computers:
             phase, tick = (1, 0) if sample_tick == -1 else (2, sample_tick)
             state = snapshots[(who, phase, tick)][1]
             for name, offset, kind in OUTPUT:
@@ -854,8 +869,9 @@ def compare_shadow(shadow, snapshots, applied, end):
         observed.append(Sample(sample_tick, got_row))
         expected_applied.append(Sample(sample_tick, expected_applied_row))
         observed_applied.append(Sample(sample_tick, observed_applied_row))
-    report = compare(OUT_FIELDS, expected, observed, expected=len(expected), start=-1, strict=True)
-    applied_report = compare(APPLIED_FIELDS, expected_applied, observed_applied,
+    report = compare(cpu_fields(OUT_FIELDS, computers), expected, observed,
+                     expected=len(expected), start=-1, strict=True)
+    applied_report = compare(cpu_fields(APPLIED_FIELDS, computers), expected_applied, observed_applied,
                               expected=len(expected_applied), start=-1, strict=True)
     target_failures = [r for r in targets if r["nearest_original"] != r["nearest_native"]]
     # Count is a controller field. Compare the resolved identity separately.

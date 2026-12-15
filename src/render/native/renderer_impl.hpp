@@ -111,11 +111,7 @@ struct NativeRenderer::Impl {
     std::optional<NativeVisibilityRuns> race_visibility;
     std::int32_t race_visibility_top{};
     std::uint16_t race_visibility_mask{};
-    std::optional<NativeVisibilityRuns> ground_shadow_runs;
-    std::vector<NativeProjectedVertex> ground_shadow_polygon;
-    std::int32_t ground_shadow_top{};
-    std::uint16_t ground_shadow_mask{};
-    std::optional<std::uint16_t> ground_shadow_flat_color;
+    std::optional<NativeRaceShadow> ground_shadow;
     std::array<std::uint8_t, kNativeSmokeNoiseRows * kNativeSmokeNoiseWidth> race_smoke_noise_table{
         []() {
             std::array<std::uint8_t, kNativeSmokeNoiseRows * kNativeSmokeNoiseWidth> t{};
@@ -126,7 +122,9 @@ struct NativeRenderer::Impl {
     std::vector<NativeSortedSmoke> race_sorted_smoke;
     std::optional<NativeRaceGhost> race_ghost;
     std::vector<NativeRaceOpponent> race_opponents;
+    std::vector<NativeRaceShadow> race_opponent_shadows;
     std::vector<std::unique_ptr<GpuScene>> race_opponent_scenes;
+    std::vector<NativeRaceTracer> race_tracers;
     std::vector<NativeRaceWeaponQuad> race_weapon_quads;
     std::vector<NativeRaceWeaponMesh> race_weapon_meshes;
     std::vector<NativeRaceDebris> race_debris;
@@ -150,6 +148,7 @@ struct NativeRenderer::Impl {
     std::vector<double> scanline_depth;
     std::vector<std::uint16_t> scanline_supersample_pixels;
     std::vector<std::uint16_t> scanline_resolved_pixels;
+    std::vector<std::uint16_t> split_screen_pixels;
     std::vector<std::uint32_t> scanline_packed_pixels;
     NativeRenderProfile profile;
     bool profiling_enabled{};
@@ -178,7 +177,8 @@ struct NativeRenderer::Impl {
                                int display_viewport_height, bool backface_culling,
                                bool reverse_scanline_winding, bool show_native_wheels,
                                const NativePickerProjection *picker_vehicle,
-                               const NativeRaceHud &race_hud);
+                               const NativeRaceHud &race_hud,
+                               const NativeRaceViewport *race_viewport);
     void draw_atlas(int width, int height, bool grayscale);
     void prepare_ground(int surface_width, int surface_height, int world_height,
                         bool race_projection_enabled, std::uint16_t background_pixel);

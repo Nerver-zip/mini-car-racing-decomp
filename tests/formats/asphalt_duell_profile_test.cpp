@@ -1,6 +1,7 @@
 #include "mcr/formats/asphalt_duell_profile.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -97,6 +98,61 @@ bool championship_checks() {
     ok &= check(car.back.id == 4 && car.back.level == 1 &&
                 car.extra.id == 1 && car.extra.level == 4);
     ok &= check(!loaded->championship(1U) && !loaded->championship(8U));
+
+    // Compare against independently packed bytes, including untouched
+    // names, bindings, options, records and neighbouring driver slots.
+    ok &= check(file.set_championship(0U, *save) && file.bytes() == loaded->bytes());
+    ok &= check(!file.set_championship(1U, *save) && !file.set_championship(8U, *save));
+    auto invalid = *save;
+    invalid.league = 7;
+    invalid.cars.back().extra.level = 6;
+    ok &= check(!file.set_championship(0U, invalid));
+    invalid = *save;
+    invalid.league = 0;
+    ok &= check(!file.set_championship(0U, invalid) && file.bytes() == loaded->bytes());
+
+    // A CPU can keep purchasing from its rebuilt queue after level five.
+    // Only accept the reachable bounds, and only on a computer-owned row.
+    constexpr std::array limits{9, 6, 6, 9, 5};
+    for (std::size_t i = 0; i < limits.size(); ++i) {
+        auto restored = *save;
+        restored.driver_ids[1] = 0;
+        restored.cars[1].back = {static_cast<std::int32_t>(i), limits[i]};
+        auto copy = file;
+        ok &= check(copy.set_championship(0U, restored));
+        auto again = AsphaltDuellSaveFile::load(copy.bytes());
+        if (!again || !again->championship(0U)) return 1;
+        ok &= check(again->championship(0U)->cars[1].back.level == limits[i]);
+        ++restored.cars[1].back.level;
+        ok &= check(!copy.set_championship(0U, restored) && copy.bytes() == again->bytes());
+        restored.cars[1].back.level = 6;
+        restored.driver_ids[1] = -1;
+        ok &= check(!restored.valid());
+        restored.cars[1].back.level = 1;
+        restored.cars[0].back = {static_cast<std::int32_t>(i), 6};
+        ok &= check(!restored.valid());
+    }
+
+    ok &= check(file.add_driver("B").has_value());
+    for (std::uint8_t league = 1; league <= 7; ++league) {
+        for (std::uint8_t difficulty = 0; difficulty <= 2; ++difficulty) {
+            auto promotion = *save;
+            promotion.league = league;
+            promotion.difficulty = difficulty;
+            promotion.next_driver = 64;
+            promotion.cars[7].motor = difficulty;
+            promotion.money[7] = league * 1000;
+            ok &= check(file.set_championship(1U, promotion));
+            const auto reloaded = AsphaltDuellSaveFile::load(file.bytes());
+            if (!reloaded) return false;
+            const auto first = reloaded->championship(0U);
+            const auto second = reloaded->championship(1U);
+            ok &= check(first && first->money[7] == 1007 && first->league == 3);
+            ok &= check(second && second->league == league &&
+                        second->difficulty == difficulty && second->next_driver == 64 &&
+                        second->cars[7].motor == difficulty && second->money[7] == league * 1000);
+        }
+    }
 
     // Out-of-range fields refuse the save but keep the flag.
     for (const std::size_t offset : {0x7eU, 0x7fU, 0x81U, 0x87U, 0xa4U + 4U,

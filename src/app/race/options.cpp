@@ -217,7 +217,14 @@ Options frontend_options(const RaceLaunch &race, const std::filesystem::path &da
     options.height = 480;
     options.sandbox_course = race.fun();
     options.course_explicit = !race.fun();
-    options.initial_course = (race.fun() ? sandbox : course).checked(race.course);
+    options.championship_course = race.record.championship.has_value();
+    if (options.championship_course) {
+        if (race.course != race.record.championship->course())
+            throw std::invalid_argument("Championship course does not match the active race");
+        options.initial_course = race.course;
+    } else {
+        options.initial_course = (race.fun() ? sandbox : course).checked(race.course);
+    }
     options.initial_model = model.checked(race.model);
     options.initial_variant = static_cast<std::int32_t>(paint.checked(race.paint));
     options.master_volume = static_cast<unsigned>(volume.checked(race.master_volume));

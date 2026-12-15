@@ -14,6 +14,34 @@
 
 namespace mcr::app::frontend {
 
+std::vector<std::byte> load_dat_resource(const std::filesystem::path &path,
+                                         std::size_t resource_id,
+                                         std::size_t maximum_size) {
+    std::ifstream file(path, std::ios::binary | std::ios::ate);
+    if (!file) throw std::runtime_error("could not open DAT file: " + path.string());
+    const auto end = file.tellg();
+    if (end < 0) throw std::runtime_error("could not size DAT file: " + path.string());
+    file.seekg(0);
+    std::array<std::byte, formats::datfile_index_size> index_bytes{};
+    file.read(reinterpret_cast<char *>(index_bytes.data()),
+              static_cast<std::streamsize>(index_bytes.size()));
+    if (!file) throw std::runtime_error("could not read DAT index: " + path.string());
+    const auto parsed = formats::parse_datfile_index(index_bytes, static_cast<std::uint64_t>(end));
+    const auto *index = std::get_if<formats::DatfileIndex>(&parsed);
+    if (index == nullptr) throw std::runtime_error("DAT index failed bounds validation");
+    const auto extent = index->entry(resource_id);
+    if (!extent) throw std::runtime_error("DAT resource is outside the index");
+    if (extent->length > maximum_size) {
+        throw std::runtime_error("DAT resource exceeds the bounded read size");
+    }
+    std::vector<std::byte> bytes(extent->length);
+    file.clear();
+    file.seekg(extent->offset);
+    file.read(reinterpret_cast<char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    if (!file) throw std::runtime_error("could not read DAT resource");
+    return bytes;
+}
+
 namespace {
 
 // Index 10 and 12..18 are the garage blueprints, DAT 182..189 by vehicle model.
@@ -58,34 +86,6 @@ load_main_menu_image(const std::filesystem::path &path) {
     file.read(reinterpret_cast<char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
     if (!file) throw std::runtime_error("could not read main menu resource 140");
     return {*index, std::move(bytes)};
-}
-
-[[nodiscard]] std::vector<std::byte> load_dat_resource(const std::filesystem::path &path,
-                                                       std::size_t resource_id,
-                                                       std::size_t maximum_size) {
-    std::ifstream file(path, std::ios::binary | std::ios::ate);
-    if (!file) throw std::runtime_error("could not open DAT file: " + path.string());
-    const auto end = file.tellg();
-    if (end < 0) throw std::runtime_error("could not size DAT file: " + path.string());
-    file.seekg(0);
-    std::array<std::byte, formats::datfile_index_size> index_bytes{};
-    file.read(reinterpret_cast<char *>(index_bytes.data()),
-              static_cast<std::streamsize>(index_bytes.size()));
-    if (!file) throw std::runtime_error("could not read DAT index: " + path.string());
-    const auto parsed = formats::parse_datfile_index(index_bytes, static_cast<std::uint64_t>(end));
-    const auto *index = std::get_if<formats::DatfileIndex>(&parsed);
-    if (index == nullptr) throw std::runtime_error("DAT index failed bounds validation");
-    const auto extent = index->entry(resource_id);
-    if (!extent) throw std::runtime_error("DAT resource is outside the index");
-    if (extent->length > maximum_size) {
-        throw std::runtime_error("DAT resource exceeds the bounded read size");
-    }
-    std::vector<std::byte> bytes(extent->length);
-    file.clear();
-    file.seekg(extent->offset);
-    file.read(reinterpret_cast<char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-    if (!file) throw std::runtime_error("could not read DAT resource");
-    return bytes;
 }
 
 [[nodiscard]] formats::FrontendImage load_frontend_scene(const std::filesystem::path &path,

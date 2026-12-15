@@ -92,8 +92,7 @@ void write_ppm(const std::filesystem::path& path,
     mcr::render::NativeRaceHud hud = {}) {
     renderer.replace_race_projection(projection, true);
     if (shadow_runs != nullptr) {
-        renderer.replace_race_ground_shadow(
-            shadow_polygon, *shadow_runs, 0, 1U);
+        renderer.replace_race_ground_shadow({shadow_polygon, *shadow_runs, 0, 1U, std::nullopt});
     } else {
         renderer.clear_race_ground_shadow();
     }
@@ -243,6 +242,36 @@ void write_ppm(const std::filesystem::path& path,
         distant.scene_depth = -10;
         distant.scene_index = 1;
         renderer.replace_race_opponents({opponent, distant});
+        // The same subtype-3 segment must blend with the nearer body only
+        // when its projected depth places it in front of that body.
+        mcr::render::OriginalTracerLine line{};
+        line.p1_x = 125;
+        line.p2_x = 135;
+        line.p1_y = line.p2_y = 130;
+        line.mask_r = 0xf800;
+        line.mask_g = 0x07e0;
+        line.mask_b = 0x001f;
+        line = mcr::render::make_original_tracer_format(line, 0xfff080, 5, 11, 6, 5, 5, 0);
+        const auto overlap_color = [&] {
+            std::uint16_t sample{};
+            (void)capture_frame(renderer, make_projection(0.0, 130, 130), nullptr, {},
+                [&](const auto &pixels, std::size_t) { sample = pixels[130 * frame_width + 130]; });
+            return sample;
+        };
+        // The prepared material has nonzero red and green, and the rasterizer
+        // also applies face lighting. Use the actual unoccluded RGB565 pixel.
+        const auto blue = overlap_color();
+        const auto blended_line =
+            mcr::render::blend_original_tracer_pixel(blue, line, 5 + 6 * (500 / 11));
+        if (blue == blended_line) return false;
+        for (int depth : {20, 40}) {
+            renderer.replace_race_tracers({{line, true, depth}});
+            if (overlap_color() != (depth == 20 ? blue : blended_line)) {
+                std::cerr << "Tracer composited on the wrong side of the opponent\n";
+                return false;
+            }
+        }
+        renderer.replace_race_tracers({});
         const std::array indices{std::byte{1}, std::byte{1}};
         const std::array alpha{std::byte{0x88}};
         mcr::render::NativeRaceEffectSprite sprite;
@@ -261,6 +290,16 @@ void write_ppm(const std::filesystem::path& path,
             std::cerr << "effect sprite and two opponents ignored signed depth\n";
             return false;
         }
+        // A pickup has a positively biased depth but its sort flag is clear.
+        // It must stay behind the same car even with the larger key.
+        sprite.vehicle_phase = mcr::render::NativeRaceEffectSprite::ground_phase;
+        renderer.replace_race_effect_sprites({sprite});
+        if (overlap_color() != blue) {
+            std::cerr << "Ground sprite covered a vehicle\n";
+            return false;
+        }
+        sprite.vehicle_phase = 2;
+        renderer.replace_race_effect_sprites({sprite});
         // A loose piece belongs between the blue car and the green
         // plume. Moving it across the plume must blend against green.
         mcr::render::NativeRaceDebris piece{
@@ -271,7 +310,7 @@ void write_ppm(const std::filesystem::path& path,
         renderer.replace_race_debris({piece});
         bool blended = false;
         (void)capture_frame(renderer, make_projection(0.0, 130, 130), nullptr, {},
-            [&](std::vector<std::uint16_t>& canvas) {
+            [&](std::vector<std::uint16_t>& canvas, std::size_t) {
                 blended = canvas.at(130 * frame_width + 130) == 0x7be0;
             });
         renderer.replace_race_debris({});
@@ -279,9 +318,29 @@ void write_ppm(const std::filesystem::path& path,
             std::cerr << "debris edge resolved against the wrong scene layer\n";
             return false;
         }
+        // Equal signed keys reverse submission. A distinct key must take
+        // priority over that tie rule, even with both pieces in one pass.
+        auto first = piece, second = piece;
+        first.pixels[0].samples.fill(0xf800);
+        second.pixels[0].samples.fill(0x07e0);
+        const auto debris_color = [&](std::int32_t depth) {
+            second.scene_depth = depth;
+            renderer.replace_race_debris({first, second});
+            std::uint16_t color{};
+            (void)capture_frame(renderer, make_projection(0.0, 130, 130), nullptr, {},
+                [&](std::vector<std::uint16_t>& canvas, std::size_t) {
+                    color = canvas.at(130 * frame_width + 130);
+                });
+            return color;
+        };
+        if (debris_color(45) != 0xf800 || debris_color(46) != 0x07e0) {
+            std::cerr << "wrong order for overlapping debris\n";
+            return false;
+        }
+        renderer.replace_race_debris({});
         bool saw_effect = false;
         const auto hud = capture_frame(renderer, make_projection(0.0, 130, 130), nullptr, {},
-            [&](std::vector<std::uint16_t>& canvas) {
+            [&](std::vector<std::uint16_t>& canvas, std::size_t) {
                 auto& pixel = canvas.at(130 * frame_width + 130);
                 saw_effect = pixel == 0x07e0;
                 pixel = 0xf800;
@@ -296,10 +355,10 @@ void write_ppm(const std::filesystem::path& path,
         constexpr int road = frame_height - 20;
         auto runs = make_shadow_runs();
         runs.rows.resize(11);
-        opponent.shadow = mcr::render::NativeRaceGhostShadow{
+        const mcr::render::NativeRaceShadow shadow{
             {{34518303, 454}, {38421664, 438}, {39999080, 447}, {36095719, 463}},
             runs, 438, 7U, std::nullopt};
-        renderer.replace_race_opponents({opponent});
+        renderer.replace_race_opponents({opponent}, {shadow});
         mcr::render::NativeFrameOptions frame;
         frame.width = frame_width;
         frame.height = frame_height;
@@ -315,6 +374,28 @@ void write_ppm(const std::filesystem::path& path,
             !std::equal(clipped.begin() + strip, clipped.end(), ahead.begin() + strip)) {
             std::cerr << "opponent shadow must darken the road and leave the HUD untouched\n";
             return false;
+        }
+        // A car beyond the left edge can leave only its shadow visible.
+        // The next update must also discard the previous shadow.
+        const mcr::render::NativeRaceShadow edge{
+            {{-8 * 65536, 220}, {2 * 65536, 220}, {2 * 65536, 230}, {-8 * 65536, 230}},
+            make_shadow_runs(), 0, 7U, std::uint16_t{0x2124}};
+        renderer.replace_race_opponents({}, {edge});
+        renderer.draw(mcr::render::OrbitCamera{}, frame);
+        const auto edge_only = renderer.read_rgba(width, height);
+        renderer.replace_race_opponents({});
+        renderer.draw(mcr::render::OrbitCamera{}, frame);
+        const auto cleared = renderer.read_rgba(width, height);
+        for (int y = 0; y < height; ++y) {
+            for (int x = 0; x < width; ++x) {
+                const auto at = (static_cast<std::size_t>(y) * width + x) * 4U;
+                const bool changed = !std::equal(edge_only.begin() + at, edge_only.begin() + at + 4,
+                                                 cleared.begin() + at);
+                if (changed != (x < 2 && 220 <= y && y < 230)) {
+                    std::cerr << "shadow-only viewport mismatch at " << x << ' ' << y << '\n';
+                    return false;
+                }
+            }
         }
         return true;
     } catch (const std::exception& error) {
@@ -361,7 +442,7 @@ void write_ppm(const std::filesystem::path& path,
         ghost.opaque = true;
         renderer.replace_race_ghost(ghost);
         const auto clear = capture_frame(renderer, make_projection(0.0, 130, 130), nullptr, {});
-        ghost.shadow = mcr::render::NativeRaceGhostShadow{
+        ghost.shadow = mcr::render::NativeRaceShadow{
             make_shadow(300, 130, 0.0), make_shadow_runs(), 0, 1U, std::uint16_t{0x2924}};
         renderer.replace_race_ghost(ghost);
         const auto shadow = capture_frame(renderer, make_projection(0.0, 130, 130), nullptr, {});
@@ -783,6 +864,79 @@ make_body_and_wheel_projection() {
     }
 }
 
+[[nodiscard]] bool run_split_view_beam_depth_regression() try {
+    constexpr int canvas_height = 480;
+    constexpr std::uint16_t beam_color = 0x07e0U;
+    mcr::render::NativeRenderer renderer({"Split viewport beam depth", frame_width, canvas_height, true});
+    const auto mesh = make_mesh(true);
+    const mcr::render::DiagnosticMaterial material{};
+    renderer.replace_scene(mesh, material);
+    const std::array scenes{mcr::render::NativeRaceOpponentScene{&mesh, &material}};
+    renderer.replace_race_opponent_scenes(scenes);
+    renderer.replace_background_rgb565(frame_width, canvas_height,
+        std::vector<std::uint16_t>(frame_width * canvas_height, background_rgb565));
+    // Split view draws both cars as scene entries. Keep the separate owner
+    // projection outside the canvas so it does not affect these samples.
+    renderer.replace_race_projection(make_projection(0.0, 2000, 2000), true);
+
+    mcr::render::NativeRaceOpponent first, second;
+    first.scene_depth = 30;
+    first.projection = make_projection(0.0, 300, 130);
+    second.scene_depth = 50;
+    second.projection = make_projection(0.0, 380, 130);
+    renderer.replace_race_opponents({first, second});
+
+    mcr::render::NativeRaceWeaponQuad beam;
+    beam.width = frame_width;
+    beam.height = canvas_height;
+    beam.vertices = {{{290 << 16, 125}, {390 << 16, 125},
+                      {390 << 16, 135}, {290 << 16, 135}}};
+    beam.lookup.alpha.fill(8);
+    beam.palette.fill(beam_color);
+
+    std::array<std::uint16_t, 2> samples{};
+    mcr::render::NativeFrameOptions frame;
+    frame.width = frame_width;
+    frame.height = canvas_height;
+    frame.race_projection_preview = true;
+    frame.show_texture_atlas = frame.show_native_wheels = false;
+    frame.race_viewport_height = 220;
+    frame.race_viewport = mcr::render::NativeRaceViewport{0, 20, 320, 220, 20, 0, 0, 3};
+    // A 320-column view crops 160 columns from the left of the race surface.
+    frame.race_hud = [&](std::vector<std::uint16_t>& canvas, std::size_t) {
+        samples = {canvas.at(150 * frame_width + 140), canvas.at(150 * frame_width + 220)};
+    };
+    const mcr::render::OrbitCamera camera{};
+    renderer.draw(camera, frame);
+    const auto cars = samples;
+    if (std::any_of(cars.begin(), cars.end(), [](auto pixel) {
+            return pixel == beam_color || pixel == background_rgb565;
+        }))
+        throw std::runtime_error("beam fixture did not cover both cars");
+
+    struct Case {
+        int depth;
+        std::array<std::uint16_t, 2> expected;
+    };
+    const std::array cases{Case{-1, cars}, Case{20, cars},
+                          Case{40, {beam_color, cars[1]}}, Case{60, {beam_color, beam_color}}};
+    for (const auto& test : cases) {
+        beam.scene_depth = test.depth;
+        renderer.replace_race_weapon_quads({beam});
+        renderer.draw(camera, frame);
+        if (samples != test.expected)
+            throw std::runtime_error("beam covered the wrong car at depth " + std::to_string(test.depth));
+    }
+    renderer.replace_race_weapon_quads({});
+    renderer.draw(camera, frame);
+    if (samples != cars)
+        throw std::runtime_error("beam pixels survived removal");
+    return true;
+} catch (const std::exception& error) {
+    std::cerr << "split viewport beam regression failed: " << error.what() << '\n';
+    return false;
+}
+
 } // namespace
 
 int main() {
@@ -792,5 +946,7 @@ int main() {
     const auto visibility_shadow = run_vehicle_visibility_shadow_regression();
     const auto target_material = run_independent_target_material_regression();
     const auto target_shadow = run_target_shadow_regression();
-    return shadow_disabled && shadow_enabled && wheel_occlusion && visibility_shadow && target_material && target_shadow ? 0 : 1;
+    const auto beam_depth = run_split_view_beam_depth_regression();
+    return shadow_disabled && shadow_enabled && wheel_occlusion && visibility_shadow &&
+           target_material && target_shadow && beam_depth ? 0 : 1;
 }

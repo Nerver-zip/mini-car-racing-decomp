@@ -16,7 +16,7 @@ bool original_object_contact_impl(const OriginalVehicleState& car,
                                   double object_radius, bool require_active,
                                   std::int32_t mode, std::int32_t owner) noexcept {
 
-    if (require_active && !car.car_active) return false;
+    if (car.barrier_pose != BarrierPose::valid || (require_active && !car.car_active)) return false;
     const double fx = car.forward_x;
     const double fy = car.forward_y;
     const double cr = std::cos(car.roll);

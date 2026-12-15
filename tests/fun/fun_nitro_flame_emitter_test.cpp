@@ -121,6 +121,58 @@ void test_noise_bound_at_start() {
     check(near(records.front().position[0], 11.0F, 0.002F), "noise stays within the stated bound");
 }
 
+void test_shared_world_records() {
+    using namespace mcr::simulation;
+    check(original_nitro_flame_count(0) == 0 && original_nitro_flame_count(1) == 1 &&
+              original_nitro_flame_count(9) == 9 && original_nitro_flame_count(10) == 10 &&
+              original_nitro_flame_count(11) == 10 && original_nitro_flame_count(23) == 10 &&
+              original_nitro_flame_count(0xffff) == -1,
+          "bank frame count is signed and capped at ten");
+    std::array<OriginalVehicleState, 4> cars{};
+    for (std::size_t i = 0; i < cars.size(); ++i) {
+        auto& car = cars[i];
+        car.car_active = i != 1;
+        car.booster_timer = i == 3 ? 0 : 45;
+        car.current_layer = static_cast<int>(i + 2);
+        car.surface_material = 9;
+        car.pos_x = static_cast<double>(i) * 10;
+        car.nitro_nozzle_base = identity_car().nozzle_base;
+        car.nitro_nozzle_lateral = identity_car().nozzle_lateral;
+    }
+    // Car 0 turned during contact after publishing an identity matrix.
+    // Car 2 starts at x = 20 before its first movement update.
+    cars[0].movement_rotation = original_vehicle_rotation_matrix(cars[0]);
+    cars[0].yaw = 1.5;
+    cars[0].pos_x = 1.0;
+    std::vector<FunNitroFlameRecord> scene;
+    std::uint32_t state = 17U, expected = state;
+    emit_nitro_flames(cars, 23, state, scene);
+    for (int i = 0; i < 120; ++i) (void)next_fun_cosmetic_random(expected);
+    check(state == expected, "two emitting cars consume one set of draws each");
+    check(scene.size() == 40, "only active boosting rows emit");
+    if (scene.size() == 40) {
+        const auto offset = (*cars[0].nitro_nozzle_base)[0];
+        check(std::abs(scene.front().position[0] - (1.0F + offset)) < 0.002F,
+              "post-contact translation uses movement orientation");
+        check(std::abs(scene[20].position[0] - (20.0F + offset)) < 0.002F,
+              "pre-movement car uses its initial orientation");
+    }
+    for (std::size_t i = 0; i < scene.size(); ++i) {
+        check(scene[i].layer == (i < 20 ? 2 : 4), "row order and current layer");
+        check(scene[i].nozzle == i / 10 % 2 && scene[i].sample == i % 10,
+              "sample order within each car");
+    }
+    emit_nitro_flames(cars, 2, state, scene);
+    for (int i = 0; i < 24; ++i) (void)next_fun_cosmetic_random(expected);
+    check(scene.size() == 8 && state == expected, "a short bank reduces samples and RNG draws");
+    emit_nitro_flames(cars, 0, state, scene);
+    check(scene.empty() && state == expected, "a missing bank clears the scene without draws");
+    cars[0].booster_timer = 0;
+    cars[2].nitro_nozzle_base.reset();
+    emit_nitro_flames(cars, 23, state, scene);
+    check(scene.empty() && state == expected, "no stale flames or draws in the next scene");
+}
+
 } // namespace
 
 int main() {
@@ -129,6 +181,7 @@ int main() {
     test_frame_selection_uses_float_u();
     test_zero_noise_geometry();
     test_noise_bound_at_start();
+    test_shared_world_records();
     if (failures == 0) std::puts("fun-nitro-flame-emitter: all checks passed");
     return failures == 0 ? 0 : 1;
 }

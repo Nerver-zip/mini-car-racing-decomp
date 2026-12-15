@@ -70,8 +70,12 @@ void DriveLoop::poll_events() {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
         switch (event.type) {
-        case SDL_EVENT_QUIT: running = false; break;
-        case SDL_EVENT_WINDOW_FOCUS_LOST: race.controls = {}; break;
+        case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+        case SDL_EVENT_QUIT: running = false; return;
+        case SDL_EVENT_WINDOW_FOCUS_LOST:
+            race.controls = {};
+            race_inputs = {};
+            break;
         case SDL_EVENT_KEY_DOWN: key_down(event.key); break;
         case SDL_EVENT_KEY_UP: key_up(event.key); break;
         case SDL_EVENT_WINDOW_RESTORED:
@@ -108,11 +112,10 @@ void DriveLoop::key_down(const SDL_KeyboardEvent &key) {
     }
     if (key.key == SDLK_ESCAPE) {
         pause();
-    } else if (!race.options.playback_replay && key.key == SDLK_R && !key.repeat) {
-        reset_active_session();
-    } else if (!race.options.playback_replay && !key.repeat && !drive_key(key, true) &&
-               race.callbacks.on_key_down) {
-        change_context(key.key);
+    } else if (!race.options.playback_replay && !key.repeat) {
+        if (drive_key(key, true) || race.options.frontend_session) return;
+        if (key.key == SDLK_R) reset_active_session();
+        else if (race.callbacks.on_key_down) change_context(key.key);
     }
 }
 
@@ -149,10 +152,13 @@ void DriveLoop::pause() {
     case NativeDrivePauseChoice::resume:
         race.controls = {};
         replay.applied_input = {};
+        race_inputs = {};
         reset_clock();
         break;
     case NativeDrivePauseChoice::restart: reset_active_session(); break;
     case NativeDrivePauseChoice::cancel_race:
+        if (versus && race.callbacks.on_versus_finish)
+            race.callbacks.on_versus_finish(*versus);
         drive_exit = NativeOriginalDriveLoopExit::race_cancelled;
         running = false;
         break;

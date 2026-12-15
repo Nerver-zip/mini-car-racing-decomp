@@ -46,25 +46,6 @@ template<class T> T read_value() {
     return value;
 }
 
-void emit(int tick, std::size_t slot, const CpuDrivingState& s) {
-    std::cout << "C," << tick << ',' << slot << ',' << s.segment;
-    for (const auto v : s.path) std::cout << ',' << v;
-    std::cout << ',' << s.fork << ',' << s.backward << ',' << s.reversing << ',' << s.reverse_count
-              << ',' << s.extra_timer << ',' << s.nearby_count << ',' << s.nearest;
-    for (const auto v : s.eligible) std::cout << ',' << v;
-    for (const auto v : s.consecutive) std::cout << ',' << v;
-    for (const auto v : s.cooldown) std::cout << ',' << v;
-    std::cout << ',' << s.rear_pulse_200 << ',' << s.rear_pulse_wait_204
-              << ',' << s.tactic_score_memory_208 << ',' << s.hit_steer_timer_22c
-              << ',' << s.steering_override_230 << ',' << s.tactic_score_234
-              << ',' << s.command.steering << ',' << s.command.throttle << ','
-              << s.command.buttons << '\n';
-}
-
-void emit_live_decision(int tick, std::size_t slot, const RaceDrivers& race) {
-    emit(tick, slot, race.decision(slot));
-}
-
 void emit_live_state(int tick, std::size_t slot, const RaceDrivers& race) {
     const auto& car = race.car(slot);
     const auto& session = race.session(slot);
@@ -85,60 +66,6 @@ void emit_live_state(int tick, std::size_t slot, const RaceDrivers& race) {
     out(driver.lap_ticks); out(driver.route_remaining); out(race.parameters(slot).dt_scale);
     out(driver.crossing_flag); out(session.config().required_checkpoints); out(car.recovery_timer);
     std::cout << '\n';
-}
-
-void emit_live_observation(int tick, std::size_t slot, const RaceDrivers& race) {
-    const auto out = [](auto value) { std::cout << ',' << +value; };
-    std::cout << "O," << tick << ',' << slot;
-    for (std::size_t i = 0; i < race.size(); ++i) {
-        const auto c = cpu_vehicle(race.car(i), race.parameters(i));
-        out(c.x); out(c.y); out(c.z); out(c.radius); out(c.active);
-        out(static_cast<int>(c.contact)); out(c.forward_x); out(c.forward_y);
-        out(c.response_field_7cc); out(c.last_damage_source);
-    }
-    const auto o = race.observe_cpu(slot);
-    out(o.forward_x); out(o.forward_y); out(o.vx); out(o.vy); out(o.speed);
-    out(o.segment); out(o.checkpoint); out(o.layer); out(o.started);
-    for (const auto value : o.up) out(value);
-    out(o.barrier_seconds); out(o.barrier_longitudinal); out(o.lateral_acceleration);
-    out(o.lateral_threshold);
-    out(o.tactics.course_field_3f68); out(o.tactics.course_route_count_3f50);
-    out(o.tactics.vehicle_pointer_low14); out(o.tactics.vehicle_field_acc);
-    out(o.tactics.vehicle_field_964); out(o.tactics.vehicle_rear_id);
-    out(o.tactics.vehicle_field_a38); out(o.tactics.vehicle_field_ad3);
-    out(o.tactics.vehicle_extra_id); out(o.tactics.vehicle_extra_charges);
-    out(o.tactics.positive_contact_latched); out(o.tactics.contact_side);
-    out(o.tactics.contact_along); out(o.tactics.contact_mode);
-    for (const auto& front : o.front) {
-        out(front.available); out(front.flag_1); out(front.flag_2);
-        out(front.flag_3); out(front.automatic);
-    }
-    std::cout << '\n';
-}
-
-void emit_live_roster(const RaceDrivers& race,
-                      const std::array<RaceDriverSetup, 8>& grid,
-                      const OriginalVersusCpuRoster& roster) {
-    for (std::size_t slot = 0; slot < grid.size(); ++slot) {
-        const auto& setup = grid[slot];
-        const auto& parameters = setup.parameters;
-        const auto& inventory = race.inventory(slot);
-        const auto profile = slot == 0 ? -1 : static_cast<int>(
-            roster.computers.at(slot - 1).profile_id);
-        std::cout << "K," << slot << ',' << setup.model << ',' << setup.paint << ',' << profile;
-        for (std::size_t i = 0; i < setup.front_ids.size(); ++i)
-            std::cout << ',' << setup.front_ids[i] << ',' << inventory.front[i].factor << ','
-                      << inventory.front[i].multiplier;
-        std::cout << ',' << setup.rear_id << ',' << inventory.rear_factor << ','
-                  << inventory.rear_multiplier << ',' << setup.extra_id << ','
-                  << inventory.extra_capacity << ',' << +inventory.special_capacity << ','
-                  << +parameters.engine_upgrade_level << ',' << +parameters.tire_upgrade_level
-                  << ',' << +parameters.armor_upgrade_level << ',' << parameters.top_speed << ','
-                  << parameters.k_drag << ',' << parameters.k_roll << ','
-                  << parameters.max_lat_accel << ',' << parameters.base_accel << ','
-                  << parameters.steer_sensitivity << ',' << parameters.nominal_speed << ','
-                  << parameters.max_health << ',' << race.car(slot).fun_ram_booster_source << '\n';
-    }
 }
 
 void emit_live_damage(int tick, const FunVehicleCollisionReport& report,
@@ -236,7 +163,7 @@ int run_live(const char* dat_path, CpuDifficulty difficulty, std::uint32_t seed,
             if (!trails.emit(segment, &*visibility, offsets, &state))
                 throw std::runtime_error("invalid skid segment");
         };
-        emit_live_roster(race, grid, roster);
+        qa::emit_live_roster(race, grid, roster);
         qa::emit_versus_equipment(-2, race, grid);
         for (std::size_t slot = 0; slot < grid.size(); ++slot) emit_live_state(-2, slot, race);
         for (int tick = -1; tick <= end; ++tick) {
@@ -247,7 +174,7 @@ int run_live(const char* dat_path, CpuDifficulty difficulty, std::uint32_t seed,
             requests[0].input.steering = steering;
             requests[0].input.throttle = throttle;
             for (std::size_t slot = 1; slot < grid.size(); ++slot)
-                emit_live_observation(tick, slot, race);
+                qa::emit_live_observation(tick, slot, race);
             if (rematch) qa::emit_versus_finish(tick, race);
             const auto report = trace_cosmetics ? race.step(requests, &marks, nullptr, emit_skid)
                                                 : race.step(requests);
@@ -289,7 +216,7 @@ int run_live(const char* dat_path, CpuDifficulty difficulty, std::uint32_t seed,
                 }
             }
             for (std::size_t slot = 1; slot < grid.size(); ++slot)
-                emit_live_decision(tick, slot, race);
+                qa::emit_circuit_decision(tick, slot, race.decision(slot));
             if (rematch && race.results().race_finished() != (!second && tick == end))
                 throw std::runtime_error("unexpected race finish at tick " + std::to_string(tick));
             emit_live_damage(tick, report, race);
@@ -424,7 +351,7 @@ int main(int argc, char** argv) try {
             o.tactics.course_route_records_3e98 = navigation.route_records;
             const bool refresh = tick < 0 || tick % 4 == 0;
             (void)drivers[who]->decide(refresh, o, cars, who, navigation);
-            emit(tick, who, drivers[who]->state());
+            qa::emit_circuit_decision(tick, who, drivers[who]->state());
         }
     }
     return std::cout ? 0 : 2;

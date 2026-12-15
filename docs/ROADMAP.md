@@ -18,9 +18,9 @@ below are ranges for one committed developer/agent workflow, not commitments.
 Compatibility with the eGames Mini Car Racing edition is not a milestone gate.
 See [ADR-0001](decisions/0001-ASPHALT-DUELL-REFERENCE.md).
 
-**Current direction.** Single-human Versus is playable. The next increment is
-[Championship](#championship), starting with the first race and return.
-See the [handoff](HANDOFF.md) for current limitations and commands.
+**Current direction.** Single-human Versus and offline Championship are
+playable. MCR-15 is in release validation. See [release readiness](MCR-15-CHAMPIONSHIP-REPORT.md#release-readiness)
+for the remaining work and the [handoff](HANDOFF.md) for commands.
 
 ## M0 — Preserve and identify (static baseline)
 
@@ -723,13 +723,27 @@ and [suite](QA-HARNESS.md#run-a-comparison-suite) for the handoff.
 
 ## Championship
 
-The existing menu and garage routes stop before a Championship race.
-Follow the [entry points](HANDOFF.md#where-to-start-championship) and
-[session contract](../include/mcr/app/race_session.hpp). The first
-comparison should follow one driver from selection through race setup,
-finish and return, with cancel and restart checked separately. Verify
-grid rules, standings, qualification, purchases and profile writes against
-the canonical reference before implementing progression.
+MCR-15 connects Single Player New and Load and the offline local route
+for one through four drivers. Both share the Championship session, race
+coordinator and settlement with stable participant identities. The
+[comparison matrix](MCR-15-CHAMPIONSHIP-REPORT.md#coverage-matrix-v2)
+covers all three difficulties, independent inputs, full race ledgers,
+promotion and elimination. [Complete seasons](MCR-15-CHAMPIONSHIP-REPORT.md#uninterrupted-campaigns)
+cover solo and local wins and losses with two, three and four local players.
+Original replays from earned H saves also cover solo defeat.
+The two modes share movie playback. Network transport remains outside this milestone.
+
+The [direction-warning investigation](../analysis/evidence/MCR-15-DIRECTION.md)
+reproduced the incorrect warning on an archived full-grid build. The
+owner confirmed its resolution. X11 and private two-output Wayland
+checks retained the same native window on the sampled transitions.
+The owner's physical monitor arrangement remains unverified.
+
+See the [MCR-15 handoff](HANDOFF.md#where-to-start-championship)
+and [session contract](../include/mcr/app/race_session.hpp) for current entry
+points and constraints. Detailed comparisons live in the
+[Championship evidence](../analysis/evidence/MCR-15-ROSTER.md) and the
+[comparison guide](COMPARISON.md).
 
 ## M2 — Native vertical slice (weeks)
 
@@ -745,10 +759,12 @@ Check the [handoff](HANDOFF.md) for the current implementation and the
       decoding plus private-Xvfb skip/natural-end checks. The native English
       UI implements the mapped menu routes and same-process Time Trial
       pause/cancel/re-entry. The [UML route map](FRONTEND-STATE-GRAPH.md)
-      records observed routes and unresolved original controls. Drivers, options and
-      course records persist locally. Championship races, full progression
-      saves, complete route coverage, and original picture, sound and timing
-      comparisons remain open. See the
+      records observed routes and unresolved original controls. Drivers, options
+      and course records persist locally. MCR-15 Single Player and local
+      split-screen Championship reach the final Moon outcome. The
+      [goal report](MCR-15-CHAMPIONSHIP-REPORT.md) records uninterrupted race
+      comparisons, earned promotion saves, independent repeat coverage and
+      remaining rendering, audio and physical placement checks. See the
       [investigation evidence](../analysis/evidence/FRONTEND-INVESTIGATION.md)
       and [intro decoder evidence](../analysis/evidence/FRONTEND-INTRO-DECODER.md).
 - [x] Add SDL3 window, event, keyboard, and mouse handling for the MCR-05

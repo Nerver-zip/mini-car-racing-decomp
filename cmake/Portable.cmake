@@ -54,6 +54,7 @@ add_library(mcr_vehicle_simulation STATIC
   src/simulation/race_driver.cpp
   src/simulation/versus_results.cpp
   src/simulation/versus_roster.cpp
+  src/simulation/championship_restore.cpp
   src/simulation/cpu_driver.cpp
   src/simulation/cpu_parameters.cpp
   src/simulation/opponent_course_navigation.cpp
@@ -72,7 +73,8 @@ target_link_libraries(mcr_vehicle_simulation PUBLIC mcr_core)
 target_compile_features(mcr_vehicle_simulation PUBLIC cxx_std_20)
 
 # Menu-to-race state and result publication. No window or input backend.
-add_library(mcr_race_session STATIC src/app/race_session.cpp)
+add_library(mcr_race_session STATIC src/app/race_session.cpp src/app/championship_session.cpp
+  src/app/championship_ending.cpp)
 target_link_libraries(mcr_race_session PUBLIC mcr_vehicle_simulation)
 mcr_enable_warnings(mcr_race_session)
 

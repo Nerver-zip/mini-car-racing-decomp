@@ -1,10 +1,12 @@
 #pragma once
 
+#include "mcr/render/fun_tracer_line.hpp"
 #include "mcr/render/material_diagnostic.hpp"
 #include "mcr/render/fun_projectile_visual.hpp"
 #include "mcr/render/native_projection.hpp"
 #include "mcr/render/native_visibility_runs.hpp"
 #include "mcr/render/orbit_camera.hpp"
+#include "mcr/render/race_viewport.hpp"
 #include "mcr/render/vehicle_mesh.hpp"
 
 #include <SDL3/SDL.h>
@@ -31,7 +33,7 @@ struct NativeRendererConfig {
 
 // Applied synchronously to the resolved RGB565 race surface, after scene
 // occlusion and blending. Background pixels are never used as a color key.
-using NativeRaceHud = std::function<void(std::vector<std::uint16_t>&)>;
+using NativeRaceHud = std::function<void(std::vector<std::uint16_t>&, std::size_t)>;
 
 struct NativeFrameOptions {
     // Complete picker projection (project_native_picker_vehicle). The scanline
@@ -57,15 +59,14 @@ struct NativeFrameOptions {
     // Logical world rows only. A race background can also contain a HUD strip.
     std::optional<int> race_viewport_height{};
     NativeRaceHud race_hud{};
+    std::optional<NativeRaceViewport> race_viewport{};
 };
 
 // Cumulative renderer timings. CPU durations use steady-clock wall time;
 // gpu_draw_call_nanoseconds sums asynchronous GL_TIME_ELAPSED query results
 // for completed draw calls only. The completed count lets callers distinguish
 // missing asynchronous samples from measured zero-time work.
-// A second, translucent copy of the loaded car (the Time Trial ghost): same
-// mesh and material, no shadow, no effect on the span counters.
-struct NativeRaceGhostShadow {
+struct NativeRaceShadow {
     std::vector<NativeProjectedVertex> polygon;
     NativeVisibilityRuns visibility;
     std::int32_t top{};
@@ -73,6 +74,8 @@ struct NativeRaceGhostShadow {
     std::optional<std::uint16_t> flat_color;
 };
 
+// A second, translucent copy of the loaded car (the Time Trial ghost): same
+// mesh and material, no shadow, no effect on the span counters.
 struct NativeRaceGhost {
     NativePickerProjection projection;
     std::optional<NativeVisibilityRuns> visibility;
@@ -81,7 +84,7 @@ struct NativeRaceGhost {
     bool over_player{};
     // QA-only controlled participant uses an opaque car; ghosts stay translucent.
     bool opaque{};
-    std::optional<NativeRaceGhostShadow> shadow;
+    std::optional<NativeRaceShadow> shadow;
 };
 
 // Opaque production race opponents. Their model scenes are prepared once per
@@ -98,11 +101,17 @@ struct NativeRaceOpponent {
     std::int32_t visibility_top{};
     std::uint16_t visibility_mask{};
     bool over_player{};
-    std::optional<NativeRaceGhostShadow> shadow;
+    std::int32_t scene_depth{};
+    bool viewport_subject{};
+};
+
+struct NativeRaceTracer {
+    OriginalTracerLine line;
+    bool after_car{};
     std::int32_t scene_depth{};
 };
 
-// Prepared subtype-4 draws that follow the local car in the original scene queue.
+// Prepared beam draws with a depth key for the split-screen scene queue.
 struct NativeRaceWeaponQuad {
     int width{};
     int height{};
@@ -110,6 +119,7 @@ struct NativeRaceWeaponQuad {
     OriginalWeaponVisualLookup lookup{};
     std::array<std::uint16_t, 32U> palette{};
     std::vector<std::uint8_t> hidden;
+    std::int32_t scene_depth{};
 };
 
 // Flat type-0 projectile queued relative to the local car.
@@ -141,6 +151,9 @@ struct NativeRaceDebris {
 // The local car splits the scene queue into two phases. Versus opponents
 // and these sprites interleave by signed depth in each phase.
 struct NativeRaceEffectSprite {
+    // Unflagged type 1 joins the ground list before any sorted vehicle phase.
+    static constexpr std::uint8_t ground_phase = 3;
+
     formats::Bm15SpriteFrame frame;
     std::vector<std::uint16_t> palette;
     std::optional<NativeVisibilityRuns> visibility;
@@ -218,10 +231,7 @@ public:
     void replace_race_visibility(NativeVisibilityRuns runs, std::int32_t top,
                                  std::uint16_t mask);
     void clear_race_visibility();
-    void replace_race_ground_shadow(std::vector<NativeProjectedVertex> polygon,
-                                    NativeVisibilityRuns runs, std::int32_t top,
-                                    std::uint16_t mask,
-                                    std::optional<std::uint16_t> flat_color = std::nullopt);
+    void replace_race_ground_shadow(NativeRaceShadow shadow);
     void clear_race_ground_shadow();
     void set_race_smoke_noise_table(
         std::span<const std::uint8_t,
@@ -231,6 +241,7 @@ public:
     void clear_race_smoke_ribbons();
     void replace_race_ghost(NativeRaceGhost ghost);
     void clear_race_ghost();
+    void replace_race_tracers(std::vector<NativeRaceTracer> lines);
     void replace_race_weapon_quads(std::vector<NativeRaceWeaponQuad> quads);
     void replace_race_weapon_meshes(std::vector<NativeRaceWeaponMesh> meshes);
     void replace_race_debris(std::vector<NativeRaceDebris> pieces);
@@ -242,7 +253,9 @@ public:
                                   const DiagnosticMaterial& material);
     void replace_race_opponent_scenes(
         std::span<const NativeRaceOpponentScene> scenes);
-    void replace_race_opponents(std::vector<NativeRaceOpponent> opponents);
+    // A projected shadow can intersect the viewport when its car does not.
+    void replace_race_opponents(std::vector<NativeRaceOpponent> opponents,
+                                std::vector<NativeRaceShadow> shadows = {});
     void draw(const OrbitCamera& camera,
               const NativeFrameOptions& options = {});
     void present();

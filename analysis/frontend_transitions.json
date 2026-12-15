@@ -2,6 +2,11 @@
  "executable_sha256": "75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af",
  "evidence": {
     "localedges": "analysis/evidence/FRONTEND-LOCAL-EDGES.md",
+  "mcr15accounts": "analysis/evidence/MCR-15-ACCOUNTING.md",
+  "mcr15progress": "analysis/evidence/MCR-15-PROGRESSION.md",
+  "mcr15ending": "analysis/evidence/MCR-15-ENDING.md",
+  "versusresults": "analysis/evidence/MCR-14-RESULTS.md",
+  "funrules": "analysis/evidence/FUN-MODE-RULE-STATIC.md",
   "graph": "docs/FRONTEND-STATE-GRAPH.md",
   "inv": "analysis/evidence/FRONTEND-INVESTIGATION.md",
   "multi": "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
@@ -560,7 +565,7 @@
    "edges": [
     "course_selector course_random[selector=fun] -> course_selector:selection_updated"
    ]},
-  {"status": "observed", "evidence": "local", "quote": "`Ok` started a race (Deathmatch, Keep the Flag; the race was not examined).", "differs": "Original starts the Fun race; native shows the unsupported notice.",
+  {"status": "observed", "evidence": "local", "quote": "`Ok` started a race (Deathmatch, Keep the Flag; the race was not examined).", "differs": "Two-player local Fun still shows the unsupported notice; the single-player Fun route is supported.",
    "edges": [
     "course_selector confirm_selected_course[selector=fun] -> unsupported_mode_notice:transitioned+launch_unsupported_championship"
    ]},
@@ -576,10 +581,10 @@
    "edges": [
     "championship_menu start_championship[game=versus,turn=last] -> course_selector:transitioned"
    ]},
-  {"status": "observed", "evidence": "graph", "quote": "ChampionshipMenu --> ChampionshipRace: Start (English Multiplayer and Single Player New Championship routes observed)", "differs": "Original starts the Championship race; native shows the unsupported notice.",
+  {"status": "observed", "evidence": "graph", "quote": "ChampionshipMenu --> ChampionshipRace: Start (English Multiplayer and Single Player New Championship routes observed)",
    "edges": [
-    "championship_menu start_championship[game=single_championship,turn=last] -> unsupported_mode_notice:transitioned+launch_unsupported_championship",
-    "championship_menu start_championship[game=split_championship,turn=last] -> unsupported_mode_notice:transitioned+launch_unsupported_championship"
+    "championship_menu start_championship[game=single_championship,turn=last] -> championship_race:transitioned+launch_championship",
+    "championship_menu start_championship[game=split_championship,turn=last] -> championship_race:transitioned+launch_championship"
    ]},
   {"status": "observed", "evidence": "network", "quote": "| network Championship menu | `Start` | race, no course selector |", "differs": "Original starts the network race; native shows the unsupported notice.",
    "edges": [
@@ -894,7 +899,7 @@
    "edges": [
     "overall_rating overall_rating_ok[outcome=not_qualified] -> not_qualified:transitioned"
    ]},
-  {"status": "observed", "evidence": "postrace", "quote": "After the tenth rating with the first place (state-injected)",
+  {"status": "observed", "evidence": "mcr15progress", "quote": "After the tenth rating, Ok opened New League",
    "edges": [
     "overall_rating overall_rating_ok[outcome=new_league] -> new_league:transitioned"
    ]},
@@ -902,7 +907,7 @@
    "edges": [
     "not_qualified not_qualified_ok -> main_menu:transitioned"
    ]},
-  {"status": "observed", "evidence": "postrace", "quote": "`Ok` opens the game menu with `League B`",
+  {"status": "observed", "evidence": "mcr15progress", "quote": "a second Ok returned to the game menu.",
    "edges": [
     "new_league new_league_ok -> championship_menu:transitioned"
    ]},
@@ -1267,28 +1272,59 @@
     "drivers open_driver_configuration[row=none] -> drivers:ignored",
     "drivers open_driver_delete_confirmation[row=none] -> drivers:ignored",
     "drivers open_new_driver -> drivers:ignored"
+   ]},
+  {"status": "observed", "evidence": "mcr15accounts", "quote": "The local notices were Alpha then Bravo.",
+   "edges": [
+    "not_qualified not_qualified_ok[notices=more] -> not_qualified:transitioned"
+   ]},
+  {"status": "observed", "evidence": "mcr15progress", "quote": "On Hard, Rating opened Alpha's notice and Delta's notice opened New League.",
+   "edges": [
+    "not_qualified not_qualified_ok[outcome=new_league] -> new_league:transitioned",
+    "overall_rating overall_rating_ok[outcome=new_league,notices=yes] -> not_qualified:transitioned"
+   ]},
+  {"status": "observed", "evidence": "mcr15ending", "quote": "Rating opened Bravo's notice. Dismissing it started film 359 and the game returned to the frontend.",
+   "edges": [
+    "not_qualified not_qualified_ok[outcome=winner] -> main_menu:transitioned",
+    "overall_rating overall_rating_ok[outcome=winner,notices=yes] -> not_qualified:transitioned"
+   ]},
+  {"status": "observed", "evidence": "mcr15ending", "quote": "Both Single Player victories went directly from Rating to the film and then to frontend dispatch.",
+   "edges": [
+    "overall_rating overall_rating_ok[outcome=winner] -> main_menu:transitioned"
+   ]},
+  {"status": "static", "evidence": "keyboard", "quote": "no control 2: Escape ignored",
+   "edges": [
+    "overall_rating key_escape[game=fun] -> overall_rating:ignored",
+    "overall_rating key_escape[game=versus] -> overall_rating:ignored",
+    "overall_rating key_escape[outcome=new_league,notices=yes] -> overall_rating:ignored",
+    "overall_rating key_escape[outcome=winner,notices=yes] -> overall_rating:ignored",
+    "overall_rating key_escape[outcome=winner] -> overall_rating:ignored"
+   ]},
+  {"status": "observed", "evidence": "funrules", "quote": "and the second returned to the Fun course selector.",
+   "edges": [
+    "overall_rating overall_rating_ok[game=fun] -> course_selector:transitioned"
+   ]},
+  {"status": "observed", "evidence": "versusresults", "quote": "Race results, Overall Rating and the game menu with 3100.",
+   "edges": [
+    "overall_rating overall_rating_ok[game=versus] -> championship_menu:transitioned"
    ]}
  ],
  "missing": [
-  {"id": "M01", "edge": "Championship game menu Start (last player) -> Championship race; native shows the unsupported notice", "original": "observed", "evidence": "graph", "quote": "ChampionshipMenu --> ChampionshipRace: Start (English Multiplayer and Single Player New Championship routes observed)"},
-  {"id": "M02", "edge": "Championship race end -> race results, with no diagnostic variable (observed after a surrender and after Cancel race)", "original": "observed", "evidence": "network", "quote": "race ends: results, rating, game menu"},
-  {"id": "M03", "edge": "Versus course selector Ok -> Versus race", "original": "observed", "evidence": "local", "quote": "then `Ok` starts the race"},
-  {"id": "M04", "edge": "Fun tracks Ok -> Fun race", "original": "observed", "evidence": "local", "quote": "`Ok` started a race (Deathmatch, Keep the Flag; the race was not examined)."},
-  {"id": "M05", "edge": "Network Versus game menu Start -> course selector with chat panel -> race", "original": "observed", "evidence": "network", "quote": "| network Versus menu | `Start` | course selector with a chat panel, then race |"},
-  {"id": "M06", "edge": "Network Championship game menu Start -> race", "original": "observed", "evidence": "network", "quote": "| network Championship menu | `Start` | race, no course selector |"},
-  {"id": "M07", "edge": "Session list shows a host's session and enables Join", "original": "observed", "evidence": "network", "quote": "row `Player's game`, `Join` enabled"},
-  {"id": "M08", "edge": "Join -> client lobby (modes dimmed, Ready! instead of Ok)", "original": "observed", "evidence": "network", "quote": "| client lobby | | modes dimmed, `Ready!` instead of `Ok` |"},
-  {"id": "M09", "edge": "Host lobby on client join: join line, Kick, dimmed Ok; client Ready! enables it", "original": "observed", "evidence": "network", "quote": "| client | `Ready!` | host `Ok` enabled |"},
-  {"id": "M10", "edge": "Client view of the host's options (read-only, Cancel only)", "original": "observed", "evidence": "network", "quote": "read-only options with `Cancel` only"},
-  {"id": "M11", "edge": "Host Kick -> Really kick Player? box", "original": "observed", "evidence": "network", "quote": "`Really kick Player?`; `Yes`"},
-  {"id": "M12", "edge": "Kicked client -> message box -> Main menu", "original": "observed", "evidence": "network", "quote": "`You have been kicked by the host!`, `Ok` to Main menu"},
-  {"id": "M13", "edge": "Host leaves -> client message Host has quit the game!", "original": "observed", "evidence": "network", "quote": "| host | leaves a lobby with a client | client: `Host has quit the game!` |"},
-  {"id": "M14", "edge": "Host Start before the client -> waiting panel 0x8A", "original": "observed", "evidence": "network", "quote": "| host `Start`, client not started | | `0x8A`"},
-  {"id": "M15", "edge": "Network race Escape -> panel 0x85; Ok or Ready! -> race", "original": "observed", "evidence": "network", "quote": "| race | Escape | `0x85`"},
-  {"id": "M16", "edge": "Session connection failure -> Cannot connect to host!", "original": "observed", "evidence": "network", "quote": "`Cannot connect to host!`"},
-  {"id": "M17", "edge": "Lobby chat field click adds a chat line", "original": "observed", "evidence": "network", "quote": "| `0x82` host | chat field click | an empty `Player>` line is added |"},
-  {"id": "M18", "edge": "Race promotion writes a saved championship that Load later offers", "original": "observed", "evidence": "loadchamp", "quote": "The file had changed while the New League dialog was open"},
-  {"id": "M19", "edge": "Launcher language selection and Start -> intro", "original": "observed", "evidence": "graph", "quote": "LauncherEnglish --> EnglishGame: click Start; CreateProcessA passes /s:0 (observed)"}
+  {"id": "M01", "edge": "Four-player local Versus course selector Ok -> Versus race", "original": "observed", "evidence": "local", "quote": "then `Ok` starts the race"},
+  {"id": "M02", "edge": "Two-player local Fun tracks Ok -> Fun race", "original": "observed", "evidence": "local", "quote": "`Ok` started a race (Deathmatch, Keep the Flag; the race was not examined)."},
+  {"id": "M03", "edge": "Network Versus game menu Start -> course selector with chat panel -> race", "original": "observed", "evidence": "network", "quote": "| network Versus menu | `Start` | course selector with a chat panel, then race |"},
+  {"id": "M04", "edge": "Network Championship game menu Start -> race", "original": "observed", "evidence": "network", "quote": "| network Championship menu | `Start` | race, no course selector |"},
+  {"id": "M05", "edge": "Session list shows a host's session and enables Join", "original": "observed", "evidence": "network", "quote": "row `Player's game`, `Join` enabled"},
+  {"id": "M06", "edge": "Join -> client lobby (modes dimmed, Ready! instead of Ok)", "original": "observed", "evidence": "network", "quote": "| client lobby | | modes dimmed, `Ready!` instead of `Ok` |"},
+  {"id": "M07", "edge": "Host lobby on client join: join line, Kick, dimmed Ok; client Ready! enables it", "original": "observed", "evidence": "network", "quote": "| client | `Ready!` | host `Ok` enabled |"},
+  {"id": "M08", "edge": "Client view of the host's options (read-only, Cancel only)", "original": "observed", "evidence": "network", "quote": "read-only options with `Cancel` only"},
+  {"id": "M09", "edge": "Host Kick -> Really kick Player? box", "original": "observed", "evidence": "network", "quote": "`Really kick Player?`; `Yes`"},
+  {"id": "M10", "edge": "Kicked client -> message box -> Main menu", "original": "observed", "evidence": "network", "quote": "`You have been kicked by the host!`, `Ok` to Main menu"},
+  {"id": "M11", "edge": "Host leaves -> client message Host has quit the game!", "original": "observed", "evidence": "network", "quote": "| host | leaves a lobby with a client | client: `Host has quit the game!` |"},
+  {"id": "M12", "edge": "Host Start before the client -> waiting panel 0x8A", "original": "observed", "evidence": "network", "quote": "| host `Start`, client not started | | `0x8A`"},
+  {"id": "M13", "edge": "Network race Escape -> panel 0x85; Ok or Ready! -> race", "original": "observed", "evidence": "network", "quote": "| race | Escape | `0x85`"},
+  {"id": "M14", "edge": "Session connection failure -> Cannot connect to host!", "original": "observed", "evidence": "network", "quote": "`Cannot connect to host!`"},
+  {"id": "M15", "edge": "Lobby chat field click adds a chat line", "original": "observed", "evidence": "network", "quote": "| `0x82` host | chat field click | an empty `Player>` line is added |"},
+  {"id": "M16", "edge": "Launcher language selection and Start -> intro", "original": "observed", "evidence": "graph", "quote": "LauncherEnglish --> EnglishGame: click Start; CreateProcessA passes /s:0 (observed)"}
  ],
  "outside_model": [
   {"id": "O01", "edge": "Intro: key press or left release -> Main or first-driver prompt", "native_source": ["src/app/frontend/intro.cpp:intro_input"], "original": "observed", "evidence": "graph", "quote": "Intro --> MainMenu: key press or left release, existing profile (English observed for click and key)", "check": "mcr_frontend_intro_check.py"},
@@ -1315,12 +1351,12 @@
   {"id": "O22", "edge": "Diagnostic variables open post-race screens and network panels", "native_source": ["src/app/frontend/diagnostics.cpp:configure_diagnostics"], "original": "unobserved", "check": "frontend-postrace-*, frontend-network-panel-*"}
  ],
  "gaps": [
-  "No race exists behind Championship, Versus, Fun or network Start, so post-race screens are diagnostic-only and no native path reaches them (M01 to M06).",
-  "Network client side, sessions, ready, kick, chat and message boxes are absent (M07 to M17); panel buttons other than Quit do nothing.",
+  "Four-player local Versus and two-player local Fun course-selector race starts remain unsupported (M01–M02). Network race starts and session features remain outside this implementation (M03–M15).",
+  "Network session discovery, clients, ready, kick, chat and message boxes are absent (M05–M15); panel buttons other than Quit do nothing.",
   "Keyboard Escape is unexamined on network and session screens (later PR).",
   "Network contexts of the game menu, car selector and exit boxes are mostly unobserved or inferred (later PR).",
-  "In scope, 4 edges cannot be observed: the native unsupported notice; see the edge walks in FRONTEND-LOCAL-EDGES.md.",
-  "A save native cannot decode keeps Load dimmed; the original still offers it.",
-  "No check runs the SDL frontend here: hit areas, focus, name field, race-viewer boxes and return codes are outside the matrix."
+  "In scope, four native unsupported-notice edges remain unobserved; see the edge walks in FRONTEND-LOCAL-EDGES.md.",
+  "A save the native reader cannot decode keeps Load dimmed, while the original still offers it.",
+  "Private-Xvfb smoke covers selected Single Player, Load and local Championship routes. The edge matrix does not measure every SDL hit area, focus transition, real-controller input or race-viewer box."
  ]
 }

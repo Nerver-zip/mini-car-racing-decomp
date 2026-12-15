@@ -134,6 +134,10 @@ FrontendTransitionResult Navigation::championship_menu() {
             state.screen = FrontendScreen::course_selector;
             return changed();
         }
+        if (!state.network_session && !state.local_mode_session) {
+            state.screen = FrontendScreen::championship_race;
+            return changed(FrontendEffect::launch_championship);
+        }
         state.notice_return = FrontendScreen::championship_menu;
         state.screen = FrontendScreen::unsupported_mode_notice;
         return changed(FrontendEffect::launch_unsupported_championship);

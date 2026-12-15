@@ -1,5 +1,7 @@
 #include "mcr/formats/asphalt_duell_profile.hpp"
 
+#include "mcr/core/vehicle_catalog.hpp"
+
 #include <algorithm>
 
 namespace mcr::formats {
@@ -48,17 +50,33 @@ static_assert(record_order_offset + 8U * 4U ==
 }
 
 [[nodiscard]] bool valid_item(const AsphaltDuellSavedItem& item,
-                              std::int32_t last_id) noexcept {
-    return in_range(item.id, -1, last_id) && in_range(item.level, 0, 5);
+                              std::int32_t last_id, std::int32_t max_level = 5) noexcept {
+    return in_range(item.id, -1, last_id) && in_range(item.level, 0, max_level);
 }
 
-[[nodiscard]] bool valid_car(const AsphaltDuellSavedCar& car) noexcept {
+[[nodiscard]] bool valid_car(const AsphaltDuellSavedCar& car, bool cpu) noexcept {
+    const auto rear_limit = cpu ? vehicle_catalog::cpu_rear_limit(car.back.id) : 5U;
     return in_range(car.model, 0, 7) && in_range(car.emblem, 0, 12) &&
            in_range(car.armor, 0, 5) && in_range(car.special, -1, 1) &&
            in_range(car.tires, 0, 5) && in_range(car.motor, 0, 5) &&
            std::all_of(car.front.begin(), car.front.end(),
                        [](const auto& item) { return valid_item(item, 8); }) &&
-           valid_item(car.back, 4) && valid_item(car.extra, 1);
+           valid_item(car.back, 4, static_cast<std::int32_t>(rear_limit)) &&
+           valid_item(car.extra, 1);
+}
+
+[[nodiscard]] bool valid_championship(
+    const AsphaltDuellSavedChampionship& save) noexcept {
+    if (save.league == 0U || save.league > 7U || save.difficulty > 2U ||
+        save.next_driver > 64U)
+        return false;
+    for (std::size_t i = 0; i < save.cars.size(); ++i) {
+        if (save.money[i] < 0 || !in_range(save.driver_ids[i], -1, 63) ||
+            !in_range(save.order[i], 0, 7) ||
+            !valid_car(save.cars[i], i != 0 && save.driver_ids[i] >= 0))
+            return false;
+    }
+    return true;
 }
 
 [[nodiscard]] constexpr std::size_t record_start(std::size_t slot) noexcept {
@@ -239,8 +257,6 @@ AsphaltDuellSaveFile::championship(std::size_t slot) const noexcept {
     save.difficulty =
         std::to_integer<std::uint8_t>(record[record_difficulty_offset]);
     save.next_driver = read_u32_le(record, record_next_driver_offset);
-    if (save.league > 7U || save.difficulty > 2U || save.next_driver > 64U)
-        return std::nullopt;
     for (std::size_t i = 0U; i < save.cars.size(); ++i) {
         save.money[i] = read_i32_le(record, record_money_offset + 4U * i);
         save.driver_ids[i] =
@@ -256,11 +272,44 @@ AsphaltDuellSaveFile::championship(std::size_t slot) const noexcept {
         save.cars[i] = {word(0U), word(1U), word(2U), word(3U), word(4U),
                         word(5U), {item(6U), item(8U), item(10U)}, item(12U),
                         item(14U)};
-        if (save.money[i] < 0 || !in_range(save.driver_ids[i], -1, 63) ||
-            !in_range(save.order[i], 0, 7) || !valid_car(save.cars[i]))
-            return std::nullopt;
     }
+    if (!valid_championship(save)) return std::nullopt;
     return save;
+}
+
+bool AsphaltDuellSavedChampionship::valid() const noexcept {
+    return valid_championship(*this);
+}
+
+bool AsphaltDuellSaveFile::set_championship(
+    std::size_t slot, const AsphaltDuellSavedChampionship& save) noexcept {
+    if (slot >= driver_count() || !valid_championship(save)) return false;
+    auto record = std::span{bytes_}.subspan(record_start(slot),
+                                           asphalt_duell_profile_record_size);
+    record[record_league_offset] = static_cast<std::byte>(save.league);
+    record[record_difficulty_offset] = static_cast<std::byte>(save.difficulty);
+    write_u32_le(record, record_next_driver_offset, save.next_driver);
+    // 0x41c1cc..0x41c1ff transposes 8 participant rows into separate
+    // arrays. The 16 car words are contiguous within each row.
+    for (std::size_t i = 0; i < save.cars.size(); ++i) {
+        write_u32_le(record, record_money_offset + 4U * i,
+                     static_cast<std::uint32_t>(save.money[i]));
+        write_u32_le(record, record_driver_id_offset + 4U * i,
+                     static_cast<std::uint32_t>(save.driver_ids[i]));
+        write_u32_le(record, record_order_offset + 4U * i,
+                     static_cast<std::uint32_t>(save.order[i]));
+        const auto& c = save.cars[i];
+        const std::array words{
+            c.model, c.emblem, c.armor, c.special, c.tires, c.motor,
+            c.front[0].id, c.front[0].level, c.front[1].id, c.front[1].level,
+            c.front[2].id, c.front[2].level, c.back.id, c.back.level,
+            c.extra.id, c.extra.level};
+        static_assert(words.size() * 4U == record_car_size);
+        const auto start = record_car_offset + record_car_size * i;
+        for (std::size_t j = 0; j < words.size(); ++j)
+            write_u32_le(record, start + 4U * j, static_cast<std::uint32_t>(words[j]));
+    }
+    return true;
 }
 
 bool AsphaltDuellSaveFile::erase_championship(std::size_t slot) noexcept {

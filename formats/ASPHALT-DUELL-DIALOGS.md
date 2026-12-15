@@ -109,6 +109,15 @@ draws it at the mouse position and a 50 ms window timer advances the frame.
 Five English captures match one frame each with no differing pixel at the click
 position.
 
+The colour below a translucent pixel depends on the horizontal bounds.
+For a 32-pixel pointer at left coordinate 0 through 607 it is the pixel
+being drawn over. Starting at 608, including an exact fit, the clipped
+path reads **column zero of the same row** and writes at the accumulated
+x. Only the underlay rectangle is clamped before the call. On the
+observed 640×480 display the pointer update leaves column 639 and row 479
+untouched. [Edge controls](../analysis/evidence/MCR-15-VIEWS.md#pointer-at-the-screen-edge)
+separate the sprite instructions from the visible rectangle.
+
 The frame is the 50 ms window-timer counter modulo 16, shared with the garage
 item timer. The left-panel slide-in moves `m + m % 20 + 10` pixels (`m` the
 rightmost control edge) in eleven flips; see

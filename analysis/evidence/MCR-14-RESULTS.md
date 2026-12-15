@@ -1181,8 +1181,11 @@ player and the individual Versus opponent states, including their
 own layer and nozzle geometry. The [existing emitter](MCR-13-NITRO-FLAME-EMITTER.md)
 at RVA `0xb9c0`, VA `0x40be41..0x40c0f8`, selects frames by nozzle
 sample. The motion comes from fresh position draws each scene update.
-The comparison with the original's second viewport and exact depth
-order remains open. No change to the vehicle force or control laws.
+[MCR-15](MCR-15-VIEWS.md#later-starts-and-the-shared-scene) later
+identified the bank writer and depth flags. It emits once before
+projecting the samples into each Championship view. The two views
+from the original Fun capture still need a separate comparison.
+These changes leave the vehicle force and control laws intact.
 
 The [garage launch checks](../../docs/QA-HARNESS.md#native-versus-controller)
 use course 0, model 7, paint 8, Hard, 162,000 credits and seed 10000.

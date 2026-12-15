@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mcr/app/frontend_garage.hpp"
+#include "mcr/formats/asphalt_duell_profile.hpp"
 
 #include <array>
 #include <cstddef>
@@ -72,12 +73,13 @@ struct NetworkPanelReport {
     bool surrendered{};
 };
 
-// Post-race screens 0x7C, 0x87, 0x91 and 0x93. Versus and Fun populate rows
-// on return. Qualification and league changes still require diagnostic input.
+// RaceSession publishes results for screens 0x7C, 0x87, 0x91 and 0x93.
+// Any eliminated local drivers see their notices before the final outcome.
 enum class PostRaceOutcome : std::uint8_t {
     none,           // The rating returns to the game menu.
     not_qualified,  // The rating leads to 0x91.
     new_league,     // The rating leads to 0x93.
+    winner,
 };
 
 struct PostRaceRow {
@@ -101,6 +103,11 @@ struct PostRaceReport {
     std::uint32_t race{1U};
     std::uint8_t qualifying_places{};  // Rating rows drawn in green.
     PostRaceOutcome outcome{PostRaceOutcome::none};
+    std::uint8_t league{};
+    std::vector<std::string> eliminated;
+    std::size_t failure_index{};
+    std::size_t ending_playbacks{};
+    std::optional<formats::AsphaltDuellSavedChampionship> promotion;
 };
 
 enum class SinglePlayerChoice : std::uint8_t {
@@ -186,6 +193,10 @@ struct SavedChampionship {
     std::int32_t credits{};
     std::uint8_t emblem{};
     VehicleLoadout loadout{};
+    // Preserve all eight participants and the name cursor. The fields above
+    // are the setup screen and garage projection for participant zero.
+    std::optional<formats::AsphaltDuellSavedChampionship> roster;
+    bool promoted{}; // Only a single-player promotion may replace these bytes.
 };
 
 // Car and money of a local player while another one has the turn.
@@ -259,9 +270,16 @@ struct FrontendNavigationState {
     std::uint8_t fun_money_step{};
     std::int32_t championship_credits{11500};
     // Saved championship of each driver and the league (0..7) of the current
-    // game. Native has no championship race, so it never creates a save.
+    // game. The last promotion snapshot stays separate from live garage edits.
     std::array<SavedChampionship, 8U> saved_championships{};
+    std::array<std::int32_t, frontend_local_player_limit> championship_points{};
+    std::array<std::uint8_t, frontend_local_player_limit> championship_rank{1, 2, 3, 4};
+    // The original rank label tracks participant zero even after a local elimination.
+    std::uint8_t championship_menu_rank{1U};
+    std::array<std::uint8_t, frontend_local_player_limit> championship_slots{
+        frontend_no_player, frontend_no_player, frontend_no_player, frontend_no_player};
     std::uint8_t championship_league{};
+    std::uint8_t championship_race{}; // zero-based within the league
     // The championship came from the split screen: its game menu shows the
     // points needed instead of the rank (RVA 0x1c513).
     bool split_championship{};

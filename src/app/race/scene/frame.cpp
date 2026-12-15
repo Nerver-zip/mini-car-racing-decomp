@@ -1,6 +1,7 @@
 #include "compositor.hpp"
 #include "drive.hpp"
 #include "projection.hpp"
+#include "race/random.hpp"
 
 #include "mcr/render/scene_state.hpp"
 #include "mcr/render/time_trial_hud.hpp"
@@ -22,6 +23,16 @@ namespace mcr::app::race {
 void DriveScene::update_original_scene(const simulation::OriginalVehicleState &stepped_state,
                                        const simulation::SkidMarkPool &active_skid_marks,
                                        const simulation::OriginalSmokePool &active_smoke_pool) {
+    render_smoke_pool = &active_smoke_pool;
+    const auto &flame_bank = viewer.sprites.slot12_sprite_bank;
+    simulation::emit_nitro_flames(fleet.effect_sources(stepped_state),
+                                  flame_bank ? flame_bank->frame_count : 0,
+                                  process_fun_cosmetic_rng().state(), visuals.nitro_flames);
+    if (split_championship()) {
+        skids.synchronize(active_skid_marks);
+        skids.trails.begin_frame();
+        return;
+    }
     if (std::getenv("MCR_QA_FUN_SWARMER_MATCH") != nullptr ||
         std::getenv("MCR_QA_FUN_HOMING_MATCH") != nullptr ||
         std::getenv("MCR_QA_FUN_EMP_SAME_MODEL") != nullptr ||
@@ -36,6 +47,7 @@ void DriveScene::update_original_scene(const simulation::OriginalVehicleState &s
     // integrates past death must not move the presentation camera.
     const auto &active_state = hud.display_destroyed ? hud.frozen_state : stepped_state;
     ++scene_profile.scene_updates;
+    viewer.renderer.replace_race_tracers({});
     viewer.renderer.replace_race_weapon_quads({});
     viewer.renderer.replace_race_weapon_meshes({});
     viewer.renderer.replace_race_debris({});
@@ -128,7 +140,7 @@ void DriveScene::project_vehicle(const simulation::OriginalVehicleState &active_
         throw std::runtime_error("inferred A1 vehicle bounds cannot be centered safely");
     }
     if (!apply_race_viewport(placed, static_cast<std::int32_t>(raster_width),
-                             static_cast<std::int32_t>(raster_height), (*viewport_offsets)[0],
+                             static_cast<std::int32_t>(viewport_height), (*viewport_offsets)[0],
                              (*viewport_offsets)[1])) {
         throw std::runtime_error("following-camera vehicle projection left the A1 viewport");
     }
@@ -213,14 +225,14 @@ void DriveScene::project_vehicle(const simulation::OriginalVehicleState &active_
         viewer.vehicle.payload, *viewer.vehicle.mesh.native_wheels, captured_a1_main_matrix(),
         viewer.vehicle.prepared_race_body_source->z_alignment_reference, body_angles.heading,
         shadow_pose.pitch, shadow_pose.roll, shadow_pose.height_above_ground,
-        (*viewport_offsets)[0], (*viewport_offsets)[1], static_cast<std::int32_t>(raster_width),
-        static_cast<std::int32_t>(raster_height));
+            (*viewport_offsets)[0], (*viewport_offsets)[1], static_cast<std::int32_t>(raster_width),
+            static_cast<std::int32_t>(viewport_height));
     // FUN_00413a10 shadow layer selection: 0x7U for ground (layer 0),
     // 0x5U for elevated road/bridges (layer != 0).
     const std::uint16_t shadow_vis_mask = (active_state.surface_material == 0) ? 0x7U : 0x5U;
     if (!submit_projected_ground_shadow(
             viewer.renderer, viewer.course.visibility, viewer.course.camera, shadow,
-            static_cast<std::int32_t>(raster_width), static_cast<std::int32_t>(raster_height),
+            static_cast<std::int32_t>(raster_width), static_cast<std::int32_t>(viewport_height),
             shadow_vis_mask,
             // FUN_0044c953 loads metadata word 39 as the course color;
             // Fun and Versus honor the profile. Time Trial forces alpha.
@@ -295,7 +307,7 @@ void DriveScene::project_smoke(const simulation::OriginalVehicleState &active_st
         }
         auto wheel_quads = render::build_native_smoke_ribbon_quads(
             inputs, camera_matrix, smoke_offsets, viewer.course.camera[0], viewer.course.camera[1],
-            static_cast<std::int32_t>(raster_width), static_cast<std::int32_t>(raster_height),
+            static_cast<std::int32_t>(raster_width), static_cast<std::int32_t>(viewport_height),
             smoke_visibility_grid ? &*smoke_visibility_grid : nullptr);
         if (wheel >= active_smoke_pool.reserved_emitters() && smoke_positions[wheel]) {
             const auto &position = *smoke_positions[wheel];

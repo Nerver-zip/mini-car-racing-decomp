@@ -114,9 +114,51 @@ void run(const Launch& test, bool fatal = false) {
     if (fatal)
         check(race.results().award({3, 0, true}, 0).kills == 1, test, 612, 3, "kill credit");
 }
+// An ordinary line facing each way, one in each lane. Both drivers
+// accelerate along +X. Only the second driver crosses from the wrong side.
+void direction_is_local() {
+    std::array<RaceDriverSetup, 2> grid{};
+    for (std::size_t i = 0; i < grid.size(); ++i) {
+        auto& d = grid[i];
+        d.parameters = OriginalVehicleParameters::from_model_index(0, 0, 0, 0);
+        d.parameters.model_contact_anchors.emplace();
+        d.collision = {{-.045F, .045F, -.1F, .1F}, 2.25F};
+        d.car.pos_x = -2;
+        d.car.pos_y = i ? 1 : -1;
+        d.car.forward_x = 1;
+        d.car.face_id = 0;
+        d.car.car_active = true;
+        d.car.current_health = d.car.max_health = d.route.max_health = 60;
+        d.route.start_stage = kCountdownGreenStage;
+        d.route.laps = 3;
+        d.route.probe_half_extent = 0.1F;
+        d.route.segments = {{-1.8F, 0, -1.8F, -2}, {-1.8F, 0, -1.8F, 2}};
+    }
+    grid[1].computer_controlled = true;
+    grid[1].controller = original_cpu_parameters(easy.profiles[0], easy.difficulty).value();
+    const auto world = road();
+    OpponentCourseNavigation navigation;
+    navigation.links.resize(2);
+    navigation.navigation_vectors.resize(2, {6, 1, 0, 1, 0});
+    RaceDrivers race(world, grid, navigation);
+    std::array<RaceRequest, 2> inputs{};
+    inputs[0].input.throttle = 1;
+    for (int tick = -1; tick < 420; ++tick) {
+        (void)race.step(inputs);
+        const auto& human = race.session(0).driver();
+        check(human.wrong_way_ticks == 0, easy, tick, 0, "opponent warning leaked");
+        if (race.session(1).driver().wrong_way()) {
+            check(human.last_segment == 0 && race.session(1).driver().last_segment == 1,
+                  easy, tick, 1, "lane crossing");
+            return;
+        }
+    }
+    throw std::runtime_error("CPU never raised a direction warning");
+}
 } // namespace
 
 int main() try {
+    direction_is_local();
     run(easy);
     run(hard);
     run(hard, true);

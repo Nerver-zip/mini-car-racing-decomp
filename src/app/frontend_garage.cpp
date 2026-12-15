@@ -10,19 +10,14 @@
 namespace mcr::app {
 namespace {
 
-using Ladder = std::array<std::int32_t, garage_maximum_level>;
-
-constexpr Ladder motor_prices{5000, 6000, 7000, 8000, 9000};
-constexpr Ladder armor_prices{2000, 2500, 3000, 3500, 4000};
-constexpr Ladder tire_prices{2500, 3000, 3500, 4000, 4500};
-constexpr Ladder nitro_prices{2000, 2500, 3000, 3500, 4000};
-
-// List order, left to right.
-constexpr std::array<std::int32_t, 9U> weapon_prices{
-    750, 1200, 1000, 1100, 1200, 3000, 3500, 4000, 3500};
-constexpr std::array<std::int32_t, 5U> defense_prices{1500, 1200, 1200, 2500,
-                                                      3500};
-constexpr std::array<std::int32_t, 4U> special_prices{3300, 4000, 1000, 2000};
+using vehicle_catalog::armor_prices;
+using vehicle_catalog::motor_prices;
+using vehicle_catalog::nitro_prices;
+using vehicle_catalog::rear_prices;
+using vehicle_catalog::special_prices;
+using vehicle_catalog::tire_prices;
+using Ladder = vehicle_catalog::UpgradePrices;
+static_assert(garage_maximum_level == Ladder{}.size());
 
 constexpr std::size_t jumpjet_cell = 2U;
 constexpr std::size_t nitro_cell = 3U;
@@ -53,8 +48,8 @@ constexpr std::array<std::string_view, 4U> special_texts{
 [[nodiscard]] std::int32_t base_price(GarageCategory category,
                                       std::size_t cell) noexcept {
     switch (category) {
-    case GarageCategory::weapons: return weapon_prices[cell];
-    case GarageCategory::defense: return defense_prices[cell];
+    case GarageCategory::weapons: return vehicle_catalog::front_prices[frontend_weapon_order[cell]];
+    case GarageCategory::defense: return rear_prices[cell];
     case GarageCategory::special: return special_prices[cell];
     }
     return 0;
@@ -148,8 +143,8 @@ template <typename Loadout>
 }  // namespace
 
 std::size_t garage_item_count(GarageCategory category) noexcept {
-    return category == GarageCategory::weapons   ? weapon_prices.size()
-           : category == GarageCategory::defense ? defense_prices.size()
+    return category == GarageCategory::weapons   ? frontend_weapon_order.size()
+           : category == GarageCategory::defense ? rear_prices.size()
                                                  : special_prices.size();
 }
 
@@ -335,6 +330,16 @@ std::int32_t garage_money_spent(const VehicleLoadout& loadout) noexcept {
     for (std::size_t i = 0U; i <= static_cast<std::size_t>(GarageSlot::tires);
          ++i) {
         const auto slot = static_cast<GarageSlot>(i);
+        if (slot == GarageSlot::back) {
+            // FUN_0044fce0 sums the live count, including extra CPU purchases
+            // after a restore. Human garage purchases still stop at level five.
+            for (std::uint32_t step = 0; step < loadout.back.level; ++step) {
+                const auto price = vehicle_catalog::rear_price(loadout.back.cell, step);
+                if (!price) break;
+                total += *price;
+            }
+            continue;
+        }
         const std::uint8_t level = std::min(garage_slot_level(loadout, slot),
                                             garage_maximum_level);
         for (std::uint8_t step = 0U; step < level; ++step) {

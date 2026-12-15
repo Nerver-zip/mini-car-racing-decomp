@@ -96,10 +96,18 @@ list cells `0..8` hold ids `4, 0, 3, 2, 8, 6, 5, 1, 7`. Rear item ids equal
 their cells.
 
 The race number, points and car damage are not stored. Native decodes every
-field and refuses the whole save when one is out of range (a native choice; the
-original tests only byte `0x7e`). The ranges used are league `<= 7`,
+field and refuses the whole save when one is out of range. This is a native
+choice. The original tests only byte `0x7e`. The ranges used are league `<= 7`,
 difficulty `<= 2`, cursor `<= 64`, money `>= 0`, name index `-1..63`, start slot
-`0..7`, levels `0..5` and the ids above.
+`0..7`, levels `0..5` and the IDs above, with one exception.
+
+After loading a promotion the original can rebuild a CPU's rear purchase
+queue from a lower counter than its installed level. For CPU rows 1–7
+with a nonnegative name index, the maximum stored rear level by item ID
+0–4 is **9, 6, 6, 9, 5** respectively. The count still occupies a single
+32-bit word. The [restore observations](../analysis/evidence/MCR-15-RESTORE.md#rear-levels-after-a-restore)
+and [prepared purchase tests](../analysis/evidence/MCR-15-ROSTER.md#prepared-shopping-comparison)
+cover these bounds. Human rows keep the five-level limit.
 
 ## Record update
 
@@ -195,8 +203,7 @@ emblem for `charlie` and set a course 0 record (SHA-256 of the file
 - One native error was corrected: native had written `0xff` at `+0x7d` of the
   vacated record.
 
-The previous prefix profile was restored afterwards. The saved championship is
-not covered, because native never writes one.
+The previous prefix profile was restored afterwards. This run did not exercise a promotion save.
 
 ## Native implementation
 
@@ -221,7 +228,7 @@ byte-identical to the frame rendered with the expected explicit centisecond
 value (1000, 1400, 1500 and 4400).
 
 `mcr::formats::AsphaltDuellSaveFile` is the read-modify-write view used for
-persistence. `has_championship`, `championship` and `erase_championship` cover
+persistence. `has_championship`, `championship`, `set_championship` and `erase_championship` cover
 the saved championship. It rebuilds the default buffer of `FUN_0044fdf0`, edits the fields
 above and preserves every other byte. For each captured one-driver profile,
 default records plus one added driver of the same name reproduce the whole
@@ -230,8 +237,9 @@ completed a Time Trial setup.
 
 ## Limitations
 
-- Header bytes `+0x8` and `+0xf` are preserved but not interpreted. Native
-  never creates a saved championship; its only write there clears byte `0x7e`.
+- Header bytes `+0x8` and `+0xf` are preserved but not interpreted. The
+  [snapshot encoder](../analysis/evidence/MCR-15-SETUP.md#save-adapter) validates the entire
+  record before changing it. Automatic writes at promotion remain open.
 - The mapping from the five non-direction bindings to named controls has not
   been verified against the original's control dispatch.
 - The name editor keeps at most 16 characters, and only while the name is

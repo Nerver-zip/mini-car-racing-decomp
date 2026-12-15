@@ -862,6 +862,35 @@ void test_substitution() {
     }
 }
 
+void test_remote_barrier_audio() {
+    const auto world = barrier_course(40.F);
+    std::array<RaceDriverSetup, 2> grid{};
+    for (unsigned i = 0; i < grid.size(); ++i) {
+        auto& spec = grid[i];
+        spec.car = car_at(-35., i ? 1. : -1., 3.14159265358979323846);
+        spec.parameters = fixture_params();
+        spec.collision = box_inputs();
+        spec.route.start_stage = 3;
+        spec.computer_controlled = i == 1;
+    }
+    RaceDrivers race(world, grid);
+    std::array<RaceRequest, 2> requests{};
+    requests[1].input.throttle = 1.F;
+    unsigned voices = 0;
+    for (int t = -1; t < 1200 && !voices; ++t) {
+        (void)race.step(requests);
+        for (const auto& cue : race.cues()) {
+            if (cue.cue != mcr::audio::CombatCue::collision_barrier) continue;
+            ++voices;
+            check(race.car(1).barrier_sound_this_tick && cue.source_participant == 1 &&
+                  cue.has_position && cue.position[1] > 0 &&
+                  cue.volume == race.car(1).barrier_sound_level,
+                  "remote wall sound retains the contact position and level");
+        }
+    }
+    check(voices == 1, "one remote wall impact reaches the fleet audio channel");
+}
+
 void test_versus_finish_audio() {
     // Two separate lanes, start, checkpoint, finish. The lap limit is one
     // while the participant count is two.
@@ -879,13 +908,25 @@ void test_versus_finish_audio() {
         spec.collision = box_inputs();
         spec.computer_controlled = i == 1;
     }
+    grid[0].inventory.front[0].multiplier = 1; // missing ID
+    grid[0].rear_id = 0; // zero capacity
+    grid[0].inventory.extra_capacity = 1;
+    grid[1].front_ids[2] = 0;
+    grid[1].inventory.front[2] = {1, 10, 0};
+    grid[0].car.oil_spin_dir = -1.0F;
+    grid[1].car.oil_spin_dir = 0.0625F;
     RaceDrivers race(world, grid);
     std::array<RaceRequest, 2> requests{};
-    unsigned first = 0, last = 0;
+    unsigned first = 0, last = 0, refills = 0;
     for (int tick = -1; tick < 500; ++tick) {
         for (auto& request : requests) request.input.throttle = tick >= 0;
         (void)race.step(requests);
         for (const auto& cue : race.cues()) {
+            if (cue.cue == mcr::audio::CombatCue::ammo_pickup) {
+                ++refills;
+                check(cue.has_position && cue.position[1] > 0 && !race.session(1).finished(),
+                      "only the equipped driver requests 419 on the initial crossing");
+            }
             if (cue.cue == mcr::audio::CombatCue::segment_362) {
                 ++first;
                 check(cue.has_position && cue.position[1] < 0 && cue.volume == 255 &&
@@ -898,7 +939,12 @@ void test_versus_finish_audio() {
             }
         }
     }
+    check(refills == 1, "lap refill cue excludes the finish and runout");
     check(first == 1 && last == 1, "finish cues occur once through the runout");
+    VersusGridState next;
+    (void)race.circuit_results(next);
+    check(next.drivers[0].oil_spin_dir == -1.0F && next.drivers[1].oil_spin_dir == 0.0625F,
+          "a new race retains each car's spin increment independently of grid order");
     // 0x408521 clears +0x89c at the lock, even on the CPU hold path.
     // Exercise both a sixth-tick human poll and a CPU-only tick.
     for (auto& spec : grid) {
@@ -950,6 +996,33 @@ void test_versus_stuck_damage() {
     check(car.current_health == 59 && car.fun_last_damage_source == -1 &&
           car.fun_recent_damage_ticks == 39 && race.inventory(1).special_remaining == 1,
           "recovery damage precedes the motion countdown and retains protection");
+}
+
+void test_render_anchors_follow_local_owners() {
+    // The fourth driver in the local destruction capture remains a
+    // camera subject. Put a CPU in row zero to exercise both directions.
+    std::array<RaceDriverSetup, 4> grid{};
+    for (std::size_t i = 0; i < grid.size(); ++i) {
+        auto& driver = grid[i];
+        driver.car = car_at(1.0 + 0x1.8p-25, static_cast<double>(i), 0.0);
+        driver.car.car_active = i == 2;
+        driver.computer_controlled = i == 0 || i == 2;
+        driver.parameters = fixture_params();
+        driver.parameters.model_contact_anchors.emplace();
+        driver.parameters.model_contact_anchors->center_offset = 0.125F;
+        driver.collision = box_inputs();
+        driver.previous_render_anchor = {-2., -2., -2.};
+    }
+    RaceDrivers race(ground_course(5.F), grid);
+    check(race.render_anchor(3)[0] == -2., "attached effects see the previous frame first");
+    race.publish_render_anchors();
+    check(race.render_anchor(0) == grid[0].previous_render_anchor,
+          "an inactive computer retains its anchor even in row zero");
+    check(race.render_anchor(2)[0] == 0.875, "the active mesh uses float inputs");
+    for (auto i : {1U, 3U}) {
+        check(race.render_anchor(i)[0] == std::nextafter(0.875F, 1.F) &&
+              race.render_anchor(i)[1] == i, "each inactive local camera publishes its own anchor");
+    }
 }
 
 void test_versus_destruction_cause() {
@@ -1178,8 +1251,10 @@ void test_versus_equipment() {
 }
 
 int main() {
+    test_remote_barrier_audio();
     test_versus_finish_audio();
     test_versus_stuck_damage();
+    test_render_anchors_follow_local_owners();
     test_versus_destruction_cause();
     test_versus_smoke_order();
     test_driver_damage_smoke();

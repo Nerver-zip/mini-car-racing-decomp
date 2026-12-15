@@ -44,11 +44,13 @@ Menu::Texture Menu::create_canvas(SDL_Renderer *renderer) {
     return canvas_texture;
 }
 
-Menu::Menu(SDL_Window *window, const MenuAssets &media, FrontendNavigationState &state,
+Menu::Menu(SDL_Window *window, SDL_Renderer *renderer, const MenuAssets &media,
+           FrontendNavigationState &state,
            RaceSession &races, std::size_t &capture_sequence_index, std::function<void()> persist)
     : window(window), media(media), state(state), races(races),
       capture_sequence_index(capture_sequence_index), persist(std::move(persist)),
-      renderer(create_renderer(window)), canvas_texture(create_canvas(renderer.get())) {
+      renderer(renderer),
+      canvas_texture(create_canvas(renderer)) {
     // The game hides the system pointer and draws its own on top of every
     // screen. Captures leave it out unless a QA frame is fixed.
     (void)SDL_HideCursor();
@@ -60,7 +62,6 @@ Menu::~Menu() {
     vehicle_preview.reset();
     canvas_texture.reset();
     if (text_input_active) (void)SDL_StopTextInput(window);
-    renderer.reset();
 }
 
 int Menu::play_sound(const audio::AudioClip &clip) {
@@ -102,7 +103,7 @@ Menu::Result Menu::run(bool play_intro) {
         std::optional<std::filesystem::path> intro_capture_sequence;
         if (capture_sequence) intro_capture_sequence = capture_sequence_env;
         const auto result = play_native_intro(
-            renderer.get(), audio_backend, media.intro_media, media.intro_container,
+            renderer, audio_backend, media.intro_media, media.intro_container,
             state.sound_volume, intro_capture, intro_capture_sequence, capture_sequence_index);
         if (result != IntroEnd::quit) {
             play_sound(media.slide_sound);
@@ -163,7 +164,7 @@ Menu::Result Menu::run(bool play_intro) {
         bool pointer_moved = tick && mouse.has_value();
         if (event.type == SDL_EVENT_MOUSE_MOTION || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
             SDL_Event logical = event;
-            (void)SDL_ConvertEventToRenderCoordinates(renderer.get(), &logical);
+            (void)SDL_ConvertEventToRenderCoordinates(renderer, &logical);
             mouse = logical.type == SDL_EVENT_MOUSE_MOTION
                         ? std::pair{static_cast<int>(logical.motion.x),
                                     static_cast<int>(logical.motion.y)}
@@ -174,7 +175,8 @@ Menu::Result Menu::run(bool play_intro) {
             mouse.reset();
             pointer_moved = true;
         }
-        if (event.type == SDL_EVENT_QUIT) return Result::quit;
+        if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
+            return Result::quit;
         const bool redraw = handle_event(event) || garage_moved || (tick && showing_preview);
         // Pointer motion never changes the screen, so its frames may wait
         // for the next refresh; every other change is drawn at once.

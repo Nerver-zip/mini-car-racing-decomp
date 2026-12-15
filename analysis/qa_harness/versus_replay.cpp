@@ -63,7 +63,8 @@ int main(int argc, char** argv) try {
     int end;
     const bool script = argc == 3 && std::string_view(argv[2]) == "--script";
     const bool offline = (argc == 3 || argc == 4) && std::string_view(argv[2]) == "--offline";
-    const bool live = (argc == 3 || argc == 4) && std::string_view(argv[2]) == "--live";
+    const bool direction = argc == 3 && std::string_view(argv[2]) == "--direction";
+    const bool live = direction || ((argc == 3 || argc == 4) && std::string_view(argv[2]) == "--live");
     if ((argc != 2 && !script && !offline && !live) || !(std::cin >> end) || end < 0 || end > 4000)
         throw std::runtime_error("expected DAT path and bounded command stream");
     const bool holdout = argc == 4 && std::string_view(argv[3]) == "course4";
@@ -158,6 +159,14 @@ int main(int argc, char** argv) try {
             }
             if (rematch) qa::emit_versus_finish(t, race);
             const auto events = race.step(requests);
+            if (direction) {
+                std::cout << "W," << t;
+                for (int id : {0, 1}) {
+                    const auto& driver = race.session(id).driver();
+                    std::cout << ',' << driver.wrong_way_ticks << ',' << driver.wrong_way();
+                }
+                std::cout << '\n';
+            }
             if (rematch && race.results().race_finished() != (!second && t == end))
                 throw std::runtime_error("unexpected race finish at tick " + std::to_string(t));
             if (live) qa::emit_cpu_decision("N", t, race.decision(1));
@@ -172,21 +181,7 @@ int main(int argc, char** argv) try {
                 std::cout << "E," << t << ',' << +hit.attacker << ',' << +hit.victim << ','
                           << fun_front_weapon_definition(hit.weapon_id)->damage << ',' << hit.blocked << '\n';
             if (combat && t >= 0) qa::emit_versus_shots(t, race);
-            if ((gear || jump) && t >= 0) {
-                const auto& pool = race.rear_world().object_clock().pool;
-                std::array<int, FunRearObjectPool::capacity> owners;
-                owners.fill(255);
-                for (const auto& mine : race.rear_world().mines()) owners.at(mine.slot) = mine.deployer;
-                std::cout << "G," << t << ',' << pool.active_count() << '\n';
-                for (std::size_t i = 0; i < owners.size(); ++i) {
-                    const auto& object = pool.at(i);
-                    if (object.timer < 0) continue;
-                    const auto animation = object.pickup_animation();
-                    std::cout << "W," << t << ',' << i << ',' << object.x << ',' << object.y << ','
-                              << object.z << ',' << object.kind << ',' << object.timer << ','
-                              << owners[i] << ',' << +animation.frame << ',' << +animation.remaining << '\n';
-                }
-            }
+            if ((gear || jump) && t >= 0) qa::emit_circuit_objects(t, race);
             emit_equipment(t);
             emit(t, 0, race);
             emit(t, 1, race);

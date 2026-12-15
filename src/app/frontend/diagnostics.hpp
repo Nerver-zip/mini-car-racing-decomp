@@ -10,6 +10,19 @@
 
 namespace mcr::app::frontend {
 
+// Outlives the window so the trace also covers shutdown.
+class WindowTrace {
+  public:
+    WindowTrace();
+    ~WindowTrace();
+    WindowTrace(const WindowTrace &) = delete;
+    WindowTrace &operator=(const WindowTrace &) = delete;
+    void log(SDL_Window *window, const char *phase) const;
+
+  private:
+    bool active_{};
+};
+
 void configure_diagnostics(FrontendNavigationState &state);
 void log_screen(const FrontendNavigationState &state);
 [[nodiscard]] GarageFrames fixed_garage_frames(std::string_view value);

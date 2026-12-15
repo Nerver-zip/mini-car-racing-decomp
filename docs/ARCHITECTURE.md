@@ -59,9 +59,10 @@ mini-car-racing                           mcr_race_viewer
 1. [main.cpp](../src/app/main.cpp) resolves paths. The
    [native frontend](../src/app/native_frontend.cpp) owns the profile,
    `FrontendNavigationState`, `RaceSession`, decoded menu media and SDL
-   window across visits. A [Menu](../src/app/frontend/menu.cpp) owns its
-   renderer for one visit. The renderer is released before the race takes
-   the window and recreated on return.
+   window across visits. The application creates the SDL renderer while that
+   window is hidden and retains it across all menu visits and race GL contexts.
+   A [Menu](../src/app/frontend/menu.cpp) owns its screen textures and state
+   for one visit.
 2. [Events](../src/app/frontend/events.cpp) translate an input into an
    [action](../include/mcr/app/frontend_navigation.hpp). Navigation updates
    [menu state](../include/mcr/app/frontend_state.hpp) and returns a transition
@@ -82,12 +83,21 @@ mini-car-racing                           mcr_race_viewer
    reports whether to persist the profile. A finished Time Trial attempt
    can improve a record before a later attempt is cancelled.
 
-For a new mode, trace the original start and return paths first. Keep
-cross-race data in the session, per-update rules in simulation and on-disk
-translation in the profile adapter. The current
-[Championship screens](../src/app/frontend/screens/championship.cpp) and
-[garage actions](../src/app/frontend/garage_actions.cpp) are useful starting
-points. An existing menu name alone does not establish shared mode rules.
+[ChampionshipSession](../src/app/championship_session.cpp) owns the eight
+participants across races. `RaceSession::prepare` stages the active roster
+in the race record and maps each local driver's controls to a stable row.
+The session keeps the last committed state until the launch returns. A
+failed launch returns to the initiating screen without committing CPU
+purchases, RNG draws or awards. Each launch can publish its results once.
+[RaceDrivers](../src/simulation/race_driver.cpp) runs the shared Versus and
+Championship grid. Both use the same `VersusResults` award calculation and
+next-grid carry path, keeping per-race accounting in one implementation. The
+[ledger](../include/mcr/simulation/championship_rewards.hpp) and
+[qualification](../include/mcr/simulation/championship_progress.hpp) run
+without SDL or profile I/O. Rating acknowledgement stages an eligible Single
+Player promotion through the [profile adapter](../src/app/frontend_profile.cpp).
+[Viewport layout](../include/mcr/app/championship_viewports.hpp) maps seats
+to cameras and HUDs. The simulation advances once for the whole grid.
 
 ### Tick and frame lifetime
 

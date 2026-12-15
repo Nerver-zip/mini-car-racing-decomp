@@ -101,7 +101,7 @@ void compose_overall_rating(Canvas &canvas, const FrontendComposeAssets &assets,
                  "Ranking after " + std::to_string(state.post_race.race) +
                      (local ? " races" : " of 10 races"),
                  {174, 80, 291, 23});
-    if (!local) canvas.label(font, "League: " + league_name(state), {174, 108, 291, 23});
+    if (!local) canvas.label(font, "League: " + championship_league_name(state.post_race.league), {174, 108, 291, 23});
     for (std::size_t i = 0U; i < state.post_race.rows.size() && i < 8U; ++i) {
         const auto &row = state.post_race.rows[i];
         const int y = 144 + 25 * static_cast<int>(i);

@@ -489,11 +489,7 @@ private:
                 // FUN_0040fcd0 0x40fcff / 0x40fe2c: slot 13 at the object, flag 1 (captured).
                 result.impact_spawns.push_back({13U, {mine.x, mine.y, mine.z}, mine.layer});
                 record_fun_damage_penalty(car, mine.deployer, target.participant);
-                const float sine = static_cast<float>(std::sin(car.pitch));
-                const float forward_speed = static_cast<float>(
-                    car.forward_x * car.vel_x + car.forward_y * car.vel_y);
-                const float vertical_component = forward_speed * sine;
-                car.vel_z = static_cast<double>(vertical_component) + static_cast<double>(0.55F);
+                car.launch_vertical(0.55F);
                 if (car.current_health >= 0) {
                     apply_fun_impact_impulse(car, {mine.x, mine.y, mine.z}, 1.0F);
                 }

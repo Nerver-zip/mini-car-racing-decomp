@@ -63,26 +63,38 @@ int run_native_frontend(const std::filesystem::path &dat_path,
         throw std::runtime_error("SDL OpenGL attribute setup failed: " +
                                  std::string(SDL_GetError()));
     }
-    // Keep the same window for the frontend and race. The renderer is released
-    // before handing the window to the race OpenGL context and recreated on return.
+    // SDL may replace a window during renderer creation when it needs a
+    // graphics-API-compatible surface. Create it while hidden, then retain the
+    // renderer across race context handoffs to keep the visible native window.
+    frontend::WindowTrace trace;
     auto owned_window = std::unique_ptr<SDL_Window, decltype(&SDL_DestroyWindow)>(
         SDL_CreateWindow("Asphalt Duell", render::frontend_width, render::frontend_height,
-                         SDL_WINDOW_OPENGL),
+                         SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN),
         &SDL_DestroyWindow);
     if (!owned_window) {
         throw std::runtime_error("could not create frontend window: " +
                                  std::string(SDL_GetError()));
     }
     SDL_Window *window = owned_window.get();
+    auto menu_renderer = frontend::Menu::create_renderer(window);
+    if (!SDL_ShowWindow(window)) {
+        throw std::runtime_error("could not show frontend window: " +
+                                 std::string(SDL_GetError()));
+    }
+    trace.log(window, "renderer-created");
     for (;;) {
-        // The temporary releases the menu renderer before we enter play_race.
+        // Keep the renderer alive with the window so SDL never replaces the
+        // native window when a menu visit begins or ends.
         const auto result =
-            frontend::Menu(window, media, state, races, capture_sequence_index, persist)
+            frontend::Menu(window, menu_renderer.get(), media, state, races,
+                           capture_sequence_index, persist)
                 .run(intro_pending);
         intro_pending = false;
         persist();
         if (result == frontend::Menu::Result::quit) break;
+        trace.log(window, "enter-race");
         const auto outcome = frontend::play_race(state, races, dat_path, system_font8_path, window);
+        trace.log(window, "return-from-race");
         if (outcome.save_profile) persist();
         if (!outcome.keep_running) break;
     }

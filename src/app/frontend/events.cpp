@@ -1,4 +1,5 @@
 #include "menu.hpp"
+#include "ending.hpp"
 #include "race.hpp"
 
 #include "mcr/app/frontend_compose.hpp"
@@ -67,7 +68,8 @@ void Menu::activate_control(const FrontendControl &control, std::optional<float>
         transition = apply_frontend_action(state, control.action);
         launch_race = transition.effect == FrontendEffect::launch_time_trial ||
                       transition.effect == FrontendEffect::launch_fun_sandbox ||
-                      transition.effect == FrontendEffect::launch_versus;
+                      transition.effect == FrontendEffect::launch_versus ||
+                      transition.effect == FrontendEffect::launch_championship;
         quit_process = transition.effect == FrontendEffect::quit_application;
     }
     // Selector 6 constructs CPU rows on entering vehicle selection
@@ -76,6 +78,25 @@ void Menu::activate_control(const FrontendControl &control, std::optional<float>
         transition.to == FrontendScreen::vehicle_selector && state.local_player_count == 1 &&
         !state.network_session) {
         races.begin_versus(state, frontend::versus_seed());
+    }
+    const bool new_campaign = transition.from == FrontendScreen::championship_options &&
+                              transition.to == FrontendScreen::vehicle_selector;
+    const bool loaded_campaign = transition.from == FrontendScreen::single_player_setup &&
+                                 transition.to == FrontendScreen::championship_menu;
+    if ((new_campaign || loaded_campaign) && !state.network_session)
+        races.begin_championship(state, frontend::versus_seed());
+    if (transition.to == FrontendScreen::main_menu &&
+        (transition.from == FrontendScreen::overall_rating ||
+         transition.from == FrontendScreen::not_qualified)) {
+        auto &remaining = state.post_race.ending_playbacks;
+        while (remaining > 0) {
+            --remaining;
+            if (play_native_championship_ending(renderer, audio_backend, media.dat_path,
+                                                state.sound_volume) == IntroEnd::quit) {
+                quit_process = true;
+                return;
+            }
+        }
     }
     // After a purchase the menu opens with its default focus.
     if (control.action == FrontendAction::buy_selected_vehicle &&
@@ -113,7 +134,22 @@ void Menu::edit_name(unsigned char character) {
                                     });
 }
 
+void Menu::cancel_presses() noexcept {
+    enter_pressed = mouse_pressed = -1;
+    mouse_over_pressed = volume_dragging = false;
+    dragged_slider.reset();
+}
+
 bool Menu::handle_event(SDL_Event &event) {
+    const bool enter_up = event.type == SDL_EVENT_KEY_UP &&
+                          frontend_key(event.key.key) == FrontendKey::enter;
+    const bool left_up = event.type == SDL_EVENT_MOUSE_BUTTON_UP &&
+                         event.button.button == SDL_BUTTON_LEFT;
+    if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST ||
+        ((enter_up || left_up) && SDL_GetKeyboardFocus() != window)) {
+        cancel_presses();
+        return true;
+    }
     if (event.type == SDL_EVENT_WINDOW_EXPOSED || event.type == SDL_EVENT_WINDOW_RESIZED)
         return true;
     if (event.type == SDL_EVENT_TEXT_INPUT &&
@@ -129,13 +165,11 @@ bool Menu::handle_event(SDL_Event &event) {
         key_down(event.key);
         return true;
     }
-    if (event.type == SDL_EVENT_KEY_UP && frontend_key(event.key.key) == FrontendKey::enter)
-        return release_enter();
+    if (enter_up) return release_enter();
     if (event.type == SDL_EVENT_MOUSE_MOTION) return mouse_motion(event);
     if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button == SDL_BUTTON_LEFT)
         return mouse_down(event);
-    if (event.type == SDL_EVENT_MOUSE_BUTTON_UP && event.button.button == SDL_BUTTON_LEFT)
-        return mouse_up(event);
+    if (left_up) return mouse_up(event);
     return false;
 }
 
@@ -256,7 +290,7 @@ bool Menu::release_enter() {
 
 bool Menu::mouse_motion(SDL_Event &event) {
     bool redraw = false;
-    (void)SDL_ConvertEventToRenderCoordinates(renderer.get(), &event);
+    (void)SDL_ConvertEventToRenderCoordinates(renderer, &event);
     const auto controls = frontend_controls(state);
     if (dragged_slider) {
         activate_control(*dragged_slider, event.motion.x);
@@ -352,7 +386,7 @@ bool Menu::mouse_motion(SDL_Event &event) {
 
 bool Menu::mouse_down(SDL_Event &event) {
     bool redraw = false;
-    (void)SDL_ConvertEventToRenderCoordinates(renderer.get(), &event);
+    (void)SDL_ConvertEventToRenderCoordinates(renderer, &event);
     const auto controls = frontend_controls(state);
     for (std::size_t i = 0; i < controls.size(); ++i) {
         const auto &control = controls[i];
@@ -400,7 +434,7 @@ bool Menu::mouse_down(SDL_Event &event) {
 bool Menu::mouse_up(SDL_Event &event) {
     bool redraw = false;
     if (volume_dragging) {
-        (void)SDL_ConvertEventToRenderCoordinates(renderer.get(), &event);
+        (void)SDL_ConvertEventToRenderCoordinates(renderer, &event);
         std::optional<std::uint8_t> released;
         for (const auto &control : frontend_controls(state)) {
             const SDL_FPoint point{event.button.x, event.button.y};
@@ -419,7 +453,7 @@ bool Menu::mouse_up(SDL_Event &event) {
     volume_dragging = false;
     dragged_slider.reset();
     if (const int released = std::exchange(mouse_pressed, -1); released >= 0) {
-        (void)SDL_ConvertEventToRenderCoordinates(renderer.get(), &event);
+        (void)SDL_ConvertEventToRenderCoordinates(renderer, &event);
         const auto controls = frontend_controls(state);
         const SDL_FPoint point{event.button.x, event.button.y};
         redraw = true;

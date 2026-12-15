@@ -31,6 +31,7 @@ struct Options {
     bool executable_explicit{};
     bool frontend_session{};
     bool sandbox_course{};
+    bool championship_course{};
     bool course_explicit{};
     std::size_t initial_course{canonical_course_resource};
     std::size_t initial_model{canonical_vehicle_model};

@@ -133,27 +133,43 @@ struct FunMuzzleOrientation {
     if (!(length > 0.0F) || !std::isfinite(length)) return shots;
     count = std::min<std::size_t>(count, 500U);
     shots.reserve(count);
+    // 0x41140c..434 stores the two endpoints before interpolation.
+    // The fraction at 0x411474 stays on the 53-bit x87 stack.
+    const auto endpoint = [&](float origin_axis, float lateral_axis, double sign) {
+        const double extent = (static_cast<double>(lateral_axis) - origin_axis) * spread * 0.5;
+        return static_cast<float>(origin_axis + sign * extent);
+    };
+    const std::array<float, 3> low{
+        endpoint(origin.x, lateral_reference.x, -1.0),
+        endpoint(origin.y, lateral_reference.y, -1.0),
+        endpoint(origin.z, lateral_reference.z, -1.0)};
+    const std::array<float, 3> high{
+        endpoint(origin.x, lateral_reference.x, 1.0),
+        endpoint(origin.y, lateral_reference.y, 1.0),
+        endpoint(origin.z, lateral_reference.z, 1.0)};
     for (std::size_t i = 0; i < count; ++i) {
-        const float blend = count == 1U ? 0.0F :
-            static_cast<float>(i) / static_cast<float>(count - 1U);
-        const float offset = (0.5F - blend) * spread;
-        const formats::AsphaltDuellCoursePoint delta{
-            (lateral_reference.x - origin.x) * offset,
-            (lateral_reference.y - origin.y) * offset,
-            (lateral_reference.z - origin.z) * offset};
+        const double blend = count == 1U ? 0.0
+            : static_cast<double>(i) / static_cast<double>(count - 1U);
+        const auto axis = [&](std::size_t k) {
+            return blend * low[k] + (1.0 - blend) * high[k];
+        };
         if (directional_spread) {
-            // FUN_00411390: all positions use the muzzle; each direction
-            // normalizes the forward unit vector plus its spread offset.
-            const float x = direction.x / length + delta.x;
-            const float y = direction.y / length + delta.y;
-            const float z = direction.z / length + delta.z;
-            const float fan_length = std::sqrt(x * x + y * y + z * z);
-            if (!(fan_length > 0.0F) || !std::isfinite(fan_length)) continue;
-            shots.push_back({origin, {x / fan_length, y / fan_length, z / fan_length}, speed});
+            const float x = static_cast<float>((axis(0) - origin.x) + static_cast<double>(direction.x) / length);
+            const float y = static_cast<float>((axis(1) - origin.y) + static_cast<double>(direction.y) / length);
+            const float z = static_cast<float>((axis(2) - origin.z) + static_cast<double>(direction.z) / length);
+            // 0x411541 spills each component. The norm at 0x41156d
+            // remains in x87 until the final float direction stores.
+            const double fan_length = std::sqrt(static_cast<double>(z) * z +
+                                                static_cast<double>(y) * y +
+                                                static_cast<double>(x) * x);
+            if (!(fan_length > 0.0) || !std::isfinite(fan_length)) continue;
+            shots.push_back({origin, {static_cast<float>(x / fan_length),
+                                     static_cast<float>(y / fan_length),
+                                     static_cast<float>(z / fan_length)}, speed});
         } else {
-            shots.push_back({{origin.x + delta.x, origin.y + delta.y, origin.z + delta.z},
-                             {direction.x / length, direction.y / length, direction.z / length},
-                             speed});
+            shots.push_back({{static_cast<float>(axis(0)), static_cast<float>(axis(1)),
+                              static_cast<float>(axis(2))},
+                             {direction.x / length, direction.y / length, direction.z / length}, speed});
         }
     }
     return shots;
@@ -189,16 +205,23 @@ struct FunMuzzleOrientation {
     formats::AsphaltDuellCoursePoint* local_impact = nullptr) noexcept {
     if (!car.car_active) return false;
     const auto f32 = [](double v) noexcept { return static_cast<double>(static_cast<float>(v)); };
-    const double cr = std::cos(car.roll), sr = std::sin(car.roll);
-    const double cp = std::cos(car.pitch), sp = std::sin(car.pitch);
-    const double up_x = -cr * sp * std::cos(car.yaw) + sr * std::sin(car.yaw);
-    const double up_y = -cr * sp * std::sin(car.yaw) - sr * std::cos(car.yaw);
+    // FUN_0040a680 reads +0x798..+0x7a0, published by movement before
+    // ground contact can change pitch or roll. Isolated queries without
+    // a movement update can derive the basis from the supplied pose.
+    auto up = car.original_contact_up;
+    if (!car.original_contact_up_valid) {
+        const double cr = std::cos(car.roll), sr = std::sin(car.roll);
+        const double cp = std::cos(car.pitch), sp = std::sin(car.pitch);
+        up = {static_cast<float>(-cr * sp * std::cos(car.yaw) + sr * std::sin(car.yaw)),
+              static_cast<float>(-cr * sp * std::sin(car.yaw) - sr * std::cos(car.yaw)),
+              static_cast<float>(cr * cp)};
+    }
     // 0x40a6c9..0x40a6eb: the position words, coefficients (car+0x798..+0x7a0)
     // and the running sum are float32; the sum is compared with 0 and 0.05.
     const double cx = f32(car.pos_x), cy = f32(car.pos_y), cz = f32(car.pos_z);
-    double vertical = f32((current.x - cx) * f32(up_x));
-    vertical = f32((current.y - cy) * f32(up_y) + vertical);
-    vertical = f32((current.z - cz) * f32(cr * cp) + vertical);
+    double vertical = f32((current.x - cx) * up[0]);
+    vertical = f32((current.y - cy) * up[1] + vertical);
+    vertical = f32((current.z - cz) * up[2] + vertical);
     if (vertical < 0.0 || vertical > 0.05) return false;
 
     // 0x40a717..0x40a7ef: forward vector and planar offsets, all float32.

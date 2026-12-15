@@ -268,6 +268,10 @@ effects, RNG ordering or natural multiplayer parity from this adapter.
 Build the full core or dev preset first. The [suite](../analysis/qa_harness/oracle_suite.py)
 runs each selected producer anew and verifies the DAT once per batch.
 Use a private path under `analysis/raw/` for any retained JSON output.
+The league cases generate dense temporary CSV ledgers. If `/tmp` has
+a per-user quota, use a private disk-backed `TMPDIR` with enough space for
+the largest ledger. Free space reported by `df` can exceed the user's
+remaining quota, and an `EDQUOT` write failure invalidates the producer.
 
 ```bash
 qa=analysis/scripts/mcr_qa_harness.py
@@ -279,6 +283,12 @@ py=analysis/raw/qa-harness/oracle-v1/env/bin/python
 ```
 
 `synthetic` needs no game. `cached` uses local original traces.
+Install NumPy in the interpreter running the suite. On Ubuntu, use
+`python3-numpy` for system Python. In the local Unicorn environment, use
+`"$py" -m pip install numpy` or `uv pip install --python "$py" numpy`.
+The synthetic image comparison tests use generated input arrays. Missing
+NumPy skips those tests and invalidates the full synthetic and
+certification runs.
 E2, `e3-branches`, `e4-pool`, guided target selection and the deck edge
 diagnostic use the same local Unicorn environment as the RNG leaf.
 Build `mcr_pool_oracle` for the allocator trials.
@@ -288,13 +298,574 @@ inputs include a controlled collision amount and elapsed updates.
 A missing emulator or unrecognized executable invalidates that case.
 The normal builds and synthetic tests have no emulator dependency.
 `certification` adds strict repeats and all mandatory readiness checks.
-The registry currently has 13 synthetic checks, 50 cached cases
-and 11 independent repeats. Only a complete 74-case run with
+The registry currently has 27 synthetic checks, 110 cached cases
+and 11 independent repeats. Only a complete 148-case run with
 `certified=true` closes the [readiness checklist](QA-OPPONENT-READINESS.md).
 Read `coverage` by work package and scenario row. A shared case contributes
 once to the total. Exit 2 denotes invalid or missing evidence. Exit 1 denotes a valid comparison with a divergence. A
 filtered pass returns 0 and always sets `certified` to false. A local
 CTest skip (77) is a separate result.
+
+### Championship
+
+The unfiltered suite includes the three new Single Player launch pairs, a
+driven first race through tick 1800, an input-only four-lap finish, Easy promotion loads for Leagues B
+through H, a separate prepared B shopping pair, four additional lunar resources, twelve local launch pairs,
+eighteen race ledger pairs and seven full league pairs,
+prepared x86 qualification, pickup contention, accounting,
+[profile initialization](../analysis/evidence/MCR-15-ROSTER.md#profile-initialization-on-a-fixed-car),
+[shopping](../analysis/evidence/MCR-15-ROSTER.md#prepared-shopping-comparison) and
+[flight controls](../analysis/evidence/MCR-15-MOON.md#prepared-flight-and-object-controls), and thirteen asset-free
+native tests. The launch cases include independent original repeats in
+their own reports. These are additional to the eleven standalone repeats.
+The six x86 cases require the local Unicorn environment and pinned EXE.
+
+The `mcr.championship-grid.v4` comparison reads the existing commands
+and controller snapshots from two isolated originals. This changes the
+native projections only. The [shared launch check](../analysis/qa_harness/circuit_launch.py)
+runs the recorded CPU latches through the eight-car simulation before
+running the live controllers. Only the tick, row, steering, throttle,
+action bits and contact clear enter the recorded replay. The live run
+receives no recorded decisions. Both runs use the same local key spans.
+Each compares the motion of all eight cars. Exact checks cover the
+ordered setup draws, roster identities, 16 initialized words per CPU,
+inventory, decision fields, resolved target and applied controls.
+The live observation comparison reports floating-point errors by field.
+A strict original motion repeat and checks against both original traces
+are required. Inspect the separate `recorded`, `live`, `observations`,
+`decision`, `controls`, `targets` and `setup` reports to localize a failure.
+
+The prepared profile check runs all 64 controllers on the same empty
+equipment fixture at every difficulty. The separate `--profile-control`
+option substitutes one controller's parameters **after** shopping in a
+native diagnostic race. Its arguments are CPU row 1–7 and profile 0–63.
+For example, compare profiles 2 and 17 in row 3 while holding seed,
+opponents and loadout fixed. The output reports the original profile,
+vehicle resource, finish tick and one-based place. A zero place and
+tick −1 indicate a driver who did not finish. These input experiments
+do not count as original captures.
+
+```sh
+track=build/core/mcr_versus_tracks
+python3 -m analysis.qa_harness.championship_profiles "$track"
+for id in 2 17; do
+  "$track" extracted/asphalt-duell/datfile.dat --championship --course 0 \
+    --difficulty easy --seed 10000 --pilot-profile 24 --pilot-start 8400 \
+    --max-ticks 60000 --profile-control 3 "$id"
+done
+```
+
+```sh
+cmake --build --preset core --target mcr_versus_tracks mcr_championship_route_tests
+for level in easy medium hard; do
+  python3 -m analysis.qa_harness.championship_capture check "$level"
+done
+python3 -m analysis.qa_harness.championship_capture check easy --drive
+python3 -m analysis.qa_harness.championship_finish check
+for league in 1 2 3 4 5 6 7; do
+  python3 -m analysis.qa_harness.championship_capture check easy --league "$league"
+done
+python3 -m analysis.qa_harness.championship_capture check easy --league 1 --shopping
+```
+
+The [grid projection](../analysis/qa_harness/championship_capture.py)
+uses the same circuit, CPU, object, setup RNG and equipment comparisons
+as Versus. For new traces substitute `capture` for `check` and make a
+second independent capture with `--second`. Use the isolated runner
+requirements above with a dedicated prefix. Run serially and keep
+each output directory new. The original reads an isolated profile via
+the normal picker. The B and H controls use prepared race results from
+the route test. For C through G, use the Easy pilot 24 season below
+with `--record-promotions DIR`, then add `--promotion DIR/league-N.ini`
+to both capture commands for league index N. The checker verifies each
+file's pinned hash and compares the two original launches separately.
+An earned native checkpoint establishes a load route. A continuous
+original promotion needs the dedicated league protocol below.
+
+The [shopping control](../analysis/evidence/MCR-15-RESTORE.md#original-league-b-shopping-control)
+uses `--league 1 --shopping` when capturing, repeating and checking.
+It starts from the standard B snapshot, modifies the seven saved CPU
+cars and balances before launch and uses the ledger observer. No runtime
+participant is overwritten. Both the source snapshot and the altered
+profile have pinned hashes. The ordinary B case rejects the altered file.
+
+The finish check uses a pair of isolated original runs. For new evidence run
+`python3 -m analysis.qa_harness.championship_finish capture` once and again
+with `--second`. Each can take 15 minutes. The finish count, tick and runout
+are compared for every published sample. The visible result rows and the
+next balance use a [manual reference](../analysis/evidence/MCR-15-ACCOUNTING.md#input-only-finish-and-settlement).
+Verify all four private menu frames separately. The second launch validates
+the selected course, P0 inputs, vehicle resources, lap counts and 481
+samples of all eight cars' motion. The first race's full event stream
+and the second race's internal CPU decisions are outside this check.
+
+For a prepared resource check append `--lunar-course 36` through
+`--lunar-course 39` to the Easy League H capture, repeat and check commands.
+The existing QA hook substitutes a single DAT ID immediately before loading.
+The plan and log must show exactly one substitution from 35. This verifies
+a resource on the prepared H grid, independent of schedule progression.
+
+#### Championship local openings
+
+Compare each isolated original pair to the headless simulation and the
+release desktop renderer. Use the pinned private profile and DAT as above.
+Run the two capture commands serially in fresh directories when collecting
+new observations. Existing captures can be checked without Wine.
+
+```sh
+for seats in 1 2 3 4; do
+  for level in easy medium hard; do
+    python3 -m analysis.qa_harness.championship_local check \
+      --players "$seats" --difficulty "$level"
+    python3 -m analysis.qa_harness.championship_smoke \
+      --exe build/release/mini-car-racing --route "local-$seats" \
+      --difficulty "$level" --compare-local
+  done
+done
+```
+
+For a new pair replace `check` with `capture`, then repeat with `--second`.
+The [opening matrix](../analysis/evidence/MCR-15-LOCAL.md#local-opening-matrix)
+records run IDs and tolerances. The [image check](../analysis/evidence/MCR-15-VIEWS.md)
+requires an exact full RGB565 frame and an independent original repeat,
+including every view and the map. The oldest two-player Easy pair publishes
+only the terminal frame at 489. The other eleven publish 0, 360 and 480.
+Retain the private `frames.json` report under each native output directory.
+A mismatch reports the first location and differing pixel count by crop.
+
+#### Championship race ledgers
+
+The [two-race comparison](../analysis/evidence/MCR-15-ACCOUNTING.md#two-race-account-and-event-traces)
+uses `mcr.circuit-ledger.v1`. Single Player uses `--players 0` and local
+Multiplayer uses 1–4. The original pair for each configuration is required
+by the unfiltered certification suite. An absent pair skips its local
+CTest only. The frozen pilot hash prevents a changed native decision from
+silently moving a checkpoint. Both originals use the same seeded profile
+and keyboard input. All discrete values and route indices compare exactly.
+The seven motion fields per driver have absolute tolerance 1e-6. The
+[reader](../analysis/qa_harness/circuit_records.py) checks release tick
+and recipient, destruction matrix, ordered awards, settled and post-shop
+accounts, and second launch in addition to the per-tick projection.
+
+```sh
+cmake --build --preset core --target mcr_versus_tracks
+for level in easy medium hard; do
+  for players in 0 1 2 3 4; do
+    python3 -m analysis.qa_harness.championship_ledger check \
+      --difficulty "$level" --players "$players"
+  done
+done
+```
+
+The additional Single Player Easy control runs the same route with a
+different initial seed. Use `python3 -m analysis.qa_harness.championship_ledger
+check --seed 20000`. The checker pins this pilot's separate input digest
+and first finish at 11244. The call-site diagnostic in `write_fun_rng_row`
+retains the seed and up to 511 calls. All gameplay draws in the recorded
+comparison window still come from the full oracle RNG trace.
+
+Seed 10041 selects the [contested cash pickup](../analysis/evidence/MCR-15-PICKUPS.md#two-cars-reach-the-same-cash-pickup).
+Its first race ends at 11168. The ledger and oracle retain both launches.
+Frames through tick 480 belong to the second launch, so the first surviving
+image after the award is tick 481. The Unicorn command verifies the paired
+ledger, then tests 28 prepared variants at the recorded positions.
+
+```sh
+python3 -m analysis.qa_harness.championship_ledger check --seed 10041
+analysis/raw/qa-harness/oracle-v1/env/bin/python -m analysis.qa_harness.championship_pickups \
+  build/core/mcr_championship_pickups_tests --contention
+python3 -m analysis.qa_harness.championship_smoke --exe build/dev/mini-car-racing \
+  --route single-new --difficulty easy --compare-ledger contention
+```
+
+To record a **new** pair in the authorized private environment, use
+`python3 -m analysis.qa_harness.build_shim --circuit-ledger`. Replace
+`check` by `capture` for the selected configuration and repeat with
+`--second`. Keep the shell runner, QA DLL and dedicated prefix exclusive
+throughout. Each run requires the isolation smoke check, records a bounded
+strace with the seccomp BPF filter, waits for observed menu or settlement
+publications before the private X11 inputs and checks profile restoration.
+Restore the ordinary DLL via `python3 -m analysis.qa_harness.build_shim`
+after capture. An existing pair can be checked without Wine.
+
+To compare the desktop independently, build the release executable,
+`mcr_versus_tracks` and `mcr_frontend_preview_states` together, then
+use the same difficulty and `single-new` or
+`local-N` in a fresh ignored output directory.
+
+```sh
+cmake --build --preset release --target mini-car-racing mcr_versus_tracks mcr_frontend_preview_states
+python3 -m analysis.qa_harness.championship_smoke \
+  --exe build/release/mini-car-racing --route single-new \
+  --difficulty medium --compare-ledger \
+  --output analysis/raw/mcr15/desktop-medium
+```
+
+For Single Player Easy, add `holdout` or `contention` after
+`--compare-ledger` to run seed 20000 or 10041. The `events` variant
+requires four-player Easy. See the [first-race comparisons](../analysis/evidence/MCR-15-ACCOUNTING.md#completed-paired-comparisons)
+for the input and sample policy.
+
+After a successful desktop comparison, recheck all pixels of Results,
+Overall Rating and the first driver's next menu with the
+[full-season cursor and course preview policy](#complete-championship-seasons).
+The clean native templates come from `frontend-postrace-results`,
+`frontend-postrace-rating` and `frontend-edges-gamemenu-bind`. The
+offline check accepts multiple desktop directories. It reads the
+original panel captures and writes JSON to stdout. It preserves
+the desktop evidence.
+
+```sh
+python3 -m analysis.qa_harness.championship_frames \
+  --preview build/release/mcr_frontend_preview_states \
+  analysis/raw/mcr15/desktop-medium/single-new
+```
+
+Check `audio.json` for ordered event IDs and ticks on both launches and
+`cosmetics.json` for the effects generator after every update. In
+`panels.json` the two results tables and the next garage's name and account
+regions must match. Each of the three 256×128 previews must match an
+entire A2 animation frame in RGB565. The tool renders the 128 even
+phases in each direction using `championship DAT OUTPUT 2`. The report retains
+the raw differences and records the best phase, direction, number of
+exact states and remaining error for each capture. Any error fails.
+This checks course selection and image content independently of timing.
+The original frame files use only the tick in their names, so the second
+launch overwrites ticks 0, 360 and 480. Compare those three against race two
+and the later samples against race one. The private `frames.json` includes
+the race number, RGB565 mismatches, coordinates and hashes. The QA flag
+`MCR_QA_RENDER_ONLY_CAPTURE_TICKS` limits scripted rendering and anchor
+publication to the requested samples, matching the large original render
+stride. Any frame or sound difference fails this separate desktop check.
+
+The four-player Easy [event comparison](../analysis/evidence/MCR-15-VIEWS.md)
+uses a separate pair with the same seed and keys. Its frame schedule
+includes collections and destruction. Select this case explicitly in
+both tools to keep the ordinary nine-frame comparison independent.
+
+```sh
+python3 -m analysis.qa_harness.championship_ledger check \
+  --difficulty easy --players 4 --events --native build/release/mcr_versus_tracks
+python3 -m analysis.qa_harness.championship_smoke \
+  --exe build/release/mini-car-racing --route local-4 \
+  --difficulty easy --compare-ledger events \
+  --output analysis/raw/mcr15/desktop-four-events
+```
+
+#### Uninterrupted league observations
+
+The separate `mcr.championship-league.v1` protocol records masks for
+each launch, including both visits to each of the five courses.
+`single-easy` uses keyboard pilot 27. `local-2-easy` and `local-4-hard`
+use pilot 24. The journal hash covers the 20 ordered panels, threshold
+flags, elimination sequence and promoted driver bindings. The initial
+league comparison checks through tick 480 of the next league. Save
+comparison covers each driver's 614-byte championship area. A local
+promotion must leave all eight areas unchanged. Each race checks balances
+directly after settlement, before any promotion resets the points. The
+next league checks the replacement roster separately. A Moon capture
+keeps its pinned input profile in the ignored observation directory for
+subsequent offline comparisons.
+
+Use the same authorized, isolated capture procedure as for the race
+ledgers. With the ledger DLL installed, run `capture` once, repeat
+it with `--second`, then run `check` on the pair. The check is offline.
+
+```sh
+python3 -m analysis.qa_harness.championship_league check single-easy \
+  --native build/release/mcr_versus_tracks
+```
+
+To check local promotion and the first race with the surviving controls,
+use the two corresponding original pairs. The desktop check starts with
+New and uses the same stock cars. It compares all ten settlements and
+the full unmasked image at tick 480 of the first race of league B.
+
+```sh
+b=build/release
+dat=extracted/asphalt-duell/datfile.dat
+dir=$(mktemp -d analysis/raw/mcr15-promotion-XXXXXXXX)
+for players in 2 4; do
+  if [ "$players" = 2 ]; then level=easy; else level=hard; fi
+  name="local-$players-$level"
+  python3 -m analysis.qa_harness.championship_league check "$name" \
+    --native "$b/mcr_versus_tracks"
+  "$b/mcr_versus_tracks" "$dat" --local-season "$players" --stock \
+    --difficulty "$level" --max-ticks 60000 --record-league "$dir/$name.txt"
+  python3 -m analysis.qa_harness.championship_smoke --exe "$b/mini-car-racing" \
+    --route "local-$players" --difficulty "$level" --league-journal "$dir/$name.txt" \
+    --output "$dir/$name"
+  python3 -m analysis.qa_harness.championship_season frames --players "$players" \
+    --league-journal "$dir/$name.txt" --desktop "$dir/$name/local-$players"
+done
+```
+
+The last command needs the pointer compositor and template scenarios
+listed under [complete seasons](#complete-championship-seasons). It
+checks all 21 or 24 panels against both original recordings. The
+league observer retains only the last race image for each sampled
+tick, so the image comparison covers course 5 at tick 480.
+
+The cancellation cases use a separate observer built with
+`--circuit-pause`. Capture `cancel-single` and `cancel-local-2`, each
+with an independent `--second` repeat. Use the same `check` command
+with the corresponding case name. The observer posts Escape after
+1,200 updates of each race. The isolated runner clicks Cancel Race,
+Results and Overall Rating in sequence. It waits for a recorded pause
+request before the first click. The checker requires ten exact pause
+boundaries, ten settlements, the expected elimination order and no
+eleventh start. These are scripted inputs through the original dialog.
+The observer never writes the standings or the cancellation result.
+
+The [terminal variants](../analysis/evidence/MCR-15-ENDING.md#return-from-the-terminal-league)
+use `--circuit-ending --batch-diagnostics` when building the private observer.
+The batched build provides the larger RNG buffer needed for ten Moon races.
+Use
+`moon-win` or `moon-loss` with `--promotion PATH` pointing to the
+corresponding hash-pinned native League H file. For example, get
+the win fixture using `--season --difficulty easy --max-ticks 60000
+--record-promotions DIR` with default pilot 24 and seed 10000.
+The loss fixture came from the earlier recorded season. A hash
+mismatch rejects a substituted file. The terminal cases use the
+normal Load button and no course override. The ending observer includes
+the [per-driver contact projection](../analysis/evidence/MCR-15-MOON.md#terminal-contact-projection).
+A missing or truncated channel invalidates the terminal case. After the final Results
+and Rating acknowledgements and any elimination notice, the harness
+sends no further clicks. The final checkpoint is the dispatch back to
+the frontend. Restore the ordinary DLL after all observations.
+A missing or incomplete original pair cannot certify a league.
+
+For a separate audio comparison add `--ending-audio` to each `capture
+moon-win` invocation. It records the final Rating and film using the
+isolated PipeWire server. The native `ending` route starts from a
+prepared last rating. Each recording has its own unity calibration.
+Both profiles must use the same volume. Keep the two signed-16-bit
+recordings private. To check the repeat, append `-repeat` to the
+original directory name.
+
+```sh
+work=$(mktemp -d analysis/raw/mcr15-movie-XXXXXXXX)
+out="$work/native"
+python3 -m analysis.qa_harness.championship_smoke --exe build/release/mini-car-racing \
+  --route ending --ending-audio --output "$out" --timeout 350
+python3 -m analysis.qa_harness.championship_soundtrack --native "$out/ending" \
+  --original analysis/raw/qa-harness/readiness/championship-league-moon-win
+```
+
+The comparison measures nonoverlapping half-second windows of the decoded
+104-second source. It uses a 50 ms onset probe and requires normalized
+correlation of at least 0.90 for each counted window. At a gap the search
+can look up to one additional second ahead. The gap remains in the report.
+Compare matched duration, missed, clipped and quiet windows, per-channel
+gain and clock drift. A matching movie call sequence cannot establish
+audio continuity.
+
+For a controlled native repeat, add `--audio-quantum 1024` to the
+`championship_smoke` command. This sets the private PipeWire graph
+cycle and records its minimum and maximum in `clock.log`. The audio
+comparison reports runs of exact stereo silence lasting at least 5 ms
+during source seconds 4 through 100. To exercise the direct SDL
+PipeWire driver through the same private sink, add
+`--audio-driver pipewire`. The capture records the requested SDL
+driver and the comparison includes it in its JSON report. Use a fresh
+output directory for each backend. The runner waits for the private
+PipeWire server before starting its session manager and PulseAudio
+bridge. Both options apply only to the isolated recording.
+
+#### Complete Championship seasons
+
+These [long runs](../analysis/evidence/MCR-15-SEASONS.md) are separate
+from the short scenarios in the certification registry. Each
+[native desktop season](../analysis/evidence/MCR-15-SMOKE.md#complete-native-desktop-seasons)
+starts a new campaign at seed 10000 in a fresh Xvfb session. Build
+the release application and `mcr_versus_tracks` together. Choose a new
+directory for each replay. Keep the promotion files beside the Single
+Player journal as shown.
+
+```sh
+b=build/release
+dat=extracted/asphalt-duell/datfile.dat
+dir=$(mktemp -d analysis/raw/mcr15-replay-XXXXXXXX)
+"$b/mcr_versus_tracks" "$dat" --season --difficulty easy --pilot-profile 32 \
+  --pilot-start-at 73 378 --pilot-start-at 76 378 --pilot-start-at 77 372 --pilot-start-at 78 366 \
+  --max-ticks 60000 --record-promotions "$dir/promotions" --record-season "$dir/single.txt"
+"$b/mcr_versus_tracks" "$dat" --local-season 2 --difficulty easy \
+  --pilot-start-at 73 366 --pilot-start-at 74 384 --pilot-start-at 75 366 \
+  --pilot-start-at 77 366 --pilot-start-at 78 372 --pilot-start-at 79 366 --pilot-start-at 80 366 \
+  --max-ticks 60000 --record-season "$dir/local.txt"
+"$b/mcr_versus_tracks" "$dat" --local-season 2 --difficulty easy \
+  --max-ticks 60000 --record-season "$dir/out.txt" || test "$?" -eq 1
+"$b/mcr_versus_tracks" "$dat" --local-season 3 --difficulty medium \
+  --pilot-start-at 71 366 --max-ticks 60000 --record-season "$dir/three.txt" || test "$?" -eq 1
+"$b/mcr_versus_tracks" "$dat" --local-season 4 --difficulty easy \
+  --max-ticks 60000 --record-season "$dir/four.txt" || test "$?" -eq 1
+id=$(basename "$dir")
+out=analysis/raw/mcr15/native-smoke
+python3 -m analysis.qa_harness.championship_smoke --exe "$b/mini-car-racing" \
+  --route single-new --difficulty easy --season-journal "$dir/single.txt" --output "$out/$id-single"
+python3 -m analysis.qa_harness.championship_smoke --exe "$b/mini-car-racing" \
+  --route local-2 --difficulty easy --season-journal "$dir/local.txt" --output "$out/$id-local"
+python3 -m analysis.qa_harness.championship_smoke --exe "$b/mini-car-racing" \
+  --route local-2 --difficulty easy --season-journal "$dir/out.txt" --output "$out/$id-out"
+python3 -m analysis.qa_harness.championship_smoke --exe "$b/mini-car-racing" \
+  --route local-3 --difficulty medium --season-journal "$dir/three.txt" --output "$out/$id-three"
+python3 -m analysis.qa_harness.championship_smoke --exe "$b/mini-car-racing" \
+  --route local-4 --difficulty easy --season-journal "$dir/four.txt" --output "$out/$id-four"
+```
+
+Each desktop route owns a private Xvfb process group and temporary authority
+directory. A timeout or keyboard interrupt closes that process group and
+removes the directory. Partial results and diagnostics remain in the chosen
+output directory.
+
+The pilot leaves the keys released until the specified tick of each
+one-based race in `--pilot-start-at`. These timings were selected on
+native test drives and frozen before the paired recordings. All other
+races use the normal start. With the same two local players and no
+delays, both lose the title. The [three-player Medium case](../analysis/evidence/MCR-15-BOUNDARIES.md#reproducible-alternate-start)
+delays only the first Moon start. The corrected native journal has
+SHA-256 `c32a2a29e66bc2f9637c2e2bf64cc33099ba35177a8eabcfc424a521248fbf99` and
+is the default Medium loss case for the season checker. Alpha and Bravo
+leave after race 70. Charlie retains participant row 2 and keyboard
+profile 2 for all ten remaining races and loses at the final rating.
+The earlier three-seat journals remain identifiable by their hashes.
+The four-player Easy
+case uses the normal start and ends with all four eliminated. Exit 1 alone is
+insufficient to identify a loss. The checker requires the exact
+journal, all 80 ratings, each elimination notice, no film and a return
+to the frontend.
+
+Use the [season checker](../analysis/qa_harness/championship_season.py)
+for a separate original comparison. The frozen journals fix menu
+choices, per-driver inputs and upgrades. The checker reads result rows,
+notices, ratings and accounts as expectations only. The observer
+samples all 80 races. The rule for `--players`
+is 0 for Single Player or the number of local drivers. Use
+`--players 3 --outcome out` for the Medium case and
+`--players 4 --outcome out` for four-player Easy. To acquire fresh evidence
+in an authorized environment, first follow the isolation and smoke checks
+above, build the observer using `--circuit-season --batch-diagnostics`, then use `capture`
+once and once more with `--second`. Allow up to eight hours per capture.
+Each run needs several GiB of private storage. On Linux with `/dev/fd`,
+`check` streams the temporary native CSV into gzip and reopens the same
+bytes for setup, race motion and lunar contact checks. Otherwise it
+writes the uncompressed CSV. `capture` omits the native CSV altogether.
+For a small system partition, set `TMPDIR` to an existing private
+directory on a volume with space for the replay. Never share a prefix
+between running instances. Restore the ordinary observer when finished.
+
+For the offline comparison, use a filesystem with space for the dense
+native history as `TMPDIR`. The frame check compares both original
+samples at tick 480 of each race before comparing the native desktop
+image in RGB565. It also checks the full results and rating screens for
+all 80 races, all seven promotions and any final elimination notices.
+The panel schedule comes from the verified clicks
+in each independent recording. A repeat must use the same schedule.
+
+Desktop v2 also records the menu just before each driver's Start click,
+after that driver's purchases. The checker pairs all 80 menus per participating driver by race and seat. It checks the name and account fields separately
+and requires the entire 256×128 preview to match one of the forward or
+reverse animation states for that race. The original and native clocks
+can select different states. The report keeps the direction, phase and
+number of exact matches for each capture. Older v1 recordings lack these
+native menus. Their menu scope is `original-previews-only` and covers
+only the two original previews per turn.
+
+The desktop screenshot and both original captures can each include a
+different phase of the pointer. The comparator keeps the three raw
+pairwise error totals and checks both tables independently. For the
+32×32 tile at the previous click it uses the clean background from
+the corresponding diagnostic frontend scenario. The scenario runner
+captures the canvas before pointer drawing. The [native compositor](../tools/frontend_preview_states.cpp)
+renders all 16 phases of DAT 139 over that tile. The input also includes
+the pointer coordinates and the 32 background values at column zero
+for the [clipped blend](../analysis/evidence/MCR-15-VIEWS.md#pointer-at-the-screen-edge).
+Only pixels unchanged by every phase and identical in all three
+captures can keep live content, such as a driver name extending into
+the top of the tile. Each of the three
+screens must match one of those phases or the unmodified background
+between draws. Any residual pixel anywhere in the 640×480 surface fails.
+This measures rendered shapes and leaves the animation clock open.
+Use `--templates DIR` for a separate frontend-scenarios cache and
+`--preview PATH` for a different build of the same compositor.
+
+```sh
+cmake --build --preset dev --target mcr_frontend_preview_states
+for name in results rating new-league; do
+  xvfb-run -a -s '-screen 0 640x480x24' python3 analysis/scripts/mcr-frontend-scenario.py \
+    "analysis/qa_harness/scenarios/frontend-postrace-$name.json" --exe "$b/mini-car-racing"
+done
+xvfb-run -a -s '-screen 0 640x480x24' python3 analysis/scripts/mcr-frontend-scenario.py \
+  analysis/qa_harness/scenarios/frontend-edges-gamemenu-bind.json --exe "$b/mini-car-racing"
+for players in 0 2; do
+  python3 -m analysis.qa_harness.championship_season check --players "$players" --native "$b/mcr_versus_tracks"
+done
+python3 -m analysis.qa_harness.championship_season check --players 2 --outcome out --native "$b/mcr_versus_tracks"
+python3 -m analysis.qa_harness.championship_season frames --players 0 --desktop "$out/$id-single/single-new"
+python3 -m analysis.qa_harness.championship_season frames --players 2 --desktop "$out/$id-local/local-2"
+python3 -m analysis.qa_harness.championship_season frames --players 2 --outcome out --desktop "$out/$id-out/local-2"
+```
+
+#### Two-output window check
+
+With Sway, wtype, grim and Pillow installed, run the native release in
+a fresh headless compositor. The script supplies its own runtime directory,
+Wayland and IPC sockets, two virtual outputs, virtual input and a disposable
+profile. It disables Xwayland and uses software rendering and dummy audio.
+The command writes per-mode logs and reports under an ignored directory.
+
+```sh
+python3 -m analysis.qa_harness.wayland_smoke \
+  --exe build/release/mini-car-racing --rounds 5 --failed-launch
+```
+
+The default mode selection checks all seven playable routes. Omit
+`--failed-launch` to exercise ordinary input throughout. The failure case
+uses a missing QA script once per process, verifies recovery, then creates
+the script and retries. Each round pauses, resumes, cancels and checks the
+return. Each final launch checks closing while driving. Add `--mixed-scale`
+to use one virtual output at 100% scale and one at 150%. The runner uses
+the compositor's logical geometry for clicks and captures. See the
+[window evidence](../analysis/evidence/MCR-15-WINDOW-LIFECYCLE.md#two-virtual-wayland-outputs)
+for the identities, fullscreen changes and limits.
+
+#### Native endurance
+
+Optional native endurance runs need only the DAT. The release build
+is faster for multi-league playback. The pilot steers each local car
+using discrete key states. These tests bypass display and audio.
+A tick limit, elimination or a stalled pilot can end a run without a win.
+
+```sh
+cmake --preset release
+cmake --build --preset release --target mcr_versus_tracks
+track=build/release/mcr_versus_tracks
+dat=extracted/asphalt-duell/datfile.dat
+"$track" "$dat" --season --max-ticks 60000
+"$track" "$dat" --local-season 2 --max-ticks 60000
+"$track" "$dat" --local-season 4 --difficulty easy --max-ticks 60000
+"$track" "$dat" --season --trade-at-moon 5 --max-ticks 60000
+"$track" "$dat" --championship --all-tracks --upgrade 5 --max-ticks 60000
+python3 -m analysis.qa_harness.championship_smoke --route all
+```
+
+For an earned Single Player promotion, append `--record-promotions DIR`
+to a `--season` command. Use a new directory under ignored local storage.
+The driver saves the ordinary profile bytes after each successful league.
+To resume, use `--season --load-promotion DIR/league-7.ini --max-ticks 60000`
+with the matching difficulty. These QA options are independent of the
+production game's automatic promotion save and normal Load menu.
+
+To inspect a copy of the saved Moon promotion, pass `--route moon-load
+--moon-profile DIR/league-7.ini` to the desktop smoke. To check full movie
+playback separately, use `--route ending`. This explicit diagnostic
+prepares a winning rating. The ordinary OK action must play DAT 359
+through completion and return to the menu. The timing log records
+dropped frames. The six standard desktop routes do not use this shortcut.
+
+The last track sweep starts each course with a fresh grid. The desktop
+smoke uses a private Xvfb server and normal events. See the
+[smoke evidence](../analysis/evidence/MCR-15-SMOKE.md) for route limits.
 
 ### Recorded Versus decisions
 

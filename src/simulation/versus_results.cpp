@@ -9,27 +9,41 @@
 namespace mcr::simulation {
 
 std::int32_t VersusAward::credits() const noexcept {
-    return std::bit_cast<std::int32_t>(std::uint32_t(extras) + std::uint32_t(rank_credit));
+    return add_circuit_score(extras, rank_credit);
 }
 
 void VersusResults::record_destruction(std::size_t victim, std::optional<std::size_t> source) {
     if (victim >= places_.size() || (source && *source >= places_.size()))
         throw std::out_of_range("invalid Versus damage participant");
     if (!source || places_[victim]) return;
-    auto& row = events_[*source];
-    if (*source == victim) ++row.accidents;
-    else ++row.kills;
+    auto& count = destructions_[*source][victim];
+    count = add_circuit_score(count, 1);
+}
+
+ChampionshipRaceResultRow VersusResults::championship_row(
+    const VersusStanding& standing, std::uint32_t money_pickups) const {
+    if (standing.participant >= places_.size() || standing.place >= places_.size())
+        throw std::out_of_range("invalid race standing");
+    // FUN_0041b1c0 tests only whether the victim's profile is -1 (human).
+    std::array<std::int32_t, kChampionshipParticipantCapacity> profiles{};
+    for (std::size_t i = 0; i < places_.size(); ++i)
+        if (!computer_controlled_[i]) profiles[i] = -1;
+    const auto id = standing.participant;
+    const auto kills = circuit_kills(destructions_, id, std::span(profiles).first(places_.size()));
+    // The Fun score at +0xaf4 is inactive during a circuit race.
+    return compose_championship_race_row({
+        kills.human, kills.cpu, 0,
+        std::bit_cast<std::int32_t>(money_pickups), std::bit_cast<std::int32_t>(lap_passes(id)),
+        standing.place});
 }
 
 VersusAward VersusResults::award(const VersusStanding& standing, std::uint32_t money_pickups) const {
-    constexpr std::array points{1000, 600, 400, 300, 200, 100, 0, 0};
-    if (standing.participant >= places_.size() || standing.place >= places_.size())
-        throw std::out_of_range("invalid Versus standing");
-    const auto& row = events_[standing.participant];
-    const auto extras = 100U * money_pickups + 150U * row.kills + 500U * row.passes;
-    return {std::bit_cast<std::int32_t>(row.kills), std::bit_cast<std::int32_t>(row.accidents),
-            std::bit_cast<std::int32_t>(extras), 1600 - 200 * static_cast<int>(standing.place),
-            points[standing.place]};
+    const auto breakdown = championship_row(standing, money_pickups);
+    const auto& fields = breakdown.fields;
+    const auto accidents = destructions_[standing.participant][standing.participant];
+    const auto extras = add_circuit_score(add_circuit_score(fields[4], fields[5]), fields[6]);
+    return {add_circuit_score(fields[0], fields[1]), accidents, extras,
+            fields[7], fields[3], breakdown};
 }
 
 VersusResults::VersusResults(std::span<const bool> computer_controlled)
@@ -118,14 +132,20 @@ std::vector<VersusStanding> VersusResults::standings() const {
     return result;
 }
 
-std::vector<VersusStanding> VersusResults::result_rows() const {
-    auto rows = standings();
-    for (std::size_t i = 0; i < places_.size(); ++i) {
-        if (!places_[i]) rows.push_back({i, ranks_[i], computer_controlled_[i]});
+std::vector<VersusStanding> VersusResults::result_rows(bool cancelled) const {
+    std::array<ChampionshipRaceOrderParticipant, kChampionshipParticipantCapacity> participants{};
+    for (std::size_t i = 0; i < places_.size(); ++i)
+        participants[i] = {static_cast<std::int32_t>(ranks_[i]),
+                           places_[i] ? static_cast<std::int32_t>(*places_[i]) : -1,
+                           computer_controlled_[i] ? 2U : 0U};
+    const auto order = rebuild_championship_race_order(
+        std::span(participants).first(places_.size()), cancelled);
+    std::vector<VersusStanding> rows;
+    rows.reserve(places_.size());
+    for (std::size_t place = 0; place < places_.size(); ++place) {
+        const auto id = static_cast<std::size_t>(order[place]);
+        rows.push_back({id, place, computer_controlled_.at(id)});
     }
-    std::sort(rows.begin() + next_place_, rows.end(),
-              [](auto lhs, auto rhs) { return lhs.place < rhs.place; });
-    for (std::size_t i = next_place_; i < rows.size(); ++i) rows[i].place = i;
     return rows;
 }
 
