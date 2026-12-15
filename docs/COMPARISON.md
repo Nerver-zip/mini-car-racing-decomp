@@ -39,7 +39,7 @@ what was not compared.
 | 1 | Artifact identity | Are we looking at the supported build? | SHA-256 of `AsphaltDuell.exe`, `datfile.dat`; see [artifact inventory](../analysis/evidence/ASPHALT-DUELL-ARTIFACTS.md). |
 | 2 | Format equivalence | Do parsers read the binary layouts correctly? | Bounds checks, field interpretation, round-trips, synthetic and canonical-asset tests against [format specs](../formats/README.md). |
 | 3 | Behavioral equivalence | Do recovered formulas and state transitions give the original's numbers? | Fixed-point/rounding vectors, state-machine replays, deterministic outputs compared with traced original values. |
-| 4 | Persistence equivalence | Do serialized files/state match? | Byte or field comparison of saves/config written by the original. No such comparison exists yet. |
+| 4 | Persistence equivalence | Do serialized files/state match? | Compare original and native save bytes or fields. The [first Championship promotion](../analysis/evidence/MCR-15-PROGRESSION.md#uninterrupted-single-player-league) matched the 614-byte campaign block. |
 | 5 | Observational equivalence | Does runtime behavior match under controlled inputs? | Frame/pixel, silhouette, texture/material, timing, movement, collision, state-transition comparison against isolated original runs. |
 
 Level 3 does not imply level 5: correct helpers can still be fed wrong state

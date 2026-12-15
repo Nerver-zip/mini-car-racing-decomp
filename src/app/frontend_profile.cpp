@@ -6,12 +6,10 @@
 #include <algorithm>
 #include <array>
 #include <fstream>
-#include <iterator>
 #include <stdexcept>
 #include <string>
 #include <system_error>
 #include <utility>
-#include <vector>
 
 namespace mcr::app {
 namespace {
@@ -276,29 +274,51 @@ void store_frontend_profile(const FrontendNavigationState& state,
 std::optional<formats::AsphaltDuellSaveFile> read_frontend_profile(
     const std::filesystem::path& path) {
     std::ifstream stream(path, std::ios::binary);
-    if (!stream) return std::nullopt;
-    const std::vector<char> content{std::istreambuf_iterator<char>(stream),
-                                    std::istreambuf_iterator<char>()};
-    return formats::AsphaltDuellSaveFile::load(
-        std::as_bytes(std::span{content}));
+    formats::AsphaltDuellSaveFile::Bytes content{};
+    if (!stream.read(reinterpret_cast<char*>(content.data()),
+                     static_cast<std::streamsize>(content.size())) ||
+        stream.peek() != std::char_traits<char>::eof() || !stream.eof())
+        return std::nullopt;
+    return formats::AsphaltDuellSaveFile::load(content);
 }
 
 bool write_frontend_profile(const std::filesystem::path& path,
                             const formats::AsphaltDuellSaveFile& file) {
     std::error_code error;
-    if (path.has_parent_path())
+    if (path.has_parent_path()) {
         std::filesystem::create_directories(path.parent_path(), error);
-    auto temporary = path;
-    temporary += ".tmp";
+        if (error) return false;
+    }
+
+    // Reserving a directory atomically keeps concurrent writers from sharing
+    // a temporary file. Keep it next to the destination for the final rename.
+    std::filesystem::path stage;
+    for (unsigned attempt = 0; attempt < 64; ++attempt) {
+        auto candidate = path;
+        candidate += ".tmp." + std::to_string(attempt);
+        if (std::filesystem::create_directory(candidate, error)) {
+            stage = std::move(candidate);
+            break;
+        }
+        if (error && error != std::errc::file_exists) return false;
+    }
+    if (stage.empty()) return false;
+
+    const auto temporary = stage / "profile";
+    bool saved = false;
     {
         std::ofstream stream(temporary, std::ios::binary | std::ios::trunc);
         stream.write(reinterpret_cast<const char*>(file.bytes().data()),
                      static_cast<std::streamsize>(file.bytes().size()));
         stream.close();
-        if (!stream) return false;
+        if (stream) {
+            std::filesystem::rename(temporary, path, error);
+            saved = !error;
+        }
     }
-    std::filesystem::rename(temporary, path, error);
-    return !error;
+    std::filesystem::remove(temporary, error);
+    std::filesystem::remove(stage, error);
+    return saved;
 }
 
 }  // namespace mcr::app

@@ -410,16 +410,18 @@ enum class FrontendKey : std::uint8_t {
 struct FrontendRaceBox {
     int count{};
     int focused{};
-    int pressed{-1};   // set by Enter or the left button going down
+    int pressed{-1};   // the pressed mouse button's visible state
     int captured{-1};  // the button the left mouse button went down on
+    int enter_pressed{-1};
 
     // Key down, repeats included: movement without wrap, or Enter's press.
     void key_down(FrontendKey key) noexcept;
-    [[nodiscard]] std::optional<int> enter_released() const noexcept;
+    [[nodiscard]] std::optional<int> enter_released() noexcept;
     // `hit` is the button under the pointer.
     void pointer_moved(int hit) noexcept;
     void button_down(int hit) noexcept;
     [[nodiscard]] std::optional<int> button_up(int hit) noexcept;
+    void cancel_presses() noexcept;
     // Button drawn with the pressed art: only a mouse hold shows it.
     [[nodiscard]] int pressed_look() const noexcept;
 };

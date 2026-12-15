@@ -18,6 +18,35 @@ The private working files stay outside Git. This report uses the
 [comparison levels](COMPARISON.md) and distinguishes prepared inputs, observed
 original routes and native-only checks.
 
+## Release readiness
+
+**The offline campaign is playable through the ending.** See
+[PR #27](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/27)
+for the reviewed commit, release binary hash, unfiltered certification
+and outstanding issues. The checks below identify what was tested on
+each build. A successful season, a matching image and a passing regression
+suite answer different questions.
+
+| Revision or executable | What the evidence covers |
+| --- | --- |
+| `9bbc8f8` | [Both full presets and certification](#local-validation) passed after the three-player and Moon garage fixes. The five [season comparisons](#uninterrupted-campaigns) span several revisions. |
+| Linux release `8c874b1c14f8` | [Desktop checks](#checks-after-the-certified-commit) include focus loss, private X11 and mixed-scale Wayland handoffs, independent local controls, promotion, fresh Load and ending audio. The release also includes safer profile writes and split-screen draw ordering. |
+
+**Release criteria.** Investigate any crash, hang, missing award, lost
+checkpoint, broken progression, wrong input or camera, replaced window,
+unreadable view, broken playback or regression in another mode before
+requesting a merge. Record isolated cosmetic differences separately.
+Use the [hardware checklist](#owner-checks) for physical placement and
+speaker output. Both remain unverified on the target desktop.
+
+**Separate viewport experiment.** A separate three-player Medium viewport trial
+completed 80 races in one X11 window. All 170 panels and 220 menus passed
+their registered checks. The frame comparison reported `DIVERGED` on races
+62, 67 and 68 at tick 480, with 116, 1 and 161 differing pixels respectively.
+The experimental build differs from the reviewed application. The private
+report is `analysis/raw/mcr15/viewport-visibility-validation/desktop-compare.json`,
+release SHA-256 `343a16cf5846db8aa2f66a0107e2b2d0255f7933593397c2f9dadbd6f0f85fb0`.
+
 ## What you can play
 
 Single Player and local Multiplayer both start at the normal menus.
@@ -26,9 +55,11 @@ drivers and reach the Moon ending. Single Player can also load the
 last promotion save. Local campaigns run for one session with one to
 four humans on an eight-car grid. Network play remains outside this change.
 
-The [uninterrupted comparisons](#uninterrupted-campaigns) cover a solo win,
-a local win with one elimination and a local loss. The
-[review build check](../analysis/evidence/MCR-15-SMOKE.md)
+Five [uninterrupted comparisons](#uninterrupted-campaigns) cover a solo win,
+a two-player win with one elimination and losses with two, three and four
+local drivers. All five reached race 80. Four use Easy and the three-player
+run uses Medium. Hard has [shorter coverage](#latest-native-roster-matrix).
+The [review build check](../analysis/evidence/MCR-15-SMOKE.md)
 starts the application without QA flags and exercises New, Load and
 all four local roster sizes through the second race. The longer
 desktop tests use scripted keys.
@@ -71,7 +102,7 @@ these two offline selectors.
 | ID | Mode, setup and scope | Evidence and remaining limit |
 | --- | --- | --- |
 | FIX-W | Versus, courses 0–4 and full-grid controls | Resolved and confirmed by the owner. [Archived frontend comparison](../analysis/evidence/MCR-15-DIRECTION.md#archived-frontend-comparison). With seven CPUs, maximum money, full motor and tires on course 0, 37c8c3e displayed Wrong Way at tick 453. MCR-15 displayed Last Lap. The fix was already in main. The current P0 counter matched the original through tick 480. A separate reverse/recovery quirk remains. |
-| FIX-D | X11 and native Wayland, all seven playable routes | [Lifecycle](../analysis/evidence/MCR-15-WINDOW-LIFECYCLE.md) and [desktop runs](../analysis/evidence/MCR-15-SMOKE.md). Window replacement reproduced and corrected. On two virtual Sway outputs, 49 launch attempts preserved the selected output, native surface, toplevel and renderer, including failed launches. Physical multi-monitor placement on the owner's compositor still needs checking. |
+| FIX-D | X11 and native Wayland, all seven playable routes | [Lifecycle](../analysis/evidence/MCR-15-WINDOW-LIFECYCLE.md) and [desktop runs](../analysis/evidence/MCR-15-SMOKE.md). Window replacement reproduced and corrected. On two virtual Sway outputs, 49 launch attempts preserved the selected output, native surface, toplevel and renderer, including failed launches. A separate mixed-scale run passed all 28 attempts. The focus-loss correction passed on both private Wayland and X11. Physical multi-monitor placement on the owner's compositor still needs checking. |
 | C1 | New Single Player, one human and seven CPUs, course 0, Easy/Medium/Hard | [Original launch pairs](../analysis/evidence/MCR-15-ROSTER.md). Strict repeats and native comparison through 480. Native Medium desktop cancellation to race two. [All three difficulties](../analysis/evidence/MCR-15-ACCOUNTING.md#completed-paired-comparisons) have paired first finishes, full per-tick ledgers, settlements, CPU purchases and 481 samples of DAT 1. |
 | C2 | Local, one to four seats with CPU fill | [Ownership](../analysis/evidence/MCR-15-LOCAL.md) and [desktop runs](../analysis/evidence/MCR-15-SMOKE.md). All 12 opening pairs passed with 481 motion samples per car and exact local latches. The [review build comparison](../analysis/evidence/MCR-15-VIEWS.md#full-panels-at-the-first-settlement) passed all 18 ledger cases, 197 registered race frames and 36 sound request comparisons. The [paired finishes](../analysis/evidence/MCR-15-ACCOUNTING.md#completed-paired-comparisons) cover settlement and 481 samples of the second race before elimination. |
 | C3 | Course 0, seeds 10000, 10041 and 20000, eight cars | [Pickup comparison](../analysis/evidence/MCR-15-PICKUPS.md). Medium Single Player and four-player Hard include per-driver collections and settlement. Every money position changed on returning to DAT 0–4. In the seed 10041 pair, row 0 collected slot 0 once at tick 480. [Recorded poses](../analysis/evidence/MCR-15-PICKUPS.md#two-cars-reach-the-same-cash-pickup) establish that row 1 also qualified. All 28 prepared variants and 262 synthetic contention and height checks matched. |
@@ -83,7 +114,7 @@ these two offline selectors.
 | C9 | Final league, DAT 35–39 | The first [opening pairs](../analysis/evidence/MCR-15-MOON.md) used a loader substitution for 36–39. Two [earned-save pairs](../analysis/evidence/MCR-15-MOON.md#ten-race-motion-comparisons) later covered all ten H races with no substitutions, including movement, contact, push and recovery. |
 | C10 | Theme 5, all models and upgrade combinations | 1728 native setup checks. Prepared DAT 35–39 maximum motion error 1.78 × 10⁻¹⁵ over 481 ticks each. [Prepared x86 controls](../analysis/evidence/MCR-15-MOON.md#additional-motion-controls) matched all 20,215 checks. The probe supplies the landing plane. The two H pairs covered 6747 and 7592 complete flights. |
 | C11 | Both terminal policies | Native tests cover 256 survivor masks. In two winning desktop seasons the winners reached all 2,079 film frames and returned to the menu. The local route first dismissed Bravo's elimination notice. An earlier local run dropped five frames. The x86 decoder comparison matched all 111,767,040 ending pixels. The soundtrack played in both fixed-quantum native recordings. One recording was gap-free over the measured interval and the other had two 21.33 ms gaps. Physical audio remains unverified. [Desktop seasons](../analysis/evidence/MCR-15-SMOKE.md#complete-native-desktop-seasons), [decoder comparison](../analysis/evidence/MCR-15-ENDING.md#ending-decoder-comparison), [audio controls](../analysis/evidence/MCR-15-ENDING.md#generated-signal-through-the-native-audio-backend). |
-| C12 | Retained modes and oracle | Use the unfiltered [suite](QA-HARNESS.md#run-a-comparison-suite). The desktop and asset tests cover separate behavior. No certification result implies universal parity. |
+| C12 | Retained modes and oracle | [Commit `9bbc8f8`](#local-validation) passed all 148 unfiltered cases. Desktop, asset and full-season tests have separate coverage. Repeat the [suite](QA-HARNESS.md#run-a-comparison-suite) for a revised candidate. |
 
 ## Reproduction
 
@@ -95,11 +126,131 @@ cmake --preset core && cmake --build --preset core && ctest --preset core --outp
 cmake --preset dev && cmake --build --preset dev && ctest --preset dev --output-on-failure
 python3 analysis/scripts/check_docs.py
 python3 analysis/scripts/mcr_preservation_audit.py --check
+python3 analysis/scripts/mcr_frontend_transition_coverage.py --check --dumper build/core/mcr_frontend_edge_dump
 python3 analysis/scripts/mcr_qa_harness.py oracle-suite --profile synthetic --build build/core
-analysis/raw/qa-harness/oracle-v1/env/bin/python analysis/scripts/mcr_qa_harness.py oracle-suite --profile certification --json
+analysis/raw/qa-harness/oracle-v1/env/bin/python analysis/scripts/mcr_qa_harness.py oracle-suite --profile certification --build build/core --json
+cmake --preset release && cmake --build --preset release --target mini-car-racing
+sha256sum build/release/mini-car-racing
 ```
 
 ### Local validation
+
+#### Certified PR revision
+
+Commit `9bbc8f864e0034cf451b4f5ace17b579943e4a51` passed the unfiltered
+`mcr.oracle-suite.v1` certification with `certified=true`. All 148 required
+cases passed, with zero invalid or diverged cases. All 23 coverage rows
+were complete, including H1–H6, N1–N4, E1–E4 and the nine Championship
+rows for launch, restore, Moon, local, ledger, leagues, finish, collections
+and rules. The run included 11 standalone independent repeats.
+The verifier checked the clean commit, executable hashes and case list.
+The private report at `analysis/raw/mcr15/cert102/report.json` has SHA-256
+`07024356d6e4feeae1d75b6e8215508b1647ee1ab5eb76614c58bee7a1879c0d`.
+
+The matching source passed 282 core tests, 291 dev tests and all 27
+synthetic cases. These totals include 22 core and 23 dev tests named
+`local-asset`. Both presets skipped `native-race-projection-local-capture`
+because the historical input was unavailable. Core disabled
+`msd-local-asset`, which passed in dev. The source and build logs are
+under `analysis/raw/mcr15/validation102/`. These counts exclude subsequent
+working tree changes.
+
+#### Checks after the certified commit
+
+All 21 focused dev tests passed, including the 13 Championship tests,
+shared race and result tests, navigation, both profile tests, both native
+renderer checks and the circuit ledger unit suite.
+
+The private X11 checks passed all six menu routes on both builds.
+
+| Build | Run under `analysis/raw/mcr15/native-smoke/` | Executable SHA-256 |
+| --- | --- | --- |
+| Dev | `review-wG2xrlnv` | `29200904835f0654ce9f6b51672b35ba7830d52a7eabe04240b3a5d9e506434e` |
+| Release | `release-final-wG2xrlnv` | `8c874b1c14f803d2709898f0304ebd3a2660d9fea1339319599f3d7930626a33` |
+
+Medium New reached race two after cancellation. Load opened course 35
+using a copy of an [earned Easy checkpoint](../analysis/evidence/MCR-15-SMOKE.md#earned-league-h-load).
+One through four local players accelerated and released their controls
+independently. All seven race handoffs per build kept the same native
+window and renderer within each process. Profile hashes were unchanged.
+The short routes check cancellation and navigation. They do not cover a
+new win.
+
+The same release binary passed 28 launch attempts across seven modes
+in private Wayland run `20261215T011830.693745Z`. Each mode recovered
+from a failed launch, returned from windowed and fullscreen races and
+closed during a final race. The two virtual outputs used 100% and 150%
+scaling. Earlier interrupted checks are excluded. Reproduce with a copy
+of an earned Easy H promotion and the [Wayland prerequisites](QA-HARNESS.md#two-output-window-check).
+
+```sh
+python3 -m analysis.qa_harness.championship_smoke --probe-xvfb
+python3 -m analysis.qa_harness.championship_smoke --exe build/release/mini-car-racing \
+  --route all --difficulty medium --moon-profile "$earned_easy_h_profile"
+python3 -m analysis.qa_harness.wayland_smoke --exe build/release/mini-car-racing \
+  --mixed-scale --rounds 2 --failed-launch
+```
+
+The Linux profile test used disposable copies of seven saved rosters
+from B through H. A helper linked against the release `mcr_core` staged
+each successive promotion. With its file size limited to 512 bytes and
+`SIGXFSZ` ignored, all six writes returned failure and left the previous
+profile byte-identical. After removing the limit, all six retries succeeded.
+Fresh processes loaded the expected roster after each failure and retry.
+In a separate run the signal terminated the writer, leaving an incomplete
+staging file. The next writer succeeded without changing that file.
+This tests interrupted writes and recovery at the file API. It does not
+test power loss or a user-visible error dialog. Private test sources,
+input digests and results are in `analysis/raw/mcr15/release-review-wG2xrlnv/`.
+
+**Candidate validation.** The code used for the release checks passed
+291 dev tests, 282 core tests and 27 of 27 synthetic cases. The totals
+include 23 dev and 22 core `local-asset` checks. The same historical
+vertex capture was unavailable in both presets. Full MSD decoding passed
+in dev and was disabled in core. The transition coverage check, docs
+validator and preservation audit also passed. See the private build logs
+and counts in `analysis/raw/mcr15/release-review-wG2xrlnv/`. The
+[PR](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/27)
+records the unfiltered suite against the resulting commit separately.
+
+**Release checks on `8c874b1c14f8`.** The runs below used the release
+application and disposable profiles. The full SHA-256 is in the table
+above. Each reference to a private run is relative to
+`analysis/raw/mcr15/`. Keep the original input journals and recorded
+reference pairs when retiring intermediate screenshots.
+
+- **Focus.** On isolated X11, releasing Return or the left mouse button
+  on Quit after switching away caused zero activations. The race pause
+  dialog also ignored a pending Return. In private Wayland the menu
+  and pause dialog both ignored Return across workspace changes.
+  A fresh press after focus returned worked in all five cases.
+  Reproduce with [owner check 3](#owner-checks).
+- **Earned solo checkpoints.** The [Easy season replay](QA-HARNESS.md#complete-championship-seasons)
+  used recorded keys and actual race results. After races 11, 21, 31,
+  41, 51 and 61 the first driver's 614 campaign bytes matched the most
+  recent promotion. Each time a fresh process opened a copy of that
+  profile through Single Player and Load. Leagues B–G started on courses
+  5, 10, 15, 20, 25 and 30 respectively. Cancellation returned to the
+  garage and left each profile byte-identical. These restarts used normal
+  menu input without replay overrides. See `release-review-wG2xrlnv/resume/`.
+- **Survivor controls.** Run the four-player Hard promotion with
+  `--league-journal` as described in the [QA procedure](QA-HARNESS.md#championship).
+  The first ten races matched all 80 result rows. Alpha, Bravo and Delta
+  left at qualification. Only Charlie's recorded keyboard channel was
+  active on course 5. His driver and keyboard both retained slot 2.
+  All 24 panels and the full frame at tick 480 after promotion matched
+  the original pair. The same X11 window survived all eleven launches.
+  See `release-review-wG2xrlnv/comparison-hard.json`.
+- **Prepared ending.** With `--route ending --ending-audio --audio-driver
+  pipewire --audio-quantum 1024`, all 205 audible half-second windows
+  matched the decoded soundtrack. Drift was zero and no stereo silence
+  lasted 5 ms or longer during seconds 4–100. Four of 2,079 video frames
+  were dropped while builds and replays were running. Playback completed
+  and the menu returned. See `release-review-wG2xrlnv/audio.json`.
+  The private sink measures software output. This route starts at a
+  prepared rating and does not exercise qualification.
+
+#### Previous revisions
 
 Candidate `07c4bcdffa513ae442b54a53e1a05f0165955e0d` passed 282 core
 tests, 291 dev tests and all 27 synthetic oracle cases. Both presets
@@ -240,7 +391,7 @@ standalone strict repeats. See the PR for the final SHA and outcome.
 ### Uninterrupted campaigns
 
 Use the [current season commands](QA-HARNESS.md#complete-championship-seasons)
-for release replays. The three [pinned journals](../analysis/evidence/MCR-15-SEASONS.md)
+for release replays. The first three [pinned journals](../analysis/evidence/MCR-15-SEASONS.md)
 cover a solo victory, two local players with one winner and a loss
 for both players. They use key timing to exercise different outcomes
 in H. All 240 races start through ordinary Championship progression.
@@ -299,8 +450,15 @@ frontend after Charlie's final elimination. The full per-tick
 comparison identified two health differences on race 72. The
 [landing correction](../analysis/evidence/MCR-15-BOUNDARIES.md#projectile-contact-after-moon-landings)
 matches both fragment-contact windows and reproduces the same native
-journal. The corrected full comparison and independent repeat check
-the surrounding campaign.
+journal. With that correction, the full three-player comparison passed
+against both recording `20261214T195317Z-1507863` and independent repeat
+`20261214T213050Z-1622820`. The `mcr.championship-season.v1` reports cover
+1,412,950 updates across 328 fields each. Discrete values matched exactly.
+The largest motion error was `8.729e-13` against the `1e-6` limit. The
+separate 88-field Moon check passed 205,326 updates with zero numerical
+error. The strict repeat passed after route pointer normalization. The
+private reports are `pair.json` and `repeat.json` in
+`analysis/raw/mcr15/candidate95/race69-owner-immunity-trial/moon-health-diagnostic/season-oracle/`.
 
 The asset-free route test also drives a prepared three-player campaign
 through production menu actions and settlement. It checks two successive
@@ -524,11 +682,16 @@ MCR_WINDOW_TRACE=1 "$game" --profile "$check_dir/profile.ini" \
    `renderer_instance` should remain the same on either backend. Record the
    route and whether it was windowed or fullscreen if a handoff changes
    the placement. Window placement on physical monitors remains open.
-3. In local Championship, give each driver distinct keys. When one leaves
+3. In the main menu, focus Quit, hold Return, and switch to another
+   window or workspace before releasing it. The app should stay open.
+   Repeat with the mouse button held on Quit, then repeat with Return in
+   a race's pause dialog. After returning to the game, a fresh press
+   and release should activate the focused button once.
+4. In local Championship, give each driver distinct keys. When one leaves
    at a promotion, check that the survivor can still drive and retains
    their car and credits. For a solo save check, quit partway through a
    promoted league and relaunch with the same disposable profile. Load
    should resume at the promotion.
-4. On the final league, check the first course and its return five races
+5. On the final league, check the first course and its return five races
    later. Observe sound output, final playback and the return to the menu
    on the target desktop.

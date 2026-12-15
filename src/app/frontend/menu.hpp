@@ -59,6 +59,7 @@ class Menu {
 
     void activate_control(const FrontendControl &control, std::optional<float> pointer_x);
     bool handle_event(SDL_Event &event);
+    void cancel_presses() noexcept;
     void key_down(const SDL_KeyboardEvent &event);
     bool release_enter();
     bool mouse_motion(SDL_Event &event);

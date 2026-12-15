@@ -137,10 +137,50 @@ changed surface or toplevel, mismatched context and missing return.
 
 Earlier release runs `20261213T195920.565017Z` (four rounds without a
 failed start) and `20261213T195729.734487Z` (one round plus recovery)
-also passed all seven routes. A move on real displays, mixed scaling,
-hardware presentation and focus policies of other compositors remain
-manual checks. The native race finish and long-session evidence is
-separate from this cancellation and re-entry test.
+also passed all seven routes. The native race finish and long-session
+evidence is separate from this cancellation and re-entry test.
+
+### Mixed output scaling
+
+Private Sway run `20261215T003041.794667Z` used `--mixed-scale --rounds 2
+--failed-launch` with release SHA-256
+`2fc964bc5944427b4062e982391c50bbc3d8c44fcbad9a08743c7cbccdc577ec`.
+The compositor confirmed scales 1 and 1.5. The 150% output measured
+960×600 in logical coordinates. Versus, Capture and Single Player
+Championship exercised their handoffs on that output. The other four
+routes exercised the 100% output. All 28 attempts preserved window
+identity and the expected output, geometry and focus at sampled handoffs.
+These attempts include seven failed launches with successful recovery,
+tested windowed and fullscreen returns, and seven closes during a race.
+Physical display placement, hardware presentation and other compositors'
+focus policies remain manual checks.
+
+### Releasing a key while switching away
+
+On a private Wayland compositor, holding Return and switching to an empty
+workspace activated the Time Trial pause dialog's focused button on dev build
+`0440056fa934399cb36b9d354b6ef3357fff57e215e1ffc6797da92421252e2a`.
+The same sequence on the main menu activated Quit and exited the app. The
+probe used `wtype -P Return -s 2000 -p Return` and moved focus with
+`swaymsg workspace number 97` while Return was held.
+
+The focus-loss handler cancels pending button presses and pointer drags.
+Release handling also checks the window's current keyboard focus so a release
+delivered during a focus transfer cannot complete the press. The pause dialog
+keeps keyboard and mouse presses independent. The navigation test covers
+both press sources, cancellation and the next fresh press.
+
+Dev build `59e0559d7526f446b1c8048d20108f922328d5ea8220c2255d1a947560467455`
+stayed in the pause dialog and at the main menu in the two corresponding
+private Wayland runs. Restoring focus and pressing Return again activated the
+expected button in each case.
+
+The same build passed three checks on private X11. XTEST held Return in
+the main menu and in the Time Trial pause dialog, and held the left mouse
+button on Quit in a third run. In each run the harness moved focus to the
+Xvfb root before releasing the input. It observed SDL's focus-loss event,
+zero button activations during the transfer, the same XID after restoring
+focus, and one activation on a fresh press.
 
 ### Review build confirmation
 

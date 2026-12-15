@@ -864,6 +864,79 @@ make_body_and_wheel_projection() {
     }
 }
 
+[[nodiscard]] bool run_split_view_beam_depth_regression() try {
+    constexpr int canvas_height = 480;
+    constexpr std::uint16_t beam_color = 0x07e0U;
+    mcr::render::NativeRenderer renderer({"Split viewport beam depth", frame_width, canvas_height, true});
+    const auto mesh = make_mesh(true);
+    const mcr::render::DiagnosticMaterial material{};
+    renderer.replace_scene(mesh, material);
+    const std::array scenes{mcr::render::NativeRaceOpponentScene{&mesh, &material}};
+    renderer.replace_race_opponent_scenes(scenes);
+    renderer.replace_background_rgb565(frame_width, canvas_height,
+        std::vector<std::uint16_t>(frame_width * canvas_height, background_rgb565));
+    // Split view draws both cars as scene entries. Keep the separate owner
+    // projection outside the canvas so it does not affect these samples.
+    renderer.replace_race_projection(make_projection(0.0, 2000, 2000), true);
+
+    mcr::render::NativeRaceOpponent first, second;
+    first.scene_depth = 30;
+    first.projection = make_projection(0.0, 300, 130);
+    second.scene_depth = 50;
+    second.projection = make_projection(0.0, 380, 130);
+    renderer.replace_race_opponents({first, second});
+
+    mcr::render::NativeRaceWeaponQuad beam;
+    beam.width = frame_width;
+    beam.height = canvas_height;
+    beam.vertices = {{{290 << 16, 125}, {390 << 16, 125},
+                      {390 << 16, 135}, {290 << 16, 135}}};
+    beam.lookup.alpha.fill(8);
+    beam.palette.fill(beam_color);
+
+    std::array<std::uint16_t, 2> samples{};
+    mcr::render::NativeFrameOptions frame;
+    frame.width = frame_width;
+    frame.height = canvas_height;
+    frame.race_projection_preview = true;
+    frame.show_texture_atlas = frame.show_native_wheels = false;
+    frame.race_viewport_height = 220;
+    frame.race_viewport = mcr::render::NativeRaceViewport{0, 20, 320, 220, 20, 0, 0, 3};
+    // A 320-column view crops 160 columns from the left of the race surface.
+    frame.race_hud = [&](std::vector<std::uint16_t>& canvas, std::size_t) {
+        samples = {canvas.at(150 * frame_width + 140), canvas.at(150 * frame_width + 220)};
+    };
+    const mcr::render::OrbitCamera camera{};
+    renderer.draw(camera, frame);
+    const auto cars = samples;
+    if (std::any_of(cars.begin(), cars.end(), [](auto pixel) {
+            return pixel == beam_color || pixel == background_rgb565;
+        }))
+        throw std::runtime_error("beam fixture did not cover both cars");
+
+    struct Case {
+        int depth;
+        std::array<std::uint16_t, 2> expected;
+    };
+    const std::array cases{Case{-1, cars}, Case{20, cars},
+                          Case{40, {beam_color, cars[1]}}, Case{60, {beam_color, beam_color}}};
+    for (const auto& test : cases) {
+        beam.scene_depth = test.depth;
+        renderer.replace_race_weapon_quads({beam});
+        renderer.draw(camera, frame);
+        if (samples != test.expected)
+            throw std::runtime_error("beam covered the wrong car at depth " + std::to_string(test.depth));
+    }
+    renderer.replace_race_weapon_quads({});
+    renderer.draw(camera, frame);
+    if (samples != cars)
+        throw std::runtime_error("beam pixels survived removal");
+    return true;
+} catch (const std::exception& error) {
+    std::cerr << "split viewport beam regression failed: " << error.what() << '\n';
+    return false;
+}
+
 } // namespace
 
 int main() {
@@ -873,5 +946,7 @@ int main() {
     const auto visibility_shadow = run_vehicle_visibility_shadow_regression();
     const auto target_material = run_independent_target_material_regression();
     const auto target_shadow = run_target_shadow_regression();
-    return shadow_disabled && shadow_enabled && wheel_occlusion && visibility_shadow && target_material && target_shadow ? 0 : 1;
+    const auto beam_depth = run_split_view_beam_depth_regression();
+    return shadow_disabled && shadow_enabled && wheel_occlusion && visibility_shadow &&
+           target_material && target_shadow && beam_depth ? 0 : 1;
 }

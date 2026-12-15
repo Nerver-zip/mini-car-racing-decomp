@@ -134,7 +134,22 @@ void Menu::edit_name(unsigned char character) {
                                     });
 }
 
+void Menu::cancel_presses() noexcept {
+    enter_pressed = mouse_pressed = -1;
+    mouse_over_pressed = volume_dragging = false;
+    dragged_slider.reset();
+}
+
 bool Menu::handle_event(SDL_Event &event) {
+    const bool enter_up = event.type == SDL_EVENT_KEY_UP &&
+                          frontend_key(event.key.key) == FrontendKey::enter;
+    const bool left_up = event.type == SDL_EVENT_MOUSE_BUTTON_UP &&
+                         event.button.button == SDL_BUTTON_LEFT;
+    if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST ||
+        ((enter_up || left_up) && SDL_GetKeyboardFocus() != window)) {
+        cancel_presses();
+        return true;
+    }
     if (event.type == SDL_EVENT_WINDOW_EXPOSED || event.type == SDL_EVENT_WINDOW_RESIZED)
         return true;
     if (event.type == SDL_EVENT_TEXT_INPUT &&
@@ -150,13 +165,11 @@ bool Menu::handle_event(SDL_Event &event) {
         key_down(event.key);
         return true;
     }
-    if (event.type == SDL_EVENT_KEY_UP && frontend_key(event.key.key) == FrontendKey::enter)
-        return release_enter();
+    if (enter_up) return release_enter();
     if (event.type == SDL_EVENT_MOUSE_MOTION) return mouse_motion(event);
     if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button == SDL_BUTTON_LEFT)
         return mouse_down(event);
-    if (event.type == SDL_EVENT_MOUSE_BUTTON_UP && event.button.button == SDL_BUTTON_LEFT)
-        return mouse_up(event);
+    if (left_up) return mouse_up(event);
     return false;
 }
 

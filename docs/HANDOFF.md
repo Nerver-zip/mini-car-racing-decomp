@@ -11,29 +11,21 @@ tags:
 
 # Project handoff
 
-**Offline Championship is in integration.** The campaign uses the circuit
-simulation and results shared with Versus. Evidence for individual stages
-varies. The [goal report](MCR-15-CHAMPIONSHIP-REPORT.md) separates the
-80-race keyboard pilot runs from route tests with prepared placings.
-The [native desktop seasons](../analysis/evidence/MCR-15-SMOKE.md#complete-native-desktop-seasons)
-reached the title film and returned to the menu in Single Player and
-two-player Easy. Both used recorded controls. The release menu also loaded
-an earned Moon checkpoint. The [two-output window check](../analysis/evidence/MCR-15-WINDOW-LIFECYCLE.md#two-virtual-wayland-outputs)
-used private Sway displays. Physical multi-monitor testing is still open.
-Four [uninterrupted Easy campaigns](../analysis/evidence/MCR-15-SEASONS.md#full-season-comparisons)
-matched the original and passed strict independent repeats. Solo and
-two-player wins returned to the frontend after film 359. The two-player
-and [four-player losses](../analysis/evidence/MCR-15-SEASONS.md#four-local-players-on-easy)
-returned after dismissing every local driver. The owner-immunity candidate
-reproduced all four native ledgers byte for byte. A corrected
-[three-player Medium original run](../analysis/evidence/MCR-15-SEASONS.md#original-observations)
-and its [native desktop replay](../analysis/evidence/MCR-15-SMOKE.md#owner-immunity-release-recheck)
-also completed all 80 races and matched 640 result rows. Alpha and Bravo
-left after race 70, and Charlie retained profile slot 2 through Moon.
-The three-player per-tick and strict-repeat comparisons have separate
-evidence. The [local validation results](MCR-15-CHAMPIONSHIP-REPORT.md#local-validation)
-record the full core and dev presets and the synthetic suite for
-`07c4bcd`.
+**Offline Championship is playable through the ending.** Start with
+[release readiness](MCR-15-CHAMPIONSHIP-REPORT.md#release-readiness)
+for the focus, profile and split-screen checks. [PR #27](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/27)
+records the current candidate, its certification and remaining limits.
+
+Five [80-race comparisons](MCR-15-CHAMPIONSHIP-REPORT.md#uninterrupted-campaigns)
+cover four Easy campaigns and a three-player Medium loss. The
+[native desktop seasons](../analysis/evidence/MCR-15-SMOKE.md#complete-native-desktop-seasons)
+used recorded controls. Solo and two-player wins played the ending and
+returned to the menu. The release menu loaded an earned Moon checkpoint.
+The [three-player replay](../analysis/evidence/MCR-15-SMOKE.md#owner-immunity-release-recheck)
+kept Charlie on profile slot 2 after two eliminations at race 70.
+The [two-output checks](../analysis/evidence/MCR-15-WINDOW-LIFECYCLE.md#two-virtual-wayland-outputs)
+used private Sway displays. Physical placement and speaker output remain open.
+
 The [opening comparisons](../analysis/evidence/MCR-15-ROSTER.md#recorded-and-live-controllers)
 check live and recorded CPU commands separately at every difficulty.
 [Two local promotions](../analysis/evidence/MCR-15-PROGRESSION.md#natural-local-promotions)

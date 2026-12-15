@@ -236,10 +236,17 @@ void NativeRenderer::Impl::draw_scanline_preview(
                         opponent.visibility_top, opponent.visibility_mask, opponent.viewport_subject);
         rasterizer.composite_car(resolved_pixels, true);
     };
+    const auto draw_weapon_quad = [&](const NativeRaceWeaponQuad &quad) {
+        if (quad.width != surface_width || quad.height > surface_height ||
+            !rasterize_original_weapon_visual_unoccluded(
+                resolved_pixels, quad.width, quad.height, quad.vertices, quad.lookup,
+                quad.palette, quad.hidden))
+            throw std::runtime_error("deferred weapon quad rejected its frame buffer");
+    };
     // FUN_00424610 merges flagged scene records using signed
     // depth. A puff or loose part can pass between two CPU vehicles.
     // Phase 1 is the gap between the QA ghost and the local car.
-    enum class Kind { smoke, sprite, debris, mesh, tracer, opponent };
+    enum class Kind { smoke, sprite, debris, mesh, tracer, opponent, quad };
     struct Entry {
         std::int32_t depth;
         Kind kind;
@@ -264,6 +271,8 @@ void NativeRenderer::Impl::draw_scanline_preview(
     enqueue(race_weapon_meshes, Kind::mesh, side);
     enqueue(race_tracers, Kind::tracer, side);
     enqueue(race_opponents, Kind::opponent, [](const auto &r) { return r.over_player ? 2U : 0U; });
+    if (race_viewport)
+        enqueue(race_weapon_quads, Kind::quad, [](const auto &) { return 0U; });
     const auto draw_queue = [&](std::size_t index) {
         auto &entries = queues[index];
         std::stable_sort(entries.begin(), entries.end(),
@@ -271,6 +280,7 @@ void NativeRenderer::Impl::draw_scanline_preview(
         for (const auto &[depth, kind, i] : entries) {
             switch (kind) {
             case Kind::opponent: draw_opponent(race_opponents[i]); break;
+            case Kind::quad: draw_weapon_quad(race_weapon_quads[i]); break;
             case Kind::sprite:
                 draw_effect(resolved_pixels, surface_width, surface_height, race_effect_sprites[i]);
                 break;
@@ -331,14 +341,9 @@ void NativeRenderer::Impl::draw_scanline_preview(
         draw_queue(2);
         if (ghost_over) draw_ghost();
         if (save_player) covered.swap(player_covered);
-        for (const auto &quad : race_weapon_quads) {
-            if (quad.width != surface_width || quad.height > surface_height ||
-                !rasterize_original_weapon_visual_unoccluded(
-                    resolved_pixels, quad.width, quad.height, quad.vertices, quad.lookup,
-                    quad.palette, quad.hidden)) {
-                throw std::runtime_error("deferred weapon quad rejected its frame buffer");
-            }
-        }
+        if (!race_viewport)
+            for (const auto &quad : race_weapon_quads)
+                draw_weapon_quad(quad);
         if (race_viewport)
             compose_race_view(split_screen_pixels, resolved_pixels, *race_viewport);
         if (race_hud) {

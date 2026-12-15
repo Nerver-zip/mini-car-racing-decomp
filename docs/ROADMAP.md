@@ -18,10 +18,9 @@ below are ranges for one committed developer/agent workflow, not commitments.
 Compatibility with the eGames Mini Car Racing edition is not a milestone gate.
 See [ADR-0001](decisions/0001-ASPHALT-DUELL-REFERENCE.md).
 
-**Current direction.** Single-human Versus is playable, and MCR-15 has connected
-Single Player and local split-screen Championship routes to the shared race
-runtime. Work continues on campaign progression, original comparisons and the
-ending. See the [handoff](HANDOFF.md) for current limitations and commands.
+**Current direction.** Single-human Versus and offline Championship are
+playable. MCR-15 is in release validation. See [release readiness](MCR-15-CHAMPIONSHIP-REPORT.md#release-readiness)
+for the remaining work and the [handoff](HANDOFF.md) for commands.
 
 ## M0 — Preserve and identify (static baseline)
 
@@ -729,9 +728,9 @@ for one through four drivers. Both share the Championship session, race
 coordinator and settlement with stable participant identities. The
 [comparison matrix](MCR-15-CHAMPIONSHIP-REPORT.md#coverage-matrix-v2)
 covers all three difficulties, independent inputs, full race ledgers,
-promotion and elimination. [Complete Easy runs](../analysis/evidence/MCR-15-SEASONS.md)
-cover a solo win, a local win and a local loss through the final Moon
-race. Original replays from earned H saves also cover solo defeat.
+promotion and elimination. [Complete seasons](MCR-15-CHAMPIONSHIP-REPORT.md#uninterrupted-campaigns)
+cover solo and local wins and losses with two, three and four local players.
+Original replays from earned H saves also cover solo defeat.
 The two modes share movie playback. Network transport remains outside this milestone.
 
 The [direction-warning investigation](../analysis/evidence/MCR-15-DIRECTION.md)

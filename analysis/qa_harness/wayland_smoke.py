@@ -25,7 +25,7 @@ FUN = {"deathmatch": 96, "capture": 126, "keep": 156}
 CONFIG = """
 xwayland disable
 output HEADLESS-1 mode 1280x720 position 0 0
-output HEADLESS-2 mode 1440x900 position 1280 0
+output HEADLESS-2 mode 1440x900 position 1280 0 scale {right_scale}
 default_border none
 default_floating_border none
 focus_follows_mouse no
@@ -78,8 +78,9 @@ def message(env, command):
 class Pointer:
     """Minimal zwlr_virtual_pointer_v1 client on the test compositor only."""
 
-    def __init__(self, sock):
+    def __init__(self, sock, extent):
         self.sock = sock
+        self.extent = extent
         # wl_display.get_registry, then sync to delimit the initial globals.
         self.send(1, 1, struct.pack("=I", 2))
         self.send(1, 0, struct.pack("=I", 3))
@@ -106,17 +107,17 @@ class Pointer:
             self.send(5, opcode, struct.pack("=I" + "I"*len(args), now, *args))
             self.send(5, 4)
             time.sleep(0.10)
-        frame(1, x, y, 2720, 900)
+        frame(1, x, y, *self.extent)
         for pressed in (1, 0):
             frame(2, 0x110, pressed)
 
 
 @contextlib.contextmanager
-def compositor(out):
+def compositor(out, right_scale=1):
     with tempfile.TemporaryDirectory(prefix="mcr-display-") as temp, contextlib.ExitStack() as stack:
         runtime = Path(temp)
         config = out / "sway.conf"
-        config.write_text(CONFIG)
+        config.write_text(CONFIG.format(right_scale=right_scale))
         # Whitelist values. Even a failed start cannot contact a host compositor,
         # use its IPC socket or fall back to an existing X server.
         env = dict(PATH=os.environ["PATH"], HOME=temp, XDG_RUNTIME_DIR=temp,
@@ -130,12 +131,16 @@ def compositor(out):
         check(ipc.is_socket() and ipc.parent == display.parent == runtime, "bad private sockets")
         env.update(SWAYSOCK=str(ipc), WAYLAND_DISPLAY=display.name)
         outputs = message(env, "get_outputs")
-        check({o["name"] for o in outputs} == {"HEADLESS-1", "HEADLESS-2"}, "unexpected outputs")
+        check({o["name"]: o["scale"] for o in outputs} == {"HEADLESS-1": 1, "HEADLESS-2": right_scale},
+              "unexpected outputs or scale")
+        rectangles = [o["rect"] for o in outputs]
+        extent = (max(r["x"] + r["width"] for r in rectangles),
+                  max(r["y"] + r["height"] for r in rectangles))
         (out / "outputs.json").write_text(json.dumps(outputs, indent=2))
         sock = stack.enter_context(socket.socket(socket.AF_UNIX))
         sock.settimeout(5)
         sock.connect(str(display))
-        pointer = Pointer(sock)
+        pointer = Pointer(sock, extent)
         # Keep the seat keyboard capability while the short key commands run.
         stack.enter_context(child(["wtype", "-s", "3600000"], env, out / "keyboard.log"))
         wait(lambda: message(env, "get_seats")[0]["capabilities"] & 3 == 3, "private input", server)
@@ -204,7 +209,7 @@ class Route:
         area = "{x},{y} {width}x{height}".format(**rect)
         path = self.out / (tag + ".png")
         time.sleep(.35)
-        subprocess.run(["grim", "-g", area, path], check=True, timeout=8, env=self.env)
+        subprocess.run(["grim", "-s", "1", "-g", area, path], check=True, timeout=8, env=self.env)
         with Image.open(path) as image:
             check(image.size == (rect["width"], rect["height"]) and image.entropy() > 3,
                   f"blank or mis-sized {tag}")
@@ -326,6 +331,8 @@ def main():
     parser.add_argument("--mode", choices=(*MODES, "all"), default="all")
     parser.add_argument("--exe", type=Path, default=ROOT/"build/release/mini-car-racing")
     parser.add_argument("--rounds", type=int, default=3, choices=range(1, 10))
+    parser.add_argument("--mixed-scale", action="store_true",
+                        help="run with the second virtual output at 150 percent scale")
     parser.add_argument("--failed-launch", action="store_true",
                         help="fail the first launch with a missing private QA file, then retry")
     args = parser.parse_args()
@@ -335,7 +342,7 @@ def main():
     out.mkdir(parents=True)
     print(out, flush=True)
     exe = args.exe.resolve(strict=True)
-    with compositor(out) as (env, pointer):
+    with compositor(out, right_scale=1.5 if args.mixed_scale else 1) as (env, pointer):
         for mode in MODES if args.mode == "all" else [args.mode]:
             stage = out / mode
             stage.mkdir()

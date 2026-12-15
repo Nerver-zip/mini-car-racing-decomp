@@ -1028,6 +1028,11 @@ class WindowTraceTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "window or renderer"):
                 verify_handoffs(trace.replace(address, "0xab", 1), 1)
 
+    def test_rejects_primary_window_hiding_before_first_trace_snapshot(self):
+        trace = self.log().replace("type=514\n", "type=514\nwindow_event sdl_id=2 type=515\n", 1)
+        with self.assertRaisesRegex(ValueError, "unexpected SDL window events"):
+            verify_handoffs(trace, 1, xid=123)
+
     def test_renderer_replacement_is_rejected_even_if_driver_is_unchanged(self):
         trace = self.log().replace("renderer=opengl", "renderer=opengl renderer_instance=0x42")
         self.assertEqual(verify_handoffs(trace, 1, xid=123), ("2", "123"))

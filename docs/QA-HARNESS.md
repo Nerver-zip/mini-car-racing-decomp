@@ -823,7 +823,9 @@ The default mode selection checks all seven playable routes. Omit
 `--failed-launch` to exercise ordinary input throughout. The failure case
 uses a missing QA script once per process, verifies recovery, then creates
 the script and retries. Each round pauses, resumes, cancels and checks the
-return. Each final launch checks closing while driving. See the
+return. Each final launch checks closing while driving. Add `--mixed-scale`
+to use one virtual output at 100% scale and one at 150%. The runner uses
+the compositor's logical geometry for clicks and captures. See the
 [window evidence](../analysis/evidence/MCR-15-WINDOW-LIFECYCLE.md#two-virtual-wayland-outputs)
 for the identities, fullscreen changes and limits.
 

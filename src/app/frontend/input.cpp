@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <utility>
 
 namespace mcr::app {
 using frontend::result_for;
@@ -68,13 +69,14 @@ int frontend_step_focus(std::span<const std::uint8_t> focusable, int focused,
 
 void FrontendRaceBox::key_down(FrontendKey key) noexcept {
     if (key == FrontendKey::enter) {
-        pressed = focused;
+        enter_pressed = focused;
         return;
     }
     focused = std::clamp(focused + frontend_focus_direction(key), 0, std::max(0, count - 1));
 }
 
-std::optional<int> FrontendRaceBox::enter_released() const noexcept {
+std::optional<int> FrontendRaceBox::enter_released() noexcept {
+    const int pressed = std::exchange(enter_pressed, -1);
     if (pressed < 0 || pressed != focused) return std::nullopt;
     return pressed;
 }
@@ -96,6 +98,10 @@ std::optional<int> FrontendRaceBox::button_up(int hit) noexcept {
     if (pressed >= 0 && hit == pressed) activated = pressed;
     pressed = captured = -1;
     return activated;
+}
+
+void FrontendRaceBox::cancel_presses() noexcept {
+    enter_pressed = pressed = captured = -1;
 }
 
 int FrontendRaceBox::pressed_look() const noexcept {

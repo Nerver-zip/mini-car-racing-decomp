@@ -3,6 +3,8 @@
 #include "mcr/app/frontend_navigation.hpp"
 
 #include <filesystem>
+#include <fstream>
+#include <iostream>
 
 namespace {
 
@@ -262,6 +264,42 @@ int main() {
     ok &= check(mcr::app::write_frontend_profile(path, file));
     const auto read = mcr::app::read_frontend_profile(path);
     ok &= check(read && read->bytes() == file.bytes());
+
+    // A previous writer's temporary paths may still be present. A save
+    // must leave them alone and atomically replace the destination profile.
+    const auto stale = directory / "AsphaltDuell.ini.tmp";
+    const auto occupied = directory / "AsphaltDuell.ini.tmp.0";
+    std::filesystem::create_directory(stale);
+    std::filesystem::create_directory(occupied);
+    std::ofstream(stale / "marker") << "old writer";
+    std::ofstream(occupied / "marker") << "other writer";
+    auto updated = file;
+    updated.set_volume(25U);
+    const bool saved = mcr::app::write_frontend_profile(path, updated);
+    const auto after = mcr::app::read_frontend_profile(path);
+    if (!saved || !after || after->bytes() != updated.bytes()) {
+        std::cerr << "saving a profile failed when temporary paths were occupied\n";
+        ok = false;
+    }
+    ok &= check(std::filesystem::is_regular_file(stale / "marker"));
+    ok &= check(std::filesystem::is_regular_file(occupied / "marker"));
+    ok &= check(!std::filesystem::exists(directory / "AsphaltDuell.ini.tmp.1"));
+
+    // A failed final rename leaves the destination and the other writer's
+    // staging area intact, and removes our own temporary files.
+    const auto blocked = directory / "blocked.ini";
+    std::filesystem::create_directory(blocked);
+    std::ofstream(blocked / "marker") << "keep";
+    ok &= check(!mcr::app::write_frontend_profile(blocked, updated));
+    ok &= check(std::filesystem::is_regular_file(blocked / "marker"));
+    ok &= check(!std::filesystem::exists(directory / "blocked.ini.tmp.0"));
+
+    const auto malformed = directory / "malformed.ini";
+    std::filesystem::copy_file(path, malformed);
+    std::filesystem::resize_file(malformed, file.bytes().size() + 1U);
+    ok &= check(!mcr::app::read_frontend_profile(malformed));
+    std::filesystem::resize_file(malformed, file.bytes().size() - 1U);
+    ok &= check(!mcr::app::read_frontend_profile(malformed));
     std::filesystem::remove_all(directory);
 
     return ok ? 0 : 1;

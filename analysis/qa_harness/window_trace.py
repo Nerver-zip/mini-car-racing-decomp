@@ -50,11 +50,14 @@ def verify_handoffs(log, launches, *, xid=None):
             row = re.match(r"window_event sdl_id=(\d+) type=(\d+)", line)
             require(row, "malformed window event")
             event = int(row[2])
-            # Ignore destruction of hidden helper windows used by SDL to set up OpenGL.
-            if event == SHOWN or (identity and row[1] == identity[0] and event in (HIDDEN, DESTROYED)):
+            if event in (SHOWN, HIDDEN, DESTROYED):
                 lifecycle.append((row[1], event))
     expected = ["renderer-created"] + ["enter-race", "create", "destroy", "return-from-race"] * launches
     require(handoffs == expected, f"unexpected handoffs {handoffs}")
+    # SDL may create and destroy hidden GL helper windows before recording the
+    # main window's identity. Keep any show event and the main window's events.
+    lifecycle = [entry for entry in lifecycle if isinstance(entry, str) or
+                 entry[1] == SHOWN or entry[0] == identity[0]]
     visible = [(identity[0], SHOWN), *[e for e in expected if e not in ("create", "destroy")]]
     end = (identity[0], DESTROYED)
     require(lifecycle in (visible + [end], visible + [(identity[0], HIDDEN), end]),

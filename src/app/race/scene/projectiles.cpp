@@ -208,10 +208,11 @@ void RaceCompositor::draw_projectiles() {
                             }
                         }
                         const auto depth = shot_depth(rendered_shot);
-                        if (body_depth && depth && depth.point.depth > body_depth.point.depth) {
+                        if (viewer.frame.race_viewport || after_owner(depth)) {
                             deferred_quads.push_back({width, height, *quad, *viewer.weapon_lookup,
                                                       viewer.weapon_palettes[*quad_palette],
-                                                      std::move(hidden)});
+                                                      std::move(hidden),
+                                                      depth ? depth.point.depth : 0});
                             continue;
                         }
                         if (render::rasterize_original_weapon_visual_unoccluded(

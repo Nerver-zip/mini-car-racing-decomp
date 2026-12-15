@@ -111,7 +111,7 @@ struct NativeRaceTracer {
     std::int32_t scene_depth{};
 };
 
-// Prepared subtype-4 draws that follow the local car in the original scene queue.
+// Prepared beam draws with a depth key for the split-screen scene queue.
 struct NativeRaceWeaponQuad {
     int width{};
     int height{};
@@ -119,6 +119,7 @@ struct NativeRaceWeaponQuad {
     OriginalWeaponVisualLookup lookup{};
     std::array<std::uint16_t, 32U> palette{};
     std::vector<std::uint8_t> hidden;
+    std::int32_t scene_depth{};
 };
 
 // Flat type-0 projectile queued relative to the local car.

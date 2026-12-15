@@ -285,6 +285,7 @@ void test_race_box_input(NavigationChecks &checks) {
     // focus is still the pressed button.
     box.key_down(K::enter);
     CHECK(box.pressed_look() == -1 && box.enter_released() == 1);
+    CHECK(!box.enter_released());
     box.key_down(K::down);
     CHECK(!box.enter_released());
     // A release without a press (key held when the box opened) is ignored.
@@ -309,6 +310,23 @@ void test_race_box_input(NavigationChecks &checks) {
     CHECK(!fresh.button_up(-1));
     fresh.button_down(-1);
     CHECK(!fresh.button_up(0) && fresh.pressed_look() == -1);
+
+    // Enter and the pointer each need their own press before releasing.
+    fresh.key_down(K::enter);
+    CHECK(!fresh.button_up(1));
+    CHECK(fresh.enter_released() == 1);
+    fresh.button_down(1);
+    CHECK(!fresh.enter_released());
+    CHECK(fresh.button_up(1) == 1);
+
+    // Losing window focus drops both pending presses and the pressed art.
+    fresh.key_down(K::enter);
+    fresh.button_down(1);
+    fresh.cancel_presses();
+    CHECK(fresh.focused == 1 && fresh.pressed_look() == -1);
+    CHECK(!fresh.enter_released() && !fresh.button_up(1));
+    fresh.key_down(K::enter);
+    CHECK(fresh.enter_released() == 1);
 }
 
 void test_time_trial_return_to_selected_course(NavigationChecks &checks) {

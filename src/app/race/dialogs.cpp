@@ -165,13 +165,22 @@ run_race_dialog(render::NativeRenderer &renderer, std::span<const render::Fronte
         do {
             if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
                 return std::nullopt;
-            if (event.type == SDL_EVENT_WINDOW_EXPOSED || event.type == SDL_EVENT_WINDOW_RESIZED) {
+            const bool enter_up = event.type == SDL_EVENT_KEY_UP &&
+                                  race_box_key(event.key.key) == app::FrontendKey::enter;
+            const bool left_up = event.type == SDL_EVENT_MOUSE_BUTTON_UP &&
+                                 event.button.button == SDL_BUTTON_LEFT;
+            // SDL can send a release when focus moves to another window.
+            if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST ||
+                ((enter_up || left_up) && SDL_GetKeyboardFocus() != renderer.window())) {
+                box.cancel_presses();
+                redraw = true;
+            } else if (event.type == SDL_EVENT_WINDOW_EXPOSED ||
+                       event.type == SDL_EVENT_WINDOW_RESIZED) {
                 redraw = true;
             } else if (event.type == SDL_EVENT_KEY_DOWN) {
                 box.key_down(race_box_key(event.key.key));
                 redraw = true;
-            } else if (event.type == SDL_EVENT_KEY_UP &&
-                       race_box_key(event.key.key) == app::FrontendKey::enter) {
+            } else if (enter_up) {
                 activated = box.enter_released();
             } else if (event.type == SDL_EVENT_MOUSE_MOTION) {
                 box.pointer_moved(hit_test(event.motion.x, event.motion.y));
@@ -180,8 +189,7 @@ run_race_dialog(render::NativeRenderer &renderer, std::span<const render::Fronte
                        event.button.button == SDL_BUTTON_LEFT) {
                 box.button_down(hit_test(event.button.x, event.button.y));
                 redraw = true;
-            } else if (event.type == SDL_EVENT_MOUSE_BUTTON_UP &&
-                       event.button.button == SDL_BUTTON_LEFT) {
+            } else if (left_up) {
                 activated = box.button_up(hit_test(event.button.x, event.button.y));
                 redraw = true;
             }

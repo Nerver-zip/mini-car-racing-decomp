@@ -36,7 +36,7 @@ void store_frontend_profile(const FrontendNavigationState& state,
 // nullopt when the file is missing or is not a version 2 profile.
 [[nodiscard]] std::optional<formats::AsphaltDuellSaveFile>
 read_frontend_profile(const std::filesystem::path& path);
-// Replaces the file through a temporary sibling. Returns false on I/O failure.
+// Replaces the file by renaming a private staged write. Returns false on I/O failure.
 [[nodiscard]] bool write_frontend_profile(
     const std::filesystem::path& path,
     const formats::AsphaltDuellSaveFile& file);
