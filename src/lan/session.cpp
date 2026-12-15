@@ -163,6 +163,8 @@ void Session::line(std::string text) {
 }
 
 void Session::publish() {
+    if (status_ == Phase::closed)
+        return;
     ++updates_;
     for (const auto &peer : room_.peers) {
         if (peer.connected && peer.id != id_)
@@ -311,8 +313,9 @@ void Session::drop(PeerId peer, Reason reason) {
     if (reason == Reason::kicked || reason == Reason::timeout)
         send(peer, Bye{reason});
     channels_.erase(peer);
+    // A driver that failed to qualify was already removed (0x432450).
     for (const auto &d : room_.drivers)
-        if (d.peer == peer)
+        if (d.peer == peer && d.active)
             line(d.identity.name + " has left the game!");
     if (phase() == Phase::lobby) {
         std::erase_if(room_.peers, [=](const Peer &p) { return p.id == peer; });

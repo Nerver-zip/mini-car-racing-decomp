@@ -2,6 +2,7 @@
 
 #include "mcr/app/frontend_navigation.hpp"
 #include "mcr/app/frontend_vehicle_tables.hpp"
+#include "mcr/simulation/championship.hpp"
 
 #include <algorithm>
 
@@ -151,6 +152,21 @@ void Session::stage() {
     for (auto &d : room_.drivers)
         d.surrendered = !d.active || !room_.connected(d.peer);
     if (room_.settings.mode == Mode::championship) {
+        // Never launch a round in which no connected peer drives.
+        if (std::ranges::none_of(room_.drivers, [&](const Driver &d) {
+                return d.active && room_.connected(d.peer);
+            })) {
+            leave(Reason::disconnected);
+            return;
+        }
+        const auto course = simulation::championship_course(
+            round_ / simulation::championship_races_per_league,
+            round_ % simulation::championship_races_per_league);
+        if (!course) {
+            leave(Reason::setup_mismatch);
+            return;
+        }
+        room_.course = static_cast<std::uint8_t>(*course);
         begin_round();
         all(Phase::loading);
     } else

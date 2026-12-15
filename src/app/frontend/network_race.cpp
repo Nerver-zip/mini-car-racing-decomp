@@ -5,6 +5,7 @@
 #include "network.hpp"
 
 #include <SDL3/SDL.h>
+#include <algorithm>
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
@@ -35,11 +36,21 @@ bool closing(NetworkGame &network, const FrontendNavigationState &state, const c
     return SDL_HasEvent(SDL_EVENT_QUIT) || SDL_HasEvent(SDL_EVENT_WINDOW_CLOSE_REQUESTED);
 }
 
-void receipt(const lan::Session &session, const PostRaceReport &report, lan::Digest ledger) {
+void receipt(const lan::Session &session, const PostRaceReport &report, lan::Digest ledger,
+             const RaceReturn &accounting) {
     const char *path = std::getenv("MCR_LAN_JOURNAL");
     if (!path)
         return;
     std::ofstream log(path, std::ios::app);
+    if (accounting.settled_accounts) {
+        for (std::size_t i = 0; i < accounting.settled_accounts->size(); ++i) {
+            const auto &account = accounting.settled_accounts->at(i);
+            log << "Z " << i << ' ' << account.credits << ' ' << account.points;
+            for (auto field : account.cumulative_fields)
+                log << ' ' << field;
+            log << '\n';
+        }
+    }
     for (const auto &row : report.rows)
         log << "A " << row.participant << ' ' << +row.emblem << ' ' << row.kills << ' '
             << row.accidents << ' ' << row.extras << ' ' << row.rank << ' ' << row.total << ' '
@@ -75,7 +86,14 @@ play_network(FrontendNavigationState &state, RaceSession &races, NetworkGame &ne
         if (exit != RaceExit::finished)
             return abort(Reason::load_failed);
         PostRaceReport report;
-        auto result = candidate.settle_network(report, std::move(race));
+        // After settlement a formerly human row can be a CPU. Capture
+        // the owner mask before Session::finish advances the standings.
+        std::array<bool, lan::max_drivers> human{};
+        const auto &participants = session.room().drivers;
+        for (std::size_t i = 0; i < participants.size(); ++i)
+            human[i] = participants[i].active;
+        RaceReturn accounting{};
+        auto result = candidate.settle_network(report, std::move(race), &accounting);
         auto ledger = result.ledger;
         if (closing(network, state, "before_vote"))
             return {false, false};
@@ -97,17 +115,46 @@ play_network(FrontendNavigationState &state, RaceSession &races, NetworkGame &ne
         // the race. The original replaces the caption and hides the icon.
         const auto &drivers = session.room().drivers;
         for (auto &row : report.rows) {
-            if (row.participant < drivers.size() &&
+            if (row.participant < drivers.size() && human[row.participant] &&
                 !session.room().connected(drivers[row.participant].peer)) {
                 row.name = "Dropped";
                 row.emblem = frontend_no_player;
             }
         }
-        receipt(session, report, ledger);
+        receipt(session, report, ledger, accounting);
         races = std::move(candidate);
         state.post_race = std::move(report);
         (void)network.menu.sync(state, session);
         network.trace(state, "settled");
+        // 0x419d97: a peer whose local seats all failed to qualify closes
+        // its session after the post-race body, a host after ending the
+        // game for everyone (0x433df0(2)). The others have already
+        // replaced those seats in the agreed settlement.
+        const bool terminal = session.terminal();
+        if (lan_leaves_after_settlement(session)) {
+            // A guest closes on receiving the last ledger. Keep the host
+            // pumping until the guests have consumed that message or the
+            // transport deadline elapses. Personal loss and ending screens
+            // can then take any length of time without making a peer time
+            // out during playback. A departing host instead flushes its
+            // results before the guests receive its Bye.
+            const auto until = SDL_GetTicks() + (terminal ? lan::Session::timeout_ms : 250U);
+            while (session.hosting() && SDL_GetTicks() < until &&
+                   std::ranges::any_of(session.room().peers, [](const auto &p) {
+                       return p.connected && p.id != lan::host_id;
+                   })) {
+                network.endpoint.pump();
+                SDL_PumpEvents();
+                if (SDL_HasEvent(SDL_EVENT_QUIT) || SDL_HasEvent(SDL_EVENT_WINDOW_CLOSE_REQUESTED))
+                    return {false, false};
+                SDL_Delay(1);
+            }
+            network.stop(state, Reason::left);
+            state.screen = FrontendScreen::race_results;
+            // Results, rating and Game Over stay local, then Main.
+            if (!terminal)
+                state.post_race.outcome = PostRaceOutcome::not_qualified;
+        }
         return {true, false};
     } catch (const std::exception &error) {
         std::cerr << "LAN race failed: " << error.what() << '\n';

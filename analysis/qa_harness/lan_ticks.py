@@ -22,10 +22,14 @@ SHARED = ("round", "tick", "mode", "course", "stage", "count", "effects_rng", "s
           "rng", "draws", "finish_count", "timer")
 
 
-def rows(data):
+def payload(data):
     if data[:4] != b"LNP3" or len(data) <= 4 or (len(data)-4) % ROW.size:
         raise ValueError("missing, empty or partial LNP3 stream")
-    for raw in ROW.iter_unpack(memoryview(data)[4:]):
+    return memoryview(data)[4:]
+
+
+def rows(data):
+    for raw in ROW.iter_unpack(payload(data)):
         head = dict(zip(HEADER, raw[:16], strict=True))
         if not 1 <= head["count"] <= 8 or not head["round"]:
             raise ValueError("invalid active driver count or round")
@@ -43,16 +47,22 @@ def select_round(data, number):
     # The coordinator is first called at init, then at tick 0 in the loop.
     current = start = steps = 0
     end = None
-    for i, frame in enumerate(rows(data)):
-        if frame["round"] != current:
-            if frame["round"] != current + 1 or (current and steps < 2):
+    # Check all headers on every selection. Avoid decoding all eight
+    # vehicles ten times per role for the first-league comparison.
+    body = payload(data)
+    for i, offset in enumerate(range(0, len(body), ROW.size)):
+        race, tick, count = struct.unpack_from("<II20xI", body, offset)
+        if not race or not 1 <= count <= 8:
+            raise ValueError("invalid active driver count or round")
+        if race != current:
+            if race != current + 1 or (current and steps < 2):
                 raise ValueError("missing round or loop")
-            if frame["round"] == number:
+            if race == number:
                 start = i
             if current == number:
                 end = i
-            current, steps = frame["round"], 0
-        if frame["tick"] != max(0, steps - 1):
+            current, steps = race, 0
+        if tick != max(0, steps - 1):
             raise ValueError(f"non-contiguous loop at round {current} row {steps}")
         steps += 1
     if not 1 <= number <= current or steps < 2:
@@ -235,6 +245,23 @@ def complete_round(data, humans):
         raise ValueError("missing or duplicate finish place")
 
 
+def elimination_screen(path, shots, role):
+    """Verify the local name and the application return after a shared loss."""
+    from .lan_original import matches
+    label = "game_over " + ("out_alpha" if role == "mcr03" else "out_echo")
+    entries = [s for s in shots if s["expected"] == label]
+    if not entries or shots[-1]["expected"] != "main":
+        raise ValueError("missing local elimination or Main")
+    for shot in entries:
+        file = path / shot["frame"]
+        if hashlib.sha256(file.read_bytes()).hexdigest() != shot["sha256"]:
+            raise ValueError("modified elimination panel")
+        from PIL import Image
+        with Image.open(file) as image:
+            if not matches(image, label):
+                raise ValueError("wrong elimination caption")
+
+
 def verified(run, role, number):
     from PIL import Image
 
@@ -280,9 +307,18 @@ def verified(run, role, number):
             masks[label] = hashlib.sha256(mask.tobytes()).hexdigest()
     if manifest["scenario"] != "withdraw" and not any(frame["round"] == 2 for frame in rows(data)):
         raise ValueError("missing rematch")
+    if manifest["scenario"] == "league":
+        if (not 1 <= number <= 10 or len(panels) != 20 or
+                struct.unpack_from("<I", data, len(data)-ROW.size)[0] != 10):
+            raise ValueError("expected ten rounds and both panels after each")
+        if number == 10:
+            elimination_screen(path, shots, role)
+        start = next(rows(selected))
+        if start["mode"] != 0 or start["course"] != (number-1)%5 or start["count"] != 8:
+            raise ValueError("wrong first league course or roster")
     if number == 1:
         summary = describe(selected)
-        mixed = manifest["scenario"] in ("mixed", "championship", "seats")
+        mixed = manifest["scenario"] in ("mixed", "championship", "league", "seats")
         if not mixed and sorted(summary["places"]) != [0, 1]:
             raise ValueError("incomplete two-car settlement")
         if manifest["scenario"] == "finish" and summary["laps"] != [1, 1]:

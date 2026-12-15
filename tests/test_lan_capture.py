@@ -40,6 +40,64 @@ class TickComparison(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     lan_ticks.deliveries(path, 1)
 
+    def test_championship_commands_and_retirement_boundary(self):
+        from analysis.qa_harness import lan_differential as cross
+        frames = [bytearray(record(tick=t, count=8)) for t in (0, 0, 1, 2, 3, 4)]
+        for seat, model in enumerate((280, 266)):
+            base = 16+40*seat
+            struct.pack_into("<I", frames[0], 4*(base+22), model)
+            struct.pack_into("<I", frames[-1], 4*(base+15), 7-seat)
+            struct.pack_into("<I", frames[-1], 4*(base+27), 1)
+        struct.pack_into("<I", frames[-1], 14*4, 2)
+        trace = b"LNP3"+b"".join(frames)
+        self.assertEqual(cross.retire_at(trace), 4)
+        self.assertEqual(cross.instructions(trace, championship=True), ["1 0 0 0\n"]*2)
+        with self.assertRaises(ValueError):
+            cross.instructions(trace)
+        for field, value in ((1, 5), (14, 3), (16+15, 6), (16+27, 0), (16+40+16, 1)):
+            last = frames[-1].copy()
+            struct.pack_into("<I", last, 4*field, value)
+            with self.assertRaises(ValueError):
+                cross.retire_at(b"LNP3"+b"".join(frames[:-1])+last)
+
+    def test_first_league_rejects_missing_or_crossed_local_notice(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)
+            (path/"out.png").write_bytes(b"edited")
+            out = dict(expected="game_over out_alpha", frame="out.png", sha256="0"*64)
+            main = dict(expected="main")
+            for role, shots in (("guest", [out, main]), ("mcr03", [out]), ("guest", [main])):
+                with self.assertRaisesRegex(ValueError, "missing local elimination"):
+                    lan_ticks.elimination_screen(path, shots, role)
+            with self.assertRaisesRegex(ValueError, "modified elimination"):
+                lan_ticks.elimination_screen(path, [out, main], "mcr03")
+
+    def test_first_league_replay_rejects_changed_session(self):
+        from analysis.qa_harness import lan_differential as cross
+        source = {"scenario": "league", "capture": "inputs"}
+
+        def race(_, number=1):
+            frames = [bytearray(record(tick=t, count=8)) for t in (0, 0, 1, 2, 3, 4)]
+            for frame in frames:
+                struct.pack_into("<I", frame, 0, number)
+            for seat, model in enumerate((266, 280)):
+                base = 16+40*seat
+                struct.pack_into("<I", frames[0], 4*(base+22), model)
+                struct.pack_into("<I", frames[-1], 4*(base+15), 7-seat)
+                struct.pack_into("<I", frames[-1], 4*(base+27), 1)
+            struct.pack_into("<I", frames[-1], 14*4, 2)
+            seed = 14 if number == wrong else 17
+            return b"LNP3"+b"".join(frames), source, {"a": {"seed_inferred": seed}}, {}
+
+        wrong = None
+        with patch.object(cross, "verified_original", side_effect=race):
+            route, seed, keys, swap, _, pauses = cross.plan(Path("."))
+            self.assertEqual((route, seed, swap, pauses), ("league", 17, False, [4]*10))
+            self.assertEqual(keys, ["".join(f"{i} 0 0 0\n" for i in range(1, 11))]*2)
+            wrong = 7
+            with self.assertRaisesRegex(ValueError, "changed Championship"):
+                cross.plan(Path("."))
+
     def test_objective_stream(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)
@@ -81,6 +139,10 @@ class TickComparison(unittest.TestCase):
             struct.pack_into("<I", another, 4+index*lan_ticks.ROW.size, 2)
         self.assertEqual(lan_ticks.select_round(race+another[4:], 2), another)
         self.assertEqual(lan_ticks.select_round(race+another[4:], 1), race)
+        # Never allow a corrupt header in a later, unselected round.
+        struct.pack_into("<I", another, 4+7*4, 9)
+        with self.assertRaisesRegex(ValueError, "invalid active"):
+            lan_ticks.select_round(race+another[4:], 1)
         self.assertEqual(lan_ticks.compare(race, race+record(tick=2),
                                            repeat=True)["first"]["field"], "length")
 

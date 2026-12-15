@@ -18,11 +18,13 @@ from .lan_ticks import ROW, rows
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def a1_reference():
+def a1_reference(laps=1):
+    route = (["--sample-direction", "3200"] if laps == 1 else
+             ["--laps", str(laps), "--sample-direction", "36000", "--max-ticks", "42000"])
     result = subprocess.run(
         [str(ROOT / "build/core/mcr_versus_tracks"),
          str(ROOT / "extracted/asphalt-duell/datfile.dat"),
-         "--computers", "0", "--course", "0", "--sample-direction", "3200"],
+         "--computers", "0", "--course", "0", *route],
         text=True, capture_output=True, check=True, timeout=90)
     path = []
     for line in result.stderr.splitlines():
@@ -32,7 +34,7 @@ def a1_reference():
         x, y, _ = map(float, fields["xyz"].split(","))
         if not path or math.dist((x, y), path[-1]) >= .045:
             path.append((x, y))
-        if int(fields["lap"]) == 1:
+        if int(fields["lap"]) == laps:
             return path + [(x, y + i * .05) for i in range(1, 30)]
     raise ValueError("native solo pilot failed to complete A1")
 

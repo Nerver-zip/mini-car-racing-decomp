@@ -71,6 +71,10 @@ struct FrontendRaceRecord {
     };
     std::vector<CircuitFinish> circuit_finish;
     std::uint32_t arena_rng{}; // session-owned stream, advanced by the network match
+    // Network races continue one effects stream (FUN_0044fcb0) from round
+    // to round, as the original's process-wide state does after a fresh
+    // start. Each new session begins at zero.
+    std::uint32_t effects_rng{};
     // Present for both practice and network Fun matches.
     std::optional<simulation::FunModeSessionConfig> fun_session;
     // Per-participant results from the finished session, in standings order.
@@ -129,7 +133,8 @@ class RaceSession {
                                              const LanNavigation &navigation);
     // Call on a private copy. Publish this candidate and its report only
     // after the session confirms every peer's ledger fingerprint.
-    [[nodiscard]] lan::Settlement settle_network(PostRaceReport &report, RaceLaunch race);
+    [[nodiscard]] lan::Settlement settle_network(PostRaceReport &report, RaceLaunch race,
+                                                   RaceReturn *accounting = nullptr);
     // Return the launch record even after cancellation or a window close.
     [[nodiscard]] RaceReturn complete(FrontendNavigationState &state, RaceLaunch race,
                                       RaceExit exit);
@@ -145,6 +150,7 @@ class RaceSession {
     std::uint32_t network_round_{};
     bool pending_{};
     std::uint32_t arena_rng_{};
+    std::uint32_t effects_rng_{};
     std::optional<VersusSettings> versus_;
     std::optional<ChampionshipSession> championship_;
 };

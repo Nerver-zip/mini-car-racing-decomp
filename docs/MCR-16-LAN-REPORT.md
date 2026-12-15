@@ -55,6 +55,18 @@ pick up the flag and return it to base. In Keep, holding the flag earns
 points and each unit of the limit means ten points. The next match
 goes directly to arena selection after both ratings are dismissed.
 
+For **Championship**, the host chooses Championship and a difficulty.
+Every driver starts League A with 11,500 credits against CPU drivers
+that fill the eight places. Each machine shops for its own drivers
+between races; the menu shows each driver's credits, points, the points
+needed and the league. After the tenth race of a league, a driver below
+the threshold is out. The other machines see “NAME could not qualify!”
+in the chat and race a CPU in that place. A machine with no driver left
+shows its Results, Rating and Game Over and returns to Main; if that
+machine is the host, the game ends for everyone. Winning the Moon league
+plays the ending on every machine. Network progress is not written to
+the local Championship saves.
+
 ## How to verify the results
 
 Follow the [headless and application commands](QA-HARNESS.md#native-lan-checks).
@@ -269,16 +281,87 @@ independent driver inputs. The exact replay counts apply to each
 capture separately. Independent Wine starts change seed, row order
 or both.
 
-## Local checks through live Versus
+## Live Championship
 
-Dev passed 301 and core passed 292 tests, including applicable local
-assets. Both skipped `native-race-projection-local-capture` for absent
-historical blobs. Core disables its media playback asset test. Python
-discovery passed 421 of 422, skipping the missing historical viewer
-and capture. The synthetic oracle passed all 27 cases. Release built.
-The documentation, audit and frontend transition checks passed. The
-559 transitions comprise 458 observed, 19 static, 14 inferred and
-68 unobserved. None of the skipped cases earned coverage.
+The Championship rows used `20261215T202436.399378Z-suite-championship`
+with engine input hash
+`933b98294efb97e896e21ba213e03447077c57afa434f98ed6b4d53770e65245`
+and GCC Release `98cd6745bc0b300a0edc394e274cbfecec26b45210e8abbb05248089cf13fe13`
+for every peer. Each row bought a car per human seat, raced, checked both
+panels and every credit and point balance, then started the next league
+race. A guest pause, chat, surrender and another settlement followed.
+The columns follow [live Versus](#live-versus). Sample ticks cover the
+whole first race on one seat per machine and the uninterrupted opening
+of the multi-seat grids.
+
+| Row | Human seats + CPUs | Link | Sample ticks | Hz | Delay | Sent bytes | Quit |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| first | 1+1, 6 | veth | 11,707 | 119.85 | 56.126 | 565,769 | 1,103 |
+| swap | 1+1, 6 | impaired veth | 11,673 | 118.25 | 65.891 | 567,362 | 1,445 |
+| eight | 4+4, 0 | veth | 736 | 119.76 | 74.632 | 141,931 | 996 |
+| three | 2+1+2, 3 | loopback | 836 | 119.69 | 69.039 | 281,008 | 1,404 |
+
+The first two rows finished A1 with 1,308 and 1,399 contacts and nine
+collections each. The longest single command wait was 300 ms on the
+impaired link. The maximum send backlog was 579 bytes and at most two
+command windows and five messages were queued. The loss row retired
+both drivers in ten races, saw Game Over on each machine and returned
+to Main with no open sockets.
+
+Two promotion campaigns used keyboard journals that retire one driver
+in every race. Both passed through twelve races on the same tree.
+`20261215T195841.808750Z-promotion` (1+1) eliminated the guest after
+the tenth race. That guest showed Results, Rating, Game Over with its
+own name and Main with no sockets. The host continued alone in league B
+with only “Echo could not qualify!” in the chat, matching the
+[original elimination](../analysis/evidence/MCR-16-NETWORK.md#one-peer-qualifies).
+The 2+1 campaign `20261215T213828.890678Z-promotion` on loopback kept the
+guest and one host seat in league B and bought an upgrade before
+race 11.
+
+`20261215T203443.886430Z-season` played the whole Championship on the
+same tree: 80 races from League A to Moon, with 1+1 seats on the
+virtual LAN and a keyboard journal that wins every race. Both humans
+qualified in each league. After race 80 each machine played the
+complete ending film (2,078 frames) and returned to Main. Peers sent
+58,120,336 application bytes in total. Closing both games took 855 ms.
+
+## Championship comparisons
+
+The certified original league `20261215T191929Z-2549549` produced ten
+rounds. Native applications at 17 and 11 frames per second replayed
+the delivered commands and matched all 15,378 observations exactly,
+with all 40 results and rating masks equal. The first run of that
+replay failed from round 2 on the effects stream: the original
+continues it across races and the native race began each round at
+zero. Each network round now continues the stream ([D-53](DEVIATIONS.md)).
+On the final tree, both earlier A1 Championship captures (1,457 and
+1,601 observations) and the 15 Versus and Fun replays (77,416 rows,
+60 panels) remain exact.
+
+## Local checks
+
+On the final tree, dev passed 304 and core passed 295 tests, including
+applicable local assets. Both skipped `native-race-projection-local-capture`
+for absent historical blobs. Core disables its media playback asset
+test. Python discovery passed 430 of 431, skipping the missing
+historical viewer and capture. The synthetic oracle passed all 27
+cases. Release built. The documentation, audit and frontend transition
+checks passed. The 559 transitions comprise 458 observed, 19 static,
+14 inferred and 68 unobserved. None of the skipped cases earned
+coverage.
+
+The unfiltered offline `oracle-suite --profile certification` on
+`build/core` completed 146 of 148 required cases in 1,622 seconds,
+with 146 passes and no divergence. It reported `status=INVALID` and
+`certified=false`. The two invalid cases are
+`championship-league-moon-win` and `championship-league-moon-loss`.
+Their local original captures (`20261214T010650Z-634091` and
+`20261214T012120Z-652244`, plus their repeats) no longer contain the
+`picker-qa-N.ppm` frames, and no local archive holds them. The
+other 58 Championship cases passed. The Championship changes affect
+only network races, but the two ending comparisons remain unverified
+until those captures are restored or recorded again.
 
 ## Platform coverage
 

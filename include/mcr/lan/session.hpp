@@ -17,6 +17,7 @@ struct Account {
     std::int32_t credits{};
     std::int32_t points{};
     bool active{true};
+    bool operator==(const Account &) const = default;
 };
 
 // Calculated independently by each game. The digest also covers standings,

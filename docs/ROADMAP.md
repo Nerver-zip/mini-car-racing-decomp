@@ -19,7 +19,8 @@ Compatibility with the eGames Mini Car Racing edition is not a milestone gate.
 See [ADR-0001](decisions/0001-ASPHALT-DUELL-REFERENCE.md).
 
 **Current direction.** Single-human Versus and offline Championship are
-playable. MCR-16 is establishing a native Linux LAN route. See [release readiness](MCR-15-CHAMPIONSHIP-REPORT.md#release-readiness)
+playable. MCR-16 adds native Linux LAN play across Versus, Fun and
+Championship, awaiting owner review. See [release readiness](MCR-15-CHAMPIONSHIP-REPORT.md#release-readiness)
 for the remaining work and the [handoff](HANDOFF.md) for commands.
 
 ## M0 — Preserve and identify (static baseline)
@@ -756,9 +757,10 @@ points and constraints. Detailed comparisons live in the
 - [x] Compare every observed tick of two original two-driver finishes.
 - [x] Verify host and guest departure, hangs and process loss with [recovery](MCR-16-LAN-REPORT.md).
 - [x] Exercise both limit types, scoring and rematches in [each network Fun mode](MCR-16-LAN-REPORT.md#live-fun-modes).
-- [ ] Complete network Championship through qualification, elimination and the ending.
-- [ ] Compare independent processes and release applications under delay and
-  verify the offline certification matrix.
+- [x] Complete network Championship through qualification, elimination and the ending.
+- [x] Compare independent processes and release applications under delay.
+- [ ] Verify the offline certification matrix. 146 of 148 cases passed;
+  the two Moon ending cases need their missing local original frames.
 
 Linux is the first target. Native peers exchange game commands. The
 original remains a reference, with no DirectPlay compatibility requirement.

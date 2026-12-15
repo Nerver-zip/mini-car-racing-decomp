@@ -10,9 +10,9 @@
  },
  "category_total": 1359,
  "confidence_counts": {
-  "high": 748,
+  "high": 749,
   "low": 146,
-  "medium": 465
+  "medium": 464
  },
  "functions": [
   {
@@ -9456,21 +9456,23 @@
   {
    "body_size": 47,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x00032180",
    "entry_va": "0x00432180",
    "id": "fn_00432180",
    "incoming_code_refs": 5,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00432180",
    "outgoing_code_refs": 5,
    "primary_category": "game_logic",
    "qualified_name": "FUN_00432180",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "networking"
+   ],
    "unresolved_indirect_sites": 1
   },
   {
@@ -28183,7 +28185,7 @@
  ],
  "generated_by": "mcr_preservation_audit.py",
  "inventory_schema_version": "1.0.0",
- "mapped_function_count": 335,
+ "mapped_function_count": 336,
  "rules_version": "1.0.0",
  "subsystem_tag_counts": {
   "analysis/evidence/QA-STATE-ORACLE.md": 1,
@@ -28193,7 +28195,7 @@
   "hud": 37,
   "input": 17,
   "menus": 32,
-  "networking": 21,
+  "networking": 22,
   "particles": 18,
   "persistence": 59,
   "physics": 40,

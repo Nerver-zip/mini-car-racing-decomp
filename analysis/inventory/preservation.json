@@ -7349,16 +7349,18 @@
    "primary_category": "unclassified"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00032180",
    "entry_va": "0x00432180",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Closes the DirectPlay session (vtable `+0x10`) when the manager's session flag is set, then frees provider state through `0x430ec0`.",
    "id": "fn_00432180",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00432180",
    "primary_category": "game_logic"
   },
@@ -7437,7 +7439,8 @@
    "entry_rva": "0x00032450",
    "entry_va": "0x00432450",
    "evidence": [
-    "analysis/evidence/MCR-16-NETWORK.md"
+    "analysis/evidence/MCR-16-NETWORK.md",
+    "src/lan/"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Removes one seat, checking the outgoing queue before destroying a player.",

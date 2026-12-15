@@ -21,6 +21,9 @@ HOST, GUEST = "mcr03", "guest"
 # SHA-256 prefixes of bright caption masks in the uninstrumented 640x480
 # English run. Exclude cursors, changing names and animated backgrounds.
 CAPTIONS = {
+    "game_over": ((195, 336, 448, 357), "49de5fc662c986a6a1c3"),
+    "out_echo": ((241, 368, 387, 386), "22884d10690e1077ade2"),
+    "out_alpha": ((241, 368, 387, 386), "b643cb5b4ea016f635de"),
     "championship": ((228, 105, 405, 130), "9a8a81cb9e978da3775f"),
     "champ_host": ((192, 287, 288, 306), "b1fc7407e1b274ed04ab"),
     "champ_guest": ((192, 287, 288, 306), "d68334e72457a9eefb36"),
@@ -596,6 +599,39 @@ def championship_setup(pair):
     pair.click(GUEST, (439, 432), "garage echo1500 league_a", 1.5)
 
 
+def retire_both(pair):
+    pair.click(GUEST, (55, 440), "lap", 5)
+    pair.expect(HOST, "lap")
+    host, guest = pause(pair, GUEST)
+    pair.click(GUEST, (130, surrender_y(guest)), "leave_game echo_surrender")
+    pair.expect(HOST, "quit_race echo_surrender")
+    pair.click(HOST, (130, surrender_y(host)), "quit_race alpha_surrender")
+    pair.expect(GUEST, "leave_game alpha_surrender")
+    resume(pair)
+    for peer in (GUEST, HOST):
+        pair.expect(peer, "results", 60)
+        pair.click(peer, (315, 387), "rating")
+
+
+def first_league(pair):
+    """Ten consensual retirements through the normal network UI."""
+    championship_setup(pair)
+    for number in range(1, 11):
+        print(f"Championship race {number} of 10", flush=True)
+        pair.click(HOST, (55, 440), "quit_game")
+        pair.expect(GUEST, "garage league_a")
+        retire_both(pair)
+        if number < 10:
+            for peer in (GUEST, HOST):
+                pair.click(peer, (315, 387), "garage league_a", 1.6)
+    pair.click(GUEST, (315, 387), "game_over out_echo")
+    pair.expect(HOST, "rating")
+    pair.click(HOST, (315, 387), "game_over out_alpha")
+    pair.expect(GUEST, "game_over out_echo")
+    for peer in (GUEST, HOST):
+        pair.click(peer, (320, 453), "main", 1.3)
+
+
 def championship(pair):
     championship_setup(pair)
     pair.click(HOST, (55, 440), "quit_game")
@@ -608,17 +644,7 @@ def championship(pair):
         trace = pair.run / peer / "lan.bin"
         if trace.exists() and trace.stat().st_size > 4:
             raise RuntimeError("race started before both players")
-    pair.click(GUEST, (55, 440), "lap", 5)
-    pair.expect(HOST, "lap")
-    host, guest = pause(pair, GUEST)
-    pair.click(GUEST, (130, surrender_y(guest)), "leave_game echo_surrender")
-    pair.expect(HOST, "quit_race echo_surrender")
-    pair.click(HOST, (130, surrender_y(host)), "quit_race alpha_surrender")
-    pair.expect(GUEST, "leave_game alpha_surrender")
-    resume(pair)
-    for peer in (GUEST, HOST):
-        pair.expect(peer, "results", 60)
-        pair.click(peer, (315, 387), "rating")
+    retire_both(pair)
     pair.click(GUEST, (315, 387), "garage league_a", 1.6)
     pair.click(GUEST, (55, 440), "leave_wait")
     pair.expect(HOST, "rating")
@@ -651,6 +677,8 @@ def scenario(pair, name):
             pair.quit_lobby()
         elif name == "championship":
             championship(pair)
+        elif name == "league":
+            first_league(pair)
         elif name in ("death", "capture", "keep"):
             arena(pair, name)
         else:
@@ -727,15 +755,15 @@ def launch(name, iso, capture, seats):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("scenario", choices=["lobby", "kick", "versus", "finish", "withdraw",
-                                             "mixed", "death", "capture", "keep", "championship", "seats"])
+                                             "mixed", "death", "capture", "keep", "championship", "league", "seats"])
     parser.add_argument("--iso", default="/mnt/asphalt")
     parser.add_argument("--capture", choices=["screens", "inputs", "objectives", "delivery"], default="screens")
     parser.add_argument("--seats", default="11")
     args = parser.parse_args()
     if args.capture in ("objectives", "delivery") and args.scenario not in ("death", "capture", "keep"):
         parser.error("objective capture takes a Fun mode")
-    if args.scenario == "finish" and args.capture != "inputs":
-        parser.error("finish requires --capture inputs")
+    if args.scenario in ("finish", "league") and args.capture != "inputs":
+        parser.error(f"{args.scenario} requires --capture inputs")
     if args.scenario == "seats" and args.seats not in ("21", "44"):
         parser.error("seats requires --seats 21 or --seats 44")
     if args.scenario not in ("lobby", "seats") and args.seats != "11":

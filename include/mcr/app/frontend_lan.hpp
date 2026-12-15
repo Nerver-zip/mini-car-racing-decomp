@@ -37,4 +37,10 @@ class LanNavigation {
                                FrontendAction action, std::uint32_t target);
 };
 
+// True after an agreed settlement that ends this peer's network game: the
+// final result, or a Championship league that none of its local seats
+// survived. The original closes such a peer's session at 0x419d97 and
+// shows its Results, rating and Game Over locally before Main.
+[[nodiscard]] bool lan_leaves_after_settlement(const lan::Session &session) noexcept;
+
 } // namespace mcr::app

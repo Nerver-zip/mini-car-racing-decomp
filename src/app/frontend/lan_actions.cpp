@@ -1,6 +1,7 @@
 #include "mcr/app/frontend_lan.hpp"
 
 #include "navigation.hpp"
+#include "mcr/simulation/championship_progress.hpp"
 
 #include <algorithm>
 #include <utility>
@@ -72,10 +73,13 @@ void project(State &state, const Session &session) {
                                    previous[index].surrender.has_value()))
                 surrender = !d.surrendered;
         }
+        // A seat that failed to qualify shows its replacement CPU
+        // (RaceSession::network_opponents) without an interactive button.
         panel.rows.push_back({p.connected ? lan_caption(d.identity.name) : "Dropped",
                               status(d, p), d.id, d.peer,
                               p.connected ? d.identity.emblem : frontend_no_player, local,
-                              !local && p.connected && session.hosting(), surrender});
+                              !local && p.connected && session.hosting() && d.active,
+                              surrender});
     }
     auto &view = state.lan;
     view.connecting = false;
@@ -211,6 +215,18 @@ void LanNavigation::garage(State &state, const lan::Room &room, bool first) {
         state.player_emblems[i] = d.identity.emblem;
         state.championship_points[i] = d.points;
     }
+    if (state.split_championship) {
+        // Moon shows participant zero's rank, as offline (0x41c64b, D-47).
+        // The same branch serves network play; no network Moon capture
+        // exists. After promotion all points are cleared.
+        std::array<std::int32_t, 8> points{};
+        if (!first && state.championship_race != 0)
+            for (const auto &row : state.post_race.rows)
+                points.at(row.participant) = row.rating_points;
+        state.championship_menu_rank =
+            static_cast<std::uint8_t>(simulation::championship_rank(points, 0U));
+        ++state.course_preview_restarts;
+    }
     const auto &player = state.local_players[0];
     state.selected_vehicle = player.vehicle;
     state.championship_credits = player.credits;
@@ -270,6 +286,12 @@ bool LanNavigation::sync(State &state, const Session &session) {
         state.screen = S::network_race_panel;
         break;
     case Phase::results:
+        if (room.settings.mode == Mode::championship && !session.terminal()) {
+            state.championship_league = static_cast<std::uint8_t>(
+                session.round() / simulation::championship_races_per_league);
+            state.championship_race = static_cast<std::uint8_t>(
+                session.round() % simulation::championship_races_per_league);
+        }
         state.screen = S::race_results;
         break;
     case Phase::rating:
@@ -413,8 +435,24 @@ bool LanNavigation::command(State &state, Session &session, A action, std::uint3
                result.status == FrontendTransitionStatus::selection_updated;
     }
     case Phase::results:
+        if (pending_ || action != A::championship_results_ok)
+            return false;
+        pending_ = session.act({Op::advance});
+        return pending_;
     case Phase::rating:
-        if (pending_ || (action != A::championship_results_ok && action != A::overall_rating_ok))
+        if (pending_)
+            return false;
+        // Personal notices are local. Keep this peer on Statistics until
+        // its final acknowledgement.
+        if (state.post_race.outcome == PostRaceOutcome::new_league) {
+            if ((state.screen == S::overall_rating && action == A::overall_rating_ok) ||
+                (state.screen == S::not_qualified && action == A::not_qualified_ok)) {
+                (void)apply_frontend_action(state, action);
+                return true;
+            }
+            if (state.screen != S::new_league || action != A::new_league_ok)
+                return false;
+        } else if (action != A::overall_rating_ok)
             return false;
         pending_ = session.act({Op::advance});
         return pending_;
@@ -432,6 +470,18 @@ FrontendTransitionResult LanNavigation::act(State &state, Session &session, A ac
                                 from != state.screen ? FrontendTransitionStatus::transitioned
                                 : changed            ? FrontendTransitionStatus::selection_updated
                                                      : FrontendTransitionStatus::ignored);
+}
+
+bool lan_leaves_after_settlement(const lan::Session &session) noexcept {
+    if (session.phase() != lan::Phase::results)
+        return false;
+    if (session.terminal())
+        return true;
+    const auto &room = session.room();
+    return room.settings.mode == lan::Mode::championship &&
+           std::ranges::none_of(room.drivers, [&](const lan::Driver &d) {
+               return d.active && d.peer == session.id();
+           });
 }
 
 } // namespace mcr::app

@@ -1,4 +1,5 @@
 #include "lan_trace.hpp"
+#include "mcr/app/frontend_profile.hpp"
 
 #include <bit>
 #include <charconv>
@@ -45,6 +46,27 @@ LanTrace::LanTrace(const FrontendRaceRecord &record) {
                  << '\n';
         }
     }
+    if (log_.is_open() && record.championship) {
+        // Same field order as the offline circuit ledger. No local
+        // profile slots or device bindings enter this projection.
+        const auto &game = *record.championship;
+        for (std::size_t i = 0; i < game.participants.size(); ++i) {
+            const auto &d = game.participants[i];
+            const auto &account = game.progress.ledger[i];
+            const auto car = championship_car(d.car, d.paint);
+            log_ << "Y " << i << ' ' << account.credits << ' ' << account.points;
+            for (auto field : account.cumulative_fields)
+                log_ << ' ' << field;
+            log_ << ' ' << (d.cpu ? static_cast<int>(d.cpu->profile_id) : -1)
+                 << ' ' << game.starts.slots[i] << ' ' << car.model << ' ' << car.emblem
+                 << ' ' << car.armor << ' ' << car.special << ' ' << car.tires << ' ' << car.motor;
+            for (auto item : car.front)
+                log_ << ' ' << item.id << ' ' << item.level;
+            for (auto item : {car.back, car.extra})
+                log_ << ' ' << item.id << ' ' << item.level;
+            log_ << '\n';
+        }
+    }
     if (const char *path = std::getenv("MCR_LAN_INPUTS")) {
         std::ifstream in(path);
         if (!in)
@@ -59,6 +81,24 @@ LanTrace::LanTrace(const FrontendRaceRecord &record) {
         }
         if (!in.eof())
             throw std::runtime_error("invalid local LAN script");
+    }
+    if (const char *point = std::getenv("MCR_LAN_PAUSE_AT");
+        point && log_.is_open() && r.peer == lan::host_id) {
+        // A replay can cover consecutive races. One comma-separated
+        // pause tick per round, starting with the first one.
+        const auto end = point + std::string_view(point).size();
+        for (std::uint32_t round = 1;; ++round) {
+            std::uint32_t target{};
+            const auto result = std::from_chars(point, end, target);
+            if (result.ec != std::errc{} || !target || target % lan::ticks_per_input ||
+                (result.ptr != end && *result.ptr != ','))
+                throw std::runtime_error("invalid LAN pause tick");
+            if (r.round == round)
+                pause_at = target;
+            if (result.ptr == end)
+                break;
+            point = result.ptr + 1;
+        }
     }
     if (const char *fps = std::getenv("MCR_LAN_FPS")) {
         const auto end = fps + std::string_view(fps).size();

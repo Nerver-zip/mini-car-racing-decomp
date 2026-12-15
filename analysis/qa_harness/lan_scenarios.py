@@ -299,10 +299,10 @@ def versus(host, guests, computers):
     return first
 
 
-def buy(w, model, budget=55000, *, after_purchase=None):
+def buy(w, model, budget=55000, *, after_purchase=None, alternate=True):
     for turn in range(w.seats):
         expect(w, "vehicle_selector", turn=turn)
-        choice = (model+turn) % 2
+        choice = (model+turn) % 2 if alternate else model
         if choice:
             selected = w.click(530, 373, "vehicle_selector")
             if int(selected[2]) != choice:

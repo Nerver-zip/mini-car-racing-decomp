@@ -1,3 +1,4 @@
+#include "mcr/render/frontend_canvas.hpp"
 #include "mcr/render/frontend_skin.hpp"
 #include "mcr/render/frontend_course_preview.hpp"
 
@@ -32,6 +33,18 @@ static_assert(championship_table());
 } // namespace
 
 int main() {
+    using mcr::render::frontend_argb8888;
+    // Paired Championship results. Replicating the top bits turns
+    // 0xCECECE into 0xCECFCE, changing zeroes in the last two rows.
+    static_assert(frontend_argb8888(0xce79) == 0xffcecece);
+    static_assert(frontend_argb8888(0x38ef) == 0xff3a1c7b);
+    for (unsigned word = 0; word <= 0xffffU; ++word) {
+        const auto rgb = frontend_argb8888(static_cast<std::uint16_t>(word));
+        if ((rgb >> 24U) != 255U ||
+            (((rgb >> 8U) & 0xf800U) | ((rgb >> 5U) & 0x07e0U) |
+             ((rgb >> 3U) & 0x001fU)) != word)
+            return EXIT_FAILURE;
+    }
     using mcr::render::frontend_button_source_x;
     using mcr::render::frontend_checkbox_tint_rgb565;
     using mcr::render::frontend_list_frame_source_index;

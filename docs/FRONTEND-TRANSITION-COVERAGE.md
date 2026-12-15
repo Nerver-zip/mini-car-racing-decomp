@@ -122,7 +122,7 @@ known items, not complete denominators.
 
 ## Most important gaps
 
-1. Four-player local Versus and two-player local Fun course-selector race starts remain unsupported (M01–M02). Network Championship launch remains pending (M04).
+1. Four-player local Versus and two-player local Fun course-selector race starts remain unsupported (M01–M02). Native network Championship launches through the LAN session (lan-championship, lan_application --case promotion and season), outside this edge model (M04).
 2. The lan=host and lan=client edges use the production session and navigation with in-memory deliveries. The older single-window diagnostic network screens do not establish a connection.
 3. The paired Escape and resume observations apply to races. Other network keyboard, focus and pointer paths remain incompletely compared.
 4. Purchases, selection changes and profile binding on a multi-seat machine have partial original coverage.

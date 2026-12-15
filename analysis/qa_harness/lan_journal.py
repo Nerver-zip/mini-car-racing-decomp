@@ -53,6 +53,8 @@ class Journal:
     objectives: list = field(default_factory=list)
     arena_tick: int = -2
     awards: list = field(default_factory=list)
+    accounts: list = field(default_factory=list)
+    settled: list = field(default_factory=list)
     frames: int = 0
     count: int = 0
     contacts: int = 0
@@ -72,10 +74,18 @@ class Journal:
         return [x for x in self.header[6:] if x != 255]
 
     def append(self, code, v):
-        shape = dict(S=8, B=5, E=2, R=1, I=10, W=12, T=8, G=7, U=10, C=2+len(CAR), D=7, H=5, O=3, P=2, F=3, A=9, L=5)
+        shape = dict(S=8, B=5, E=2, R=1, I=10, W=12, T=8, G=7, U=10, C=2+len(CAR), D=7, H=5, O=3, P=2, F=3, A=9, L=5, Y=29, Z=11)
         need(code in shape and len(v) == shape[code], f"bad {code} shape {len(v)}")
         tick = v[0]
-        if code == "I":
+        if code in ("Y", "Z"):
+            setup = code == "Y"
+            rows = self.accounts if setup else self.settled
+            need(self.header[4] == 0 and tick == len(rows) < 8 and
+                 (self.grid_tick == -2 if setup else self.frames and not self.awards),
+                 "invalid Championship account order")
+            rows.append(v)
+            self.shared.append((code, *v))
+        elif code == "I":
             need(tick == 4*len(self.commands) and tick <= len(self.stamps)+4,
                  "missing or excessive local input")
             need(all(0 <= mask <= 512 and (i in self.local or not mask)
@@ -102,6 +112,9 @@ class Journal:
                  "unverified receipt")
             need(self.count and len(self.awards) == self.count and
                  sorted(row[0] for row in self.awards) == list(range(self.count)), "wrong ledger")
+            if self.header[4] == 0:
+                need(len(self.accounts) == len(self.settled) == self.count == 8,
+                     "missing Championship ledger")
             self.ledger, self.peaks = v[2], v[3:]
         elif code == "A":
             need(self.frames, "award before finish")
@@ -207,9 +220,11 @@ class Journal:
         return stats
 
 
-def compare(journals, bounds=None):
+def compare(journals, bounds=None, *, solo=False):
+    """Peer agreement for one round. A solo round is a host whose guests
+    left after their last seats failed to qualify (0x419d97)."""
     ref = journals[0]
-    need(len(journals) >= 2 and ref.header[1] == 1 and
+    need((len(journals) == 1 if solo else len(journals) >= 2) and ref.header[1] == 1 and
          len({j.header[1] for j in journals}) == len(journals), "missing or duplicate peer")
     seats = [seat for j in journals for seat in j.local]
     need(sorted(seats + list(ref.cpu)) == list(range(ref.count)), "missing or crossed ownership")
@@ -229,6 +244,7 @@ def compare(journals, bounds=None):
                 objectives=ref.objectives, contacts=ref.contacts, pickups=ref.pickups, cpus=sorted(ref.cpu),
                 final=[dict(zip(CAR, row, strict=True)) for row in ref.last],
                 start=[row[:2] for row in ref.initial], grid=ref.grid(), slots=ref.slots[:ref.count],
+                accounts=ref.accounts, settled=ref.settled,
                 awards=ref.awards, receipt=ref.ledger,
                 peers=[journal.metrics(bounds) for journal in journals])
 
@@ -262,6 +278,10 @@ def check_rematch(first, second):
 
 
 def check_versus(rows, ledgers, *, natural):
+    check_circuit(rows, ledgers, natural=natural, budget=55000)
+
+
+def check_circuit(rows, ledgers, *, natural, budget):
     """Recompute rewards from the final per-driver counters and compare both menus."""
     points = [0]*8
     balances = {}
@@ -282,9 +302,10 @@ def check_versus(rows, ledgers, *, natural):
                 continue
             need(car["place"] == place, "human award disagrees with finish order")
             if natural and r["round"] == 1:
-                need(car["laps"] == 1 and car["active"], "missing natural human finish")
+                need(car["laps"] == (4 if r["mode"] == 0 else 1) and car["active"],
+                     "missing natural human finish")
             d = humans[driver]
-            balances.setdefault(driver, (45200, 45000)[d[8]])
+            balances.setdefault(driver, budget-(9800, 10000)[d[8]])
             balances[driver] += extras + prize
             need((d[3], d[6], d[7]) == (emblem, balances[driver], points[driver]),
                  f"wrong human account for driver {driver}")

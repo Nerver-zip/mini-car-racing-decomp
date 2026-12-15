@@ -11,18 +11,26 @@ tags:
 
 # Project handoff
 
-**MCR-16 is in progress.** The
+**MCR-16 is ready for owner review in Draft PR #28.** The
 [paired reference](../analysis/evidence/MCR-16-NETWORK.md) covers
-lobby roles, Versus, timed and scored Fun matches and the first Championship races. Run the [paired harness](QA-HARNESS.md#paired-original-lan-observations)
+lobby roles, Versus, timed and scored Fun matches and Championship
+leagues, including [elimination](../analysis/evidence/MCR-16-NETWORK.md#one-peer-qualifies).
+Run the [paired harness](QA-HARNESS.md#paired-original-lan-observations)
 only in the authorized, isolated environment. The [portable session](../include/mcr/lan/session.hpp)
 and [wire format](../formats/NATIVE-LAN.md) have headless coverage in
-`lan-session` and `lan-protocol`. The [Linux adapter](../src/platform/lan_linux.cpp) and native lobby drive
-real sockets. Linux games support Versus and three human-only Fun
-modes. The [LAN report](MCR-16-LAN-REPORT.md) covers real-keyboard
-driving, three processes on private loopback, two namespaces on a
-virtual LAN, failure recovery and original comparisons. Continue with
-network Championship. Keep the [delivery evidence](../analysis/evidence/MCR-16-NETWORK.md#per-seat-delivery)
-separate from the earlier traces without per-driver command presence. DirectPlay is used only for reference observations.
+`lan-session`, `lan-protocol` and `lan-championship`. The
+[Linux adapter](../src/platform/lan_linux.cpp) and native lobby drive
+real sockets. Linux games support Versus, the three human-only Fun
+modes and Championship. The [LAN report](MCR-16-LAN-REPORT.md) covers
+real-keyboard driving, three processes on private loopback, two
+namespaces on a virtual LAN, failure recovery, Championship campaigns
+and original comparisons. Open items: the guest screens when an
+eliminated host ends a league ([D-51](DEVIATIONS.md)), physical
+machines and other platforms. The offline certification suite passed
+146 of 148 cases. The two Moon ending cases are invalid because their
+local original frames are missing ([LAN report](MCR-16-LAN-REPORT.md#local-checks)). Keep the [delivery evidence](../analysis/evidence/MCR-16-NETWORK.md#per-seat-delivery)
+separate from the earlier traces without per-driver command presence.
+DirectPlay is used only for reference observations.
 
 **Offline Championship is playable through the ending.** Start with
 [release readiness](MCR-15-CHAMPIONSHIP-REPORT.md#release-readiness)
@@ -62,8 +70,9 @@ preserve previous milestones and historical test counts.
 | Versus | One human, zero to seven computers, three difficulties, equipment, awards, rating and rematches. | [CPU evidence](../analysis/evidence/MCR-14-CPU.md), [results and presentation](../analysis/evidence/MCR-14-RESULTS.md) |
 | Championship | Single Player New and Load, local turns and simultaneous controls, CPU grid, results, promotion and terminal handling. | [Setup](../analysis/evidence/MCR-15-SETUP.md), [advancement](../analysis/evidence/MCR-15-PROGRESSION.md), [views](../analysis/evidence/MCR-15-VIEWS.md) |
 | Fun | Solo Deathmatch, Capture the Flag and Keep the Flag on 11 selectable worlds. The ordinary setup creates no CPU opponents. | [Eligibility](../analysis/evidence/MCR-14-MODES.md#fun-modes-and-cpu-eligibility), [combat and equipment](../analysis/evidence/MCR-13-PARITY-MATRIX.md) |
+| Linux LAN | Discovery, lobby, chat, shopping, Versus, three Fun modes and Championship between native peers, with rematches, elimination, departures and recovery. | [LAN report](MCR-16-LAN-REPORT.md), [protocol](../formats/NATIVE-LAN.md), [deviations D-48 to D-53](DEVIATIONS.md) |
 
-Network races are under validation. Offline multi-human Versus and Fun
+Offline multi-human Versus and Fun
 and general visual and audio equivalence remain open. Prepared QA
 participants and poses are fixtures. Keep their results separate from
 natural races.

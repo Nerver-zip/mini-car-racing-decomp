@@ -79,6 +79,9 @@ bool DriveLoop::finish_race() {
         race.options.time_trial->best_record_ticks = result.best_record_ticks;
         reset_active_session();
     }
+    if (race.options.network_race && ((arena && arena->ready_for_results()) ||
+                                      (versus && versus->results().race_finished())))
+        race.options.network_race->effects_rng = race.cosmetic_rng.state_value();
     if (arena && arena->ready_for_results()) {
         auto &record = *race.options.network_race;
         record.arena_rng = arena->gameplay_state();

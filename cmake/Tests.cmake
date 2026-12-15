@@ -29,6 +29,7 @@ mcr_unit_test(lan/lan_session mcr_core)
 mcr_unit_test(lan/lan_navigation mcr_frontend_compose)
 mcr_unit_test(lan/lan_fun mcr_race_session)
 mcr_unit_test(lan/lan_grid mcr_race_session mcr_frontend_compose)
+mcr_unit_test(lan/lan_championship mcr_race_session mcr_frontend_compose)
 
 # Vehicle motion and replay
 add_executable(mcr_vehicle_simulation_tests

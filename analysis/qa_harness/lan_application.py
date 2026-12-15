@@ -43,7 +43,12 @@ def run(args, endpoints):
         from .lan_differential import plan
         check(args.reference and args.seats == "11" and not args.computers,
               "expected a paired reference and two drivers")
-        args.route, args.seed, args.commands, args.swap, args.limit = plan(args.reference)
+        args.route, args.seed, args.commands, args.swap, args.limit, args.pause_at = plan(args.reference)
+    if args.case == "loss":
+        args.pause_at = [760]*10
+    if args.case in ("season", "promotion"):
+        from .lan_campaign import season_plan
+        season_plan(args)
     if args.network == "loopback":
         endpoints = endpoints[:1]*len(seats)
     elif args.swap:
@@ -52,7 +57,7 @@ def run(args, endpoints):
                 font8=str(args.font8.resolve()), seed=args.seed)
     meta = dict(schema="mcr.lan.application.v1", case=args.case, seats=seats, swap=args.swap,
                 network=args.network, degraded=args.degraded, cpus=args.computers, seed=args.seed,
-                offline=args.offline, fps=[60, args.fps], fast=args.fast, tree=source_digest(),
+                offline=args.offline, fps=[args.host_fps, args.fps], fast=args.fast, tree=source_digest(),
                 source=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT,
                                                text=True).strip(),
                 sha256={k: ui.sha256_file(Path(v)) for k, v in spec.items() if k != "seed"})
@@ -73,8 +78,10 @@ def run(args, endpoints):
                 delay = {"loading": "before_load", "settlement": "before_vote"}.get(args.at)
             w = Window(out / folder, prefix, dict(
                 spec, delay=delay, exe=str(executable.resolve()), index=index, interface=interface, fast=args.fast,
-                inputs=args.commands[index] if args.case == "replay" else "",
-                fps=(args.fps if index else 60)),
+                pause_at=getattr(args, "pause_at", None) if not index else None,
+                ending=args.case == "season",
+                inputs=args.commands[index] if args.case in ("replay", "season", "promotion") else "",
+                fps=(args.fps if index else args.host_fps)),
                        profile(identity, count, offset=identity if swap_players else 0))
             w.name = NAMES[identity].split()[0]
             w.profile_id = identity
@@ -99,6 +106,19 @@ def run(args, endpoints):
         elif args.case == "recovery":
             from .lan_recovery import exercise
             meta["recovery"] = exercise(peers, args, start_peer)
+        elif args.case == "championship":
+            from .lan_campaign import live
+            meta.update(route="championship", cpus=8-sum(seats))
+            meta["races"] = live(peers, args)
+        elif args.case in ("season", "promotion"):
+            from .lan_campaign import season
+            meta.update(route="championship", cpus=8-sum(seats), reference=ui.sha256_file(args.reference),
+                        pause_at=getattr(args, "pause_at", []))
+            meta["races"] = season(peers, args)
+        elif args.case == "loss" or (args.case == "replay" and args.route in ("championship", "league")):
+            from .lan_campaign import replay
+            meta.update(route="championship", cpus=6, pause_at=args.pause_at)
+            meta["races"] = replay(peers, args)
         elif args.case == "fun" or (args.case == "replay" and args.route != "finish"):
             from .lan_arena import play
             meta.update(route=args.route, limit=args.limit, handoff=args.handoff)
@@ -123,7 +143,7 @@ def run(args, endpoints):
     check(meta["tree"] == source_digest(), "source changed during run")
     meta.update(status="PASS", traces={str(p.relative_to(out)): ui.sha256_file(p)
                 for p in out.glob("peer*/*") if p.is_file() and p.suffix not in (".log", ".csv")
-                or p.name=="session.log"})
+                or p.name in ("session.log", "ending.log")})
     (out / "manifest.json").write_text(json.dumps(meta, indent=2)+"\n")
     print("PASS", args.case, args.network, args.seats, flush=True)
 
@@ -140,7 +160,7 @@ def main():
     parser.add_argument("--network", choices=["loopback", "lan"], default="loopback")
     parser.add_argument("--degraded", action="store_true")
     parser.add_argument("--swap", action="store_true")
-    parser.add_argument("--case", choices=["lobby", "admission", "incompatible", "shop", "versus", "grid", "replay", "recovery", "fun"], default="lobby")
+    parser.add_argument("--case", choices=["lobby", "admission", "incompatible", "shop", "versus", "grid", "replay", "recovery", "fun", "season", "promotion", "championship", "loss"], default="lobby")
     parser.add_argument("--at", choices=["lobby", "garage", "loading", "race", "settlement"],
                         default="settlement")
     parser.add_argument("--actor", choices=["guest", "host"], default="guest")
@@ -153,7 +173,8 @@ def main():
     parser.add_argument("--seed", type=int, default=10000)
     parser.add_argument("--reference", type=Path)
     parser.add_argument("--course", type=int, default=0)
-    parser.add_argument("--fps", type=int, default=31)
+    parser.add_argument("--fps", type=int, default=31, help="guest frame cap")
+    parser.add_argument("--host-fps", type=int, default=60, help="host frame cap")
     parser.add_argument("--fast", action="store_true")
     args = parser.parse_args()
     args.target = int(args.actor == "guest")
@@ -166,7 +187,16 @@ def main():
         parser.error("carrier handoff requires a live timed Keep match")
     if args.case in ("fun", "replay") and (args.computers or args.course):
         parser.error("this scenario uses the opening course with no computers")
-    if args.fast and args.case in ("versus", "fun"):
+    if args.case in ("season", "promotion"):
+        layouts = ("11", "21") if args.case == "promotion" else ("11",)
+        if args.seats not in layouts or args.computers or args.course or args.swap:
+            parser.error(f"the {args.case} pilot takes seats {layouts} in participant order")
+    if args.case in ("championship", "loss"):
+        if args.computers or args.course or (args.case == "loss" and args.seats != "11"):
+            parser.error("Championship starts on A1 with automatic CPU fill and loss takes seats 11")
+    if not all(1 <= rate <= 1000 for rate in (args.fps, args.host_fps)):
+        parser.error("frame caps must be between 1 and 1000")
+    if args.fast and args.case in ("versus", "fun", "championship"):
         parser.error("live drivers require the real clock")
     with isolated("analysis.qa_harness.lan_application", args.network, args.degraded) as endpoints:
         run(args, endpoints)

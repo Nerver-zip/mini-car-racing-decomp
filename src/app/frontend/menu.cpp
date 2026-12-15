@@ -34,7 +34,7 @@ Menu::Renderer Menu::create_renderer(SDL_Window *window) {
 }
 
 Menu::Texture Menu::create_canvas(SDL_Renderer *renderer) {
-    Texture canvas_texture(SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGB565,
+    Texture canvas_texture(SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
                                              SDL_TEXTUREACCESS_STREAMING, render::frontend_width,
                                              render::frontend_height),
                            SDL_DestroyTexture);

@@ -29,6 +29,12 @@ def cases(group):
                 yield f"{route}-{limit}", f"--case fun --route {route} --limit {limit}{extra}"
         yield "handoff", "--case fun --route keep --limit minutes --handoff --network lan"
         yield "split", "--case fun --route keep --limit minutes --seats 21 --network lan"
+    elif group == "championship":
+        yield "first", "--case championship --network lan"
+        yield "swap", "--case championship --swap --network lan --degraded"
+        yield "eight", "--case championship --network lan --seats 44"
+        yield "three", "--case championship --seats 212"
+        yield "loss", "--case loss --fast --network lan --offline"
     elif group == "admission":
         yield "overflow", "--case admission --seats 441"
         yield "compaction", "--case admission --seats 422"
@@ -46,7 +52,7 @@ def cases(group):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("group", choices=["versus", "seats", "admission", "recovery", "fun"])
+    parser.add_argument("group", choices=["versus", "seats", "admission", "recovery", "fun", "championship"])
     parser.add_argument("--exe", type=Path)
     parser.add_argument("--guest-exe", type=Path)
     parser.add_argument("--only", nargs="+", help="run selected rows for diagnosis")

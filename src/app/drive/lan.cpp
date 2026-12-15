@@ -87,6 +87,17 @@ NativeOriginalDriveLoopExit DriveLoop::run_network() {
     const auto offer = [&] {
         while (session.needs_input()) {
             const auto at = session.stats().offered;
+            // Paired replay: request the regular pause panel on the same
+            // command boundary as a recorded surrender. Do not submit
+            // past it. Both drivers still have to use the actual panel.
+            if (trace.pause_at == at) {
+                if (tick == at) {
+                    if (!session.act({lan::Op::pause}))
+                        throw std::logic_error("scheduled LAN pause rejected");
+                    trace.pause_at.reset();
+                }
+                return;
+            }
             auto input = sample(record, at, trace);
             if (!session.submit(input)) {
                 if (session.phase() == Phase::closed)

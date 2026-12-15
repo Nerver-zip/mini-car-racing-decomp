@@ -7,6 +7,9 @@
 #include "mcr/render/frontend_pointer.hpp"
 #include "mcr/render/pinned_wheel_texture.hpp"
 
+#include <algorithm>
+#include <array>
+#include <cstring>
 #include <stdexcept>
 #include <string>
 
@@ -103,9 +106,20 @@ namespace {
 void present_canvas(SDL_Renderer *renderer, SDL_Texture *texture,
                     const render::FrontendCanvas &canvas,
                     const std::optional<std::filesystem::path> &capture) {
-    if (!SDL_UpdateTexture(texture, nullptr, canvas.pixels().data(),
-                           render::frontend_width * static_cast<int>(sizeof(std::uint16_t))) ||
-        !SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255) || !SDL_RenderClear(renderer) ||
+    void *pixels{};
+    int pitch{};
+    if (!SDL_LockTexture(texture, nullptr, &pixels, &pitch))
+        throw std::runtime_error("could not lock frontend canvas: " + std::string(SDL_GetError()));
+    std::array<std::uint32_t, render::frontend_width> line;
+    auto source = canvas.pixels();
+    for (int y = 0; y < render::frontend_height; ++y) {
+        const auto row = source.first(line.size());
+        std::transform(row.begin(), row.end(), line.begin(), render::frontend_argb8888);
+        std::memcpy(static_cast<std::byte *>(pixels) + y * pitch, line.data(), sizeof(line));
+        source = source.subspan(line.size());
+    }
+    SDL_UnlockTexture(texture);
+    if (!SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255) || !SDL_RenderClear(renderer) ||
         !SDL_RenderTexture(renderer, texture, nullptr, nullptr)) {
         throw std::runtime_error("could not draw composed frontend screen: " +
                                  std::string(SDL_GetError()));

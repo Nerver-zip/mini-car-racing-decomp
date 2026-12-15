@@ -3,7 +3,7 @@
 This independent C++20 project reconstructs **Asphalt Duell** for Linux.
 The native game runs Time Trial, Versus, Fun modes and Championship
 using local game data. [Linux LAN play](docs/MCR-16-LAN-REPORT.md)
-supports local and remote drivers in Versus and all three Fun modes. Compatibility with the
+supports local and remote drivers in Versus, all three Fun modes and Championship. Compatibility with the
 eGames Mini Car Racing edition is unverified and outside the project scope.
 
 [Build and test](#quick-start-linux) · [Find code and tests](docs/ARCHITECTURE.md#where-to-change-something) · [Current handoff](docs/HANDOFF.md) · [Documentation index](docs/INDEX.md)
@@ -34,7 +34,7 @@ the commercial executable, textures, sounds and other proprietary assets.
 | MCR-12 and MCR-13 | Merged solo Fun and combat work. [Equipment comparison limits](analysis/evidence/MCR-13-PARITY-MATRIX.md) remain open. |
 | [MCR-14 opponents](analysis/evidence/MCR-14-CPU.md) | One local driver can race up to seven live CPUs. Course 0 has two-car differential checks at all three difficulties. All 35 tracks finish in native full-grid testing at each level. Original comparisons also cover a course 4 holdout, seven opponents at launch and high-budget equipment. |
 | [MCR-15 Championship](docs/MCR-15-CHAMPIONSHIP-REPORT.md) | Solo and local campaigns run through the final league. Release validation and physical monitor checks remain open. |
-| [MCR-16 LAN](docs/MCR-16-LAN-REPORT.md) | Native Linux peers discover games, shop, chat, play Versus and Fun matches, and rematch. Network Championship is in progress. |
+| [MCR-16 LAN](docs/MCR-16-LAN-REPORT.md) | Native Linux peers discover games, shop, chat, play Versus, Fun matches and Championship leagues, and rematch. |
 | Mod tooling | Not started |
 
 ## Quick start (Linux)

@@ -1,4 +1,4 @@
-#include "mcr/app/race_session.hpp"
+#include "championship_results.hpp"
 #include "mcr/simulation/fun_gameplay_rng.hpp"
 
 #include "mcr/app/frontend_lan.hpp"
@@ -100,6 +100,29 @@ void hash_versus(lan::Hash &h, const VersusSettings &game) {
         hash_cpu(h, cpu);
 }
 
+void hash_championship(lan::Hash &h, const ChampionshipSession &game) {
+    const auto &p = game.progress;
+    h.add(static_cast<std::uint8_t>(p.mode));
+    h.add(static_cast<std::uint32_t>(p.difficulty));
+    h.add(p.league);
+    h.add(p.race);
+    h.add(p.next_profile);
+    h.add(p.starting_money);
+    h.add(p.human);
+    h.add(game.objects_rng);
+    h.add(game.paint_cursor);
+    hash_grid(h, game.starts);
+    for (std::size_t i = 0; i < game.participants.size(); ++i) {
+        const auto &row = game.participants[i];
+        h.add(row.paint);
+        h.add(p.ledger[i].credits);
+        h.add(p.ledger[i].points);
+        h.add(p.ledger[i].cumulative_fields);
+        if (row.cpu)
+            hash_cpu(h, *row.cpu);
+    }
+}
+
 void publish_versus(PostRaceReport &report, VersusSettings &game, const FrontendRaceRecord &record,
                     lan::Settlement &result) {
     const auto &drivers = record.network->setup.drivers;
@@ -148,6 +171,8 @@ lan::Digest network_setup_digest(const FrontendRaceRecord &record) {
     lan::Hash h;
     if (record.versus)
         hash_versus(h, *record.versus);
+    if (record.championship)
+        hash_championship(h, *record.championship);
     if (record.fun_session)
         h.add(record.arena_rng);
     return h.value();
@@ -162,10 +187,20 @@ void RaceSession::begin_network(const lan::Session &session) {
     const auto &room = session.room();
     generation_ = session.generation();
     network_round_ = 0;
+    effects_rng_ = 0;
     versus_.reset();
     championship_.reset();
     if (room.settings.mode == lan::Mode::versus)
         versus_ = versus_grid(room);
+    if (room.settings.mode == lan::Mode::championship) {
+        std::array<std::uint8_t, lan::max_drivers> paints{};
+        std::ranges::transform(room.drivers, paints.begin(), [](const lan::Driver &driver) {
+            return driver.identity.emblem;
+        });
+        championship_ = ChampionshipSession::create_network(
+            std::span(paints).first(room.drivers.size()),
+            static_cast<CpuDifficulty>(room.settings.difficulty), room.seed);
+    }
     if (lan::fun(room.settings.mode)) {
         FunGameplayRng rng;
         rng.seed_once(room.seed);
@@ -215,13 +250,28 @@ RaceLaunch RaceSession::prepare_network(const FrontendNavigationState &state,
     auto &record = race.record;
     record.network.emplace(LanRace{room, session.id(), session.round()});
     record.bindings = state.driver_binding_sets;
+    if (championship_) {
+        auto &game = record.championship.emplace(*championship_);
+        if (game.course() != room.course)
+            throw std::logic_error("wrong Championship course");
+        game.prepare_cpus();
+    }
     std::size_t local = 0;
     for (std::size_t i = 0; i < room.drivers.size(); ++i) {
         const auto &d = room.drivers[i];
+        if (record.championship && record.championship->progress.human.at(i) != d.active)
+            throw std::logic_error("wrong Championship survivor");
         if (!d.active)
             continue;
         if (!d.car)
             throw std::logic_error("missing purchased vehicle");
+        if (record.championship) {
+            auto &game = *record.championship;
+            auto &driver = game.participants.at(i);
+            driver.driver_slot = menu.slot(d);
+            driver.car = *d.car;
+            game.progress.ledger[i].credits = d.credits;
+        }
         if (d.peer != session.id())
             continue;
         if (menu.slot(d) == frontend_no_player)
@@ -229,12 +279,22 @@ RaceLaunch RaceSession::prepare_network(const FrontendNavigationState &state,
         record.local_inputs.at(local) = {static_cast<std::uint8_t>(i), menu.slot(d)};
         record.local_names.at(local++) = lan_caption(d.identity.name);
     }
-    const auto player =
-        championship_local_race_row(record.local_inputs, room.drivers.size()).value_or(0);
+    // A peer leaves after its last seat fails to qualify (0x419d97), so
+    // every launch has at least one local driver.
+    const auto row = championship_local_race_row(record.local_inputs, room.drivers.size());
+    if (!row)
+        throw std::logic_error("network grid without a local seat");
+    const auto player = *row;
     const auto &primary = room.drivers.at(player);
-    record.fun_loadout = primary.car;
-    race.model = primary.car.value().model;
-    race.paint = primary.identity.emblem;
+    if (record.championship) {
+        const auto &driver = record.championship->participants.at(player);
+        record.fun_loadout = driver.car;
+        race.paint = driver.paint;
+    } else {
+        record.fun_loadout = primary.car;
+        race.paint = primary.identity.emblem;
+    }
+    race.model = record.fun_loadout.value().model;
     if (versus_) {
         record.versus = versus_;
     } else if (lan::fun(room.settings.mode)) {
@@ -246,20 +306,22 @@ RaceLaunch RaceSession::prepare_network(const FrontendNavigationState &state,
             room.settings.limit, room.drivers.size()};
         record.arena_rng = arena_rng_;
         record.fun_equipment = fun_front_refill_state(*primary.car);
-    } else {
+    } else if (!record.championship)
         throw std::logic_error("missing network Championship roster");
-    }
+    record.effects_rng = effects_rng_;
     race.launch_id_ = ++last_launch_;
     pending_ = true;
     return race;
 }
 
-lan::Settlement RaceSession::settle_network(PostRaceReport &report, RaceLaunch race) {
+lan::Settlement RaceSession::settle_network(PostRaceReport &report, RaceLaunch race,
+                                                   RaceReturn *accounting) {
     const auto &record = race.record;
     if (!record.network || !pending_ || race.launch_id_ != last_launch_)
         throw std::logic_error("duplicate or stale network result");
     const auto &room = record.network->setup;
-    const auto count = room.drivers.size() + room.settings.computers;
+    const auto count = record.championship ? record.championship->participants.size()
+                                           : room.drivers.size() + room.settings.computers;
     std::array<bool, lan::max_drivers> accounted{};
     const auto account = [&](std::size_t id) {
         if (id >= count || std::exchange(accounted[id], true))
@@ -277,6 +339,8 @@ lan::Settlement RaceSession::settle_network(PostRaceReport &report, RaceLaunch r
     }
     pending_ = false;
     ++network_round_;
+    effects_rng_ = record.effects_rng;
+    h.add(effects_rng_);
     lan::Settlement result;
     for (const auto &d : room.drivers)
         result.humans.push_back({d.id, d.credits, d.points, d.active});
@@ -285,6 +349,30 @@ lan::Settlement RaceSession::settle_network(PostRaceReport &report, RaceLaunch r
         versus_ = std::move(race.record.versus);
         publish_versus(report, *versus_, record, result);
         hash_versus(h, *versus_);
+    } else if (record.championship) {
+        championship_ = std::move(race.record.championship);
+        std::array<std::string, 8> names;
+        for (std::size_t i = 0; i < room.drivers.size(); ++i)
+            names[i] = lan_caption(room.drivers[i].identity.name);
+        RaceReturn outcome{};
+        settle_championship(report, *championship_, record, names, outcome);
+        if (accounting)
+            *accounting = outcome;
+        const auto &progress = championship_->progress;
+        for (std::size_t i = 0; i < result.humans.size(); ++i) {
+            auto &human = result.humans[i];
+            if (!human.active)
+                continue;
+            human.active = progress.human[i];
+            const auto &account = human.active ? progress.ledger[i] : outcome.settled_accounts->at(i);
+            human.credits = account.credits;
+            human.points = account.points;
+        }
+        result.terminal = report.outcome == PostRaceOutcome::not_qualified ||
+                          report.outcome == PostRaceOutcome::winner;
+        h.add(static_cast<std::uint8_t>(report.outcome));
+        h.add(report.qualifying_places);
+        hash_championship(h, *championship_);
     } else if (record.fun_session) {
         arena_rng_ = record.arena_rng;
         h.add(arena_rng_);

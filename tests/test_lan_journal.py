@@ -34,6 +34,40 @@ def script(peer):
 
 
 class JournalTest(unittest.TestCase):
+    def test_championship_ledger_order(self):
+        j = native.Journal((1, 1, 123, 0, 0, 4), count=8)
+        with self.assertRaises(ValueError):
+            j.append("Z", (0,)*11)
+        for i in range(8):
+            j.append("Y", (i,)+(0,)*28)
+        with self.assertRaises(ValueError):
+            j.append("Y", (1,)+(0,)*28)
+        j.frames = 4
+        for i in range(7):
+            j.append("Z", (i,)+(0,)*10)
+        j.awards = [(i,)+(0,)*8 for i in range(8)]
+        with self.assertRaisesRegex(ValueError, "missing Championship"):
+            j.append("L", (1, 0, 2, 0, 0))
+
+    def test_per_peer_campaign_keys(self):
+        from types import SimpleNamespace
+        from analysis.qa_harness.lan_campaign import commands
+        race = SimpleNamespace(owners=[(0, 0), (1, 1)], end=17,
+                               streams=[[(4, 8, 5), (8, 12, 1)], [(0, 4, 9), (12, 18, 2)]])
+        self.assertEqual(commands([race], [1, 1]),
+                         ["1 0 0 0\n1 4 0 5\n1 8 0 1\n1 12 0 0\n",
+                          "1 0 0 9\n1 4 0 0\n1 12 0 2\n"])
+        compacted = SimpleNamespace(owners=[(1, 1), (2, 2)], end=17, streams=race.streams)
+        self.assertEqual(commands([compacted], [2, 1]),
+                         ["1 0 1 0\n1 4 1 5\n1 8 1 1\n1 12 1 0\n",
+                          "1 0 0 9\n1 4 0 0\n1 12 0 2\n"])
+        with self.assertRaisesRegex(RuntimeError, "owner out of range"):
+            commands([compacted], [1, 1])
+        for span in ((3, 8, 1), (4, 16, 1), (12, 14, 1), (12, 16, 16)):
+            race.streams[0][-1] = span
+            with self.assertRaises((ValueError, RuntimeError)):
+                commands([race], [1, 1])
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -111,7 +145,7 @@ class JournalTest(unittest.TestCase):
     def test_recompute_versus_balance_and_points(self):
         car = dict.fromkeys(CAR, 0)
         car.update(active=1, laps=1, money=2)
-        result = dict(round=1, cpus=[1], final=[car, car | dict(place=1, money=0)],
+        result = dict(round=1, mode=1, cpus=[1], final=[car, car | dict(place=1, money=0)],
                       awards=[(0, 3, 0, 0, 200, 1600, 1800, 1000, 1000),
                               (1, 1, 0, 0, 0, 1400, 1400, 600, 600)])
         menus = [[[1, 1, 0, 3, 1, 0, 47000, 1000, 0]]]

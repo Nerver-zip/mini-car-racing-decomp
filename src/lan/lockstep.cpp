@@ -131,8 +131,8 @@ bool Session::collect(PeerId peer, const Input &input) {
 }
 
 void Session::distribute() {
-    // No clocks in this decision. Even an eliminated spectator remains a
-    // verifier. A disconnected seat has an explicit retirement bit.
+    // No clocks in this decision. Every connected peer remains a verifier.
+    // A disconnected seat has an explicit retirement bit.
     while (phase() == Phase::racing && stats_.published < stats_.verified + 2 * lead) {
         if (std::ranges::any_of(channels_, [](const auto &kv) {
                 return kv.second.vote || kv.second.inputs.empty();
@@ -299,6 +299,9 @@ void Session::settle() {
     for (std::size_t i = 0; i < room_.drivers.size(); ++i) {
         auto &d = room_.drivers[i];
         const auto &a = proposal_->humans[i];
+        // Caption 0x163 at 0x419d00 on every peer that keeps a seat.
+        if (d.active && !a.active)
+            line(d.identity.name + " could not qualify!");
         d.credits = a.credits;
         d.points = a.points;
         d.active = a.active;

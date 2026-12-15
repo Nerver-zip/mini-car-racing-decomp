@@ -28,9 +28,9 @@ DOUBLE = ("x", "y", "z", "vx", "vy", "vz", "yaw")
 SINGLE = ("throttle", "steer")
 
 
-def verified_original(folder):
-    a, left, images = original.verified(folder, "mcr03", 1)
-    b, right, other = original.verified(folder, "guest", 1)
+def verified_original(folder, number=1):
+    a, left, images = original.verified(folder, "mcr03", number)
+    b, right, other = original.verified(folder, "guest", number)
     observer = {"inputs": OBSERVER, "objectives": FUN_OBSERVER,
                 "delivery": DELIVERY_OBSERVER}.get(left["capture"])
     need(left == right and observer and left["observer"] == observer and
@@ -60,17 +60,18 @@ def mask(car):
     return forward[car["throttle"]] | turn[car["steer"]] | (car["buttons"] << 4)
 
 
-def instructions(data, delivery=None):
+def instructions(data, delivery=None, *, championship=False):
     frames = original.rows(data)
     init = next(frames)
     resources = [c["resource"] for c in init["cars"]]
-    need(sorted(resources) == [266, 280], "expected two purchased vehicles")
+    need(len(resources) == (8 if championship else 2) and sorted(resources[:2]) == [266, 280],
+         "expected two purchased vehicles and the selected CPU count")
     scripts = ["", ""]
     previous = [None, None]
     for step, frame in enumerate(frames):
         if step % 4:
             continue
-        for seat, car in enumerate(frame["cars"]):
+        for seat, car in enumerate(frame["cars"][:2]):
             value = mask(car)
             if delivery is not None:
                 present, retired = delivery[step//4]
@@ -78,23 +79,59 @@ def instructions(data, delivery=None):
                 if not present & (1 << seat):
                     value = RETAIN
             if previous[seat] != value:
-                scripts[seat] += f"1 {step} 0 {value}\n"
+                scripts[seat] += f"{init['round']} {step} 0 {value}\n"
                 previous[seat] = value
     return scripts
 
 
 def scripts(folder, data, source):
     delivery = original.deliveries(folder / "mcr03", 1) if source["capture"] == "delivery" else None
-    return instructions(data, delivery)
+    return instructions(data, delivery, championship=source["scenario"] in ("championship", "league"))
+
+
+def retire_at(data):
+    """Both players retire on the same committed four-step boundary."""
+    frames = original.rows(data)
+    next(frames)
+    for frame in frames:
+        if frame["finish_count"]:
+            cars = frame["cars"][:2]
+            tick = frame["tick"]
+            need(tick and tick % 4 == 0 and frame["finish_count"] == 2 and
+                 [c["place"] for c in cars] == [7, 6] and all(
+                     not c["active"] and c["finish_lock"] for c in cars),
+                 "expected simultaneous retirement before any natural finish")
+            return tick
+    raise ValueError("missing retirement")
+
+
+def reference_rounds(folder):
+    first = verified_original(folder)
+    yield first
+    if first[1]["scenario"] == "league":
+        need(first[1]["capture"] == "inputs", "unexpected first-league observer")
+        seed = first[2]["a"]["seed_inferred"]
+        resource = next(original.rows(first[0]))["cars"][0]["resource"]
+        for number in range(2, 11):
+            item = verified_original(folder, number)
+            need(item[1] == first[1] and item[2]["a"]["seed_inferred"] == seed and
+                 next(original.rows(item[0]))["cars"][0]["resource"] == resource,
+                 "changed Championship session, seed or participant")
+            yield item
 
 
 def plan(folder):
-    data, manifest, check, _ = verified_original(folder)
-    need(manifest["scenario"] in ("finish", "death", "capture", "keep"),
-         "this input route requires a natural finish")
+    source = list(reference_rounds(folder))
+    data, manifest, check, _ = source[0]
+    route = manifest["scenario"]
+    need(route in ("finish", "death", "capture", "keep", "championship", "league"),
+         "unsupported replay route")
     swap = next(original.rows(data))["cars"][0]["resource"] == 280
     limit = "score" if manifest["capture"] in ("objectives", "delivery") else "minutes"
-    return manifest["scenario"], check["a"]["seed_inferred"], scripts(folder, data, manifest), swap, limit
+    pauses = [retire_at(d) for d, *_ in source] if route in ("championship", "league") else []
+    streams = [scripts(folder, d, manifest) for d, *_ in source]
+    return (route, check["a"]["seed_inferred"], ["".join(s) for s in zip(*streams, strict=True)],
+            swap, limit, pauses)
 
 
 def selector_draws(seed, word):
@@ -112,6 +149,7 @@ def circuit_frames(journal):
     timer, places = 600, [0xffffffff]*journal.count
     current = None
     word = draws = None
+    retirements = {w[1]: w[2] for w in journal.shared if w[0] == "W" and w[2]}
     for record in journal.shared:
         if record[0] == "R":
             word = record[1]
@@ -120,7 +158,7 @@ def circuit_frames(journal):
             if current:
                 yield current
             _, tick, stage, after, effects, *_ = record
-            current = dict(round=1, tick=max(0, tick), mode=0, course=journal.header[3],
+            current = dict(round=journal.header[0], tick=max(0, tick), mode=0, course=journal.header[3],
                            stage=stage & 0xffffffff, timer=timer, effects_rng=effects,
                            count=journal.count, finish_count=sum(p != 0xffffffff for p in places),
                            step_return=1, rng=word, draws=draws, cars=[])
@@ -129,7 +167,14 @@ def circuit_frames(journal):
             seat = record[2]
             row = {k: v if k in DOUBLE else v & 0xffffffff
                    for k, v in zip(original.CAR, record[3:], strict=True)}
-            places[seat], row["place"] = row["place"], places[seat]
+            # The caller processes pending retirements before the observed
+            # coordinator step (0x41f633). Their places are already visible.
+            if retirements.get(record[1], 0) & (1 << seat) and places[seat] == 0xffffffff:
+                need(row["place"] != 0xffffffff, "retirement without a place")
+                current["finish_count"] += 1
+                places[seat] = row["place"]
+            else:
+                places[seat], row["place"] = row["place"], places[seat]
             current["cars"].append(row)
     need(current is not None and word is not None and timer == 0, "missing setup or native runout")
     yield current
@@ -209,14 +254,15 @@ def difference(data, frames):
     return result
 
 
-def presentation(folder, masks):
+def presentation(folder, masks, number):
     from PIL import Image
     results = {}
     for role in ("peer1", "peer2"):
         result = {}
         for label, box in (("results", (68, 172, 610, 330)), ("rating", (239, 126, 595, 340))):
-            shot = next(iter(sorted((folder / role).glob(f"*-{label}.png"))), None)
-            need(shot is not None, f"missing native {label}")
+            shots = sorted((folder / role).glob(f"*-{label}.png"))
+            need(1 <= number <= len(shots), f"missing native {label} in race {number}")
+            shot = shots[number-1]
             with Image.open(shot) as image:
                 bright = image.convert("L").crop(box).point(lambda v: 255 if v >= 207 else 0)
                 value = sha256(bright.tobytes()).hexdigest()
@@ -226,7 +272,8 @@ def presentation(folder, masks):
 
 
 def compare(folder, run):
-    data, source, pair, masks = verified_original(folder)
+    sources = list(reference_rounds(folder))
+    _, source, pair, _ = sources[0]
     meta = json.loads((run / "manifest.json").read_text())
     need(meta["status"] == "PASS" and meta["case"] == "replay" and meta["sha256"]["dat"] == DAT
          and meta["seats"] == [1, 1] and meta["seed"] == pair["a"]["seed_inferred"],
@@ -235,16 +282,33 @@ def compare(folder, run):
         file = (run / path).resolve()
         need(file.is_relative_to(run.resolve()) and sha256(file.read_bytes()).hexdigest() == digest,
              f"modified native artifact {path}")
-    commands = scripts(folder, data, source)
-    journals = []
-    for i, role in enumerate(("peer1", "peer2")):
-        need((run / role / "commands.txt").read_text() == commands[i], "wrong replay input")
-        journal, = native.rounds(run / role / "race")
-        journals.append(journal)
+    streams = [scripts(folder, data, source) for data, *_ in sources]
+    readers = []
+    for role, pieces in zip(("peer1", "peer2"), zip(*streams, strict=True), strict=True):
+        need((run / role / "commands.txt").read_text() == "".join(pieces), "wrong replay input")
+        readers.append(native.rounds(run / role / "race"))
+    reports = []
+    for number, (item, commands) in enumerate(zip(sources, streams, strict=True), 1):
+        journals = [next(reader, None) for reader in readers]
+        need(all(j and j.header[0] == number for j in journals), "missing or reordered native round")
+        reports.append(compare_round(folder, run, item, meta, commands, journals))
+    need(all(next(reader, None) is None for reader in readers), "unexpected native rematch")
+    if len(reports) == 1:
+        return reports[0]
+    return dict(schema="mcr.lan.series.v1", scenario=source["scenario"], rounds=reports)
+
+
+def compare_round(folder, run, item, meta, commands, journals):
+    data, source, pair, masks = item
     shared = native.compare(journals)
-    modes = {"finish": 1, "death": 2, "capture": 3, "keep": 4}
+    modes = {"championship": 0, "league": 0, "finish": 1, "death": 2, "capture": 3, "keep": 4}
     need(modes.get(source["scenario"]) == shared["mode"], "wrong mode projection")
-    projection = (circuit_frames if shared["mode"] == 1 else arena_frames)(journals[0])
+    if shared["mode"] == 0:
+        pause = retire_at(data)
+        need([row[0] for row in journals[0].pauses] == [pause] and
+             all(v[2] == (0 if t < pause else 3) for t, v in journals[0].windows.items()),
+             "wrong Championship pause or retirement boundary")
+    projection = (circuit_frames if shared["mode"] < 2 else arena_frames)(journals[0])
     supplementary = {}
     if source["capture"] == "delivery":
         records = original.deliveries(folder / "mcr03", 1)
@@ -259,7 +323,7 @@ def compare(folder, run):
                               media=source["media"], observer=source["observer"], peers=pair),
                 native=dict(revision=meta["source"], tree=meta["tree"], hashes=meta["sha256"], peers=shared,
                             inputs=[sha256(s.encode()).hexdigest() for s in commands]),
-                state=difference(data, projection), panels=presentation(run, masks))
+                state=difference(data, projection), panels=presentation(run, masks, shared["round"]))
 
 
 def main():
@@ -269,10 +333,10 @@ def main():
     args = parser.parse_args()
     result = compare(args.original, args.native)
     print(json.dumps(result, indent=2))
-    return int(bool(result["state"]["mismatches"] or result.get("objectives", {}).get("mismatches")
-                    or result.get("delivery", {}).get("mismatches")
-                    or any(
-        not m["equal"] for p in result["panels"].values() for m in p.values())))
+    return int(any(row["state"]["mismatches"] or row.get("objectives", {}).get("mismatches")
+                   or row.get("delivery", {}).get("mismatches")
+                   or any(not m["equal"] for p in row["panels"].values() for m in p.values())
+                   for row in result.get("rounds", [result])))
 
 
 if __name__ == "__main__":

@@ -297,6 +297,7 @@ void DriveScene::ingest_skid_emissions(simulation::SkidMarkPool &active_skid_mar
                   return left.render_sequence < right.render_sequence;
               });
     for (const auto &seg : emitted_segments) emit_skid(seg, nullptr);
+    skids.trails.age_each_tick = viewer.frontend_record && viewer.frontend_record->network;
     skids.trails.on_tick();
 }
 

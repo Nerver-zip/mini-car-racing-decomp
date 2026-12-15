@@ -1034,3 +1034,79 @@ group. Both end panels matched for both peers per run. This covers
 delivered input. It does not establish equality of successive starts
 or measure real-time latency. The earlier three failures without
 delivery records remain unresolved.
+
+## Championship first league and elimination
+
+Exploratory pair `20261215T172530Z-2437999` (revision `ba227e37`,
+`--capture inputs`) repeated the A1 retirement route for ten
+consecutive Easy races: the guest paused at the first lap, both
+drivers selected Surrender and the guest resumed. The pair finished
+courses A1–A5 twice with six CPU drivers. `lan_ticks --round N` found
+exact peer agreement on every shared field for rounds 2–10 (13,265
+observations), with equal results and rating masks on both peers in
+each round. The verifier rejects round 1 of this run (`incomplete
+two-car settlement`) because its scenario label, `first_league`, is
+not one it recognizes; round 1 is outside the count.
+
+After the tenth Overall Rating each peer showed `0x91` (*GAME OVER*,
+“You haven't qualified!”) naming only its own local driver: Echo on
+the guest (frame 462), Alpha on the host (frame 467). “Really bad!”
+returned each game to Main (475, 479). No session notice appeared.
+
+Static reading of the post-race body (see the
+[accounting note](MCR-15-ACCOUNTING.md#network-seat-and-caption-branch)):
+when no mapped local seat qualifies, the body reaches `0x419d97`. A
+host first calls `0x433df0(2)`. Both roles then call `0x432180`,
+which calls `IDirectPlay4::Close` (vtable `+0x10`) when the manager's
+session flag is set and frees the provider state (`0x430ec0`). A peer
+that keeps at least one qualifying seat instead formats localized
+caption `0x163` (`"%s could not qualify!"`, record `0x4697a0`) for
+each unqualified human row, adds it to the chat (`0x4359f0`) and
+removes that seat through `0x432450`.
+
+The certified `lan_original league --capture inputs` repeat
+`20261215T191929Z-2549549` followed the same route. `lan_ticks --round N`
+found exact peer agreement in all ten rounds: 15,378 observations
+(1,461, 1,577, 1,481, 1,577, 1,533, 1,517, 1,533, 1,549, 1,597 and
+1,553), with equal results and rating masks. The effects stream
+(`effects_rng`) starts at zero after the fresh process start and each
+round continues from the previous round's last value (`0xcd6f19ea`
+after round 1, `0xdd29442e` after round 10). Neither game resets it
+between races.
+
+### One peer qualifies
+
+Pairs `20261215T181821Z-2505043` and `20261215T184742Z-2524235` used
+the same route, except that the host drove A1, A2 and A1 again
+(races 1, 2 and 6) with a waypoint pilot while the guest surrendered
+every race. Both finished league A on Easy with Alpha 2,100 points
+(sixth) and Echo 0 (eighth), equal on both ratings (frames 395, 397).
+
+- **Guest (no qualifying seat).** Overall Rating OK led directly to
+  Game Over naming Echo (394, 403). “Really bad!” returned to Main
+  (2524235 frame 405). No network notice appeared.
+- **Host (qualifying seat).** Overall Rating OK led to New League
+  (“Qualified for a new league!”, “Next league: League B”, 399).
+  The host was not shown a Game Over for the remote driver. Its OK
+  opened the League B game menu with 7,300 credits, 0 points and
+  1,600 needed. The chat panel contained exactly one line, “Echo
+  could not qualify!” (2524235 frame 400). It was unchanged after
+  the guest reached Main (404): no “has left the game!” line
+  appeared for the departed peer.
+- Between earlier races the host game menu chat was empty (358),
+  although surrender lines had been shown on the race panel.
+
+The runs are consistent with the static branch: the remote seat is
+removed before the guest closes its session, so the departure adds
+no message. Pair `20261215T183500Z-2516286` attempted the reverse
+(guest driving races 1 and 6, host surrendering), but the guest
+pilot finished seventh both times and both peers saw Game Over. The
+host-only elimination (`0x433df0(2)` before Close) therefore has
+static evidence only.
+
+**Native consequence.** The earlier native spectator mode has no
+original counterpart and is removed. After the agreed settlement a
+peer with no remaining seat closes its session and shows Results,
+Overall Rating and Game Over locally, then Main. A host in that
+position ends the session for every guest. Peers that keep a seat
+post `0x163` and replace the departed seats with CPUs.

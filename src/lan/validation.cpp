@@ -1,5 +1,7 @@
 #include "mcr/lan/protocol.hpp"
 
+#include "mcr/simulation/championship.hpp"
+
 #include "mcr/app/frontend_navigation.hpp"
 #include "mcr/app/frontend_vehicle_tables.hpp"
 
@@ -162,8 +164,11 @@ bool valid_car(const app::VehicleLoadout &car) noexcept {
 } // namespace
 
 bool valid(const Room &room) noexcept {
+    const auto courses = room.settings.mode == Mode::championship
+                             ? simulation::championship_leagues * simulation::championship_courses_per_league
+                             : fun(room.settings.mode) ? app::frontend_fun_track_count : 35;
     if (room.revision == 0 || !valid(room.settings, room.drivers.size()) ||
-        room.course >= (fun(room.settings.mode) ? app::frontend_fun_track_count : 35) ||
+        room.course >= courses ||
         room.peers.empty() || room.peers.size() > room.drivers.size() ||
         room.peers[0].id != host_id || !room.peers[0].connected || room.chat.size() > max_lines)
         return false;

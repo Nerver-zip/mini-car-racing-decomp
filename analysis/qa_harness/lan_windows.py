@@ -86,10 +86,14 @@ def worker(out):
                "MCR_QA_RACE_BOX_LOG": "1",
                "MCR_QA_VERSUS_SEED": str(spec["seed"]),
                "MCR_LAN_JOURNAL": str(out / "race")}
+    if spec.get("ending"):
+        options["MCR_FRONTEND_INTRO_LOG"] = str(out / "ending.log")
     if spec.get("fast"):
         options["MCR_LAN_FAST"] = "1"
     if spec.get("delay"):
         options["MCR_LAN_QA_DELAY"] = spec["delay"]
+    if spec.get("pause_at"):
+        options["MCR_LAN_PAUSE_AT"] = ",".join(map(str, spec["pause_at"]))
     if spec.get("inputs"):
         options["MCR_LAN_INPUTS"] = str(out / "commands.txt")
     if spec.get("fps"):
@@ -184,7 +188,7 @@ class Window:
         (out / "profile.ini").write_bytes(profile)
         if spec.get("inputs"):
             (out / "commands.txt").write_text(spec["inputs"])
-        (out / "launch.json").write_text(json.dumps(spec, indent=2))
+        (out / "launch.json").write_text(json.dumps(dict(spec, inputs=bool(spec.get("inputs"))), indent=2))
         env = {k: v for k, v in ui.clean_environment().items() if not k.startswith("MCR")}
         env.update(LP_NUM_THREADS="2", OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1")
         # Separate net namespaces can allocate the same abstract display

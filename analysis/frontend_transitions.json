@@ -1436,7 +1436,7 @@
   {"id": "O24", "edge": "Session connection failure -> Cannot connect to host!", "original": "observed", "evidence": "network", "quote": "`Cannot connect to host!`", "native_source": ["src/app/frontend/network.cpp:NetworkGame::pump"], "check": "lan-endpoint"}
  ],
  "gaps": [
-  "Four-player local Versus and two-player local Fun course-selector race starts remain unsupported (M01–M02). Network Championship launch remains pending (M04).",
+  "Four-player local Versus and two-player local Fun course-selector race starts remain unsupported (M01–M02). Native network Championship launches through the LAN session (lan-championship, lan_application --case promotion and season), outside this edge model (M04).",
   "The lan=host and lan=client edges use the production session and navigation with in-memory deliveries. The older single-window diagnostic network screens do not establish a connection.",
   "The paired Escape and resume observations apply to races. Other network keyboard, focus and pointer paths remain incompletely compared.",
   "Purchases, selection changes and profile binding on a multi-seat machine have partial original coverage.",

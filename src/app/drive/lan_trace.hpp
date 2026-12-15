@@ -6,6 +6,7 @@
 #include <chrono>
 #include <fstream>
 #include <map>
+#include <optional>
 
 namespace mcr::app::drive {
 
@@ -29,6 +30,7 @@ class LanTrace {
     [[nodiscard]] std::int64_t elapsed() const;
     std::chrono::nanoseconds frame_interval{};
     bool fast{};
+    std::optional<std::uint32_t> pause_at;
 
   private:
     void write_grid(std::int32_t tick, const simulation::VehicleFleet &race,

@@ -69,7 +69,8 @@ local seat ordinal, label, original profile slot and current grid position.
 
 Compatibility is u32 rules, u32 feature bits and u64 game content
 fingerprint. Rules version 2 adds Fun matches to the original native
-Versus rules and requires lockstep (bit 0). Match data and
+Versus rules and requires lockstep (bit 0). Rules version 3 adds the
+network Championship. Match data and
 rules exactly before admission. The receiver checks required feature bits.
 OS, CPU, executable, file locations and input bindings stay private.
 A seat contains a nonblank name up to 16 bytes, then u8 emblem 0 through 12.
@@ -162,6 +163,10 @@ tick order, and every Vote before accepting settlement. A different
 state, tick or proposed ledger terminates the round without new awards.
 Credit and point balances in the results State are checked against the
 client's local proposal. A new race resets the window queues and votes.
+The cosmetic effects stream (`FUN_0044fcb0`) starts at zero for each
+new session and continues from one race to the next, as in a freshly
+started original process. Its end value is part of every settlement
+digest.
 
 For arenas, all drivers are humans. A player selects the limit type
 and the host confirms an integer value in 1..100. In time mode, use
@@ -184,6 +189,28 @@ projectile state. The Fun vote includes the sorted rows and the signed
 Deathmatch cells in display order. Add the match scores to cumulative
 points once. After Rating the peer waits for the others at the course
 selector. The host picks a new arena with the existing purchases.
+
+A network Championship places the human drivers in participant order
+on rows 0 through n−1 and fills the remaining rows with CPU drivers of
+the selected difficulty, seeded from the Room seed. Round r uses league
+⌊r/10⌋ and race r mod 10 of the offline course table. Each peer shops
+only for its own seats. The settlement adds every human's credits,
+points and active flag, the shared outcome and the complete CPU
+roster to the ledger digest. A peer does not save Championship
+progress to its local profiles.
+
+After the tenth race of a league the host and guests clear the chat.
+For each human who was active and is not any more, every peer posts
+“NAME could not qualify!”. The next league replaces those rows with
+CPU drivers. A peer that keeps no active seat leaves after accepting
+the settlement (Bye `left`). It reads Results, Rating and Game Over
+locally, then returns to Main. A host in that position ends the
+session for every guest (Bye `host_quit`). A departure adds no
+“has left the game!” line for drivers that are already inactive. The
+last league, or a league in which no human qualifies, makes the
+settlement terminal: after Rating every peer closes and shows its
+ending or Game Over locally. No peer watches a race in which it has
+no driver.
 
 Heartbeat interval is 500 ms. Ten seconds of silence or lack of racing
 progress triggers a timeout. If a guest's last packet trails the last

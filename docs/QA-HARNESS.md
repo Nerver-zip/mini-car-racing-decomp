@@ -50,6 +50,7 @@ python3 -m analysis.qa_harness.lan_original keep --capture objectives
 python3 -m analysis.qa_harness.lan_original capture --capture delivery
 python3 -m analysis.qa_harness.lan_original keep --capture delivery
 python3 -m analysis.qa_harness.lan_original championship --capture inputs
+python3 -m analysis.qa_harness.lan_original league --capture inputs
 python3 -m analysis.qa_harness.lan_ticks "$run"
 python3 -m analysis.qa_harness.lan_ticks "$run" --repeat "$repeat"
 ```
@@ -205,8 +206,41 @@ each participant's place, eliminations, self-destructions, score,
 cumulative points and balance. Journal samples include initialization
 and runout, including the last step before Results.
 
+The Championship group plays A1 and A2 with live keys on one, two
+and three machines, including four seats on each of two machines, and
+a ten-race league that both machines lose. It checks the CPU grid,
+shopping and upgrades, per-seat balances and points on every results
+screen, the agreed ledger in the `Y` and `Z` records, Game Over and
+the return to Main. Longer routes replay a pinned headless pilot
+journal through both applications. Generate a journal with
+`--retire-slot N` to surrender participant N after its first lap in
+each race of league A:
+
+```sh
+python3 -m analysis.qa_harness.lan_suite championship
+cmake --build --preset core --target mcr_versus_tracks
+build/core/mcr_versus_tracks extracted/asphalt-duell/datfile.dat --local-season 2 \
+  --lan-pilot --max-ticks 60000 --record-season "$season"           # 0b370ab1…
+build/core/mcr_versus_tracks extracted/asphalt-duell/datfile.dat --local-season 2 \
+  --lan-pilot --max-ticks 60000 --retire-slot 1 --record-season "$guest_out"  # ac9259df…
+build/core/mcr_versus_tracks extracted/asphalt-duell/datfile.dat --local-season 3 \
+  --lan-pilot --max-ticks 60000 --retire-slot 0 --record-season "$host_split"  # d7f5a702…
+python3 analysis/scripts/mcr-frontend-scenario.py --lan --case promotion --fast --reference "$guest_out" --network lan
+python3 analysis/scripts/mcr-frontend-scenario.py --lan --case promotion --fast --seats 21 --reference "$host_split"
+python3 analysis/scripts/mcr-frontend-scenario.py --lan --case season --fast --reference "$season" --network lan
+```
+
+`promotion` runs twelve races. In 1+1 the guest's only driver fails
+league A: its window must show Results, Rating and Game Over, reach
+Main with no socket, and the host must continue alone into league B
+with a CPU in that row. In 2+1 the host keeps its second driver and
+both machines continue. `season` plays all 80 races to the ending
+on both machines. Every race compares the classified journal round
+with the peers' MCRJ1 journals: course, roster, accounts, ticks,
+awards and cumulative rating.
+
 For a **separate** strict comparison use one completed, verified original
-`finish`, `death`, `capture` or `keep` directory. This replays delivered commands. It cannot replace
+`finish`, `death`, `capture`, `keep`, `championship` or `league` directory. This replays delivered commands. It cannot replace
 the independent keyboard test.
 
 ```sh
