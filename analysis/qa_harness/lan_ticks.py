@@ -136,10 +136,30 @@ def compare(left, right, *, repeat=False):
     return result
 
 
+def complete_round(data, humans):
+    initial = next(rows(data))
+    final = next(rows(b"LNP3" + data[-ROW.size:]))
+    count = initial["count"]
+    if not (1 <= humans <= count == final["count"] and initial["timer"] == 600 and
+            initial["finish_count"] == 0 and final["timer"] == 1 and
+            humans <= final["finish_count"] <= count and final["step_return"] == 1):
+        raise ValueError("incomplete network runout")
+    places = [car["place"] for car in final["cars"] if car["place"] != 0xffffffff]
+    if (any(car["place"] == 0xffffffff for car in final["cars"][:humans]) or
+            len(set(places)) != final["finish_count"] or len(places) != len(set(places)) or
+            any(place >= count for place in places)):
+        raise ValueError("missing or duplicate finish place")
+
+
 def verified(run, role, number):
     from PIL import Image
 
     manifest = json.loads((run / "pair.json").read_text())
+    if (manifest.get("capture") != "inputs" or manifest.get("exit") not in (0, 1) or
+            (run / "network-interfaces.txt").read_text().strip() != "lo" or
+            not (run / "games-exited").is_file() or (run / "timeout-triggered").exists() or
+            (run / "aborted").exists()):
+        raise ValueError("missing successful isolated capture")
     path = run / role
     data = (path / "lan.bin").read_bytes()
     files = ["lan.bin", "screens.jsonl", "inputs.jsonl", "keys.bin", "initial.ini"]
@@ -149,12 +169,21 @@ def verified(run, role, number):
         if hashlib.sha256((path / name).read_bytes()).hexdigest() != manifest["files"][role][name]:
             raise ValueError(f"{role} {name} changed after capture")
     selected = select_round(data, number)
+    complete_round(selected, sum(map(int, manifest["seats"])))
     shots = [json.loads(row) for row in (path / "screens.jsonl").read_text().splitlines()]
+    # Consecutive assertions may sample the same panel several times.
+    # Never certify a partial rematch with the first race's screenshots.
+    panels = []
+    for shot in shots:
+        label = shot["expected"]
+        if label == ("results" if len(panels) % 2 == 0 else "rating"):
+            panels.append(shot)
     masks = {}
-    for label, box in (("results", (68, 172, 610, 330)), ("rating", (239, 126, 595, 340))):
-        shot = next((s for s in shots if s["expected"] == label), None)
-        if not shot:
+    for index, (label, box) in enumerate((("results", (68, 172, 610, 330)),
+                                          ("rating", (239, 126, 595, 340))), 2*(number-1)):
+        if index >= len(panels):
             raise ValueError(f"missing {label} observation")
+        shot = panels[index]
         file = path / shot["frame"]
         if hashlib.sha256(file.read_bytes()).hexdigest() != shot["sha256"]:
             raise ValueError(f"modified {label} observation")
@@ -165,11 +194,12 @@ def verified(run, role, number):
         raise ValueError("missing rematch")
     if number == 1:
         summary = describe(selected)
-        if manifest["scenario"] != "mixed" and sorted(summary["places"]) != [0, 1]:
+        mixed = manifest["scenario"] in ("mixed", "championship", "seats")
+        if not mixed and sorted(summary["places"]) != [0, 1]:
             raise ValueError("incomplete two-car settlement")
         if manifest["scenario"] == "finish" and summary["laps"] != [1, 1]:
             raise ValueError("missing two natural lap completions")
-        if manifest["scenario"] == "mixed" and len(summary["places"]) != 8:
+        if mixed and len(summary["places"]) != 8:
             raise ValueError("missing full grid")
     return selected, manifest, masks
 

@@ -39,6 +39,7 @@ inline constexpr std::uint8_t garage_maximum_level = 5U;
 struct GarageItem {
     std::uint8_t cell{};
     std::uint8_t level{};
+    bool operator==(const GarageItem &) const = default;
 };
 
 // One car with its installed parts. A bought car starts empty.
@@ -51,6 +52,7 @@ struct VehicleLoadout {
     std::uint8_t motor{};
     std::uint8_t armor{};
     std::uint8_t tires{};
+    bool operator==(const VehicleLoadout &) const = default;
 };
 
 enum class GarageMessage : std::uint8_t {

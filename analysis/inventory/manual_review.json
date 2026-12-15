@@ -651,6 +651,10 @@
   }
  },
  "implementation_overrides": {
+  "fn_004233f0": {
+   "implementation": "partial",
+   "scope": "RaceDrivers consumes explicit network retirement flags before motion. VersusResults assigns last free places in participant order. The original flag transport is outside the native protocol."
+  },
   "fn_00440ef0": {
    "implementation": "replaced",
    "scope": "SDL3/OpenGL native backend; D-01 covers the graphics API replacement."
@@ -733,6 +737,13 @@
   }
  },
  "fidelity_overrides": {
+  "fn_004233f0": {
+   "fidelity": "verified_indirect",
+   "scope": "LNP3 mixed A1 retired two human rows in places 7 and 6 with no respawn over 600 steps. The internal flag array and offline callers were not sampled.",
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ]
+  },
   "fn_00429380": {
    "fidelity": "verified_bounded",
    "scope": "Visible DAT 139 placement at x 607, 608, 618, 630 and y 457, 471 on the pinned 640x480 menu. Excludes internal underlay saves, present timing and timer phase.",
@@ -876,8 +887,9 @@
   },
   "fn_00408590": {
    "fidelity": "runtime_observational",
-   "scope": "Near-straight arcs model the x87 cosine spill at 0x409008. Course 3 row 6 tick 10295 distinguishes the rounding. MATCH over c4-ramp-jump (1,398 ticks), bridge-c10 (6,450), c27-volcanic (1,184), c3-drift (1,134) and c8-dust (1,737); A prepared stock Fun Nitro run matches twelve XY/velocity samples through a barrier and reactivation; other Nitro trajectories remain open. ORC1 confirms the negative cooldown, airborne threshold and grip, and rounded steering radius on the bounded driving battery. Strict forward-vector bits differ. ORC1 lap C0 agrees on one-update yaw of 6.283185308 at tick 2924. C21 ORC1 matches applied throttle exactly across the spin and ice transitions (2334 samples). Versus P0 and P1 follow the measured per-driver scale over the recorded course-0 lap. Grouped rotation before addition preserves steering bits on the Easy course-0 CPU lap. V10, V11 and V14 check consumers of the movement matrix across same-update collisions. Prepared x86 vertical updates and boost timers match through first flat landing for themes 0, 5 and 0 again. The volcanic caller now preserves the intermediate factor up to 0x40893f. Course 39 exposed early rounding of the heading products and steering sine at 0x408d2d. The regression checks velocity after drag on hosts with extended precision.",
+   "scope": "Near-straight arcs model the x87 cosine spill at 0x409008. Course 3 row 6 tick 10295 distinguishes the rounding. MATCH over c4-ramp-jump (1,398 ticks), bridge-c10 (6,450), c27-volcanic (1,184), c3-drift (1,134) and c8-dust (1,737); A prepared stock Fun Nitro run matches twelve XY/velocity samples through a barrier and reactivation; other Nitro trajectories remain open. ORC1 confirms the negative cooldown, airborne threshold and grip, and rounded steering radius on the bounded driving battery. Strict forward-vector bits differ. ORC1 lap C0 agrees on one-update yaw of 6.283185308 at tick 2924. C21 ORC1 matches applied throttle exactly across the spin and ice transitions (2334 samples). Versus P0 and P1 follow the measured per-driver scale over the recorded course-0 lap. Grouped rotation before addition preserves steering bits on the Easy course-0 CPU lap. V10, V11 and V14 check consumers of the movement matrix across same-update collisions. Prepared x86 vertical updates and boost timers match through first flat landing for themes 0, 5 and 0 again. The volcanic caller now preserves the intermediate factor up to 0x40893f. Course 39 exposed early rounding of the heading products and steering sine at 0x408d2d. The regression checks velocity after drag on hosts with extended precision. The MCR-16 A1 pair exposed the x87 quarter-turn reduction at 0x408a56. The movement path now preserves the small FCOS and FSIN components on the snapped axes.",
    "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md",
     "analysis/evidence/MCR-15-ACCOUNTING.md",
     "docs/COMPARISON.md",
     "analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md",
@@ -1844,8 +1856,9 @@
   },
   "fn_0041f960": {
    "fidelity": "verified_indirect",
-   "scope": "Offline Pause and Cancel observed through UI, the last movement update, cumulative awards and ordered eliminations in Single Player and two-player Easy. No direct sample of the handler return or network branch.",
+   "scope": "Offline Pause and Cancel observed through UI, the last movement update, cumulative awards and ordered eliminations in Single Player and two-player Easy. Paired network captures show 0x85 after Escape, stopped ticks, Ready and resume. No direct sample of the handler return.",
    "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md",
     "analysis/evidence/MCR-15-ACCOUNTING.md",
     "analysis/evidence/FRONTEND-POSTRACE.md",
     "analysis/evidence/FRONTEND-RACE-BOXES.md"

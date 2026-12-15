@@ -45,7 +45,8 @@ void DriveLoop::update_title(FrameTime frame_time) {
 }
 
 void DriveLoop::render() {
-    if (versus) versus->publish_render_anchors();
+    if (versus && !race.options.network_race)
+        versus->publish_render_anchors();
     race.callbacks.render(presentation_state(), race.skidmarks);
     if (race.script.capture_due && race.callbacks.on_qa_capture) {
         race.callbacks.on_qa_capture(presentation_state(), race.script.attempt,

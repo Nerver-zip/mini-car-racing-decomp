@@ -17,7 +17,7 @@ std::string_view describe(Reason reason) noexcept {
     case Reason::kicked:
         return "You have been kicked by the host!";
     case Reason::host_quit:
-        return "The host has quit the game!";
+        return "Host has quit the game!";
     case Reason::disconnected:
         return "Connection lost.";
     case Reason::timeout:

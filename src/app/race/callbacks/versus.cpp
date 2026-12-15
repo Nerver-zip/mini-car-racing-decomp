@@ -1,6 +1,7 @@
 #include "original.hpp"
 
 #include "mcr/app/fun_loadout.hpp"
+#include "mcr/app/lan_drive.hpp"
 #include "mcr/render/native_renderer.hpp"
 #include "mcr/render/pinned_wheel_texture.hpp"
 #include "mcr/render/time_trial_hud.hpp"
@@ -48,6 +49,7 @@ void OriginalDrive::populate_grid(NativeOriginalDriveLoopOptions &drive_options)
         driver.inventory.rear_remaining = driver.inventory.extra_remaining = 0;
         fun_apply_ram_booster(driver.car, car);
         grid.push_back(std::move(driver));
+        pump_lan_loading(&record);
     };
     const auto add_cpu = [&](const simulation::OriginalVersusCpuParticipant &cpu,
                              simulation::CpuDifficulty difficulty, int laps,
@@ -57,6 +59,7 @@ void OriginalDrive::populate_grid(NativeOriginalDriveLoopOptions &drive_options)
         grid.push_back(simulation::make_versus_cpu(course, vehicle.payload, cpu, difficulty, laps,
                                                    starts));
         drive.fleet.scenes.push_back(std::move(vehicle));
+        pump_lan_loading(&record);
         if (std::getenv("MCR_QA_VERSUS_LOG"))
             std::cout << "versus_setup seed=" << (record.versus ? record.versus->seed : 0)
                       << " id=" << cpu.participant_slot
@@ -85,12 +88,25 @@ void OriginalDrive::populate_grid(NativeOriginalDriveLoopOptions &drive_options)
     auto &settings = record.versus.value();
     if (std::getenv("MCR_QA_VERSUS_LOG")) {
         constexpr std::array levels{"easy", "medium", "hard"};
-        std::cout << "versus_grid participants=" << 1 + settings.roster.computers.size()
+        std::cout << "versus_grid participants="
+                  << (record.network ? record.network->setup.drivers.size() : 1U) +
+                         settings.roster.computers.size()
                   << " difficulty=" << levels.at(static_cast<std::size_t>(settings.difficulty))
                   << " laps=" << +settings.laps << " money=" << settings.money << std::endl;
     }
     drive_options.versus_objects_rng = &settings.objects_rng;
-    add_human(viewer.vehicle, record.fun_loadout.value(), settings.laps, settings.starts);
+    if (record.network) {
+        drive_options.championship_inputs = record.local_inputs;
+        drive_options.championship_bindings = record.bindings;
+        for (const auto &d : record.network->setup.drivers) {
+            auto vehicle =
+                load_vehicle(viewer.dat, d.car->model, d.identity.emblem, viewer.wheel_texture);
+            add_human(vehicle, *d.car, settings.laps, settings.starts);
+            drive.fleet.scenes.push_back(std::move(vehicle));
+        }
+    } else {
+        add_human(viewer.vehicle, record.fun_loadout.value(), settings.laps, settings.starts);
+    }
     for (const auto &cpu : settings.roster.computers)
         add_cpu(cpu, settings.difficulty, settings.laps, settings.starts);
 }
@@ -112,9 +128,9 @@ void OriginalDrive::on_versus(const simulation::RaceDrivers &race) {
              static_cast<std::uint8_t>(item.placement.layer),
              true});
     }
-    const bool championship = viewer.frontend_record->championship.has_value();
+    const bool per_driver = viewer.frontend_record->has_driver_scenes();
     std::size_t player_row = 0U;
-    if (championship) {
+    if (per_driver) {
         std::array<bool, 8U> active_rows{};
         for (std::size_t i = 0U; i < race.size(); ++i)
             active_rows[i] = race.car(i).car_active;
@@ -135,17 +151,17 @@ void OriginalDrive::on_versus(const simulation::RaceDrivers &race) {
         static_cast<int>(race.attack_bonus(player_row).combo);
     if (!drive.fleet.ready) {
         drive.fleet.scene_for_driver.assign(race.size(), 0U);
-        const auto first_scene = championship ? 0U : 1U;
-        if (championship && drive.fleet.scenes.size() < race.size())
-            throw std::runtime_error("Championship renderer is missing participant scenes");
+        const auto first_scene = per_driver ? 0U : 1U;
+        if (per_driver && drive.fleet.scenes.size() < race.size())
+            throw std::runtime_error("Race renderer is missing participant scenes");
         for (std::size_t i = first_scene; i < race.size(); ++i) {
             const auto model = race.model(i);
             const auto paint = static_cast<std::int32_t>(race.paint(i));
             auto existing = drive.fleet.scenes.end();
-            if (championship) {
+            if (per_driver) {
                 existing = drive.fleet.scenes.begin() + static_cast<std::ptrdiff_t>(i);
                 if (existing->model != model || existing->variant != paint)
-                    throw std::runtime_error("Championship scene order does not match race rows");
+                    throw std::runtime_error("Vehicle scene order does not match race rows");
             } else {
                 existing = std::find_if(
                     drive.fleet.scenes.begin(), drive.fleet.scenes.end(),
@@ -198,10 +214,10 @@ void OriginalDrive::on_versus(const simulation::RaceDrivers &race) {
         drive.hud.fun_ammo[i] = player_inventory.front[i].remaining;
     drive.hud.fun_rear_ammo = player_inventory.rear_remaining;
     drive.hud.fun_extra_ammo = player_inventory.extra_remaining;
-    if (championship) {
+    if (per_driver) {
         auto &snapshots = drive.fleet.championship_view_states;
         snapshots.resize(race.size());
-        const auto &campaign = *viewer.frontend_record->championship;
+
         for (std::size_t i = 0; i < race.size(); ++i) {
             auto &snapshot = snapshots[i];
             const auto &session = race.session(i);
@@ -211,7 +227,7 @@ void OriginalDrive::on_versus(const simulation::RaceDrivers &race) {
             indicator.alpha = render::hidden_vehicle_arrow_next_alpha(indicator.alpha,
                                                                         indicator.hidden);
             snapshot.rank = race.rank(i);
-            snapshot.lap = std::clamp(driver.laps_started + 1, 0, 4);
+            snapshot.lap = std::clamp(driver.laps_started + 1, 0, session.config().laps);
             snapshot.time_centis = static_cast<int>(driver.total_ticks) * 100 / 120;
             snapshot.health = driver.hud_health;
             snapshot.max_health = driver.hud_max_health;
@@ -229,20 +245,9 @@ void OriginalDrive::on_versus(const simulation::RaceDrivers &race) {
                 snapshot.front_ammo[weapon] = inventory.front[weapon].remaining;
             snapshot.rear_ammo = inventory.rear_remaining;
             snapshot.extra_ammo = inventory.extra_remaining;
-            const auto &participant = campaign.participants[i];
-            if (participant.cpu) {
-                snapshot.front_ids = participant.cpu->front_ids;
-                snapshot.rear_id = participant.cpu->rear_id;
-                snapshot.extra_id = participant.cpu->extra_id;
-            } else {
-                snapshot.front_ids = fun_front_weapon_ids(participant.car);
-                if (participant.car.back.level > 0U && participant.car.back.level <= 5U &&
-                    participant.car.back.cell <= 4U)
-                    snapshot.rear_id = participant.car.back.cell;
-                if (participant.car.extra.level > 0U && participant.car.extra.level <= 5U &&
-                    (participant.car.extra.cell == 2U || participant.car.extra.cell == 3U))
-                    snapshot.extra_id = static_cast<std::int32_t>(participant.car.extra.cell) - 2;
-            }
+            snapshot.front_ids = race.front_ids(i);
+            snapshot.rear_id = race.rear_id(i);
+            snapshot.extra_id = race.extra_id(i);
         }
     }
     drive.update_versus_opponents();
@@ -260,9 +265,11 @@ void OriginalDrive::on_versus_finish(const simulation::RaceDrivers &race) {
         const auto id = standing.participant;
         std::string name;
         if (standing.computer_controlled) {
-            const auto &cpu = record.championship
-                ? record.championship->participants.at(id).cpu.value()
-                : record.versus->roster.computers.at(id - 1);
+            const auto &cpu =
+                record.championship
+                    ? record.championship->participants.at(id).cpu.value()
+                    : record.versus->roster.computers.at(
+                          id - (record.network ? record.network->setup.drivers.size() : 1U));
             name = names ? names->at(cpu.profile_id) : "CPU " + std::to_string(id);
         }
         record.circuit_finish.push_back({id, award, std::move(name)});

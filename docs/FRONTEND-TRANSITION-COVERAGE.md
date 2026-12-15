@@ -62,17 +62,17 @@ builds by hand, or inputs with no native control) and are not counted.
 
 ## Totals
 
-Native edges: **516**.
+Native edges: **559**.
 
 | Original \ native | scenario and unit | scenario only | unit only | neither | Total |
 | --- | --- | --- | --- | --- | --- |
-| observed | 173 | 140 | 47 | 61 | 421 |
+| observed | 173 | 140 | 84 | 61 | 458 |
 | static | 0 | 0 | 0 | 19 | 19 |
 | inferred | 0 | 0 | 0 | 14 | 14 |
-| unobserved | 2 | 2 | 3 | 55 | 62 |
-| Total | 175 | 142 | 50 | 149 | 516 |
+| unobserved | 2 | 2 | 9 | 55 | 68 |
+| Total | 175 | 142 | 93 | 149 | 559 |
 
-Outside the 516: 16 original transitions native lacks and 22 hand-listed edges the model cannot see. Both lists are
+Outside the 559: 4 original transitions native lacks and 24 hand-listed edges the model cannot see. Both lists are
 known items, not complete denominators.
 
 ## Per screen
@@ -82,29 +82,30 @@ known items, not complete denominators.
 | `about` | 2 | 2 | 0 | 0 | 0 | 2 | 0 |
 | `binding_cancel_confirmation` | 13 | 13 | 0 | 0 | 0 | 5 | 8 |
 | `championship_car_selector` | 9 | 9 | 0 | 0 | 0 | 9 | 0 |
-| `championship_garage` | 46 | 46 | 0 | 0 | 0 | 32 | 14 |
-| `championship_menu` | 52 | 33 | 3 | 0 | 16 | 33 | 19 |
+| `championship_garage` | 48 | 46 | 0 | 0 | 2 | 34 | 14 |
+| `championship_menu` | 57 | 36 | 3 | 0 | 18 | 38 | 19 |
 | `championship_options` | 18 | 13 | 1 | 1 | 3 | 13 | 5 |
 | `championship_options_menu` | 8 | 8 | 0 | 0 | 0 | 8 | 0 |
 | `championship_pause` | 3 | 3 | 0 | 0 | 0 | 2 | 1 |
 | `championship_race` | 1 | 1 | 0 | 0 | 0 | 1 | 0 |
-| `course_selector` | 32 | 31 | 0 | 0 | 1 | 28 | 4 |
+| `course_selector` | 35 | 33 | 0 | 0 | 2 | 31 | 4 |
 | `driver_configuration` | 21 | 21 | 0 | 0 | 0 | 13 | 8 |
 | `driver_delete_confirmation` | 6 | 6 | 0 | 0 | 0 | 5 | 1 |
 | `driver_name_editor` | 3 | 3 | 0 | 0 | 0 | 2 | 1 |
 | `driver_picker` | 6 | 6 | 0 | 0 | 0 | 5 | 1 |
 | `drivers` | 12 | 12 | 0 | 0 | 0 | 12 | 0 |
-| `exit_confirmation` | 84 | 57 | 0 | 13 | 14 | 54 | 30 |
+| `exit_confirmation` | 87 | 60 | 0 | 13 | 14 | 57 | 30 |
 | `first_run_driver_configuration` | 10 | 10 | 0 | 0 | 0 | 7 | 3 |
 | `first_run_driver_prompt` | 2 | 2 | 0 | 0 | 0 | 1 | 1 |
 | `first_run_name_editor` | 3 | 3 | 0 | 0 | 0 | 2 | 1 |
 | `fun_options` | 10 | 10 | 0 | 0 | 0 | 9 | 1 |
 | `main_menu` | 7 | 7 | 0 | 0 | 0 | 7 | 0 |
 | `multiplayer_entry` | 14 | 14 | 0 | 0 | 0 | 13 | 1 |
-| `network_lobby` | 9 | 8 | 1 | 0 | 0 | 6 | 3 |
-| `network_race_panel` | 8 | 3 | 0 | 0 | 5 | 2 | 6 |
-| `network_sessions` | 4 | 3 | 0 | 0 | 1 | 3 | 1 |
-| `network_status_panel` | 5 | 0 | 0 | 0 | 5 | 2 | 3 |
+| `network_lobby` | 22 | 21 | 1 | 0 | 0 | 19 | 3 |
+| `network_notice` | 1 | 1 | 0 | 0 | 0 | 1 | 0 |
+| `network_race_panel` | 12 | 7 | 0 | 0 | 5 | 6 | 6 |
+| `network_sessions` | 6 | 5 | 0 | 0 | 1 | 5 | 1 |
+| `network_status_panel` | 6 | 1 | 0 | 0 | 5 | 3 | 3 |
 | `new_league` | 2 | 1 | 1 | 0 | 0 | 1 | 1 |
 | `not_qualified` | 5 | 4 | 1 | 0 | 0 | 4 | 1 |
 | `options` | 8 | 8 | 0 | 0 | 0 | 7 | 1 |
@@ -114,17 +115,17 @@ known items, not complete denominators.
 | `single_player_setup` | 15 | 15 | 0 | 0 | 0 | 13 | 2 |
 | `split_screen` | 9 | 9 | 0 | 0 | 0 | 9 | 0 |
 | `time_trial_pause` | 4 | 4 | 0 | 0 | 0 | 3 | 1 |
-| `time_trial_race` | 2 | 2 | 0 | 0 | 0 | 2 | 0 |
+| `time_trial_race` | 4 | 4 | 0 | 0 | 0 | 4 | 0 |
 | `unsupported_mode_notice` | 4 | 0 | 0 | 0 | 4 | 1 | 3 |
-| `vehicle_selector` | 49 | 33 | 3 | 0 | 13 | 30 | 19 |
-| `versus_options` | 9 | 9 | 0 | 0 | 0 | 9 | 0 |
+| `vehicle_selector` | 53 | 37 | 3 | 0 | 13 | 34 | 19 |
+| `versus_options` | 12 | 11 | 0 | 0 | 1 | 12 | 0 |
 
 ## Most important gaps
 
-1. Four-player local Versus and two-player local Fun course-selector race starts remain unsupported (M01–M02). Network race starts and session features remain outside this implementation (M03–M15).
-2. Network session discovery, clients, ready, kick, chat and message boxes are absent (M05–M15); panel buttons other than Quit do nothing.
-3. Keyboard Escape is unexamined on network and session screens (later PR).
-4. Network contexts of the game menu, car selector and exit boxes are mostly unobserved or inferred (later PR).
+1. Four-player local Versus and two-player local Fun course-selector race starts remain unsupported (M01–M02). Network Championship launch remains pending (M04).
+2. The lan=host and lan=client edges use the production session and navigation with in-memory deliveries. The older single-window diagnostic network screens do not establish a connection.
+3. The paired Escape and resume observations apply to races. Other network keyboard, focus and pointer paths remain incompletely compared.
+4. Purchases, selection changes and profile binding on a multi-seat machine have partial original coverage.
 5. In scope, four native unsupported-notice edges remain unobserved; see the edge walks in FRONTEND-LOCAL-EDGES.md.
 6. A save the native reader cannot decode keeps Load dimmed, while the original still offers it.
 7. Private-Xvfb smoke covers selected Single Player, Load and local Championship routes. The edge matrix does not measure every SDL hit area, focus transition, real-controller input or race-viewer box.
@@ -135,19 +136,7 @@ known items, not complete denominators.
 | --- | --- | --- | --- |
 | M01 | Four-player local Versus course selector Ok -> Versus race | observed | [note](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) |
 | M02 | Two-player local Fun tracks Ok -> Fun race | observed | [note](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) |
-| M03 | Network Versus game menu Start -> course selector with chat panel -> race | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
 | M04 | Network Championship game menu Start -> race | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
-| M05 | Session list shows a host's session and enables Join | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
-| M06 | Join -> client lobby (modes dimmed, Ready! instead of Ok) | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
-| M07 | Host lobby on client join: join line, Kick, dimmed Ok; client Ready! enables it | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
-| M08 | Client view of the host's options (read-only, Cancel only) | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
-| M09 | Host Kick -> Really kick Player? box | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
-| M10 | Kicked client -> message box -> Main menu | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
-| M11 | Host leaves -> client message Host has quit the game! | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
-| M12 | Host Start before the client -> waiting panel 0x8A | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
-| M13 | Network race Escape -> panel 0x85; Ok or Ready! -> race | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
-| M14 | Session connection failure -> Cannot connect to host! | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
-| M15 | Lobby chat field click adds a chat line | observed | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
 | M16 | Launcher language selection and Start -> intro | observed | [note](FRONTEND-STATE-GRAPH.md) |
 
 ## Native results that differ from the evidence
@@ -160,6 +149,7 @@ known items, not complete denominators.
 | `championship_menu start_championship[game=network_versus,turn=last] -> unsupported_mode_notice:transitioned+launch_unsupported_championship` | Original opens the course selector with chat; native shows the unsupported notice. | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
 | `network_race_panel network_panel_unsupported[role=host] -> network_race_panel:unresolved` | Original Surrender, Ok and Kick act (chat line, resume, confirmation); native does nothing. | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
 | `single_player_setup select_load_championship[save=unusable] -> single_player_setup:disabled` | A save native cannot decode keeps Load dimmed; the original offers it (native choice). | [note](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) |
+| `network_lobby readiness[lan=client] -> network_lobby:selection_updated`; `network_lobby select_versus_mode[lan=host] -> network_lobby:selection_updated` | Changing the mode clears native Ready and requires acknowledgement of the new revision. | [note](../analysis/evidence/MCR-16-NETWORK.md) |
 
 ## Edges outside the portable model
 
@@ -190,6 +180,8 @@ are not in the totals above.
 | O20 | Race return codes: cancel, finish, or window close -> frontend screen or exit | `src/app/race_session.cpp:complete` | observed ([note](../analysis/evidence/FRONTEND-AUDIO.md)) | not established |
 | O21 | Escape or other keys inside race pause and finish boxes | `src/app/race/dialogs.cpp:run_race_dialog` | observed ([note](../analysis/evidence/FRONTEND-RACE-BOXES.md)) | test_race_box_input, frontend-race-box-input |
 | O22 | Diagnostic variables open post-race screens and network panels | `src/app/frontend/diagnostics.cpp:configure_diagnostics` | unobserved | frontend-postrace-*, frontend-network-panel-* |
+| O23 | Session list shows a host's session and enables Join | `src/app/frontend/network.cpp:NetworkGame::listings` | observed ([note](../analysis/evidence/FRONTEND-NETWORK.md)) | lan-directory and lan_application --case lobby |
+| O24 | Session connection failure -> Cannot connect to host! | `src/app/frontend/network.cpp:NetworkGame::pump` | observed ([note](../analysis/evidence/FRONTEND-NETWORK.md)) | lan-endpoint |
 
 ## Evidence rules
 
@@ -473,6 +465,25 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | 274 | static | 5 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | no control 2: Escape ignored |
 | 275 | observed | 1 | [funrules](../analysis/evidence/FUN-MODE-RULE-STATIC.md) | and the second returned to the Fun course selector. |
 | 276 | observed | 1 | [versusresults](../analysis/evidence/MCR-14-RESULTS.md) | Race results, Overall Rating and the game menu with 3100. |
+| 277 | observed | 1 | [lan](../analysis/evidence/MCR-16-NETWORK.md) | After host Create, a selected row and enabled Join |
+| 278 | observed | 1 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| client lobby \| \| modes dimmed, `Ready!` instead of `Ok` \| |
+| 279 | observed | 1 | [lan](../analysis/evidence/MCR-16-NETWORK.md) | Guest name red, Kick beside it, join line, Ok dimmed |
+| 280 | observed | 2 | [lan](../analysis/evidence/MCR-16-NETWORK.md) | Guest name white and Ok enabled \| Ready dimmed |
+| 281 | observed | 2 | [lan](../analysis/evidence/MCR-16-NETWORK.md) | Ok remains enabled, 99/101 \| Ready stays dimmed, 102 |
+| 282 | observed | 1 | [lan](../analysis/evidence/MCR-16-NETWORK.md) | Guest cycles its own emblem |
+| 283 | observed | 1 | [lan](../analysis/evidence/MCR-16-NETWORK.md) | Clicking inserted an empty `Echo>` line |
+| 284 | observed | 2 | [lan](../analysis/evidence/MCR-16-NETWORK.md) | Host Kick, No \| Really kick Echo? then lobby |
+| 285 | observed | 1 | [lan](../analysis/evidence/MCR-16-NETWORK.md) | Yes removed the guest and enabled host Ok |
+| 286 | observed | 2 | [lan](../analysis/evidence/MCR-16-NETWORK.md) | You have been kicked by the host! (108), then Ok returned to Main |
+| 287 | observed | 3 | [lan](../analysis/evidence/MCR-16-NETWORK.md) | Host Cancel then Yes \| Exit question, then Main \| Host quit notice, Ok to Main |
+| 288 | observed | 2 | [lan](../analysis/evidence/MCR-16-NETWORK.md) | Versus Options with Medium, 4 laps, 6 computers and 10,000, 104 \| Read-only with Cancel |
+| 289 | observed | 6 | [lan](../analysis/evidence/MCR-16-NETWORK.md) | Alpha buys Micro for 9,800 leaving 45,200 |
+| 290 | observed | 1 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| host `Start`, client not started \| \| `0x8A` |
+| 291 | observed | 3 | [lan](../analysis/evidence/MCR-16-NETWORK.md) | Guest Start \| Active course selector, 131 \| Read-only course, Cancel enabled, 129 |
+| 292 | observed | 2 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| network Versus menu \| `Start` \| course selector with a chat panel, then race \| |
+| 293 | observed | 2 | [lan](../analysis/evidence/MCR-16-NETWORK.md) | Host Escape \| 0x85, Surrender, Kick, dimmed Ok and Quit Game |
+| 294 | observed | 1 | [lan](../analysis/evidence/MCR-16-NETWORK.md) | Guest Escape and surrender, then host surrender |
+| 295 | observed | 3 | [lan](../analysis/evidence/MCR-16-NETWORK.md) | Ok enabled, 147, then driving, 149 \| Ready dimmed, 146, then driving |
 
 ## Matrix
 
@@ -522,6 +533,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
 | close_garage | - | championship_menu | transitioned | observed | 146 | unit, 16 scen. |
+| close_garage | lan=host | championship_menu | transitioned | unobserved | - | unit |
 | dismiss_funds_dialog | box=funds | (same) | selection_updated | observed | 152 | unit, 2 scen. |
 | garage_begin_buy | - | (same) | selection_updated | observed | 233 | 4 scen. |
 | garage_begin_sell | - | (same) | selection_updated | observed | 149 | unit, 7 scen. |
@@ -549,6 +561,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | garage_slot_front | transaction=buy | (same) | transitioned | observed | 235 | neither |
 | garage_slot_front | transaction=sell | (same) | ignored | observed | 231 | 1 scen. |
 | garage_slot_front | transaction=sell | (same) | selection_updated | observed | 156 | unit, 3 scen. |
+| garage_slot_motor | lan=host | (same) | selection_updated | unobserved | - | unit |
 | garage_slot_motor | transaction=buy | (same) | selection_updated | observed | 153 | 5 scen. |
 | garage_slot_motor | transaction=buy | (same) | transitioned | observed | 151 | 1 scen. |
 | garage_slot_motor | transaction=sell | (same) | ignored | observed | 157 | 1 scen. |
@@ -593,6 +606,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | open_championship_garage | game=single_championship | championship_garage | transitioned, open_garage | observed | 140 | 7 scen. |
 | open_championship_garage | game=split_championship | championship_garage | transitioned, open_garage | observed | 259 | 2 scen. |
 | open_championship_garage | game=versus | championship_garage | transitioned, open_garage | observed | 136 | unit, 10 scen. |
+| open_championship_garage | lan=host | championship_garage | transitioned | unobserved | - | unit |
 | open_championship_options | game=fun | championship_options_menu | transitioned | observed | 260 | 3 scen. |
 | open_championship_options | game=network_championship | championship_options_menu | transitioned | unobserved | - | neither |
 | open_championship_options | game=network_fun | championship_options_menu | transitioned | unobserved | - | neither |
@@ -607,6 +621,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | open_driver_configuration | game=single_championship | driver_configuration | transitioned | observed | 142 | 3 scen. |
 | open_driver_configuration | game=split_championship | driver_configuration | transitioned | observed | 259 | 2 scen. |
 | open_driver_configuration | game=versus | driver_configuration | transitioned | observed | 138 | unit, 2 scen. |
+| peer_update | lan=client | course_selector | transitioned | observed | 291 | unit |
 | quit_championship | game=fun | exit_confirmation | transitioned | observed | 260 | unit, 3 scen. |
 | quit_championship | game=network_championship | exit_confirmation | transitioned | unobserved | - | neither |
 | quit_championship | game=network_fun | exit_confirmation | transitioned | unobserved | - | neither |
@@ -624,6 +639,9 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | start_championship | game=split_championship,turn=not_last | vehicle_selector | transitioned | observed | 259 | unit, 4 scen. |
 | start_championship | game=versus,turn=last | course_selector | transitioned | observed | 132 | unit, 4 scen. |
 | start_championship | game=versus,turn=not_last | vehicle_selector | transitioned | observed | 130 | unit, 2 scen. |
+| start_championship | lan=client | (same) | selection_updated | observed | 291 | unit |
+| start_championship | lan=host | network_status_panel | transitioned | observed | 290 | unit |
+| start_championship | lan=host | vehicle_selector | transitioned | unobserved | - | unit |
 
 ### championship_options
 
@@ -682,6 +700,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | cancel_course_selector | selector=fun | exit_confirmation | transitioned | observed | 125 | unit, 2 scen. |
 | cancel_course_selector | selector=time_trial | exit_confirmation | transitioned | observed | 121 | unit, 3 scen. |
 | cancel_course_selector | selector=versus | exit_confirmation | transitioned | observed | 125 | unit, 2 scen. |
+| confirm_selected_course | lan=host | time_trial_race | transitioned | observed | 292 | unit |
 | confirm_selected_course | selector=fun | time_trial_race | transitioned, launch_fun_sandbox | unobserved | - | unit, 1 scen. |
 | confirm_selected_course | selector=fun | unsupported_mode_notice | transitioned, launch_unsupported_championship | observed | 129 | 1 scen. |
 | confirm_selected_course | selector=time_trial | time_trial_race | transitioned, launch_time_trial | observed | 120 | unit, 9 scen. |
@@ -690,6 +709,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | course_next_league | selector=fun | (same) | disabled | observed | 126 | unit |
 | course_next_league | selector=time_trial | (same) | selection_updated | observed | 117 | unit, 6 scen. |
 | course_next_league | selector=versus | (same) | selection_updated | observed | 228 | 1 scen. |
+| course_next_stage | lan=host | (same) | selection_updated | unobserved | - | unit |
 | course_next_stage | selector=fun | (same) | ignored | observed | 127 | unit, 2 scen. |
 | course_next_stage | selector=fun | (same) | selection_updated | observed | 127 | unit, 2 scen. |
 | course_next_stage | selector=time_trial | (same) | ignored | observed | 262 | unit, 1 scen. |
@@ -711,6 +731,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | key_escape | selector=fun | exit_confirmation | transitioned | observed | 260 | 1 scen. |
 | key_escape | selector=time_trial | exit_confirmation | transitioned | observed | 122 | unit, 1 scen. |
 | key_escape | selector=versus | exit_confirmation | transitioned | observed | 261 | 1 scen. |
+| peer_update | lan=client | time_trial_race | transitioned | observed | 292 | unit |
 
 ### driver_configuration
 
@@ -789,6 +810,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
+| confirm_prompt_no | lan=host | network_lobby | transitioned | observed | 284 | unit |
 | confirm_prompt_no | return=championship_menu,game=fun | championship_menu | transitioned | observed | 260 | unit, 3 scen. |
 | confirm_prompt_no | return=championship_menu,game=network_championship | championship_menu | transitioned | unobserved | - | neither |
 | confirm_prompt_no | return=championship_menu,game=network_fun | championship_menu | transitioned | unobserved | - | neither |
@@ -817,6 +839,8 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | confirm_prompt_no | return=vehicle_selector,game=time_trial | vehicle_selector | transitioned | observed | 173 | unit, 3 scen. |
 | confirm_prompt_no | return=vehicle_selector,game=versus | vehicle_selector | transitioned | observed | 173 | unit, 2 scen. |
 | confirm_prompt_no | return=versus_options | versus_options | transitioned | observed | 184 | unit, 2 scen. |
+| confirm_prompt_yes | lan=host | main_menu | transitioned | observed | 287 | unit |
+| confirm_prompt_yes | lan=host | network_lobby | transitioned | observed | 285 | unit |
 | confirm_prompt_yes | return=championship_menu,game=fun | main_menu | transitioned | observed | 260 | 1 scen. |
 | confirm_prompt_yes | return=championship_menu,game=network_championship | main_menu | transitioned | unobserved | - | neither |
 | confirm_prompt_yes | return=championship_menu,game=network_fun | main_menu | transitioned | unobserved | - | neither |
@@ -955,25 +979,48 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
 | close_panel | - | exit_confirmation | transitioned | observed | 214 | unit, 1 scen. |
+| close_panel | lan=host | exit_confirmation | transitioned | observed | 287 | unit |
+| confirm_split_screen | lan=host | versus_options | transitioned | observed | 288 | unit |
 | confirm_split_screen | type=championship | championship_options | transitioned | observed | 213 | 1 scen. |
 | confirm_split_screen | type=fun | fun_options | transitioned | observed | 213 | 1 scen. |
 | confirm_split_screen | type=versus | versus_options | transitioned | observed | 213 | unit, 2 scen. |
 | cycle_emblem | - | (same) | selection_updated | observed | 211 | neither |
+| cycle_emblem | lan=client | (same) | selection_updated | observed | 282 | unit |
+| host_quit | lan=client | network_notice | transitioned | observed | 287 | unit |
 | key_escape | - | exit_confirmation | transitioned | static | 215 | neither |
+| kicked | lan=client | network_notice | transitioned | observed | 286 | unit |
+| network_chat | lan=client | (same) | selection_updated | observed | 283 | unit |
+| network_kick | lan=host | exit_confirmation | transitioned | observed | 284 | unit |
+| network_ready | lan=client | (same) | selection_updated | observed | 280 | unit |
+| peer_update | lan=client | versus_options | transitioned | observed | 288 | unit |
+| readiness | lan=client | (same) | selection_updated | observed | 281 | unit |
+| readiness | lan=host | (same) | selection_updated | observed | 280 | unit |
+| roster | lan=host | (same) | selection_updated | observed | 279 | unit |
 | select_championship_mode | - | (same) | selection_updated | observed | 212 | neither |
 | select_fun_mode | - | (same) | selection_updated | observed | 212 | 2 scen. |
 | select_versus_mode | - | (same) | selection_updated | observed | 212 | unit, 2 scen. |
+| select_versus_mode | lan=host | (same) | selection_updated | observed | 281 | unit |
+
+### network_notice
+
+| Action | Guard | To | Status | Original | Rule | Native |
+| --- | --- | --- | --- | --- | --- | --- |
+| dismiss_network_notice | lan=client | main_menu | transitioned | observed | 286 | unit |
 
 ### network_race_panel
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| key_escape `d` | role=client | (same) | unresolved | unobserved | - | neither |
-| key_escape `d` | role=host | (same) | unresolved | unobserved | - | neither |
+| key_escape `d` | role=client | exit_confirmation | transitioned | unobserved | - | neither |
+| key_escape `d` | role=host | exit_confirmation | transitioned | unobserved | - | neither |
 | network_panel_unsupported `d` | role=client | (same) | disabled | unobserved | - | neither |
 | network_panel_unsupported `d` | role=client | (same) | unresolved | unobserved | - | neither |
 | network_panel_unsupported `d` | role=host | (same) | disabled | observed | 218 | neither |
 | network_panel_unsupported `d` | role=host | (same) | unresolved | observed | 217 | unit |
+| network_ready | lan=client | (same) | selection_updated | observed | 295 | unit |
+| network_resume | lan=host | time_trial_race | transitioned | observed | 295 | unit |
+| network_surrender | lan=client | (same) | selection_updated | observed | 294 | unit |
+| peer_update | lan=client | time_trial_race | transitioned | observed | 295 | unit |
 | quit_network_panel `d` | role=client | exit_confirmation | transitioned | unobserved | - | neither |
 | quit_network_panel `d` | role=host | exit_confirmation | transitioned | observed | 216 | unit |
 
@@ -981,8 +1028,10 @@ Each row is one cited statement; the quote is checked to exist in its file.
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
+| admitted | lan=client | network_lobby | transitioned | observed | 278 | unit |
 | close_panel | - | multiplayer_entry | transitioned | observed | 210 | unit, 1 scen. |
 | create_network_session | - | network_lobby | transitioned | observed | 208 | unit, 4 scen. |
+| create_network_session | lan=host | network_lobby | transitioned | observed | 277 | unit |
 | join_network_session | - | (same) | disabled | observed | 209 | unit |
 | key_escape | - | multiplayer_entry | transitioned | unobserved | - | neither |
 
@@ -990,9 +1039,10 @@ Each row is one cited statement; the quote is checked to exist in its file.
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| key_escape `d` | role=client | (same) | unresolved | unobserved | - | neither |
-| key_escape `d` | role=host | (same) | unresolved | unobserved | - | neither |
+| key_escape `d` | role=client | exit_confirmation | transitioned | unobserved | - | neither |
+| key_escape `d` | role=host | exit_confirmation | transitioned | unobserved | - | neither |
 | network_panel_unsupported `d` | role=host | (same) | unresolved | unobserved | - | unit |
+| peer_update | lan=host | course_selector | transitioned | observed | 291 | unit |
 | quit_network_panel `d` | role=client | exit_confirmation | transitioned | unobserved | - | neither |
 | quit_network_panel `d` | role=host | exit_confirmation | transitioned | unobserved | - | unit |
 
@@ -1111,6 +1161,8 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | --- | --- | --- | --- | --- | --- | --- |
 | escape_from_time_trial | - | time_trial_pause | transitioned | observed | 190 | unit |
 | finish_time_trial | - | course_selector | transitioned | observed | 191 | unit, 6 scen. |
+| key_escape | lan=host | network_race_panel | transitioned | observed | 293 | unit |
+| peer_update | lan=client | network_race_panel | transitioned | observed | 293 | unit |
 
 ### unsupported_mode_notice
 
@@ -1140,6 +1192,8 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | buy_selected_vehicle | game=time_trial | course_selector | transitioned | observed | 107 | unit, 14 scen. |
 | buy_selected_vehicle | game=versus | championship_menu | transitioned | observed | 109 | unit, 14 scen. |
 | buy_selected_vehicle | game=versus | (same) | transitioned | observed | 226 | neither |
+| buy_selected_vehicle | lan=client | championship_menu | transitioned | observed | 289 | unit |
+| buy_selected_vehicle | lan=host | championship_menu | transitioned | observed | 289 | unit |
 | cancel_vehicle_selector | game=fun | exit_confirmation | transitioned | observed | 260 | unit, 2 scen. |
 | cancel_vehicle_selector | game=network_championship | exit_confirmation | transitioned | unobserved | - | neither |
 | cancel_vehicle_selector | game=network_fun | exit_confirmation | transitioned | unobserved | - | neither |
@@ -1166,6 +1220,8 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | vehicle_next | game=split_championship | (same) | selection_updated | observed | 259 | 2 scen. |
 | vehicle_next | game=time_trial | (same) | selection_updated | observed | 106 | unit, 12 scen. |
 | vehicle_next | game=versus | (same) | selection_updated | observed | 106 | 8 scen. |
+| vehicle_next | lan=client | (same) | selection_updated | observed | 289 | unit |
+| vehicle_next | lan=host | (same) | selection_updated | observed | 289 | unit |
 | vehicle_previous | game=fun | (same) | selection_updated | observed | 260 | 1 scen. |
 | vehicle_previous | game=network_championship | (same) | selection_updated | unobserved | - | neither |
 | vehicle_previous | game=network_fun | (same) | selection_updated | unobserved | - | neither |
@@ -1181,10 +1237,13 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | --- | --- | --- | --- | --- | --- | --- |
 | close_panel | - | exit_confirmation | transitioned | observed | 98 | unit, 2 scen. |
 | confirm_mode_options | - | vehicle_selector | transitioned | observed | 99 | unit, 15 scen. |
+| confirm_mode_options | lan=host | vehicle_selector | transitioned | observed | 289 | unit |
 | drag_slider_versus_computer | - | (same) | selection_updated | observed | 96 | unit, 1 scen. |
 | drag_slider_versus_laps | - | (same) | selection_updated | observed | 95 | unit, 1 scen. |
 | drag_slider_versus_money | - | (same) | selection_updated | observed | 97 | unit, 10 scen. |
 | key_escape | - | exit_confirmation | transitioned | observed | 261 | 1 scen. |
+| peer_update | lan=client | vehicle_selector | transitioned | observed | 289 | unit |
 | select_championship_easy | - | (same) | selection_updated | observed | 93 | 2 scen. |
+| select_championship_easy | lan=host | (same) | selection_updated | unobserved | - | unit |
 | select_championship_hard | - | (same) | selection_updated | observed | 93 | unit |
 | select_championship_medium | - | (same) | selection_updated | observed | 94 | 1 scen. |

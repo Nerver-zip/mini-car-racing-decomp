@@ -26,7 +26,14 @@ void fixtures() {
                          0,    0,    1,    2,    3, 4, 5,  6, 7, 8, 1, 3, 'B', 0xc3, 0xa9, 12};
     REQUIRE(encode({1, 0, 0, 1, Hello{{1, 1, 0x0807060504030201ULL}, {{"Bé", 12}}}}) == hello);
     REQUIRE(decode(hello) && std::get<Hello>(decode(hello)->payload).seats[0].name == "Bé");
-    for (auto data : {input, hello}) {
+    // A newer game still answers a version-one discovery query.
+    const Bytes listing = {'M', 'C', 'R', 'L', 1, 0, 59,  0,   12, 0, 35,   0,    0, 0, 0,
+                           0,   0,   0,   0,   0, 0, 0,   1,   0,  0, 0,    0,    0, 0, 0,
+                           42,  0,   0,   0,   1, 0, 0,   0,   1,  0, 0,    0,    0, 0, 0,
+                           0,   0,   0,   0,   0, 2, 'P', '1', 1,  3, 0x34, 0x12, 2, 0};
+    REQUIRE(encode({35, 0, 1, 0, Listing{42, {}, "P1", Mode::versus, 3, 0x1234, 2}}) == listing);
+    REQUIRE(decode(listing) && std::get<Listing>(decode(listing)->payload).version == 2);
+    for (auto data : {input, hello, listing}) {
         for (std::size_t n = 0; n < data.size(); ++n)
             REQUIRE(!decode(std::span{data}.first(n)));
         data.push_back(0);

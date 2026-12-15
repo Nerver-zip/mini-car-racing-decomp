@@ -1125,6 +1125,7 @@
     "analysis/evidence/MCR-15-ACCOUNTING.md",
     "analysis/evidence/MCR-15-BOUNDARIES.md",
     "analysis/evidence/MCR-15-MOON.md",
+    "analysis/evidence/MCR-16-NETWORK.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
     "docs/COMPARISON.md",
     "src/simulation/original_physics.cpp",
@@ -1132,7 +1133,7 @@
     "tests/simulation/original_physics_test.cpp"
    ],
    "fidelity": "runtime_observational",
-   "fidelity_scope": "Near-straight arcs model the x87 cosine spill at 0x409008. Course 3 row 6 tick 10295 distinguishes the rounding. MATCH over c4-ramp-jump (1,398 ticks), bridge-c10 (6,450), c27-volcanic (1,184), c3-drift (1,134) and c8-dust (1,737); A prepared stock Fun Nitro run matches twelve XY/velocity samples through a barrier and reactivation; other Nitro trajectories remain open. ORC1 confirms the negative cooldown, airborne threshold and grip, and rounded steering radius on the bounded driving battery. Strict forward-vector bits differ. ORC1 lap C0 agrees on one-update yaw of 6.283185308 at tick 2924. C21 ORC1 matches applied throttle exactly across the spin and ice transitions (2334 samples). Versus P0 and P1 follow the measured per-driver scale over the recorded course-0 lap. Grouped rotation before addition preserves steering bits on the Easy course-0 CPU lap. V10, V11 and V14 check consumers of the movement matrix across same-update collisions. Prepared x86 vertical updates and boost timers match through first flat landing for themes 0, 5 and 0 again. The volcanic caller now preserves the intermediate factor up to 0x40893f. Course 39 exposed early rounding of the heading products and steering sine at 0x408d2d. The regression checks velocity after drag on hosts with extended precision.",
+   "fidelity_scope": "Near-straight arcs model the x87 cosine spill at 0x409008. Course 3 row 6 tick 10295 distinguishes the rounding. MATCH over c4-ramp-jump (1,398 ticks), bridge-c10 (6,450), c27-volcanic (1,184), c3-drift (1,134) and c8-dust (1,737); A prepared stock Fun Nitro run matches twelve XY/velocity samples through a barrier and reactivation; other Nitro trajectories remain open. ORC1 confirms the negative cooldown, airborne threshold and grip, and rounded steering radius on the bounded driving battery. Strict forward-vector bits differ. ORC1 lap C0 agrees on one-update yaw of 6.283185308 at tick 2924. C21 ORC1 matches applied throttle exactly across the spin and ice transitions (2334 samples). Versus P0 and P1 follow the measured per-driver scale over the recorded course-0 lap. Grouped rotation before addition preserves steering bits on the Easy course-0 CPU lap. V10, V11 and V14 check consumers of the movement matrix across same-update collisions. Prepared x86 vertical updates and boost timers match through first flat landing for themes 0, 5 and 0 again. The volcanic caller now preserves the intermediate factor up to 0x40893f. Course 39 exposed early rounding of the heading products and steering sine at 0x408d2d. The regression checks velocity after drag on hosts with extended precision. The MCR-16 A1 pair exposed the x87 quarter-turn reduction at 0x408a56. The movement path now preserves the small FCOS and FSIN components on the snapped axes.",
    "id": "fn_00408590",
    "implementation": "partial",
    "known_divergences": [
@@ -3967,7 +3968,7 @@
     "src/app/drive/events.cpp"
    ],
    "fidelity": "verified_indirect",
-   "fidelity_scope": "Offline Pause and Cancel observed through UI, the last movement update, cumulative awards and ordered eliminations in Single Player and two-player Easy. No direct sample of the handler return or network branch.",
+   "fidelity_scope": "Offline Pause and Cancel observed through UI, the last movement update, cumulative awards and ordered eliminations in Single Player and two-player Easy. Paired network captures show 0x85 after Escape, stopped ticks, Ready and resume. No direct sample of the handler return.",
    "id": "fn_0041f960",
    "implementation": "partial",
    "known_divergences": [],
@@ -4408,10 +4409,10 @@
    "evidence": [
     "analysis/evidence/MCR-16-NETWORK.md"
    ],
-   "fidelity": "not_compared",
-   "fidelity_scope": "Assigns the last free place to each flagged, unclassified participant before the network step.",
+   "fidelity": "verified_indirect",
+   "fidelity_scope": "LNP3 mixed A1 retired two human rows in places 7 and 6 with no respawn over 600 steps. The internal flag array and offline callers were not sampled.",
    "id": "fn_004233f0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_004233f0",

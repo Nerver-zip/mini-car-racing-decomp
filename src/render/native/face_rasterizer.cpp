@@ -21,12 +21,13 @@
 
 namespace mcr::render {
 
-void NativeRenderer::Impl::FaceRasterizer::draw(const GpuScene *car_scene,
-                                                const NativePickerProjection *projection,
-                                                const NativeVisibilityRuns *visibility_runs,
-                                                std::int32_t visibility_top,
-                                                std::uint16_t visibility_mask,
-                                                bool count_spans) const {
+SampleBounds NativeRenderer::Impl::FaceRasterizer::draw(const GpuScene *car_scene,
+                                                        const NativePickerProjection *projection,
+                                                        const NativeVisibilityRuns *visibility_runs,
+                                                        std::int32_t visibility_top,
+                                                        std::uint16_t visibility_mask,
+                                                        bool count_spans) const {
+    SampleBounds bounds;
     struct ScreenPoint {
         double x{};
         double y{};
@@ -240,6 +241,7 @@ void NativeRenderer::Impl::FaceRasterizer::draw(const GpuScene *car_scene,
                              car_scene->scanline_palette[palette_offset + 1U],
                              car_scene->scanline_palette[palette_offset + 2U]};
                 }
+                bounds.cover(x, span.y);
                 covered[pixel] = 1U;
                 if (!painter_order) {
                     depth[pixel] = *interpolated_depth;
@@ -249,85 +251,12 @@ void NativeRenderer::Impl::FaceRasterizer::draw(const GpuScene *car_scene,
             if (span_visible && count_spans) ++scanline_visible_geometry_spans;
         }
     }
+    return bounds;
 }
 
-// The ghost may be translucent. An opaque ghost and each opponent use
-// exactly the same covered samples and the same RGB565 blend.
-void NativeRenderer::Impl::FaceRasterizer::composite_car(std::span<std::uint16_t> resolved_pixels,
-                                                         bool opaque) const {
-    for (int y = 0; y < surface_height; ++y) {
-        for (int x = 0; x < surface_width; ++x) {
-            const auto first =
-                static_cast<std::size_t>(y * race_rows) * static_cast<std::size_t>(render_width) +
-                static_cast<std::size_t>(x) * 2U;
-            const auto sample = [&](std::size_t index) {
-                return covered[index] != 0U ? supersample_pixels[index] : std::uint16_t{0U};
-            };
-            auto &destination = resolved_pixels[static_cast<std::size_t>(y) *
-                                                    static_cast<std::size_t>(surface_width) +
-                                                static_cast<std::size_t>(x)];
-            const auto below = first + static_cast<std::size_t>(render_width);
-            if (opaque) {
-                const std::array<std::uint16_t, 4U> values{
-                    sample(first), sample(first + 1U),
-                    race_rows == 2 ? sample(below) : sample(first),
-                    race_rows == 2 ? sample(below + 1U) : sample(first + 1U)};
-                destination = native_opaque_car_2x2_rgb565(values, destination);
-            } else
-                destination =
-                    race_rows == 2
-                        ? native_ghost_2x2_rgb565({sample(first), sample(first + 1U), sample(below),
-                                                   sample(below + 1U)},
-                                                  destination)
-                        : native_ghost_rgb565(sample(first), sample(first + 1U), destination);
-        }
-    }
-}
-
-void NativeRenderer::Impl::FaceRasterizer::resolve_player(
-    std::span<std::uint16_t> resolved_pixels, std::vector<std::uint32_t> &packed_pixels) const {
-    if (race_projection_enabled && race_rows == 1) {
-        packed_pixels.resize(static_cast<std::size_t>(surface_width) *
-                             static_cast<std::size_t>(surface_height));
-        for (int y = 0; y < surface_height; ++y) {
-            for (int x = 0; x < surface_width; ++x) {
-                const auto first =
-                    static_cast<std::size_t>(y) * static_cast<std::size_t>(render_width) +
-                    static_cast<std::size_t>(x) * 2U;
-                const auto second = first + 1U;
-                const auto color0 =
-                    covered[first] != 0U ? supersample_pixels[first] : std::uint16_t{0U};
-                const auto color1 =
-                    covered[second] != 0U ? supersample_pixels[second] : std::uint16_t{0U};
-                const auto packed_index =
-                    static_cast<std::size_t>(y) * static_cast<std::size_t>(surface_width) +
-                    static_cast<std::size_t>(x);
-                // Write every slot, including uncovered pairs as zero:
-                // the resolver scans the whole buffer on each frame.
-                packed_pixels[packed_index] = static_cast<std::uint32_t>(color0) |
-                                              (static_cast<std::uint32_t>(color1) << 16U);
-            }
-        }
-        if (!resolve_native_2x1_rgb16(packed_pixels, static_cast<std::size_t>(surface_width),
-                                      static_cast<std::size_t>(surface_height), resolved_pixels,
-                                      static_cast<std::size_t>(surface_width), 0U, 0U,
-                                      pixel_format)) {
-            throw std::runtime_error(
-                "native mode-1 RGB565 scanline resolve rejected its frame buffers");
-        }
-    } else {
-        if (race_projection_enabled) {
-            for (std::size_t i = 0U; i < covered.size(); ++i)
-                if (covered[i] == 0U) supersample_pixels[i] = 0U;
-        }
-        if (!resolve_native_2x_rgb16(supersample_pixels, static_cast<std::size_t>(render_width),
-                                     static_cast<std::size_t>(render_height), resolved_pixels,
-                                     static_cast<std::size_t>(surface_width), 0U, 0U,
-                                     pixel_format)) {
-            throw std::runtime_error(
-                "native 2x RGB565 scanline resolve rejected its frame buffers");
-        }
-    }
+void NativeRenderer::Impl::FaceRasterizer::composite_car(
+    std::span<std::uint16_t> pixels, bool opaque, SampleBounds bounds) const {
+    bounds.composite(pixels,surface_width,race_rows,supersample_pixels,covered,opaque);
 }
 
 } // namespace mcr::render

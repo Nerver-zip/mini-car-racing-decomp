@@ -87,6 +87,7 @@ class Session {
     [[nodiscard]] const Room &room() const noexcept { return room_; }
     [[nodiscard]] const Statistics &stats() const noexcept { return stats_; }
     [[nodiscard]] const Compatibility &compatibility() const noexcept { return compatibility_; }
+    [[nodiscard]] std::uint64_t updates() const noexcept { return updates_; }
     [[nodiscard]] bool terminal() const noexcept { return terminal_; }
 
   private:
@@ -120,6 +121,8 @@ class Session {
 
     void close(Reason reason);
     void send(PeerId to, Payload payload);
+    std::uint64_t updates_{};
+    void line(std::string text);
     void publish();
     void revise();
     void all(Phase phase);

@@ -150,7 +150,6 @@ enum class FrontendAction : std::uint8_t {
     select_no_network,
     select_tcp_ip,
     create_network_session,
-    // Dimmed: native never lists a session.
     join_network_session,
     quit_network_panel,
     // Surrender, Ok, Ready! and Kick need a running network race.
@@ -176,6 +175,14 @@ enum class FrontendAction : std::uint8_t {
     select_player_row_8,
     select_player_row_9,
     dismiss_multiplayer_error,
+    select_session,
+    cycle_interface,
+    network_ready,
+    network_chat,
+    network_surrender,
+    network_resume,
+    network_kick,
+    dismiss_network_notice,
 };
 
 enum class FrontendTransitionStatus : std::uint8_t {
@@ -231,16 +238,18 @@ bool edit_frontend_driver_name(std::string& name, unsigned char character,
     return false;
 }
 
+inline constexpr std::array<std::uint16_t, 32U> frontend_ansi_high{
+    0x20ac, 0,      0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021, 0x02c6, 0x2030, 0x0160,
+    0x2039, 0x0152, 0,      0x017d, 0,      0,      0x2018, 0x2019, 0x201c, 0x201d, 0x2022,
+    0x2013, 0x2014, 0x02dc, 0x2122, 0x0161, 0x203a, 0x0153, 0,      0x017e, 0x0178};
+
 // The editor stores one ANSI (code page 1252) byte per typed character; a
 // character outside the code page arrives as '?' (observed). Calls `append`
 // once per UTF-8 character of `text`.
 template <typename Append>
 void for_each_frontend_ansi(std::string_view text, Append&& append) {
-    constexpr std::array<std::uint16_t, 32U> high{
-        0x20ac, 0,      0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021,
-        0x02c6, 0x2030, 0x0160, 0x2039, 0x0152, 0,      0x017d, 0,
-        0,      0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014,
-        0x02dc, 0x2122, 0x0161, 0x203a, 0x0153, 0,      0x017e, 0x0178};
+    constexpr auto &high = frontend_ansi_high;
+
     for (std::size_t i = 0U; i < text.size();) {
         const auto lead = static_cast<unsigned char>(text[i++]);
         std::uint32_t code = lead;

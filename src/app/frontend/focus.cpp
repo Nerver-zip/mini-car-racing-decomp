@@ -61,8 +61,14 @@ namespace mcr::app {
                                                                    : A::confirm_multiplayer_entry;
         break;
     case S::network_sessions: wanted = A::close_panel; break;
+    case S::network_notice:
+        wanted = A::dismiss_network_notice;
+        break;
     case S::split_screen:
-    case S::network_lobby: wanted = A::confirm_split_screen; break;
+    case S::network_lobby:
+        wanted = state.lan.live && state.network_panel.client ? A::network_ready
+                                                              : A::confirm_split_screen;
+        break;
     case S::versus_options:
     case S::fun_options: wanted = A::confirm_mode_options; break;
     case S::single_player_setup: wanted = A::confirm_single_player_setup; break;
@@ -94,6 +100,10 @@ namespace mcr::app {
         wanted = state.funds_dialog_open ? A::dismiss_funds_dialog : A::close_garage;
         break;
     case S::network_race_panel:
+        if (state.lan.live) {
+            wanted = state.network_panel.client ? A::network_ready : A::network_resume;
+            break;
+        }
         // The host's panel opens with Ok focused; Surrender shares its action.
         if (!state.network_panel.client && !state.network_panel.surrendered) {
             for (std::size_t i = 0U; i < controls.size(); ++i)

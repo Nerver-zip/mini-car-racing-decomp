@@ -46,6 +46,7 @@ class DriveLoop {
     std::array<simulation::RaceRequest, 8> race_inputs{};
     bool log_versus{};
     bool log_commands{};
+    simulation::FunVehicleCollisionReport contacts;
 
     void poll_events();
     void key_down(const SDL_KeyboardEvent &key);
@@ -60,6 +61,8 @@ class DriveLoop {
     void advance_frame(FrameTime frame_time);
     [[nodiscard]] bool step_once(simulation::OriginalVehicleInput input);
     void update_trial(const simulation::OriginalVehicleInput &input);
+    NativeOriginalDriveLoopExit run_network();
+    void sample_offline_grid(simulation::OriginalVehicleInput &input);
     void start_versus();
     void publish_versus();
     void step_versus(simulation::OriginalVehicleInput &input);

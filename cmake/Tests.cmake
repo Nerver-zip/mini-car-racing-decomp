@@ -13,7 +13,21 @@ endfunction()
 
 # Native multiplayer without sockets or game assets
 mcr_unit_test(lan/lan_protocol mcr_core)
+mcr_unit_test(lan/lan_directory mcr_core)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  mcr_unit_test(lan/lan_endpoint mcr_lan_transport)
+  add_executable(mcr_lan_peer tests/lan/lan_process.cpp)
+  target_link_libraries(mcr_lan_peer PRIVATE mcr_lan_transport)
+  mcr_enable_warnings(mcr_lan_peer)
+  if(Python3_Interpreter_FOUND)
+    add_test(NAME lan-processes COMMAND "${Python3_EXECUTABLE}"
+      -m analysis.qa_harness.lan_processes "$<TARGET_FILE:mcr_lan_peer>")
+    set_tests_properties(lan-processes PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" TIMEOUT 90)
+  endif()
+endif()
 mcr_unit_test(lan/lan_session mcr_core)
+mcr_unit_test(lan/lan_navigation mcr_frontend_compose)
+mcr_unit_test(lan/lan_grid mcr_race_session mcr_frontend_compose)
 
 # Vehicle motion and replay
 add_executable(mcr_vehicle_simulation_tests
@@ -57,6 +71,7 @@ add_test(NAME texture-bank COMMAND mcr_texture_bank_tests
   WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
 mcr_unit_test(render/time_trial_hud mcr_core)
+mcr_unit_test(render/sample_bounds mcr_vehicle_render_data)
 mcr_unit_test(render/destruction_effect mcr_vehicle_render_data)
 mcr_unit_test(simulation/time_trial_session mcr_vehicle_simulation)
 mcr_unit_test(simulation/course_segment_crossing mcr_vehicle_simulation)
@@ -159,6 +174,7 @@ target_link_libraries(mcr_frontend_navigation_tests PRIVATE mcr_navigation_check
 add_test(NAME frontend-navigation COMMAND mcr_frontend_navigation_tests)
 
 add_executable(mcr_frontend_edge_dump tools/frontend_edge_dump.cpp)
+target_include_directories(mcr_frontend_edge_dump PRIVATE tests/lan)
 target_link_libraries(mcr_frontend_edge_dump PRIVATE mcr_frontend_compose mcr_navigation_checks mcr_race_session)
 mcr_enable_warnings(mcr_frontend_edge_dump mcr_navigation_checks)
 if(Python3_Interpreter_FOUND)

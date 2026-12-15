@@ -13,10 +13,15 @@ tags:
 
 **MCR-16 is in progress.** The
 [paired reference](../analysis/evidence/MCR-16-NETWORK.md) covers
-lobby roles and two-car Versus. Run the [paired harness](QA-HARNESS.md#paired-original-lan-observations)
+lobby roles, Versus, timed Fun modes and the first Championship races. Run the [paired harness](QA-HARNESS.md#paired-original-lan-observations)
 only in the authorized, isolated environment. The [portable session](../include/mcr/lan/session.hpp)
 and [wire format](../formats/NATIVE-LAN.md) have headless coverage in
-`lan-session` and `lan-protocol`. Native transport and gameplay are pending. DirectPlay is used only for reference observations.
+`lan-session` and `lan-protocol`. The [Linux adapter](../src/platform/lan_linux.cpp) and native lobby drive
+real sockets. Linux games can play Versus, compare earnings and rematch.
+The [LAN report](MCR-16-LAN-REPORT.md) covers real-keyboard driving,
+three machines on private loopback, two namespaces on a virtual LAN and
+the first strict original comparisons. Continue with network Fun matches
+and Championship. DirectPlay is used only for reference observations.
 
 **Offline Championship is playable through the ending.** Start with
 [release readiness](MCR-15-CHAMPIONSHIP-REPORT.md#release-readiness)
@@ -57,7 +62,7 @@ preserve previous milestones and historical test counts.
 | Championship | Single Player New and Load, local turns and simultaneous controls, CPU grid, results, promotion and terminal handling. | [Setup](../analysis/evidence/MCR-15-SETUP.md), [advancement](../analysis/evidence/MCR-15-PROGRESSION.md), [views](../analysis/evidence/MCR-15-VIEWS.md) |
 | Fun | Solo Deathmatch, Capture the Flag and Keep the Flag on 11 selectable worlds. The ordinary setup creates no CPU opponents. | [Eligibility](../analysis/evidence/MCR-14-MODES.md#fun-modes-and-cpu-eligibility), [combat and equipment](../analysis/evidence/MCR-13-PARITY-MATRIX.md) |
 
-Network play, multi-human Versus and Fun,
+Network races are under validation. Offline multi-human Versus and Fun
 and general visual and audio equivalence remain open. Prepared QA
 participants and poses are fixtures. Keep their results separate from
 natural races.

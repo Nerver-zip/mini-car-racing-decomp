@@ -65,7 +65,14 @@ struct Pair {
         REQUIRE(!g.act({Op::buy_car, 1, 0}));
         REQUIRE(h.act({Op::buy_car, 1, 0}));
         response();
-        action({Op::buy_car, 2, 1});
+        // The guest selects a car while the host tries to revisit game type.
+        const auto revision = h.room().revision;
+        REQUIRE(g.act({Op::buy_car, 2, 1}));
+        REQUIRE(!h.choose(mode == Mode::versus ? Mode::championship : Mode::versus));
+        REQUIRE(h.room().revision == revision);
+        request();
+        response();
+        REQUIRE(g.room().settings.mode == mode);
         REQUIRE(h.room().drivers[1].car->model == 1 && g.room().drivers[0].car->model == 0);
         if (mode != Mode::championship) {
             REQUIRE(h.room().drivers[1].credits == 60000);
@@ -94,8 +101,8 @@ struct Pair {
         both(Phase::loading);
     }
 
-    void race() {
-        load();
+    void race(Mode mode = Mode::versus) {
+        load(mode);
         REQUIRE(g.loaded(777));
         request();
         REQUIRE(!g.loaded(777) && !g.submit({}) && !h.window());
@@ -164,6 +171,7 @@ void menu() {
     p.response();
     REQUIRE(p.g.phase() == Phase::closed && p.g.reason() == Reason::kicked);
     REQUIRE(p.h.room().drivers.size() == 1 && p.h.options());
+    REQUIRE(p.h.room().chat.empty());
     p.h.leave();
     p.h.reset();
     p.g.reset();
@@ -175,6 +183,62 @@ void menu() {
     p.h.leave();
     p.response();
     REQUIRE(p.g.reason() == Reason::host_quit);
+}
+
+void crossed_menu_actions() {
+    for (const auto mode : {Mode::versus, Mode::championship, Mode::capture}) {
+        Pair p;
+        p.shop(mode);
+        if (mode == Mode::championship) {
+            // A second purchase exceeds the remaining balance plus trade-in.
+            REQUIRE(p.g.act({Op::buy_car, 2, 0}));
+            p.request(false);
+            REQUIRE(p.h.room().drivers[1].car->model == 1 && p.h.room().drivers[1].credits == 1500);
+        }
+
+        // Neither computer has received the other one's command. Leaving
+        // must release the host's wait without granting control of seat 2.
+        p.g.leave();
+        REQUIRE(p.h.act({Op::start}) && p.h.phase() == Phase::waiting);
+        p.request();
+        REQUIRE(!p.h.room().connected(2) && p.h.room().drivers[1].surrendered);
+        if (mode != Mode::championship) {
+            REQUIRE(p.h.phase() == Phase::course);
+            REQUIRE(p.h.launch());
+        }
+        REQUIRE(p.h.loaded(6) && p.h.phase() == Phase::racing);
+        REQUIRE(!p.h.submit({0, 1}) && p.h.submit({1}));
+        REQUIRE(p.h.window() && p.h.window()->surrendered == 2);
+    }
+}
+
+void pause_at_boundary() {
+    for (bool host_finishes_first : {false, true}) {
+        Pair p;
+        p.race();
+        REQUIRE(p.h.submit({1}) && p.g.submit({0, 9}));
+        p.request();
+        p.response();
+        // One peer is still rendering when the host sends Pause.
+        auto &fast = host_finishes_first ? p.h : p.g;
+        auto &slow = host_finishes_first ? p.g : p.h;
+        REQUIRE(fast.commit({1, 2, 3, 4}));
+        REQUIRE(p.h.act({Op::pause}));
+        p.response();
+        p.both(Phase::paused);
+        REQUIRE(!fast.window() && !slow.submit({}));
+        REQUIRE(slow.window() && slow.window()->input.tick == 0);
+        REQUIRE(slow.commit({1, 2, 3, 4}));
+        p.request();
+        REQUIRE(!slow.window() && p.h.stats().verified == 4);
+        // A real finish in that last bundle preempts the panel.
+        REQUIRE(slow.finish(p.awards()));
+        REQUIRE(fast.finish(p.awards()));
+        p.request();
+        p.response();
+        p.response();
+        p.both(Phase::results);
+    }
 }
 
 void complete() {
@@ -301,6 +365,17 @@ void failures() {
     {
         Pair p;
         p.race();
+        p.h.update(532);
+        REQUIRE(p.g.submit({0, 1}));
+        p.request();
+        p.h.update(10500);
+        REQUIRE(p.h.phase() == Phase::racing);
+        p.h.update(10532);
+        REQUIRE(p.h.phase() == Phase::paused && p.h.room().drivers[1].surrendered);
+    }
+    {
+        Pair p;
+        p.race();
         for (int i = 1; i < 20; ++i) {
             p.h.update(500 + 500 * i);
             p.g.update(500 + 500 * i);
@@ -348,6 +423,33 @@ void admission() {
     REQUIRE(legacy.reason() == Reason::rules);
 }
 
+void fun_rematch() {
+    for (auto mode : {Mode::deathmatch, Mode::capture, Mode::keep}) {
+        Pair p;
+        p.race(mode);
+        p.step();
+        auto award = p.awards();
+        REQUIRE(p.g.finish(award));
+        p.request();
+        REQUIRE(p.h.finish(award));
+        p.response();
+        p.both(Phase::results);
+        p.action({Op::advance});
+        p.action({Op::advance});
+        REQUIRE(p.g.phase() == Phase::waiting && p.h.phase() == Phase::results);
+        REQUIRE(p.h.act({Op::advance}));
+        p.response();
+        REQUIRE(p.h.phase() == Phase::rating && p.g.room().peer(host_id)->phase == Phase::rating);
+        REQUIRE(p.h.act({Op::advance}));
+        p.response();
+        p.both(Phase::course);
+        REQUIRE(p.h.launch());
+        p.response();
+        p.both(Phase::loading);
+        REQUIRE(p.g.round() == 2 && p.g.room().drivers[1].car->model == 1);
+    }
+}
+
 void alone() {
     for (auto mode :
          {Mode::versus, Mode::deathmatch, Mode::capture, Mode::keep, Mode::championship}) {
@@ -367,8 +469,11 @@ void alone() {
 
 int main() {
     menu();
+    crossed_menu_actions();
     complete();
+    pause_at_boundary();
     failures();
     admission();
+    fun_rematch();
     alone();
 }

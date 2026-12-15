@@ -790,13 +790,27 @@ void apply_original_finish_lock(OriginalVehicleState& state) noexcept;
 // the booster arming pass and FUN_00408230 anchors). FUN_004201b0 runs this for
 // every car before the car-to-car pass, so a multi-car tick must call it for all
 // cars, then resolve the pairs, then call step_original_vehicle_contact for all cars.
-bool step_original_vehicle_motion(
-    OriginalVehicleState& state,
-    OriginalVehicleInput requested_input,
-    const OriginalVehicleParameters& params,
-    const CourseCollisionWorld& world,
-    bool latch_input_every_6_ticks = false,
-    std::uint8_t* fun_protection = nullptr) noexcept;
+enum class ControlPoll : std::uint8_t { local, every_tick, delivered };
+
+[[nodiscard]] constexpr bool sample_controls(ControlPoll poll, std::uint64_t tick) noexcept {
+    return poll == ControlPoll::every_tick || (poll == ControlPoll::local && tick % 6U == 0U);
+}
+
+bool step_original_vehicle_motion(OriginalVehicleState &state, OriginalVehicleInput requested_input,
+                                  const OriginalVehicleParameters &params,
+                                  const CourseCollisionWorld &world, ControlPoll poll,
+                                  std::uint8_t *fun_protection = nullptr) noexcept;
+
+inline bool step_original_vehicle_motion(OriginalVehicleState &state,
+                                         OriginalVehicleInput requested_input,
+                                         const OriginalVehicleParameters &params,
+                                         const CourseCollisionWorld &world,
+                                         bool latch_input_every_6_ticks = false,
+                                         std::uint8_t *fun_protection = nullptr) noexcept {
+    return step_original_vehicle_motion(
+        state, requested_input, params, world,
+        latch_input_every_6_ticks ? ControlPoll::local : ControlPoll::every_tick, fun_protection);
+}
 
 enum class WheelEffects { immediate, deferred };
 

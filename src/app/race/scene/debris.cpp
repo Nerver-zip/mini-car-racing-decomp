@@ -3,6 +3,7 @@
 #include "mcr/render/native_drive_scene.hpp"
 #include "mcr/render/native_projection.hpp"
 #include "mcr/render/native_scanline.hpp"
+#include "mcr/render/sample_bounds.hpp"
 #include "mcr/render/scene_state.hpp"
 
 #include <algorithm>
@@ -290,12 +291,15 @@ namespace mcr::app::race {
         width * 2U > std::numeric_limits<std::size_t>::max() / height) {
         return 0U;
     }
+    if (faces.empty())
+        return 0U;
     const auto render_width = width * 2U;
     const auto render_height = height * sample_rows;
     const auto sample_count = render_width * render_height;
     std::vector<std::uint16_t> sample_pixels(sample_count, 0U);
     std::vector<std::uint8_t> sample_covered(sample_count, 0U);
-    std::vector<std::uint32_t> packed_pairs(width * height, 0U);
+    std::vector<std::uint32_t> packed_pairs(deferred || sample_rows == 2 ? 0 : width * height, 0U);
+    render::SampleBounds bounds;
     std::size_t drawn = 0U;
     auto active_record = std::numeric_limits<std::size_t>::max();
     const auto resolve_record = [&] {
@@ -316,21 +320,18 @@ namespace mcr::app::race {
                 const auto sample = [&](std::size_t i) {
                     return sample_covered[i] ? sample_pixels[i] : std::uint16_t{};
                 };
-                for (std::size_t y = 0; y < height; ++y) {
-                    for (std::size_t x = 0; x < width; ++x) {
-                        const auto top = y * sample_rows * render_width + x * 2;
-                        const auto bottom = sample_rows == 2 ? top + render_width : top;
-                        if (sample_covered[top] || sample_covered[top + 1] ||
-                            sample_covered[bottom] || sample_covered[bottom + 1])
-                            piece.pixels.push_back({y * width + x,
-                                                    {sample(top), sample(top + 1), sample(bottom),
-                                                     sample(bottom + 1)}});
-                    }
-                }
+                bounds.each_pixel(width, sample_rows, [&](auto pixel, auto top, auto bottom) {
+                    if (sample_covered[top] || sample_covered[top + 1] || sample_covered[bottom] ||
+                        sample_covered[bottom + 1])
+                        piece.pixels.push_back(
+                            {pixel,
+                             {sample(top), sample(top + 1), sample(bottom), sample(bottom + 1)}});
+                });
                 drawn += piece.pixels.size();
                 if (!piece.pixels.empty()) deferred->push_back(std::move(piece));
             }
-            std::fill(sample_covered.begin(), sample_covered.end(), 0U);
+            bounds.clear(sample_covered, render_width);
+            bounds = {};
             active_record = std::numeric_limits<std::size_t>::max();
             return;
         }
@@ -451,6 +452,7 @@ namespace mcr::app::race {
                     const auto sample_index = static_cast<std::size_t>(span.y) * render_width +
                                               static_cast<std::size_t>(x);
                     sample_pixels[sample_index] = color;
+                    bounds.cover(x, span.y);
                     sample_covered[sample_index] = 1U;
                 }
                 packed_uv += span.packed_uv_step;

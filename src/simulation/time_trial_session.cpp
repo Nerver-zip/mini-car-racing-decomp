@@ -84,15 +84,19 @@ bool TimeTrialSession::begin_tick() noexcept {
            stage_ < kCountdownGreenStage;
 }
 
-bool TimeTrialSession::pre_step(OriginalVehicleState& car, OriginalVehicleInput input,
-                                bool reapply_each_tick) {
+bool TimeTrialSession::pre_step(OriginalVehicleState &car, OriginalVehicleInput input,
+                                ControlPoll poll) {
     if (driver_.hud_event_ticks > 0) --driver_.hud_event_ticks;
     if (driver_.false_start) ++driver_.false_start_ticks;
     if (!car.car_active && car.respawn_timer > 0) {
         // 0x4084a7..0x4084d2: `+0x795 == 0 && +0x90c > 0`, decrement, and
-        // FUN_0040ab00 when it reaches zero (`+0xb0a == 0` is assumed).
-        --car.respawn_timer;
-        if (car.respawn_timer == 0) respawn(car);
+        // FUN_0040ab00 at zero unless the network retirement flag is set.
+        if (--car.respawn_timer == 0) {
+            if (retired_)
+                car.respawn_timer = 1000;
+            else
+                respawn(car);
+        }
     }
     if (car.car_active && driver_.laps_started >= config_.laps &&
         driver_.lap_ticks > kRespawnDelayTicks / 2) {
@@ -100,7 +104,7 @@ bool TimeTrialSession::pre_step(OriginalVehicleState& car, OriginalVehicleInput 
     }
     // Human polls run every six ticks. CPUs reapply held controls even while inactive.
     // Active drivers consume their poll in the ordinary motion step.
-    if (!car.car_active && (reapply_each_tick || car.tick % 6U == 0U))
+    if (!car.car_active && sample_controls(poll, car.tick))
         latch_original_vehicle_controls(car, input);
     car.finish_lock = driver_.finish_lock;
     if (!car.car_active) apply_original_finish_lock(car);

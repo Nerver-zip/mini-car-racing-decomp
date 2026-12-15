@@ -1,4 +1,5 @@
 #include "mcr/app/native_race_viewer.hpp"
+#include "mcr/app/lan_drive.hpp"
 
 #include "race/options.hpp"
 #include "race/scene/drive.hpp"
@@ -11,7 +12,9 @@ namespace mcr::app {
 namespace {
 
 int run(const race::Options &options, FrontendRaceRecord *record, SDL_Window *window) {
+    pump_lan_loading(record);
     race::Viewer viewer(options, record, window);
+    pump_lan_loading(record);
     if (options.drive_mode || options.legacy_drive_mode) return race::run_drive(viewer);
     return viewer.inspect();
 }

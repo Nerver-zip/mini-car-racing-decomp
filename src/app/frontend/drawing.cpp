@@ -5,6 +5,7 @@
 #include "mcr/render/frontend_canvas.hpp"
 #include "mcr/render/frontend_course_preview.hpp"
 #include "mcr/render/frontend_pointer.hpp"
+#include "mcr/render/pinned_wheel_texture.hpp"
 
 #include <stdexcept>
 #include <string>
@@ -21,6 +22,7 @@ namespace {
     case FrontendScreen::driver_delete_confirmation:
     case FrontendScreen::first_run_driver_prompt:
     case FrontendScreen::time_trial_pause:
+    case FrontendScreen::network_notice:
     case FrontendScreen::unsupported_mode_notice: return true;
     default:
         return ((state.screen == FrontendScreen::championship_garage ||
@@ -48,6 +50,7 @@ namespace {
         under.screen = FrontendScreen::drivers;
         under.drivers_row = 0xffU; // No row is highlighted.
         break;
+    case FrontendScreen::network_notice:
     case FrontendScreen::unsupported_mode_notice: under.screen = state.notice_return; break;
     default:
         under.funds_dialog_open = false;
@@ -78,6 +81,8 @@ namespace {
     case FrontendScreen::multiplayer_entry:
     case FrontendScreen::network_sessions: return 4U;
     case FrontendScreen::network_lobby: return 21U; // DAT 147.
+    case FrontendScreen::network_status_panel:
+        return 22U; // DAT 150.
     case FrontendScreen::single_player_setup: return 5U;
     case FrontendScreen::split_screen: return 6U;
     case FrontendScreen::course_selector: return 7U;
@@ -311,13 +316,22 @@ void Menu::draw_slide(const FrontendComposeAssets &assets,
 void Menu::draw() {
     update_focus();
     update_stinger();
-    const auto visible = is_modal(state) ? underlying_state(state) : state;
+    auto visible = is_modal(state) ? underlying_state(state) : state;
+    if (visible.lan.live && (visible.screen == FrontendScreen::network_status_panel ||
+                             visible.screen == FrontendScreen::network_race_panel)) {
+        static const auto table =
+            render::load_pinned_cpu_names("original/asphalt-duell/AsphaltDuell.exe");
+        const auto *names = std::get_if<render::PinnedCpuNames>(&table);
+        races.network_opponents(visible.network_panel, names ? std::span<const std::string>(*names)
+                                                             : std::span<const std::string>{});
+    }
     const bool showing_vehicle = visible.screen == FrontendScreen::vehicle_selector ||
                                  visible.screen == FrontendScreen::championship_car_selector;
     if (showing_vehicle) update_vehicle(visible);
     update_course(visible);
 
-    const bool needs_text = state.screen == FrontendScreen::driver_name_editor ||
+    const bool needs_text = state.lan.typing ||
+                            state.screen == FrontendScreen::driver_name_editor ||
                             state.screen == FrontendScreen::first_run_name_editor;
     if (needs_text && !text_input_active) {
         (void)SDL_StartTextInput(window);
@@ -341,6 +355,8 @@ void Menu::draw() {
     }
     auto assets = media.art.assets();
     assets.scene = media.scenes[scene_index_for_screen(visible)].rgb565;
+    if (visible.screen == FrontendScreen::network_race_panel && !race_background.empty())
+        assets.scene = race_background;
     assets.course_preview = course_preview_pixels;
     if (showing_vehicle) {
         assets.vehicle_preview = vehicle_pixels;
@@ -388,6 +404,8 @@ void Menu::draw() {
     if (slide_pending) draw_slide(assets, controls);
     present_with_pointer(capture_path);
     log_screen(state);
+    if (state.lan.live || state.screen == FrontendScreen::network_notice)
+        network.trace(state, "present");
     capture_requested = false;
 }
 

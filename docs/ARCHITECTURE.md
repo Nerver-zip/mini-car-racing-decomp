@@ -31,6 +31,7 @@ For fidelity and open work see the [handoff](HANDOFF.md),
 | Check a collision or motion calculation | [Motion](../src/simulation/original_physics.cpp), [course and contact](../src/simulation/physics/), [vehicle pairs](../src/simulation/vehicle_collision.cpp) | [Physics tests](../tests/simulation/original_physics_test.cpp), [state oracle](QA-HARNESS.md#differential-state-oracle) |
 | Locate a sprite, layer or draw order | [Frame preparation](../src/app/race/scene/frame.cpp), [compositor](../src/app/race/scene/compositor.cpp), [scanline pass](../src/render/native/scanline_pass.cpp) | [Rendering tests](../tests/render/), [comparison rules](COMPARISON.md) |
 | Change the race HUD | [Preparation](../src/app/race/scene/hud.cpp), [drawing](../src/app/race/scene/hud_frame.cpp) | [Deferred Versus drawing](../tests/app/native_race_hud_test.cpp), [layout](../tests/render/time_trial_hud_test.cpp) |
+| Trace a LAN update or a stalled peer | [Session](../include/mcr/lan/session.hpp), [Linux endpoint](../src/platform/lan_linux.cpp), [race loop](../src/app/drive/lan.cpp) | [Protocol and process tests](../tests/lan/), [application matrix](QA-HARNESS.md#native-lan-checks) |
 | Follow a sound | [Race audio](../src/app/race/audio.cpp), [mixer](../src/audio/audio_mixer.cpp), [SDL output](../src/platform/sdl_audio_backend.cpp) | [Audio tests](../tests/audio/) |
 
 ## Follow a race
@@ -139,6 +140,29 @@ finish, audio, capture and presentation callbacks to the
   Each frame owns the rank, sprite copies and projected markers.
   [DriveScene](../src/app/race/scene/drive.cpp) keeps the shared HUD data
   alive and clears the queued draw before destroying it.
+
+### LAN session lifetime
+
+The [frontend network adapter](../src/app/frontend/network.cpp) owns
+one portable session and a nonblocking endpoint. It opens sockets
+on TCP/IP entry. Both the menu loop and the race loop service that
+same endpoint. The [Linux implementation](../src/platform/lan_linux.cpp)
+uses the interface chosen in the browser. Discovery, stream framing,
+version checks and the authority's menu commands have independent
+[headless tests](../tests/lan/). The [session](../src/lan/session.cpp)
+has no clock source, SDL dependency or sockets of its own.
+
+The [navigation adapter](../src/app/frontend/lan_actions.cpp) translates
+the session view into screens, menu actions into requests and driver
+IDs into local profile slots. [Race preparation](../src/app/lan_race.cpp)
+freezes the accepted roster. The [network race](../src/app/frontend/network_race.cpp)
+uses a provisional copy of the continuing series. It compares setup
+before the countdown, [four-tick command groups](../src/lan/lockstep.cpp)
+while racing and a settlement receipt before publishing a new account
+or grid. [Checkpoints](../src/lan/checkpoint.cpp) name the shared fields
+in order. The camera, audio output and profile slots remain private.
+A cancelled race discards the provisional copy. See the
+[wire contract](../formats/NATIVE-LAN.md) for timeouts and phase changes.
 
 ## Build boundaries
 

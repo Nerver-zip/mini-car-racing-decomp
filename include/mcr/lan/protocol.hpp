@@ -27,6 +27,7 @@ inline constexpr std::size_t max_lines = 5;
 inline constexpr std::size_t max_name = 16;
 inline constexpr std::size_t max_text = 49;
 inline constexpr std::size_t max_frame = 2048;
+inline constexpr std::uint16_t discovery_version = 1;
 inline constexpr std::uint16_t protocol_version = 1;
 inline constexpr std::uint32_t rules_version = 1;
 inline constexpr std::uint32_t lockstep = 1;
@@ -100,6 +101,7 @@ struct Settings {
     std::uint8_t money{};
     std::uint8_t limit{10};
     bool minutes{};
+    bool operator==(const Settings &) const = default;
 };
 
 struct Driver {
@@ -201,7 +203,8 @@ struct Bye {
 };
 struct Ping {};
 
-// Queries and advertisements use the same envelope on UDP only.
+// Keep UDP discovery independently versioned so an older browser can
+// explain a newer game's protocol before the user attempts to join.
 struct Query {
     std::uint32_t nonce{};
 };
@@ -212,6 +215,7 @@ struct Listing {
     Mode mode{};
     std::uint8_t humans{};
     std::uint16_t port{};
+    std::uint16_t version{protocol_version};
 };
 
 using Payload = std::variant<Hello, State, Request, Loaded, Input, Bundle, Check, Vote, Bye, Ping,
@@ -233,6 +237,8 @@ struct Message {
 
 // A single strict little-endian frame. Empty output indicates invalid data.
 [[nodiscard]] Bytes encode(const Message &message);
+// Same canonical room fields as a State message, with transient lines omitted.
+[[nodiscard]] Bytes encode_setup(Room snapshot);
 [[nodiscard]] std::optional<Message> decode(std::span<const std::uint8_t> bytes);
 
 // Caller consumes all complete frames after each bounded read. A failed

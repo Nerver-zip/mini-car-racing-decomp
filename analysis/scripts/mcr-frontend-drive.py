@@ -11,7 +11,7 @@ $MCR03_RUN_DIR/drive.cmd are executed in order:
     spawn DESKTOP | raise DESKTOP     (second loopback-only game instance;
                                        needs run-mcr03-wine.sh --native-directplay;
                                        its prefix copy is removed by quit)
-    peer DESKTOP click X Y | peer DESKTOP shot NAME   (paired capture only)
+    peer DESKTOP click X Y | peer DESKTOP held-click X Y | peer DESKTOP shot NAME   (paired capture only)
     finish  (stop input driver after both games exit)
     dump NAME | poke ADDRESS VALUE   (state-injected diagnostics only)
 
@@ -148,6 +148,8 @@ def execute(words):
                 shot(f"{name}/{values[0]}")
             elif action == "click" and len(values) == 2:
                 tool("mcr03-x11-click.py", *values)
+            elif action == "held-click" and len(values) == 2:
+                tool("mcr03-x11-click.py", *values, "--held-click")
             elif action == "escape" and not values:
                 tool("mcr03-x11-key.py", "Escape", "320", "240", "--hold-ms", "180")
             elif action == "key" and len(values) == 1 and re.fullmatch(r"[A-Z]|Enter", values[0]):

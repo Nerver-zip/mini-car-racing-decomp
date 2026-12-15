@@ -72,6 +72,18 @@ class TickComparison(unittest.TestCase):
             with self.assertRaises(ValueError):
                 lan_ticks.compare(stream, other)
 
+    def test_gate_requires_runout_and_unique_classification(self):
+        def frame(timer, count, place):
+            data = bytearray(record(tick=0))
+            struct.pack_into("<II", data, 14*4, count, timer)
+            struct.pack_into("<I", data, (16+40+15)*4, place)
+            return data
+        start = b"LNP3" + frame(600, 0, 0)
+        lan_ticks.complete_round(start + frame(1, 2, 1), 2)
+        for end in (frame(2, 2, 1), frame(1, 2, 0), frame(1, 1, 1), frame(1, 2, 3)):
+            with self.assertRaises(ValueError):
+                lan_ticks.complete_round(start + end, 2)
+
 
 class PairSafety(unittest.TestCase):
     def test_host_and_guest_must_observe_each_other_before_ready(self):

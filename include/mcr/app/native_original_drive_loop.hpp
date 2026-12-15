@@ -121,7 +121,10 @@ struct NativeOriginalDriveLoopCallbacks {
         SDL_Keycode, bool context_changes_allowed)> on_key_down;
 };
 
+struct FrontendRaceRecord;
+
 struct NativeOriginalDriveLoopOptions {
+    FrontendRaceRecord *network_race{}; // borrowed for one network match
     // The standalone viewer owns diagnostic shortcuts and a live title.
     // Menu races reserve the keyboard for driver bindings and pause.
     bool frontend_session{};

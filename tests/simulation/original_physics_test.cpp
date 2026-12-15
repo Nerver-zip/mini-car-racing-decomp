@@ -835,6 +835,23 @@ void test_versus_turn_rounding() {
     assert(car.speed == 1.0655949885496248);
 }
 
+void test_lan_quarter_turn_heading() {
+    // LNP3 natural A1 finish, resource 266, first throttle at tick 416.
+    // System libm without the FCOS reduction gives 0xbda2caf4f734899a.
+    const auto params = OriginalVehicleParameters::from_model_index(0U, 0, 0, -1);
+    const auto world = make_ground_world(8.0F);
+    constexpr std::array residual{-0xe.1837b968p-36, -0xe.1837b968p-35, 0xa.9229cb0ep-34};
+    for (std::size_t i = 0; i < residual.size(); ++i) {
+        auto car = canonical_a1_initial_state();
+        car.tick = 416;
+        car.yaw = static_cast<double>(i + 1) * 1.570796327;
+        assert(step_original_vehicle_motion(car, {0.0F, 1.0F, 0U}, params, world));
+        assert((i == 1 ? car.forward_y : car.forward_x) == residual[i]);
+        if (i == 0)
+            assert(std::bit_cast<std::uint64_t>(car.vel_x) == 0xbda2caf4f7355555ULL);
+    }
+}
+
 void test_moon_turn_drag_rounds_the_product() {
     // Course 39, Moon loss diagnostic, row 5 at tick 12969. Remove
     // drive and lateral friction to inspect the velocity after drag.
@@ -1966,6 +1983,7 @@ int main() {
     test_steering_direction_forward_and_reverse_two_models();
     test_versus_turn_rounding();
     test_moon_turn_drag_rounds_the_product();
+    test_lan_quarter_turn_heading();
     test_near_straight_arc_rounds_before_subtracting_center();
     test_tiny_steer_uses_exact_zero_test();
     test_steer_mirror_and_drive_key_mapping();

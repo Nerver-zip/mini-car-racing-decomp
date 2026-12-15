@@ -22,6 +22,7 @@ tracked `.md` file is listed here, has valid frontmatter, and has working links.
 | [README.md](../README.md) | Human-facing introduction, status, quick start. |
 | [AGENTS.md](../AGENTS.md) | Mandatory agent rules and safety invariants (current). |
 | [HANDOFF.md](HANDOFF.md) | Current state, open questions, next step, reproduction commands. |
+| [MCR-16-LAN-REPORT.md](MCR-16-LAN-REPORT.md) | Linux play instructions, validation and platform coverage. |
 | [MCR-15-CHAMPIONSHIP-REPORT.md](MCR-15-CHAMPIONSHIP-REPORT.md) | Campaign coverage, validation and remaining checks. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Find the source files and tests for a change. Follow a race from menu selection through simulation and rendering to results. |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | PR requirements and test categories with commands. |

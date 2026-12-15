@@ -1,0 +1,321 @@
+"""Separate Xvfb workers for native peers. Each worker can touch only its own window."""
+from contextlib import suppress
+import ctypes
+import json
+import os
+from pathlib import Path
+import re
+import selectors
+import signal
+import subprocess
+import sys
+import time
+
+from . import championship_smoke as ui
+
+ROOT = ui.ROOT
+MODULE = "analysis.qa_harness.lan_windows"
+OUTPUT = ROOT / "analysis/raw/mcr16/native"
+
+
+def write_line(path, **fields):
+    with path.open("a") as stream:
+        print(json.dumps(dict(ms=time.monotonic_ns() // 1000000, **fields)), file=stream)
+
+
+def close_window(windows, xid):
+    """Send a WM_DELETE_WINDOW request just as a window manager would."""
+    from ctypes import c_char_p, c_int, c_long, c_ulong, c_void_p
+
+    class ClientMessage(ctypes.Structure):
+        _fields_ = [("type", c_int), ("serial", c_ulong), ("send_event", c_int),
+                    ("display", c_void_p), ("window", c_ulong), ("message_type", c_ulong),
+                    ("format", c_int), ("data", c_long * 5)]
+
+    class Event(ctypes.Union):
+        _fields_ = [("message", ClientMessage), ("pad", c_long * 24)]
+
+    ui.private_display()
+    if windows.mapped_root_children() != [xid]:
+        raise RuntimeError("unexpected private display at close request")
+    x, display = windows.x11, windows.display
+    with ui.display_lock:
+        x.XInternAtom.argtypes = [c_void_p, c_char_p, c_int]
+        x.XInternAtom.restype = c_ulong
+        x.XSendEvent.argtypes = [c_void_p, c_ulong, c_int, c_long, ctypes.POINTER(Event)]
+        x.XFlush.argtypes = [c_void_p]
+        event = Event()
+        event.message.type = 33  # ClientMessage
+        event.message.window = xid
+        event.message.message_type = x.XInternAtom(display, b"WM_PROTOCOLS", 1)
+        event.message.format = 32
+        event.message.data[0] = x.XInternAtom(display, b"WM_DELETE_WINDOW", 1)
+        if not (event.message.message_type and event.message.data[0] and
+                x.XSendEvent(display, xid, 0, 0, ctypes.byref(event))):
+            raise RuntimeError("private window rejected close request")
+        x.XFlush(display)
+
+
+def focus(windows, xid, active):
+    """Toggle focus only between this worker's sole mapped game and None."""
+    from ctypes import c_int, c_ulong, c_void_p
+    if windows.mapped_root_children() != [xid]:
+        raise RuntimeError("unexpected private display at focus change")
+    x, display = windows.x11, windows.display
+    target = xid if active else 0
+    with ui.display_lock:
+        x.XSetInputFocus.argtypes = [c_void_p, c_ulong, c_int, c_ulong]
+        x.XGetInputFocus.argtypes = [c_void_p, ctypes.POINTER(c_ulong), ctypes.POINTER(c_int)]
+        x.XSetInputFocus(display, target, 0, 0)
+        current, revert = c_ulong(), c_int()
+        x.XGetInputFocus(display, ctypes.byref(current), ctypes.byref(revert))
+        if current.value != target:
+            raise RuntimeError("private focus transition failed")
+
+
+def worker(out):
+    if not out.is_relative_to(OUTPUT.resolve()):
+        raise ValueError("expected a private native LAN run")
+    ui.run_probe(out)
+    env = ui.private_display()
+    spec = json.loads((out / "launch.json").read_text())
+    # Reject any inherited path to the host desktop or input override.
+    if any(key in env for key in ("WAYLAND_DISPLAY", "WAYLAND_SOCKET")):
+        raise RuntimeError("unexpected graphical session")
+    options = {"MCR_LAN_TRACE": str(out / "session.log"),
+               "MCR_QA_RACE_BOX_LOG": "1",
+               "MCR_QA_VERSUS_SEED": str(spec["seed"]),
+               "MCR_LAN_JOURNAL": str(out / "race")}
+    if spec.get("fast"):
+        options["MCR_LAN_FAST"] = "1"
+    if spec.get("delay"):
+        options["MCR_LAN_QA_DELAY"] = spec["delay"]
+    if spec.get("inputs"):
+        options["MCR_LAN_INPUTS"] = str(out / "commands.txt")
+    if spec.get("fps"):
+        options["MCR_LAN_FPS"] = str(spec["fps"])
+    process, windows, monitor, xid = ui.startup(
+        Path(spec["exe"]), Path(spec["dat"]), Path(spec["font8"]), out / "profile.ini",
+        out, env, replay=options)
+    pilot = keys = None
+    try:
+        ui.wait_for_startup(process, env, out / "states.txt", monitor)
+        print(json.dumps(dict(pid=process.pid, display=env["DISPLAY"], xid=xid)), flush=True)
+        for line in sys.stdin:
+            args = json.loads(line)
+            command = args[0]
+            write_line(out / "actions.jsonl", action=args)
+            if command == "end":
+                if process.wait(timeout=12) != 0:
+                    raise RuntimeError("application exit failed")
+                print("OK", flush=True)
+                break
+            if command == "kill":
+                if process.poll() is not None:
+                    raise RuntimeError("application exited before kill")
+                process.kill()
+                if process.wait(timeout=8) != -signal.SIGKILL:
+                    raise RuntimeError("expected terminated peer")
+                print("OK", flush=True)
+                break
+            if process.poll() is not None:
+                raise RuntimeError(f"game exited unexpectedly ({process.returncode})")
+            monitor.check()
+            if command == "drive" and not pilot:
+                from .lan_keyboard import Pilot
+                pilot = Pilot(out, xid, args[1])
+            elif command == "release" and pilot:
+                pilot.close()
+                pilot = None
+            elif command == "keys" and not pilot:
+                from .lan_keyboard import Keyboard, KEYS
+                if not keys:
+                    keys = Keyboard(xid)
+                keys.hold({key for seat, mask in enumerate(args[1])
+                           for bit, key in enumerate(KEYS[seat]) if mask & (1 << bit)})
+            elif command == "click":
+                ui.send_click(*args[1:], env, xid, monitor)
+            elif command == "key":
+                ui.send_key(args[1], env, xid, monitor, *args[2:])
+            elif command == "focus":
+                focus(windows, xid, args[1])
+            elif command == "wm_close":
+                close_window(windows, xid)
+            elif command == "freeze":
+                process.send_signal(signal.SIGSTOP)
+            elif command == "thaw":
+                process.send_signal(signal.SIGCONT)
+            elif command == "quit":
+                # A successful Quit closes the target before a second
+                # sample is possible. Verify the target before the click.
+                if windows.mapped_root_children() != [xid]:
+                    raise RuntimeError("lost application window at Quit")
+                ui.smoke.send_input(ui.CLICK_HELPER, "80", "411", environment=env)
+            elif command == "shot" and re.fullmatch("[a-z0-9_-]+", args[1]):
+                ui.capture_screen(env, out / (args[1] + ".png"))
+            else:
+                raise ValueError(command)
+            print("OK", flush=True)
+    finally:
+        if process.poll() is None:
+            with suppress(ProcessLookupError):
+                process.send_signal(signal.SIGCONT)
+        try:
+            if keys:
+                keys.close()
+            if pilot:
+                pilot.close()
+        finally:
+            ui.finish_process(process, monitor, windows)
+
+
+class Window:
+    """The supervisor checks private logs. It never edits live game state."""
+
+    def __init__(self, out, prefix, spec, profile):
+        self.out = out
+        self.states = out / "states.txt"
+        self.trace = out / "session.log"
+        self.process = None
+        self.finished = False
+        self.number = 0
+        out.mkdir()
+        (out / "initial.ini").write_bytes(profile)
+        (out / "profile.ini").write_bytes(profile)
+        if spec.get("inputs"):
+            (out / "commands.txt").write_text(spec["inputs"])
+        (out / "launch.json").write_text(json.dumps(spec, indent=2))
+        env = {k: v for k, v in ui.clean_environment().items() if not k.startswith("MCR")}
+        env.update(LP_NUM_THREADS="2", OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1")
+        # Separate net namespaces can allocate the same abstract display
+        # number. Reserve disjoint starting ranges for the filesystem socket.
+        auto = ["-n", str(300+os.getpid()%3000+16*spec.get("index",0)), "-a"]
+        command = [*prefix, "xvfb-run", *auto, "-e", str(out / "xvfb.log"), "-s",
+                   "-screen 0 640x480x24 -nolisten tcp", sys.executable, "-m", MODULE, str(out)]
+        with (out / "worker.log").open("wb") as stderr:
+            self.process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                            env=env, cwd=ROOT, stderr=stderr, start_new_session=True)
+        try:
+            info = json.loads(self.read(45))
+            self.pid = info["pid"]
+            self.display = info["display"]
+            self.wait("main_menu")
+        except BaseException:
+            self.close()
+            raise
+
+    def read(self, timeout=20):
+        with selectors.DefaultSelector() as poll:
+            poll.register(self.process.stdout, selectors.EVENT_READ)
+            if not poll.select(timeout):
+                raise TimeoutError(f"worker timeout in {self.out}")
+            line = self.process.stdout.readline()
+            if not line:
+                raise RuntimeError(f"worker exited in {self.out}")
+            return line
+
+    def send(self, *args):
+        self.process.stdin.write((json.dumps(args)+"\n").encode())
+        self.process.stdin.flush()
+        if self.read(30) != b"OK\n":
+            raise RuntimeError(f"worker failed {args}")
+
+    def close(self):
+        if self.process is None:
+            return
+        with suppress(OSError):
+            self.process.stdin.close()
+        try:
+            status = self.process.wait(timeout=12)
+        except subprocess.TimeoutExpired:
+            with suppress(ProcessLookupError):
+                os.killpg(self.process.pid, signal.SIGTERM)
+            try:
+                self.process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                os.killpg(self.process.pid, signal.SIGKILL)
+                self.process.wait(timeout=5)
+            status = -1
+        self.process.stdout.close()
+        self.process = None
+        if self.finished and status:
+            raise RuntimeError(f"unclean worker exit {status}")
+
+    def shot(self, name):
+        self.number += 1
+        label = f"{self.number:03d}-{name}"
+        self.send("shot", label)
+        return self.out / (label + ".png")
+
+    def rows(self):
+        return ui.latest_state_lines(self.states)
+
+    def until(self, read, reason, timeout):
+        until = time.monotonic()+timeout
+        while time.monotonic() < until:
+            if self.process.poll() is not None:
+                raise RuntimeError(f"lost worker {self.out}")
+            result = read()
+            if result:
+                return result
+            time.sleep(.04)
+        with suppress(Exception):
+            self.shot("timeout")
+        raise TimeoutError(f"{self.out.name} {reason}, last screens {self.rows()[-3:]}")
+
+    def wait(self, expected, after=0, timeout=35):
+        def match():
+            for row in reversed(self.rows()[after:]):
+                fields = row.split()
+                if len(fields) >= 6 and fields[0] == expected:
+                    return fields
+        return self.until(match, expected, timeout)
+
+    def screen(self, expected):
+        rows = self.rows()
+        if not rows or rows[-1].split()[0] != expected:
+            raise RuntimeError(f"{self.out.name} expected {expected}, found {rows[-1:]}")
+
+    def click(self, x, y, screen=None):
+        before = len(self.rows())
+        self.send("click", x, y)
+        if screen:
+            return self.wait(screen, before)
+
+    def key(self, key, screen=None, ms=50):
+        before = len(self.rows())
+        self.send("key", key, ms)
+        if screen:
+            return self.wait(screen, before)
+
+    def quit(self):
+        self.screen("main_menu")
+        self.send("quit")
+        self.send("end")
+        self.finished = True
+        self.close()
+
+    def kill(self):
+        self.send("kill")
+        self.finished = True
+        self.close()
+
+    def window_close(self):
+        self.send("wm_close")
+        self.send("end")
+        self.finished = True
+        self.close()
+
+    def check_saves(self):
+        before = (self.out / "initial.ini").read_bytes()
+        after = (self.out / "profile.ini").read_bytes()
+        if len(before) != len(after):
+            raise RuntimeError("profile truncated")
+        for i in range(8):
+            start = 0x330 + i * 0x2e4
+            if before[start+0x7e:start+0x2e4] != after[start+0x7e:start+0x2e4]:
+                raise RuntimeError(f"modified solo save in slot {i}")
+
+
+if __name__ == "__main__":
+    worker(Path(sys.argv[1]).resolve())

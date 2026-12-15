@@ -13,9 +13,9 @@
 
 namespace mcr::app::race {
 
-void DriveScene::render_championship_view(
-    std::size_t subject_row, const app::ChampionshipViewportTarget& viewport,
-    std::uint64_t rendered_tick) {
+void DriveScene::render_player_view(std::size_t subject_row,
+                                    const app::ChampionshipViewportTarget &viewport,
+                                    std::uint64_t rendered_tick) {
     if (subject_row >= fleet.states.size() || subject_row >= fleet.championship_view_states.size() ||
         subject_row >= fleet.scene_for_driver.size() || render_smoke_pool == nullptr)
         throw std::runtime_error("Championship viewport has no participant render state");
@@ -155,14 +155,13 @@ void DriveScene::render_championship_view(
 
 void DriveScene::render_frame(std::uint64_t rendered_tick, bool present_frame) {
     viewer.fit_frame_to_window();
-    const bool split = split_championship();
+    const bool split = uses_player_views();
     if (split) {
         const auto views = app::championship_viewports(viewer.frontend_record->local_inputs);
         if (!views || views->count == 0U)
             throw std::runtime_error("Championship split-screen has no active viewports");
         for (std::size_t i = 0; i < views->count; ++i)
-            render_championship_view(views->players[i].race_row,
-                                     views->players[i].target, rendered_tick);
+            render_player_view(views->players[i].race_row, views->players[i].target, rendered_tick);
     } else {
         update_versus_opponents();
         viewer.renderer.draw(viewer.camera, viewer.frame);

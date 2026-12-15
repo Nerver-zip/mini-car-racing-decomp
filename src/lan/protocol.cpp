@@ -13,6 +13,10 @@ namespace {
 constexpr std::array<std::uint8_t, 4> magic{'M', 'C', 'R', 'L'};
 constexpr std::size_t header = 30;
 
+constexpr std::uint16_t envelope_version(std::uint8_t kind) noexcept {
+    return kind == 11 || kind == 12 ? discovery_version : protocol_version;
+}
+
 std::uint16_t word(std::span<const std::uint8_t> data, std::size_t offset) noexcept {
     return static_cast<std::uint16_t>(data[offset] | (data[offset + 1] << 8));
 }
@@ -20,7 +24,7 @@ std::uint16_t word(std::span<const std::uint8_t> data, std::size_t offset) noexc
 Reason prefix(std::span<const std::uint8_t> data) noexcept {
     if (!std::ranges::equal(magic, data.first(4)))
         return Reason::malformed;
-    if (word(data, 4) != protocol_version)
+    if (word(data, 4) != envelope_version(data[8]))
         return Reason::incompatible;
     const auto size = word(data, 6);
     if (size < header || size > max_frame)
@@ -206,7 +210,7 @@ template <class IO, class T> void body(IO &io, T &p) {
     else if constexpr (std::is_same_v<T, Listing>) {
         io.number(p.nonce);
         compatibility(io, p.compatibility);
-        fields(io, p.name, p.mode, p.humans, p.port);
+        fields(io, p.name, p.mode, p.humans, p.port, p.version);
         if (!valid(Seat{p.name, 0}) || p.mode > Mode::keep || !p.humans || p.humans > max_drivers ||
             !p.port)
             io.ok = false;
@@ -227,14 +231,22 @@ void select_payload(Reader &r, Payload &payload, std::uint8_t tag) {
 
 } // namespace
 
+Bytes encode_setup(Room snapshot) {
+    snapshot.chat.clear();
+    Writer w;
+    room(w, snapshot);
+    return w.ok ? std::move(w.bytes) : Bytes{};
+}
+
 Bytes encode(const Message &message) {
     Writer w;
     w.bytes.reserve(64);
     for (auto b : magic)
         w.number(b);
-    w.number(protocol_version);
+    const auto kind = static_cast<std::uint8_t>(message.payload.index() + 1);
+    w.number(envelope_version(kind));
     w.number(std::uint16_t{});
-    w.number(static_cast<std::uint8_t>(message.payload.index() + 1));
+    w.number(kind);
     w.number(std::uint8_t{});
     w.number(message.session);
     w.number(message.round);
@@ -273,7 +285,7 @@ bool Framer::append(std::span<const std::uint8_t> bytes) {
 }
 
 std::optional<Message> Framer::take() {
-    if (failed() || data_.size() < 8)
+    if (failed() || data_.size() < 9)
         return {};
     error_ = prefix(data_);
     if (failed())

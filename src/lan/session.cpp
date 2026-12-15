@@ -8,9 +8,46 @@
 namespace mcr::lan {
 namespace {
 
+constexpr std::uint64_t heartbeat_ms = 500;
+
 bool admissible(const std::vector<Seat> &seats) noexcept {
     return !seats.empty() && seats.size() <= max_seats &&
            std::ranges::all_of(seats, [](const Seat &s) { return valid(s); });
+}
+
+// Each reliable snapshot contains the peer's own menu position. A peer
+// may already be shopping while another is reading the previous results.
+bool can_enter(Phase from, Phase to) {
+    if (from == to)
+        return true;
+    switch (from) {
+    case Phase::lobby:
+        return to == Phase::options;
+    case Phase::options:
+        return to == Phase::garage;
+    case Phase::rating:
+        if (to == Phase::garage || to == Phase::ending)
+            return true;
+        [[fallthrough]];
+    case Phase::garage:
+        return to == Phase::waiting || to == Phase::course || to == Phase::loading;
+    case Phase::waiting:
+        return to == Phase::course || to == Phase::loading;
+    case Phase::course:
+        return to == Phase::loading;
+    case Phase::loading:
+        return to == Phase::racing;
+    case Phase::racing:
+        return to == Phase::paused;
+    case Phase::paused:
+        return to == Phase::racing;
+    case Phase::settling:
+        return to == Phase::racing || to == Phase::results || to == Phase::paused;
+    case Phase::results:
+        return to == Phase::rating;
+    default:
+        return false;
+    }
 }
 
 bool watching(Phase phase) noexcept {
@@ -90,6 +127,8 @@ bool Session::admit(PeerId link, const Message &m, const Hello &hello) {
         return false;
     }
     add(link, hello.seats);
+    for (const auto &seat : hello.seats)
+        line(seat.name + " has joined the game!");
     channels_.at(link).received = 1;
     revise();
     publish();
@@ -117,7 +156,14 @@ std::optional<Outgoing> Session::poll() {
     return next;
 }
 
+void Session::line(std::string text) {
+    if (room_.chat.size() == max_lines)
+        room_.chat.erase(room_.chat.begin());
+    room_.chat.push_back(std::move(text));
+}
+
 void Session::publish() {
+    ++updates_;
     for (const auto &peer : room_.peers) {
         if (peer.connected && peer.id != id_)
             send(peer.id, State{peer.id, room_});
@@ -143,21 +189,25 @@ bool Session::install(std::uint32_t round, const State &state) {
         id_ = state.recipient;
         status_ = Phase::lobby;
     } else {
-        if (state.recipient != id_ || r.seed != room_.seed)
+        if (state.recipient != id_ || r.seed != room_.seed || !can_enter(phase(), p->phase) ||
+            (p->phase == Phase::loading && phase() != Phase::loading && round == round_) ||
+            (phase() > Phase::options && r.settings != room_.settings) ||
+            (phase() != Phase::lobby && r.peers.size() != room_.peers.size()))
             return false;
         for (const auto &d : room_.drivers) {
             const auto *next = r.find(d.peer, d.seat);
             if (phase() == Phase::lobby && d.peer != id_ && !next)
                 continue;
-            if (!next || next->id != d.id || next->identity.name != d.identity.name)
+            if (!next || next->id != d.id || next->identity.name != d.identity.name ||
+                (phase() != Phase::lobby && d.identity.emblem != next->identity.emblem))
                 return false;
         }
         if (phase() != Phase::lobby && r.drivers.size() != room_.drivers.size())
             return false;
     }
     if (round != round_) {
-        if (p->phase != Phase::loading ||
-            (phase() != Phase::waiting && phase() != Phase::course && phase() != Phase::garage))
+        if (p->phase != Phase::loading || (phase() != Phase::waiting && phase() != Phase::course &&
+                                           phase() != Phase::garage && phase() != Phase::rating))
             return false;
         begin_round();
     }
@@ -183,6 +233,7 @@ bool Session::install(std::uint32_t round, const State &state) {
     if (phase() != p->phase)
         progress_ = now_;
     room_ = r;
+    ++updates_;
     return true;
 }
 
@@ -260,6 +311,9 @@ void Session::drop(PeerId peer, Reason reason) {
     if (reason == Reason::kicked || reason == Reason::timeout)
         send(peer, Bye{reason});
     channels_.erase(peer);
+    for (const auto &d : room_.drivers)
+        if (d.peer == peer)
+            line(d.identity.name + " has left the game!");
     if (phase() == Phase::lobby) {
         std::erase_if(room_.peers, [=](const Peer &p) { return p.id == peer; });
         std::erase_if(room_.drivers, [=](const Driver &d) { return d.peer == peer; });
@@ -272,8 +326,13 @@ void Session::drop(PeerId peer, Reason reason) {
     } else {
         std::ranges::find(room_.peers, peer, &Peer::id)->connected = false;
         for (auto &d : room_.drivers)
-            if (d.peer == peer)
+            if (d.peer == peer) {
                 d.surrendered = true;
+                // Preserve stable race rows after shopping starts. A peer
+                // leaving before a purchase gets an inert default model.
+                if (!d.car)
+                    d.car.emplace();
+            }
         if (phase() == Phase::racing)
             all(Phase::paused);
         if (phase() == Phase::paused)
@@ -306,13 +365,22 @@ void Session::update(std::uint64_t ms) {
             lost(peer, Reason::timeout);
             if (status_ == Phase::closed)
                 return;
-        } else if (now_ - last_ping_ >= 500 && id_)
+        } else if (now_ - last_ping_ >= heartbeat_ms && id_)
             send(peer, Ping{});
     }
-    if (now_ - last_ping_ >= 500)
+    if (now_ - last_ping_ >= heartbeat_ms)
         last_ping_ = now_;
-    if (watching(phase()) && now_ - progress_ >= limit)
-        leave(Reason::timeout);
+    if (!watching(phase()) || now_ - progress_ < limit)
+        return;
+    // A final check or ping can trail the last committed tick. Give the
+    // silent guest its own disconnect deadline so a few milliseconds of
+    // skew cannot change pause-and-retire into a whole-session abort.
+    if (hosting() && phase() == Phase::racing && now_ - progress_ < limit + heartbeat_ms) {
+        for (const auto &[peer, ch] : channels_)
+            if (peer != id_ && now_ - ch.last_rx >= limit - heartbeat_ms)
+                return;
+    }
+    leave(Reason::timeout);
 }
 
 } // namespace mcr::lan

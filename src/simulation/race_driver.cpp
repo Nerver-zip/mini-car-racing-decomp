@@ -163,7 +163,8 @@ RaceDrivers::RaceDrivers(const CourseCollisionWorld& world, std::span<const Race
         actions_[i].extra_id = grid[i].extra_id;
         rear_targets_.push_back({i, cars_[i], parameters_[i], inventory_[i]});
         updates_.push_back({{i, &cars_[i], &inventory_[i], grid[i].collision}, parameters_[i]});
-        updates_.back().reapply_each_tick = grid[i].computer_controlled;
+        if (grid[i].computer_controlled)
+            updates_.back().poll = ControlPoll::every_tick;
         updates_.back().wheels = WheelEffects::deferred;
     }
 }
@@ -187,12 +188,16 @@ void RaceDrivers::carry_grid(const VersusStanding& standing, VersusGridState& ne
 
 std::vector<VersusResultRow> RaceDrivers::settle_versus(
     OriginalVersusCpuRoster& roster, VersusGridState& next) const {
-    if (roster.computers.size() + 1 != size())
+    if (roster.computers.size() >= size())
         throw std::logic_error("mismatched Versus roster");
+    const auto humans = size() - roster.computers.size();
     auto rows = circuit_results(next);
-    for (const auto& [standing, award] : rows)
+    for (const auto &[standing, award] : rows) {
+        if (standing.computer_controlled != (standing.participant >= humans))
+            throw std::logic_error("mismatched Versus owner");
         if (standing.computer_controlled)
-            advance_versus_cpu(roster.computers.at(standing.participant - 1), award.credits());
+            advance_versus_cpu(roster.computers.at(standing.participant - humans), award.credits());
+    }
     return rows;
 }
 
@@ -337,6 +342,31 @@ FunVehicleCollisionReport RaceDrivers::step(std::span<const RaceRequest> request
                                             SkidMarkPool* marks, OriginalSmokePool* smoke,
                                             const SkidEmitter& emit_skid) {
     if (requests.size() != cars_.size()) throw std::invalid_argument("missing driver request");
+    // Network requests are applied before controllers and inactive-car checks.
+    // The intervening three ticks retain the latched values, including recovery
+    // smoothing. Reapplying the same input on every tick would blend it again.
+    for (std::size_t i = 0; i < size(); ++i) {
+        const auto &request = requests[i];
+        if (!request.network && !request.retire)
+            continue;
+        if (!request.network || updates_[i].poll == ControlPoll::every_tick || request.source ||
+            request.clear_contact)
+            throw std::invalid_argument("invalid network control source");
+        updates_[i].poll = ControlPoll::delivered;
+        if (tick_ < 0 || tick_ % 4 != 0 || sessions_[i].retired())
+            continue;
+        if (request.retire) {
+            // 0x44816d..198, 0x4233f0. A dropped driver receives no kill credit.
+            if (cars_[i].car_active) {
+                (void)apply_fun_projectile_damage(cars_[i], inventory_[i], 1'000'000);
+                record_fun_damage_penalty(cars_[i], -1, i);
+            }
+            sessions_[i].retire();
+            results_.retire(i);
+        } else {
+            latch_original_vehicle_controls(cars_[i], request.input);
+        }
+    }
     std::array<CpuVehicle, 8> participants{};
     for (std::size_t i = 0; i < cars_.size(); ++i)
         participants[i] = cpu_vehicle(cars_[i], parameters_[i]);
@@ -345,12 +375,12 @@ FunVehicleCollisionReport RaceDrivers::step(std::span<const RaceRequest> request
     for (auto& update : updates_) {
         const auto i = update.member.id;
         const auto& request = requests[i];
-        if (request.source && (!update.reapply_each_tick || controllers_[i]))
+        if (request.source && (update.poll != ControlPoll::every_tick || controllers_[i]))
             throw std::invalid_argument("conflicting decision sources");
         const RaceObservation observation{tick_, i, tick_ < 0 || tick_ % 4 == 0,
             cars_[i].car_active, cars_[i].forward_x, sessions_[i].driver().checkpoint_progress};
         if (request.clear_contact) {
-            if (controllers_[i] || !update.reapply_each_tick || !observation.refresh)
+            if (controllers_[i] || update.poll != ControlPoll::every_tick || !observation.refresh)
                 throw std::invalid_argument("invalid recorded contact effect");
             cars_[i].original_contact_latched = false;
         }
@@ -371,7 +401,8 @@ FunVehicleCollisionReport RaceDrivers::step(std::span<const RaceRequest> request
             update.input = request.source ? request.source->command(observation) : request.input;
             // 0x403d61 consumes a pending rear acknowledgement on any refresh,
             // including the recorded-command and substitution paths.
-            if (update.reapply_each_tick && observation.refresh) actions_[i].rear_ack = false;
+            if (update.poll == ControlPoll::every_tick && observation.refresh)
+                actions_[i].rear_ack = false;
         }
         if ((update.input.buttons & ~31U) || !(std::abs(update.input.steering) <= 1.0F) ||
             !(std::abs(update.input.throttle) <= 1.0F))
@@ -384,8 +415,8 @@ FunVehicleCollisionReport RaceDrivers::step(std::span<const RaceRequest> request
         if (tick_ >= 0) {
             (void)session.begin_tick();
             const bool was_active = car.car_active;
-            update.motion = session.pre_step(car, update.input, update.reapply_each_tick)
-                ? FunMotion::drive : FunMotion::inactive;
+            update.motion = session.pre_step(car, update.input, update.poll) ? FunMotion::drive
+                                                                             : FunMotion::inactive;
             if (!was_active && car.car_active) attribution_.clear(update.member.id);
         }
     }

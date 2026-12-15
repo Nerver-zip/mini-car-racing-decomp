@@ -42,6 +42,8 @@ bool purchase(Driver &d, const Action &a) {
 }
 
 bool can_shop(const Room &room, PeerId peer) {
+    if (fun(room.settings.mode))
+        return false; // rating waits for course selection
     return std::ranges::any_of(room.drivers,
                                [=](const Driver &d) { return d.peer == peer && d.active; });
 }
@@ -80,6 +82,8 @@ bool Session::options() {
         return false;
     if (room_.settings.mode == Mode::versus)
         room_.settings.computers = static_cast<std::uint8_t>(max_drivers - room_.drivers.size());
+    // The lobby join notices are gone on the first options screen.
+    room_.chat.clear();
     all(Phase::options);
     revise();
     publish();
@@ -102,8 +106,11 @@ bool Session::shop() {
     all(Phase::garage);
     const auto &s = room_.settings;
     const auto money = s.mode == Mode::championship ? 11500 : app::frontend_mode_money(s.money);
-    for (auto &d : room_.drivers)
+    for (auto &d : room_.drivers) {
         d.credits = money;
+        if (!room_.connected(d.peer))
+            d.car.emplace();
+    }
     revise();
     publish();
     return true;
@@ -203,9 +210,7 @@ bool Session::apply(PeerId sender, const Request &request) {
         const auto *author = a.driver ? &*it : room_.find(sender, 0);
         if (!author)
             return false;
-        if (room_.chat.size() == max_lines)
-            room_.chat.erase(room_.chat.begin());
-        room_.chat.push_back(author->identity.name + "> " + a.text);
+        line(author->identity.name + "> " + a.text);
         break;
     }
     case Op::buy_car:
@@ -226,7 +231,9 @@ bool Session::apply(PeerId sender, const Request &request) {
         stage();
         break;
     case Op::pause:
-        if (phase() != Phase::racing || proposal_)
+        if (phase() != Phase::racing || proposal_ ||
+            std::ranges::any_of(channels_,
+                                [](const auto &kv) { return kv.second.vote.has_value(); }))
             return false;
         all(Phase::paused);
         revise();
@@ -235,8 +242,10 @@ bool Session::apply(PeerId sender, const Request &request) {
         if (peer.phase != Phase::paused)
             return false;
         for (auto &d : room_.drivers)
-            if (d.peer == sender && (!a.driver || a.driver == d.id))
+            if (d.peer == sender && !d.surrendered && (!a.driver || a.driver == d.id)) {
                 d.surrendered = true;
+                line(d.identity.name + " has surrendered!");
+            }
         break;
     case Op::advance:
         if (peer.phase == Phase::results)

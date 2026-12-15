@@ -60,6 +60,16 @@ VersusResults::VersusResults(std::span<const bool> computer_controlled)
     }
 }
 
+void VersusResults::retire(std::size_t id) {
+    auto &place = places_.at(id);
+    if (place || race_finished_)
+        return;
+    // Normal finishers consume the lowest free places, retirees the highest.
+    place = places_.size() - ++retired_;
+    if (!computer_controlled_[id])
+        ++human_finishers_;
+}
+
 void VersusResults::update(std::span<const VersusResultDriverState> drivers) {
     if (drivers.size() != computer_controlled_.size()) {
         throw std::invalid_argument("Versus result update has a different roster size");
@@ -121,7 +131,7 @@ void VersusResults::update(std::span<const VersusResultDriverState> drivers) {
 
 std::vector<VersusStanding> VersusResults::standings() const {
     std::vector<VersusStanding> result;
-    result.reserve(next_place_);
+    result.reserve(next_place_ + retired_);
     for (std::size_t i = 0; i < places_.size(); ++i) {
         if (places_[i]) result.push_back({i, *places_[i], computer_controlled_[i]});
     }

@@ -644,14 +644,15 @@ four local players take turns at the selector and game menu
 ([local players](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md)). The last
 player's Fun Start opens the "Fun tracks" course selector (11 tracks for each
 of the three games; `Cancel` asks `Really exit game?`; observed). With TCP/IP the native routes open an
-always-empty session list and a local-only lobby; no socket is used. The car selector, garage,
+interface-specific session list and host or client lobby on Linux. See
+[LAN instructions](MCR-16-LAN-REPORT.md) and the [paired observations](../analysis/evidence/MCR-16-NETWORK.md). The car selector, garage,
 Select car, Controls, Options and Quit work in every local-mode session; the
 Fun and split-screen Championship cases are inferred from the Versus and single
 player observations. Their game-menu routes were later observed for two players
 ([local players](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md#game-menu-routes-in-split-screen-championship-and-fun-2026-11-30));
 the coverage matrix has not been reclassified. Single-human Versus enters a live CPU race, and single-human Fun enters
 a solo session. The last player's Championship Start launches the scheduled
-race for one to four local players. Multiple-human Versus and Fun remain
+race for one to four local players. Offline multi-human Versus and Fun remain
 unsupported. Finishing or cancelling an offline circuit race opens Race
 results and Overall Rating. Versus then returns to its game menu.
 [Original UI evidence](../analysis/evidence/MCR-14-RESULTS.md#natural-versus-results)
@@ -688,8 +689,8 @@ binding. The [later local routes](../analysis/evidence/MCR-15-LOCAL.md)
 exercise Championship with one to four humans. The [race comparisons](../analysis/evidence/MCR-15-ACCOUNTING.md#completed-paired-comparisons)
 cover Results and Rating after ordinary finishes on all three difficulties.
 [Full seasons](../analysis/evidence/MCR-15-SEASONS.md) reach the final
-league without a load. Network play and local multiplayer races in
-Versus and Fun remain outside this implementation.
+league without a load. The offline implementation leaves local
+multi-human Versus and Fun races open. The TCP/IP session owns its own roster.
 
 ## Route coverage rules
 

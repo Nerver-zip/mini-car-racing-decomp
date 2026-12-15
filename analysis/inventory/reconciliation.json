@@ -7856,6 +7856,7 @@
     {
      "address": "0x00408590",
      "evidence_codes": [
+      "LAN",
       "R9",
       "R10P",
       "R10R",
@@ -7865,6 +7866,7 @@
       "CPU"
      ],
      "evidence_docs": [
+      "analysis/evidence/MCR-16-NETWORK.md",
       "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
       "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
       "analysis/evidence/MCR-10-RUNTIME-COMPARISON.md",
@@ -7876,7 +7878,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for neutral-steer yaw snap, course-4 ramp+booster jump (MATCH 1398 ticks), `c3_drift_lean` (MATCH 1134 ticks, aligned `pitch`/`roll` <= 5.2e-7 rad, Branch B `lat_accel` lean), `c8_offroad_dust` (MATCH 1737 ticks), `flash2_row0_left_turn` (100% grip), and course 27 / theme 9 volcanic off-road (MATCH 1184 ticks, peak raw pose 6.9e-6; `MCR-10-VOLCANIC-SURFACE.md`), and the MCR-13 two-car steering capture (P0 left steer, ticks 504..545, position and planar velocity within 1.2e-9 of the original in the asset-free `combat-scenario` test; `MCR-13-PAIR-REPLAY-STEERING.md`). C21 ORC1 matches applied throttle exactly across the spin and ice transitions (2334 samples).",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Ports `FUN_00408590`, `FUN_0040a0a0`, `FUN_00409650`, and `FUN_00409ee0`. Low-health emitter source uses the model-derived local offset and pre-contact pose; its calculation matches 87 captured movement-boundary snapshots, and native shifts a 24-point history (round 121). Ring-to-render integration remains open. OPEN: the first full-grip turning tick on `c4_bounce_replay` (tick 823) carries a `-4.17e-4` speed residual (~6% of slope force), plus course-24 reverse-phase drift from tick 223 (`MCR-10-COURSE-4-BOUNCE.md`). Airborne slip now uses the original surface-adjusted `+0x860` denominator; native friction keeps its previous threshold pending independent validation. The theme-9 effect's `+0xb0c/+0xb90/+0xa0c/+0x9ec` HUD/damage bookkeeping fields are not modeled. Wheel spin matches original telemetry within 9.2e-5 rad over cached captures once `+0x7e8` is the per-model radius (`FRONTEND-GHOST.md`). ORC1 confirms the negative cooldown, airborne threshold and grip, and rounded steering radius on the bounded driving battery. The input-only mask permits a yaw of one turn at lap C0 tick 2924. Strict forward-vector bits differ. The course-0 Versus replay exercises movement scaling after the two drivers diverge on their routes. Rotated QWORD offsets precede the center addition at VA 0x40905d..0x40909c. V10, V11 and V14 check consumers of the movement matrix across same-update collisions. Prepared x86 vertical updates and boost timers match through first flat landing for themes 0, 5 and 0 again. See [flight controls](../analysis/evidence/MCR-15-MOON.md#prepared-flight-and-object-controls). The volcanic caller now preserves the intermediate factor up to 0x40893f. Course 39 exposed early rounding of the heading products and steering sine at 0x408d2d. The regression checks velocity after drag on hosts with extended precision.",
+     "limitations": "Ports `FUN_00408590`, `FUN_0040a0a0`, `FUN_00409650`, and `FUN_00409ee0`. Low-health emitter source uses the model-derived local offset and pre-contact pose; its calculation matches 87 captured movement-boundary snapshots, and native shifts a 24-point history (round 121). Ring-to-render integration remains open. OPEN: the first full-grip turning tick on `c4_bounce_replay` (tick 823) carries a `-4.17e-4` speed residual (~6% of slope force), plus course-24 reverse-phase drift from tick 223 (`MCR-10-COURSE-4-BOUNCE.md`). Airborne slip now uses the original surface-adjusted `+0x860` denominator; native friction keeps its previous threshold pending independent validation. The theme-9 effect's `+0xb0c/+0xb90/+0xa0c/+0x9ec` HUD/damage bookkeeping fields are not modeled. Wheel spin matches original telemetry within 9.2e-5 rad over cached captures once `+0x7e8` is the per-model radius (`FRONTEND-GHOST.md`). ORC1 confirms the negative cooldown, airborne threshold and grip, and rounded steering radius on the bounded driving battery. The input-only mask permits a yaw of one turn at lap C0 tick 2924. Strict forward-vector bits differ. The course-0 Versus replay exercises movement scaling after the two drivers diverge on their routes. Rotated QWORD offsets precede the center addition at VA 0x40905d..0x40909c. V10, V11 and V14 check consumers of the movement matrix across same-update collisions. Prepared x86 vertical updates and boost timers match through first flat landing for themes 0, 5 and 0 again. See [flight controls](../analysis/evidence/MCR-15-MOON.md#prepared-flight-and-object-controls). The volcanic caller now preserves the intermediate factor up to 0x40893f. Course 39 exposed early rounding of the heading products and steering sine at 0x408d2d. The regression checks velocity after drag on hosts with extended precision. The MCR-16 A1 pair exposed the x87 quarter-turn reduction at 0x408a56. The movement path now preserves the small FCOS and FSIN components on the snapped axes.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp",
@@ -12074,10 +12076,10 @@
      "evidence_docs": [
       "analysis/evidence/MCR-16-NETWORK.md"
      ],
-     "fidelity_status": "NONE",
-     "fidelity_text": "`NONE`",
-     "implementation_status": "ANALYZED",
-     "limitations": "Mixed human surrender observed. Offline flag sources open.",
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` indirectly for paired surrender",
+     "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Both mixed runs show the retirement order. The portable path consumes explicit per-driver flags. Other sources of the original flags remain open.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Assigns the last free place to each flagged, unclassified participant before the network step.",

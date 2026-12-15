@@ -20,6 +20,22 @@ HOST, GUEST = "mcr03", "guest"
 # SHA-256 prefixes of bright caption masks in the uninstrumented 640x480
 # English run. Exclude cursors, changing names and animated backgrounds.
 CAPTIONS = {
+    "championship": ((228, 105, 405, 130), "9a8a81cb9e978da3775f"),
+    "champ_host": ((192, 287, 288, 306), "b1fc7407e1b274ed04ab"),
+    "champ_guest": ((192, 287, 288, 306), "d68334e72457a9eefb36"),
+    "champ_ready": ((192, 287, 288, 306), "0c96936422f22cf620d5"),
+    "alpha1700": ((169, 106, 260, 125), "0d899e4d3d3d63f14837"),
+    "echo1500": ((169, 106, 260, 125), "e5eafdf6037f87a23064"),
+    "league_a": ((169, 134, 260, 196), "ea4e9f234f24011ff969"),
+    "money11500": ((520, 143, 593, 163), "8d07b0d57a5b95f4971e"),
+    "fun": ((261, 12, 354, 33), "4a653929a2aa82d118ec"),
+    "fun_host": ((197, 289, 291, 306), "1a9cb44bb1f0f5c30e33"),
+    "fun_active": ((197, 289, 291, 306), "905aec11723163b13665"),
+    "fun_guest": ((197, 289, 291, 306), "e2524d150f570a5a68bc"),
+    "minute": ((297, 201, 413, 217), "b99b3c775eb694d74cfb"),
+    "arena": ((445, 61, 514, 81), "d98f14b49ba791978765"),
+    "paid200": ((168, 105, 251, 129), "e597ef037ca6e23b0d37"),
+    "paid0": ((168, 105, 251, 129), "0a3df4ff7b0d17070811"),
     "main": ((36, 99, 138, 120), "e57349d8028061ad64a9"),
     "local": ((20, 85, 155, 106), "562f7f1432c8ada90bf4"),
     "dropdown": ((28, 338, 119, 353), "66920ee5f300bf0d4dae"),
@@ -62,8 +78,11 @@ CAPTIONS = {
     "select": ((421, 439, 464, 455), "e6c31e3c493296efa1e0"),
     "paused": ((154, 396, 205, 414), "18ab23ec73d7d9205e40"),
     "resume": ((154, 396, 205, 405), "c05c490451b9534ff667"),
+    "resume_idle": ((154, 396, 205, 405), "833e6f9d2f98553cbbd8"),
     "resume_ready": ((135, 396, 209, 414), "85b9daeb1a1c6635694d"),
     "echo_surrender": ((228, 345, 416, 359), "0e5e66dfca748e8a026c"),
+    "bravo_surrender": ((228, 345, 416, 359), "a4fa088f633237d98c73"),
+    "bravo_msg": ((192, 355, 352, 371), "598b772a18368d0bfede"),
     "alpha_surrender": ((228, 345, 416, 359), "e77814d467c28a441921"),
     "results": ((254, 63, 383, 84), "b98f1566f9a02a85725b"),
     "rating": ((254, 46, 384, 71), "ccd0f288bf9146904d56"),
@@ -84,14 +103,17 @@ def kick_buttons(image):
                 yield (x + 32, y + 112)
 
 
-def surrender_y(image):
+def surrender_rows(image):
     grey = image.convert("L")
     for offset in range(0, 200, 25):
         data = grey.crop((92, 68+offset, 168, 84+offset)).point(
             lambda v: 255 if v >= 207 else 0).tobytes()
         if hashlib.sha256(data).hexdigest()[:20] == CAPTIONS["surrender"][1]:
-            return 75 + offset
-    return None
+            yield 75 + offset
+
+
+def surrender_y(image):
+    return next(surrender_rows(image), None)
 
 
 def matches(image, labels):
@@ -105,12 +127,28 @@ def matches(image, labels):
             if not surrender_y(image):
                 return False
             continue
-        if label == "lap":
+        if label == "quad_hud":
+            # See MCR-15-VIEWS. Avoid the shared minimap over the crossing.
+            if (sum(v == 0 for v in grey.crop((320, 45, 321, 165)).get_flattened_data()) < 100 or
+                    sum(v == 0 for v in grey.crop((64, 240, 224, 241)).get_flattened_data()) < 140 or
+                    any(grey.crop((x, y, x+280, y+190)).getextrema()[1] < 195
+                        for x in (15, 345) for y in (24, 246)) or
+                    matches(image, "quit_race") or matches(image, "leave_game")):
+                return False
+            continue
+        if label == "split_hud":
+            white = sum(v > 248 for v in grey.crop((7, 20, 40, 39)).get_flattened_data())
+            edge = image.crop((0, 0, 3, 18)).tobytes()
+            if (white < 80 or hashlib.sha256(edge).hexdigest()[:20] != "fe7009805dd20e6a5cbe"
+                    or not matches(image, "arena_hud")):
+                return False
+            continue
+        if label in ("lap", "arena_hud"):
             # A1 HUD. White LAP over moving scenery and the health frame.
             # Damage changes the fill even in an unattended session.
             white = sum(v > 248 for v in grey.crop((7, 0, 40, 19)).get_flattened_data())
             edge = image.crop((0, 462, 3, 478)).tobytes()
-            if (white < 80 or hashlib.sha256(edge).hexdigest()[:20] != "3c4d59234e209151838e"
+            if ((label == "lap" and white < 80) or hashlib.sha256(edge).hexdigest()[:20] != "3c4d59234e209151838e"
                     or matches(image, "quit_race") or matches(image, "leave_game") or matches(image, "confirm")):
                 return False
             continue
@@ -192,12 +230,12 @@ class Pair:
         self.action(peer, "click %s %s" % xy)
         time.sleep(delay)
         # Wine can miss a press on the exit confirmation under load.
-        # Only retry Yes once, after observing the same modal still open.
+        # Retry Yes once with a longer dwell, after rechecking the modal.
         if before == "confirm" and after == "main" and xy == (231, 299):
             _, image = self.shot(peer)
             if matches(image, "confirm"):
                 self.expect(peer, "confirm", 4)
-                self.action(peer, "click 231 299")
+                self.action(peer, "held-click 231 299")
         return self.expect(peer, after)
 
     def browse(self, peer):
@@ -265,8 +303,8 @@ def start_round(pair, again=False):
     pair.expect(first, "course " + ("disabled" if again else "select"))
     pair.action(HOST, "click 442 449")
     time.sleep(4)
-    pair.expect(HOST, "lap")
-    pair.expect(GUEST, "lap")
+    for peer, seats in zip((HOST, GUEST), pair.seats, strict=True):
+        pair.expect(peer, {"1": "lap", "2": "split_hud", "4": "quad_hud"}[seats])
 
 
 def pause(pair, peer):
@@ -290,15 +328,87 @@ def resume(pair):
     pair.action(HOST, "click 171 405")
 
 
+def full_grid(pair):
+    for peer in (HOST, GUEST):
+        for turn in range(1, 4):
+            pair.click(peer, (55, 440), "choose micro", 1.6)
+            pair.click(peer, (439, 432), "garage paid_micro", 1.5)
+    start_round(pair)
+    images = pause(pair, GUEST)
+    seen = []
+    for peer, image, panel in zip((HOST, GUEST), images, ("quit_race", "leave_game"), strict=True):
+        local = list(surrender_rows(image))
+        if len(local) != 4:
+            raise RuntimeError("expected four independent surrender buttons")
+        seen.extend(local)
+        for y in local:
+            pair.click(peer, (130, y), panel)
+    if sorted(seen) != list(range(75, 251, 25)):
+        raise RuntimeError("missing or crossed driver row")
+    resume(pair)
+    for peer in (GUEST, HOST):
+        pair.expect(peer, "results")
+        pair.click(peer, (315, 387), "rating")
+        pair.click(peer, (315, 387), "garage", 1.5)
+        for turn in range(1, 4):
+            pair.click(peer, (55, 440), "garage", 1.5)
+    start_round(pair, again=True)
+    pause(pair, HOST)
+    pair.click(HOST, (450, 405), "confirm")
+    pair.click(HOST, (231, 299), "main", 1.5)
+    pair.expect(GUEST, "host_quit")
+    pair.click(GUEST, (320, 292), "main")
+
+
+def second_seat(pair):
+    pair.click(HOST, (55, 440), "choose micro", 1.7)
+    pair.click(HOST, (439, 432), "garage paid_micro", 1.5)
+    start_round(pair)
+    host, guest = pause(pair, GUEST)
+    first, second = surrender_rows(host)
+    echo, = surrender_rows(guest)
+    pair.click(HOST, (130, second), "quit_race bravo_surrender")
+    pair.expect(GUEST, "leave_game bravo_surrender")
+    resume(pair)
+    time.sleep(2)
+    pair.expect(HOST, "split_hud")
+    pair.expect(GUEST, "lap")
+    host, guest = pause(pair, HOST)
+    if list(surrender_rows(host)) != [first] or list(surrender_rows(guest)) != [echo]:
+        raise RuntimeError("retired driver still offered")
+    pair.click(GUEST, (130, echo), "leave_game echo_surrender")
+    pair.expect(HOST, "quit_race echo_surrender")
+    pair.click(HOST, (130, first), "quit_race alpha_surrender")
+    pair.expect(GUEST, "leave_game alpha_surrender")
+    resume(pair)
+    for peer in (GUEST, HOST):
+        pair.expect(peer, "results")
+        pair.click(peer, (315, 387), "rating")
+        pair.click(peer, (315, 387), "garage", 1.5)
+    pair.click(HOST, (55, 440), "garage", 1.5)
+    pair.click(HOST, (200, 388), "garage bravo_msg")
+    pair.expect(GUEST, "garage bravo_msg")
+    start_round(pair)
+    pair.action(GUEST, "escape")
+    pair.expect(GUEST, "leave_game surrender")
+    host = pair.expect(HOST, "quit_race paused surrender")
+    if list(surrender_rows(host)) != [first, second]:
+        raise RuntimeError("missing second driver on rematch")
+    pair.click(HOST, (450, 405), "confirm")
+    pair.click(HOST, (231, 299), "main", 1.5)
+    pair.expect(GUEST, "host_quit")
+    pair.click(GUEST, (320, 292), "main")
+
+
 def versus(pair, name):
     pair.click(HOST, (319, 411), "lobby kick ok")
     pair.expect(GUEST, "lobby blocked")
     pair.click(HOST, (441, 448), "versus editable")
     pair.expect(GUEST, "versus readonly")
     pair.click(HOST, (385, 201), "versus laps1")
-    if name != "mixed":
+    if name not in ("mixed", "seats"):
         pair.click(HOST, (385, 234), "versus laps1 cpu0")
-    limits = "laps1 money55 " + ("cpu6" if name == "mixed" else "cpu0")
+    limits = "laps1 money55 " + {"mixed": "cpu6", "seats": ""}.get(name, "cpu0")
     pair.click(HOST, (430, 267), "versus " + limits)
     pair.expect(GUEST, "versus readonly " + limits)
     pair.click(HOST, (240, 300), "choose micro", 1.6)
@@ -306,6 +416,8 @@ def versus(pair, name):
     pair.click(GUEST, (530, 373), "choose small")
     pair.click(HOST, (439, 432), "garage paid_micro", 1.4)
     pair.click(GUEST, (439, 432), "garage paid_small", 1.4)
+    if name == "seats":
+        return full_grid(pair) if pair.seats == "44" else second_seat(pair)
     if name == "finish":
         from .lan_pilot import drive
         with drive(pair.run):
@@ -362,6 +474,122 @@ def chat_and_kick(pair):
     pair.click(HOST, (231, 299), "main", 1.5)
 
 
+def fun_round(pair, first):
+    if first:
+        pair.click(HOST, (55, 440), "quit_game")
+        pair.expect(GUEST, "garage")
+        pair.click(GUEST, (55, 440), "course arena disabled")
+        pair.expect(HOST, "course arena select")
+    else:
+        pair.expect(GUEST, "course arena disabled")
+    pair.action(HOST, "click 442 449")
+    time.sleep(5 if first else 4)
+    pair.expect(HOST, "arena_hud")
+    pair.expect(GUEST, "arena_hud")
+
+
+def fun_choice(frame, mode):
+    y = {"death": 97, "capture": 127, "keep": 157, "time": 224, "score": 194}[mode]
+    r, g, b = frame.getpixel((212 if y < 170 else 154, y))
+    return g > r+20 and g > b+20
+
+
+def arena(pair, name):
+    pair.click(HOST, (532, 412), "lobby kick ok")
+    pair.expect(GUEST, "lobby blocked")
+    pair.click(HOST, (441, 448), "fun fun_host")
+    pair.expect(GUEST, "fun fun_guest")
+    if name != "death":
+        pair.click(HOST, (292, 157 if name == "keep" else 127), "fun fun_active")
+    pair.click(HOST, (180, 224), "fun fun_active")
+    host = pair.click(HOST, (431, 215), "fun fun_active minute")
+    guest = pair.expect(GUEST, "fun fun_guest minute")
+    for frame in (host, guest):
+        if not fun_choice(frame, name) or not fun_choice(frame, "time"):
+            raise ValueError("option or limit not selected")
+    pair.click(HOST, (241, 299), "choose micro", 1.8)
+    pair.expect(GUEST, "choose micro")
+    pair.click(GUEST, (530, 373), "choose small")
+    pair.click(HOST, (439, 432), "garage paid200", 1.6)
+    pair.click(GUEST, (439, 432), "garage paid0", 1.6)
+    fun_round(pair, True)
+    pair.expect(HOST, "results", 210)
+    pair.expect(GUEST, "results")
+    for role in (GUEST, HOST):
+        pair.click(role, (315, 387), "rating")
+    pair.click(GUEST, (315, 387), "leave_wait")
+    pair.expect(HOST, "rating")
+    pair.click(HOST, (315, 387), "course arena select")
+    fun_round(pair, False)
+    pause(pair, GUEST)
+    pair.click(GUEST, (450, 405), "confirm")
+    pair.click(GUEST, (231, 299), "main", 1.5)
+    pair.expect(HOST, "quit_race echo_left")
+    pair.click(HOST, (450, 405), "confirm")
+    pair.click(HOST, (231, 299), "main", 1.5)
+
+
+def championship_setup(pair):
+    pair.click(HOST, (441, 448), "championship champ_host")
+    pair.expect(GUEST, "championship champ_guest")
+    host = pair.click(HOST, (311, 192), "championship champ_ready")
+    guest = pair.expect(GUEST, "championship champ_guest")
+    for image in (host, guest):
+        r, g, b = image.getpixel((269, 192))
+        if g <= r + 12 or g <= b + 12:
+            raise ValueError("expected Easy on both machines")
+    pair.click(HOST, (241, 297), "choose micro money11500", 2)
+    pair.expect(GUEST, "choose micro money11500")
+    pair.click(GUEST, (530, 373), "choose small money11500")
+    pair.click(HOST, (439, 432), "garage alpha1700 league_a", 1.5)
+    pair.click(GUEST, (439, 432), "garage echo1500 league_a", 1.5)
+
+
+def championship(pair):
+    championship_setup(pair)
+    pair.click(HOST, (55, 440), "quit_game")
+    pair.expect(GUEST, "garage echo1500 league_a")
+    # Deliberate idle guest. No simulation records before its Start.
+    time.sleep(8)
+    pair.expect(HOST, "quit_game")
+    pair.expect(GUEST, "garage echo1500 league_a")
+    for peer in (HOST, GUEST):
+        trace = pair.run / peer / "lan.bin"
+        if trace.exists() and trace.stat().st_size > 4:
+            raise RuntimeError("race started before both players")
+    pair.click(GUEST, (55, 440), "lap", 5)
+    pair.expect(HOST, "lap")
+    host, guest = pause(pair, GUEST)
+    pair.click(GUEST, (130, surrender_y(guest)), "leave_game echo_surrender")
+    pair.expect(HOST, "quit_race echo_surrender")
+    pair.click(HOST, (130, surrender_y(host)), "quit_race alpha_surrender")
+    pair.expect(GUEST, "leave_game alpha_surrender")
+    resume(pair)
+    for peer in (GUEST, HOST):
+        pair.expect(peer, "results", 60)
+        pair.click(peer, (315, 387), "rating")
+    pair.click(GUEST, (315, 387), "garage league_a", 1.6)
+    pair.click(GUEST, (55, 440), "leave_wait")
+    pair.expect(HOST, "rating")
+    pair.click(HOST, (315, 387), "garage league_a", 1.6)
+    pair.expect(GUEST, "leave_wait")
+    pair.click(HOST, (55, 440), "lap", 5)
+    pair.expect(GUEST, "lap")
+    host, guest = pause(pair, HOST)
+    pair.click(HOST, (148, surrender_y(guest)), "kick_echo")
+    pair.click(HOST, (231, 299), "quit_race echo_left", 1.5)
+    pair.expect(GUEST, "kicked")
+    pair.click(HOST, (130, surrender_y(host)), "quit_race alpha_surrender resume_idle")
+    pair.click(HOST, (171, 405), "results", 6)
+    pair.click(HOST, (315, 387), "rating")
+    pair.click(HOST, (315, 387), "garage league_a", 1.6)
+    pair.click(HOST, (604, 441), "confirm")
+    pair.click(HOST, (231, 299), "main", 1.5)
+    # A long stay at Main triggers the original attract movie. Keep the
+    # notice up until both applications can Quit in close succession.
+    pair.click(GUEST, (320, 292), "main")
+
+
 def scenario(pair, name):
     pair.join()
     if name == "kick":
@@ -370,6 +598,10 @@ def scenario(pair, name):
         pair.ready()
         if name == "lobby":
             pair.quit_lobby()
+        elif name == "championship":
+            championship(pair)
+        elif name in ("death", "capture", "keep"):
+            arena(pair, name)
         else:
             versus(pair, name)
     pair.close()
@@ -405,6 +637,7 @@ def launch(name, iso, capture, seats):
             if (run / "network-interfaces.txt").read_text().strip() != "lo":
                 raise RuntimeError("expected isolated loopback")
             pair = Pair(run, process, time.monotonic() + 875)
+            pair.seats = seats
             scenario(pair, name)
             status = process.wait(timeout=45)
             if (status not in (0, 1) or not (run / "games-exited").exists() or
@@ -440,14 +673,17 @@ def launch(name, iso, capture, seats):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("scenario", choices=["lobby", "kick", "versus", "finish", "withdraw", "mixed"])
+    parser.add_argument("scenario", choices=["lobby", "kick", "versus", "finish", "withdraw",
+                                             "mixed", "death", "capture", "keep", "championship", "seats"])
     parser.add_argument("--iso", default="/mnt/asphalt")
     parser.add_argument("--capture", choices=["screens", "inputs"], default="screens")
     parser.add_argument("--seats", default="11")
     args = parser.parse_args()
     if args.scenario == "finish" and args.capture != "inputs":
         parser.error("finish requires --capture inputs")
-    if args.scenario != "lobby" and args.seats != "11":
+    if args.scenario == "seats" and args.seats not in ("21", "44"):
+        parser.error("seats requires --seats 21 or --seats 44")
+    if args.scenario not in ("lobby", "seats") and args.seats != "11":
         parser.error("this route uses one seat per peer")
     signal.signal(signal.SIGTERM, lambda *_: exit_on_signal())
     launch(args.scenario, args.iso, args.capture, args.seats)

@@ -46,8 +46,8 @@ namespace {
 
 // Index 10 and 12..18 are the garage blueprints, DAT 182..189 by vehicle model.
 constexpr std::array<std::size_t, std::tuple_size_v<MenuAssets::Scenes>> scene_resource_ids{
-    140U, 141U, 142U, 143U, 144U, 145U, 146U, 148U, 149U, 152U, 182U,
-    151U, 183U, 184U, 185U, 186U, 187U, 188U, 189U, 157U, 154U, 147U};
+    140U, 141U, 142U, 143U, 144U, 145U, 146U, 148U, 149U, 152U, 182U, 151U,
+    183U, 184U, 185U, 186U, 187U, 188U, 189U, 157U, 154U, 147U, 150U};
 
 [[nodiscard]] std::vector<std::byte> read_file(const std::filesystem::path &path,
                                                std::size_t maximum_size) {

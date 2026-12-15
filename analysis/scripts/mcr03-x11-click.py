@@ -16,10 +16,10 @@ def main() -> int:
     press = option != "--release-only"
     release = option != "--press-only"
     if len(sys.argv) not in (3, 4) or option not in (
-            None, "--move-only", "--press-only", "--release-only") or any(
+            None, "--move-only", "--press-only", "--release-only", "--held-click") or any(
         not re.fullmatch(r"\d{1,4}", value) for value in sys.argv[1:3]
     ):
-        raise SystemExit("usage: mcr03-x11-click.py X Y [--move-only|--press-only|--release-only]")
+        raise SystemExit("usage: mcr03-x11-click.py X Y [--move-only|--press-only|--release-only|--held-click]")
     if not re.fullmatch(r":[0-9]+", os.environ.get("DISPLAY", "")):
         raise SystemExit("expected a private numbered X11 display")
     authority = os.environ.get("XAUTHORITY", "")
@@ -126,7 +126,11 @@ def main() -> int:
         click_started_wall_ns = time.time_ns()
         if press and not xtst.XTestFakeButtonEvent(display, 1, 1, 0):
             raise SystemExit("XTEST rejected the left-button press")
-        if release and not xtst.XTestFakeButtonEvent(display, 1, 0, 0):
+        # Queue both events together so that interruption of the caller
+        # cannot strand the button in the down state. The paired runner
+        # may need the press to span a slow split-screen frame.
+        delay = 180 if option == "--held-click" else 0
+        if release and not xtst.XTestFakeButtonEvent(display, 1, 0, delay):
             raise SystemExit("XTEST rejected the left-button release")
         x11.XSync(display, 0)
         click_finished_wall_ns = time.time_ns()

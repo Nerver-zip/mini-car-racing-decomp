@@ -749,10 +749,12 @@ points and constraints. Detailed comparisons live in the
 
 - [x] Reproduce desktop roles, Ready and host quit in the
   [isolated pair](../analysis/evidence/MCR-16-NETWORK.md).
-- [ ] Validate portable session state, compatibility and the wire codec.
-- [ ] Exercise production LAN discovery, Join and the live frontend.
-- [ ] Finish A1 with two humans, settle once, rematch and swap hosts.
-- [ ] Exercise multiple local seats, all Fun modes, Championship and failure recovery.
+- [x] Validate portable session state, compatibility and the wire codec.
+- [x] Exercise production LAN discovery, Join and the live frontend.
+- [x] Finish A1 with two humans, settle once, rematch and swap hosts.
+- [x] Verify [live 2+1, 4+4 and three-peer races](MCR-16-LAN-REPORT.md#live-versus).
+- [x] Compare every observed tick of two original two-driver finishes.
+- [ ] Exercise all Fun modes, Championship and failure recovery.
 - [ ] Compare independent processes and release applications under delay and
   verify the offline certification matrix.
 

@@ -12,6 +12,7 @@
   "multi": "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
   "local": "analysis/evidence/FRONTEND-LOCAL-PLAYERS.md",
   "keyboard": "analysis/evidence/FRONTEND-KEYBOARD.md",
+  "lan": "analysis/evidence/MCR-16-NETWORK.md",
   "network": "analysis/evidence/FRONTEND-NETWORK.md",
   "postrace": "analysis/evidence/FRONTEND-POSTRACE.md",
   "loadchamp": "analysis/evidence/FRONTEND-LOAD-CHAMPIONSHIP.md",
@@ -1306,24 +1307,106 @@
   {"status": "observed", "evidence": "versusresults", "quote": "Race results, Overall Rating and the game menu with 3100.",
    "edges": [
     "overall_rating overall_rating_ok[game=versus] -> championship_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "lan", "quote": "After host Create, a selected row and enabled Join",
+   "edges": [
+    "network_sessions create_network_session[lan=host] -> network_lobby:transitioned"
+   ]},
+  {"status": "observed", "evidence": "network", "quote": "| client lobby | | modes dimmed, `Ready!` instead of `Ok` |",
+   "edges": [
+    "network_sessions admitted[lan=client] -> network_lobby:transitioned"
+   ]},
+  {"status": "observed", "evidence": "lan", "quote": "Guest name red, Kick beside it, join line, Ok dimmed",
+   "edges": [
+    "network_lobby roster[lan=host] -> network_lobby:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "lan", "quote": "Guest name white and Ok enabled | Ready dimmed",
+   "edges": [
+    "network_lobby network_ready[lan=client] -> network_lobby:selection_updated",
+    "network_lobby readiness[lan=host] -> network_lobby:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "lan", "quote": "Ok remains enabled, 99/101 | Ready stays dimmed, 102", "differs": "Changing the mode clears native Ready and requires acknowledgement of the new revision.",
+   "edges": [
+    "network_lobby readiness[lan=client] -> network_lobby:selection_updated",
+    "network_lobby select_versus_mode[lan=host] -> network_lobby:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "lan", "quote": "Guest cycles its own emblem",
+   "edges": [
+    "network_lobby cycle_emblem[lan=client] -> network_lobby:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "lan", "quote": "Clicking inserted an empty `Echo>` line",
+   "edges": [
+    "network_lobby network_chat[lan=client] -> network_lobby:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "lan", "quote": "Host Kick, No | Really kick Echo? then lobby",
+   "edges": [
+    "exit_confirmation confirm_prompt_no[lan=host] -> network_lobby:transitioned",
+    "network_lobby network_kick[lan=host] -> exit_confirmation:transitioned"
+   ]},
+  {"status": "observed", "evidence": "lan", "quote": "Yes removed the guest and enabled host Ok",
+   "edges": [
+    "exit_confirmation confirm_prompt_yes[lan=host] -> network_lobby:transitioned"
+   ]},
+  {"status": "observed", "evidence": "lan", "quote": "You have been kicked by the host! (108), then Ok returned to Main",
+   "edges": [
+    "network_lobby kicked[lan=client] -> network_notice:transitioned",
+    "network_notice dismiss_network_notice[lan=client] -> main_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "lan", "quote": "Host Cancel then Yes | Exit question, then Main | Host quit notice, Ok to Main",
+   "edges": [
+    "exit_confirmation confirm_prompt_yes[lan=host] -> main_menu:transitioned",
+    "network_lobby close_panel[lan=host] -> exit_confirmation:transitioned",
+    "network_lobby host_quit[lan=client] -> network_notice:transitioned"
+   ]},
+  {"status": "observed", "evidence": "lan", "quote": "Versus Options with Medium, 4 laps, 6 computers and 10,000, 104 | Read-only with Cancel",
+   "edges": [
+    "network_lobby confirm_split_screen[lan=host] -> versus_options:transitioned",
+    "network_lobby peer_update[lan=client] -> versus_options:transitioned"
+   ]},
+  {"status": "observed", "evidence": "lan", "quote": "Alpha buys Micro for 9,800 leaving 45,200",
+   "edges": [
+    "vehicle_selector buy_selected_vehicle[lan=client] -> championship_menu:transitioned",
+    "vehicle_selector buy_selected_vehicle[lan=host] -> championship_menu:transitioned",
+    "vehicle_selector vehicle_next[lan=client] -> vehicle_selector:selection_updated",
+    "vehicle_selector vehicle_next[lan=host] -> vehicle_selector:selection_updated",
+    "versus_options confirm_mode_options[lan=host] -> vehicle_selector:transitioned",
+    "versus_options peer_update[lan=client] -> vehicle_selector:transitioned"
+   ]},
+  {"status": "observed", "evidence": "network", "quote": "| host `Start`, client not started | | `0x8A`",
+   "edges": [
+    "championship_menu start_championship[lan=host] -> network_status_panel:transitioned"
+   ]},
+  {"status": "observed", "evidence": "lan", "quote": "Guest Start | Active course selector, 131 | Read-only course, Cancel enabled, 129",
+   "edges": [
+    "championship_menu peer_update[lan=client] -> course_selector:transitioned",
+    "championship_menu start_championship[lan=client] -> championship_menu:selection_updated",
+    "network_status_panel peer_update[lan=host] -> course_selector:transitioned"
+   ]},
+  {"status": "observed", "evidence": "network", "quote": "| network Versus menu | `Start` | course selector with a chat panel, then race |",
+   "edges": [
+    "course_selector confirm_selected_course[lan=host] -> time_trial_race:transitioned",
+    "course_selector peer_update[lan=client] -> time_trial_race:transitioned"
+   ]},
+  {"status": "observed", "evidence": "lan", "quote": "Host Escape | 0x85, Surrender, Kick, dimmed Ok and Quit Game",
+   "edges": [
+    "time_trial_race key_escape[lan=host] -> network_race_panel:transitioned",
+    "time_trial_race peer_update[lan=client] -> network_race_panel:transitioned"
+   ]},
+  {"status": "observed", "evidence": "lan", "quote": "Guest Escape and surrender, then host surrender",
+   "edges": [
+    "network_race_panel network_surrender[lan=client] -> network_race_panel:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "lan", "quote": "Ok enabled, 147, then driving, 149 | Ready dimmed, 146, then driving",
+   "edges": [
+    "network_race_panel network_ready[lan=client] -> network_race_panel:selection_updated",
+    "network_race_panel network_resume[lan=host] -> time_trial_race:transitioned",
+    "network_race_panel peer_update[lan=client] -> time_trial_race:transitioned"
    ]}
  ],
  "missing": [
   {"id": "M01", "edge": "Four-player local Versus course selector Ok -> Versus race", "original": "observed", "evidence": "local", "quote": "then `Ok` starts the race"},
   {"id": "M02", "edge": "Two-player local Fun tracks Ok -> Fun race", "original": "observed", "evidence": "local", "quote": "`Ok` started a race (Deathmatch, Keep the Flag; the race was not examined)."},
-  {"id": "M03", "edge": "Network Versus game menu Start -> course selector with chat panel -> race", "original": "observed", "evidence": "network", "quote": "| network Versus menu | `Start` | course selector with a chat panel, then race |"},
   {"id": "M04", "edge": "Network Championship game menu Start -> race", "original": "observed", "evidence": "network", "quote": "| network Championship menu | `Start` | race, no course selector |"},
-  {"id": "M05", "edge": "Session list shows a host's session and enables Join", "original": "observed", "evidence": "network", "quote": "row `Player's game`, `Join` enabled"},
-  {"id": "M06", "edge": "Join -> client lobby (modes dimmed, Ready! instead of Ok)", "original": "observed", "evidence": "network", "quote": "| client lobby | | modes dimmed, `Ready!` instead of `Ok` |"},
-  {"id": "M07", "edge": "Host lobby on client join: join line, Kick, dimmed Ok; client Ready! enables it", "original": "observed", "evidence": "network", "quote": "| client | `Ready!` | host `Ok` enabled |"},
-  {"id": "M08", "edge": "Client view of the host's options (read-only, Cancel only)", "original": "observed", "evidence": "network", "quote": "read-only options with `Cancel` only"},
-  {"id": "M09", "edge": "Host Kick -> Really kick Player? box", "original": "observed", "evidence": "network", "quote": "`Really kick Player?`; `Yes`"},
-  {"id": "M10", "edge": "Kicked client -> message box -> Main menu", "original": "observed", "evidence": "network", "quote": "`You have been kicked by the host!`, `Ok` to Main menu"},
-  {"id": "M11", "edge": "Host leaves -> client message Host has quit the game!", "original": "observed", "evidence": "network", "quote": "| host | leaves a lobby with a client | client: `Host has quit the game!` |"},
-  {"id": "M12", "edge": "Host Start before the client -> waiting panel 0x8A", "original": "observed", "evidence": "network", "quote": "| host `Start`, client not started | | `0x8A`"},
-  {"id": "M13", "edge": "Network race Escape -> panel 0x85; Ok or Ready! -> race", "original": "observed", "evidence": "network", "quote": "| race | Escape | `0x85`"},
-  {"id": "M14", "edge": "Session connection failure -> Cannot connect to host!", "original": "observed", "evidence": "network", "quote": "`Cannot connect to host!`"},
-  {"id": "M15", "edge": "Lobby chat field click adds a chat line", "original": "observed", "evidence": "network", "quote": "| `0x82` host | chat field click | an empty `Player>` line is added |"},
   {"id": "M16", "edge": "Launcher language selection and Start -> intro", "original": "observed", "evidence": "graph", "quote": "LauncherEnglish --> EnglishGame: click Start; CreateProcessA passes /s:0 (observed)"}
  ],
  "outside_model": [
@@ -1348,13 +1431,15 @@
   {"id": "O19", "edge": "Finish -> Race again? box; Yes restarts, No -> course selector", "native_source": ["src/app/race/callbacks/finish.cpp:on_finish", "src/app/race_session.cpp:complete"], "original": "observed", "evidence": "finish", "quote": "| `20261127T152224Z-1203294` | click `Yes` at 228 s | A new countdown starts", "check": "frontend-time-trial-finish"},
   {"id": "O20", "edge": "Race return codes: cancel, finish, or window close -> frontend screen or exit", "native_source": ["src/app/race_session.cpp:complete"], "original": "observed", "evidence": "audio", "quote": "Clicking `No` queued nothing and played no activation sound"},
   {"id": "O21", "edge": "Escape or other keys inside race pause and finish boxes", "native_source": ["src/app/race/dialogs.cpp:run_race_dialog"], "original": "observed", "evidence": "raceboxes", "quote": "| `Escape`, `Space` | nothing | nothing |", "check": "test_race_box_input, frontend-race-box-input"},
-  {"id": "O22", "edge": "Diagnostic variables open post-race screens and network panels", "native_source": ["src/app/frontend/diagnostics.cpp:configure_diagnostics"], "original": "unobserved", "check": "frontend-postrace-*, frontend-network-panel-*"}
+  {"id": "O22", "edge": "Diagnostic variables open post-race screens and network panels", "native_source": ["src/app/frontend/diagnostics.cpp:configure_diagnostics"], "original": "unobserved", "check": "frontend-postrace-*, frontend-network-panel-*"},
+  {"id": "O23", "edge": "Session list shows a host's session and enables Join", "original": "observed", "evidence": "network", "quote": "row `Player's game`, `Join` enabled", "native_source": ["src/app/frontend/network.cpp:NetworkGame::listings"], "check": "lan-directory and lan_application --case lobby"},
+  {"id": "O24", "edge": "Session connection failure -> Cannot connect to host!", "original": "observed", "evidence": "network", "quote": "`Cannot connect to host!`", "native_source": ["src/app/frontend/network.cpp:NetworkGame::pump"], "check": "lan-endpoint"}
  ],
  "gaps": [
-  "Four-player local Versus and two-player local Fun course-selector race starts remain unsupported (M01–M02). Network race starts and session features remain outside this implementation (M03–M15).",
-  "Network session discovery, clients, ready, kick, chat and message boxes are absent (M05–M15); panel buttons other than Quit do nothing.",
-  "Keyboard Escape is unexamined on network and session screens (later PR).",
-  "Network contexts of the game menu, car selector and exit boxes are mostly unobserved or inferred (later PR).",
+  "Four-player local Versus and two-player local Fun course-selector race starts remain unsupported (M01–M02). Network Championship launch remains pending (M04).",
+  "The lan=host and lan=client edges use the production session and navigation with in-memory deliveries. The older single-window diagnostic network screens do not establish a connection.",
+  "The paired Escape and resume observations apply to races. Other network keyboard, focus and pointer paths remain incompletely compared.",
+  "Purchases, selection changes and profile binding on a multi-seat machine have partial original coverage.",
   "In scope, four native unsupported-notice edges remain unobserved; see the edge walks in FRONTEND-LOCAL-EDGES.md.",
   "A save the native reader cannot decode keeps Load dimmed, while the original still offers it.",
   "Private-Xvfb smoke covers selected Single Player, Load and local Championship routes. The edge matrix does not measure every SDL hit area, focus transition, real-controller input or race-viewer box."

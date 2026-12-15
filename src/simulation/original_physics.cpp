@@ -42,15 +42,45 @@ constexpr double kSlideYawMultiplier = 1.3;
     return static_cast<double>(std::cos(static_cast<long double>(angle)));
 }
 
+// The snap uses 6.283185308, so quarter turns have a small residual.
+// FCOS / FSIN (0x452832 and 0x452782) reduce them against a 66-bit
+// approximation of pi/2. Subtract the two pieces in order to preserve
+// the residual even on a host with binary64 long double. See MCR-16.
+struct Heading {
+    long double x, y;
+};
+
+[[nodiscard]] Heading pitched_heading(double yaw) noexcept {
+    constexpr double high = 0x1.921fb54442d18p0;
+    constexpr double low = 0x1.1a6p-54;
+    const auto quarter = std::nearbyint(yaw / high);
+    if (quarter >= 1 && quarter <= 4 && yaw == quarter * (kOriginalTwoPiBack / 4)) {
+        const long double angle = (yaw - quarter * high) - quarter * low;
+        const auto s = std::sin(angle);
+        const auto c = std::cos(angle);
+        switch (static_cast<int>(quarter)) {
+        case 1:
+            return {-s, c};
+        case 2:
+            return {-c, -s};
+        case 3:
+            return {s, -c};
+        default:
+            return {c, s};
+        }
+    }
+    return {std::cos(static_cast<long double>(yaw)), std::sin(static_cast<long double>(yaw))};
+}
+
 // Both 0x408a56..97 and 0x4091f0..231 multiply the x87 trigonometric
 // results before the QWORD store. Rounding each factor first changes
 // the heading on banked roads and can change a later CPU aim decision.
 void refresh_pitched_forward(OriginalVehicleState& state) noexcept {
-    const long double yaw = state.yaw;
+    const auto heading = pitched_heading(state.yaw);
     const long double pitch = state.pitch;
     const long double scale = std::cos(pitch);
-    state.forward_x = static_cast<double>(std::cos(yaw) * scale);
-    state.forward_y = static_cast<double>(std::sin(yaw) * scale);
+    state.forward_x = static_cast<double>(heading.x * scale);
+    state.forward_y = static_cast<double>(heading.y * scale);
     state.forward_z = static_cast<double>(std::sin(pitch));
 }
 
@@ -154,13 +184,10 @@ void apply_original_finish_lock(OriginalVehicleState& state) noexcept {
     }
 }
 
-bool step_original_vehicle_motion(
-    OriginalVehicleState& state,
-    OriginalVehicleInput requested_input,
-    const OriginalVehicleParameters& params,
-    const CourseCollisionWorld& world,
-    bool latch_input_every_6_ticks,
-    std::uint8_t* fun_protection) noexcept {
+bool step_original_vehicle_motion(OriginalVehicleState &state, OriginalVehicleInput requested_input,
+                                  const OriginalVehicleParameters &params,
+                                  const CourseCollisionWorld &world, ControlPoll poll,
+                                  std::uint8_t *fun_protection) noexcept {
     if (!std::isfinite(state.pos_x) || !std::isfinite(state.pos_y) ||
         !std::isfinite(state.pos_z) || !std::isfinite(state.vel_x) ||
         !std::isfinite(state.vel_y) || !std::isfinite(state.vel_z) ||
@@ -180,7 +207,7 @@ bool step_original_vehicle_motion(
     };
 
     // 0. Control sampling (every 6 ticks in FUN_00447f50 -> FUN_0040d2b0).
-    if (!latch_input_every_6_ticks || (state.tick % 6ULL) == 0ULL) {
+    if (sample_controls(poll, state.tick)) {
         latch_original_vehicle_controls(state, requested_input);
     }
 

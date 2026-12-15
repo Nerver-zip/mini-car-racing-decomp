@@ -10,9 +10,10 @@
 #include "frontend_navigation_checks.hpp"
 #include "mcr/app/frontend_controls.hpp"
 #include "mcr/app/frontend_navigation.hpp"
-#include "mcr/app/race_session.hpp"
 #include "mcr/app/frontend_vehicle_tables.hpp"
+#include "mcr/app/race_session.hpp"
 #include "mcr/audio/original_volume.hpp"
+#include "navigation_checks.hpp"
 
 #include <algorithm>
 #include <array>
@@ -118,6 +119,14 @@ std::string action_name(A action) {
         NAME(A, select_tcp_ip); NAME(A, create_network_session);
         NAME(A, join_network_session); NAME(A, quit_network_panel);
         NAME(A, network_panel_unsupported);
+        NAME(A, network_kick);
+        NAME(A, network_chat);
+        NAME(A, network_ready);
+        NAME(A, network_resume);
+        NAME(A, network_surrender);
+        NAME(A, dismiss_network_notice);
+        NAME(A, cycle_interface);
+        NAME(A, select_session);
         NAME(A, dismiss_multiplayer_error);
         default: return "action_" + std::to_string(static_cast<int>(action));
     }
@@ -979,6 +988,21 @@ int main() {
     const int test_result = mcr::app::test::run_navigation_checks({
         recorded_apply_frontend_action, recorded_frontend_escape_action,
         recorded_set_frontend_option_slider, recorded_set_frontend_sound_volume});
+    // The two independently advanced peers need ordered deliveries across
+    // both navigation states. The generic single-state explorer cannot
+    // generate an admission or an incoming Ready, Kick or host departure.
+    g_diagnostic = false;
+    mcr::lan::test::navigation_checks([](const FrontendNavigationState &before, bool client,
+                                         std::optional<A> action, std::string_view event,
+                                         const FrontendNavigationState &after) {
+        const auto label = action ? action_name(*action) : std::string(event);
+        const auto guard = client ? "lan=client" : "lan=host";
+        const auto status = after.screen == before.screen ? "selection_updated" : "transitioned";
+        for (auto pass : {Pass::explore, Pass::unit}) {
+            g_pass = pass;
+            record(before, label, guard, after.screen, status, FrontendEffect::none);
+        }
+    });
     std::cout.rdbuf(out);
     if (test_result != EXIT_SUCCESS) return test_result;
 

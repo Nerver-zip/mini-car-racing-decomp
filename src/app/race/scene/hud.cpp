@@ -45,7 +45,7 @@ void RaceCompositor::load_hud_sprites() {
             hud.fun_first_suffix = hud.ordinal_suffixes[0U];
             hud.colon = formats::decode_hud_sprite(viewer.dat.read(223U, 4096U, "HUD colon"));
             const auto *record = viewer.frontend_record;
-            const bool compact = record && record->championship &&
+            const bool compact = record && record->has_driver_scenes() &&
                                  record->local_inputs[2].race_row != championship_no_driver;
             hud.status_strip = formats::decode_hud_image(
                 viewer.dat.read(compact ? 226U : 227U, 8192U, "HUD strip"));
@@ -167,14 +167,14 @@ void RaceCompositor::upload_with_hud() {
             active_state.pos_x, active_state.pos_y, viewer.course.payload.minimap_world_scale());
         hud_state.marker_x = marker.x;
         hud_state.marker_y = marker.y;
-        const bool championship = viewer.frontend_record &&
-                                  viewer.frontend_record->championship.has_value();
+        const bool per_driver =
+            viewer.frontend_record && viewer.frontend_record->has_driver_scenes();
         const auto &marker_vehicle =
-            championship && drive.viewport_subject_row < fleet.scene_for_driver.size()
+            per_driver && drive.viewport_subject_row < fleet.scene_for_driver.size()
                 ? fleet.scenes.at(fleet.scene_for_driver.at(drive.viewport_subject_row))
                 : viewer.vehicle;
         hud_state.marker_rgb = marker_vehicle.mesh.minimap_rgb;
-        if (championship && draw_hud.viewport && draw_hud.viewport->count > 1)
+        if (per_driver && draw_hud.viewport && draw_hud.viewport->count > 1)
             draw_hud.indicator = &fleet.championship_view_states.at(drive.viewport_subject_row).indicator;
         // FUN_0043c390 skips the marker of a destroyed driver
         // (+0x795 == 0, 0x43d1bb..0x43d1c3).
@@ -207,12 +207,11 @@ void RaceCompositor::upload_with_hud() {
                         const auto &driver = fleet.states[i];
                         if (!driver.car_active) continue;
                         const auto &model =
-                            viewer.frontend_record &&
-                                    viewer.frontend_record->championship.has_value()
+                            viewer.frontend_record && viewer.frontend_record->has_driver_scenes()
                                 ? fleet.scenes.at(fleet.scene_for_driver.at(i))
-                                : i == drive.viewport_subject_row
-                                      ? viewer.vehicle
-                                      : fleet.scenes.at(fleet.scene_for_driver.at(i));
+                            : i == drive.viewport_subject_row
+                                ? viewer.vehicle
+                                : fleet.scenes.at(fleet.scene_for_driver.at(i));
                         const auto marker = formats::course_minimap_marker_pixel(
                             driver.pos_x, driver.pos_y,
                             viewer.course.payload.minimap_world_scale());

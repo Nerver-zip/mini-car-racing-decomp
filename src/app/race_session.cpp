@@ -231,7 +231,7 @@ RaceLaunch RaceSession::prepare(const FrontendNavigationState &state) {
 }
 
 RaceReturn RaceSession::complete(FrontendNavigationState &state, RaceLaunch race, RaceExit exit) {
-    if (!pending_ || race.launch_id_ != last_launch_)
+    if (race.record.network || !pending_ || race.launch_id_ != last_launch_)
         throw std::logic_error("stale or duplicate race result");
     pending_ = false;
     auto &record = race.record;

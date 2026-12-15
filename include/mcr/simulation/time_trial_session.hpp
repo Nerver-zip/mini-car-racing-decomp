@@ -220,8 +220,15 @@ public:
     // FUN_00408590 prologue (`0x4084a7..0x4084d2`): while destroyed, counts the
     // respawn timer down and re-places the car at zero. Returns true when the
     // physics step should run for this tick.
-    [[nodiscard]] bool pre_step(OriginalVehicleState& car, OriginalVehicleInput input = {},
-                                bool reapply_each_tick = false);
+    [[nodiscard]] bool pre_step(OriginalVehicleState &car, OriginalVehicleInput input = {},
+                                bool reapply_each_tick = false) {
+        return pre_step(car, input,
+                        reapply_each_tick ? ControlPoll::every_tick : ControlPoll::local);
+    }
+    [[nodiscard]] bool pre_step(OriginalVehicleState &car, OriginalVehicleInput input,
+                                ControlPoll poll);
+    void retire() noexcept { retired_ = driver_.finish_lock = true; }
+    [[nodiscard]] bool retired() const noexcept { return retired_; }
 
     // Remaining FUN_004201b0 tail after the physics step: destroyed pass,
     // probe/checkpoint tests, then FUN_00420fb0.
@@ -268,6 +275,7 @@ private:
     TimeTrialConfig config_;
     CheckpointQuery solo_query_;
     TimeTrialDriverState driver_{};
+    bool retired_{};
     std::int32_t timer_{};
     std::int32_t stage_{};
     bool lamp_flag_{};

@@ -159,6 +159,13 @@ def screen_grab(path, env):
 
 
 def main():
+    if "--lan" in sys.argv:
+        # The paired supervisor enters disposable network namespaces before
+        # starting each window under its own private X server.
+        sys.argv.remove("--lan")
+        sys.path.insert(0, str(ROOT))
+        from analysis.qa_harness import lan_application
+        return lan_application.main()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("scenario", type=Path)
     parser.add_argument("--exe", type=Path, default=ROOT / "build/dev/mini-car-racing")

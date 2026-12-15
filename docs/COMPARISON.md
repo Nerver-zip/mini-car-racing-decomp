@@ -1178,3 +1178,28 @@ Pinned executable SHA-256 `75df2508…26d18af`. Evidence:
 | Reverse and brake (down key, throttle < 0) against the original | `NOT_COMPARED` | No captured DOWN span in the repository. Solo course-24 reverse-phase drift remains open (`docs/DEVIATIONS.md`). |
 | Steering byte-to-float scale | `UNVERIFIED` | Division by 100 not located; observed values are exactly ±1.0. |
 | Analog steering input | `NOT_COMPARED` | Not decoded; the QA path uses the keyboard only. |
+
+## Native LAN comparison boundary
+
+[MCR-16](MCR-16-LAN-REPORT.md) reports three distinct comparisons.
+Each [paired reference](../analysis/evidence/MCR-16-NETWORK.md)
+uses two isolated original processes and a common host seed. Compare
+matching rounds and committed coordinator visits. Exclude local wall
+times, poll counts, input requests awaiting delivery and display
+contents outside the selected masks. Report all differences, including
+the original effects stream. A repeat uses a separate original launch,
+which can choose a different seed or participant order.
+
+A native application comparison checks agreement between independent
+executables from their own journals. Both see the host-approved setup
+and game commands, with equal state and ordered event digests checked
+at each tick. Rendering, audio, command buffering times, private profiles
+and local camera choices may differ. A [cross-game replay](../analysis/evidence/MCR-16-NETWORK.md#strict-versus-replays-after-the-quarter-turn-change)
+runs the observed commands from one original round. It requires every
+projected discrete field and floating-point bit to match at the same
+observation boundary. Compare the separate results and rating regions
+on both machines. A masked screenshot establishes only those pixels.
+No numerical allowance applies. Passing a replay cannot establish
+live playability, full executable equivalence or compatibility with
+DirectPlay. The [harness guide](QA-HARNESS.md#native-lan-checks)
+lists the independent checks and timing bounds.

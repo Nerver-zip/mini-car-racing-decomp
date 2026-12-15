@@ -21,15 +21,8 @@ Digest freeze(const Room &room, std::uint32_t round, Digest simulation) {
     Hash hash;
     hash.add(round);
     hash.add(simulation);
-    // State serializes each public setup field exactly once in canonical
-    // order. Private bindings, transient text and the recipient are excluded.
-    if (room.peers.size() > 1) {
-        State snapshot{room.peers[1].id, room};
-        snapshot.room.chat.clear();
-        auto bytes = encode({0, 0, 0, 0, std::move(snapshot)});
-        for (auto b : bytes)
-            hash.add(b);
-    }
+    for (auto b : encode_setup(room))
+        hash.add(b);
     return hash.value();
 }
 
@@ -201,7 +194,11 @@ bool Session::deliver(const Bundle &bundle) {
 }
 
 const Bundle *Session::window() const noexcept {
-    return (phase() == Phase::racing && !windows_.empty()) ? &windows_.front() : nullptr;
+    // Pause follows a prefix of ordered bundles on every stream. Drain
+    // that same prefix before opening the dialog, even on a slow machine.
+    if (windows_.empty() || proposal_)
+        return nullptr;
+    return phase() == Phase::racing || phase() == Phase::paused ? &windows_.front() : nullptr;
 }
 
 bool Session::commit(std::array<Digest, ticks_per_input> hashes) {
@@ -251,7 +248,7 @@ void Session::verify() {
 }
 
 bool Session::finish(Settlement result) {
-    if (phase() != Phase::racing || !stats_.consumed || proposal_ ||
+    if ((phase() != Phase::racing && phase() != Phase::paused) || !stats_.consumed || proposal_ ||
         result.humans.size() != room_.drivers.size())
         return false;
     for (std::size_t i = 0; i < result.humans.size(); ++i) {
@@ -274,6 +271,13 @@ bool Session::collect(PeerId peer, Vote vote) {
         ch.vote || !vote.tick || vote.tick != stats_.verified + ticks_per_input * ch.checks.size())
         return false;
     ch.vote = vote;
+    // A peer can have reached the finish in an already published
+    // window just as a pause arrives. Let the others consume that
+    // window instead of waiting for Ready from a finished peer.
+    if (phase() == Phase::paused) {
+        all(Phase::racing);
+        publish();
+    }
     for (const auto &[id, other] : channels_) {
         if (!other.vote)
             return true;
@@ -291,6 +295,7 @@ bool Session::collect(PeerId peer, Vote vote) {
 }
 
 void Session::settle() {
+    room_.chat.clear();
     for (std::size_t i = 0; i < room_.drivers.size(); ++i) {
         auto &d = room_.drivers[i];
         const auto &a = proposal_->humans[i];

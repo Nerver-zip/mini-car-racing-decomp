@@ -62,8 +62,8 @@ void RaceCompositor::load_object_textures() {
 void RaceCompositor::queue_versus_debris() {
     if (viewer.versus_session && viewer.destruction_assets && !fleet.states.empty()) {
         std::vector<render::NativeRaceDebris> pieces;
-        const bool championship = viewer.frontend_record &&
-                                  viewer.frontend_record->championship.has_value();
+        const bool per_driver =
+            viewer.frontend_record && viewer.frontend_record->has_driver_scenes();
         const auto owner = drive.versus_body_depth(drive.viewport_subject_row);
         const auto visibility = viewer.course.visibility
                                     ? std::optional{viewer.course.visibility->grid()}
@@ -71,13 +71,12 @@ void RaceCompositor::queue_versus_debris() {
         for (std::size_t i = 0; i < fleet.debris.size(); ++i) {
             if (fleet.debris[i].empty()) continue;
             const auto scene_index = fleet.scene_for_driver[i];
-            const auto &loaded = championship
-                                     ? fleet.scenes.at(scene_index)
-                                     : i == 0 ? viewer.vehicle : fleet.scenes.at(scene_index);
-            const auto &geometry = championship
-                                       ? fleet.fragments.at(scene_index)
-                                       : i == 0 ? viewer.destruction_geometry
-                                                : fleet.fragments.at(scene_index);
+            const auto &loaded = per_driver ? fleet.scenes.at(scene_index)
+                                 : i == 0   ? viewer.vehicle
+                                            : fleet.scenes.at(scene_index);
+            const auto &geometry = per_driver ? fleet.fragments.at(scene_index)
+                                   : i == 0   ? viewer.destruction_geometry
+                                              : fleet.fragments.at(scene_index);
             (void)draw_destruction_debris(
                 composited_raster_pixels, viewer.course.raster.width, viewer.course.raster.height,
                 *geometry, loaded.material, viewer.destruction_assets->static_material,

@@ -41,7 +41,7 @@ struct MenuAssets {
                         const std::filesystem::path &system_font8_path);
 
     std::filesystem::path dat_path;
-    using Scenes = std::array<formats::FrontendImage, 22U>;
+    using Scenes = std::array<formats::FrontendImage, 23U>;
     Scenes scenes;
     FrontendArt art;
     render::FrontendPointer pointer;

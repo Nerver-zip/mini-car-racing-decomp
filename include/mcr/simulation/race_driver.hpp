@@ -84,6 +84,8 @@ struct RaceRequest {
     OriginalVehicleInput input{};
     RaceCommandSource* source{}; // null uses the supplied input directly
     bool clear_contact{}; // recorded +0xa39 effect on a computer refresh
+    bool network{};       // a human with a four-tick command bundle
+    bool retire{};
 };
 
 // Common coordinator for human, scripted and live opponents.
@@ -119,7 +121,7 @@ public:
         const SkidEmitter& emit_skid = {});
     // All circuit selectors publish one row per driver in finishing order.
     [[nodiscard]] std::vector<VersusResultRow> circuit_results(VersusGridState& next) const;
-    // Settle a finished or cancelled single-human race once, before returning to the menus.
+    // Settle a finished or cancelled circuit race once, before returning to the menus.
     [[nodiscard]] std::vector<VersusResultRow> settle_versus(
         OriginalVersusCpuRoster& roster, VersusGridState& next) const;
     [[nodiscard]] const VersusResults& results() const noexcept { return results_; }
@@ -127,6 +129,9 @@ public:
     [[nodiscard]] std::size_t rank(std::size_t i) const { return results_.rank(i); }
     [[nodiscard]] std::size_t model(std::size_t i) const { return models_.at(i); }
     [[nodiscard]] std::size_t paint(std::size_t i) const { return paints_.at(i); }
+    [[nodiscard]] auto front_ids(std::size_t i) const { return actions_.at(i).front_ids; }
+    [[nodiscard]] auto rear_id(std::size_t i) const { return actions_.at(i).rear_id; }
+    [[nodiscard]] auto extra_id(std::size_t i) const { return actions_.at(i).extra_id; }
     [[nodiscard]] const FunRefillState& inventory(std::size_t i) const { return inventory_.at(i); }
     [[nodiscard]] const FunFrontProjectileWorld& projectiles() const { return combat_.front().world(); }
     [[nodiscard]] std::span<const FunProjectileImpactEffect> impacts() const { return impacts_.effects(); }
@@ -136,6 +141,9 @@ public:
     [[nodiscard]] const FunRearMineWorld& rear_world() const noexcept { return rear_; }
     [[nodiscard]] const FunRearMineWorld::Update& rear_update() const noexcept { return rear_update_; }
     [[nodiscard]] CpuObservation observe_cpu(std::size_t i) const;
+    [[nodiscard]] bool has_controller(std::size_t i) const {
+        return controllers_.at(i).has_value();
+    }
     [[nodiscard]] const CpuDrivingState& decision(std::size_t i) const {
         return controllers_.at(i).value().state();
     }

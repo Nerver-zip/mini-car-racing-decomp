@@ -45,12 +45,11 @@ Menu::Texture Menu::create_canvas(SDL_Renderer *renderer) {
 }
 
 Menu::Menu(SDL_Window *window, SDL_Renderer *renderer, const MenuAssets &media,
-           FrontendNavigationState &state,
-           RaceSession &races, std::size_t &capture_sequence_index, std::function<void()> persist)
-    : window(window), media(media), state(state), races(races),
+           FrontendNavigationState &state, RaceSession &races, NetworkGame &network,
+           std::size_t &capture_sequence_index, std::function<void()> persist)
+    : window(window), media(media), state(state), races(races), network(network),
       capture_sequence_index(capture_sequence_index), persist(std::move(persist)),
-      renderer(renderer),
-      canvas_texture(create_canvas(renderer)) {
+      renderer(renderer), canvas_texture(create_canvas(renderer)) {
     // The game hides the system pointer and draws its own on top of every
     // screen. Captures leave it out unless a QA frame is fixed.
     (void)SDL_HideCursor();
@@ -94,7 +93,9 @@ void Menu::update_stinger() {
                                      : -1;
 }
 
-Menu::Result Menu::run(bool play_intro) {
+Menu::Result Menu::run(bool play_intro, FrontendPixels scene) {
+    race_background = scene;
+    const bool network_pause = state.lan.live && network.session.phase() == lan::Phase::paused;
     if (play_intro) {
         std::optional<std::filesystem::path> intro_capture;
         if (capture_env != nullptr && *capture_env != '\0') {
@@ -145,6 +146,8 @@ Menu::Result Menu::run(bool play_intro) {
         const auto before = std::chrono::steady_clock::now();
         next_tick = std::min(next_tick, before + period);
         auto deadline = next_tick;
+        if (state.lan.live)
+            deadline = std::min(deadline, before + std::chrono::milliseconds{12});
         if (draw_pending || pointer_pending)
             deadline = std::min(deadline, last_frame + frame_interval);
         const auto wait = std::chrono::ceil<std::chrono::milliseconds>(
@@ -177,7 +180,18 @@ Menu::Result Menu::run(bool play_intro) {
         }
         if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
             return Result::quit;
-        const bool redraw = handle_event(event) || garage_moved || (tick && showing_preview);
+        const bool input = handle_event(event);
+        const bool updated = network.pump(state);
+        if (state.lan.live && network.session.phase() == lan::Phase::garage)
+            races.begin_network(network.session);
+        if (updated) {
+            // A player leaving can move a different row under a held button.
+            cancel_presses();
+            hovered = -1;
+        }
+        if (state.lan.live && network.session.phase() == lan::Phase::loading)
+            launch_race = true;
+        const bool redraw = input || updated || garage_moved || (tick && showing_preview);
         // Pointer motion never changes the screen, so its frames may wait
         // for the next refresh; every other change is drawn at once.
         const bool motion = event.type == SDL_EVENT_MOUSE_MOTION;
@@ -188,6 +202,8 @@ Menu::Result Menu::run(bool play_intro) {
         // selection screen visible until the race presents its first frame,
         // rather than briefly drawing the generic menu background.
         if (quit_process) return Result::quit;
+        if (network_pause && (!state.lan.live || network.session.phase() != lan::Phase::paused))
+            return Result::resume;
         if (launch_race) return Result::race;
         if (draw_pending && (due || (received && !motion))) {
             draw();

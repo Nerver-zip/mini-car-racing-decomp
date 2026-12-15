@@ -33,8 +33,9 @@ struct Runtime {
     simulation::SkidMarkPool skidmarks;
     simulation::OriginalSmokePool smoke_pool;
     simulation::FunCosmeticRng local_cosmetic_rng;
-    simulation::FunCosmeticRng &cosmetic_rng =
-        options.fun_cosmetic_rng ? *options.fun_cosmetic_rng : local_cosmetic_rng;
+    simulation::FunCosmeticRng &cosmetic_rng = !options.network_race && options.fun_cosmetic_rng
+                                                   ? *options.fun_cosmetic_rng
+                                                   : local_cosmetic_rng;
     simulation::FunLaserImpactEffects laser_impacts;
     simulation::FunEmpImpactEffects emp_impacts;
     simulation::FunProjectileImpactEffects projectile_impacts;

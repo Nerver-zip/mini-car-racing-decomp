@@ -20,9 +20,10 @@ DriveLoop::DriveLoop(SDL_Window *window, Runtime &race)
     log_commands = log_versus && std::getenv("MCR_QA_VERSUS_COMMANDS");
     if (!race.options.versus_grid.empty()) start_versus();
     replay.begin(trial.has_value());
-    race.script.load((race.options.time_trial || race.options.fun_session || versus) &&
-                         !race.options.playback_replay,
-                     versus.has_value());
+    if (!race.options.network_race)
+        race.script.load((race.options.time_trial || race.options.fun_session || versus) &&
+                             !race.options.playback_replay,
+                         versus.has_value());
     previous_frame = std::chrono::steady_clock::now();
     start_time = previous_frame;
     context_changes_allowed = !race.options.record_trace_path && !race.options.playback_replay &&
@@ -53,6 +54,8 @@ NativeOriginalDriveLoopExit DriveLoop::run() {
     }
 
     bound_keys = race.options.drive_scancodes != std::array<std::uint16_t, 4U>{};
+    if (race.options.network_race)
+        return run_network();
 
     while (running) {
         poll_events();

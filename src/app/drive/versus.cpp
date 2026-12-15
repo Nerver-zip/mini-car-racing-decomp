@@ -105,12 +105,13 @@ void DriveLoop::start_versus() {
                    race.options.versus_navigation, &race.cosmetic_rng);
     versus->initialize_objects(*race.options.versus_objects_rng);
     race_inputs = {};
-    (void)versus->step(std::span(race_inputs).first(versus->size())); // coordinator initialization
+    contacts =
+        versus->step(std::span(race_inputs).first(versus->size())); // coordinator initialization
     versus->publish_render_anchors();
     publish_versus();
 }
 
-void DriveLoop::step_versus(simulation::OriginalVehicleInput &input) {
+void DriveLoop::sample_offline_grid(simulation::OriginalVehicleInput &input) {
     for (std::size_t j = 0; j < race.controls.front.size(); ++j)
         if (race.controls.front[j]) input.buttons |= 1U << j;
     bool extra = race.controls.extra;
@@ -156,8 +157,13 @@ void DriveLoop::step_versus(simulation::OriginalVehicleInput &input) {
                     race_inputs[owner.race_row].input = input;
         }
     }
-    (void)versus->step(std::span(race_inputs).first(versus->size()), &race.skidmarks,
-                       &race.smoke_pool, race.callbacks.on_versus_skid);
+}
+
+void DriveLoop::step_versus(simulation::OriginalVehicleInput &input) {
+    if (!race.options.network_race)
+        sample_offline_grid(input);
+    contacts = versus->step(std::span(race_inputs).first(versus->size()), &race.skidmarks,
+                            &race.smoke_pool, race.callbacks.on_versus_skid);
     const auto &shots = versus->projectiles();
     race.laser_impacts.add(shots.hits());
     race.emp_impacts.add(shots.hits());

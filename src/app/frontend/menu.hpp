@@ -6,6 +6,7 @@
 #include "mcr/app/native_vehicle_preview.hpp"
 #include "mcr/app/race_session.hpp"
 #include "mcr/platform/sdl_audio_backend.hpp"
+#include "network.hpp"
 
 #include <SDL3/SDL.h>
 #include <chrono>
@@ -31,18 +32,19 @@ class Menu {
     static Renderer create_renderer(SDL_Window *window);
 
     Menu(SDL_Window *window, SDL_Renderer *renderer, const MenuAssets &media,
-         FrontendNavigationState &state,
-         RaceSession &races, std::size_t &capture_sequence_index, std::function<void()> persist);
+         FrontendNavigationState &state, RaceSession &races, NetworkGame &network,
+         std::size_t &capture_sequence_index, std::function<void()> persist);
     ~Menu();
 
-    enum class Result { quit, race };
-    [[nodiscard]] Result run(bool play_intro);
+    enum class Result { quit, race, resume };
+    [[nodiscard]] Result run(bool play_intro, FrontendPixels scene = {});
 
   private:
     SDL_Window *window;
     const MenuAssets &media;
     FrontendNavigationState &state;
     RaceSession &races;
+    NetworkGame &network;
     std::size_t &capture_sequence_index;
     std::function<void()> persist;
     using Texture = std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)>;
@@ -110,6 +112,7 @@ class Menu {
     std::unique_ptr<NativeVehiclePreview> vehicle_preview;
     std::vector<std::uint8_t> vehicle_pixels;
     // Screens are composed in software from template widgets.
+    FrontendPixels race_background;
     render::FrontendCanvas canvas;
     std::vector<std::uint16_t> course_preview_pixels;
     Texture canvas_texture;

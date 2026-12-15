@@ -33,7 +33,7 @@ UTF-8 Hello and a full input window.
 | Offset | Width | Field |
 | --- | --- | --- |
 | 0 | 4 | ASCII MCRL |
-| 4 | 2 | Protocol version 1 |
+| 4 | 2 | Discovery version 1 on UDP, session protocol version 1 on TCP |
 | 6 | 2 | Total frame length, 30 through 2,048 bytes inclusive |
 | 8 | 1 | Kind from the table below |
 | 9 | 1 | Reserved zero |
@@ -65,7 +65,7 @@ local seat ordinal, label, original profile slot and current grid position.
 | 9 | Bye | Nonzero reason |
 | 10 | Ping | Empty |
 | 11 | Query | u32 nonce |
-| 12 | Listing | u32 nonce, Compatibility, host name, mode, u8 humans, u16 TCP port |
+| 12 | Listing | u32 nonce, Compatibility, host name, mode, u8 humans, u16 TCP port, u16 session protocol version |
 
 Compatibility is u32 rules, u32 feature bits and u64 game content
 fingerprint. Rules version 1 requires lockstep (bit 0). Match data and
@@ -73,6 +73,30 @@ rules exactly before admission. The receiver checks required feature bits.
 OS, CPU, executable, file locations and input bindings stay private.
 A seat contains a nonblank name up to 16 bytes, then u8 emblem 0 through 12.
 The host assigns a free emblem if two requests conflict.
+
+### Linux transport
+
+The browser binds an ephemeral socket on the selected IPv4 address.
+It sends to that interface's subnet broadcast address on UDP 45816
+every 600 ms. A lobby answers by unicast. The response must match
+the query nonce and port, incoming interface and subnet. The address
+comes from the datagram source. A reply to the same computer can use
+the Linux local route. The directory retains at most 16 listings
+and expires entries after 2,400 ms. The lobby binds its UDP listener
+to the broadcast address and its TCP listener to the selected unicast
+address. The advertised TCP port is normally ephemeral.
+
+The connection deadline is five seconds. Sockets are nonblocking and
+use TCP_NODELAY. One pump handles up to 16 datagrams, four accepts
+and 64 received frames per stream. At most 12 connections can occupy
+the listener's stream table, including incomplete handshakes. Pending
+output is capped at 64 KiB per stream. The content field is FNV-1a 64
+over all DAT bytes in file order. It is computed on first entry to
+TCP/IP and cached for that application process. A display name can
+be identical on multiple machines. The host clears lobby history at
+options. The UI uses the original single-byte font with substitution
+for unavailable glyphs. Names and chat use length-bounded UTF-8 on
+the wire. The client can send an empty line when selecting the field.
 
 ## Room and requests
 
@@ -115,8 +139,9 @@ most two windows ahead of consumption. A peer supplies nonzero masks
 only for its own live human rows. The host issues one ordered Bundle
 after all connected peers have provided the corresponding Input. A
 missing window blocks progress. The receiver checks that its own input
-was preserved. Old committed windows retain their original retirement
-masks across a pause. Commands for dropped and surrendered drivers are
+was preserved. A pause follows the last published window on each stream. Drain those
+windows with their original retirement masks before displaying the panel.
+A finish in that prefix takes precedence over the pause. Commands for dropped and surrendered drivers are
 retired explicitly in new windows.
 
 Digests use FNV-1a 64 over explicit little-endian fields. Floating point
@@ -129,7 +154,11 @@ Credit and point balances in the results State are checked against the
 client's local proposal. A new race resets the window queues and votes.
 
 Heartbeat interval is 500 ms. Ten seconds of silence or lack of racing
-progress triggers a timeout. Loading allows 45 seconds. A waiting menu
+progress triggers a timeout. If a guest's last packet trails the last
+commit by up to one heartbeat, the racing host waits for the individual
+silence deadline (at most 500 ms more) to retire just that guest. A live
+but stalled connection cannot extend the deadline indefinitely.
+Loading allows 45 seconds. A waiting menu
 or a paused round continues exchanging heartbeats. Leaving the lobby
 removes all seats belonging to the connection. After shopping begins,
 a disconnected peer keeps its row identities. Driver commands retire

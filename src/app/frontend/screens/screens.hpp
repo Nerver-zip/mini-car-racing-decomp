@@ -38,8 +38,8 @@ void driver_list(Canvas &canvas, const FrontendComposeAssets &assets,
                  std::span<const FrontendWidget> widgets);
 void player_emblem(Canvas &canvas, const FrontendComposeAssets &assets,
                    const FrontendNavigationState &state, std::size_t player, int x, int y);
-void chat_panel(Canvas &canvas, const FrontendComposeAssets &assets, Rect box, int line_x,
-                int edit_y);
+void compose_chat(Canvas &canvas, const FrontendComposeAssets &assets,
+                  const FrontendNavigationState &state);
 
 // Template rectangles 0x42B..0x42E.
 [[nodiscard]] constexpr int multiplayer_combo_y(std::size_t player) noexcept {
@@ -51,7 +51,8 @@ void compose_options(Canvas &canvas, const FrontendComposeAssets &assets,
                      const FrontendNavigationState &state, std::span<const FrontendWidget> widgets);
 void compose_controls(Canvas &canvas, const FrontendComposeAssets &assets,
                       const FrontendNavigationState &state);
-void compose_network_sessions(Canvas &canvas, const FrontendComposeAssets &assets);
+void compose_network_sessions(Canvas &canvas, const FrontendComposeAssets &assets,
+                              const FrontendNavigationState &state);
 void compose_network_lobby(Canvas &canvas, const FrontendComposeAssets &assets,
                            const FrontendNavigationState &state);
 void compose_network_panel(Canvas &canvas, const FrontendComposeAssets &assets,

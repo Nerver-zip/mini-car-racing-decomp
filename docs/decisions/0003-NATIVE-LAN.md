@@ -2,7 +2,7 @@
 title: "ADR-0003 — Native LAN sessions"
 summary: "Boundaries for native peer identity, synchronization, authority, and release validation."
 category: decision
-status: in-progress
+status: current
 tags:
   - adr
   - network
@@ -31,7 +31,7 @@ design choices.
   these choices, change its own emblem and request readiness. In the
   observed pair a mode change retained Ready.
 
-## Proposed native policy
+## Native policy
 
 The hosting player runs a session authority in the ordinary application.
 The same portable session model also runs on each client. A connection
@@ -48,15 +48,29 @@ Record Ready and Start per peer, after its last local turn. Wait for all
 admitted players before allowing course selection or launching a
 Championship round. Keep read-only views, pause and chat responsive.
 
-Prefer input lockstep on a validated simulation target. Use an ordered
+Use input lockstep on validated simulation targets. Use an ordered
 stream per client and one canonical group of game commands for a future
 window of four 120 Hz updates. An incomplete window blocks simulation.
 Check the frozen launch before green, then compare shared state and
 ordered events separately from rendering, audio, camera and input
-devices. Gate settlement on agreement. Advance the generation before
-another race. Reject messages from earlier generations. A persistent
-mismatch must stop the race and explain the error. The decision to ship
-lockstep requires replay, compiler, live peer and impairment evidence.
+devices. Gate settlement on agreement. Increment the round on
+each launch and use a fresh generation for a new host session. Reject
+earlier messages. A mismatch stops play before any account update.
+
+Both Linux x86-64 compilers reproduced two original A1 input streams
+[exactly within the paired projection](../../analysis/evidence/MCR-16-NETWORK.md#strict-versus-replays-after-the-quarter-turn-change).
+Live races also met the [latency bounds](../QA-HARNESS.md#native-timing-limits)
+on loopback and an impaired Ethernet pair. These results support using
+the same TCP connections in the lobby and the race. This avoids a
+second handshake and a separate reliability mechanism. A lost TCP
+segment can delay subsequent commands. Measure that delay and keep the
+timeout and queue limits independent of frame rate.
+
+Distribute no new windows during a pause. Let each machine finish all
+published windows before opening its panel. The observed original can
+pause on different ticks. This native rule keeps the panel backgrounds
+at the same simulation instant and resolves a final-window race with
+the vote barrier.
 
 Use short UDP discovery queries with unicast replies and expiry. Use a
 bounded reliable byte stream for control traffic. Keep stream framing,

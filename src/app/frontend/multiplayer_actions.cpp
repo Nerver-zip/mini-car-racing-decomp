@@ -23,6 +23,8 @@ namespace {
 
 // Computer opponents fill the eight cars (RVA 0x4d800).
 int computer_maximum(const FrontendNavigationState &state) noexcept {
+    if (state.network_session && state.lan.live)
+        return 8 - std::clamp<int>(static_cast<int>(state.network_panel.rows.size()), 1, 8);
     return 8 - std::clamp<int>(state.local_player_count, 1, 4);
 }
 
@@ -149,7 +151,7 @@ FrontendTransitionResult Navigation::multiplayer_entry() {
 }
 
 FrontendTransitionResult Navigation::network_sessions() {
-    // No discovery: the list stays empty and Join stays dimmed.
+    // Live admission is asynchronous. The template alone cannot accept a guest.
     if (action == FrontendAction::join_network_session) {
         return result(FrontendTransitionStatus::ignored);
     }
@@ -157,8 +159,7 @@ FrontendTransitionResult Navigation::network_sessions() {
         state.network_session = true;
         state.split_screen_mode = SplitScreenMode::championship;
         state.screen = FrontendScreen::network_lobby;
-        // Only the host's own player is modelled in a network lobby.
-        leave_local_game(state);
+        // Standalone host preview. Keep every seat admitted by 0x67.
         load_emblems(state, false);
         return changed();
     }
@@ -172,7 +173,7 @@ FrontendTransitionResult Navigation::network_sessions() {
 }
 
 FrontendTransitionResult Navigation::network_race_panel() {
-    // Only Quit Game / Leave Game is modelled (its box was observed).
+    // The session handles commands that require an active peer.
     if (action == FrontendAction::quit_network_panel) {
         state.confirmation_return = from;
         state.screen = FrontendScreen::exit_confirmation;
@@ -277,7 +278,8 @@ int frontend_option_slider_position(const FrontendNavigationState &state, Fronte
     case FrontendSlider::fun_limit: value = state.fun_limit - 1; break;
     case FrontendSlider::fun_money: value = state.fun_money_step; break;
     }
-    return (width - 48) * value / option_slider_maximum(state, slider);
+    const auto maximum = option_slider_maximum(state, slider);
+    return maximum ? (width - 48) * value / maximum : 0;
 }
 
 FrontendTransitionResult set_frontend_option_slider(FrontendNavigationState &state,

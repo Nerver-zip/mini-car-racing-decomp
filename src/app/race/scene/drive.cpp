@@ -76,8 +76,9 @@ DriveScene::~DriveScene() {
     viewer.frame.race_hud = {};
 }
 
-bool DriveScene::split_championship() const noexcept {
-    if (!viewer.frontend_record || !viewer.frontend_record->championship) return false;
+bool DriveScene::uses_player_views() const noexcept {
+    if (!viewer.frontend_record || !viewer.frontend_record->has_driver_scenes())
+        return false;
     const auto views = app::championship_viewports(viewer.frontend_record->local_inputs);
     return views && (views->count > 1U || views->players[0].race_row != 0U);
 }
