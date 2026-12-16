@@ -2938,10 +2938,11 @@
    "entry_va": "0x004156c0",
    "evidence": [
     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
-    "include/mcr/render/native_projection.hpp"
+    "src/app/race/scene/projection.cpp",
+    "src/render/native_projection.cpp"
    ],
-   "fidelity": "not_compared",
-   "fidelity_scope": "Mode-2 viewport placement and clipping.",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Viewport placement of a projected model. At car graphics level 0 (Normal) it adds the offsets `+0xc`/`+0x10` to the bounds origin without clipping and rejects the model when y+h<0, x+w<0, x\u2265width or y\u2265height (`0x4156c6..0x41576f`). Levels 1 and 2 clip the bounding box (`0x415770`, `0x4158a0`); mode 2 places the selector preview.",
    "id": "fn_004156c0",
    "implementation": "partial",
    "known_divergences": [],
@@ -3914,7 +3915,7 @@
     "src/app/race/scene/presentation.cpp"
    ],
    "fidelity": "not_compared",
-   "fidelity_scope": "Sets the active renderer viewport, prepares a 13-dword view configuration, and passes renderer buffer base coordinator `+0x16c0` to `FUN_004234f0`; stores its returned pointer at coordinator `+0x16c8`. Reads the car graphics and shadow settings, overriding them in the Time Trial ([car graphics](../analysis/evidence/FRONTEND-CAR-GRAPHICS.md)).",
+   "fidelity_scope": "Sets the active renderer viewport, prepares a 13-dword view configuration, and passes renderer buffer base coordinator `+0x16c0` to `FUN_004234f0`; stores its returned pointer at coordinator `+0x16c8`. Reads the car graphics and shadow settings, overriding them in the Time Trial: shadow forced to 2 and graphics 0 drawn as 1 (`0x41eedd..0x41eeee`; native `race_view_car_graphics`, [car graphics](../analysis/evidence/FRONTEND-CAR-GRAPHICS.md#normal-outside-the-time-trial-mcr-17)).",
    "id": "fn_0041ed10",
    "implementation": "partial",
    "known_divergences": [],

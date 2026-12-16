@@ -1528,6 +1528,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FRONTEND-CAR-GRAPHICS.md",
      "analysis/evidence/FRONTEND-GHOST.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md"
     ]
@@ -3031,6 +3032,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FRONTEND-CAR-GRAPHICS.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
      "analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md",
@@ -10069,7 +10071,7 @@
      "fidelity_status": "NONE",
      "fidelity_text": "`BOUNDED` (one prepared EMP encounter: P1 pre-HUD viewport 0 of 140,800 mismatches, P0 outside HUD boxes 0, seven ticks)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Reconstructed layer code selection `0x6` (ground layer 0) vs `0x4` (elevated layer > 0) and aligned projection bounds to 640-pixel screen coordinates (`bounds.x_origin + bounds.width / 2` matching `course.camera[0]`). Decodes native visibility map across all 35 Liga courses. A captured EMP target draw exposed one differing pixel; target wheel-byte quantization removed it in seven sampled registered pre-HUD overlaps ([evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md#target-wheel-byte-quantization-rounds-184187)). The full-viewport comparison of the same seven ticks finds no scene mismatch outside the three HUD boxes in the P0 view and none in the P1 view ([evidence](../analysis/evidence/MCR-13-FULLFRAME-VIEWPORT.md)); one encounter only.",
+     "limitations": "Reconstructed layer code selection `0x6` (ground layer 0) vs `0x4` (elevated layer > 0) and aligned projection bounds to 640-pixel screen coordinates (`bounds.x_origin + bounds.width / 2` matching `course.camera[0]`). Decodes native visibility map across all 35 Liga courses. A captured EMP target draw exposed one differing pixel; target wheel-byte quantization removed it in seven sampled registered pre-HUD overlaps ([evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md#target-wheel-byte-quantization-rounds-184187)). The full-viewport comparison of the same seven ticks finds no scene mismatch outside the three HUD boxes in the P0 view and none in the P1 view ([evidence](../analysis/evidence/MCR-13-FULLFRAME-VIEWPORT.md)); one encounter only. MCR-17: the row index is `y >> (level == 2)`, and level 0 keeps span endpoints in pixels (`native_visibility_sample_code` with one column); the Normal Championship and Versus crash frames match ([car graphics](../analysis/evidence/FRONTEND-CAR-GRAPHICS.md#native-results-mcr-17)).",
      "mapping": "one_to_one",
      "native_paths": [
       "src/app/race/viewer.cpp",
@@ -10161,7 +10163,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for canonical A1 mask (`0x74a67a716043d250`); visually aligned across 44 start-grid pairs; airborne placement frame-verified on the dense course-4 jump (the diff panels no longer show an isolated shadow blob; apex 5248 -> 55 px)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Submits `project_native_race_ground_shadow` polygons with layer code `0x7` (ground layer 0) vs `0x5` (elevated layer > 0) and viewport-clamped bounds. The native Swarmer shadow matches 24 isolated original draws with captured inputs and reduces differences in two state-aligned gameplay regions ([evidence](../analysis/evidence/MCR-13-SWARMER-VISUAL.md#swarmer-ground-shadows-round-139)); a World-43 Missile shadow capture observes channel-halving at two prepared moments, and matching the shadow setting yields exact 60\u00d740 projectile crops ([evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md#world-43-missile-shadow-setting-rounds-198200)); broader projectile and visibility cases remain open. One EMP-hit target shadow is captured directly; native target crops improve and match exactly at two later prepared moments ([evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md)). Sloped/moving-turn shadow edges and other target cases remain open. V14 samples body and debris visibility on course 0. A clipped body can leave a visible shadow. Solo races 54 and 80 check 19 and 4 pixels at the left edge. See [shared scene](../analysis/evidence/MCR-15-VIEWS.md#later-starts-and-the-shared-scene).",
+     "limitations": "Submits `project_native_race_ground_shadow` polygons with layer code `0x7` (ground layer 0) vs `0x5` (elevated layer > 0) and viewport-clamped bounds. The native Swarmer shadow matches 24 isolated original draws with captured inputs and reduces differences in two state-aligned gameplay regions ([evidence](../analysis/evidence/MCR-13-SWARMER-VISUAL.md#swarmer-ground-shadows-round-139)); a World-43 Missile shadow capture observes channel-halving at two prepared moments, and matching the shadow setting yields exact 60\u00d740 projectile crops ([evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md#world-43-missile-shadow-setting-rounds-198200)); broader projectile and visibility cases remain open. One EMP-hit target shadow is captured directly; native target crops improve and match exactly at two later prepared moments ([evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md)). Sloped/moving-turn shadow edges and other target cases remain open. The projectile shadow undoes the level scale (`0x413ad9..0x413af0`); native draws projectile meshes and shadows at every level since MCR-17, and the Fun Missile region matches at all three levels ([car graphics](../analysis/evidence/FRONTEND-CAR-GRAPHICS.md#native-results-mcr-17)). V14 samples body and debris visibility on course 0. A clipped body can leave a visible shadow. Solo races 54 and 80 check 19 and 4 pixels at the left edge. See [shared scene](../analysis/evidence/MCR-15-VIEWS.md#later-starts-and-the-shared-scene).",
      "mapping": "one_to_one",
      "native_paths": [
       "src/app/race/scene/projection.cpp",
@@ -10201,7 +10203,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for mode-1 body/wheel rotation across 15 original `0x424278` captures (`compare_mcr10_body_captures.py`: `bounds=eq`, `dy=[0,0]`, `max_abs_dx <= 0.013px`); canonical A1 `mode=0` ground-shadow quad/539-pixel mask (`0x74a67a716043d250`); and the airborne `2560*v118` sun translation against the original course-4 jump frames (body anchor 0 px at all sampled airborne ticks; focused height-step pins in the asset test)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "A separate mode-1 mesh helper reproduces all 2,376 captured Swarmer vertex coordinates and 24 draw bounds with Original-supplied matrices ([evidence](../analysis/evidence/MCR-13-SWARMER-VISUAL.md#mode-1-mesh-projection-round-136)); native matrix composition and resulting imagery remain open. Reproduces mode-2 picker (per-group matrices, `project_native_picker_vehicle`; 16 selector captures, MCR-06 evidence), mode-1 race vehicle, and `mode=0` ground-shadow branches; flag-0 and alternate viewport modes remain unverified.",
+     "limitations": "A separate mode-1 mesh helper reproduces all 2,376 captured Swarmer vertex coordinates and 24 draw bounds with Original-supplied matrices ([evidence](../analysis/evidence/MCR-13-SWARMER-VISUAL.md#mode-1-mesh-projection-round-136)); native matrix composition and resulting imagery remain open. Reproduces mode-2 picker (per-group matrices, `project_native_picker_vehicle`; 16 selector captures, MCR-06 evidence), mode-1 race vehicle, and `mode=0` ground-shadow branches; flag-0 and alternate viewport modes remain unverified. MCR-17: level 0 (Normal) leaves x and y unscaled (`0x4134cf..0x4134f6`) and skips the odd-origin alignment (`0x413d12..0x413d4a`); native `SampleGrid::row_scale_from_good` and the level-aware alignment reproduce the race frames compared at all three levels ([car graphics](../analysis/evidence/FRONTEND-CAR-GRAPHICS.md#native-results-mcr-17)).",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/native_projection.hpp",
@@ -10391,7 +10393,7 @@
       "docs/MCR-06-HANDOFF.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for the mode-1 horizontal branch only, in the single observed RGB565 display mode: 9,381 of 12,570 fully covered pixels exact and the rest within one RGB channel level across eight near-time race pairs. The 2\u00d72 picker branch is `NONE`. The 2\u00d72 branch also draws the Time Trial car at `Excellent` ([car graphics](../analysis/evidence/FRONTEND-CAR-GRAPHICS.md), matched ticks on one course and model).",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the mode-1 horizontal branch only, in the single observed RGB565 display mode: 9,381 of 12,570 fully covered pixels exact and the rest within one RGB channel level across eight near-time race pairs. The 2\u00d72 picker branch is `NONE`. The 2\u00d72 branch also draws the Time Trial car at `Excellent` ([car graphics](../analysis/evidence/FRONTEND-CAR-GRAPHICS.md), matched ticks on one course and model). MCR-17: race frames at Good and Excellent (Championship local-1/2/4, Fun Missile mesh pixels, Versus crash frames at Good) have no differing RGB565 pixel. Level 0 (Normal) skips this routine: covered pixels are written directly.",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
      "limitations": "Other display formats are unverified. The samples are not frame-locked.",
      "mapping": "one_to_one",
@@ -10521,15 +10523,16 @@
      "evidence_docs": [
       "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md"
      ],
-     "fidelity_status": "NONE",
-     "fidelity_text": "`NONE`",
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the race frames compared in MCR-17 at all three levels: Championship local-1, local-2 and local-4 at ticks 0/360/480 and the Versus seven-CPU crash frames at eleven ticks have no differing RGB565 pixel ([car graphics](../analysis/evidence/FRONTEND-CAR-GRAPHICS.md#native-results-mcr-17))",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The viewer supplies centered offsets, not captured runtime values.",
+     "limitations": "The viewer supplies centered offsets, not captured runtime values. Layered-course frames outside the Time Trial are not compared at Normal.",
      "mapping": "one_to_one",
      "native_paths": [
-      "include/mcr/render/native_projection.hpp"
+      "src/render/native_projection.cpp",
+      "src/app/race/scene/projection.cpp"
      ],
-     "responsibility": "Mode-2 viewport placement and clipping.",
+     "responsibility": "Viewport placement of a projected model. At car graphics level 0 (Normal) it adds the offsets `+0xc`/`+0x10` to the bounds origin without clipping and rejects the model when y+h<0, x+w<0, x\u2265width or y\u2265height (`0x4156c6..0x41576f`). Levels 1 and 2 clip the bounding box (`0x415770`, `0x4158a0`); mode 2 places the selector preview.",
      "row_index": 140,
      "section": "Vehicle rendering (MCR-05/06)"
     }
@@ -11432,7 +11435,7 @@
       "src/app/race/scene/other_cars.cpp",
       "src/app/race/scene/presentation.cpp"
      ],
-     "responsibility": "Sets the active renderer viewport, prepares a 13-dword view configuration, and passes renderer buffer base coordinator `+0x16c0` to `FUN_004234f0`; stores its returned pointer at coordinator `+0x16c8`. Reads the car graphics and shadow settings, overriding them in the Time Trial ([car graphics](../analysis/evidence/FRONTEND-CAR-GRAPHICS.md)).",
+     "responsibility": "Sets the active renderer viewport, prepares a 13-dword view configuration, and passes renderer buffer base coordinator `+0x16c0` to `FUN_004234f0`; stores its returned pointer at coordinator `+0x16c8`. Reads the car graphics and shadow settings, overriding them in the Time Trial: shadow forced to 2 and graphics 0 drawn as 1 (`0x41eedd..0x41eeee`; native `race_view_car_graphics`, [car graphics](../analysis/evidence/FRONTEND-CAR-GRAPHICS.md#normal-outside-the-time-trial-mcr-17)).",
      "row_index": 163,
      "section": "Vehicle rendering (MCR-05/06)"
     }
@@ -17507,7 +17510,6 @@
   "include/mcr/render/native_projection.hpp": [
    "fn_004138d0",
    "fn_00413a60",
-   "fn_004156c0",
    "fn_00417830"
   ],
   "include/mcr/render/time_trial_hud.hpp": [
@@ -17667,6 +17669,7 @@
   "src/app/race/scene/projection.cpp": [
    "fn_004138d0",
    "fn_00413a10",
+   "fn_004156c0",
    "fn_00417830"
   ],
   "src/audio/race_audio_controls.cpp": [
@@ -17740,6 +17743,7 @@
    "fn_00413a60",
    "fn_00413e40",
    "fn_004155b0",
+   "fn_004156c0",
    "fn_00416470",
    "fn_00416f50",
    "fn_004176d0",
@@ -17997,7 +18001,6 @@
   "include/mcr/render/native_projection.hpp": [
    "fn_004138d0",
    "fn_00413a60",
-   "fn_004156c0",
    "fn_00417830"
   ],
   "include/mcr/render/native_scanline.hpp": [
@@ -18247,6 +18250,7 @@
   "src/app/race/scene/projection.cpp": [
    "fn_004138d0",
    "fn_00413a10",
+   "fn_004156c0",
    "fn_00417830"
   ],
   "src/app/race/viewer.cpp": [
@@ -18359,6 +18363,7 @@
    "fn_00413a60",
    "fn_00413e40",
    "fn_004155b0",
+   "fn_004156c0",
    "fn_00416470",
    "fn_00416f50",
    "fn_004176d0",
@@ -18649,7 +18654,7 @@
   "include/mcr/render/frontend_course_preview.hpp": 2,
   "include/mcr/render/material_diagnostic.hpp": 3,
   "include/mcr/render/native_ghost_blend.hpp": 1,
-  "include/mcr/render/native_projection.hpp": 3,
+  "include/mcr/render/native_projection.hpp": 2,
   "include/mcr/render/native_scanline.hpp": 1,
   "include/mcr/render/native_visibility_runs.hpp": 1,
   "include/mcr/render/orbit_camera.hpp": 1,
@@ -18708,7 +18713,7 @@
   "src/app/race/scene/other_cars.cpp": 2,
   "src/app/race/scene/presentation.cpp": 2,
   "src/app/race/scene/projectiles.cpp": 2,
-  "src/app/race/scene/projection.cpp": 2,
+  "src/app/race/scene/projection.cpp": 3,
   "src/app/race/viewer.cpp": 1,
   "src/app/race_session.cpp": 1,
   "src/audio/combat_cues.cpp": 1,
@@ -18732,7 +18737,7 @@
   "src/render/native/face_rasterizer.cpp": 3,
   "src/render/native/scanline_pass.cpp": 3,
   "src/render/native_drive_scene.cpp": 3,
-  "src/render/native_projection.cpp": 9,
+  "src/render/native_projection.cpp": 10,
   "src/render/native_scanline.cpp": 1,
   "src/render/native_visibility_runs.cpp": 12,
   "src/render/orbit_camera.cpp": 1,

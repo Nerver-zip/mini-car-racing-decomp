@@ -11,6 +11,18 @@ tags:
 
 # Project handoff
 
+**MCR-17 (car graphics parity) is in review in PR #29.** All three
+Options levels now draw as in the original. Outside the Time Trial,
+Normal uses a one-sample grid with unclipped placement and direct
+writes. The Time Trial still draws Normal as Good. Projectile meshes
+and shadows are drawn at Excellent instead of a white marker. The level
+is one `SampleGrid` (`include/mcr/render/sample_grid.hpp`). Compared
+Championship (one, two and four views), Versus crash and Fun Missile
+frames have no differing pixel at any level. See the
+[car graphics evidence](../analysis/evidence/FRONTEND-CAR-GRAPHICS.md#native-results-mcr-17).
+The setting is local and cosmetic, outside the simulation and the LAN
+protocol. Open item: a layered course outside the Time Trial at Normal.
+
 **MCR-16 was validated by the owner on 2026-12-16 (PR #28).** The
 [paired reference](../analysis/evidence/MCR-16-NETWORK.md) covers
 lobby roles, Versus, timed and scored Fun matches and Championship
