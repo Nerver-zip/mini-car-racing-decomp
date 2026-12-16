@@ -116,7 +116,7 @@ def seeded_profile(seed):
     """
     data = bytearray(0x1a54)
     data[0:4] = seed.get("car_graphics", 1).to_bytes(4, "little")
-    data[4:8] = (1).to_bytes(4, "little")      # alpha shadows off
+    data[4:8] = seed.get("shadow", 1).to_bytes(4, "little")  # 1 off, 2 realistic
     data[8] = 1
     data[0xa] = 100
     players = (list(seed["players"]) + [-1] * 4)[:4]

@@ -42,9 +42,9 @@ def pack_channels(channels):
 
 def setup(out: Path, difficulty: str, count: int, profile: bytes):
     name = next(k for k, v in local.CASES.items() if v == (difficulty, count))
-    root = local.capture.DIRECTORY / name
+    root = local.capture.DIRECTORY / local.run_name(name)
     ids = []
-    for path in (root, root.with_name(name + "-repeat")):
+    for path in (root, root.with_name(root.name + "-repeat")):
         run = local.observe(path, name)[0]
         manifest = json.loads((path / "plan.json").read_text())
         require(manifest["profile_sha256"] == sha256(profile).hexdigest(),
@@ -143,7 +143,7 @@ def frame_regions(original, native, count):
 
 
 def compare_frames(out: Path, report: dict):
-    root = local.capture.DIRECTORY / report["case"]
+    root = local.capture.DIRECTORY / local.run_name(report["case"])
     count = report["seats"]
     for tick in report["samples"]:
         frame = Path("qa-io/frames_full") / f"frame_full_{tick:06d}.ppm"

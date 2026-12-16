@@ -3,6 +3,7 @@ import argparse
 from hashlib import sha256
 from itertools import groupby
 import json
+import os
 from pathlib import Path
 
 from . import championship_capture as campaign, versus_capture as capture
@@ -33,6 +34,18 @@ KEYS = {
     ("hard", 4): ('111155915191595959115', '111151111591591111111', '111191111195951111111', '111199519151959519519'),
 
 }
+# MCR-17: Options profile dwords 0 (Car Graphics) and 1 (realistic shadow).
+# Non-default values seed both the original and the native profile and keep
+# their own run directories beside the default pairs.
+CAR_GRAPHICS = int(os.environ.get("MCR_QA_CAR_GRAPHICS", "1"))
+CAR_SHADOW = int(os.environ.get("MCR_QA_CAR_SHADOW", "1"))
+
+
+def run_name(name):
+    suffix = "" if CAR_GRAPHICS == 1 else f"-cg{CAR_GRAPHICS}"
+    return name + suffix + ("" if CAR_SHADOW == 1 else f"-sh{CAR_SHADOW}")
+
+
 CASES = {(NAME if (level, count) == ("easy", 2) else f"championship-local-{count}-{level}"):
          (level, count) for level, count in KEYS}
 
@@ -92,8 +105,13 @@ def profile(count):
         bindings = [row for row in bindings if row[1] < 4]
         bindings += [[3, 0, 0x18], [3, 1, 0x2c], [3, 2, 0x16], [3, 3, 0x2d]]
     names = ("Alpha", "Bravo", "Charlie", "Delta")
-    return dict(drivers=[[names[i], i] for i in range(count)],
+    seed = dict(drivers=[[names[i], i] for i in range(count)],
                 players=list(range(count)) + [-1]*(4-count), bindings=bindings)
+    if CAR_GRAPHICS != 1:
+        seed["car_graphics"] = CAR_GRAPHICS
+    if CAR_SHADOW != 1:
+        seed["shadow"] = CAR_SHADOW
+    return seed
 
 
 def plan(name, shim):
@@ -168,7 +186,7 @@ def main():
     parser.add_argument("--dat", type=Path, default=DEFAULT_DAT)
     args = parser.parse_args()
     name = next(k for k, v in CASES.items() if v == (args.difficulty, args.players))
-    root = capture.DIRECTORY / (name + ("-repeat" if args.second else ""))
+    root = capture.DIRECTORY / (run_name(name) + ("-repeat" if args.second else ""))
     if args.action == "capture":
         capture.capture_observation(root, *plan(name, digest(capture.SHIM_DLL)),
                                     profile=capture.load_seeded_profile(profile(args.players)))
