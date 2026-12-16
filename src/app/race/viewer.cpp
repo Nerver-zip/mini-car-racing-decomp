@@ -127,7 +127,7 @@ Viewer::Viewer(const Options &options, FrontendRaceRecord *record, SDL_Window *w
       playback(options), dat(options.dat_path),
       dialogs(prepare_dialogs(options, dat, grid_session, playback.original.has_value())),
       record_ticks(options.best_record_ticks), record_centis(options.best_time_centis),
-      samples(options.car_graphics == 2U ? render::kExcellentSamples : render::kGoodSamples),
+      samples(race_sample_grid(options)),
       wheel_texture(load_wheel_texture(options)),
       smoke_noise_table(load_smoke_noise_table(options)),
       weapon_lookup_result(render::load_pinned_weapon_visual_lookup(options.executable_path)),

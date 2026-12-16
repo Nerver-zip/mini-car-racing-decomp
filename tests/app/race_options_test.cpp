@@ -91,8 +91,30 @@ int main() try {
     launch.master_volume = 101;
     reject(launch, "--master-volume");
     launch.master_volume = 50;
+    // All three settings reach the viewer; only the Time Trial lifts Normal.
+    launch.course = 3;
+    for (const auto quality : {CarGraphicsQuality::normal, CarGraphicsQuality::good,
+                               CarGraphicsQuality::excellent}) {
+        const auto level = static_cast<unsigned>(quality);
+        launch.car_graphics = quality;
+        launch.record.fun_session.reset();
+        compare(launch);
+        const auto trial = race::frontend_options(launch, {}, {});
+        launch.record.versus.emplace();
+        compare(launch);
+        const auto versus = race::frontend_options(launch, {}, {});
+        launch.record.versus.reset();
+        if (!trial.time_trial || trial.car_graphics != level || versus.time_trial ||
+            versus.car_graphics != level ||
+            race::race_sample_grid(trial) != mcr::render::SampleGrid::for_level(level == 0U ? 1U : level) ||
+            race::race_sample_grid(versus) != mcr::render::SampleGrid::for_level(level))
+            throw std::runtime_error("car graphics did not reach the race view grid");
+    }
     launch.car_graphics = static_cast<CarGraphicsQuality>(3);
     reject(launch, "--car-graphics");
+    // A value-initialized launch keeps the frontend default.
+    if (RaceLaunch{}.car_graphics != CarGraphicsQuality::good)
+        throw std::runtime_error("RaceLaunch defaults to a non-Good car graphics level");
     return 0;
 } catch (const std::exception &error) {
     std::cerr << error.what() << '\n';

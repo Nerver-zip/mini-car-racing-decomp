@@ -46,6 +46,17 @@ struct SampleGrid {
     friend constexpr bool operator==(SampleGrid, SampleGrid) noexcept = default;
 };
 
+// The level the race view uses for a stored "Car Graphics" setting.
+// FUN_0041ed10 reads profile dword 0 (0x41eece) and, when coordinator
+// +0x16d8 == 1 (the Time Trial, set at 0x422303), turns a stored 0 into 1
+// (0x41eedd..0x41eeee) before storing it in view +0x40c (0x41ef92). Every
+// other mode keeps the stored value. Levels above 2 are not produced by the
+// Options dialog; they keep the Good grid in for_level.
+[[nodiscard]] constexpr std::uint32_t race_view_car_graphics(std::uint32_t stored,
+                                                             bool time_trial) noexcept {
+    return time_trial && stored == 0U ? 1U : stored;
+}
+
 inline constexpr SampleGrid kNormalSamples = SampleGrid::for_level(0U);
 inline constexpr SampleGrid kGoodSamples = SampleGrid::for_level(1U);
 inline constexpr SampleGrid kExcellentSamples = SampleGrid::for_level(2U);

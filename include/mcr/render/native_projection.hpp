@@ -221,6 +221,19 @@ void scale_race_sample_rows(std::span<float, 16U> row_major,
     std::int32_t offset_x,
     std::int32_t offset_y) noexcept;
 
+// Applies the level-0 ("Normal") FUN_004156c0 placement (0x4156c6..0x41576f).
+// The bounds origin moves by the offsets; vertices stay relative to it and
+// nothing is clipped, because the face rasterizers clip each span to the
+// viewport (renderer +0x290 rows, +0x294 columns). Returns false, leaving the
+// projection placed, when the bounds lie wholly outside the viewport:
+// y + h < 0, x + w < 0, x >= width or y >= height.
+[[nodiscard]] bool apply_native_main_viewport_mode0(
+    NativePickerProjection& projection,
+    std::int32_t viewport_width,
+    std::int32_t viewport_height,
+    std::int32_t offset_x,
+    std::int32_t offset_y) noexcept;
+
 // Applies mode-1 FUN_004156c0 placement and viewport clipping. The horizontal
 // offset is doubled before positioning because the intermediate target is
 // twice the logical viewport width; vertical placement uses one row per pixel.

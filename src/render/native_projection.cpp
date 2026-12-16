@@ -889,6 +889,25 @@ void scale_race_sample_rows(std::span<float, 16U> row_major,
             row_major[row * 4U + column] *= samples.row_scale_from_good(row);
 }
 
+bool apply_native_main_viewport_mode0(
+    NativePickerProjection& projection,
+    std::int32_t viewport_width,
+    std::int32_t viewport_height,
+    std::int32_t offset_x,
+    std::int32_t offset_y) noexcept {
+    auto& bounds = projection.bounds;
+    // 0x4156d4..0x41573a: origin = offset + bounds origin, in pixels. The
+    // original adds it to every vertex; native vertices stay relative to
+    // the bounds origin, which the rasterizer adds back.
+    bounds.x_origin = wrap_add(bounds.x_origin, offset_x);
+    bounds.y_origin = wrap_add(bounds.y_origin, offset_y);
+    // 0x41571a..0x41576f: signed rejects, in this order.
+    if (wrap_add(bounds.y_origin, bounds.height) < 0) return false;
+    if (wrap_add(bounds.x_origin, bounds.width) < 0) return false;
+    if (bounds.x_origin >= viewport_width) return false;
+    return bounds.y_origin < viewport_height;
+}
+
 bool apply_native_main_viewport_mode1(
     NativePickerProjection& projection,
     std::int32_t viewport_width,
