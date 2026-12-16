@@ -136,7 +136,7 @@ void OriginalDrive::capture(const std::filesystem::path &directory,
                 const auto &projection = *drive.qa_target_projection;
                 trace << "target_projection=" << projection.bounds.x_origin << ','
                       << projection.bounds.y_origin << ',' << projection.bounds.width << ','
-                      << projection.bounds.height << " rows=" << projection.vertical_samples
+                      << projection.bounds.height << " rows=" << projection.samples.vertical
                       << '\n';
                 for (std::size_t i = 0; i < projection.vertices.size(); ++i) {
                     const auto &vertex = projection.vertices[i];

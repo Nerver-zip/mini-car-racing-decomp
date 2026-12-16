@@ -211,6 +211,13 @@ struct NativeSkidWheelTrail {
 [[nodiscard]] std::optional<std::uint16_t> native_visibility_mode1_code(
     const NativeVisibilityRuns& runs, std::int32_t top, std::int32_t x2,
     std::int32_t y) noexcept;
+// Same lookup for `columns` horizontal samples per pixel. FUN_004137a0 doubles
+// the span endpoints for levels 1 and 2 (0x413815..0x413831) and leaves them
+// in screen pixels at level 0; the face rasterizers take the first run whose
+// endpoint is >= x (0x41473a..0x41474f, 0x414be3..0x414bf8).
+[[nodiscard]] std::optional<std::uint16_t> native_visibility_sample_code(
+    const NativeVisibilityRuns& runs, std::int32_t top, std::int32_t x,
+    std::int32_t y, std::int32_t columns) noexcept;
 
 // Apply the RGB565 half-intensity branch of FUN_00417050 to a projected
 // polygon and its row runs. This is a bounded software surface operation.

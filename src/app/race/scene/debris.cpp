@@ -27,7 +27,7 @@ namespace mcr::app::race {
     std::span<const render::DestructionParticle> particles, std::span<const float, 16U> main_matrix,
     std::span<const float, 16U> face_orientation_matrix, std::array<std::int32_t, 3U> light,
     std::span<const float, 16U> projection_matrix, std::array<float, 2U> course_offsets,
-    std::array<std::int32_t, 2U> raster_camera, std::size_t sample_rows,
+    std::array<std::int32_t, 2U> raster_camera, render::SampleGrid samples,
     std::vector<render::NativeRaceDebris> *deferred, std::int32_t owner_depth) {
     struct ScreenVertex {
         double x{};
@@ -90,7 +90,7 @@ namespace mcr::app::race {
             for (std::size_t column = 0U; column < 4U; ++column) {
                 projection_8_8[row * 4U + column] = render::native_projection_coefficient_to_8_8(
                     static_cast<float>(matrix[row * 4U + column]) *
-                    (row == 1U ? static_cast<float>(sample_rows) : 1.0F));
+                    samples.row_scale_from_good(row));
             }
         }
         // FUN_00413700 passes the per-vertex-group flag to FUN_00413a60.
@@ -126,14 +126,14 @@ namespace mcr::app::race {
                 return std::bit_cast<std::int32_t>(transformed);
             };
             auto &out = projected[vertex_index];
-            // FUN_00413700 selects mode 1 for this race path. FUN_004156c0
-            // bounds the horizontal supersample grid at 2x, and
-            // FUN_004137a0/FUN_00414d00 resolve each horizontal pair to one
-            // output pixel. The final screen-space X displacement is half
-            // the projected 16.16 value; vertical displacement is unchanged.
-            out.x = origin_x + static_cast<double>(transform_row(0U)) / 131072.0;
+            // FUN_00413700 uses the view's sample grid for this race path.
+            // FUN_004156c0 bounds the grid, and levels 1 and 2 resolve it to
+            // one output pixel (FUN_004137a0/FUN_00414d00). Screen
+            // displacement is the projected 16.16 value over the grid size.
+            out.x = origin_x + static_cast<double>(transform_row(0U)) /
+                                   (65536.0 * static_cast<double>(samples.horizontal));
             out.y = origin_y - static_cast<double>(transform_row(1U)) /
-                                   (65536.0 * static_cast<double>(sample_rows));
+                                   (65536.0 * static_cast<double>(samples.vertical));
             out.depth = transform_row(2U);
         }
         std::optional<render::NativeVisibilityRuns> particle_visibility;
@@ -236,11 +236,13 @@ namespace mcr::app::race {
             std::array<std::int32_t, 4U> vertex_depths{};
             for (std::size_t corner = 0U; corner < face.corner_count; ++corner) {
                 const auto &source = projected[face.vertex_indices[corner]];
-                // The pinned mode-1 path stores projected geometry in the
-                // horizontal 2x sample buffer before FUN_00414d00 resolves
-                // each pair to the DirectDraw target.
-                const double fixed_x = std::trunc(source.x * 2.0 * 65536.0);
-                const double integer_y = std::trunc(source.y * static_cast<double>(sample_rows));
+                // Levels 1 and 2 store projected geometry in the sample
+                // buffer before FUN_00414d00 resolves it to the DirectDraw
+                // target; level 0 draws into the target directly.
+                const double fixed_x =
+                    std::trunc(source.x * static_cast<double>(samples.horizontal) * 65536.0);
+                const double integer_y =
+                    std::trunc(source.y * static_cast<double>(samples.vertical));
                 if (!std::isfinite(fixed_x) || fixed_x < std::numeric_limits<std::int32_t>::min() ||
                     fixed_x > std::numeric_limits<std::int32_t>::max() ||
                     integer_y < std::numeric_limits<std::int16_t>::min() ||
@@ -287,18 +289,21 @@ namespace mcr::app::race {
                          return lhs.face_order > rhs.face_order;
                      });
 
-    if (width == 0U || height == 0U || width > std::numeric_limits<std::size_t>::max() / 2U ||
-        width * 2U > std::numeric_limits<std::size_t>::max() / height) {
+    const auto columns = static_cast<std::size_t>(samples.horizontal);
+    const auto rows = static_cast<std::size_t>(samples.vertical);
+    if (width == 0U || height == 0U || width > std::numeric_limits<std::size_t>::max() / 4U ||
+        width * 4U > std::numeric_limits<std::size_t>::max() / height) {
         return 0U;
     }
     if (faces.empty())
         return 0U;
-    const auto render_width = width * 2U;
-    const auto render_height = height * sample_rows;
+    const auto render_width = width * columns;
+    const auto render_height = height * rows;
     const auto sample_count = render_width * render_height;
     std::vector<std::uint16_t> sample_pixels(sample_count, 0U);
     std::vector<std::uint8_t> sample_covered(sample_count, 0U);
-    std::vector<std::uint32_t> packed_pairs(deferred || sample_rows == 2 ? 0 : width * height, 0U);
+    std::vector<std::uint32_t> packed_pairs(
+        deferred || samples != render::kGoodSamples ? 0 : width * height, 0U);
     render::SampleBounds bounds;
     std::size_t drawn = 0U;
     auto active_record = std::numeric_limits<std::size_t>::max();
@@ -316,16 +321,14 @@ namespace mcr::app::race {
                 {part.x, part.y, part.z});
             if (projected) {
                 const auto depth = projected.point.depth;
-                render::NativeRaceDebris piece{depth, depth > owner_depth, {}};
+                render::NativeRaceDebris piece{depth, depth > owner_depth, {}, !samples.resolved()};
                 const auto sample = [&](std::size_t i) {
                     return sample_covered[i] ? sample_pixels[i] : std::uint16_t{};
                 };
-                bounds.each_pixel(width, sample_rows, [&](auto pixel, auto top, auto bottom) {
-                    if (sample_covered[top] || sample_covered[top + 1] || sample_covered[bottom] ||
-                        sample_covered[bottom + 1])
+                bounds.each_pixel(width, samples, [&](auto pixel, const auto &at) {
+                    if (render::SampleBounds::any(sample_covered, at))
                         piece.pixels.push_back(
-                            {pixel,
-                             {sample(top), sample(top + 1), sample(bottom), sample(bottom + 1)}});
+                            {pixel, {sample(at[0]), sample(at[1]), sample(at[2]), sample(at[3])}});
                 });
                 drawn += piece.pixels.size();
                 if (!piece.pixels.empty()) deferred->push_back(std::move(piece));
@@ -335,7 +338,18 @@ namespace mcr::app::race {
             active_record = std::numeric_limits<std::size_t>::max();
             return;
         }
-        if (sample_rows == 2U) {
+        if (!samples.resolved()) {
+            // Level 0 wrote each covered sample straight into the frame.
+            for (std::size_t i = 0U; i < sample_count; ++i) {
+                if (sample_covered[i] == 0U) continue;
+                pixels[i] = sample_pixels[i];
+                ++drawn;
+            }
+            std::fill(sample_covered.begin(), sample_covered.end(), 0U);
+            active_record = std::numeric_limits<std::size_t>::max();
+            return;
+        }
+        if (rows == 2U) {
             for (std::size_t i = 0U; i < sample_count; ++i) {
                 if (sample_covered[i] == 0U) sample_pixels[i] = 0U;
                 if (sample_pixels[i] != 0U) ++drawn;
@@ -406,9 +420,9 @@ namespace mcr::app::race {
                     if (face.visibility_index >= 0) {
                         const auto &visibility =
                             visibility_sets[static_cast<std::size_t>(face.visibility_index)];
-                        const auto code = render::native_visibility_mode1_code(
+                        const auto code = render::native_visibility_sample_code(
                             visibility.runs, visibility.top, x,
-                            span.y / static_cast<std::int32_t>(sample_rows));
+                            span.y / samples.vertical, samples.horizontal);
                         if (!code || (*code & face.visibility_mask) != 0U) {
                             packed_uv += span.packed_uv_step;
                             continue;

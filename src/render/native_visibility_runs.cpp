@@ -200,10 +200,17 @@ std::optional<NativeVisibilityMap> decode_native_visibility_map(
 std::optional<std::uint16_t> native_visibility_mode1_code(
     const NativeVisibilityRuns& runs, std::int32_t top, std::int32_t x2,
     std::int32_t y) noexcept {
+    return native_visibility_sample_code(runs, top, x2, y, 2);
+}
+
+std::optional<std::uint16_t> native_visibility_sample_code(
+    const NativeVisibilityRuns& runs, std::int32_t top, std::int32_t x,
+    std::int32_t y, std::int32_t columns) noexcept {
     const auto row = static_cast<std::int64_t>(y) - top;
     if (row < 0 || static_cast<std::uint64_t>(row) >= runs.rows.size()) return std::nullopt;
     for (const auto& run : runs.rows[static_cast<std::size_t>(row)]) {
-        if (static_cast<std::int64_t>(x2) <= static_cast<std::int64_t>(run.right_x)*2)
+        if (static_cast<std::int64_t>(x) <=
+            static_cast<std::int64_t>(run.right_x) * columns)
             return run.code;
     }
     return std::nullopt;

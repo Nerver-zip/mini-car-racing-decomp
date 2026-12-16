@@ -95,7 +95,7 @@ void RaceCompositor::draw_projectiles() {
                                                           : art.emp_missile_mesh;
         if ((rendered_shot.weapon_id == 5 || rendered_shot.weapon_id == 3 ||
              rendered_shot.weapon_id == 1 || rendered_shot.weapon_id == 6) &&
-            mesh && viewer.sample_rows == 1) {
+            mesh && viewer.samples.vertical == 1) {
             const auto angles =
                 render::original_weapon_mesh_angles(shot.direction, rendered_shot.follows_ground,
                                                     rendered_shot.visual_ground_correction);
@@ -113,24 +113,27 @@ void RaceCompositor::draw_projectiles() {
                 std::array<std::int32_t, 12U> transform{}, orientation{};
                 for (std::size_t j = 0; j < 12U; ++j) {
                     transform[j] = render::native_projection_coefficient_to_8_8(
-                        static_cast<float>(composed[j]));
+                        static_cast<float>(composed[j]) * viewer.samples.row_scale_from_good(j / 4U));
                     orientation[j] = render::native_projection_coefficient_to_8_8(
                         static_cast<float>(orientation_composed[j]));
                 }
                 const std::array<std::int32_t, 2U> screen{{(*origin)[0] - viewer.course.camera[0],
                                                            (*origin)[1] - viewer.course.camera[1]}};
                 const auto projection =
-                    render::project_original_weapon_mesh_mode1(mesh->vertices, transform);
+                    render::project_original_weapon_mesh_mode1(mesh->vertices, transform,
+                                                               viewer.samples);
                 std::optional<render::NativeVisibilityRuns> cover;
                 std::int32_t cover_top = 0;
                 bool can_draw = static_cast<bool>(projection);
                 if (projection && viewer.course.visibility) {
-                    const auto left = screen[0] + projection->bounds_origin[0] / 2;
-                    cover_top = screen[1] + projection->bounds_origin[1];
+                    const auto columns = viewer.samples.horizontal;
+                    const auto rows = viewer.samples.vertical;
+                    const auto left = screen[0] + projection->bounds_origin[0] / columns;
+                    cover_top = screen[1] + projection->bounds_origin[1] / rows;
                     std::int32_t right = left, bottom = cover_top;
                     for (const auto &vertex : projection->vertices) {
-                        right = std::max(right, left + (vertex[0] >> 17) + 2);
-                        bottom = std::max(bottom, cover_top + (vertex[1] >> 16) + 1);
+                        right = std::max(right, left + (vertex[0] >> 16) / columns + 2);
+                        bottom = std::max(bottom, cover_top + (vertex[1] >> 16) / rows + 1);
                     }
                     const auto built = render::build_native_visibility_runs(
                         viewer.course.visibility->grid(), {left, cover_top, right, bottom},
@@ -147,7 +150,7 @@ void RaceCompositor::draw_projectiles() {
                          screen, std::move(cover), cover_top,
                          static_cast<std::uint16_t>(rendered_shot.layer == 0 ? 6U : 4U),
                          after_owner(depth),
-                         depth ? depth.point.depth : 0});
+                         depth ? depth.point.depth : 0, viewer.samples});
                     continue;
                 }
             }

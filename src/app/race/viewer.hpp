@@ -43,8 +43,8 @@ struct Viewer {
     std::optional<std::int32_t> record_ticks;
     int record_centis;
 
-    // "Excellent" car graphics resolves 2x2 samples.
-    const std::int32_t sample_rows;
+    // Race mesh sample grid chosen by the Options "Car Graphics" level.
+    const render::SampleGrid samples;
     const std::optional<render::PinnedWheelTexture> wheel_texture;
     const render::PinnedSmokeNoiseTable smoke_noise_table;
     const render::PinnedWeaponVisualResult weapon_lookup_result;

@@ -134,6 +134,8 @@ struct NativeRaceWeaponMesh {
     std::uint16_t visibility_mask{};
     bool after_car{};
     std::int32_t scene_depth{};
+    // The view's race sample grid; the transform is already scaled to it.
+    SampleGrid samples{};
 };
 
 // Type-0 debris is rasterized per piece. Keep only covered samples so
@@ -146,6 +148,8 @@ struct NativeRaceDebris {
     std::int32_t scene_depth{};
     bool after_car{};
     std::vector<Pixel> pixels;
+    // Level 0: the first sample is written as is, without the resolve.
+    bool direct{};
 };
 
 // The local car splits the scene queue into two phases. Versus opponents

@@ -1,8 +1,10 @@
 #pragma once
 
 #include "mcr/render/native_ghost_blend.hpp"
+#include "mcr/render/sample_grid.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -30,36 +32,57 @@ struct SampleBounds {
             std::fill_n(mask.data() + y * pitch + left, right - left + 1, 0);
     }
 
-    template <class Visit> void each_pixel(std::size_t width, std::size_t rows, Visit visit) const {
+    // Visits each destination pixel touched by the bounds with the indices of
+    // its samples in a buffer `width * grid.horizontal` samples wide: left
+    // top, right top, left bottom, right bottom. Missing samples repeat the
+    // available ones, so a 2x1 pixel is {a, b, a, b} and a 1x1 pixel {a, a, a, a}.
+    template <class Visit>
+    void each_pixel(std::size_t width, SampleGrid grid, Visit visit) const {
         if (empty())
             return;
+        const auto columns = static_cast<std::size_t>(grid.horizontal);
+        const auto rows = static_cast<std::size_t>(grid.vertical);
+        const auto pitch = width * columns;
         for (auto y = top / rows; y <= bottom / rows; ++y) {
-            for (auto x = left / 2; x <= right / 2; ++x) {
-                const auto first = (y * rows * width + x) * 2;
-                visit(y * width + x, first, rows == 2 ? first + 2 * width : first);
+            for (auto x = left / columns; x <= right / columns; ++x) {
+                const auto first = y * rows * pitch + x * columns;
+                const auto second = first + columns - 1U;
+                const auto below = rows == 2U ? pitch : 0U;
+                visit(y * width + x,
+                      std::array<std::size_t, 4>{first, second, first + below, second + below});
             }
         }
     }
     // Zero samples leave the destination untouched. Duplicating the horizontal
     // pair on a 2x1 surface gives the same integer channel average as resolving
     // those two samples once. The Time Trial ghost has its own half-opacity pass.
-    void composite(std::span<std::uint16_t> pixels, std::size_t surface_width,
-                   std::size_t race_rows, std::span<const std::uint16_t> supersample_pixels,
+    // Level 0 has no resolve: each covered sample is the pixel (0x41389d).
+    void composite(std::span<std::uint16_t> pixels, std::size_t surface_width, SampleGrid grid,
+                   std::span<const std::uint16_t> supersample_pixels,
                    std::span<const std::uint8_t> covered, bool opaque) const {
         const auto sample = [&](std::size_t i) {
             return covered[i] ? supersample_pixels[i] : std::uint16_t{};
         };
-        each_pixel(surface_width, race_rows, [&](auto index, auto top, auto bottom) {
+        each_pixel(surface_width, grid, [&](auto index, const auto &at) {
             auto &destination = pixels[index];
-            const std::array values{sample(top), sample(top + 1), sample(bottom),
-                                    sample(bottom + 1)};
+            if (!grid.resolved()) {
+                if (covered[at[0]])
+                    destination = supersample_pixels[at[0]];
+                return;
+            }
+            const std::array values{sample(at[0]), sample(at[1]), sample(at[2]), sample(at[3])};
             if (opaque)
                 destination = native_opaque_car_2x2_rgb565(values, destination);
-            else if (race_rows == 2)
+            else if (grid.vertical == 2)
                 destination = native_ghost_2x2_rgb565(values, destination);
             else
                 destination = native_ghost_rgb565(values[0], values[1], destination);
         });
+    }
+    // Whether any sample of a pixel is covered.
+    [[nodiscard]] static bool any(std::span<const std::uint8_t> covered,
+                                  const std::array<std::size_t, 4> &at) noexcept {
+        return covered[at[0]] || covered[at[1]] || covered[at[2]] || covered[at[3]];
     }
 };
 

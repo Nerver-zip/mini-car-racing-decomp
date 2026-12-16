@@ -53,7 +53,8 @@ constexpr std::array<std::uint32_t, 16U> captured_a1_face_orientation_matrix_bit
 [[nodiscard]] bool apply_race_viewport(render::NativePickerProjection &projection,
                                        std::int32_t width, std::int32_t height,
                                        std::int32_t offset_x, std::int32_t offset_y) {
-    return projection.vertical_samples == 2
+    // FUN_004156c0 has one placement and clipping path per level.
+    return projection.samples.vertical == 2
                ? render::apply_native_picker_viewport_mode2(projection, width, height, offset_x,
                                                             offset_y)
                : render::apply_native_main_viewport_mode1(projection, width, height, offset_x,

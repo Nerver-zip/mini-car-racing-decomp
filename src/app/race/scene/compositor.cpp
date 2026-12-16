@@ -57,7 +57,7 @@ void RaceCompositor::draw_projectile_shadows() {
     // Type-0 projectile ground shadows are drawn in the original
     // shadow pass before vehicle and projectile models (r139).
     if ((art.swarmer_mesh || art.missile_mesh || art.homing_mesh || art.emp_missile_mesh) &&
-        viewer.sample_rows == 1 && viewer.course.visibility) {
+        viewer.samples.vertical == 1 && viewer.course.visibility) {
         for (const auto &projectile : visuals.projectile_shots) {
             const auto &mesh = projectile.weapon_id == 5   ? art.swarmer_mesh
                                : projectile.weapon_id == 3 ? art.missile_mesh

@@ -173,8 +173,9 @@ void NativeRenderer::replace_race_opponents(std::vector<NativeRaceOpponent> oppo
     for (const auto &opponent : opponents) {
         if (opponent.scene_index >= impl_->race_opponent_scenes.size() ||
             opponent.projection.vertices.empty() ||
-            (opponent.projection.vertical_samples != 1 &&
-             opponent.projection.vertical_samples != 2))
+            !(opponent.projection.samples ==
+              SampleGrid::for_level(
+                  static_cast<std::uint32_t>(opponent.projection.samples.level()))))
             throw std::invalid_argument("invalid race opponent projection");
     }
     std::stable_sort(opponents.begin(), opponents.end(),
