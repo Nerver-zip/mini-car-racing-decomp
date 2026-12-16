@@ -182,12 +182,33 @@ void LanNavigation::exit(State &state, lan::Reason reason) {
     state.selected_course = 0;
     state.screen = S::main_menu;
     state.confirmation_return = S::main_menu;
-    if (reason != lan::Reason::left && reason != lan::Reason::none) {
+    // A host that ends the league leaves its peers on Game Over, not a notice.
+    if (reason != lan::Reason::left && reason != lan::Reason::none &&
+        reason != lan::Reason::eliminated) {
         state.lan.error = describe(reason);
         state.notice_return = S::main_menu;
         state.screen = S::network_notice;
     }
     *this = {};
+}
+
+void LanNavigation::exit(State &state, const Session &session) {
+    const auto reason = session.reason();
+    if (reason != lan::Reason::eliminated || session.hosting()) {
+        exit(state, reason);
+        return;
+    }
+    // 20261215T224049Z-2648733: the guest leaves its Overall Rating for
+    // Game Over naming only the host's drivers, then Main, with no notice.
+    auto names = lan_host_disqualified(session);
+    exit(state, reason);
+    auto &report = state.post_race;
+    report.promotion.reset();
+    report.eliminated = std::move(names);
+    report.failure_index = 0;
+    report.outcome = PostRaceOutcome::not_qualified;
+    if (!report.eliminated.empty())
+        state.screen = S::not_qualified;
 }
 
 std::uint8_t LanNavigation::slot(const lan::Driver &driver) const noexcept {
@@ -464,6 +485,16 @@ bool LanNavigation::command(State &state, Session &session, A action, std::uint3
 FrontendTransitionResult LanNavigation::act(State &state, Session &session, A action,
                                             std::uint32_t target) {
     const auto from = state.screen;
+    if (from == S::overall_rating && action == A::overall_rating_ok && lan_host_eliminated(session)) {
+        // 0x419d97 on a host with no qualifying seat: end the game for
+        // every peer (0x433df0(2), 0x432180), then show its Game Over.
+        auto report = std::move(state.post_race);
+        session.leave(lan::Reason::eliminated);
+        exit(state, lan::Reason::eliminated);
+        state.post_race = std::move(report);
+        state.screen = from;
+        return apply_frontend_action(state, action);
+    }
     const bool changed = command(state, session, action, target);
     (void)sync(state, session);
     return frontend::result_for(from, state,
@@ -472,16 +503,37 @@ FrontendTransitionResult LanNavigation::act(State &state, Session &session, A ac
                                                      : FrontendTransitionStatus::ignored);
 }
 
-bool lan_leaves_after_settlement(const lan::Session &session) noexcept {
-    if (session.phase() != lan::Phase::results)
-        return false;
-    if (session.terminal())
-        return true;
+namespace {
+bool keeps_no_seat(const lan::Session &session) noexcept {
     const auto &room = session.room();
     return room.settings.mode == lan::Mode::championship &&
            std::ranges::none_of(room.drivers, [&](const lan::Driver &d) {
                return d.active && d.peer == session.id();
            });
+}
+} // namespace
+
+bool lan_leaves_after_settlement(const lan::Session &session) noexcept {
+    if (session.phase() != lan::Phase::results)
+        return false;
+    if (session.terminal())
+        return true;
+    return !session.hosting() && keeps_no_seat(session);
+}
+
+bool lan_host_eliminated(const lan::Session &session) noexcept {
+    const auto phase = session.phase();
+    return session.hosting() && !session.terminal() &&
+           (phase == lan::Phase::results || phase == lan::Phase::rating) && keeps_no_seat(session);
+}
+
+std::vector<std::string> lan_host_disqualified(const lan::Session &session) {
+    std::vector<std::string> names;
+    const auto &drivers = session.room().drivers;
+    for (const auto row : session.disqualified())
+        if (row < drivers.size() && drivers[row].peer == lan::host_id)
+            names.push_back(lan_caption(drivers[row].identity.name));
+    return names;
 }
 
 } // namespace mcr::app

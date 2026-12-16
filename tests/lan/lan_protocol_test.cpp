@@ -114,6 +114,13 @@ void envelope() {
         const auto parsed = decode(bytes);
         REQUIRE(parsed && encode(*parsed) == bytes);
     }
+    // The last reason is accepted; one past it is not.
+    REQUIRE(decode(encode({34, 2, 1, 4, Bye{Reason::eliminated}})));
+    {
+        auto bye = encode({34, 2, 1, 4, Bye{Reason::eliminated}});
+        ++bye.back();
+        REQUIRE(!decode(bye));
+    }
     auto bytes = encode({1, 1, 1, 1, snapshot});
     // Try every single byte mutation through the reader, including counts,
     // lengths, Booleans and slot values. Accepted frames must be canonical.

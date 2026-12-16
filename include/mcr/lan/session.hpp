@@ -4,6 +4,7 @@
 
 #include <deque>
 #include <map>
+#include <vector>
 
 namespace mcr::lan {
 
@@ -90,6 +91,10 @@ class Session {
     [[nodiscard]] const Compatibility &compatibility() const noexcept { return compatibility_; }
     [[nodiscard]] std::uint64_t updates() const noexcept { return updates_; }
     [[nodiscard]] bool terminal() const noexcept { return terminal_; }
+    // Rows whose drivers the last settlement removed, in room order.
+    [[nodiscard]] const std::vector<std::size_t> &disqualified() const noexcept {
+        return disqualified_;
+    }
 
   private:
     struct Channel {
@@ -118,6 +123,7 @@ class Session {
     std::deque<Bundle> windows_;
     std::optional<Settlement> proposal_;
     bool terminal_{};
+    std::vector<std::size_t> disqualified_;
     Statistics stats_{};
 
     void close(Reason reason);

@@ -229,6 +229,10 @@ bool Session::install(std::uint32_t round, const State &state) {
             }
         }
         terminal_ = proposal_->terminal;
+        disqualified_.clear();
+        for (std::size_t i = 0; i < r.drivers.size(); ++i)
+            if (room_.drivers[i].active && !r.drivers[i].active)
+                disqualified_.push_back(i);
         proposal_.reset();
         stats_.verified = stats_.consumed;
     }

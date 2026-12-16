@@ -62,8 +62,9 @@ between races; the menu shows each driver's credits, points, the points
 needed and the league. After the tenth race of a league, a driver below
 the threshold is out. The other machines see “NAME could not qualify!”
 in the chat and race a CPU in that place. A machine with no driver left
-shows its Results, Rating and Game Over and returns to Main; if that
-machine is the host, the game ends for everyone. Winning the Moon league
+shows its Results, Rating and Game Over and returns to Main. If that
+machine is the host, its Rating OK ends the game for everyone: each
+machine shows Game Over with the host's drivers, then Main. Winning the Moon league
 plays the ending on every machine. Network progress is not written to
 the local Championship saves.
 
@@ -283,10 +284,10 @@ or both.
 
 ## Live Championship
 
-The Championship rows used `20261215T202436.399378Z-suite-championship`
+The Championship rows used `20261216T001010.557635Z-suite-championship`
 with engine input hash
-`933b98294efb97e896e21ba213e03447077c57afa434f98ed6b4d53770e65245`
-and GCC Release `98cd6745bc0b300a0edc394e274cbfecec26b45210e8abbb05248089cf13fe13`
+`1c82d1eec541fc7d3f5dcccd4c61faba3df7a8fb2413265af63a2a360c50d2be`
+and GCC Release `cb29237cb5389a3d46709bd8f24210115929e0a8c8db87bfb1803b7c17366e6a`
 for every peer. Each row bought a car per human seat, raced, checked both
 panels and every credit and point balance, then started the next league
 race. A guest pause, chat, surrender and another settlement followed.
@@ -296,35 +297,41 @@ of the multi-seat grids.
 
 | Row | Human seats + CPUs | Link | Sample ticks | Hz | Delay | Sent bytes | Quit |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| first | 1+1, 6 | veth | 11,707 | 119.85 | 56.126 | 565,769 | 1,103 |
-| swap | 1+1, 6 | impaired veth | 11,673 | 118.25 | 65.891 | 567,362 | 1,445 |
-| eight | 4+4, 0 | veth | 736 | 119.76 | 74.632 | 141,931 | 996 |
-| three | 2+1+2, 3 | loopback | 836 | 119.69 | 69.039 | 281,008 | 1,404 |
+| first | 1+1, 6 | veth | 11,728 | 119.98 | 57.892 | 564,488 | 1,202 |
+| swap | 1+1, 6 | impaired veth | 11,578 | 119.96 | 54.629 | 558,031 | 896 |
+| eight | 4+4, 0 | veth | 728 | 117.92 | 73.739 | 142,924 | 1,046 |
+| three | 2+1+2, 3 | loopback | 800 | 119.95 | 69.822 | 279,748 | 1,165 |
 
-The first two rows finished A1 with 1,308 and 1,399 contacts and nine
-collections each. The longest single command wait was 300 ms on the
-impaired link. The maximum send backlog was 579 bytes and at most two
-command windows and five messages were queued. The loss row retired
-both drivers in ten races, saw Game Over on each machine and returned
-to Main with no open sockets.
+The first two rows finished A1 with 1,393 and 1,323 contacts. The
+longest single command wait was 167 ms, in the eight-seat opening. The
+maximum send backlog was 579 bytes and at most two command windows and
+five messages were queued. The loss row retired both drivers in ten
+races, saw Game Over on each machine and returned to Main with no open
+sockets; closing took 823 ms.
 
-Two promotion campaigns used keyboard journals that retire one driver
-in every race. Both passed through twelve races on the same tree.
-`20261215T195841.808750Z-promotion` (1+1) eliminated the guest after
+Three promotion campaigns used keyboard journals that retire one driver
+in every race of league A. The first two ran twelve races.
+`20261215T233722.569717Z-promotion` (1+1) eliminated the guest after
 the tenth race. That guest showed Results, Rating, Game Over with its
 own name and Main with no sockets. The host continued alone in league B
 with only “Echo could not qualify!” in the chat, matching the
 [original elimination](../analysis/evidence/MCR-16-NETWORK.md#one-peer-qualifies).
-The 2+1 campaign `20261215T213828.890678Z-promotion` on loopback kept the
+The 2+1 campaign `20261215T234516.824041Z-promotion` on loopback kept the
 guest and one host seat in league B and bought an upgrade before
-race 11.
+race 11. In `20261215T235357.828141Z-promotion` (`--host-out`, 1+1) only
+the guest qualified. Both windows reached Overall Rating; the host's OK
+put both on Game Over naming Alpha, the guest with no notice, and both
+returned to Main with no sockets. This follows the
+[original host elimination](../analysis/evidence/MCR-16-NETWORK.md#host-fails-to-qualify)
+except that the guest leaves Game Over on its own OK ([D-51](DEVIATIONS.md)).
 
-`20261215T203443.886430Z-season` played the whole Championship on the
+`20261216T001951.549130Z-season` played the whole Championship on the
 same tree: 80 races from League A to Moon, with 1+1 seats on the
 virtual LAN and a keyboard journal that wins every race. Both humans
 qualified in each league. After race 80 each machine played the
-complete ending film (2,078 frames) and returned to Main. Peers sent
-58,120,336 application bytes in total. Closing both games took 855 ms.
+complete ending film (2,079 frames, none dropped) and returned to Main.
+Peers sent 58,026,106 application bytes in total. Closing both games
+took 905 ms.
 
 ## Championship comparisons
 
@@ -352,16 +359,14 @@ checks passed. The 559 transitions comprise 458 observed, 19 static,
 coverage.
 
 The unfiltered offline `oracle-suite --profile certification` on
-`build/core` completed 146 of 148 required cases in 1,622 seconds,
-with 146 passes and no divergence. It reported `status=INVALID` and
-`certified=false`. The two invalid cases are
-`championship-league-moon-win` and `championship-league-moon-loss`.
-Their local original captures (`20261214T010650Z-634091` and
-`20261214T012120Z-652244`, plus their repeats) no longer contain the
-`picker-qa-N.ppm` frames, and no local archive holds them. The
-other 58 Championship cases passed. The Championship changes affect
-only network races, but the two ending comparisons remain unverified
-until those captures are restored or recorded again.
+`build/core` of the final tree completed and passed all 148 required
+cases in 1,466 seconds, with no invalid or diverged case:
+`status=PASS`, `certified=true`. An earlier run found the Moon ending
+cases invalid because their local original frames were gone. Both
+Moon originals and their repeats were [recorded again](../analysis/evidence/MCR-15-ENDING.md#recording-again-on-15-december)
+with the same pinned League H files; `championship-league-moon-win`
+and `championship-league-moon-loss` now pass with the other 58
+Championship cases.
 
 ## Platform coverage
 

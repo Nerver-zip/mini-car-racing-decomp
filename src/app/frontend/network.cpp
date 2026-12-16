@@ -152,8 +152,12 @@ bool NetworkGame::pump(State &state) {
             const auto reason = session.reason();
             choose(state);
             state.lan.error = describe(reason);
-        } else
-            stop(state, session.reason());
+        } else {
+            endpoint.stop(session.reason());
+            active_ = false;
+            menu.exit(state, session);
+            trace(state, "stop");
+        }
         return true;
     case Phase::browsing:
         redraw = listings(state);

@@ -296,12 +296,15 @@ bool Session::collect(PeerId peer, Vote vote) {
 
 void Session::settle() {
     room_.chat.clear();
+    disqualified_.clear();
     for (std::size_t i = 0; i < room_.drivers.size(); ++i) {
         auto &d = room_.drivers[i];
         const auto &a = proposal_->humans[i];
         // Caption 0x163 at 0x419d00 on every peer that keeps a seat.
-        if (d.active && !a.active)
+        if (d.active && !a.active) {
             line(d.identity.name + " could not qualify!");
+            disqualified_.push_back(i);
+        }
         d.credits = a.credits;
         d.points = a.points;
         d.active = a.active;

@@ -47,11 +47,12 @@ def accounting(w, number):
     return receipts[0]["rows"]
 
 
-def elimination(w, label):
+def elimination(w, label, profile=None):
     from PIL import Image
     from .lan_original import matches
+    profile = w.profile_id if profile is None else profile
     with Image.open(w.shot(label)) as image:
-        check(matches(image, "game_over " + ("out_alpha" if w.profile_id == 0 else "out_echo")),
+        check(matches(image, "game_over " + ("out_alpha" if profile == 0 else "out_echo")),
               f"wrong Game Over notice for {w.name}")
 
 
@@ -144,7 +145,13 @@ def season_plan(args):
     if args.case == "promotion":
         # 1+1: the guest's only seat retires and the host continues alone.
         # 2+1: the host keeps its second seat and both peers continue.
-        if args.seats == "11":
+        if args.seats == "11" and getattr(args, "host_out", False):
+            # 1+1: the host's only seat retires. Its Overall Rating ends
+            # the game for both peers after race 10 (D-51).
+            case = Scenario(2, "d0cc408fee5bcc5f5a97423e36e9a6b610cb88a9e684f38efde8dea1e9973450",
+                            promotions=((10, ("Alpha",)),), notices=("Bravo",), outcome="out")
+            args.retire_row = 0
+        elif args.seats == "11":
             case = Scenario(2, "ac9259df9455bb514e8a78eff495db6b887861a823854d6530a4e9224f2c8acd",
                             promotions=((10, ("Bravo",)),), notices=("Alpha",), outcome="out")
             args.retire_row = 1
@@ -158,7 +165,8 @@ def season_plan(args):
     races = parse_journal(args.reference.read_text(), case.players, outcome=case.outcome, case=case)
     # Verify two more races after promotion so that a new upgrade and a
     # grid change are both exercised with the surviving seats.
-    args.season = races[:12] if args.case == "promotion" else races
+    args.season = races[:10 if getattr(args, "host_out", False) else 12] \
+        if args.case == "promotion" else races
     args.commands = commands(args.season, sizes)
 
 
@@ -256,6 +264,7 @@ def season(players, args):
     rows = []
     length = len(args.season)
     promotion = args.case == "promotion"
+    host_out = promotion and getattr(args, "host_out", False)
     row = args.retire_row
     # A peer leaves when its last seat fails to qualify (0x419d97).
     leaving = players[1] if promotion and players[1].seats == 1 and row == players[0].seats else None
@@ -290,6 +299,25 @@ def season(players, args):
                   [v[0] for v in peer["pauses"]] == ([760] if promotion and number <= 10 else []),
                   f"wrong ownership or pause, race {number} peer {index+1}")
         rows.append(actual)
+        if host_out and number == 10:
+            # Original 20261215T224049Z-2648733: the qualified guest waits
+            # on Overall Rating. The host's Rating Ok shows Game Over with
+            # the host's driver on both peers, then each returns to Main.
+            host, guest = players
+            for w in (guest, host):
+                w.click(315, 387, "overall_rating")
+                w.shot(f"rating-{number}")
+            marker = len(guest.rows())
+            host.click(315, 387, "not_qualified")
+            elimination(host, f"eliminated-{number}")
+            guest.wait("not_qualified", marker, 30)
+            elimination(guest, f"host-eliminated-{number}", profile=host.profile_id)
+            check(all(r.split()[0] != "network_notice" for r in guest.rows()[marker:] if r.split()),
+                  "the guest saw a departure notice")
+            for w in (guest, host):
+                w.click(320, 455, "main_menu")
+                check(observations(w)[-1]["sockets"] == 0, "sockets remain after the league")
+            break
         for w in active[::-1]:
             w.click(315, 387, "overall_rating")
             w.shot(f"rating-{number}")
@@ -323,9 +351,9 @@ def season(players, args):
                 movie = w.out / "ending.log"
                 check(movie.read_bytes() != old, "no Championship ending")
                 actual.setdefault("endings", []).append(verify_ending(movie))
-    check(len(rows) == (12 if promotion else 80) and
+    check(len(rows) == (10 if host_out else 12 if promotion else 80) and
           all(next(reader, None) is None for reader in readers), "unexpected campaign length")
-    if promotion:
+    if promotion and not host_out:
         exit_prompt(players[0], 604, 441)
         if not leaving:
             notice(players[1], 3)

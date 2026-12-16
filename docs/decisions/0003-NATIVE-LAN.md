@@ -83,9 +83,12 @@ we can claim compatibility. Keep checking every committed tick.
 A network Championship keeps the offline ledger, shopping and
 qualification and agrees on every human's balance, points and active
 flag in the settlement vote. Follow the [original elimination branch](../../analysis/evidence/MCR-16-NETWORK.md#one-peer-qualifies):
-a machine whose last driver fails to qualify leaves after the agreed
+a guest whose last driver fails to qualify leaves after the agreed
 settlement and reads its own results and Game Over offline. Survivors
-see the localized notice and race the replacement CPU. Nobody watches
+see the localized notice and race the replacement CPU. An eliminated
+host stays through its Overall Rating, then ends the game for everyone
+with Bye `eliminated`; guests show Game Over with the host's drivers
+([host elimination](../../analysis/evidence/MCR-16-NETWORK.md#host-fails-to-qualify), [D-51](../DEVIATIONS.md)). Nobody watches
 a race without a driver. The cosmetic stream is part of the compared
 state, so every effect that draws from it runs on simulation ticks,
 never on composed frames ([D-52](../DEVIATIONS.md)).

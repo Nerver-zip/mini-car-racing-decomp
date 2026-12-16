@@ -728,7 +728,7 @@
  "validation": {
   "deterministic_inputs": {
    "curated": {
-    "function_map": "6d51959d12644f85f5b97872ed2af552b01f651020f95208faf8c092c3bded87",
+    "function_map": "a05266d56e5f718e8b50b57cf24c8557e4222abd7ee585f8336630786d34052a",
     "manual_review": "b15832fb657a05fce0504980c5b6d16062a73d2b2051998ca60cf50653658dcc"
    },
    "inventory": {

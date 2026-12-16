@@ -50,6 +50,8 @@ std::string_view describe(Reason reason) noexcept {
         return "A player could not load the race.";
     case Reason::unavailable:
         return "Cannot open the network connection.";
+    case Reason::eliminated:
+        return "The host could not qualify.";
     }
     return "Unknown network error.";
 }

@@ -1101,12 +1101,49 @@ removed before the guest closes its session, so the departure adds
 no message. Pair `20261215T183500Z-2516286` attempted the reverse
 (guest driving races 1 and 6, host surrendering), but the guest
 pilot finished seventh both times and both peers saw Game Over. The
-host-only elimination (`0x433df0(2)` before Close) therefore has
-static evidence only.
+[host elimination](#host-fails-to-qualify) was recorded later.
 
 **Native consequence.** The earlier native spectator mode has no
 original counterpart and is removed. After the agreed settlement a
-peer with no remaining seat closes its session and shows Results,
-Overall Rating and Game Over locally, then Main. A host in that
-position ends the session for every guest. Peers that keep a seat
-post `0x163` and replace the departed seats with CPUs.
+guest with no remaining seat closes its session and shows Results,
+Overall Rating and Game Over locally, then Main. Peers that keep a
+seat post `0x163` and replace the departed seats with CPUs.
+
+### Host fails to qualify
+
+Pair `20261215T224049Z-2648733` (15 December) reversed the roles on
+the same route and media. The guest bought the default Micro and drove
+A1, A2, A1 and A2 (races 1, 2, 6 and 7) with a waypoint pilot,
+finishing fifth, fourth, first and fifth. The host surrendered every
+race. After race 10 both ratings showed Echo (guest) on 1,700 points,
+above the 1,600 threshold, and Alpha (host) on 0 (host frame 0609,
+guest 0611).
+
+- Both peers showed the race 10 Results and then their Overall
+  Rating. The guest waited on its Rating.
+- The host's Rating OK changed **both** screens to Game Over with
+  “You haven't qualified!” and only “Alpha” (host 0613, guest 0614).
+  The guest's change happened without guest input. Neither peer showed
+  a notice or a qualification screen for Echo.
+- The host's “Really bad!” returned **both** peers to Main together
+  (host 0623, guest 0624). The guest showed no notice; it was still
+  on Main in later frames (0626, 0629).
+
+This matches the static branch: with no qualifying local seat the host
+calls `0x433df0(2)` at the end of its rating and then closes the
+DirectPlay session (`0x432180`). The pair cannot show whether the
+guest's own “Really bad!” would have left Game Over first. The guest
+window ignored several clicks in this run (its first Results OK, two
+Game Over clicks and Quit on Main), so its Game Over timing is
+unresolved. Scripted shutdown then timed out waiting for the guest to
+exit. The runner cleaned up the processes and prefixes.
+
+**Native consequence** ([D-51](../../docs/DEVIATIONS.md)). A host
+whose seats all fail a non-final league keeps the session through its
+Results and Overall Rating. Its Rating OK sends Bye `eliminated` and
+shows its own Game Over. Each guest, on any screen, then shows Game
+Over naming the host's newly removed drivers and returns to Main on
+its own OK, with no notice. Native run
+`20261215T235357.828141Z-promotion` (`--host-out`) reproduced the
+route with two release applications: the guest's Game Over matched
+the original “Alpha” notice mask.

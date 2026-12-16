@@ -260,8 +260,10 @@ void champion() {
     REQUIRE(host.state.saved_championships[1].credits == 31560);
 }
 
-// When the host keeps no seat, the original host ends the game for
-// everyone (0x433df0(2)) before it closes (0x432180).
+// When the host keeps no seat, it stays through Results and Overall
+// Rating. Its Rating Ok ends the game for everyone (0x433df0(2), then
+// 0x432180). The qualified guest shows Game Over naming only the host's
+// drivers, then Main, with no notice (original 20261215T224049Z-2648733).
 void host_eliminated() {
     Pair pair;
     auto &host = pair.host;
@@ -277,10 +279,28 @@ void host_eliminated() {
     }
     REQUIRE(pair.h.room().chat == (std::vector<std::string>{
         "Alpha could not qualify!", "Foxtrot could not qualify!"}));
-    REQUIRE(lan_leaves_after_settlement(pair.h) && !lan_leaves_after_settlement(pair.g));
-    pair.depart(host);
-    REQUIRE(pair.g.phase() == Phase::closed && pair.g.reason() == Reason::host_quit);
-    REQUIRE(guest.state.screen == S::network_notice && !guest.state.lan.live);
+    REQUIRE(pair.h.disqualified() == (std::vector<std::size_t>{0, 1}));
+    REQUIRE(lan_host_eliminated(pair.h) && !lan_host_eliminated(pair.g));
+    REQUIRE(!lan_leaves_after_settlement(pair.h) && !lan_leaves_after_settlement(pair.g));
+    REQUIRE(lan_host_disqualified(pair.g) == (std::vector<std::string>{"Alpha", "Foxtrot"}));
+    // Mirrors play_network: the host's own Game Over follows its rating.
+    host.state.post_race.outcome = PostRaceOutcome::not_qualified;
+    pair.rating();
+    REQUIRE(pair.h.phase() == Phase::rating && pair.g.phase() == Phase::rating);
+    REQUIRE(host.state.screen == S::overall_rating && guest.state.screen == S::overall_rating);
+    host.click(A::overall_rating_ok);
+    REQUIRE(pair.h.phase() == Phase::closed && pair.h.reason() == Reason::eliminated);
+    REQUIRE(host.state.screen == S::not_qualified && !host.state.lan.live);
+    REQUIRE(host.state.post_race.eliminated == (std::vector<std::string>{"Alpha", "Foxtrot"}));
+    pair.sync();
+    REQUIRE(pair.g.phase() == Phase::closed && pair.g.reason() == Reason::eliminated);
+    REQUIRE(guest.state.screen == S::not_qualified && !guest.state.lan.live);
+    REQUIRE(guest.state.lan.error.empty());
+    REQUIRE(guest.state.post_race.eliminated == (std::vector<std::string>{"Alpha", "Foxtrot"}));
+    for (auto *w : {&host, &guest}) {
+        REQUIRE(apply_frontend_action(w->state, A::not_qualified_ok).to == S::not_qualified);
+        REQUIRE(apply_frontend_action(w->state, A::not_qualified_ok).to == S::main_menu);
+    }
     REQUIRE(host.state.saved_championships[1].credits == 31560);
     REQUIRE(guest.state.saved_championships[1].credits == 31560);
 }

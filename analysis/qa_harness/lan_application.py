@@ -113,7 +113,7 @@ def run(args, endpoints):
         elif args.case in ("season", "promotion"):
             from .lan_campaign import season
             meta.update(route="championship", cpus=8-sum(seats), reference=ui.sha256_file(args.reference),
-                        pause_at=getattr(args, "pause_at", []))
+                        pause_at=getattr(args, "pause_at", []), host_out=args.host_out)
             meta["races"] = season(peers, args)
         elif args.case == "loss" or (args.case == "replay" and args.route in ("championship", "league")):
             from .lan_campaign import replay
@@ -169,6 +169,8 @@ def main():
     parser.add_argument("--handoff", action="store_true", help="retire the first Keep carrier")
     parser.add_argument("--limit", choices=["minutes", "score"], default="minutes")
     parser.add_argument("--seats", default="11")
+    parser.add_argument("--host-out", action="store_true",
+                        help="promotion 1+1 in which the host's seat fails league A")
     parser.add_argument("--computers", type=int, default=0)
     parser.add_argument("--seed", type=int, default=10000)
     parser.add_argument("--reference", type=Path)
@@ -191,6 +193,8 @@ def main():
         layouts = ("11", "21") if args.case == "promotion" else ("11",)
         if args.seats not in layouts or args.computers or args.course or args.swap:
             parser.error(f"the {args.case} pilot takes seats {layouts} in participant order")
+    if args.host_out and (args.case != "promotion" or args.seats != "11"):
+        parser.error("--host-out is a 1+1 promotion")
     if args.case in ("championship", "loss"):
         if args.computers or args.course or (args.case == "loss" and args.seats != "11"):
             parser.error("Championship starts on A1 with automatic CPU fill and loss takes seats 11")

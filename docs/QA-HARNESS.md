@@ -225,8 +225,11 @@ build/core/mcr_versus_tracks extracted/asphalt-duell/datfile.dat --local-season 
   --lan-pilot --max-ticks 60000 --retire-slot 1 --record-season "$guest_out"  # ac9259df…
 build/core/mcr_versus_tracks extracted/asphalt-duell/datfile.dat --local-season 3 \
   --lan-pilot --max-ticks 60000 --retire-slot 0 --record-season "$host_split"  # d7f5a702…
+build/core/mcr_versus_tracks extracted/asphalt-duell/datfile.dat --local-season 2 \
+  --lan-pilot --max-ticks 60000 --retire-slot 0 --record-season "$host_out"  # d0cc408f…
 python3 analysis/scripts/mcr-frontend-scenario.py --lan --case promotion --fast --reference "$guest_out" --network lan
 python3 analysis/scripts/mcr-frontend-scenario.py --lan --case promotion --fast --seats 21 --reference "$host_split"
+python3 analysis/scripts/mcr-frontend-scenario.py --lan --case promotion --host-out --fast --reference "$host_out" --network lan
 python3 analysis/scripts/mcr-frontend-scenario.py --lan --case season --fast --reference "$season" --network lan
 ```
 
@@ -234,7 +237,10 @@ python3 analysis/scripts/mcr-frontend-scenario.py --lan --case season --fast --r
 league A: its window must show Results, Rating and Game Over, reach
 Main with no socket, and the host must continue alone into league B
 with a CPU in that row. In 2+1 the host keeps its second driver and
-both machines continue. `season` plays all 80 races to the ending
+both machines continue. With `--host-out` (1+1, ten races) the host's
+only driver fails league A. Both windows wait on Overall Rating; the
+host's OK must put both on Game Over naming the host's driver, with no
+notice on the guest, and both must reach Main with no socket. `season` plays all 80 races to the ending
 on both machines. Every race compares the classified journal round
 with the peers' MCRJ1 journals: course, roster, accounts, ticks,
 awards and cumulative rating.

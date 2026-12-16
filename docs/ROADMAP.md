@@ -759,8 +759,9 @@ points and constraints. Detailed comparisons live in the
 - [x] Exercise both limit types, scoring and rematches in [each network Fun mode](MCR-16-LAN-REPORT.md#live-fun-modes).
 - [x] Complete network Championship through qualification, elimination and the ending.
 - [x] Compare independent processes and release applications under delay.
-- [ ] Verify the offline certification matrix. 146 of 148 cases passed;
-  the two Moon ending cases need their missing local original frames.
+- [x] Verify the offline certification matrix: 148 of 148 cases,
+  `certified=true`, after recording the Moon originals again.
+- [x] Observe and follow the [host elimination](../analysis/evidence/MCR-16-NETWORK.md#host-fails-to-qualify) route ([D-51](DEVIATIONS.md)).
 
 Linux is the first target. Native peers exchange game commands. The
 original remains a reference, with no DirectPlay compatibility requirement.

@@ -54,7 +54,7 @@ struct Window {
             REQUIRE(message && session.receive(sender.session.hosting() ? 1 : 2, *message));
             const auto before = state;
             if (session.phase() == Phase::closed) {
-                menu.exit(state, session.reason());
+                menu.exit(state, session);
                 if (report)
                     report(before, client, {},
                            session.reason() == Reason::kicked ? "kicked" : "host_quit", state);

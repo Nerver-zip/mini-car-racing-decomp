@@ -203,7 +203,7 @@ template <class IO, class T> void body(IO &io, T &p) {
         fields(io, p.tick, p.ledger);
     else if constexpr (std::is_same_v<T, Bye>) {
         field(io, p.reason);
-        if (p.reason == Reason::none || p.reason > Reason::unavailable)
+        if (p.reason == Reason::none || p.reason > Reason::eliminated)
             io.ok = false;
     } else if constexpr (std::is_same_v<T, Query>)
         io.number(p.nonce);

@@ -126,11 +126,14 @@ play_network(FrontendNavigationState &state, RaceSession &races, NetworkGame &ne
         state.post_race = std::move(report);
         (void)network.menu.sync(state, session);
         network.trace(state, "settled");
-        // 0x419d97: a peer whose local seats all failed to qualify closes
-        // its session after the post-race body, a host after ending the
-        // game for everyone (0x433df0(2)). The others have already
-        // replaced those seats in the agreed settlement.
+        // 0x419d97: a guest whose local seats all failed to qualify closes
+        // its session after the post-race body. A host in that position
+        // stays until its Overall Rating, then ends the game for everyone
+        // (0x433df0(2)). The others have already replaced those seats.
         const bool terminal = session.terminal();
+        // Its own Game Over follows the rating, then Main.
+        if (lan_host_eliminated(session))
+            state.post_race.outcome = PostRaceOutcome::not_qualified;
         if (lan_leaves_after_settlement(session)) {
             // A guest closes on receiving the last ledger. Keep the host
             // pumping until the guests have consumed that message or the
