@@ -24,7 +24,7 @@ readonly -a NATIVE_DPLAY_FILES=(
 )
 
 usage() {
-  printf 'Usage: %s [--display-mode headless|host] [--launcher] [--smoke-only] [--native-directplay] [--drive] [--paired-capture screens|inputs|objectives|delivery] [--paired-seats 11] [--skip-trailer-after SECONDS] [--qa-shim-config PATH] [--qa-io-dir DIR] [--click-after SECONDS X Y]... [--qa-click-on CHANNEL BYTES DELAY_MS X Y]... [--qa-trace-bpf] [--click-gated SECONDS X Y REFERENCE|@visible TIMEOUT]... [--move-after SECONDS X Y]... [--key-hold-after SECONDS KEY MILLISECONDS]... [--win32-key-hold-after SECONDS KEY MILLISECONDS]... [--key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--win32-key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--trace-map-call-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-call-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-selector-state-after SECONDS ROW SLOT]... [--trace-course-environment-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-point-query-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-environment-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-loader-after SECONDS]... [--trace-mcr10-seed-boundary-after SECONDS] [--capture-at SECONDS]... [--capture-burst-after SECONDS COUNT INTERVAL_MS]... /path/to/read-only/ISO/mount\n' "$0" >&2
+  printf 'Usage: %s [--display-mode headless|host] [--launcher] [--smoke-only] [--native-directplay] [--drive] [--paired-capture screens|inputs|objectives|delivery] [--paired-seats 11] [--paired-split-displays] [--skip-trailer-after SECONDS] [--qa-shim-config PATH] [--qa-io-dir DIR] [--click-after SECONDS X Y]... [--qa-click-on CHANNEL BYTES DELAY_MS X Y]... [--qa-trace-bpf] [--click-gated SECONDS X Y REFERENCE|@visible TIMEOUT]... [--move-after SECONDS X Y]... [--key-hold-after SECONDS KEY MILLISECONDS]... [--win32-key-hold-after SECONDS KEY MILLISECONDS]... [--key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--win32-key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--trace-map-call-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-call-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-selector-state-after SECONDS ROW SLOT]... [--trace-course-environment-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-point-query-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-environment-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-loader-after SECONDS]... [--trace-mcr10-seed-boundary-after SECONDS] [--capture-at SECONDS]... [--capture-burst-after SECONDS COUNT INTERVAL_MS]... /path/to/read-only/ISO/mount\n' "$0" >&2
 }
 
 fail() {
@@ -109,6 +109,7 @@ SMOKE_ONLY=0
 NATIVE_DPLAY=0
 PAIRED_CAPTURE=""
 PAIRED_SEATS=""
+PAIRED_SPLIT=0
 SKIP_TRAILER_AFTER=0
 QA_SHIM_CONFIG=""
 QA_IO_DIR=""
@@ -156,6 +157,12 @@ while [[ $# -gt 0 ]]; do
       [[ "${2:-}" =~ ^[1-4]{2}$ ]] || fail '--paired-seats requires one digit per peer (1 through 4)'
       PAIRED_SEATS="$2"
       shift 2
+      ;;
+    --paired-split-displays)
+      # One private Xvfb per peer, so both games stay active at once as on
+      # two machines. The original stops its menu loop when deactivated.
+      PAIRED_SPLIT=1
+      shift
       ;;
     --native-directplay)
       NATIVE_DPLAY=1
@@ -437,6 +444,8 @@ if [[ -n "$PAIRED_CAPTURE" ]]; then
 elif [[ -n "$PAIRED_SEATS" ]]; then
   fail '--paired-seats requires --paired-capture'
 fi
+[[ "$PAIRED_SPLIT" == 0 || -n "$PAIRED_CAPTURE" ]] || fail '--paired-split-displays requires --paired-capture'
+
 readonly WINE_PREFIX
 if (( QA_PROGRESS_CLICKS || QA_TRACE_BPF )); then
   [[ -n "$QA_SHIM_CONFIG" ]] || fail 'QA progress clicks and trace filtering require --qa-shim-config'
@@ -993,7 +1002,8 @@ if [[ "$NATIVE_DPLAY" == 1 ]]; then
       python3 "$REPO_ROOT/analysis/qa_harness/build_shim.py" "${PAIRED_FLAGS[@]}" --out-root "$RUN_DIR/observer"
       overrides+=';dinput=n'
     fi
-    DPLAY_ENV_ARGS=(--setenv MCR03_PAIRED "$PAIRED_CAPTURE" --setenv MCR03_SEATS "${PAIRED_SEATS:-11}")
+    DPLAY_ENV_ARGS=(--setenv MCR03_PAIRED "$PAIRED_CAPTURE" --setenv MCR03_SEATS "${PAIRED_SEATS:-11}"
+                    --setenv MCR03_PAIRED_SPLIT "$PAIRED_SPLIT")
     run_isolated python3 "$REPO_ROOT/analysis/qa_harness/lan_profiles.py"
     DPLAY_ENV_ARGS+=(--setenv WINEPREFIX "$RUN_DIR/prefix-mcr03")
     printf 'Paired capture directory: %s\n' "$RUN_DIR"

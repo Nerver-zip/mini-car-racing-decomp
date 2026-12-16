@@ -194,6 +194,7 @@ class Pair:
         self.log = run / "drive.log"
         self.index = 0
         self.states = {}
+        self.split = False
 
     def check(self, until, reason):
         if self.process.poll() is not None or time.monotonic() >= min(until, self.deadline):
@@ -346,6 +347,10 @@ def pause(pair, peer):
 
 def resume(pair):
     pair.click(GUEST, (171, 405), "leave_game")
+    if pair.split:
+        # The resume mask includes the hovered Ok. One shared display left
+        # the host pointer there after the guest's click.
+        pair.action(HOST, "move 171 405")
     pair.expect(HOST, "quit_race resume")
     pair.action(HOST, "click 171 405")
 
@@ -686,7 +691,7 @@ def scenario(pair, name):
     pair.close()
 
 
-def launch(name, iso, capture, seats):
+def launch(name, iso, capture, seats, split=False):
     env = {key: value for key, value in os.environ.items()
            if key not in ("DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY") and
            not key.startswith("MCR")}
@@ -696,7 +701,8 @@ def launch(name, iso, capture, seats):
                    env={**env, "MCR03_TIMEOUT_SECONDS": "120"})
     with tempfile.TemporaryFile(mode="w+t") as stream:
         process = subprocess.Popen([*base, "--drive", "--paired-capture", capture,
-                                    "--paired-seats", seats, iso],
+                                    "--paired-seats", seats,
+                                    *(["--paired-split-displays"] if split else []), iso],
                                    env=env, stdout=stream, stderr=subprocess.STDOUT,
                                    start_new_session=True)
         run = None
@@ -717,6 +723,7 @@ def launch(name, iso, capture, seats):
                 raise RuntimeError("expected isolated loopback")
             pair = Pair(run, process, time.monotonic() + 875)
             pair.seats = seats
+            pair.split = split
             pair.delivery = capture == "delivery"
             pair.objectives = capture in ("objectives", "delivery")
             scenario(pair, name)
@@ -759,6 +766,8 @@ def main():
     parser.add_argument("--iso", default="/mnt/asphalt")
     parser.add_argument("--capture", choices=["screens", "inputs", "objectives", "delivery"], default="screens")
     parser.add_argument("--seats", default="11")
+    parser.add_argument("--split-displays", action="store_true",
+                        help="give each peer its own private Xvfb so both stay active")
     args = parser.parse_args()
     if args.capture in ("objectives", "delivery") and args.scenario not in ("death", "capture", "keep"):
         parser.error("objective capture takes a Fun mode")
@@ -769,7 +778,7 @@ def main():
     if args.scenario not in ("lobby", "seats") and args.seats != "11":
         parser.error("this route uses one seat per peer")
     signal.signal(signal.SIGTERM, lambda *_: exit_on_signal())
-    launch(args.scenario, args.iso, args.capture, args.seats)
+    launch(args.scenario, args.iso, args.capture, args.seats, args.split_displays)
 
 
 def exit_on_signal():

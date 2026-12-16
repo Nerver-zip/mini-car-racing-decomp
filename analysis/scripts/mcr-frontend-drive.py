@@ -11,7 +11,9 @@ $MCR03_RUN_DIR/drive.cmd are executed in order:
     spawn DESKTOP | raise DESKTOP     (second loopback-only game instance;
                                        needs run-mcr03-wine.sh --native-directplay;
                                        its prefix copy is removed by quit)
-    peer DESKTOP click X Y | peer DESKTOP held-click X Y | peer DESKTOP shot NAME   (paired capture only)
+    peer DESKTOP click X Y | peer DESKTOP held-click X Y | peer DESKTOP move X Y |
+    peer DESKTOP shot NAME | peer DESKTOP refocus   (paired capture only;
+                                       refocus needs --paired-split-displays)
     finish  (stop input driver after both games exit)
     dump NAME | poke ADDRESS VALUE   (state-injected diagnostics only)
 
@@ -33,28 +35,50 @@ SCRIPTS = Path(__file__).resolve().parent
 RUN = Path(os.environ["MCR03_RUN_DIR"])
 
 
-def tool(name, *args):
-    subprocess.run(["python3", str(SCRIPTS / name), *args], check=bool(os.environ.get("MCR03_PAIRED")), timeout=60)
+def display_env(peer=None):
+    """With --paired-split-displays the guest has its own private Xvfb."""
+    env = dict(os.environ)
+    if peer == "guest" and env.get("MCR03_GUEST_DISPLAY"):
+        env["DISPLAY"] = env["MCR03_GUEST_DISPLAY"]
+        env["XAUTHORITY"] = env["MCR03_GUEST_XAUTHORITY"]
+    return env
 
 
-def shot(name):
+def tool(name, *args, peer=None):
+    subprocess.run(["python3", str(SCRIPTS / name), *args], check=bool(os.environ.get("MCR03_PAIRED")),
+                   timeout=60, env=display_env(peer))
+
+
+def shot(name, peer=None):
     raw = RUN / "drive-shot.ppm"
     subprocess.run(["import", "-window", "root", "-depth", "8", f"ppm:{raw}"],
-                   check=True, timeout=10)
+                   check=True, timeout=10, env=display_env(peer))
     with Image.open(raw) as image:
         scratch = RUN / "drive-shot.png"
         image.crop((0, 0, 640, 480)).save(scratch)
         scratch.replace(RUN / f"{name}.png")
 
 
-def raise_desktop(name):
-    """Raise the Wine virtual-desktop window of one game instance."""
+def raise_desktop(name, refocus=False):
+    """Raise the Wine virtual-desktop window of one game instance. With
+    refocus, first move X focus to the root for 0.5 s, so the game sees a
+    deactivation and a new activation (split displays only)."""
     x11 = ctypes.CDLL(ctypes.util.find_library("X11"))
+    x11.XOpenDisplay.argtypes = [ctypes.c_char_p]
     x11.XOpenDisplay.restype = ctypes.c_void_p
-    display = ctypes.c_void_p(x11.XOpenDisplay(None))
+    env = display_env(name)
+    os.environ["XAUTHORITY"], saved = env["XAUTHORITY"], os.environ["XAUTHORITY"]
+    try:
+        display = ctypes.c_void_p(x11.XOpenDisplay(env["DISPLAY"].encode()))
+    finally:
+        os.environ["XAUTHORITY"] = saved
     if not display.value:
         raise RuntimeError("private display unavailable")
     root = ctypes.c_ulong(x11.XDefaultRootWindow(display))
+    if refocus:
+        x11.XSetInputFocus(display, root, 1, 0)
+        x11.XSync(display, 0)
+        time.sleep(.5)
     selected = None
     parent, children = ctypes.c_ulong(), ctypes.POINTER(ctypes.c_ulong)()
     count = ctypes.c_uint()
@@ -104,8 +128,8 @@ def spawn(name):
     SPAWNED[name] = prefix
     subprocess.Popen(["wine", "explorer", f"/desktop={name},640x480",
                       "Y:\\AsphaltDuell.exe", "/s:0"],
-                     env={**os.environ, "WINEPREFIX": str(prefix), "WINEDEBUG": "-all"},
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                     env={**display_env(name), "WINEPREFIX": str(prefix), "WINEDEBUG": "-all"},
+                     stdout=subprocess.DEVNULL, stderr=(RUN / f"wine-{name}.log").open("ab"))
 
 
 def discard_spawned():
@@ -137,23 +161,28 @@ def execute(words):
             name, action, *values = args
             if name not in ("mcr03", "guest"):
                 raise ValueError("unknown peer")
-            window = raise_desktop(name)
+            refocus = action == "refocus" and not values and bool(os.environ.get("MCR03_GUEST_DISPLAY"))
+            window = raise_desktop(name, refocus)
             if window is None:
                 raise RuntimeError(f"missing {name} desktop")
+            if refocus:
+                return
             os.environ["MCR03_EXPECT_WINDOW"] = hex(window)
             if action == "shot" and len(values) == 1 and re.fullmatch(r"[a-zA-Z0-9_-]+", values[0]):
                 # Wait for the newly raised Wine desktop to repaint. A focus
                 # change alone may still leave the previous surface visible.
                 time.sleep(.3)
-                shot(f"{name}/{values[0]}")
+                shot(f"{name}/{values[0]}", name)
             elif action == "click" and len(values) == 2:
-                tool("mcr03-x11-click.py", *values)
+                tool("mcr03-x11-click.py", *values, peer=name)
+            elif action == "move" and len(values) == 2:
+                tool("mcr03-x11-click.py", *values, "--move-only", peer=name)
             elif action == "held-click" and len(values) == 2:
-                tool("mcr03-x11-click.py", *values, "--held-click")
+                tool("mcr03-x11-click.py", *values, "--held-click", peer=name)
             elif action == "escape" and not values:
-                tool("mcr03-x11-key.py", "Escape", "320", "240", "--hold-ms", "180")
+                tool("mcr03-x11-key.py", "Escape", "320", "240", "--hold-ms", "180", peer=name)
             elif action == "key" and len(values) == 1 and re.fullmatch(r"[A-Z]|Enter", values[0]):
-                tool("mcr03-x11-key.py", values[0], "320", "240", "--hold-ms", "80")
+                tool("mcr03-x11-key.py", values[0], "320", "240", "--hold-ms", "80", peer=name)
             else:
                 raise ValueError("invalid paired input")
             return
