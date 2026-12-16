@@ -79,4 +79,17 @@ if(MCR_BUILD_VIEWER AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND MCR_XVFB_RUN)
             --xvfb-run "${MCR_XVFB_RUN}")
   set_tests_properties(mcr06-canonical-appearance-validation
     PROPERTIES SKIP_RETURN_CODE 77)
+  # MCR-17: the Missile fixture at Car Graphics 0, 1 and 2 must draw the
+  # projectile mesh and its shadow at every evidence tick, never the marker.
+  add_test(NAME fun-projectile-mesh-car-graphics-local
+    COMMAND "${CMAKE_COMMAND}" -E env
+            --unset=DISPLAY --unset=WAYLAND_DISPLAY --unset=XAUTHORITY
+            --unset=SDL_VIDEODRIVER --unset=SDL_VIDEO_DRIVER
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/analysis/qa_harness/fun_projectile_grid_check.py"
+            --exe "$<TARGET_FILE:mini-car-racing>"
+            --dat "${MCR_DAT_ASSET}"
+            --xvfb-run "${MCR_XVFB_RUN}")
+  set_tests_properties(fun-projectile-mesh-car-graphics-local
+    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1200 RUN_SERIAL TRUE)
 endif()

@@ -86,6 +86,7 @@ void RaceCompositor::draw_projectiles() {
     std::vector<render::NativeRaceTracer> deferred_tracers;
     std::vector<render::NativeRaceWeaponQuad> deferred_quads;
     std::vector<render::NativeRaceWeaponMesh> deferred_meshes;
+    visuals.projectile_draws.meshes = visuals.projectile_draws.markers = 0U;
     for (const auto *shot_ptr : ordered_shots) {
         const auto &rendered_shot = *shot_ptr;
         const auto &shot = rendered_shot.motion;
@@ -95,7 +96,7 @@ void RaceCompositor::draw_projectiles() {
                                                           : art.emp_missile_mesh;
         if ((rendered_shot.weapon_id == 5 || rendered_shot.weapon_id == 3 ||
              rendered_shot.weapon_id == 1 || rendered_shot.weapon_id == 6) &&
-            mesh && viewer.samples.vertical == 1) {
+            mesh) {
             const auto angles =
                 render::original_weapon_mesh_angles(shot.direction, rendered_shot.follows_ground,
                                                     rendered_shot.visual_ground_correction);
@@ -278,6 +279,7 @@ void RaceCompositor::draw_projectiles() {
         if (!projected) continue;
         const int px = (*projected)[0] - viewer.course.camera[0];
         const int py = (*projected)[1] - viewer.course.camera[1];
+        ++visuals.projectile_draws.markers;
         for (int dy = -1; dy <= 1; ++dy) {
             for (int dx = -1; dx <= 1; ++dx) {
                 const int x = px + dx, y = py + dy;
@@ -291,6 +293,7 @@ void RaceCompositor::draw_projectiles() {
     }
     viewer.renderer.replace_race_tracers(std::move(deferred_tracers));
     viewer.renderer.replace_race_weapon_quads(std::move(deferred_quads));
+    visuals.projectile_draws.meshes = deferred_meshes.size();
     viewer.renderer.replace_race_weapon_meshes(std::move(deferred_meshes));
     // Rear objects use the decoded DAT 357 BM15 banks when available
     // (0=mine, 1=oil, 2=glue, 3=EMP mine, 4=cluster mine), falling
