@@ -171,6 +171,8 @@ def main():
     parser.add_argument("--exe", type=Path, default=ROOT / "build/dev/mini-car-racing")
     parser.add_argument("--dat", type=Path, default=ROOT / "extracted/asphalt-duell/datfile.dat")
     parser.add_argument("--font8", type=Path, default=ROOT / "extracted/asphalt-duell/resources/GDATA_CGSYSTEMFONT8.bin")
+    parser.add_argument("--profile-in", type=Path,
+                        help="start from a copy of this profile instead of the scenario seed")
     args = parser.parse_args()
     scenario = json.loads(args.scenario.read_text())
     env = smoke.private_display_environment()
@@ -223,7 +225,12 @@ def main():
                 "capture_size": [640, 480], "backend": "isolated Xvfb",
                 "fixed_preview_phase": env.get("MCR_FRONTEND_PREVIEW_PHASE")}
     (out / "metadata.json").write_text(json.dumps(metadata, indent=2) + "\n")
-    if "seed_profile" in scenario:
+    if args.profile_in:
+        # A relaunch: the previous session's saved profile, copied.
+        if "profile" not in scenario:
+            raise RuntimeError("--profile-in needs a scenario profile file")
+        shutil.copyfile(args.profile_in, out / scenario["profile"])
+    elif "seed_profile" in scenario:
         (out / scenario["profile"]).write_bytes(
             seeded_profile(scenario["seed_profile"]))
     with (out / "process.log").open("wb") as log:
@@ -277,6 +284,11 @@ def main():
                         source = "xvfb-screen"
                     elif step["action"] == "wait":
                         raise RuntimeError("wait steps require screen_capture")
+                    elif step["expect"] == "exit":
+                        # Quit through the menu: the process must end by itself.
+                        if process.wait(timeout=10) != 0:
+                            raise RuntimeError("native frontend quit with an error")
+                        source = "exit"
                     else:
                         count = wait_state(out / "states.txt", step, count, process)
                         smoke.wait_for_capture_after(out, before)
@@ -317,6 +329,13 @@ def main():
                 found = [saved[0x330 + i * 0x2e4 + 0x7e] for i in range(len(expected))]
                 if found != expected:
                     raise RuntimeError(f"saved championship bytes differ: {found}")
+            if "expected_settings" in scenario:
+                # Options dwords 0 (car graphics) and 1 (shadow, 1 off, 2 on).
+                saved = (out / scenario["profile"]).read_bytes()
+                found = {"car_graphics": int.from_bytes(saved[0:4], "little"),
+                         "shadow": int.from_bytes(saved[4:8], "little")}
+                if found != scenario["expected_settings"]:
+                    raise RuntimeError(f"saved settings differ: {found}")
             if "expected_drivers" in scenario:
                 # Driver records of the profile the session wrote.
                 saved = (out / scenario["profile"]).read_bytes()

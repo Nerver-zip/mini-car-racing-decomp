@@ -1,0 +1,66 @@
+{
+  "name": "frontend-options-car-graphics-1-normal",
+  "initial_profile": "synthetic Good, shadow off",
+  "reference_language": "english",
+  "startup": "skip intro with Escape",
+  "profile": "profile.ini",
+  "cleanup": "the session quits through the main menu; private Xvfb session",
+  "seed_profile": {
+    "drivers": [
+      [
+        "Player",
+        0
+      ]
+    ],
+    "players": [
+      0
+    ]
+  },
+  "steps": [
+    {
+      "action": "key",
+      "expect": "main_menu",
+      "capture": "main",
+      "key": "Escape"
+    },
+    {
+      "action": "click",
+      "expect": "options",
+      "capture": "options_good",
+      "x": 80,
+      "y": 240
+    },
+    {
+      "action": "click",
+      "expect": "options",
+      "capture": "normal",
+      "x": 90,
+      "y": 127
+    },
+    {
+      "action": "click",
+      "expect": "options",
+      "capture": "shadow_on",
+      "x": 90,
+      "y": 228
+    },
+    {
+      "action": "click",
+      "expect": "main_menu",
+      "capture": "main_after_done",
+      "x": 90,
+      "y": 393
+    },
+    {
+      "action": "click",
+      "expect": "exit",
+      "x": 80,
+      "y": 412
+    }
+  ],
+  "expected_final_state": "exit",
+  "expected_settings": {
+    "car_graphics": 0,
+    "shadow": 2
+  }
+}

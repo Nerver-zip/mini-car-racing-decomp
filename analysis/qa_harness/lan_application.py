@@ -63,6 +63,16 @@ def run(args, endpoints):
                 sha256={k: ui.sha256_file(Path(v)) for k, v in spec.items() if k != "seed"})
     if args.guest_exe:
         meta["sha256"]["guest_exe"] = ui.sha256_file(args.guest_exe)
+    def car_graphics(data, index):
+        # MCR-17: MCR_QA_LAN_CAR_GRAPHICS="host,guest,..." sets profile dword 0
+        # per peer; the setting is local and must not reach the session.
+        levels = os.environ.get("MCR_QA_LAN_CAR_GRAPHICS")
+        if not levels:
+            return data
+        data = bytearray(data)
+        data[0:4] = int(levels.split(",")[index]).to_bytes(4, "little")
+        return bytes(data)
+
     with ExitStack() as stack:
         def start_peer(index, *, replacement=False):
             count = seats[index]
@@ -82,7 +92,8 @@ def run(args, endpoints):
                 ending=args.case == "season",
                 inputs=args.commands[index] if args.case in ("replay", "season", "promotion") else "",
                 fps=(args.fps if index else args.host_fps)),
-                       profile(identity, count, offset=identity if swap_players else 0))
+                       car_graphics(profile(identity, count, offset=identity if swap_players else 0),
+                                    index))
             w.name = NAMES[identity].split()[0]
             w.profile_id = identity
             stack.callback(w.close)
