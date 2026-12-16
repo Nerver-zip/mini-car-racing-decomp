@@ -155,6 +155,9 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
     profile_data = bytearray(scenario.seeded_profile({"drivers": [["Alpha", emblem]], "players": [0]}))
     if env.get("MCR_QA_MATCH_REALISTIC_SHADOWS"):
         profile_data[4:8] = (2).to_bytes(4, "little")
+    # MCR-17: profile dword 0, Car Graphics 0 Normal, 1 Good, 2 Excellent.
+    if env.get("MCR_QA_CAR_GRAPHICS"):
+        profile_data[0:4] = int(env["MCR_QA_CAR_GRAPHICS"]).to_bytes(4, "little")
     profile.write_bytes(profile_data)
     script = directory / "inputs.txt"
     fixture_active = objective_fixture and name in ("capture", "keep")

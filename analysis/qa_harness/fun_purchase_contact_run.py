@@ -305,6 +305,10 @@ def main() -> int:
                          "FUN_PREPARE_ACTIVE_ARMOR=1, FUN_PREPARE_FRONT_TICK=600); appended "
                          "verbatim after the preset lines")
     ap.add_argument("--face-trace", action="store_true", help="capture projectile terrain decisions")
+    ap.add_argument("--car-graphics", type=int, choices=(0, 1, 2), default=1,
+                    help="profile dword 0: Normal, Good (default) or Excellent")
+    ap.add_argument("--shadow", type=int, choices=(1, 2), default=1,
+                    help="profile dword 1: realistic car shadow off (1, default) or on (2)")
     ap.add_argument("--iso", default="/mnt/asphalt")
     args = ap.parse_args()
     oracle = args.oracle_seed is not None
@@ -351,7 +355,11 @@ def main() -> int:
         raise SystemExit(f"--gate-refs is not a directory: {gate_dir}")
     if args.gate_timeout < 1 or args.gate_timeout > 90:
         raise SystemExit("--gate-timeout must be 1 through 90 seconds")
-    seed = SEED3 if args.drivers == 3 else SEED
+    seed = dict(SEED3 if args.drivers == 3 else SEED)
+    if args.car_graphics != 1:
+        seed["car_graphics"] = args.car_graphics
+    if args.shadow != 1:
+        seed["shadow"] = args.shadow
     p2_spans = [parse_key_span(s) for s in args.p2_key]
     if p2_spans and args.drivers != 3:
         raise SystemExit("--p2-key needs --drivers 3")
