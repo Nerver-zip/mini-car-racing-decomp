@@ -1015,6 +1015,8 @@ def main():
     variant = parser.add_mutually_exclusive_group()
     variant.add_argument("--defaults", action="store_true", help="compare default Medium settings")
     variant.add_argument("--effects", action="store_true", help="compare Hard cosmetic RNG and spark cooldowns")
+    parser.add_argument("--car-graphics", type=int, choices=(0, 1, 2), default=1,
+                        help="compare the effects capture taken at this Car Graphics level")
     parser.add_argument("--phase", choices=("offline", "live"), default="offline")
     parser.add_argument("--repeat", action="store_true",
                         help="validate against the independently captured strict repeat")
@@ -1028,7 +1030,8 @@ def main():
         parser.error("--defaults requires --late-seed")
     if args.effects and (args.late_seed is None or args.phase != "live"):
         parser.error("--effects requires --late-seed and --phase live")
-    grid = None if args.late_seed is None else Grid(args.late_seed, args.defaults, args.effects)
+    grid = None if args.late_seed is None else Grid(args.late_seed, args.defaults, args.effects,
+                                                    args.car_graphics)
     capture_root = args.capture
     if grid is not None and capture_root.resolve() == RUN.resolve():
         capture_root = EVIDENCE / grid.run_name(args.repeat)

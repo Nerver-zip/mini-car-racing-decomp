@@ -424,9 +424,11 @@ def cmd_compare(args: argparse.Namespace) -> int:
         viewer_path=args.viewer,
         dat_path=args.dat,
         backend=args.native_backend,
+        # The Original capture is a Time Trial, which draws Normal as Good
+        # (FUN_0041ed10 0x41eedd..0x41eeee); the Native replay is a free drive.
         extra_viewer_args=[]
         if args.car_graphics is None
-        else ["--car-graphics", str(args.car_graphics)],
+        else ["--car-graphics", str(max(args.car_graphics, 1))],
     )
     tols = {
         "planar_rel_dist": args.pos_tol,
