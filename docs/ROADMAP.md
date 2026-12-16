@@ -20,7 +20,7 @@ See [ADR-0001](decisions/0001-ASPHALT-DUELL-REFERENCE.md).
 
 **Current direction.** Single-human Versus and offline Championship are
 playable. MCR-16 adds native Linux LAN play across Versus, Fun and
-Championship, awaiting owner review. See [release readiness](MCR-15-CHAMPIONSHIP-REPORT.md#release-readiness)
+Championship, validated by the owner on 2026-12-16. See [release readiness](MCR-15-CHAMPIONSHIP-REPORT.md#release-readiness)
 for the remaining work and the [handoff](HANDOFF.md) for commands.
 
 ## M0 — Preserve and identify (static baseline)

@@ -11,7 +11,7 @@ tags:
 
 # Project handoff
 
-**MCR-16 is ready for owner review in Draft PR #28.** The
+**MCR-16 was validated by the owner on 2026-12-16 (PR #28).** The
 [paired reference](../analysis/evidence/MCR-16-NETWORK.md) covers
 lobby roles, Versus, timed and scored Fun matches and Championship
 leagues, including [elimination](../analysis/evidence/MCR-16-NETWORK.md#one-peer-qualifies).
