@@ -44,9 +44,10 @@ class LanNavigation {
 [[nodiscard]] bool lan_leaves_after_settlement(const lan::Session &session) noexcept;
 
 // A host whose seats all failed a non-final league. It stays through
-// Results and Overall Rating; its Rating OK puts every peer on Game Over
-// (0x433df0(2)) and its Game Over OK ends the session for all of them
-// (Bye `eliminated`, 0x432180). Original 20261215T224049Z-2648733.
+// Results and Overall Rating and its Rating OK puts every peer on Game
+// Over; each peer's own OK there leaves (D-51). The original host closes
+// at 0x419dca before Results instead, which leaves a qualified guest
+// blocked in barrier 3 (0x433df0) for good.
 [[nodiscard]] bool lan_host_eliminated(const lan::Session &session) noexcept;
 
 // Rows of the host's drivers that the last settlement removed. A guest

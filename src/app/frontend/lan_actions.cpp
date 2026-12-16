@@ -172,6 +172,9 @@ void LanNavigation::enter(const State &state) {
 }
 
 void LanNavigation::exit(State &state, lan::Reason reason) {
+    // A session that ends under an ending Game Over leaves that screen up,
+    // with no notice; its OK then returns to Main offline (see act()).
+    const bool game_over = state.screen == S::not_qualified && phase_ == lan::Phase::ending;
     frontend::leave_local_game(state);
     state.network_session = state.local_mode_session = state.split_championship = false;
     state.binding_capture_index = frontend_no_player;
@@ -182,9 +185,10 @@ void LanNavigation::exit(State &state, lan::Reason reason) {
     state.selected_course = 0;
     state.screen = S::main_menu;
     state.confirmation_return = S::main_menu;
-    // A host that ends the league leaves its peers on Game Over, not a notice.
-    if (reason != lan::Reason::left && reason != lan::Reason::none &&
-        reason != lan::Reason::eliminated) {
+    if (game_over)
+        state.screen = S::not_qualified;
+    else if (reason != lan::Reason::left && reason != lan::Reason::none &&
+             reason != lan::Reason::eliminated) {
         state.lan.error = describe(reason);
         state.notice_return = S::main_menu;
         state.screen = S::network_notice;
@@ -305,7 +309,8 @@ bool LanNavigation::sync(State &state, const Session &session) {
             break;
         }
         // The eliminated host shows its own Game Over. Every other peer
-        // shows one naming the host's drivers that the settlement removed.
+        // shows one naming the host's drivers that the settlement removed,
+        // as the original guest's dialog would after barrier 3 (D-51).
         if (!session.hosting()) {
             auto &report = state.post_race;
             report.promotion.reset();
@@ -480,21 +485,26 @@ FrontendTransitionResult LanNavigation::act(State &state, Session &session, A ac
                                             std::uint32_t target) {
     const auto from = state.screen;
     if (from == S::overall_rating && action == A::overall_rating_ok && lan_host_eliminated(session)) {
-        // 0x419d97 on a host with no qualifying seat: its rating puts every
-        // peer on Game Over (0x433df0(2)). The host shows its own.
+        // A host with no qualifying seat (0x419d97). Its Rating OK moves
+        // every peer to its Game Over: a native choice (D-51), because the
+        // original host closes before Results and strands a qualified guest
+        // in barrier 3 (0x433df0).
         if (pending_ || !session.act({lan::Op::advance}))
             return frontend::result_for(from, state, FrontendTransitionStatus::ignored);
         phase_ = session.phase();
         updates_ = session.updates();
         return apply_frontend_action(state, action);
     }
-    if (from == S::not_qualified && action == A::not_qualified_ok && session.hosting() &&
+    if (from == S::not_qualified && action == A::not_qualified_ok &&
         session.phase() == Phase::ending && !session.terminal()) {
-        // Leaving that Game Over closes the session for everyone (0x432180).
+        // The eliminated original host closes its DirectPlay session at the
+        // end of race 10 (0x419dca), before any Results, so every Game Over
+        // after it is local: each peer's own OK returns it to Main.
         auto result = apply_frontend_action(state, action);
         if (state.screen == S::main_menu) {
-            session.leave(lan::Reason::eliminated);
-            exit(state, lan::Reason::eliminated);
+            const auto reason = session.hosting() ? lan::Reason::eliminated : lan::Reason::left;
+            session.leave(reason);
+            exit(state, reason);
         }
         return result;
     }

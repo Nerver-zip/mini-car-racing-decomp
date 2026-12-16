@@ -209,11 +209,12 @@ the settlement (Bye `left`). It reads Results, Rating and Game Over
 locally, then returns to Main. A host in that position stays through
 Results and Overall Rating. Its Rating OK (`advance`) moves every peer to
 `ending`, from `rating`, `garage` or `waiting`. Each guest shows Game
-Over naming the host's drivers that the settlement removed and ignores
-its own OK there. The host's Game Over OK sends Bye `eliminated`
-(reason 19) and every guest returns to Main with no notice
-([D-51](../docs/DEVIATIONS.md)). If the host is lost instead, the
-guest's ordinary receive timeout or closed link applies. A departure adds no
+Over naming the host's drivers that the settlement removed. Each
+peer's own OK there returns it to Main with no notice: a guest sends
+Bye `left`, the host Bye `eliminated` (reason 19). A session that ends
+under that Game Over (host Bye, closed link or receive timeout) leaves
+the screen up without a notice until the peer's OK
+([D-51](../docs/DEVIATIONS.md)). A departure adds no
 “has left the game!” line for drivers that are already inactive. The
 last league, or a league in which no human qualifies, makes the
 settlement terminal: after Rating every peer closes and shows its

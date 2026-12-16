@@ -25,12 +25,12 @@ modes and Championship. The [LAN report](MCR-16-LAN-REPORT.md) covers
 real-keyboard driving, three processes on private loopback, two
 namespaces on a virtual LAN, failure recovery, Championship campaigns
 and original comparisons. An eliminated host ends the league after its
-Overall Rating and every guest shows Game Over, as observed in the
-original: guests follow the host's Rating OK and its Game Over OK
+Overall Rating and every guest shows Game Over, which each peer leaves
+on its own OK. The original host closes before Results instead and
+leaves a qualified guest blocked in a barrier for good
 ([D-51](DEVIATIONS.md)). Versus, Deathmatch and Championship also
 passed between [two physical machines](MCR-16-LAN-REPORT.md#two-physical-machines)
-on Wi-Fi. Open items: other platforms, and whether an original guest
-can leave that Game Over before the host. The offline certification suite passed all 148 cases
+on Wi-Fi. Open item: other platforms. The offline certification suite passed all 148 cases
 with `certified=true` ([LAN report](MCR-16-LAN-REPORT.md#local-checks)). Keep the [delivery evidence](../analysis/evidence/MCR-16-NETWORK.md#per-seat-delivery)
 separate from the earlier traces without per-driver command presence.
 DirectPlay is used only for reference observations.

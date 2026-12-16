@@ -1129,13 +1129,11 @@ guest 0611).
   (host 0623, guest 0624). The guest showed no notice; it was still
   on Main in later frames (0626, 0629).
 
-This matches the static branch: with no qualifying local seat the host
-calls `0x433df0(2)` at the end of its rating and then closes the
-DirectPlay session (`0x432180`). The pair cannot show whether the
-guest's own “Really bad!” would have left Game Over first. The guest
-window ignored several clicks in this run (its first Results OK, two
-Game Over clicks and Quit on Main), so its Game Over timing is
-unresolved. Scripted shutdown then timed out waiting for the guest to
+These guest frames were later found to repeat the host's image (see
+the shared-display artifact below): the barrier analysis places the
+host's session close before any Results, and the guest window ignored
+every click in this run (its first Results OK, two Game Over clicks and
+Quit on Main). Scripted shutdown then timed out waiting for the guest to
 exit. The runner cleaned up the processes and prefixes.
 
 **Follow-up attempts (16 December).** Five more bounded pairs tried
@@ -1159,22 +1157,97 @@ None reached the test:
 - `20261216T050843Z-2795143`: with the pilot file kept, both peers'
   last rows are race 10 tick 13,501 (eight finishers, timer 1). The
   guest's frame then stayed identical for 600 s until the runner's
-  30-minute cap. The cause was not investigated further.
+  30-minute cap. The barrier analysis below explains it: the guest
+  was waiting in stage 3.
 
-Guest-first timing therefore remains unobserved.
+**Static route at the end of the league (16 December).** Disassembly
+of the pinned executable explains the guest-first question without
+relying on screenshots. `FUN_00419580` runs the following after the race
+10 points and qualifier block, on every peer:
 
-**Native consequence** ([D-51](../../docs/DEVIATIONS.md)). A host
-whose seats all fail a non-final league keeps the session through its
-Results and Overall Rating. Its Rating OK (`Op::advance`) moves every
-peer to phase `ending`; each guest, on any screen of the next league,
-shows Game Over naming the host's newly removed drivers. A guest's own
-OK there waits, so every guest follows the host, as observed. The
-host's Game Over OK sends Bye `eliminated` and every peer returns to
-Main with no notice. Native run `20261216T054315.526545Z-promotion`
-(`--host-out`, rules 5) reproduced the route with two release
-applications: the guest's Game Over matched the original “Alpha”
-notice mask, its own OK left it on Game Over, and the host's OK
-brought it to Main with no notice and no sockets. A host lost on that
-screen closes the guest's session (socket close, or the 10 s receive
-timeout that 500 ms pings keep from firing while the host is alive);
-the guest then shows the departure notice and Main (`lan-championship`).
+1. `0x433df0(1)` at `0x419cd5`.
+2. BL is set when any of this machine's four local seats (`0x4336b0`)
+   holds a qualifying row (`0x419c8b..cc6`). It is per machine, not
+   league-wide.
+3. With BL, for each unqualified human row: chat `0x163`
+   (“%s could not qualify!”) and `0x432450(row)`. Then `0x433df0(2)`
+   and `0x433df0(3)` (`0x419d7d`, `0x419d90`).
+4. Without BL: a host calls `0x433df0(2)` only (`0x419db9`), then every
+   such peer calls `0x432180` (IDirectPlay4 `Close`) and `0x435220`,
+   which stops the network thread. Results, Overall Rating and Game
+   Over follow only after this block.
+
+`FUN_00433df0(stage)` is a blocking barrier that pumps no window
+messages. The host writes `+0x48ad[i] = stage` for its local players,
+polls every 100 ms (`Sleep`, `0x45c074`) until every in-use player
+reports that stage, then broadcasts message `0xd` (`0x4333a0`). A guest
+clears `+0x48ac` and sends message `0xc` with the stage for each local
+player every 100 ms until `+0x48ac` becomes non-zero. The network
+thread (`0x435260`, guest branch `0x4352d0` → `0x433250` → pump
+`0x432820`) dispatches messages through `FUN_00432ac0`: the type byte
+indexes the byte table at `0x432fec`, so type `0xc` reaches
+`0x432e6e` (stores the stage report) and type `0xd` reaches
+`0x432e7d`. That store, `+0x48ac = 1`, is the only one in the
+executable that sets the flag (the other two references are the
+barrier's own clear and test), and the barrier at `0x433e5b` is the only
+sender of type `0xd`. The guest loop has no timeout and does not check
+the session.
+
+When the host's seats all fail and a guest seat qualifies, the host
+therefore leaves after stage 2 and closes its session, while the guest
+enters stage 3 and waits for a release that no peer will send. The
+original guest never reaches its Results, Overall Rating or Game Over;
+its main thread stays in the barrier until the process is killed.
+
+**Shared-display artifact.** In the one-display pairs above, both Wine
+desktops overlap on one Xvfb. A raised guest window whose thread does
+not repaint keeps the pixels of the host window that was on top, so
+guest screenshots repeated the host's screens. This explains the
+“guest follows the host” frames in `20261215T224049Z-2648733` and the
+ignored guest clicks: Results, Game Over and Main in those guest frames
+were the host's images. The QA harness now offers `--split-displays`,
+which gives each peer its own Xvfb.
+
+**Split-display confirmation.** Diagnostic pairs `win12`–`win21`
+(16 December) were spent on harness limits: on one display the guest's
+screenshots repeated the host's image or froze while the host had
+focus, and with two displays (`--split-displays`) two llvmpipe pools
+starved the DirectPlay keepalive (“Server timed out”) until each was
+limited to two threads. Two runs stopped at a race start that left the
+guest on the in-race panel (“Chatting”); the next script could press
+Ready! there but did not need to.
+
+Pair `20261216T135803Z-2985770` (`--split-displays`, one seat each)
+then played all ten races of league A. Both race loops stopped at race
+10 tick 13,803. The host's Overall Rating showed Echo (guest) fourth on
+3,200 points and Alpha (host) last on 0 (host frame 0346). The host
+then went through Results, Overall Rating, Game Over “Alpha” (0350) and
+Main (0366). After each host step, after three guest clicks (Really
+bad!, Results OK, screen centre) and every 10 s for 60 s after the
+host reached Main, the guest frame was pixel-identical to its final
+race 10 frame (0343 to 0383). The guest's game process stayed alive and
+sleeping, using about 0.4 s of CPU in those two minutes. Static and
+observed behaviour agree: an original guest whose host is eliminated
+cannot leave first or follow; it hangs in barrier 3.
+
+**Native consequence** ([D-51](../../docs/DEVIATIONS.md)). Native play
+does not reproduce the hang. A host whose seats all fail a non-final
+league keeps the session through its Results and Overall Rating. Its
+Rating OK (`Op::advance`) moves every peer to phase `ending`; each
+guest, on any screen of the next league, shows Game Over naming the
+host's newly removed drivers, the dialog the original guest code would
+reach after stage 3. From there each peer's own OK returns it to Main
+with no notice: a guest sends Bye `left`, the host Bye `eliminated`.
+A host that leaves or is lost first ends the guest's session under the
+same Game Over, which stays up without a notice until the guest's OK.
+The original guest would continue to New League after that dialog
+(its seat qualified), which is impossible without a host; native
+guests return to Main. Native run
+`20261216T054315.526545Z-promotion` (`--host-out`, rules 5) showed the
+guest's Game Over matching the original “Alpha” notice mask. With the
+current rule, native run `20261216T150255.536604Z-promotion` (two
+release applications, `--host-out`) showed the guest's own OK bring it
+to Main with no notice while the host stayed on Game Over; the host's
+OK then brought it to Main, and neither peer kept a socket.
+`lan-championship` covers guest-first, host-first and host-lost
+endings.

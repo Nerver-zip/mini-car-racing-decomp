@@ -10,9 +10,9 @@
  },
  "category_total": 1359,
  "confidence_counts": {
-  "high": 749,
+  "high": 750,
   "low": 146,
-  "medium": 464
+  "medium": 463
  },
  "functions": [
   {
@@ -9836,7 +9836,9 @@
    "primary_category": "game_logic",
    "qualified_name": "FUN_00432ac0",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "collision"
+   ],
    "unresolved_indirect_sites": 1
   },
   {
@@ -10524,21 +10526,24 @@
   {
    "body_size": 212,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x00033df0",
    "entry_va": "0x00433df0",
    "id": "fn_00433df0",
    "incoming_code_refs": 4,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00433df0",
    "outgoing_code_refs": 17,
    "primary_category": "game_logic",
    "qualified_name": "FUN_00433df0",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "collision",
+    "networking"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -28185,17 +28190,17 @@
  ],
  "generated_by": "mcr_preservation_audit.py",
  "inventory_schema_version": "1.0.0",
- "mapped_function_count": 336,
+ "mapped_function_count": 337,
  "rules_version": "1.0.0",
  "subsystem_tag_counts": {
   "analysis/evidence/QA-STATE-ORACLE.md": 1,
   "audio": 43,
   "camera": 12,
-  "collision": 39,
+  "collision": 41,
   "hud": 37,
   "input": 17,
   "menus": 32,
-  "networking": 22,
+  "networking": 23,
   "particles": 18,
   "persistence": 59,
   "physics": 40,

@@ -273,7 +273,7 @@ bool Session::apply(PeerId sender, const Request &request) {
                      std::ranges::none_of(room_.drivers, [](const Driver &d) {
                          return d.active && d.peer == host_id;
                      }))
-                // 0x433df0(2): an eliminated host's rating ends the league.
+                // D-51: an eliminated host's rating ends the league.
                 // Every peer shows Game Over until the host leaves its own.
                 all(Phase::ending);
             else {

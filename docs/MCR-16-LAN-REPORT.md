@@ -323,9 +323,12 @@ the guest qualified. Both windows reached Overall Rating; the host's OK
 put both on Game Over naming Alpha, the guest with no notice, and both
 returned to Main with no sockets. This follows the
 [original host elimination](../analysis/evidence/MCR-16-NETWORK.md#host-fails-to-qualify)
-except that the guest left Game Over on its own OK. Rules 5 removed
-that difference: in `20261216T054315.526545Z-promotion` the guest's own
-OK left it on Game Over and the host's OK brought both to Main
+In `20261216T054315.526545Z-promotion` (rules 5) the guest's Game Over
+matched the original “Alpha” mask. The original guest never reaches
+that screen: its host closes before Results and leaves it blocked in a
+barrier. Native peers therefore each leave Game Over on their own OK:
+in `20261216T150255.536604Z-promotion` the guest left first with no
+notice, then the host, and no socket remained
 ([D-51](DEVIATIONS.md)).
 
 `20261216T001951.549130Z-season` played the whole Championship on the

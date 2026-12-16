@@ -7615,7 +7615,7 @@
     "analysis/evidence/MCR-16-NETWORK.md"
    ],
    "fidelity": "not_compared",
-   "fidelity_scope": "Application dispatch resolves sender and recipient and routes tags 0x65 and 0x66.",
+   "fidelity_scope": "Application dispatch resolves sender and recipient, drops unknown senders and repeated sequence bytes, and routes by type through the byte table at `0x432fec`: tags 0x65 and 0x66, stage report `0xc` (`+0x48ad[peer]`) and barrier release `0xd` (`+0x48ac = 1`, its only setter).",
    "id": "fn_00432ac0",
    "implementation": "not_implemented",
    "known_divergences": [],
@@ -8108,16 +8108,18 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00033df0",
    "entry_va": "0x00433df0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Blocking stage barrier. The host stores the stage for its local players, polls every 100 ms until every in-use player reports it, then broadcasts `0xd`. A guest clears `+0x48ac` and sends `0xc` with the stage every 100 ms until the network thread sets it.",
    "id": "fn_00433df0",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00433df0",
    "primary_category": "game_logic"
   },

@@ -64,6 +64,18 @@ it checks both four-way views, all eight individual Surrender actions,
 both end panels, Start for each local driver and host quit in a rematch.
 The `versus` and
 `finish` commands use one seat per peer.
+`--split-displays` gives the guest a second private Xvfb (`:98`, its
+own cookie, same options) inside the same sandbox. Use it when both games
+must stay active at once, as on two machines: the original stops its
+menu loop when its desktop loses focus, so on one shared display only
+the raised peer advances. A raised window that does not repaint also
+keeps the other peer's pixels, so its screenshots can show the other
+game's screens
+([host elimination](../analysis/evidence/MCR-16-NETWORK.md#host-fails-to-qualify)).
+Two games on llvmpipe can starve each other's DirectPlay keepalive, so
+split mode limits each Mesa pool to two threads.
+Masks recorded on one display can include a pointer hover from the other
+peer's click; `resume` moves the host pointer to reproduce it.
 Screens mode uses the original input library. Inputs mode replaces
 DirectInput in disposable copies, verifies three relative call targets,
 supplies keyboard input per peer and records successful loop visits.
@@ -240,8 +252,9 @@ with a CPU in that row. In 2+1 the host keeps its second driver and
 both machines continue. With `--host-out` (1+1, ten races) the host's
 only driver fails league A. Both windows wait on Overall Rating; the
 host's OK must put both on Game Over naming the host's driver, with no
-notice on the guest. The guest's own OK must leave it there; the host's
-Game Over OK must bring both to Main with no notice and no socket. `season` plays all 80 races to the ending
+notice on the guest. The guest's own OK must bring it to Main with no
+notice while the host stays on Game Over; the host's OK must then bring
+it to Main with no notice, and neither peer may keep a socket. `season` plays all 80 races to the ending
 on both machines. Every race compares the classified journal round
 with the peers' MCRJ1 journals: course, roster, accounts, ticks,
 awards and cumulative rating.

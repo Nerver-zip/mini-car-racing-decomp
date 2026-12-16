@@ -302,10 +302,11 @@ def season(players, args):
                   f"wrong ownership or pause, race {number} peer {index+1}")
         rows.append(actual)
         if host_out and number == 10:
-            # Original pairs 20261215T224049Z-2648733: the qualified guest
-            # waits on Overall Rating. The host's OK puts both on Game Over
-            # naming the host's driver; the guest's own OK waits, and the
-            # host's Game Over OK returns both to Main with no notice.
+            # D-51: the original host closes before Results and leaves a
+            # qualified guest in barrier 3 (pair 20261216T135803Z-2985770).
+            # Native peers both see their ratings; the host's OK puts both
+            # on Game Over naming the host's driver, and each peer's own OK
+            # returns it to Main with no notice. The guest leaves first.
             host, guest = players
             for w in (guest, host):
                 w.click(315, 387, "overall_rating")
@@ -315,16 +316,18 @@ def season(players, args):
             elimination(host, f"eliminated-{number}")
             guest.wait("not_qualified", marker, 30)
             elimination(guest, f"host-eliminated-{number}", profile=host.profile_id)
-            guest.click(320, 455)
-            time.sleep(1.5)
-            check(guest.rows()[-1].split()[0] == "not_qualified",
-                  "the guest left Game Over before the host")
             marker = len(guest.rows())
-            host.click(320, 455, "main_menu")
-            guest.wait("main_menu", marker, 30)
+            guest.click(320, 455, "main_menu")
             guest.shot(f"main-{number}")
             check(all(r.split()[0] != "network_notice" for r in guest.rows()[marker:] if r.split()),
                   "the guest saw a departure notice")
+            time.sleep(1.5)
+            check(host.rows()[-1].split()[0] == "not_qualified",
+                  "the host left Game Over with the guest")
+            marker = len(host.rows())
+            host.click(320, 455, "main_menu")
+            check(all(r.split()[0] != "network_notice" for r in host.rows()[marker:] if r.split()),
+                  "the host saw a departure notice")
             for w in (guest, host):
                 w.until(lambda: observations(w)[-1]["sockets"] == 0, "closed sockets", 15)
             break

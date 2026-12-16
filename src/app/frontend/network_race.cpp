@@ -128,8 +128,8 @@ play_network(FrontendNavigationState &state, RaceSession &races, NetworkGame &ne
         network.trace(state, "settled");
         // 0x419d97: a guest whose local seats all failed to qualify closes
         // its session after the post-race body. A host in that position
-        // stays until its Overall Rating, then ends the game for everyone
-        // (0x433df0(2)). The others have already replaced those seats.
+        // stays until its Overall Rating, then moves everyone to Game Over
+        // (D-51). The others have already replaced those seats.
         const bool terminal = session.terminal();
         // Its own Game Over follows the rating, then Main.
         if (lan_host_eliminated(session))
