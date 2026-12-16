@@ -1,0 +1,269 @@
+{
+  "name": "frontend-fun-missile-playthrough-good",
+  "reference_language": "english",
+  "initial_profile": "synthetic: driver Alpha; Car Graphics Good",
+  "startup": "skip intro with Escape",
+  "description": "MCR-17 stage 6: set Car Graphics in Options, buy the Missile in the Fun garage, fire front weapon 1 with Control_L. Race screens are Xvfb grabs and must be checked visually.",
+  "profile": "profile.ini",
+  "seed_profile": {
+    "drivers": [
+      [
+        "Alpha",
+        0
+      ]
+    ],
+    "players": [
+      0
+    ]
+  },
+  "cleanup": "terminate native process and private Xvfb session",
+  "steps": [
+    {
+      "action": "key",
+      "key": "Escape",
+      "expect": "main_menu",
+      "capture": "main"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 240,
+      "expect": "options",
+      "capture": "options"
+    },
+    {
+      "action": "click",
+      "x": 90,
+      "y": 155,
+      "expect": "options",
+      "capture": "options_good"
+    },
+    {
+      "action": "click",
+      "x": 90,
+      "y": 393,
+      "expect": "main_menu",
+      "capture": "main_after_done"
+    },
+    {
+      "action": "click",
+      "x": 82,
+      "y": 155,
+      "expect": "multiplayer_entry",
+      "capture": "mp_entry"
+    },
+    {
+      "action": "click",
+      "x": 78,
+      "y": 399,
+      "expect": "split_screen",
+      "capture": "split_screen"
+    },
+    {
+      "action": "click",
+      "x": 531,
+      "y": 411,
+      "expect": "split_screen",
+      "capture": "split_fun"
+    },
+    {
+      "action": "click",
+      "x": 444,
+      "y": 449,
+      "expect": "fun_options",
+      "capture": "fun_options"
+    },
+    {
+      "action": "click",
+      "x": 319,
+      "y": 96,
+      "expect": "fun_options",
+      "capture": "fun_deathmatch"
+    },
+    {
+      "action": "click",
+      "x": 555,
+      "y": 259,
+      "expect": "fun_options",
+      "capture": "fun_money"
+    },
+    {
+      "action": "click",
+      "x": 245,
+      "y": 302,
+      "expect": "vehicle_selector",
+      "capture": "vehicle"
+    },
+    {
+      "action": "click",
+      "x": 439,
+      "y": 432,
+      "expect": "championship_menu",
+      "capture": "menu"
+    },
+    {
+      "action": "click",
+      "x": 170,
+      "y": 441,
+      "expect": "championship_garage",
+      "capture": "garage"
+    },
+    {
+      "action": "click",
+      "x": 197,
+      "y": 395,
+      "expect": "championship_garage",
+      "capture": "missile_bought"
+    },
+    {
+      "action": "click",
+      "x": 596,
+      "y": 456,
+      "expect": "championship_menu",
+      "capture": "menu_bought"
+    },
+    {
+      "action": "click",
+      "x": 55,
+      "y": 440,
+      "expect": "course_selector",
+      "capture": "course"
+    },
+    {
+      "action": "click",
+      "x": 443,
+      "y": 449,
+      "expect": "time_trial_race",
+      "capture": "race_start",
+      "screen_capture": true,
+      "sleep": 5
+    },
+    {
+      "action": "key",
+      "key": "Control_L",
+      "expect": "time_trial_race",
+      "capture": "fire0_0",
+      "screen_capture": true,
+      "hold_ms": 150
+    },
+    {
+      "action": "wait",
+      "expect": "time_trial_race",
+      "capture": "fire0_1",
+      "screen_capture": true,
+      "sleep": 0.06
+    },
+    {
+      "action": "wait",
+      "expect": "time_trial_race",
+      "capture": "fire0_2",
+      "screen_capture": true,
+      "sleep": 0.06
+    },
+    {
+      "action": "wait",
+      "expect": "time_trial_race",
+      "capture": "fire0_3",
+      "screen_capture": true,
+      "sleep": 0.06
+    },
+    {
+      "action": "wait",
+      "expect": "time_trial_race",
+      "capture": "fire0_4",
+      "screen_capture": true,
+      "sleep": 0.06
+    },
+    {
+      "action": "wait",
+      "expect": "time_trial_race",
+      "capture": "fire0_5",
+      "screen_capture": true,
+      "sleep": 0.06
+    },
+    {
+      "action": "wait",
+      "expect": "time_trial_race",
+      "capture": "fire0_6",
+      "screen_capture": true,
+      "sleep": 0.06
+    },
+    {
+      "action": "key",
+      "key": "Up",
+      "hold_ms": 400,
+      "expect": "time_trial_race",
+      "capture": "fire0_drive",
+      "screen_capture": true,
+      "sleep": 0.5
+    },
+    {
+      "action": "key",
+      "key": "Control_L",
+      "expect": "time_trial_race",
+      "capture": "fire1_0",
+      "screen_capture": true,
+      "hold_ms": 150
+    },
+    {
+      "action": "wait",
+      "expect": "time_trial_race",
+      "capture": "fire1_1",
+      "screen_capture": true,
+      "sleep": 0.06
+    },
+    {
+      "action": "wait",
+      "expect": "time_trial_race",
+      "capture": "fire1_2",
+      "screen_capture": true,
+      "sleep": 0.06
+    },
+    {
+      "action": "wait",
+      "expect": "time_trial_race",
+      "capture": "fire1_3",
+      "screen_capture": true,
+      "sleep": 0.06
+    },
+    {
+      "action": "wait",
+      "expect": "time_trial_race",
+      "capture": "fire1_4",
+      "screen_capture": true,
+      "sleep": 0.06
+    },
+    {
+      "action": "wait",
+      "expect": "time_trial_race",
+      "capture": "fire1_5",
+      "screen_capture": true,
+      "sleep": 0.06
+    },
+    {
+      "action": "wait",
+      "expect": "time_trial_race",
+      "capture": "fire1_6",
+      "screen_capture": true,
+      "sleep": 0.06
+    },
+    {
+      "action": "key",
+      "key": "Up",
+      "hold_ms": 400,
+      "expect": "time_trial_race",
+      "capture": "fire1_drive",
+      "screen_capture": true,
+      "sleep": 0.5
+    },
+    {
+      "action": "key",
+      "key": "Escape",
+      "expect": "time_trial_race",
+      "capture": "pause",
+      "screen_capture": true,
+      "sleep": 1
+    }
+  ],
+  "expected_final_state": "time_trial_race"
+}

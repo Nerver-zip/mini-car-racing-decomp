@@ -254,7 +254,12 @@ def main():
                                                  "step": step}) + "\n")
                     action_log.flush()
                     if step["action"] == "key":
-                        smoke.key(step["key"], 320, 240, env)
+                        if "hold_ms" in step:
+                            # A held race key, such as the throttle.
+                            smoke.send_input(smoke.KEY_HELPER, step["key"], "320", "240",
+                                             "--hold-ms", str(step["hold_ms"]), environment=env)
+                        else:
+                            smoke.key(step["key"], 320, 240, env)
                     elif step["action"] == "click":
                         smoke.send_input(smoke.CLICK_HELPER, str(step["x"]), str(step["y"]),
                                          environment=env)
