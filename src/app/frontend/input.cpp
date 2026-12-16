@@ -116,6 +116,11 @@ frontend_escape_action(const FrontendNavigationState &state) noexcept {
     if (state.funds_dialog_open || state.multiplayer_error != MultiplayerError::none)
         return std::nullopt;
     switch (state.screen) {
+    case S::network_race_panel:
+    case S::network_status_panel:
+        return A::quit_network_panel;
+    case S::network_notice:
+        return A::dismiss_network_notice;
     case S::main_menu: return A::quit_main_menu;
     case S::driver_picker: return A::cancel_driver_picker;
     case S::single_player_setup: return A::cancel_single_player_setup;

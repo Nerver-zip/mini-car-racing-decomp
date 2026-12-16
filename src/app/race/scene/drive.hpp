@@ -119,12 +119,12 @@ struct DriveScene {
     render::BoundedProjectionResult versus_body_depth(std::size_t i) const;
     void update_versus_opponents();
     void update_versus_opponents(std::size_t subject_row, bool include_subject = false);
-    [[nodiscard]] bool split_championship() const noexcept;
+    [[nodiscard]] bool uses_player_views() const noexcept;
     void update_championship_view(std::size_t subject_row,
                                   const simulation::OriginalVehicleState& active_state);
-    void render_championship_view(std::size_t subject_row,
-                                  const app::ChampionshipViewportTarget& viewport,
-                                  std::uint64_t rendered_tick);
+    void render_player_view(std::size_t subject_row,
+                            const app::ChampionshipViewportTarget &viewport,
+                            std::uint64_t rendered_tick);
 
     void update_original_scene(const simulation::OriginalVehicleState &stepped_state,
                                const simulation::SkidMarkPool &active_skid_marks,

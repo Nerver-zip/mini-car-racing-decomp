@@ -17,6 +17,291 @@ The differential QA harness lets engineers and local agents run reproducible
 `AsphaltDuell.exe` inside the isolated Wine/Xvfb runner, then compare every
 tick and pre-HUD frame against native `mcr_race_viewer`.
 
+## Paired original LAN observations
+
+Only use these commands for an authorized observation of the canonical
+read-only disc. Follow the [isolation procedure](WORKFLOW.md) and see
+[network evidence](../analysis/evidence/MCR-16-NETWORK.md). The
+controller runs the dedicated DirectPlay smoke test first. One bounded
+runner hosts two Wine servers on private loopback and a private Xvfb.
+It rejects the host display and the offline shim configuration.
+The test needs the ordinary headless prerequisites, Wine development
+tools, Pillow and the [shim toolchain](#components) for input recording.
+
+```bash
+python3 -m analysis.qa_harness.lan_original lobby
+python3 -m analysis.qa_harness.lan_original kick
+python3 -m analysis.qa_harness.lan_original versus
+python3 -m analysis.qa_harness.lan_original versus --capture inputs
+cmake --build --preset core --target mcr_versus_tracks
+python3 -m analysis.qa_harness.lan_original finish --capture inputs
+python3 -m analysis.qa_harness.lan_original mixed --capture inputs
+python3 -m analysis.qa_harness.lan_original seats --seats 21 --capture inputs
+python3 -m analysis.qa_harness.lan_original seats --seats 44 --capture inputs
+python3 -m analysis.qa_harness.lan_original withdraw --capture inputs
+python3 -m analysis.qa_harness.lan_original death --capture inputs
+python3 -m analysis.qa_harness.lan_original capture --capture inputs
+python3 -m analysis.qa_harness.lan_original keep --capture inputs
+cmake --build --preset core --target mcr_course_graph
+python3 -m analysis.qa_harness.lan_original death --capture objectives
+python3 -m analysis.qa_harness.lan_original capture --capture objectives
+python3 -m analysis.qa_harness.lan_original keep --capture objectives
+# Also capture per-seat command delivery for turning and off-road replays.
+python3 -m analysis.qa_harness.lan_original capture --capture delivery
+python3 -m analysis.qa_harness.lan_original keep --capture delivery
+python3 -m analysis.qa_harness.lan_original championship --capture inputs
+python3 -m analysis.qa_harness.lan_original league --capture inputs
+python3 -m analysis.qa_harness.lan_ticks "$run"
+python3 -m analysis.qa_harness.lan_ticks "$run" --repeat "$repeat"
+```
+
+Select the printed directory for each run. The default disc is
+`/mnt/asphalt`. The lobby path accepts `--seats 21` for two host seats
+and one guest seat. The `seats` route takes that arrangement through
+a full Versus grid and tests one local surrender, continued split views,
+the second driver's garage message and rematch. With `--seats 44`,
+it checks both four-way views, all eight individual Surrender actions,
+both end panels, Start for each local driver and host quit in a rematch.
+The `versus` and
+`finish` commands use one seat per peer.
+`--split-displays` gives the guest a second private Xvfb (`:98`, its
+own cookie, same options) inside the same sandbox. Use it when both games
+must stay active at once, as on two machines: the original stops its
+menu loop when its desktop loses focus, so on one shared display only
+the raised peer advances. A raised window that does not repaint also
+keeps the other peer's pixels, so its screenshots can show the other
+game's screens
+([host elimination](../analysis/evidence/MCR-16-NETWORK.md#host-fails-to-qualify)).
+Two games on llvmpipe can starve each other's DirectPlay keepalive, so
+split mode limits each Mesa pool to two threads.
+Masks recorded on one display can include a pointer hover from the other
+peer's click; `resume` moves the host pointer to reproduce it.
+Screens mode uses the original input library. Inputs mode replaces
+DirectInput in disposable copies, verifies three relative call targets,
+supplies keyboard input per peer and records successful loop visits.
+Clocks remain live. Screen grabs, keyboard delivery, file writes and
+the input library can perturb timing. No operator writes to simulated
+state are allowed in this paired route. Both games must disappear after
+the Main Quit inputs. Then the driver stops residual Wine processes.
+Use `games-exited`, `result.txt` and `pair.json` together.
+
+The finish pilot derives waypoints from a native solo A1 run. Each pilot
+reads only its own observations, identifies the driven row using staggered
+starts, and sends accelerator and steering keys. The private
+`pilot.jsonl` and requested masks record the actual inputs. This is a
+feedback test. Different runs can start at different positions and
+sample the same requested keys at different times.
+
+The LNP3 observer records an initial coordinator step and every following
+step at the network-loop call sites, in fixed-width little-endian words.
+See [reader](../analysis/qa_harness/lan_ticks.py) and
+[observer](../analysis/qa_harness/shim/qa_lan.h). By default the command
+checks the **complete first race** and requires evidence of the following
+launch. The intentionally interrupted second race can have unequal
+lengths, which fail a complete comparison. Local wall time, key polls,
+requested keys and failed queue polls stay outside the shared comparison.
+A different repeat seed is reported as a difference. Do not infer exact
+repeatability from agreement between peers in one run.
+
+For the three Fun routes, `inputs` runs the one-minute match and
+`objectives` runs a score-limited match with a pair of feedback drivers.
+The Deathmatch driver buys five charges, backs up and turns towards the
+second car. Shots can miss. The flag drivers use the first arena's
+course graph and the observed flag position. Keep awards a point for
+each completed hold interval. The lowest selectable limit means ten
+Keep points and one point in either other mode. An unsuccessful pilot,
+timeout or missed end panel counts as incomplete. Never splice runs.
+
+With `objectives`, check both files for each peer. The second stream
+starts with LNF2. It has eleven little-endian 32-bit words per LNP3
+sample, in order of round, tick, variant, score limit, duration,
+remaining time, owner (all bits set for nobody), three float coordinate
+words, then the active Keep counter. Deathmatch positions and an
+inactive counter are canonical zero. The reader checks every timestamp,
+all three coordinates (also while carried), bounds on ownership, row
+count and inactive fields. See [scope and reference instructions](../analysis/evidence/MCR-16-NETWORK.md#fun-objectives-and-the-runout-boundary).
+
+The optional `delivery` observer includes the same LNP3 and LNF2
+records plus `delivery.bin`. This file starts with LND1. Each four-tick
+window contributes four little-endian 32-bit words giving the round,
+window start tick, delivered-seat bits and retired-seat bits. The
+observer reads only the presence, tag and sentinel tests on the group
+returned at RVA `480ea`. It writes the masks after the caller releases
+the queue lock. The reader rejects missing, extra or overlapping masks.
+Keep each independent repeat on the same observer. LNP3 alone cannot
+distinguish an unchanged target from a missing control update in a
+nonempty group. A missing row and a zero key mask have different
+effects on a sliding car. See [the original queue](../analysis/evidence/MCR-16-NETWORK.md#per-seat-delivery).
+
+## Native LAN checks
+
+The portable session, discovery directory, byte fixtures, menu actions,
+synthetic circuit, nonblocking endpoints and process tests are in the
+normal Linux core suite. The endpoint and process tests use ephemeral
+ports and loopback. A separate opt-in run exercises broadcast across
+two isolated namespaces. This uses unprivileged user namespaces,
+`unshare`, `nsenter`, `setpriv`, iproute2 and the Linux netem qdisc.
+Both applications drop capabilities. The temporary interfaces have
+only connected routes. This path cannot run Wine.
+
+```sh
+cmake --preset core && cmake --build --preset core
+ctest --preset core -R '^lan-' --output-on-failure
+python3 -m analysis.qa_harness.lan_network build/core/mcr_lan_peer --degraded
+cmake --preset release && cmake --build --preset release --target mini-car-racing
+python3 analysis/scripts/mcr-frontend-scenario.py --lan --case lobby
+python3 analysis/scripts/mcr-frontend-scenario.py --lan --case shop --network lan --seats 21
+python3 analysis/scripts/mcr-frontend-scenario.py --lan --case versus --offline
+python3 analysis/scripts/mcr-frontend-scenario.py --lan --case versus --network lan --swap --degraded
+python3 analysis/scripts/mcr-frontend-scenario.py --lan --case grid --network lan --seats 44
+python3 analysis/scripts/mcr-frontend-scenario.py --lan --case grid --seats 212 --course 1 --computers 3
+```
+
+Window tests require the local assets, Pillow, Xvfb, Xauthority, XTEST
+and software GL used in the [Championship checks](../analysis/evidence/MCR-15-SMOKE.md).
+Each digit of `--seats` is a computer's local driver count, host first.
+Three machines use private loopback. On a virtual LAN, `--swap` reverses
+the endpoints. `--degraded` applies 6 ± 1 ms delay, 0.25% loss, 0.5%
+duplication and 3% reordering in **each** direction, with seeds 610 and
+611. These settings are link impairments. TCP can hide duplication and
+reordering from the game. Use `--guest-exe` for a second compiler build.
+
+Each window gets a separate private X server and profile containing
+unrelated solo saves. The worker checks the mapped window and keyboard
+focus before sending input. `versus` uses independent feedback drivers
+for the first race. The rematch and `grid` use physical key combinations
+and check their delivery by seat, followed by Escape from each side,
+chat, Ready, retirements and settlement. `--offline` then launches
+Time Trial and returns to Main in the same window. An unsuccessful run
+retains its logs under `analysis/raw/mcr16/native` but has no PASS
+manifest. The manifest hashes the input, media, executables and journals.
+
+Run the complete native matrix by group. `--list` prints each command,
+`--only` selects individual diagnosis rows. A filtered run cannot cover
+the group. Inspect the printed directory's `suite.json` and per-row logs.
+
+```sh
+python3 -m analysis.qa_harness.lan_suite versus
+python3 -m analysis.qa_harness.lan_suite seats
+python3 -m analysis.qa_harness.lan_suite admission
+python3 -m analysis.qa_harness.lan_suite recovery
+cmake --build --preset release --target mcr_course_graph
+python3 -m analysis.qa_harness.lan_suite fun
+```
+
+For Versus the supervisor additionally recomputes the earnings from
+finish order, money, destruction and lap-pass counters. It compares
+the new balances and cumulative points with every results screen's
+session trace. The `S` record gives the assigned starting slots.
+`E` gives the model half extent. `B` records each car's origin and
+forward vector before the initialization step can snap the yaw.
+The rematch gate checks each place assignment and reconstructs both
+course coordinates exactly when the same course repeats.
+
+The recovery group interrupts either peer at the lobby, garage, load,
+race and vote barriers. It uses the real exit prompts or a private
+window close request, SIGKILL or SIGSTOP. It also exercises a host Kick
+from the lobby and race. To hit the two short barriers reproducibly,
+only the test target delays its load or vote by three seconds. No
+session state is written. Check the reason, dropped rows, whether a
+receipt exists, rehost on the surviving window and a new handshake.
+The resumed race after a dropped guest must settle. A failed barrier
+must leave all accounts uncommitted. Timing limits below apply to
+the live races, independently of these fault injections.
+
+The Fun group drives both limit types on each route with live keys.
+It checks a second match, a split view and a carrier surrender followed
+by a new scorer. The arena `U` record after each `G` gives the tick,
+gameplay RNG, remaining time, limit, carrier (255 if absent), Keep
+counter, ground presence and three position words. The referee checks
+each participant's place, eliminations, self-destructions, score,
+cumulative points and balance. Journal samples include initialization
+and runout, including the last step before Results.
+
+The Championship group plays A1 and A2 with live keys on one, two
+and three machines, including four seats on each of two machines, and
+a ten-race league that both machines lose. It checks the CPU grid,
+shopping and upgrades, per-seat balances and points on every results
+screen, the agreed ledger in the `Y` and `Z` records, Game Over and
+the return to Main. Longer routes replay a pinned headless pilot
+journal through both applications. Generate a journal with
+`--retire-slot N` to surrender participant N after its first lap in
+each race of league A:
+
+```sh
+python3 -m analysis.qa_harness.lan_suite championship
+cmake --build --preset core --target mcr_versus_tracks
+build/core/mcr_versus_tracks extracted/asphalt-duell/datfile.dat --local-season 2 \
+  --lan-pilot --max-ticks 60000 --record-season "$season"           # 0b370ab1…
+build/core/mcr_versus_tracks extracted/asphalt-duell/datfile.dat --local-season 2 \
+  --lan-pilot --max-ticks 60000 --retire-slot 1 --record-season "$guest_out"  # ac9259df…
+build/core/mcr_versus_tracks extracted/asphalt-duell/datfile.dat --local-season 3 \
+  --lan-pilot --max-ticks 60000 --retire-slot 0 --record-season "$host_split"  # d7f5a702…
+build/core/mcr_versus_tracks extracted/asphalt-duell/datfile.dat --local-season 2 \
+  --lan-pilot --max-ticks 60000 --retire-slot 0 --record-season "$host_out"  # d0cc408f…
+python3 analysis/scripts/mcr-frontend-scenario.py --lan --case promotion --fast --reference "$guest_out" --network lan
+python3 analysis/scripts/mcr-frontend-scenario.py --lan --case promotion --fast --seats 21 --reference "$host_split"
+python3 analysis/scripts/mcr-frontend-scenario.py --lan --case promotion --host-out --fast --reference "$host_out" --network lan
+python3 analysis/scripts/mcr-frontend-scenario.py --lan --case season --fast --reference "$season" --network lan
+```
+
+`promotion` runs twelve races. In 1+1 the guest's only driver fails
+league A: its window must show Results, Rating and Game Over, reach
+Main with no socket, and the host must continue alone into league B
+with a CPU in that row. In 2+1 the host keeps its second driver and
+both machines continue. With `--host-out` (1+1, ten races) the host's
+only driver fails league A. Both windows wait on Overall Rating; the
+host's OK must put both on Game Over naming the host's driver, with no
+notice on the guest. The guest's own OK must bring it to Main with no
+notice while the host stays on Game Over; the host's OK must then bring
+it to Main with no notice, and neither peer may keep a socket. `season` plays all 80 races to the ending
+on both machines. Every race compares the classified journal round
+with the peers' MCRJ1 journals: course, roster, accounts, ticks,
+awards and cumulative rating.
+
+For a **separate** strict comparison use one completed, verified original
+`finish`, `death`, `capture`, `keep`, `championship` or `league` directory. This replays delivered commands. It cannot replace
+the independent keyboard test.
+
+```sh
+python3 analysis/scripts/mcr-frontend-scenario.py --lan --case replay --reference "$run" --fast
+python3 -m analysis.qa_harness.lan_differential "$run" "$native"
+```
+
+Set `native` to the printed native application directory. See the
+[projection boundary](../analysis/evidence/MCR-16-NETWORK.md#versus-replay-and-quarter-turn-velocity).
+The comparison reports per-field mismatches, first unequal bits and
+maximum absolute errors. Results and rating masks check bright pixels in
+the row areas. They cannot establish full-screen equivalence. A matching
+MCRJ1 journal requires the same ordered state and awards on all native
+peers. MCRJ1 records local input offers, consumed windows, shared state,
+contacts, per-tick checkpoints and final receipts. Input times and
+render counts remain local. Truncated rows, missing windows, unowned
+commands and duplicate awards fail the reader.
+
+### Native timing limits
+
+Measure uninterrupted real-time keyboard play. The clock starts
+at the first published tick and ends at the last. For the split-screen
+grid, apply the same limits to the uninterrupted opening through the
+first pause (at least 580 steps). Retain full-round timing separately,
+including both panels. Require identical pause ticks at completed command
+boundaries. Input delay runs from
+sampling the game command to applying it at the first tick of its
+window. It excludes physical keyboard and display latency. Waits run
+from a due, blocked tick to receipt of the required window. The limits
+in `lan_journal.py` were set before evaluating live pilots. Two
+four-tick windows give 66.7 ms of input lead at 120 Hz. The normal p95
+bound allows another frame on a 31 Hz display and one command interval.
+The degraded case adds 50 ms for retransmission and scheduling. These
+are native playability targets. The original captures have live clocks
+and different capture overhead.
+
+| Link | Minimum tick rate | Maximum p95 input | Maximum p99 wait | Longest permitted wait |
+| --- | ---: | ---: | ---: | ---: |
+| Ordinary | 110 Hz | 130 ms | 100 ms | 750 ms |
+| Degraded | 96 Hz | 180 ms | 180 ms | 1,500 ms |
+
 ## Design overview
 
 ```text

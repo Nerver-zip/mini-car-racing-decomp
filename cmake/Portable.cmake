@@ -1,5 +1,12 @@
 add_library(mcr_core STATIC
+  src/lan/discovery.cpp
+  src/lan/lockstep.cpp
+  src/lan/menu.cpp
+  src/lan/protocol.cpp
+  src/lan/session.cpp
+  src/lan/validation.cpp
   src/app/frontend_navigation.cpp
+  src/app/frontend/lan_actions.cpp
   src/app/frontend/driver_actions.cpp
   src/app/frontend/garage_actions.cpp
   src/app/frontend/input.cpp
@@ -52,6 +59,8 @@ add_library(mcr_vehicle_simulation STATIC
   src/simulation/fun_participant_combat.cpp
   src/simulation/fun_vehicle_collision_pass.cpp
   src/simulation/race_driver.cpp
+  src/simulation/vehicle_fleet.cpp
+  src/simulation/fun_drivers.cpp
   src/simulation/versus_results.cpp
   src/simulation/versus_roster.cpp
   src/simulation/championship_restore.cpp
@@ -73,7 +82,7 @@ target_link_libraries(mcr_vehicle_simulation PUBLIC mcr_core)
 target_compile_features(mcr_vehicle_simulation PUBLIC cxx_std_20)
 
 # Menu-to-race state and result publication. No window or input backend.
-add_library(mcr_race_session STATIC src/app/race_session.cpp src/app/championship_session.cpp
+add_library(mcr_race_session STATIC src/app/race_session.cpp src/app/lan_race.cpp src/lan/checkpoint.cpp src/app/championship_session.cpp
   src/app/championship_ending.cpp)
 target_link_libraries(mcr_race_session PUBLIC mcr_vehicle_simulation)
 mcr_enable_warnings(mcr_race_session)
@@ -124,3 +133,14 @@ target_link_libraries(mcr_vehicle_render_data PUBLIC mcr_core)
 target_compile_features(mcr_vehicle_render_data PUBLIC cxx_std_20)
 
 mcr_enable_warnings(mcr_core mcr_vehicle_simulation mcr_vehicle_render_data)
+
+
+# The portable session is always available, including to headless checks.
+# Only the native endpoint knows about interfaces, socket handles or clocks.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  add_library(mcr_lan_transport STATIC src/platform/lan_linux.cpp)
+else()
+  add_library(mcr_lan_transport STATIC src/platform/lan_unavailable.cpp)
+endif()
+target_link_libraries(mcr_lan_transport PUBLIC mcr_core)
+mcr_enable_warnings(mcr_lan_transport)

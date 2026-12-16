@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mcr/render/sample_bounds.hpp"
 #include "renderer_impl.hpp"
 
 #include <array>
@@ -33,13 +34,14 @@ struct NativeRenderer::Impl::FaceRasterizer {
     std::vector<std::uint16_t> &supersample_pixels;
     std::size_t &scanline_visible_geometry_spans;
 
-    void draw(const GpuScene *car_scene, const NativePickerProjection *projection,
-              const NativeVisibilityRuns *visibility_runs, std::int32_t visibility_top,
-              std::uint16_t visibility_mask, bool count_spans) const;
+    [[nodiscard]] SampleBounds draw(const GpuScene *car_scene,
+                                    const NativePickerProjection *projection,
+                                    const NativeVisibilityRuns *visibility_runs,
+                                    std::int32_t visibility_top, std::uint16_t visibility_mask,
+                                    bool count_spans) const;
 
-    void composite_car(std::span<std::uint16_t> resolved_pixels, bool opaque) const;
-    void resolve_player(std::span<std::uint16_t> resolved_pixels,
-                        std::vector<std::uint32_t> &packed_pixels) const;
+    void composite_car(std::span<std::uint16_t> resolved_pixels, bool opaque,
+                       SampleBounds bounds) const;
 };
 
 } // namespace mcr::render

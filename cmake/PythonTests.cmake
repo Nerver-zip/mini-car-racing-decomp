@@ -21,6 +21,8 @@ add_test(NAME docs-validation
           --root "${CMAKE_CURRENT_SOURCE_DIR}")
 mcr_python_test(docs-validator-unit test_check_docs.py)
 mcr_python_test(qa-harness-unit test_qa_harness.py)
+mcr_python_test(lan-capture-unit test_lan_capture.py)
+mcr_python_test(lan-journal-unit test_lan_journal.py)
 mcr_python_test(fun-audio-compare-unit test_fun_audio_compare.py)
 mcr_python_test(fun-upgrade-runtime-unit test_fun_upgrade_runtime.py)
 mcr_python_test(fun-drive-compare-unit test_fun_drive_compare.py)

@@ -21,6 +21,7 @@ class FunModeLimit {
 public:
     explicit FunModeLimit(FunModeLimitConfig config);
     void reset() noexcept;
+    void end_match() noexcept { finished_ = true; }
 
     // One original simulation update, after scoring events for that update.
     // countdown_active is true until the green stage. The original countdown

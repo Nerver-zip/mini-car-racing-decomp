@@ -17,40 +17,6 @@ void compose_race_results(Canvas &canvas, const FrontendComposeAssets &assets,
     plate_label(canvas, font, "Race results", {174, 62, 291, 24});
     if (state.post_race.rows.empty()) return;
     canvas.label(font, std::to_string(state.post_race.race) + ". race", {272, 94, 96, 23});
-    if (state.post_race.fun_result && state.post_race.fun_deathmatch_result) {
-        for (const Rect plate : {Rect{27, 148, 35, 12}, Rect{83, 148, 73, 12},
-                                 Rect{163, 148, 50, 12}, Rect{548, 148, 65, 12}})
-            canvas.plate(plate);
-        canvas.label(small(assets), "Rank", {27, 148, 35, 12});
-        canvas.label(small(assets), "Player", {83, 148, 73, 12});
-        canvas.label(small(assets), "1.", {163, 148, 50, 12});
-        canvas.label(small(assets), "Total", {548, 148, 65, 12});
-        for (std::size_t i = 0U; i < state.post_race.rows.size() && i < 9U; ++i) {
-            const auto &row = state.post_race.rows[i];
-            const int y = 178 + 20 * static_cast<int>(i);
-            canvas.label(small(assets), std::to_string(row.rank) + ".", {27, y, 35, 12});
-            canvas.label(small(assets), row.name, {83, y, 73, 12});
-            canvas.label(small(assets), std::to_string(row.kills), {163, y, 50, 12});
-            canvas.label(small(assets), std::to_string(row.total), {548, y, 65, 12});
-        }
-        return;
-    }
-    if (state.post_race.fun_result) {
-        for (const Rect plate :
-             {Rect{213, 148, 50, 12}, Rect{263, 148, 140, 12}, Rect{403, 148, 60, 12}})
-            canvas.plate(plate);
-        canvas.label(small(assets), "Rank", {213, 148, 50, 12});
-        canvas.label(small(assets), "Player", {263, 148, 140, 12});
-        canvas.label(small(assets), "Points", {403, 148, 60, 12});
-        for (std::size_t i = 0; i < state.post_race.rows.size() && i < 9U; ++i) {
-            const auto &row = state.post_race.rows[i];
-            const int y = 178 + 20 * static_cast<int>(i);
-            canvas.label(small(assets), std::to_string(i + 1U) + ".", {213, y, 50, 12});
-            canvas.label(small(assets), row.name, {263, y, 140, 12});
-            canvas.label(small(assets), std::to_string(row.points), {403, y, 60, 12});
-        }
-        return;
-    }
     // 0x447611..657 measures every static control in font 0, including
     // those painted in the small font at 0x4477c3. An expanded control
     // shades its whole rectangle, even where it overlaps another one.
@@ -65,6 +31,46 @@ void compose_race_results(Canvas &canvas, const FrontendComposeAssets &assets,
         if (y == 148) canvas.plate(rect);
         canvas.label(small(assets), text, rect);
     };
+    if (state.post_race.fun_result && state.post_race.fun_deathmatch_result) {
+        const auto count = std::min<std::size_t>(state.post_race.rows.size(), 8);
+        column(27, 148, "Rank");
+        column(83, 148, "Player");
+        // Unused victim columns retain the background plate in dialog 0x7c.
+        for (std::size_t i = 0; i < 8; ++i)
+            column(163 + 50 * static_cast<int>(i), 148,
+                   i < count ? std::to_string(i + 1) + "." : "");
+        column(563, 148, "Total");
+        for (std::size_t i = 0; i < count; ++i) {
+            const auto &row = state.post_race.rows[i];
+            const int y = 178 + 20 * static_cast<int>(i);
+            column(27, y, std::to_string(row.rank) + ".");
+            column(83, y, row.name);
+            for (std::size_t j = 0; j < count; ++j) {
+                const int value =
+                    j < row.eliminations_by_rank.size() ? row.eliminations_by_rank[j] : 0;
+                column(163 + 50 * static_cast<int>(j), y, std::to_string(value));
+            }
+            column(563, y, std::to_string(row.total));
+        }
+        return;
+    }
+    if (state.post_race.fun_result) {
+        // Template columns 0x477..0x47a and 0x47c, including the two
+        // blank controls either side of the player label.
+        column(213, 148, "Rank");
+        column(263, 148, "");
+        column(313, 148, "Player");
+        column(363, 148, "");
+        column(413, 148, "Points");
+        for (std::size_t i = 0; i < state.post_race.rows.size() && i < 8; ++i) {
+            const auto &row = state.post_race.rows[i];
+            const int y = 178 + 20 * static_cast<int>(i);
+            column(213, y, std::to_string(i + 1U) + ".");
+            column(313, y, row.name);
+            column(413, y, std::to_string(row.points));
+        }
+        return;
+    }
     // Template 0x7c includes blank static controls between the headings.
     for (const auto &[x, caption] :
          {std::pair{27, ""}, std::pair{83, ""}, std::pair{163, ""}, std::pair{213, "Kills"},

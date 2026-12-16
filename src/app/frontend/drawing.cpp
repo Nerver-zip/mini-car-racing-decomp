@@ -5,7 +5,11 @@
 #include "mcr/render/frontend_canvas.hpp"
 #include "mcr/render/frontend_course_preview.hpp"
 #include "mcr/render/frontend_pointer.hpp"
+#include "mcr/render/pinned_wheel_texture.hpp"
 
+#include <algorithm>
+#include <array>
+#include <cstring>
 #include <stdexcept>
 #include <string>
 
@@ -21,6 +25,7 @@ namespace {
     case FrontendScreen::driver_delete_confirmation:
     case FrontendScreen::first_run_driver_prompt:
     case FrontendScreen::time_trial_pause:
+    case FrontendScreen::network_notice:
     case FrontendScreen::unsupported_mode_notice: return true;
     default:
         return ((state.screen == FrontendScreen::championship_garage ||
@@ -48,6 +53,7 @@ namespace {
         under.screen = FrontendScreen::drivers;
         under.drivers_row = 0xffU; // No row is highlighted.
         break;
+    case FrontendScreen::network_notice:
     case FrontendScreen::unsupported_mode_notice: under.screen = state.notice_return; break;
     default:
         under.funds_dialog_open = false;
@@ -78,6 +84,8 @@ namespace {
     case FrontendScreen::multiplayer_entry:
     case FrontendScreen::network_sessions: return 4U;
     case FrontendScreen::network_lobby: return 21U; // DAT 147.
+    case FrontendScreen::network_status_panel:
+        return 22U; // DAT 150.
     case FrontendScreen::single_player_setup: return 5U;
     case FrontendScreen::split_screen: return 6U;
     case FrontendScreen::course_selector: return 7U;
@@ -98,9 +106,20 @@ namespace {
 void present_canvas(SDL_Renderer *renderer, SDL_Texture *texture,
                     const render::FrontendCanvas &canvas,
                     const std::optional<std::filesystem::path> &capture) {
-    if (!SDL_UpdateTexture(texture, nullptr, canvas.pixels().data(),
-                           render::frontend_width * static_cast<int>(sizeof(std::uint16_t))) ||
-        !SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255) || !SDL_RenderClear(renderer) ||
+    void *pixels{};
+    int pitch{};
+    if (!SDL_LockTexture(texture, nullptr, &pixels, &pitch))
+        throw std::runtime_error("could not lock frontend canvas: " + std::string(SDL_GetError()));
+    std::array<std::uint32_t, render::frontend_width> line;
+    auto source = canvas.pixels();
+    for (int y = 0; y < render::frontend_height; ++y) {
+        const auto row = source.first(line.size());
+        std::transform(row.begin(), row.end(), line.begin(), render::frontend_argb8888);
+        std::memcpy(static_cast<std::byte *>(pixels) + y * pitch, line.data(), sizeof(line));
+        source = source.subspan(line.size());
+    }
+    SDL_UnlockTexture(texture);
+    if (!SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255) || !SDL_RenderClear(renderer) ||
         !SDL_RenderTexture(renderer, texture, nullptr, nullptr)) {
         throw std::runtime_error("could not draw composed frontend screen: " +
                                  std::string(SDL_GetError()));
@@ -311,13 +330,22 @@ void Menu::draw_slide(const FrontendComposeAssets &assets,
 void Menu::draw() {
     update_focus();
     update_stinger();
-    const auto visible = is_modal(state) ? underlying_state(state) : state;
+    auto visible = is_modal(state) ? underlying_state(state) : state;
+    if (visible.lan.live && (visible.screen == FrontendScreen::network_status_panel ||
+                             visible.screen == FrontendScreen::network_race_panel)) {
+        static const auto table =
+            render::load_pinned_cpu_names("original/asphalt-duell/AsphaltDuell.exe");
+        const auto *names = std::get_if<render::PinnedCpuNames>(&table);
+        races.network_opponents(visible.network_panel, names ? std::span<const std::string>(*names)
+                                                             : std::span<const std::string>{});
+    }
     const bool showing_vehicle = visible.screen == FrontendScreen::vehicle_selector ||
                                  visible.screen == FrontendScreen::championship_car_selector;
     if (showing_vehicle) update_vehicle(visible);
     update_course(visible);
 
-    const bool needs_text = state.screen == FrontendScreen::driver_name_editor ||
+    const bool needs_text = state.lan.typing ||
+                            state.screen == FrontendScreen::driver_name_editor ||
                             state.screen == FrontendScreen::first_run_name_editor;
     if (needs_text && !text_input_active) {
         (void)SDL_StartTextInput(window);
@@ -341,6 +369,8 @@ void Menu::draw() {
     }
     auto assets = media.art.assets();
     assets.scene = media.scenes[scene_index_for_screen(visible)].rgb565;
+    if (visible.screen == FrontendScreen::network_race_panel && !race_background.empty())
+        assets.scene = race_background;
     assets.course_preview = course_preview_pixels;
     if (showing_vehicle) {
         assets.vehicle_preview = vehicle_pixels;
@@ -388,6 +418,8 @@ void Menu::draw() {
     if (slide_pending) draw_slide(assets, controls);
     present_with_pointer(capture_path);
     log_screen(state);
+    if (state.lan.live || state.screen == FrontendScreen::network_notice)
+        network.trace(state, "present");
     capture_requested = false;
 }
 

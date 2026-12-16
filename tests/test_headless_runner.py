@@ -9,6 +9,7 @@ import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 RUNNER = ROOT / "analysis/scripts/run-mcr03-wine.sh"
 LOGGER = ROOT / "analysis/scripts/mcr03-bounded-log.py"
 KEY_HELPER = ROOT / "analysis/scripts/mcr03-x11-key.py"
@@ -340,6 +341,39 @@ class RunnerSafetyTest(unittest.TestCase):
             self.assertIn("--native-directplay", result.stderr)
             self.assertIn(message, result.stderr)
             self.assertFalse(self.marker.exists())
+
+    def test_paired_observations_refuse_unisolated_or_ambiguous_setup(self):
+        for args, message in (
+            (("--paired-capture", "screens", "--drive"), "requires --native-directplay"),
+            (("--paired-capture", "inputs", "--native-directplay"), "requires --native-directplay"),
+            (("--paired-capture", "inputs", "--native-directplay", "--drive",
+              "--smoke-only"), "requires --native-directplay"),
+            (("--paired-capture", "inputs", "--native-directplay", "--drive",
+              "--display-mode", "host"), "available only in headless mode"),
+            (("--paired-capture", "inputs", "--native-directplay", "--drive",
+              "--qa-shim-config", "anything"), "cannot be combined"),
+            (("--paired-capture", "inputs", "--native-directplay", "--drive",
+              "--click-after", "2", "10", "10"), "accepts driver inputs only"),
+            (("--paired-capture", "../../config"), "screens, inputs, objectives or delivery"),
+            (("--paired-seats", "51"), "one digit per peer"),
+            (("--paired-seats", "21"), "requires --paired-capture"),
+        ):
+            with self.subTest(args=args):
+                result = self.run_runner(*args, "/not-a-disc", DISPLAY=":0")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(message, result.stderr)
+                self.assertFalse(self.marker.exists())
+
+    def test_paired_observer_cannot_replace_offline_shim(self):
+        from analysis.qa_harness.build_shim import build_shim
+        with self.assertRaisesRegex(ValueError, "separate run directory"):
+            build_shim(paired=True)
+        with self.assertRaisesRegex(ValueError, "paired input"):
+            build_shim(self.bin, objectives=True)
+        with self.assertRaises(ValueError):
+            build_shim(self.bin, delivery=True)
+        with self.assertRaisesRegex(ValueError, "offline QA options"):
+            build_shim(self.bin, paired=True, circuit_ledger=True)
 
     def test_native_directplay_is_opt_in_isolated_and_hash_pinned(self):
         source = RUNNER.read_text(encoding="utf-8")

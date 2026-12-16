@@ -30,6 +30,8 @@ class OriginalDrive {
     void wire_presentation();
     void wire_dialogs();
     void populate_grid(NativeOriginalDriveLoopOptions &drive_options);
+    void on_arena(const simulation::FunDrivers &race);
+    void publish_fleet(const simulation::VehicleFleet &race, std::size_t player_row);
     void on_versus(const simulation::RaceDrivers &race);
     void on_versus_finish(const simulation::RaceDrivers &race);
 

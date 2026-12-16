@@ -76,29 +76,28 @@ DriveScene::~DriveScene() {
     viewer.frame.race_hud = {};
 }
 
-bool DriveScene::split_championship() const noexcept {
-    if (!viewer.frontend_record || !viewer.frontend_record->championship) return false;
+bool DriveScene::uses_player_views() const noexcept {
+    if (!viewer.frontend_record || !viewer.frontend_record->has_driver_scenes())
+        return false;
     const auto views = app::championship_viewports(viewer.frontend_record->local_inputs);
     return views && (views->count > 1U || views->players[0].race_row != 0U);
 }
 
 simulation::OriginalVehicleParameters DriveScene::make_vehicle_parameters() const {
     const auto course_theme = viewer.course.payload.course_theme();
-    return viewer.frontend_record &&
-                   (viewer.frontend_record->fun_session || viewer.versus_session) &&
+    return viewer.frontend_record && (viewer.frontend_record->fun_session || viewer.grid_session) &&
                    viewer.frontend_record->fun_loadout
-               ? fun_vehicle_parameters(viewer.vehicle.model,
-                                        *viewer.frontend_record->fun_loadout,
+               ? fun_vehicle_parameters(viewer.vehicle.model, *viewer.frontend_record->fun_loadout,
                                         course_theme)
-               : simulation::OriginalVehicleParameters::from_model_index(
-                     viewer.vehicle.model, 2, 2, 0, course_theme);
+               : simulation::OriginalVehicleParameters::from_model_index(viewer.vehicle.model, 2, 2,
+                                                                         0, course_theme);
 }
 
 simulation::OriginalVehicleState DriveScene::make_course_initial_state() const {
     // The first Fun player appears to use descriptor 0; intermediate
     // callbacks and the runtime pose still require verification.
     constexpr auto race_mode = simulation::OriginalRaceMode::time_trial;
-    const auto start_slot_index = viewer.options.sandbox_course || viewer.versus_session
+    const auto start_slot_index = viewer.options.sandbox_course || viewer.grid_session
                                       ? std::optional<std::size_t>{0U}
                                       : simulation::original_player_start_slot(race_mode);
     const auto slot =
@@ -298,6 +297,7 @@ void DriveScene::ingest_skid_emissions(simulation::SkidMarkPool &active_skid_mar
                   return left.render_sequence < right.render_sequence;
               });
     for (const auto &seg : emitted_segments) emit_skid(seg, nullptr);
+    skids.trails.age_each_tick = viewer.frontend_record && viewer.frontend_record->network;
     skids.trails.on_tick();
 }
 

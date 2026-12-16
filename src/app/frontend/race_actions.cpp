@@ -156,7 +156,7 @@ FrontendTransitionResult Navigation::championship_pause() {
 
 FrontendTransitionResult Navigation::race_results() {
     if (action == FrontendAction::championship_results_ok) {
-        if (!state.post_race.fun_result) {
+        if (!state.post_race.fun_result || state.lan.live) {
             // 0x43736e..95 starts in participant order and only swaps
             // strictly smaller cumulative scores.
             auto &rows = state.post_race.rows;

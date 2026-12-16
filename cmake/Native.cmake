@@ -63,6 +63,8 @@ add_library(mcr_native_race_app STATIC
   src/app/drive/fun_actions.cpp
   src/app/drive/fun_step.cpp
   src/app/drive/loop.cpp
+  src/app/drive/lan.cpp
+  src/app/drive/lan_trace.cpp
   src/app/drive/presentation.cpp
   src/app/drive/replay.cpp
   src/app/drive/script.cpp
@@ -111,6 +113,8 @@ target_sources(mini-car-racing PRIVATE
   src/app/frontend/diagnostics.cpp
   src/app/frontend/drawing.cpp
   src/app/frontend/events.cpp
+  src/app/frontend/network.cpp
+  src/app/frontend/network_race.cpp
   src/app/frontend/intro.cpp
   src/app/frontend/ending.cpp
   src/app/frontend/menu.cpp
@@ -118,7 +122,7 @@ target_sources(mini-car-racing PRIVATE
   src/app/native_vehicle_preview.cpp
 )
 target_link_libraries(mini-car-racing
-  PRIVATE mcr_frontend_compose mcr_native_race_app SDL3::SDL3)
+  PRIVATE mcr_frontend_compose mcr_native_race_app mcr_lan_transport SDL3::SDL3)
 target_compile_definitions(mini-car-racing PRIVATE MCR_HAS_NATIVE_FRONTEND=1)
 add_executable(mcr_frontend_preview_states
   tools/frontend_preview_states.cpp src/app/native_vehicle_preview.cpp)

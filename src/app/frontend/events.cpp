@@ -40,12 +40,16 @@ bool pointer_in_control(SDL_FPoint point, render::FrontendRect rect) noexcept {
 void Menu::activate_control(const FrontendControl &control, std::optional<float> pointer_x) {
     if (!control.enabled) return;
     // A click in the name field only focuses it.
-    if (control.kind == FrontendWidgetKind::edit && pointer_x) return;
+    if (control.kind == FrontendWidgetKind::edit && pointer_x &&
+        control.action != FrontendAction::network_chat)
+        return;
     if (control.slider) {
         if (pointer_x) {
             (void)set_frontend_option_slider(state, *control.slider,
                                              static_cast<int>(*pointer_x - control.bounds.x),
                                              control.bounds.width);
+            if (state.lan.live)
+                (void)network.menu.options(state, network.session);
         }
         return;
     }
@@ -62,7 +66,13 @@ void Menu::activate_control(const FrontendControl &control, std::optional<float>
     const bool in_garage = state.screen == FrontendScreen::championship_garage;
     const auto credits_before = state.championship_credits;
     FrontendTransitionResult transition;
-    if (control.selection_action) {
+    if (state.lan.live ||
+        (state.screen == FrontendScreen::multiplayer_entry &&
+         control.action == FrontendAction::confirm_multiplayer_entry && state.network_tcp_ip)) {
+        transition = network.activate(state, control.activation(), control.network_target);
+        if (transition.to == FrontendScreen::main_menu)
+            cancel_presses();
+    } else if (control.selection_action) {
         transition = apply_frontend_action(state, *control.selection_action);
     } else {
         transition = apply_frontend_action(state, control.action);
@@ -152,6 +162,18 @@ bool Menu::handle_event(SDL_Event &event) {
     }
     if (event.type == SDL_EVENT_WINDOW_EXPOSED || event.type == SDL_EVENT_WINDOW_RESIZED)
         return true;
+    if (state.lan.typing && event.type == SDL_EVENT_TEXT_INPUT) {
+        for_each_frontend_ansi(event.text.text, [this](unsigned char c) {
+            auto &line = state.lan.edit;
+            if (line.size() >= lan::max_text)
+                return;
+            line.push_back(static_cast<char>(c));
+            if (lan_text(line, lan::max_text + 3).size() > lan::max_text ||
+                render::FrontendCanvas::text_width(media.font, line) > 370)
+                line.pop_back();
+        });
+        return true;
+    }
     if (event.type == SDL_EVENT_TEXT_INPUT &&
         (state.screen == FrontendScreen::driver_name_editor ||
          state.screen == FrontendScreen::first_run_name_editor) &&
@@ -177,6 +199,18 @@ void Menu::key_down(const SDL_KeyboardEvent &event) {
     // Repeats count: the dialog does not test the repeat bit.
     const auto controls = frontend_controls(state);
     const FrontendKey key = frontend_key(event.key);
+    if (state.lan.typing) {
+        if (event.key == SDLK_BACKSPACE && !state.lan.edit.empty())
+            state.lan.edit.pop_back();
+        if (key == FrontendKey::enter && !event.repeat) {
+            network.menu.submit_chat(state, network.session);
+            network.trace(state, "chat");
+        }
+        if (key == FrontendKey::escape || key == FrontendKey::tab)
+            state.lan.typing = false;
+        if (key != FrontendKey::tab)
+            return;
+    }
     const bool combo = state.network_combo_open || state.open_player_combo < 4U;
     const bool capturing = state.binding_capture_index < state.driver_bindings.size();
     // Every key press sounds, whether or not focus moves; message
@@ -246,7 +280,8 @@ void Menu::key_down(const SDL_KeyboardEvent &event) {
             if (found != controls.end()) {
                 activate_control(*found, std::nullopt);
             } else {
-                const auto transition = apply_frontend_action(state, *action);
+                const auto transition = state.lan.live ? network.activate(state, *action, 0)
+                                                       : apply_frontend_action(state, *action);
                 quit_process = transition.effect == FrontendEffect::quit_application;
             }
         }

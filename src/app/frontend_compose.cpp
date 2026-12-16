@@ -177,7 +177,7 @@ void compose_frontend_screen(render::FrontendCanvas &canvas, const FrontendCompo
     case S::fun_options: screens::compose_mode_options(canvas, assets, state, widgets); break;
     case S::network_sessions:
         canvas.window(assets.window, frontend_panel_width(state.screen));
-        screens::compose_network_sessions(canvas, assets);
+        screens::compose_network_sessions(canvas, assets, state);
         break;
     case S::network_lobby: screens::compose_network_lobby(canvas, assets, state); break;
     case S::network_race_panel:
@@ -202,16 +202,8 @@ void compose_frontend_screen(render::FrontendCanvas &canvas, const FrontendCompo
     }
     default: break;
     }
-    if (state.network_session) {
-        if (state.screen == S::championship_options)
-            screens::chat_panel(canvas, assets, {40, 335, 555, 140}, 60, 440);
-        else if (state.screen == S::versus_options)
-            screens::chat_panel(canvas, assets, {40, 337, 555, 138}, 60, 442);
-        else if (state.screen == S::fun_options)
-            screens::chat_panel(canvas, assets, {43, 337, 555, 138}, 63, 440);
-        else if (state.screen == S::championship_menu)
-            screens::chat_panel(canvas, assets, {43, 272, 555, 138}, 63, 375);
-    }
+    if (state.network_session && (state.lan.live || state.screen != S::course_selector))
+        screens::compose_chat(canvas, assets, state);
     for (const auto &widget : widgets) screens::draw_widget(canvas, assets, widget);
     if (state.screen == S::multiplayer_entry && state.network_combo_open) {
         // The open list covers the buttons below it; box, colours and text
@@ -256,9 +248,15 @@ void compose_frontend_modal(render::FrontendCanvas &canvas, const FrontendCompos
     const int yes_no_pressed = pressed_label == "Yes" ? 0 : pressed_label == "No" ? 1 : -1;
     const bool ok_pressed = pressed_label == "Ok";
     switch (state.screen) {
+    case S::network_notice:
+        render::draw_message_box(canvas, assets.widgets, font, state.lan.error, ok_focused,
+                                 ok_pressed);
+        break;
     case S::exit_confirmation:
-        render::draw_yes_no_box(canvas, assets.widgets, font, "Really exit game?", yes_no_focus,
-                                yes_no_pressed);
+        render::draw_yes_no_box(canvas, assets.widgets, font,
+                                state.lan.kick_peer ? "Really kick " + state.lan.kick_name + "?"
+                                                    : "Really exit game?",
+                                yes_no_focus, yes_no_pressed);
         break;
     case S::binding_cancel_confirmation:
         render::draw_yes_no_box(canvas, assets.widgets, font, "Cancel changes?", yes_no_focus,

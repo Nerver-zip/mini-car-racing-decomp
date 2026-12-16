@@ -61,7 +61,7 @@ void OriginalDrive::wire_fun() {
                                       ? "  RETURN TO START"
                                   : drive.visuals.flag_carried ? "  FLAG CARRIED"
                                                                : "  FIND THE FLAG";
-        else
+        else if (!viewer.grid_session)
             drive.hud.fun_text += "  COMBAT UNAVAILABLE";
     };
     callbacks.on_fun_world = [this](const simulation::FunFlagWorld &world) {
@@ -72,21 +72,27 @@ void OriginalDrive::wire_fun() {
                                      const simulation::FunRefillState &equipment,
                                      const simulation::FunRefillWorld::Collected &collected,
                                      std::span<const simulation::FunRefillPlacement> spawned) {
-        if (!viewer.versus_session) drive.visuals.refill_items = world.objects();
+        if (!viewer.grid_session || viewer.options.sandbox_course)
+            drive.visuals.refill_items = world.objects();
         for (std::size_t i = 0; i < drive.hud.fun_ammo.size(); ++i)
             drive.hud.fun_ammo[i] = equipment.front[i].remaining;
         drive.hud.fun_rear_ammo = equipment.rear_remaining;
         drive.hud.fun_extra_ammo = equipment.extra_remaining;
-        if (drive.hud.fun_banners.armor_up_ticks > 0) --drive.hud.fun_banners.armor_up_ticks;
-        if (drive.hud.fun_banners.ammo_up_ticks > 0) --drive.hud.fun_banners.ammo_up_ticks;
+        if (drive.hud.fun_banners.armor_up_ticks > 0)
+            --drive.hud.fun_banners.armor_up_ticks;
+        if (drive.hud.fun_banners.ammo_up_ticks > 0)
+            --drive.hud.fun_banners.ammo_up_ticks;
         simulation::CombatCueLog pickup_cues;
         // Contacts are emitted in shared object-dispatch order by on_fun_rear_mines.
         simulation::emit_refill_cues(&pickup_cues, {}, spawned, drive.fun_audio_tick);
         viewer.sound.play_cues(pickup_cues.events());
         for (std::size_t i = 0; i < collected.contacts.size(); ++i) {
-            if (i < collected.participants.size() && collected.participants[i] != 0U) continue;
-            if (collected.contacts[i].definition == 9U) drive.hud.fun_banners.armor_up_ticks = 180;
-            if (collected.contacts[i].definition == 10U) drive.hud.fun_banners.ammo_up_ticks = 180;
+            if (i < collected.participants.size() && collected.participants[i] != 0U)
+                continue;
+            if (collected.contacts[i].definition == 9U)
+                drive.hud.fun_banners.armor_up_ticks = 180;
+            if (collected.contacts[i].definition == 10U)
+                drive.hud.fun_banners.ammo_up_ticks = 180;
         }
     };
     callbacks.on_fun_refill_objects = [this](const simulation::FunRefillWorld &world) {
@@ -127,7 +133,8 @@ void OriginalDrive::wire_fun() {
         // The race tick of this pass, the base the staged flag cue uses (state.tick - 1).
         // on_fun_session sets it only at reset, so it was stale for every later cue.
         drive.fun_audio_tick = car.tick ? car.tick - 1U : 0U;
-        if (viewer.versus_session) return; // RaceDrivers emits every placement in driver order.
+        if (viewer.grid_session)
+            return; // RaceDrivers emits every placement in driver order.
         const std::optional<std::int32_t> placed_definition =
             update.mine_created && !world.mines().empty()
                 ? std::optional<std::int32_t>(world.mines().back().definition)

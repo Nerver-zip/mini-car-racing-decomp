@@ -223,6 +223,10 @@ int main(int argc, char **argv)
         fprintf(stderr, "no foreground Win32 window in the mcr03 desktop\n");
         return 1;
     }
+    if (getenv("MCR03_PAIRED") != NULL && strcmp(window_class, "AsphaltDuell") != 0) {
+        write_result("unexpected foreground window for paired capture\n");
+        return 1;
+    }
 
     char sequence_setting[8] = {0};
     DWORD sequence_setting_length = GetEnvironmentVariableA(

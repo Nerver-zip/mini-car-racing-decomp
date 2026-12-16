@@ -1125,6 +1125,7 @@
     "analysis/evidence/MCR-15-ACCOUNTING.md",
     "analysis/evidence/MCR-15-BOUNDARIES.md",
     "analysis/evidence/MCR-15-MOON.md",
+    "analysis/evidence/MCR-16-NETWORK.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
     "docs/COMPARISON.md",
     "src/simulation/original_physics.cpp",
@@ -1132,7 +1133,7 @@
     "tests/simulation/original_physics_test.cpp"
    ],
    "fidelity": "runtime_observational",
-   "fidelity_scope": "Near-straight arcs model the x87 cosine spill at 0x409008. Course 3 row 6 tick 10295 distinguishes the rounding. MATCH over c4-ramp-jump (1,398 ticks), bridge-c10 (6,450), c27-volcanic (1,184), c3-drift (1,134) and c8-dust (1,737); A prepared stock Fun Nitro run matches twelve XY/velocity samples through a barrier and reactivation; other Nitro trajectories remain open. ORC1 confirms the negative cooldown, airborne threshold and grip, and rounded steering radius on the bounded driving battery. Strict forward-vector bits differ. ORC1 lap C0 agrees on one-update yaw of 6.283185308 at tick 2924. C21 ORC1 matches applied throttle exactly across the spin and ice transitions (2334 samples). Versus P0 and P1 follow the measured per-driver scale over the recorded course-0 lap. Grouped rotation before addition preserves steering bits on the Easy course-0 CPU lap. V10, V11 and V14 check consumers of the movement matrix across same-update collisions. Prepared x86 vertical updates and boost timers match through first flat landing for themes 0, 5 and 0 again. The volcanic caller now preserves the intermediate factor up to 0x40893f. Course 39 exposed early rounding of the heading products and steering sine at 0x408d2d. The regression checks velocity after drag on hosts with extended precision.",
+   "fidelity_scope": "Near-straight arcs model the x87 cosine spill at 0x409008. Course 3 row 6 tick 10295 distinguishes the rounding. MATCH over c4-ramp-jump (1,398 ticks), bridge-c10 (6,450), c27-volcanic (1,184), c3-drift (1,134) and c8-dust (1,737); A prepared stock Fun Nitro run matches twelve XY/velocity samples through a barrier and reactivation; other Nitro trajectories remain open. ORC1 confirms the negative cooldown, airborne threshold and grip, and rounded steering radius on the bounded driving battery. Strict forward-vector bits differ. ORC1 lap C0 agrees on one-update yaw of 6.283185308 at tick 2924. C21 ORC1 matches applied throttle exactly across the spin and ice transitions (2334 samples). Versus P0 and P1 follow the measured per-driver scale over the recorded course-0 lap. Grouped rotation before addition preserves steering bits on the Easy course-0 CPU lap. V10, V11 and V14 check consumers of the movement matrix across same-update collisions. Prepared x86 vertical updates and boost timers match through first flat landing for themes 0, 5 and 0 again. The volcanic caller now preserves the intermediate factor up to 0x40893f. Course 39 exposed early rounding of the heading products and steering sine at 0x408d2d. The regression checks velocity after drag on hosts with extended precision. The MCR-16 A1 pair exposed the x87 quarter-turn reduction at 0x408a56. The movement path now preserves the small FCOS and FSIN components on the snapped axes. The x87 reduction also reproduces the steered FSIN and velocity at 0x4090d9..9102 on Capture tick 706. Keep tick 1336 required the last bit of FCOS at 0x452832 before the slide stores at 0x409202 and 0x40927d. Linux x86-64 GCC and Clang use the x87 instructions for finite in-range headings. The fallback reduction remains approximate.",
    "id": "fn_00408590",
    "implementation": "partial",
    "known_divergences": [
@@ -1157,6 +1158,7 @@
     "analysis/evidence/MCR-15-BOUNDARIES.md",
     "analysis/evidence/MCR-15-SETUP.md",
     "analysis/evidence/MCR-15-VIEWS.md",
+    "analysis/evidence/MCR-16-NETWORK.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
     "docs/COMPARISON.md",
     "src/simulation/physics/contact.cpp",
@@ -1164,7 +1166,7 @@
     "tests/simulation/original_physics_test.cpp"
    ],
    "fidelity": "runtime_observational",
-   "fidelity_scope": "Barrier wall_hit on course 0 MATCH; bridge and ramp captures exercise the ellipse response. A prepared canonical world-41 replay matches 119 natural inactive Keep XY/velocity samples within 1e-6 and health exactly, using approximate wheel anchors; one stock Fun Nitro run also matches a post-barrier sample after correcting upgrade setup; original edge identity and other cases remain unverified. Clock and source match the world-41 control through reactivation. A barrier impact at the 40-tick cutoff remains unobserved. ORC1 confirms the rounded collision response on wall_hit and the course-4 jump route. The N1 grid export matches the shared spark draw at 628. Arbitrary impacts remain unverified. E3 isolates the signed source selection with a controlled amount after 39, 40 or 41 updates. Contact duration and longitudinal response reach the CPU observation. Positive recovery branches are unverified. V14 observes the spark cooldown and shared cosmetic state. V16 observes the retained longitudinal response on the next start. MCR-15 observes seven wall enqueues at 0x409da7 on Medium. The first desktop comparison missed these requests. Eleven zero-normal intervals on course 38 are represented by tagged poses with finite rendering coordinates. The first two recordings were diagnostic failures and do not establish complete consumer behavior. Two solo Championship captures agree with the native motion and damage ledger at race 13 tick 7659. Only the native impact emits a spark and draws from the cosmetic stream. The original eligibility inputs remain unverified (D-13). The native row was reversing at race 13 tick 7659. The spark guard now checks the stored sign as well as the speed magnitude. Twenty-seven prepared x86 branch controls and an asset-free reverse-impact regression verify the eligibility rule. The isolated corrected 80-race replay matches 240 cosmetic checkpoints against each original recording and reproduces the input/result journal byte for byte. Production presentation checks remain pending.",
+   "fidelity_scope": "Barrier wall_hit on course 0 MATCH; bridge and ramp captures exercise the ellipse response. A prepared canonical world-41 replay matches 119 natural inactive Keep XY/velocity samples within 1e-6 and health exactly, using approximate wheel anchors; one stock Fun Nitro run also matches a post-barrier sample after correcting upgrade setup; original edge identity and other cases remain unverified. Clock and source match the world-41 control through reactivation. A barrier impact at the 40-tick cutoff remains unobserved. ORC1 confirms the rounded collision response on wall_hit and the course-4 jump route. The N1 grid export matches the shared spark draw at 628. Arbitrary impacts remain unverified. E3 isolates the signed source selection with a controlled amount after 39, 40 or 41 updates. Contact duration and longitudinal response reach the CPU observation. Positive recovery branches are unverified. V14 observes the spark cooldown and shared cosmetic state. V16 observes the retained longitudinal response on the next start. MCR-15 observes seven wall enqueues at 0x409da7 on Medium. The first desktop comparison missed these requests. Eleven zero-normal intervals on course 38 are represented by tagged poses with finite rendering coordinates. The first two recordings were diagnostic failures and do not establish complete consumer behavior. Two solo Championship captures agree with the native motion and damage ledger at race 13 tick 7659. Only the native impact emits a spark and draws from the cosmetic stream. The original eligibility inputs remain unverified (D-13). The native row was reversing at race 13 tick 7659. The spark guard now checks the stored sign as well as the speed magnitude. Twenty-seven prepared x86 branch controls and an asset-free reverse-impact regression verify the eligibility rule. The isolated corrected 80-race replay matches 240 cosmetic checkpoints against each original recording and reproduces the input/result journal byte for byte. Production presentation checks remain pending. The FCHS order at 0x409e18..54 preserves the sign of stationary velocity in two network Deathmatch replays. Full collision equivalence remains open.",
    "id": "fn_00409650",
    "implementation": "implemented",
    "known_divergences": [],
@@ -1593,12 +1595,13 @@
     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/MCR-15-ACCOUNTING.md",
+    "analysis/evidence/MCR-16-NETWORK.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
     "src/simulation/original_physics.cpp",
     "src/simulation/time_trial_session.cpp"
    ],
    "fidelity": "runtime_observational",
-   "fidelity_scope": "The +0x880 QWORD spills to DWORD separately for steering and throttle recovery at 0x40d2e8 and 0x40d33b. Course-4 jump and bridge round-trip MATCH (steering target/smoothed split). ORC1 course-0 lap agrees on retained target and cleared applied throttle after the finish lock at driving tick 3290. C4 Time Trial records a new target and applied throttle on an inactive human poll at driving tick 2820. The Versus P1 command trace confirms a latch each tick including holds between four-tick refreshes. N3 observes front action bit 0 at ticks 504\u2013509 after the request at 500. Versus CPU requests reach this latch every update, including holds. The subsequent finish lock also clears inactive controls in V16.",
+   "fidelity_scope": "The +0x880 QWORD spills to DWORD separately for steering and throttle recovery at 0x40d2e8 and 0x40d33b. Course-4 jump and bridge round-trip MATCH (steering target/smoothed split). ORC1 course-0 lap agrees on retained target and cleared applied throttle after the finish lock at driving tick 3290. C4 Time Trial records a new target and applied throttle on an inactive human poll at driving tick 2820. The Versus P1 command trace confirms a latch each tick including holds between four-tick refreshes. N3 observes front action bit 0 at ticks 504\u2013509 after the request at 500. Versus CPU requests reach this latch every update, including holds. The subsequent finish lock also clears inactive controls in V16. Network 0x448105..166 only refreshes controls for a delivered tag-4 seat, even when other seats advance.",
    "id": "fn_0040d2b0",
    "implementation": "implemented",
    "known_divergences": [],
@@ -1824,13 +1827,14 @@
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/MCR-15-PICKUPS.md",
     "analysis/evidence/MCR-15-SETUP.md",
+    "analysis/evidence/MCR-16-NETWORK.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
     "include/mcr/render/time_trial_hud.hpp",
     "src/simulation/fun_mode_limit.cpp",
     "src/simulation/fun_mode_score.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "E3 compares Deathmatch points and the victim column for two eligible drivers. N4 checks the P1 event clocks on Ammo Up and Armor Up including full inventory. Prepared money contention matches all eight count, combo and timer triples for 256 active masks.",
+   "fidelity_scope": "E3 compares Deathmatch points and the victim column for two eligible drivers. N4 checks the P1 event clocks on Ammo Up and Armor Up including full inventory. Prepared money contention matches all eight count, combo and timer triples for 256 active masks. Vehicle +0xaec selects the event handler. Fun contacts update timers and combos without incrementing circuit +0x980 statistics. A paired Capture replay first exposed an erroneous repair count at tick 558. Tests also check the two flag branches' fixed combo of one.",
    "id": "fn_0040eb50",
    "implementation": "partial",
    "known_divergences": [],
@@ -1873,16 +1877,18 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0000ed70",
    "entry_va": "0x0040ed70",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ],
+   "fidelity": "runtime_observational",
+   "fidelity_scope": "Two original peers agree on carried flag XYZ in both Keep and Capture after 0x4209b4. Exact native projection on the first Capture win. Layer and occlusion unverified.",
    "id": "fn_0040ed70",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040ed70",
    "primary_category": "game_logic"
   },
@@ -3937,16 +3943,18 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0001f3d0",
    "entry_va": "0x0041f3d0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Network race loop checks the queue every fourth tick and calls the simulation after input becomes available.",
    "id": "fn_0041f3d0",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0041f3d0",
    "primary_category": "game_logic"
   },
@@ -3961,10 +3969,11 @@
     "analysis/evidence/MCR-10-START-GRID-QA.md",
     "analysis/evidence/MCR-15-ACCOUNTING.md",
     "analysis/evidence/MCR-15-SETUP.md",
+    "analysis/evidence/MCR-16-NETWORK.md",
     "src/app/drive/events.cpp"
    ],
    "fidelity": "verified_indirect",
-   "fidelity_scope": "Offline Pause and Cancel observed through UI, the last movement update, cumulative awards and ordered eliminations in Single Player and two-player Easy. No direct sample of the handler return or network branch.",
+   "fidelity_scope": "Offline Pause and Cancel observed through UI, the last movement update, cumulative awards and ordered eliminations in Single Player and two-player Easy. Paired network captures show 0x85 after Escape, stopped ticks, Ready and resume. No direct sample of the handler return.",
    "id": "fn_0041f960",
    "implementation": "partial",
    "known_divergences": [],
@@ -4030,6 +4039,7 @@
     "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/MCR-15-VIEWS.md",
+    "analysis/evidence/MCR-16-NETWORK.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
     "docs/COMPARISON.md",
     "include/mcr/render/time_trial_hud.hpp",
@@ -4037,7 +4047,7 @@
     "src/simulation/fun_mode_session.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "The hidden-arrow alpha update follows the recovered x86 +4/-8 branches, cap and negative sentinel, matching the captured course-0 fade and sampled course-10 sequences. One-player natural world-41 CTF minute expiry and target-guided natural world-41 Keep pickup/thirteen periodic points are observed, plus one later periodic award from a prepared score-14 baseline. One natural and one prepared world-41 Keep loss trace record the request byte, next-update carrier clear, objective relocation and preserved score; native tests replay the prepared carrier/score/counter timing. The natural trace observes active/full-health reset after 120 updates; uninterrupted natural awards after thirteen, other damage causes, respawn positions and the broader driver coordinator remain unverified. A prepared Keep run also observes sound request 424 on its periodic scoring tick; Capture resource 422 is supported statically and by native fixtures only, and audible parity remains unverified. One course-0 Easy Versus lap matches with recorded P1 driving commands, including pair damage, progress and movement scaling. An autonomous P1 also matches this bounded pre-motion decision sequence. QSO N2 verifies the ordered barrier, destruction and finalization draws through a P1 reactivation. E3 isolates the scoring block for a P0 victim. N3 covers global slot order for three moving drivers. N4 covers a natural Keep goal and consecutive same-course initialization. V10\u2013V16 check credited damage changes, finish locks, bursts before low-health emissions, both random streams and rematches. Pair comparisons check damage in order. The Championship driver snapshots advance the hidden indicator once per simulation update.",
+   "fidelity_scope": "The hidden-arrow alpha update follows the recovered x86 +4/-8 branches, cap and negative sentinel, matching the captured course-0 fade and sampled course-10 sequences. One-player natural world-41 CTF minute expiry and target-guided natural world-41 Keep pickup/thirteen periodic points are observed, plus one later periodic award from a prepared score-14 baseline. One natural and one prepared world-41 Keep loss trace record the request byte, next-update carrier clear, objective relocation and preserved score; native tests replay the prepared carrier/score/counter timing. The natural trace observes active/full-health reset after 120 updates; uninterrupted natural awards after thirteen, other damage causes, respawn positions and the broader driver coordinator remain unverified. A prepared Keep run also observes sound request 424 on its periodic scoring tick; Capture resource 422 is supported statically and by native fixtures only, and audible parity remains unverified. One course-0 Easy Versus lap matches with recorded P1 driving commands, including pair damage, progress and movement scaling. An autonomous P1 also matches this bounded pre-motion decision sequence. QSO N2 verifies the ordered barrier, destruction and finalization draws through a P1 reactivation. E3 isolates the scoring block for a P0 victim. N3 covers global slot order for three moving drivers. N4 covers a natural Keep goal and consecutive same-course initialization. V10\u2013V16 check credited damage changes, finish locks, bursts before low-health emissions, both random streams and rematches. Pair comparisons check damage in order. The Championship driver snapshots advance the hidden indicator once per simulation update. LAN world 41 includes live human control, combat, flag contact and respawn. Two-player Deathmatch replays check a natural elimination, 120-step recovery, the scoreboard and the last runout tick. 0x420739..756 snapshots negative scores by prior rank before flag awards. Capture ticks 1853..54 distinguish this from a post-award sort.",
    "id": "fn_004201b0",
    "implementation": "partial",
    "known_divergences": [],
@@ -4157,10 +4167,11 @@
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
     "analysis/evidence/MCR-12-FUN-TIME-LIMIT.md",
-    "analysis/evidence/MCR-14-CPU.md"
+    "analysis/evidence/MCR-14-CPU.md",
+    "analysis/evidence/MCR-16-NETWORK.md"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Checks driver completion and, in mode 1, compares coordinator `+0x41424` against driver `+0xae8`; the greater branch arms ten event-422 requests, otherwise queues event 363 (`0x42135b..0x4213c1`). The Fun time branch compares signed remaining time `+0x414bc` with zero and prepares the participant finish state when negative.",
+   "fidelity_scope": "On paired Deathmatch expiry the first subsequent step consumes +0xad3 before motion. Verified at the first point and the one-minute limit. Other lock callers remain open. Capture tick 1854 shows prior rank copied to place by 0x421481..84, then updated on the next runout tick.",
    "id": "fn_00421320",
    "implementation": "partial",
    "known_divergences": [],
@@ -4300,10 +4311,11 @@
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
-    "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md"
+    "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
+    "analysis/evidence/MCR-16-NETWORK.md"
    ],
    "fidelity": "verified_indirect",
-   "fidelity_scope": "One original Fun race after buying level-one motor, tires, armor and Jumpjet has the expected runtime attributes and extra charge; the setup call itself was not traced and other branches remain unverified.",
+   "fidelity_scope": "One original Fun race after buying level-one motor, tires, armor and Jumpjet has the expected runtime attributes and extra charge; the setup call itself was not traced and other branches remain unverified. LAN setup uses one equipped vehicle per human. Paired world-41 replays check both vehicle IDs and the post-setup gameplay RNG including the first flag draw. Other arenas remain unverified on the network.",
    "id": "fn_004229f0",
    "implementation": "partial",
    "known_divergences": [],
@@ -4399,16 +4411,18 @@
    "primary_category": "unclassified"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000233f0",
    "entry_va": "0x004233f0",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ],
+   "fidelity": "verified_indirect",
+   "fidelity_scope": "LNP3 mixed A1 retired two human rows in places 7 and 6 with no respawn over 600 steps. The internal flag array and offline callers were not sampled.",
    "id": "fn_004233f0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004233f0",
    "primary_category": "game_logic"
   },
@@ -7335,16 +7349,18 @@
    "primary_category": "unclassified"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00032180",
    "entry_va": "0x00432180",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Closes the DirectPlay session (vtable `+0x10`) when the manager's session flag is set, then frees provider state through `0x430ec0`.",
    "id": "fn_00432180",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00432180",
    "primary_category": "game_logic"
   },
@@ -7419,18 +7435,21 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00032450",
    "entry_va": "0x00432450",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md",
+    "src/lan/"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Removes one seat, checking the outgoing queue before destroying a player.",
    "id": "fn_00432450",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00432450",
-   "primary_category": "game_logic"
+   "primary_category": "platform_integration"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -7545,18 +7564,20 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00032820",
    "entry_va": "0x00432820",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Drains DirectPlay messages and separates system from application senders.",
    "id": "fn_00432820",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00432820",
-   "primary_category": "game_logic"
+   "primary_category": "platform_integration"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -7587,16 +7608,18 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00032ac0",
    "entry_va": "0x00432ac0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Application dispatch resolves sender and recipient, drops unknown senders and repeated sequence bytes, and routes by type through the byte table at `0x432fec`: tags 0x65 and 0x66, stage report `0xc` (`+0x48ad[peer]`) and barrier release `0xd` (`+0x48ac = 1`, its only setter).",
    "id": "fn_00432ac0",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00432ac0",
    "primary_category": "game_logic"
   },
@@ -7615,16 +7638,18 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00033090",
    "entry_va": "0x00433090",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Returns the host flag at manager offset +0x38.",
    "id": "fn_00433090",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00433090",
    "primary_category": "game_logic"
   },
@@ -7657,18 +7682,20 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00033180",
    "entry_va": "0x00433180",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Checks participant flags and reaches IDirectPlay4 SendEx.",
    "id": "fn_00433180",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00433180",
-   "primary_category": "game_logic"
+   "primary_category": "platform_integration"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -7839,16 +7866,18 @@
    "primary_category": "unclassified"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000336b0",
    "entry_va": "0x004336b0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Maps a local ordinal to an active seat across eight 0x48-byte records.",
    "id": "fn_004336b0",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004336b0",
    "primary_category": "game_logic"
   },
@@ -7979,16 +8008,18 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00033c50",
    "entry_va": "0x00433c50",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Host seeds the simulation and sends tag 9. Guest waits for the dispatch flag at +473a.",
    "id": "fn_00433c50",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00433c50",
    "primary_category": "game_logic"
   },
@@ -8077,16 +8108,18 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00033df0",
    "entry_va": "0x00433df0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Blocking stage barrier. The host stores the stage for its local players, polls every 100 ms until every in-use player reports it, then broadcasts `0xd`. A guest clears `+0x48ac` and sends `0xc` with the stage every 100 ms until the network thread sets it.",
    "id": "fn_00433df0",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00433df0",
    "primary_category": "game_logic"
   },
@@ -8287,18 +8320,20 @@
    "primary_category": "platform_integration"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000355b0",
    "entry_va": "0x004355b0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Pops a group of eight records from the network simulation ring.",
    "id": "fn_004355b0",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004355b0",
-   "primary_category": "platform_integration"
+   "primary_category": "game_logic"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -8399,32 +8434,36 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000362c0",
    "entry_va": "0x004362c0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Binds the five network chat controls and clears the 50-byte edit buffer.",
    "id": "fn_004362c0",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004362c0",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00036350",
    "entry_va": "0x00436350",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Formats the participant name and edit text in the outgoing queue and clears the field.",
    "id": "fn_00436350",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00436350",
-   "primary_category": "unclassified"
+   "primary_category": "game_logic"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -8441,32 +8480,36 @@
    "primary_category": "unclassified"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00036580",
    "entry_va": "0x00436580",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Updates five chat labels and requests repaint.",
    "id": "fn_00436580",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00436580",
-   "primary_category": "unclassified"
+   "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000365f0",
    "entry_va": "0x004365f0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Constructs the non-host emblem request in a 101-byte record.",
    "id": "fn_004365f0",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004365f0",
-   "primary_category": "platform_integration"
+   "primary_category": "game_logic"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -11197,10 +11240,11 @@
    "evidence": [
     "analysis/evidence/MCR-10-START-GRID-QA.md",
     "analysis/evidence/MCR-14-CPU.md",
-    "analysis/evidence/MCR-14-RESULTS.md"
+    "analysis/evidence/MCR-14-RESULTS.md",
+    "analysis/evidence/MCR-16-NETWORK.md"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "V16 matches all eight results rows including kills and accidents. The pointer is outside the compared table.",
+   "fidelity_scope": "V16 matches all eight results rows including kills and accidents. The pointer is outside the compared table. The two-player Deathmatch panel uses both sorted matrix indices, the signed diagonal and a net total. Paired tied and scored end masks agree. Colors are outside those masks.",
    "id": "fn_00444d30",
    "implementation": "partial",
    "known_divergences": [
@@ -11494,16 +11538,18 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000480e0",
    "entry_va": "0x004480e0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-16-NETWORK.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Consumes per-seat command records and returns availability to the race loop.",
    "id": "fn_004480e0",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004480e0",
    "primary_category": "game_logic"
   },

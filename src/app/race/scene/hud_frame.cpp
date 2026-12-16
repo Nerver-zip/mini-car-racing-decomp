@@ -104,7 +104,21 @@ void HudFrame::operator()(std::vector<std::uint16_t> &canvas, std::size_t visibl
     render::draw_time_trial_hud(canvas, width, height, sprites, state,
                                 !split && hud.minimap ? &*hud.minimap : nullptr, layout);
     if (versus) {
-        render::hud_draw_fun_banners(canvas, width, height, *versus, hud.versus_banners, layout);
+        if (!state.lap_visible) {
+            // Single-view positions follow the paired Fun captures. Keep
+            // both values inside their own view on smaller layouts.
+            const long x = !split ? 500L : layout.lap_x + 8;
+            const long y = !split ? 20L : layout.counter_y;
+            render::hud_draw_fun_score(canvas, width, height, hud.fun_pts_label, hud.fun_dot_sprite,
+                                       hud.small_digits, hud.fun_score, keep_flag, x, y);
+            if (hud.fun_remaining_centis)
+                render::hud_draw_timer(canvas, width, height, x,
+                                       y + (split && layout.status_y ? -24 : 24),
+                                       *hud.fun_remaining_centis, hud.small_digits, hud.colon);
+        }
+        render::hud_draw_fun_banners(canvas, width, height, *versus,
+                                     state.lap_visible ? hud.versus_banners : hud.fun_banners,
+                                     layout);
         if (hud.fun_weapon_icons)
             render::hud_draw_fun_front_equipment(canvas, width, height, *hud.fun_weapon_icons,
                                                  hud.fun_ammo_frames, hud.fun_weapon_ids,
@@ -136,6 +150,9 @@ void HudFrame::operator()(std::vector<std::uint16_t> &canvas, std::size_t visibl
                 render::hud_draw_minimap(canvas, width, height, layout.map_x, layout.map_y - 1,
                                          *hud.minimap);
         }
+        if (flag)
+            render::hud_draw_minimap_flag_marker(canvas, width, height, layout.map_x + flag->x,
+                                                 layout.map_y + flag->y);
         for (const auto &marker : markers) {
             render::hud_draw_minimap_marker(canvas, width, height, layout.map_x + marker.position.x,
                                             layout.map_y + marker.position.y, marker.color);

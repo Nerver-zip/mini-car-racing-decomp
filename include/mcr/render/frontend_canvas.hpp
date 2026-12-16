@@ -40,6 +40,16 @@ struct FrontendRect {
     }
 };
 
+// The reference display expands 5/6/5 channels to the nearest 8-bit
+// value. SDL backends may replicate high bits instead. In particular,
+// green 51 maps to 206 on the observed Wine display (MCR-16-NETWORK).
+[[nodiscard]] constexpr std::uint32_t frontend_argb8888(std::uint16_t pixel) noexcept {
+    const auto red = ((pixel >> 11U) * 255U + 15U) / 31U;
+    const auto green = (((pixel >> 5U) & 63U) * 255U + 31U) / 63U;
+    const auto blue = ((pixel & 31U) * 255U + 15U) / 31U;
+    return 0xff000000U | (red << 16U) | (green << 8U) | blue;
+}
+
 // Converts the 24-bit RGB triplets used by DAT 110..119 to RGB565.
 [[nodiscard]] inline std::vector<std::uint16_t> frontend_rgb24_to_rgb565(
     std::span<const std::byte> bytes) {

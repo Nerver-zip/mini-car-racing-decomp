@@ -43,18 +43,16 @@ void install_cpu(ChampionshipSession& session, OriginalVersusCpuParticipant cpu)
     session.progress.ledger[id].credits = cpu.credits;
     participant.cpu = std::move(cpu);
 }
-} // namespace
 
-ChampionshipSession ChampionshipSession::create(const FrontendNavigationState& state,
-                                                 std::uint32_t seed) {
-    const auto players = state.local_player_count;
-    if (state.network_session || state.local_mode_session || players == 0 ||
-        players > frontend_local_player_limit || (!state.split_championship && players != 1))
-        throw std::invalid_argument("invalid offline Championship roster");
+ChampionshipSession make_roster(std::span<const std::uint8_t> emblems, CpuDifficulty difficulty,
+                                ChampionshipMode mode, std::uint32_t seed) {
+    if (emblems.empty() || emblems.size() > 8 || difficulty > CpuDifficulty::hard)
+        throw std::invalid_argument("invalid Championship roster");
+    const auto players = emblems.size();
     ChampionshipSession session;
     auto& progress = session.progress;
-    progress.mode = state.split_championship ? ChampionshipMode::local : ChampionshipMode::single;
-    progress.difficulty = cpu_difficulty(state.championship_difficulty);
+    progress.mode = mode;
+    progress.difficulty = difficulty;
     progress.starting_money = 11500;
     std::array<std::int32_t, 8> paints;
     paints.fill(-1);
@@ -62,8 +60,7 @@ ChampionshipSession ChampionshipSession::create(const FrontendNavigationState& s
         auto& row = session.participants[i];
         progress.human[i] = true;
         progress.ledger[i].credits = progress.starting_money;
-        row.driver_slot = frontend_player_slot(state, i);
-        paints[i] = row.paint = state.player_emblems[i];
+        paints[i] = row.paint = emblems[i];
     }
     constexpr std::array<std::uint32_t, 8> slots{0, 1, 2, 3, 4, 5, 6, 7};
     auto roster = original_championship_cpu_roster({
@@ -80,6 +77,28 @@ ChampionshipSession ChampionshipSession::create(const FrontendNavigationState& s
         install_cpu(session, std::move(cpu));
     }
     return session;
+}
+
+} // namespace
+
+ChampionshipSession ChampionshipSession::create(const FrontendNavigationState& state,
+                                                 std::uint32_t seed) {
+    const auto players = state.local_player_count;
+    if (state.network_session || state.local_mode_session || players == 0 ||
+        players > frontend_local_player_limit || (!state.split_championship && players != 1))
+        throw std::invalid_argument("invalid offline Championship roster");
+    auto session = make_roster(std::span(state.player_emblems).first(players),
+                               cpu_difficulty(state.championship_difficulty),
+                               state.split_championship ? ChampionshipMode::local : ChampionshipMode::single,
+                               seed);
+    for (std::size_t i = 0; i < players; ++i)
+        session.participants[i].driver_slot = frontend_player_slot(state, i);
+    return session;
+}
+
+ChampionshipSession ChampionshipSession::create_network(
+    std::span<const std::uint8_t> paints, simulation::CpuDifficulty difficulty, std::uint32_t seed) {
+    return make_roster(paints, difficulty, ChampionshipMode::local, seed);
 }
 
 ChampionshipSession ChampionshipSession::restore(const FrontendNavigationState& state,

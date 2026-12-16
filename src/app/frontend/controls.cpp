@@ -5,6 +5,9 @@
 #include "mcr/app/frontend_vehicle_tables.hpp"
 #include "mcr/render/frontend_canvas.hpp"
 
+#include "network_layout.hpp"
+
+#include <algorithm>
 #include <array>
 #include <utility>
 
@@ -52,6 +55,7 @@ namespace mcr::app {
         MCR_FRONTEND_SCREEN(network_lobby);
         MCR_FRONTEND_SCREEN(network_race_panel);
         MCR_FRONTEND_SCREEN(network_status_panel);
+        MCR_FRONTEND_SCREEN(network_notice);
 #undef MCR_FRONTEND_SCREEN
     }
     return "unknown";
@@ -237,8 +241,44 @@ namespace mcr::app {
         add("Ok", 7, 389, 149, 24, A::confirm_multiplayer_entry);
     } else if (state.screen == S::network_sessions) {
         add("Cancel", 7, 386, 125, 23, A::close_panel);
-        add("Join", 158, 386, 125, 23, A::join_network_session, K::button, false);
-        add("Create", 309, 386, 125, 23, A::create_network_session);
+        const auto &lan = state.lan;
+        const auto selected =
+            std::ranges::find(lan.games, lan.selected, &NetworkListing::generation);
+        add("Join", 158, 386, 125, 23, A::join_network_session, K::button,
+            !lan.connecting && selected != lan.games.end() && selected->available);
+        add("Create", 309, 386, 125, 23, A::create_network_session, K::button, !lan.connecting);
+        if (lan.live) {
+            add("Interface", 284, 88, 150, 23, A::cycle_interface, K::button, !lan.connecting);
+            const auto height = frontend::listing_height(lan.games.size());
+            for (std::size_t i = 0; i < lan.games.size(); ++i) {
+                add("", 66, 154 + static_cast<int>(i) * height, 291, height, A::select_session,
+                    K::hidden, !lan.connecting);
+                controls.back().network_target = static_cast<std::uint32_t>(i);
+            }
+        }
+    } else if (state.screen == S::network_notice) {
+        add_rect("Ok", render::message_box_ok, A::dismiss_network_notice);
+    } else if (state.lan.live &&
+               (state.screen == S::network_race_panel || state.screen == S::network_status_panel)) {
+        const bool race = state.screen == S::network_race_panel;
+        const bool client = state.network_panel.client;
+        int y = 65;
+        for (const auto &row : state.network_panel.rows) {
+            if (row.kick) {
+                add("Kick", 128, y, 50, 20, A::network_kick);
+                controls.back().network_target = row.driver;
+            } else if (race && row.surrender.has_value()) {
+                add("Surrender", 91, y, 87, 20, A::network_surrender, K::button, *row.surrender);
+                controls.back().network_target = row.driver;
+            }
+            y += 25;
+        }
+        if (race)
+            add(client ? "Ready!" : "Ok", 116, 395, 125, 23,
+                client ? A::network_ready : A::network_resume, K::button,
+                client ? !state.lan.ready : state.lan.may_start);
+        add(client ? "Leave Game" : "Quit Game", race ? 398 : 391, 395, 125, 23,
+            A::quit_network_panel);
     } else if (state.screen == S::network_race_panel || state.screen == S::network_status_panel) {
         const bool client = state.network_panel.client;
         const bool race = state.screen == S::network_race_panel;
@@ -264,7 +304,27 @@ namespace mcr::app {
             add("Fun-Modes", 435, 400, 199, 24, A::unresolved_control, K::radio, true,
                 A::select_fun_mode);
         };
-        if (lobby) {
+        if (lobby && state.lan.live) {
+            int i = 0;
+            for (const auto &row : state.network_panel.rows) {
+                const auto [emblem, kick, name] = frontend::lobby_row(i++);
+                if (row.local) {
+                    add("", emblem.x, emblem.y, emblem.width, emblem.height, A::cycle_emblem,
+                        K::hidden);
+                    controls.back().network_target = row.driver;
+                }
+                if (row.kick) {
+                    add("Kick", kick.x, kick.y, kick.width, kick.height, A::network_kick,
+                        K::special);
+                    controls.back().network_target = row.driver;
+                }
+            }
+            game_types();
+            if (state.network_panel.client)
+                for (auto &control : controls)
+                    if (control.kind == K::radio)
+                        control.enabled = false;
+        } else if (lobby) {
             add("", 239, 90, 60, 44, A::cycle_emblem, K::hidden);
             game_types();
         } else {
@@ -276,7 +336,11 @@ namespace mcr::app {
                     K::hidden);
             }
         }
-        add("Ok", 388, 437, 112, 24, A::confirm_split_screen);
+        if (lobby && state.lan.live && state.network_panel.client)
+            add("Ready!", 388, 437, 112, 24, A::network_ready, K::button, !state.lan.ready);
+        else
+            add("Ok", 388, 437, 112, 24, A::confirm_split_screen, K::button,
+                !lobby || !state.lan.live || state.lan.may_start);
         add("Cancel", 512, 437, 112, 24, A::close_panel);
         if (!lobby) game_types();
     } else if (state.screen == S::versus_options || state.screen == S::fun_options) {
@@ -398,6 +462,21 @@ namespace mcr::app {
         add("Ok", 254, 434, 133, 39, A::new_league_ok);
     } else {
         add("Cancel", 48, 406, 140, 26, A::close_panel);
+    }
+    if (state.lan.live) {
+        if (state.network_panel.client &&
+            (state.screen == S::versus_options || state.screen == S::championship_options ||
+             state.screen == S::fun_options || state.screen == S::course_selector)) {
+            for (auto &control : controls) {
+                const auto a = control.action;
+                if (a != A::close_panel && a != A::cancel_course_selector &&
+                    a != A::cancel_championship_options)
+                    control.enabled = false;
+            }
+        }
+        const auto edit = frontend::chat_panel(state.screen).edit;
+        if (edit.width)
+            add("", edit.x, edit.y, edit.width, edit.height, A::network_chat, K::edit);
     }
     return controls;
 }

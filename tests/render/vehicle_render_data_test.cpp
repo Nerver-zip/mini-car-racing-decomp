@@ -1307,6 +1307,34 @@ int main() {
     }
 
     {
+        // D-52. Lockstep peers compose frames at their own rates. With
+        // per-tick aging, a full list evicts the same slots and leaves
+        // the shared cosmetic stream equal whatever the frame cadence.
+        const auto run = [](std::size_t frame_every) {
+            mcr::render::NativeSkidTrails trails;
+            trails.age_each_tick = true;
+            std::uint32_t rng = 818U;
+            for (std::int32_t tick = 0; tick < 4800; ++tick) {
+                for (std::int32_t i = 0; i < 2; ++i)
+                    trails.pool.add_record({tick, i, 1U}, rng);
+                trails.on_tick();
+                if (tick % static_cast<std::int32_t>(frame_every) == 0)
+                    trails.begin_frame();
+            }
+            return std::pair{rng, trails.pool.records()};
+        };
+        const auto [rng_a, records_a] = run(1);
+        const auto [rng_b, records_b] = run(7);
+        ok &= check(records_a.size() == mcr::render::kOriginalSkidRasterRecordCapacity &&
+                        rng_a == rng_b && records_a.size() == records_b.size() &&
+                        std::equal(records_a.begin(), records_a.end(), records_b.begin(),
+                                   [](const auto &l, const auto &r) {
+                                       return l.x == r.x && l.y == r.y && l.lifetime == r.lifetime;
+                                   }),
+                    "per-tick skid aging is independent of the frame cadence");
+    }
+
+    {
         mcr::render::NativeSkidRasterPool pool;
         std::uint32_t seed = 3539360597U;
         pool.add_record({4, 5, 0}, seed);

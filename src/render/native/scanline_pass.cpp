@@ -167,7 +167,8 @@ void NativeRenderer::Impl::draw_scanline_preview(
     auto &covered = scanline_covered;
     covered.assign(render_pixel_count, 0U);
     auto &depth = scanline_depth;
-    depth.assign(render_pixel_count, 1.0);
+    if (!race_projection_enabled && !picker_vehicle)
+        depth.assign(render_pixel_count, 1.0);
     auto &supersample_pixels = scanline_supersample_pixels;
     if (race_projection_enabled) {
         // Coverage gates every read during the mode-1 resolve, so this
@@ -218,23 +219,24 @@ void NativeRenderer::Impl::draw_scanline_preview(
     // after the player's car according to their draw order.
     const auto draw_ghost = [&] {
         const auto &ghost = *race_ghost;
-        covered.assign(render_pixel_count, 0U);
-        rasterizer.draw(race_ghost_scene ? race_ghost_scene.get() : scene.get(), &ghost.projection,
-                        ghost.visibility ? &*ghost.visibility : nullptr, ghost.visibility_top,
-                        ghost.visibility_mask, false);
-        rasterizer.composite_car(resolved_pixels, ghost.opaque);
-        covered.assign(render_pixel_count, 0U);
+        const auto bounds =
+            rasterizer.draw(race_ghost_scene ? race_ghost_scene.get() : scene.get(),
+                            &ghost.projection, ghost.visibility ? &*ghost.visibility : nullptr,
+                            ghost.visibility_top, ghost.visibility_mask, false);
+        rasterizer.composite_car(resolved_pixels, ghost.opaque, bounds);
+        bounds.clear(covered, render_width);
     };
     const auto draw_opponent = [&](const NativeRaceOpponent &opponent) {
         if (opponent.scene_index >= race_opponent_scenes.size() ||
             !race_opponent_scenes[opponent.scene_index]) {
             throw std::runtime_error("race opponent has no prepared model scene");
         }
-        covered.assign(render_pixel_count, 0U);
-        rasterizer.draw(race_opponent_scenes[opponent.scene_index].get(), &opponent.projection,
-                        opponent.visibility ? &*opponent.visibility : nullptr,
-                        opponent.visibility_top, opponent.visibility_mask, opponent.viewport_subject);
-        rasterizer.composite_car(resolved_pixels, true);
+        const auto bounds = rasterizer.draw(
+            race_opponent_scenes[opponent.scene_index].get(), &opponent.projection,
+            opponent.visibility ? &*opponent.visibility : nullptr, opponent.visibility_top,
+            opponent.visibility_mask, opponent.viewport_subject);
+        rasterizer.composite_car(resolved_pixels, true, bounds);
+        bounds.clear(covered, render_width);
     };
     const auto draw_weapon_quad = [&](const NativeRaceWeaponQuad &quad) {
         if (quad.width != surface_width || quad.height > surface_height ||
@@ -318,29 +320,30 @@ void NativeRenderer::Impl::draw_scanline_preview(
     if (race_projection_enabled) {
         draw_queue(0);
         if (!ghost_enabled || !race_ghost->over_player) draw_queue(1);
-        if (!race_opponents.empty()) covered.assign(render_pixel_count, 0U);
     }
-    rasterizer.draw(scene.get(), native_projection ? &*native_projection : nullptr,
-                    race_visibility ? &*race_visibility : nullptr, race_visibility_top,
-                    race_visibility_mask, true);
+    const auto player =
+        rasterizer.draw(scene.get(), native_projection ? &*native_projection : nullptr,
+                        race_visibility ? &*race_visibility : nullptr, race_visibility_top,
+                        race_visibility_mask, true);
 
     if (profiling_enabled) {
         profile.face_raster_cpu_nanoseconds += elapsed_nanoseconds(face_raster_start);
     }
     const auto resolve_start = profiling_enabled ? std::chrono::steady_clock::now()
                                                  : std::chrono::steady_clock::time_point{};
-    rasterizer.resolve_player(resolved_pixels, scanline_packed_pixels);
     if (race_projection_enabled) {
+        rasterizer.composite_car(resolved_pixels, true, player);
+        // Count only this model's coverage, before the overlaid cars
+        // reuse the working mask. The split renderer may hide this model.
+        player.each_pixel(surface_width, race_rows, [&](auto, auto first, auto below) {
+            if (covered[first] || covered[first + 1] || covered[below] || covered[below + 1])
+                ++scanline_geometry_pixels;
+        });
+        player.clear(covered, render_width);
         const bool ghost_over = ghost_enabled && race_ghost->over_player;
-        const bool save_player =
-            ghost_over || std::any_of(race_opponents.begin(), race_opponents.end(),
-                                      [](const NativeRaceOpponent &r) { return r.over_player; });
-        std::vector<std::uint8_t> player_covered;
-        if (save_player) player_covered = covered;
         if (ghost_over) draw_queue(1);
         draw_queue(2);
         if (ghost_over) draw_ghost();
-        if (save_player) covered.swap(player_covered);
         if (!race_viewport)
             for (const auto &quad : race_weapon_quads)
                 draw_weapon_quad(quad);
@@ -356,32 +359,22 @@ void NativeRenderer::Impl::draw_scanline_preview(
             if (!race_viewport->last()) return;
             resolved_pixels.swap(split_screen_pixels);
         }
-    }
-    for (int y = 0; y < surface_height; ++y) {
-        for (int x = 0; x < surface_width; ++x) {
-            const auto pixel =
-                static_cast<std::size_t>(y) * static_cast<std::size_t>(surface_width) +
-                static_cast<std::size_t>(x);
-            const auto source_x = static_cast<std::size_t>(x) * 2U;
-            const auto source_y =
-                static_cast<std::size_t>(y) *
-                (race_projection_enabled ? static_cast<std::size_t>(race_rows) : 2U);
-            const auto source_row = source_y * static_cast<std::size_t>(render_width) + source_x;
-            const bool pixel_covered =
-                race_projection_enabled && race_rows == 1
-                    ? (covered[source_row] != 0U || covered[source_row + 1U] != 0U)
-                    : (covered[source_row] != 0U || covered[source_row + 1U] != 0U ||
-                       covered[source_row + static_cast<std::size_t>(render_width)] != 0U ||
-                       covered[source_row + static_cast<std::size_t>(render_width) + 1U] != 0U);
-            if (pixel_covered) {
+    } else {
+        if (!resolve_native_2x_rgb16(supersample_pixels, render_width, render_height,
+                                     resolved_pixels, surface_width, 0U, 0U, pixel_format))
+            throw std::runtime_error(
+                "native 2x RGB565 scanline resolve rejected its frame buffers");
+        player.each_pixel(surface_width, 2, [&](auto, auto first, auto below) {
+            if (covered[first] || covered[first + 1] || covered[below] || covered[below + 1])
                 ++scanline_geometry_pixels;
-            }
-            const auto color = unpack_observed_rgb565_from_16(resolved_pixels[pixel]);
-            rgba[pixel * 4U] = color[0];
-            rgba[pixel * 4U + 1U] = color[1];
-            rgba[pixel * 4U + 2U] = color[2];
-            rgba[pixel * 4U + 3U] = 255U;
-        }
+        });
+    }
+    for (std::size_t pixel = 0; pixel < pixel_count; ++pixel) {
+        const auto color = unpack_observed_rgb565_from_16(resolved_pixels[pixel]);
+        rgba[pixel * 4U] = color[0];
+        rgba[pixel * 4U + 1U] = color[1];
+        rgba[pixel * 4U + 2U] = color[2];
+        rgba[pixel * 4U + 3U] = 255U;
     }
 
     if (profiling_enabled) {

@@ -149,7 +149,6 @@ struct NativeRenderer::Impl {
     std::vector<std::uint16_t> scanline_supersample_pixels;
     std::vector<std::uint16_t> scanline_resolved_pixels;
     std::vector<std::uint16_t> split_screen_pixels;
-    std::vector<std::uint32_t> scanline_packed_pixels;
     NativeRenderProfile profile;
     bool profiling_enabled{};
     std::array<GpuDrawQuery, gpu_draw_query_capacity> gpu_draw_queries{};

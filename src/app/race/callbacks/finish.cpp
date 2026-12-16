@@ -1,3 +1,4 @@
+#include "mcr/app/lan_drive.hpp"
 #include "original.hpp"
 
 #include "mcr/render/frontend_canvas.hpp"
@@ -24,8 +25,14 @@ NativeDrivePauseChoice OriginalDrive::on_pause() {
     // audio is silent while the box is open; the finish box,
     // unlike this one, leaves it playing.
     viewer.sound.suspend();
-    if (viewer.versus_session || (viewer.options.sandbox_course && viewer.frontend_record &&
-                                  viewer.frontend_record->fun_session)) {
+    if (viewer.frontend_record && viewer.frontend_record->network) {
+        const auto frozen = capture_race_canvas(viewer.renderer);
+        const auto choice = viewer.frontend_record->network->drive->panel(frozen.pixels());
+        viewer.sound.resume();
+        return choice;
+    }
+    if (viewer.grid_session || (viewer.options.sandbox_course && viewer.frontend_record &&
+                                viewer.frontend_record->fun_session)) {
         const auto choice = run_race_dialog(
             viewer.renderer, render::fun_pause_box_buttons, 1, capture_race_canvas(viewer.renderer),
             [&](render::FrontendCanvas &canvas, int focused, int pressed) {

@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace mcr::simulation {
@@ -28,6 +29,9 @@ struct FunStanding {
     int eliminations{};
     int self_destructions{};
     std::size_t rank{};
+    // Indexed by finishing position, as in the Deathmatch report.
+    std::vector<int> eliminations_by_rank{};
+    [[nodiscard]] int total() const noexcept { return eliminations - self_destructions; }
 };
 
 struct FunAttackBonus {
@@ -48,7 +52,7 @@ public:
     // and the first finished participant at tick 7560. The one-based session
     // counter reaches those states on updates 360, 7560 and 7561. Multi-player
     // ties, the original runout-to-zero update and pause/resume remain unverified.
-    void tick();
+    void tick(bool all_retired = false);
 
     void credited_elimination(std::size_t attacker, std::size_t victim);
     // An already-validated original destruction updates the matrix, including self.
@@ -64,12 +68,10 @@ public:
     // The original Keep update decrements/awards before processing carrier loss.
     void flag_lost_after_carrier_update();
     [[nodiscard]] std::vector<FunScoreEvent> take_score_events();
-    // Pure results view, valid at any time. Order is ascending on the negated
-    // score (highest score first), with equal scores kept in participant-index
-    // order. The original sort evidence shows only a strictly-greater swap on
-    // negated keys; that equal scores keep index order and that equal scores
-    // share a rank are NOT shown by the evidence (inferred, unverified).
-    [[nodiscard]] std::vector<FunStanding> standings() const;
+    // Network play supplies the coordinator's zero-based ranks. Without a
+    // coordinator, order equal scores by participant index (offline policy).
+    [[nodiscard]] std::vector<FunStanding>
+    standings(std::span<const std::uint8_t> ranks = {}) const;
 
     [[nodiscard]] FunMode mode() const noexcept { return config_.mode; }
     [[nodiscard]] FunLimitKind limit_kind() const noexcept { return config_.limit_kind; }

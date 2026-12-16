@@ -28,11 +28,11 @@ tags:
 | `external_import` | 100 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `import_thunk` | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `compiler_runtime` | 464 | 1 | 1 | 0 | 0 | 0 | 1 |
-| `platform_integration` | 62 | 17 | 3 | 0 | 0 | 0 | 3 |
+| `platform_integration` | 63 | 17 | 3 | 0 | 0 | 0 | 3 |
 | `third_party_library` | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `game_logic` | 578 | 284 | 176 | 46 | 0 | 5 | 222 |
-| `unclassified` | 148 | 0 | 0 | 0 | 0 | 0 | 0 |
-| **Total** | **1359** | **302** | **180** | **46** | **0** | **5** | **226** |
+| `game_logic` | 579 | 286 | 177 | 47 | 0 | 5 | 224 |
+| `unclassified` | 146 | 0 | 0 | 0 | 0 | 0 | 0 |
+| **Total** | **1359** | **304** | **181** | **47** | **0** | **5** | **228** |
 
 ## Fidelity evidence bands
 
@@ -51,35 +51,35 @@ tags:
 
 ## Dimension totals (whole executable)
 
-**binary_understanding**: `uninvestigated` 463, `identified` 0, `analyzed` 326, `unresolved` 0, `not_applicable` 570
+**binary_understanding**: `uninvestigated` 445, `identified` 0, `analyzed` 344, `unresolved` 0, `not_applicable` 570
 
-**implementation**: `not_implemented` 487, `partial` 250, `implemented` 42, `replaced` 10, `outside_scope` 0, `not_applicable` 570
+**implementation**: `not_implemented` 485, `partial` 252, `implemented` 42, `replaced` 10, `outside_scope` 0, `not_applicable` 570
 
-**fidelity**: `not_compared` 558, `verified_bounded` 165, `verified_indirect` 46, `strong_equivalence` 0, `runtime_observational` 15, `known_divergence` 5, `not_applicable` 570
+**fidelity**: `not_compared` 556, `verified_bounded` 165, `verified_indirect` 47, `strong_equivalence` 0, `runtime_observational` 16, `known_divergence` 5, `not_applicable` 570
 
 ## Denominators and metrics
 
 | Scope | Functions | Investigated | Implemented (any) | Direct (bounded/runtime) | Indirect only | Strong eq. | Known divergence | Verified (any) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `whole_executable` | 1359 | 326 (24.0%) | 302 (22.2%) | 180 (13.2%) | 46 (3.4%) | 0 (0.0%) | 5 (0.4%) | 226 (16.6%) |
-| `internal_functions` | 1259 | 326 (25.9%) | 302 (24.0%) | 180 (14.3%) | 46 (3.7%) | 0 (0.0%) | 5 (0.4%) | 226 (18.0%) |
-| `application_functions` | 640 | 325 (50.8%) | 301 (47.0%) | 179 (28.0%) | 46 (7.2%) | 0 (0.0%) | 5 (0.8%) | 225 (35.2%) |
-| `game_logic_functions` | 578 | 303 (52.4%) | 284 (49.1%) | 176 (30.4%) | 46 (8.0%) | 0 (0.0%) | 5 (0.9%) | 222 (38.4%) |
-| `mapped_functions` | 319 | 319 (100.0%) | 296 (92.8%) | 180 (56.4%) | 46 (14.4%) | 0 (0.0%) | 5 (1.6%) | 226 (70.8%) |
+| `whole_executable` | 1359 | 344 (25.3%) | 304 (22.4%) | 181 (13.3%) | 47 (3.5%) | 0 (0.0%) | 5 (0.4%) | 228 (16.8%) |
+| `internal_functions` | 1259 | 344 (27.3%) | 304 (24.1%) | 181 (14.4%) | 47 (3.7%) | 0 (0.0%) | 5 (0.4%) | 228 (18.1%) |
+| `application_functions` | 642 | 343 (53.4%) | 303 (47.2%) | 180 (28.0%) | 47 (7.3%) | 0 (0.0%) | 5 (0.8%) | 227 (35.4%) |
+| `game_logic_functions` | 579 | 318 (54.9%) | 286 (49.4%) | 177 (30.6%) | 47 (8.1%) | 0 (0.0%) | 5 (0.9%) | 224 (38.7%) |
+| `mapped_functions` | 337 | 337 (100.0%) | 298 (88.4%) | 181 (53.7%) | 47 (13.9%) | 0 (0.0%) | 5 (1.5%) | 228 (67.7%) |
 | `race_path_functions` | 62 | 62 (100.0%) | 53 (85.5%) | 40 (64.5%) | 5 (8.1%) | 0 (0.0%) | 2 (3.2%) | 45 (72.6%) |
 
 ## Reconciliation
 
-- FUNCTION_MAP rows: 304
-- Unique addresses in the map: 323
-- Linked recognized functions: 319
-- Native implementation paths: 162 (74 shared by multiple original functions)
+- FUNCTION_MAP rows: 322
+- Unique addresses in the map: 341
+- Linked recognized functions: 337
+- Native implementation paths: 163 (74 shared by multiple original functions)
 - Addresses contained in a larger recognized function: 0
 - Addresses outside any recognized function: 4
 - Missing addresses: 0
 - Addresses mentioned only in FUNCTION_MAP prose: 22
 - Evidence-note addresses without a FUNCTION_MAP row: 6
-- Unique FUN_ addresses in evidence notes: 462 (444 exact, 13 contained, 5 in code gaps, 0 stale)
+- Unique FUN_ addresses in evidence notes: 464 (446 exact, 13 contained, 5 in code gaps, 0 stale)
 - Duplicate addresses: 7
 - Conflicting status addresses: 4 (4 adjudicated, 0 unresolved)
 

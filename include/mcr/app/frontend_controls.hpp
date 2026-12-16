@@ -23,6 +23,8 @@ struct FrontendControl {
     std::optional<FrontendSlider> slider{};
     // False for the extra hit areas of one control (list and combo rows).
     bool tab_stop{true};
+    // Session list row or immutable player ID attached to a LAN action.
+    std::uint32_t network_target{};
 
     // A radio button can have its own selection action.
     [[nodiscard]] FrontendAction activation() const noexcept {

@@ -41,7 +41,7 @@ class FunRace {
     void log_pose() const;
     bool before_step();
     void step(const simulation::OriginalVehicleInput &input, bool run_physics);
-    void publish_effects(const simulation::RaceDrivers *versus);
+    void publish_effects(const simulation::VehicleFleet *versus);
 
     std::optional<simulation::FunModeSession> session;
     std::optional<simulation::FunRefillState> equipment;

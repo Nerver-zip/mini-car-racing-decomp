@@ -16,6 +16,13 @@ FrontendTransitionResult frontend::Navigation::dispatch() {
     case FrontendScreen::options: return options();
     case FrontendScreen::about: return about();
     case FrontendScreen::multiplayer_entry: return multiplayer_entry();
+    case FrontendScreen::network_notice:
+        if (action == FrontendAction::dismiss_network_notice) {
+            state.screen = state.notice_return;
+            state.lan.error.clear();
+            return changed();
+        }
+        return result(FrontendTransitionStatus::ignored);
     case FrontendScreen::network_sessions: return network_sessions();
     case FrontendScreen::network_race_panel:
     case FrontendScreen::network_status_panel: return network_race_panel();

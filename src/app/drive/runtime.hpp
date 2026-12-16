@@ -3,6 +3,7 @@
 #include "script.hpp"
 
 #include "mcr/app/native_original_drive_loop.hpp"
+#include "mcr/app/race_session.hpp"
 #include "mcr/simulation/fun_cosmetic_rng.hpp"
 #include "mcr/simulation/fun_emp_impact_effects.hpp"
 #include "mcr/simulation/fun_laser_impact_effects.hpp"
@@ -33,8 +34,9 @@ struct Runtime {
     simulation::SkidMarkPool skidmarks;
     simulation::OriginalSmokePool smoke_pool;
     simulation::FunCosmeticRng local_cosmetic_rng;
-    simulation::FunCosmeticRng &cosmetic_rng =
-        options.fun_cosmetic_rng ? *options.fun_cosmetic_rng : local_cosmetic_rng;
+    simulation::FunCosmeticRng &cosmetic_rng = !options.network_race && options.fun_cosmetic_rng
+                                                   ? *options.fun_cosmetic_rng
+                                                   : local_cosmetic_rng;
     simulation::FunLaserImpactEffects laser_impacts;
     simulation::FunEmpImpactEffects emp_impacts;
     simulation::FunProjectileImpactEffects projectile_impacts;
@@ -48,7 +50,10 @@ struct Runtime {
 
     Runtime(OriginalVehicleDriveContext &context, NativeOriginalDriveLoopCallbacks &callbacks,
             NativeOriginalDriveLoopOptions &options)
-        : context(context), callbacks(callbacks), options(options) {}
+        : context(context), callbacks(callbacks), options(options) {
+        if (options.network_race)
+            local_cosmetic_rng.state() = options.network_race->effects_rng;
+    }
 };
 
 } // namespace mcr::app::drive

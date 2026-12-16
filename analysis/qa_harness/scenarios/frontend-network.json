@@ -3,6 +3,21 @@
   "reference_language": "english",
   "initial_profile": "native default Player",
   "startup": "skip intro with Escape",
+  "lan": {
+    "host": [
+      {"x": 370, "y": 396, "expect": "network_lobby"}
+    ],
+    "client": [
+      {"x": 119, "y": 161, "expect": "network_sessions"},
+      {"x": 220, "y": 396, "expect": "network_lobby"}
+    ],
+    "ready": {"x": 441, "y": 448, "expect": "network_lobby"},
+    "chat": {
+      "x": 228, "y": 375, "expect": "network_lobby",
+      "keys": ["q", "w", "e", "BackSpace", "Return"],
+      "history": ["Echo has joined the game!", "Echo> ", "Echo> qw"]
+    }
+  },
   "steps": [
     {
       "action": "key",

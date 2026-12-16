@@ -118,7 +118,14 @@ struct NativeSkidTrails {
 
     // FUN_004392d0 ages the whole list at composition, including records
     // emitted since the previous view. A second view sees a zero delta.
-    void on_tick() noexcept { ++pending_ticks_; }
+    // A full list evicts with a draw from the shared cosmetic stream. A
+    // lockstep peer composes at its own rate, so it ages every tick: the
+    // original's schedule at one composed frame per tick (D-52).
+    bool age_each_tick{};
+    void on_tick() {
+        ++pending_ticks_;
+        if (age_each_tick) begin_frame();
+    }
     void begin_frame() {
         pool.step_lifetimes(pending_ticks_);
         pending_ticks_ = 0;

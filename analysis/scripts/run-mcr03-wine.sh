@@ -24,7 +24,7 @@ readonly -a NATIVE_DPLAY_FILES=(
 )
 
 usage() {
-  printf 'Usage: %s [--display-mode headless|host] [--launcher] [--smoke-only] [--native-directplay] [--drive] [--skip-trailer-after SECONDS] [--qa-shim-config PATH] [--qa-io-dir DIR] [--click-after SECONDS X Y]... [--qa-click-on CHANNEL BYTES DELAY_MS X Y]... [--qa-trace-bpf] [--click-gated SECONDS X Y REFERENCE|@visible TIMEOUT]... [--move-after SECONDS X Y]... [--key-hold-after SECONDS KEY MILLISECONDS]... [--win32-key-hold-after SECONDS KEY MILLISECONDS]... [--key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--win32-key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--trace-map-call-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-call-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-selector-state-after SECONDS ROW SLOT]... [--trace-course-environment-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-point-query-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-environment-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-loader-after SECONDS]... [--trace-mcr10-seed-boundary-after SECONDS] [--capture-at SECONDS]... [--capture-burst-after SECONDS COUNT INTERVAL_MS]... /path/to/read-only/ISO/mount\n' "$0" >&2
+  printf 'Usage: %s [--display-mode headless|host] [--launcher] [--smoke-only] [--native-directplay] [--drive] [--paired-capture screens|inputs|objectives|delivery] [--paired-seats 11] [--paired-split-displays] [--skip-trailer-after SECONDS] [--qa-shim-config PATH] [--qa-io-dir DIR] [--click-after SECONDS X Y]... [--qa-click-on CHANNEL BYTES DELAY_MS X Y]... [--qa-trace-bpf] [--click-gated SECONDS X Y REFERENCE|@visible TIMEOUT]... [--move-after SECONDS X Y]... [--key-hold-after SECONDS KEY MILLISECONDS]... [--win32-key-hold-after SECONDS KEY MILLISECONDS]... [--key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--win32-key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--trace-map-call-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-call-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-selector-state-after SECONDS ROW SLOT]... [--trace-course-environment-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-point-query-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-environment-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-loader-after SECONDS]... [--trace-mcr10-seed-boundary-after SECONDS] [--capture-at SECONDS]... [--capture-burst-after SECONDS COUNT INTERVAL_MS]... /path/to/read-only/ISO/mount\n' "$0" >&2
 }
 
 fail() {
@@ -107,6 +107,9 @@ DISPLAY_MODE=headless
 ENTRYPOINT=game
 SMOKE_ONLY=0
 NATIVE_DPLAY=0
+PAIRED_CAPTURE=""
+PAIRED_SEATS=""
+PAIRED_SPLIT=0
 SKIP_TRAILER_AFTER=0
 QA_SHIM_CONFIG=""
 QA_IO_DIR=""
@@ -143,6 +146,22 @@ while [[ $# -gt 0 ]]; do
       ;;
     --launcher)
       ENTRYPOINT=launcher
+      shift
+      ;;
+    --paired-capture)
+      [[ "${2:-}" =~ ^(screens|inputs|objectives|delivery)$ ]] || fail '--paired-capture requires screens, inputs, objectives or delivery'
+      PAIRED_CAPTURE="$2"
+      shift 2
+      ;;
+    --paired-seats)
+      [[ "${2:-}" =~ ^[1-4]{2}$ ]] || fail '--paired-seats requires one digit per peer (1 through 4)'
+      PAIRED_SEATS="$2"
+      shift 2
+      ;;
+    --paired-split-displays)
+      # One private Xvfb per peer, so both games stay active at once as on
+      # two machines. The original stops its menu loop when deactivated.
+      PAIRED_SPLIT=1
       shift
       ;;
     --native-directplay)
@@ -415,6 +434,18 @@ if [[ "$NATIVE_DPLAY" == 1 ]]; then
   [[ "$ENTRYPOINT" == game ]] || fail '--native-directplay is available only for the game entry point'
   WINE_PREFIX="$NATIVE_DPLAY_PREFIX"
 fi
+if [[ -n "$PAIRED_CAPTURE" ]]; then
+  [[ "$NATIVE_DPLAY" == 1 && -n "$DRIVE_SCRIPT" && "$SMOKE_ONLY" == 0 && "$GAME_LANGUAGE" == english ]] ||
+    fail '--paired-capture requires --native-directplay --drive and an English game run'
+  (( SKIP_TRAILER_AFTER + ${#CLICK_ACTIONS[@]} + ${#GATED_CLICK_ACTIONS[@]} +
+     ${#MOVE_ACTIONS[@]} + ${#KEY_HOLD_ACTIONS[@]} + ${#WIN32_KEY_HOLD_ACTIONS[@]} +
+     ${#RACE_START_KEY_ACTIONS[@]} + ${#RACE_START_SENDINPUT_ACTIONS[@]} == 0 )) ||
+    fail '--paired-capture accepts driver inputs only'
+elif [[ -n "$PAIRED_SEATS" ]]; then
+  fail '--paired-seats requires --paired-capture'
+fi
+[[ "$PAIRED_SPLIT" == 0 || -n "$PAIRED_CAPTURE" ]] || fail '--paired-split-displays requires --paired-capture'
+
 readonly WINE_PREFIX
 if (( QA_PROGRESS_CLICKS || QA_TRACE_BPF )); then
   [[ -n "$QA_SHIM_CONFIG" ]] || fail 'QA progress clicks and trace filtering require --qa-shim-config'
@@ -448,6 +479,10 @@ CAPTURE_DELAY="${MCR03_CAPTURE_DELAY_SECONDS:-6}"
 MAX_TIMEOUT_SECONDS=245
 if [[ -n "$QA_SHIM_CONFIG" || -n "$DRIVE_SCRIPT" ]]; then
   MAX_TIMEOUT_SECONDS=900
+fi
+# A paired ten-race network league with driven races exceeds 900 seconds.
+if [[ -n "$PAIRED_CAPTURE" ]]; then
+  MAX_TIMEOUT_SECONDS=1800
 fi
 # Only the bounded Championship protocols need longer than a two-race
 # observation. A ten-race Moon win has over 206,000 updates before the
@@ -868,7 +903,14 @@ cleanup_prefix() {
     >/dev/null 2>&1 || true
   restore_prefix_qa_shim
 }
-trap cleanup_prefix EXIT
+cleanup_runner() {
+  cleanup_prefix
+  if [[ -n "$PAIRED_CAPTURE" ]]; then
+    # The bwrap PID namespace has finished, including on interrupted runs.
+    rm -rf -- "$RUN_DIR/prefix-guest" "$RUN_DIR/prefix-mcr03"
+  fi
+}
+trap cleanup_runner EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
@@ -942,7 +984,31 @@ if [[ "$NATIVE_DPLAY" == 1 ]]; then
     install -m 0644 -- "$CD_ROOT/DirectX/$name" "$syswow/$name"
     verify_sha256 "installed $name" "$syswow/$name" "${entry#*:}" >>"$RUN_DIR/hash-checks.txt"
   done
-  DPLAY_ENV_ARGS=(--setenv WINEDLLOVERRIDES 'dplayx,dplay,dpwsockx,dplaysvr.exe=n')
+  overrides='dplayx,dplay,dpwsockx,dplaysvr.exe=n'
+  if [[ -n "$PAIRED_CAPTURE" ]]; then
+    # Keep both profiles, input schedules and any observer in disposable copies.
+    # This mode has no general QA config, virtual clock or prepared game state.
+    strace --help | grep -- '--seccomp-bpf' >/dev/null || fail 'strace lacks --seccomp-bpf support'
+    winegcc -o "$RUN_DIR/paired-keys.exe" "$REPO_ROOT/analysis/scripts/mcr03-win32-sendinput.c" -luser32
+    [[ -x "$RUN_DIR/paired-keys.exe.so" ]] || fail 'missing paired Win32 input helper'
+    if [[ "$PAIRED_CAPTURE" == inputs || "$PAIRED_CAPTURE" == objectives || "$PAIRED_CAPTURE" == delivery ]]; then
+      PAIRED_FLAGS=(--paired)
+      if [[ "$PAIRED_CAPTURE" == objectives || "$PAIRED_CAPTURE" == delivery ]]; then
+        PAIRED_FLAGS+=(--objectives)
+        if [[ "$PAIRED_CAPTURE" == delivery ]]; then
+          PAIRED_FLAGS+=(--delivery)
+        fi
+      fi
+      python3 "$REPO_ROOT/analysis/qa_harness/build_shim.py" "${PAIRED_FLAGS[@]}" --out-root "$RUN_DIR/observer"
+      overrides+=';dinput=n'
+    fi
+    DPLAY_ENV_ARGS=(--setenv MCR03_PAIRED "$PAIRED_CAPTURE" --setenv MCR03_SEATS "${PAIRED_SEATS:-11}"
+                    --setenv MCR03_PAIRED_SPLIT "$PAIRED_SPLIT")
+    run_isolated python3 "$REPO_ROOT/analysis/qa_harness/lan_profiles.py"
+    DPLAY_ENV_ARGS+=(--setenv WINEPREFIX "$RUN_DIR/prefix-mcr03")
+    printf 'Paired capture directory: %s\n' "$RUN_DIR"
+  fi
+  DPLAY_ENV_ARGS+=(--setenv WINEDLLOVERRIDES "$overrides")
 fi
 
 if [[ -n "$QA_SHIM_CONFIG" ]]; then

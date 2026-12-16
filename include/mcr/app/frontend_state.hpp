@@ -53,24 +53,59 @@ enum class FrontendScreen : std::uint8_t {
     network_lobby,
     network_race_panel,
     network_status_panel,
+    network_notice,
     // "Cancel changes?" box over a configuration screen.
     binding_cancel_confirmation,
     // "Savegame will be lost! Continue?" over Single Player setup.
     savegame_lost_confirmation,
 };
 
-// Players of the in-race (0x85) and waiting (0x8A) network panels. Native has
-// no network race, so this stays empty in normal play: only the diagnostic
-// route (MCR_FRONTEND_NETWORK_PANEL) fills it from original captures.
+// Display-only projection. Handles, local bindings and authoritative
+// accounts are owned by the session and its adapters.
 struct NetworkPanelRow {
     std::string name;
     std::string status;
+    std::uint32_t driver{};
+    std::uint32_t owner{};
+    std::uint8_t emblem{};
+    bool local{};
+    bool kick{};
+    // Only the current panel keeps an already clicked button, dimmed.
+    // Later visits omit that control altogether.
+    std::optional<bool> surrender{};
+    bool operator==(const NetworkPanelRow &) const = default;
 };
 
 struct NetworkPanelReport {
     std::vector<NetworkPanelRow> rows;
     bool client{};
     bool surrendered{};
+    bool operator==(const NetworkPanelReport &) const = default;
+};
+
+struct NetworkListing {
+    std::uint64_t generation{};
+    std::string name;
+    std::string detail;
+    bool available{};
+    bool operator==(const NetworkListing &) const = default;
+};
+
+struct NetworkView {
+    std::vector<NetworkListing> games;
+    std::uint64_t selected{};
+    std::string interface;
+    std::string error;
+    std::uint32_t kick_peer{};
+    std::string kick_name;
+    std::vector<std::string> chat;
+    std::string edit;
+    bool typing{};
+    bool live{};
+    bool connecting{};
+    bool ready{};
+    bool may_start{};
+    bool operator==(const NetworkView &) const = default;
 };
 
 // RaceSession publishes results for screens 0x7C, 0x87, 0x91 and 0x93.
@@ -93,6 +128,7 @@ struct PostRaceRow {
     std::uint8_t emblem{};  // 0..12 for DAT 125..137.
     std::int32_t rating_points{};
     std::size_t participant{};
+    std::vector<int> eliminations_by_rank{};
 };
 
 struct PostRaceReport {
@@ -252,9 +288,10 @@ struct FrontendNavigationState {
     bool network_combo_open{};
     // Row marked by the keyboard in the open combo; unset: the stored value.
     std::optional<std::uint8_t> combo_highlight{};
-    // Inside a hosted network game. It is local only: nothing is sent.
+    // Session flag also drives the network variants of shared screens.
     bool network_session{};
     NetworkPanelReport network_panel{};
+    NetworkView lan{};
     SplitScreenMode split_screen_mode{SplitScreenMode::championship};
     // The car selector and game menu were entered from Versus or Fun options.
     bool local_mode_session{};

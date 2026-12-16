@@ -41,6 +41,7 @@ int OriginalDrive::run() {
     auto original_context = make_original_context();
     callbacks.on_versus_skid = [this](const simulation::SkidMarkSegment &segment,
                                       std::uint32_t &rng) { drive.emit_skid(segment, &rng); };
+    callbacks.on_arena = [this](const simulation::FunDrivers &race) { on_arena(race); };
     callbacks.on_versus = [this](const simulation::RaceDrivers &race) { on_versus(race); };
     wire_fun();
     callbacks.on_reset = [this] { reset(); };
@@ -69,6 +70,8 @@ NativeOriginalDriveLoopOptions
 OriginalDrive::make_options(OriginalVehicleDriveContext &original_context) {
     app::NativeOriginalDriveLoopOptions drive_options;
     drive_options.frontend_session = viewer.options.frontend_session;
+    if (viewer.frontend_record && viewer.frontend_record->network)
+        drive_options.network_race = viewer.frontend_record;
     drive_options.fun_rng = &process_fun_gameplay_rng();
     drive_options.fun_cosmetic_rng = &process_fun_cosmetic_rng();
     if (viewer.frontend_record) drive_options.fun_equipment = viewer.frontend_record->fun_equipment;
@@ -123,7 +126,8 @@ OriginalDrive::make_options(OriginalVehicleDriveContext &original_context) {
     drive_options.playback_replay = viewer.playback.original;
     drive_options.playback_live_clock = viewer.options.original_live_replay_path.has_value();
     drive_options.playback_render_every_tick = !viewer.options.drive_captures.empty();
-    if (viewer.versus_session) populate_grid(drive_options);
+    if (viewer.grid_session)
+        populate_grid(drive_options);
     if (viewer.options.time_trial) {
         drive_options.time_trial = simulation::make_time_trial_config(
             viewer.course.payload,
@@ -184,7 +188,8 @@ void OriginalDrive::step(const simulation::OriginalVehicleState &state,
         drive.ghost_track->record(drive.ghost_race_steps++,
                                   simulation::encode_ghost_record(state, drive.camera_center));
     }
-    if (!viewer.versus_session) drive.visuals.update_collision_sparks(state);
+    if (!viewer.grid_session)
+        drive.visuals.update_collision_sparks(state);
 
     std::array<RaceAudio::Vehicle, 7> remote{};
     std::size_t count{};

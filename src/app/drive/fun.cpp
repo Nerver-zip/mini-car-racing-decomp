@@ -56,6 +56,8 @@ FunRace::FunRace(Runtime &race)
       qa_rounds(qa_controlled_rounds(qa_stationary_count)),
       qa_objective_teleport_tick(race.options.fun_session ? qa_objective_tick() : 369U),
       gameplay_rng(race.options.fun_rng ? *race.options.fun_rng : local_fun_rng) {
+    if (race.options.network_race)
+        return; // live arenas own every driver in FunDrivers
     simulation::FunModeSessionConfig fun_config{};
     if (!race.options.fun_session && !race.options.extra_front_participants.empty())
         throw std::invalid_argument("extra front participants require a Fun session");

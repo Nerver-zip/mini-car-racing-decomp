@@ -49,6 +49,8 @@ struct HudFrame {
     render::TimeTrialHudState state;
     std::optional<render::FunBannerSprites> versus;
     std::vector<Marker> markers;
+    std::optional<formats::MinimapPixel> flag;
+    bool keep_flag{};
 
     void operator()(std::vector<std::uint16_t> &canvas, std::size_t visible_spans = 0) const;
 

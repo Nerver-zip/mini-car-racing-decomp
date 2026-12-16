@@ -28,7 +28,7 @@ void DriveScene::update_original_scene(const simulation::OriginalVehicleState &s
     simulation::emit_nitro_flames(fleet.effect_sources(stepped_state),
                                   flame_bank ? flame_bank->frame_count : 0,
                                   process_fun_cosmetic_rng().state(), visuals.nitro_flames);
-    if (split_championship()) {
+    if (uses_player_views()) {
         skids.synchronize(active_skid_marks);
         skids.trails.begin_frame();
         return;

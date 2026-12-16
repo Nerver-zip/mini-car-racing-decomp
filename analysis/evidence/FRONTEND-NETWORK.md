@@ -100,8 +100,9 @@ MCR03_TIMEOUT_SECONDS=900 analysis/scripts/run-mcr03-wine.sh \
 | host `0x85` | `Quit Game` | box; `No` returns, `Yes` goes to Main menu |
 | host `0x85`, race alone | `Surrender`, `Ok` | race ends: results, rating, game menu |
 
-Typed characters never reached the chat field through XTest or Win32 SendInput
-(unverified in the original).
+Typed characters did not reach the field in these earlier experiments.
+The [MCR-16 pair](MCR-16-NETWORK.md#typed-chat-and-kick) subsequently
+verified one lowercase message on both peers.
 
 ## Address, modem and serial dialogs
 
@@ -113,7 +114,12 @@ than the first in the GUID table at RVA `0x5e598` (IPX) passes the empty string
 at `0x46f1a0` as address. Inferred: `0x6B`, `0x6D` and `0x71` cannot be reached
 from this build's frontend, whatever providers are installed.
 
-## Native reproduction
+## Native reproduction before MCR-16
+
+This section records the historical offline diagnostic and its comparisons.
+For the live lobby, guest views, chat, race panel and timed captures see
+[paired observations](MCR-16-NETWORK.md) and the
+[Linux implementation](../../docs/MCR-16-LAN-REPORT.md).
 
 `0x67` combo, `0x80`, `0x82` for a host alone, and the chat panels on options
 and game menu are implemented. Native opens no socket: the session list is

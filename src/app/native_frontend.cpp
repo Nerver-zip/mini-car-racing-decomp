@@ -2,6 +2,7 @@
 #include "frontend/diagnostics.hpp"
 #include "frontend/menu.hpp"
 #include "frontend/race.hpp"
+#include "mcr/app/lan_drive.hpp"
 
 #include "mcr/app/frontend_profile.hpp"
 #include "mcr/formats/asphalt_duell_profile.hpp"
@@ -22,6 +23,7 @@ int run_native_frontend(const std::filesystem::path &dat_path,
     const frontend::MenuAssets media(dat_path, system_font8_path);
     FrontendNavigationState state;
     RaceSession races;
+    frontend::NetworkGame network(dat_path);
     formats::AsphaltDuellSaveFile save = formats::AsphaltDuellSaveFile::defaults(0U);
     std::optional<formats::AsphaltDuellSaveFile::Bytes> saved_bytes;
     if (!profile_path.empty()) {
@@ -82,18 +84,35 @@ int run_native_frontend(const std::filesystem::path &dat_path,
                                  std::string(SDL_GetError()));
     }
     trace.log(window, "renderer-created");
+    const auto show_menu = [&](bool intro, FrontendPixels scene = {}) {
+        return frontend::Menu(window, menu_renderer.get(), media, state, races, network,
+                              capture_sequence_index, persist)
+            .run(intro, scene);
+    };
+    const auto panel = [&](FrontendPixels scene) {
+        // Reuse the real panel, text editing and keyboard/mouse navigation.
+        // Restore the existing GL race context after the menu renderer yields.
+        const auto context = SDL_GL_GetCurrentContext();
+        const auto result = show_menu(false, scene);
+        if (context && !SDL_GL_MakeCurrent(window, context))
+            throw std::runtime_error("could not resume network race renderer");
+        if (result == frontend::Menu::Result::quit)
+            return NativeDrivePauseChoice::window_closed;
+        return state.lan.live ? NativeDrivePauseChoice::resume
+                              : NativeDrivePauseChoice::cancel_race;
+    };
     for (;;) {
         // Keep the renderer alive with the window so SDL never replaces the
         // native window when a menu visit begins or ends.
-        const auto result =
-            frontend::Menu(window, menu_renderer.get(), media, state, races,
-                           capture_sequence_index, persist)
-                .run(intro_pending);
+        const auto result = show_menu(intro_pending);
         intro_pending = false;
         persist();
         if (result == frontend::Menu::Result::quit) break;
         trace.log(window, "enter-race");
-        const auto outcome = frontend::play_race(state, races, dat_path, system_font8_path, window);
+        const auto outcome =
+            state.lan.live
+                ? frontend::play_network(state, races, network, system_font8_path, window, panel)
+                : frontend::play_race(state, races, dat_path, system_font8_path, window);
         trace.log(window, "return-from-race");
         if (outcome.save_profile) persist();
         if (!outcome.keep_running) break;

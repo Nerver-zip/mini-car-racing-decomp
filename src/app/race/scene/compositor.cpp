@@ -38,11 +38,12 @@ void RaceCompositor::compose() {
     queue_versus_debris();
     // Versus publishes the world effect for every driver into
     // the scene queue, including P0. Avoid a second local blit.
-    if (!viewer.versus_session && hud.explosion_age >= 0) draw_explosion();
+    if (!viewer.grid_session && hud.explosion_age >= 0)
+        draw_explosion();
 
     draw_sparks();
     draw_flag();
-    owner_depth = viewer.versus_session && !fleet.states.empty()
+    owner_depth = viewer.grid_session && !fleet.states.empty()
                       ? std::optional{drive.versus_body_depth(drive.viewport_subject_row)}
                       : std::nullopt;
     draw_plumes();
@@ -179,14 +180,15 @@ void RaceCompositor::draw_flag() {
     // Depth ordering remains a presentation approximation.
     if (art.slot12_sprite_bank && !art.slot12_sprite_bank->frames.empty() &&
         (visuals.ground_flag || visuals.flag_carried)) {
+        const auto &carried = visuals.carried_position;
         const auto position =
-            visuals.ground_flag
-                ? std::array<double, 3U>{visuals.ground_flag->position.x,
-                                         visuals.ground_flag->position.y,
-                                         visuals.ground_flag->position.z}
-                : std::array<double, 3U>{static_cast<float>(active_state.pos_x),
-                                         static_cast<float>(active_state.pos_y),
-                                         static_cast<float>(active_state.pos_z + 0.2)};
+            visuals.ground_flag ? std::array<double, 3U>{visuals.ground_flag->position.x,
+                                                         visuals.ground_flag->position.y,
+                                                         visuals.ground_flag->position.z}
+            : carried ? std::array<double, 3U>{carried->x, carried->y, carried->z + 0.2}
+                      : std::array<double, 3U>{static_cast<float>(active_state.pos_x),
+                                               static_cast<float>(active_state.pos_y),
+                                               static_cast<float>(active_state.pos_z + 0.2)};
         const auto projected = render::project_original_race_world_point(
             position, drive.camera_matrix, drive.course_camera_offsets());
         if (projected) {

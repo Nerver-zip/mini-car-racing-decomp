@@ -1,4 +1,4 @@
-#include "mcr/app/race_session.hpp"
+#include "championship_results.hpp"
 
 #include "mcr/app/frontend_navigation.hpp"
 #include "mcr/app/championship_ending.hpp"
@@ -42,11 +42,13 @@ void publish_versus_results(FrontendNavigationState &state, VersusSettings &sess
     state.screen = FrontendScreen::race_results;
 }
 
-void publish_championship_results(FrontendNavigationState &state, ChampionshipSession &game,
-                                  const FrontendRaceRecord &record, RaceReturn &outcome) {
+} // namespace
+
+void settle_championship(PostRaceReport &report, ChampionshipSession &game,
+                         const FrontendRaceRecord &record,
+                         const std::array<std::string, 8> &human_names, RaceReturn &outcome) {
     using namespace simulation;
     auto &progress = game.progress;
-    auto &report = state.post_race;
     report = {};
     report.race = progress.race + 1;
     report.league = static_cast<std::uint8_t>(progress.league);
@@ -65,7 +67,7 @@ void publish_championship_results(FrontendNavigationState &state, ChampionshipSe
         drivers[id] = driver.driver_slot;
         points[id] = progress.ledger[id].points;
         report.rows.push_back(circuit_row(entry,
-            driver.cpu ? entry.cpu_name : state.driver_names.at(driver.driver_slot),
+            driver.cpu ? entry.cpu_name : human_names[id],
             driver.paint, points[id]));
     }
     report.qualifying_places = static_cast<std::uint8_t>(championship_highlight_count(
@@ -74,14 +76,11 @@ void publish_championship_results(FrontendNavigationState &state, ChampionshipSe
     auto sequence = plan_championship_resolution(change, progress, drivers);
     while (const auto *step = sequence.current()) {
         if (step->action == ChampionshipResolutionAction::eliminated_human)
-            report.eliminated.push_back(state.driver_names.at(step->driver_slot));
+            report.eliminated.push_back(human_names.at(step->participant));
         else
             ++report.ending_playbacks;
         sequence.acknowledge();
     }
-    for (std::size_t i = 0; i < points.size(); ++i) points[i] = progress.ledger[i].points;
-    state.championship_menu_rank = static_cast<std::uint8_t>(championship_rank(points, 0U));
-    state.screen = FrontendScreen::race_results;
     if (change.outcome == ChampionshipOutcome::eliminated) {
         report.outcome = PostRaceOutcome::not_qualified;
         return;
@@ -94,6 +93,27 @@ void publish_championship_results(FrontendNavigationState &state, ChampionshipSe
         report.outcome = PostRaceOutcome::new_league;
         if (change.save) report.promotion = game.snapshot();
     }
+}
+
+namespace {
+
+void publish_championship_results(FrontendNavigationState &state, ChampionshipSession &game,
+                                  const FrontendRaceRecord &record, RaceReturn &outcome) {
+    using namespace simulation;
+    auto &progress = game.progress;
+    std::array<std::string, 8> names;
+    for (std::size_t i = 0; i < names.size(); ++i) {
+        const auto &driver = game.participants[i];
+        if (!driver.cpu) names[i] = state.driver_names.at(driver.driver_slot);
+    }
+    auto &report = state.post_race;
+    settle_championship(report, game, record, names, outcome);
+    std::array<std::int32_t, 8> points{};
+    for (std::size_t i = 0; i < points.size(); ++i) points[i] = progress.ledger[i].points;
+    state.championship_menu_rank = static_cast<std::uint8_t>(championship_rank(points, 0U));
+    state.screen = FrontendScreen::race_results;
+    if (report.outcome == PostRaceOutcome::not_qualified || report.outcome == PostRaceOutcome::winner)
+        return;
     state.championship_league = static_cast<std::uint8_t>(progress.league);
     state.championship_race = static_cast<std::uint8_t>(progress.race);
     state.local_turn = 0;
@@ -123,10 +143,9 @@ void publish_fun_results(FrontendNavigationState &state, const FrontendRaceRecor
     report.fun_deathmatch_result = record.fun_session->mode == simulation::FunMode::deathmatch;
     for (const auto &standing : record.fun_standings) {
         PostRaceRow row;
-        // FUN-MODE-RULE-STATIC, prepared duel. The displayed kill total
-        // counts credited eliminations. Self-destruction display is unverified.
-        row.kills = static_cast<std::int32_t>(standing.eliminations);
-        row.total = row.kills;
+        row.kills = standing.eliminations;
+        row.total = standing.total();
+        row.eliminations_by_rank = standing.eliminations_by_rank;
         row.rank = static_cast<std::int32_t>(standing.rank);
         row.points = standing.score;
         const bool self = standing.participant == 0;
@@ -231,7 +250,7 @@ RaceLaunch RaceSession::prepare(const FrontendNavigationState &state) {
 }
 
 RaceReturn RaceSession::complete(FrontendNavigationState &state, RaceLaunch race, RaceExit exit) {
-    if (!pending_ || race.launch_id_ != last_launch_)
+    if (race.record.network || !pending_ || race.launch_id_ != last_launch_)
         throw std::logic_error("stale or duplicate race result");
     pending_ = false;
     auto &record = race.record;

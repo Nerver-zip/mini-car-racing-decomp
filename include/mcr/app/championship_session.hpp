@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 
 namespace mcr::app {
 
@@ -39,6 +40,11 @@ struct ChampionshipSession {
 
     [[nodiscard]] static ChampionshipSession create(const FrontendNavigationState& state,
                                                      std::uint32_t seed);
+    // A network row has no profile on the other machines. Drivers are
+    // mapped to local keys only when a race is prepared.
+    [[nodiscard]] static ChampionshipSession create_network(
+        std::span<const std::uint8_t> paints, simulation::CpuDifficulty difficulty,
+        std::uint32_t seed);
     [[nodiscard]] static ChampionshipSession restore(const FrontendNavigationState& state,
                                                       std::uint32_t seed);
     void prepare_cpus();

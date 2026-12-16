@@ -84,6 +84,8 @@ struct Options {
     std::filesystem::path ledger;
     std::filesystem::path league_record;
     bool whole_season{};
+    bool lan_pilot{};
+    std::optional<std::size_t> retire_slot;
     bool stock{};
     bool trace_direction{};
     bool prepared_lunar_resource{};
@@ -133,6 +135,10 @@ struct Options {
             options.league_record = value("--record-league or --record-season");
             if (options.league_record.empty()) throw std::invalid_argument("missing journal path");
             options.whole_season = arg == "--record-season";
+        } else if (arg == "--lan-pilot") {
+            options.lan_pilot = true;
+        } else if (arg == "--retire-slot") {
+            options.retire_slot = parse_size(value("--retire-slot"), "profile slot");
         } else if (arg == "--cancel-after") {
             options.cancel_after = parse_u32(value("--cancel-after"), "cancellation boundary");
         } else if (arg == "--stock") {
@@ -213,20 +219,24 @@ struct Options {
             else if (format == "shim") options.shim_format = true;
             else throw std::invalid_argument("format must be native or shim");
         } else if (arg == "--help" || arg == "-h") {
-            std::cout
-                << "usage: versus_tracks DAT_PATH [--course N | --all-tracks] "
-                   "[--record-promotions NEW_DIR] [--load-promotion PROFILE] "
-                   "[--record-league PATH | --record-season PATH] [--cancel-after UPDATES] [--stock] [--ledger PATH] "
-                   "[--championship | --season | --local-season 1..4] [--trade-at-moon 1..7] [--computers 0..7] [--max-ticks N] [--difficulty easy|medium|hard] "
-                   "[--seed N] [--pilot-profile 0..63] [--pilot-start TICK] "
-                   "[--pilot-start-at RACE TICK] [--money N] "
-                   "[--model 0..7] [--upgrade 0..5] [--armor 0..5] [--laps 1..8] "
-                   "[--prepared-lunar-resource] [--trace-direction] [--trace-finish] [--sample-direction THROUGH_TICK] "
-                   "[--replay-cpus | --trace-cpus] [--emit-input] [--format native|shim]\n"
-                << "CPU replay reads tick row steering throttle buttons clear_contact from stdin, starting at tick -1\n"
-                << "native input lines are: start_tick end_tick mask; mask bits are "
-                   "1=accelerate, 2=brake, 4=left, 8=right\n"
-                << "shim input lines are: KEY=start:end:0xMASK\n";
+            std::cout << "usage: versus_tracks DAT_PATH [--course N | --all-tracks] "
+                         "[--lan-pilot [--retire-slot N]] [--record-promotions NEW_DIR] "
+                         "[--load-promotion PROFILE] "
+                         "[--record-league PATH | --record-season PATH] [--cancel-after UPDATES] "
+                         "[--stock] [--ledger PATH] "
+                         "[--championship | --season | --local-season 1..4] [--trade-at-moon 1..7] "
+                         "[--computers 0..7] [--max-ticks N] [--difficulty easy|medium|hard] "
+                         "[--seed N] [--pilot-profile 0..63] [--pilot-start TICK] "
+                         "[--pilot-start-at RACE TICK] [--money N] "
+                         "[--model 0..7] [--upgrade 0..5] [--armor 0..5] [--laps 1..8] "
+                         "[--prepared-lunar-resource] [--trace-direction] [--trace-finish] "
+                         "[--sample-direction THROUGH_TICK] "
+                         "[--replay-cpus | --trace-cpus] [--emit-input] [--format native|shim]\n"
+                      << "CPU replay reads tick row steering throttle buttons clear_contact from "
+                         "stdin, starting at tick -1\n"
+                      << "native input lines are: start_tick end_tick mask; mask bits are "
+                         "1=accelerate, 2=brake, 4=left, 8=right\n"
+                      << "shim input lines are: KEY=start:end:0xMASK\n";
             std::exit(0);
         } else {
             throw std::invalid_argument("unknown option: " + std::string(arg));
@@ -258,6 +268,10 @@ struct Options {
     if (!options.league_record.empty() &&
         (!options.season || options.emit_input || options.sample_direction || options.moon_trade))
         throw std::invalid_argument("a journal requires a season without a probe or trade");
+    if (options.lan_pilot && (!options.whole_season || options.local_seats < 2))
+        throw std::invalid_argument("--lan-pilot requires a multiplayer season journal");
+    if (options.retire_slot && (!options.lan_pilot || *options.retire_slot >= options.local_seats))
+        throw std::invalid_argument("--retire-slot needs a LAN pilot's profile");
     if (!options.ledger.empty() && options.ledger == options.league_record)
         throw std::invalid_argument("journal and ledger need separate outputs");
     if (options.cancel_after && (options.league_record.empty() || options.whole_season ||
@@ -573,7 +587,24 @@ void read_cpu_command(std::istream& stream, int tick, std::size_t row, RaceReque
             view.tactics.positive_contact_latched = false;
             const auto assisted = pilots[i]->decide(
                 refresh, view, std::span(vehicles).first(participants), i, navigation);
-            if (!app::championship_input_sample_tick(tick)) continue;
+            if (options.lan_pilot) {
+                // Generate keyboard spans for a later replay. Only the
+                // headless producer can observe driver decisions. The
+                // desktop peers receive four-tick commands through MCRL.
+                requests[i].network = true;
+                if (!refresh)
+                    continue;
+                if (options.retire_slot &&
+                    launch->record.local_inputs[seat_for_row[i]].profile_slot ==
+                        *options.retire_slot && tick >= 760) {
+                    // Desktop script opens the shared panel on this input
+                    // boundary, selects Surrender and resumes normally.
+                    requests[i].retire = true;
+                    held_keys[i] = 0;
+                    continue;
+                }
+            } else if (!app::championship_input_sample_tick(tick))
+                continue;
             const auto mask = replay && tick >= 0
                 ? replay->at(seat_for_row[i]).at(static_cast<std::size_t>(tick))
                 : race.session(i).green() && std::uint32_t(tick) >= pilot_start
@@ -589,6 +620,8 @@ void read_cpu_command(std::istream& stream, int tick, std::size_t row, RaceReque
         if (options.trace_finish) qa::emit_versus_finish(tick, race);
         const auto places = ledger ? qa::circuit_places(race) : qa::CircuitGrid{};
         const auto collisions = race.step(std::span(requests).first(participants));
+        if (options.lan_pilot)
+            race.publish_render_anchors();
         if (options.profile_control && !control_finish && race.results().place(options.profile_control->row))
             control_finish = tick;
         if (ledger && tick >= 0) {

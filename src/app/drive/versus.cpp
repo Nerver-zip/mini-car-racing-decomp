@@ -1,4 +1,5 @@
 #include "loop.hpp"
+#include "mcr/app/race_session.hpp"
 
 #include <SDL3/SDL.h>
 #include <array>
@@ -14,7 +15,7 @@ namespace mcr::app::drive {
 
 namespace {
 
-std::size_t active_local_row(const simulation::RaceDrivers &race,
+std::size_t active_local_row(const simulation::VehicleFleet &race,
                              const mcr::app::ChampionshipLocalInputMap &owners) {
     std::array<bool, 8U> active{};
     for (std::size_t i = 0U; i < race.size(); ++i) active[i] = race.car(i).car_active;
@@ -90,14 +91,17 @@ void DriveLoop::publish_versus() {
     }
     if (race.callbacks.on_session) race.callbacks.on_session(versus->session(local_row));
     if (race.callbacks.on_versus) race.callbacks.on_versus(*versus);
+    publish_objects(*versus, local_row);
+}
+
+void DriveLoop::publish_objects(const simulation::VehicleFleet &grid, std::size_t local_row) {
     if (race.callbacks.on_fun_refill)
-        race.callbacks.on_fun_refill(versus->pickups(), versus->inventory(local_row),
-                                     versus->collected(),
+        race.callbacks.on_fun_refill(grid.pickups(), grid.inventory(local_row), grid.collected(),
                                      {});
     if (race.callbacks.on_fun_rear_mines)
-        race.callbacks.on_fun_rear_mines(versus->rear_world(), versus->rear_update(), race.state);
+        race.callbacks.on_fun_rear_mines(grid.rear_world(), grid.rear_update(), race.state);
     if (race.callbacks.on_fun_projectiles)
-        race.callbacks.on_fun_projectiles(versus->projectiles().shots());
+        race.callbacks.on_fun_projectiles(grid.projectiles().shots());
 }
 
 void DriveLoop::start_versus() {
@@ -105,12 +109,13 @@ void DriveLoop::start_versus() {
                    race.options.versus_navigation, &race.cosmetic_rng);
     versus->initialize_objects(*race.options.versus_objects_rng);
     race_inputs = {};
-    (void)versus->step(std::span(race_inputs).first(versus->size())); // coordinator initialization
+    contacts =
+        versus->step(std::span(race_inputs).first(versus->size())); // coordinator initialization
     versus->publish_render_anchors();
     publish_versus();
 }
 
-void DriveLoop::step_versus(simulation::OriginalVehicleInput &input) {
+void DriveLoop::sample_offline_grid(simulation::OriginalVehicleInput &input) {
     for (std::size_t j = 0; j < race.controls.front.size(); ++j)
         if (race.controls.front[j]) input.buttons |= 1U << j;
     bool extra = race.controls.extra;
@@ -156,18 +161,56 @@ void DriveLoop::step_versus(simulation::OriginalVehicleInput &input) {
                     race_inputs[owner.race_row].input = input;
         }
     }
-    (void)versus->step(std::span(race_inputs).first(versus->size()), &race.skidmarks,
-                       &race.smoke_pool, race.callbacks.on_versus_skid);
-    const auto &shots = versus->projectiles();
+}
+
+void DriveLoop::step_versus(simulation::OriginalVehicleInput &input) {
+    if (!race.options.network_race)
+        sample_offline_grid(input);
+    contacts = versus->step(std::span(race_inputs).first(versus->size()), &race.skidmarks,
+                            &race.smoke_pool, race.callbacks.on_versus_skid);
+    grid_effects(*versus);
+    publish_versus();
+}
+
+void DriveLoop::grid_effects(const simulation::VehicleFleet &grid) {
+    const auto &shots = grid.projectiles();
     race.laser_impacts.add(shots.hits());
     race.emp_impacts.add(shots.hits());
-    for (const auto &attachment : versus->rear_update().emp_attachments)
+    for (const auto &attachment : grid.rear_update().emp_attachments)
         race.emp_impacts.add_mine_start(attachment.victim, attachment.layer);
     race.laser_impacts.step();
     race.emp_impacts.step();
-    publish_versus();
-    if (race.callbacks.on_fun_combat_cues && !versus->cues().empty())
-        race.callbacks.on_fun_combat_cues(versus->cues());
+    if (race.callbacks.on_fun_combat_cues && !grid.cues().empty())
+        race.callbacks.on_fun_combat_cues(grid.cues());
+}
+
+void DriveLoop::start_arena() {
+    auto &record = *race.options.network_race;
+    arena.emplace(race.context.collision_world, race.options.versus_grid, *record.fun_session,
+                  std::move(race.options.fun_world), record.arena_rng, &race.cosmetic_rng);
+    for (auto &request : race_inputs)
+        request.network = true;
+    contacts = arena->step(std::span(race_inputs).first(arena->size()));
+    arena->publish_render_anchors();
+    if (race.callbacks.on_fun_combat_cues && !arena->cues().empty())
+        race.callbacks.on_fun_combat_cues(arena->cues());
+    publish_arena();
+}
+
+void DriveLoop::publish_arena() {
+    const auto local = active_local_row(*arena, race.options.championship_inputs);
+    race.state = arena->car(local);
+    race.state.barrier_sound_this_tick = false;
+    publish_objects(*arena, local);
+    if (race.callbacks.on_fun_world && arena->flags())
+        race.callbacks.on_fun_world(*arena->flags());
+    if (race.callbacks.on_fun_session)
+        race.callbacks.on_fun_session(arena->session());
+    if (race.callbacks.on_fun_score_event)
+        for (auto event : arena->score_events())
+            race.callbacks.on_fun_score_event(event, arena->tick() - 1);
+    if (race.callbacks.on_arena)
+        race.callbacks.on_arena(*arena);
 }
 
 } // namespace mcr::app::drive

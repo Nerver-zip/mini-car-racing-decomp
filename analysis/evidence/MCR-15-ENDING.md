@@ -290,6 +290,24 @@ excluded. The dedicated batch observer for these two captures, SHA-256
 increases the capture capacity. Both observations had to pass the same
 complete channel, event, input and repeat checks.
 
+### Recording again on 15 December
+
+The four Moon originals no longer had their `picker-qa-N.ppm` frames
+locally, which made both Moon certification cases invalid. The same
+hash-pinned League H files (`efd2328e…` and `d00584f3…`), inputs and
+isolated runner recorded them again with an observer built using
+`--circuit-ending --batch-diagnostics`:
+
+| Case | Primary | Repeat | Ledger ticks | Outcome |
+| --- | --- | --- | ---: | --- |
+| `moon-win` | `20261215T215147Z-2621117` | `20261215T215745Z-2624405` | 202,648 | winner, one film call, dispatch |
+| `moon-loss` | `20261215T220355Z-2627765` | `20261215T220838Z-2630562` | 293,374 | out, no film, dispatch |
+
+`championship_league check` passed both, including the bounded ledger,
+the Moon fields and the repeat. The superseded readiness directories
+remain in the local `winH` and `lossH` archives, which are now
+detached and must stay detached.
+
 ## Single Player defeat from an earned save
 
 **Observed and compared.** Both `moon-loss` launches loaded the earlier

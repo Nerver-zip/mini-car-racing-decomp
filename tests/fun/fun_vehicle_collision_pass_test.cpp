@@ -1025,6 +1025,48 @@ void test_render_anchors_follow_local_owners() {
     }
 }
 
+void test_network_commands_and_surrender() {
+    const auto world = ground_course(8.F);
+    std::array<RaceDriverSetup, 3> grid{};
+    std::array<RaceRequest, 3> requests{};
+    for (unsigned i = 0; i < grid.size(); ++i) {
+        auto &spec = grid[i];
+        spec.car = car_at(double(i) * 3. - 3., 0., 0., 60);
+        spec.parameters = fixture_params();
+        spec.route.start_stage = 3;
+        spec.route.laps = 4;
+        spec.collision = box_inputs();
+        spec.computer_controlled = i == 2;
+        requests[i].network = i != 2;
+    }
+    RaceDrivers race(world, grid);
+    (void)race.step(requests);
+    for (int tick = 0; tick < 8; ++tick) {
+        requests[0].input.steering = tick % 4 == 0 ? .25F : -.25F;
+        requests[1].input.steering = tick == 4 ? -.5F : 0.F;
+        (void)race.step(requests);
+        check(race.car(0).ctrl_steer_target == .25F &&
+                  race.car(1).ctrl_steer_target == (tick < 4 ? 0.F : -.5F),
+              "independent commands at 0 and 4 only");
+    }
+    requests[0].retire = requests[1].retire = true;
+    const auto hp = race.car(0).current_health;
+    (void)race.step(requests);
+    check(race.results().place(0) == 2 && race.results().place(1) == 1 && !race.results().place(2),
+          "simultaneous retirement uses the last two free places");
+    check(!race.car(0).car_active && race.car(0).current_health == hp - 1'000'000 &&
+              race.session(0).controls_locked(),
+          "surrender retires the vehicle without attribution");
+    for (unsigned t = 1; t < kVersusPostFinishTicks; ++t) {
+        check(!race.results().race_finished(), "inclusive network runout");
+        (void)race.step(requests);
+    }
+    check(race.results().race_finished() && !race.car(0).car_active &&
+              race.car(0).respawn_timer > 120 && race.car(0).current_health == hp - 1'000'000 &&
+              race.results().result_rows(false)[0].participant == 2,
+          "no respawn or repeated damage and remaining CPU first");
+}
+
 void test_versus_destruction_cause() {
     const auto world = ground_course(4.F);
     std::array<RaceDriverSetup, 2> grid{};
@@ -1255,6 +1297,7 @@ int main() {
     test_versus_finish_audio();
     test_versus_stuck_damage();
     test_render_anchors_follow_local_owners();
+    test_network_commands_and_surrender();
     test_versus_destruction_cause();
     test_versus_smoke_order();
     test_driver_damage_smoke();

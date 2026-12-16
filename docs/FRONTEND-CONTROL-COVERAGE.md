@@ -37,20 +37,20 @@ Neither status claims pixel, timing, sound or behavioural parity, and
 
 | Measure | All template controls | Without local-play chat inputs |
 | --- | --- | --- |
-| Original observed | 157/212 | 157/207 |
+| Original observed | 158/212 | 158/207 |
 | Original static only | 10/212 | 10/207 |
-| Original unobserved | 45/212 | 40/207 |
-| Native implemented | 145/212 | 145/207 |
-| Native partial | 12/212 | 12/207 |
-| Native absent | 55/212 | 50/207 |
-| Observed and implemented | 145/212 | 145/207 |
+| Original unobserved | 44/212 | 39/207 |
+| Native implemented | 198/212 | 193/207 |
+| Native partial | 1/212 | 1/207 |
+| Native absent | 13/212 | 13/207 |
+| Observed and implemented | 157/212 | 157/207 |
 
 ## Per template
 
 | Template | Purpose | Controls | Observed | Static | Unobserved | Implemented | Partial | Absent |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `0x65` | Two-button race pause | 2 | 2/2 | 0/2 | 0/2 | 2/2 | 0/2 | 0/2 |
-| `0x67` | Multiplayer entry | 7 | 7/7 | 0/7 | 0/7 | 6/7 | 1/7 | 0/7 |
+| `0x67` | Multiplayer entry | 7 | 7/7 | 0/7 | 0/7 | 7/7 | 0/7 | 0/7 |
 | `0x69` | Drivers | 5 | 5/5 | 0/5 | 0/5 | 5/5 | 0/5 | 0/5 |
 | `0x6B` | TCP/IP address | 3 | 0/3 | 3/3 | 0/3 | 0/3 | 0/3 | 3/3 |
 | `0x6D` | Modem | 4 | 0/4 | 4/4 | 0/4 | 0/4 | 0/4 | 4/4 |
@@ -58,21 +58,21 @@ Neither status claims pixel, timing, sound or behavioural parity, and
 | `0x73` | Split screen | 9 | 9/9 | 0/9 | 0/9 | 9/9 | 0/9 | 0/9 |
 | `0x74` | Car upgrade / garage | 29 | 29/29 | 0/29 | 0/29 | 29/29 | 0/29 | 0/29 |
 | `0x78` | Car purchase / selector | 4 | 4/4 | 0/4 | 0/4 | 4/4 | 0/4 | 0/4 |
-| `0x79` | Fun-mode options | 10 | 9/10 | 0/10 | 1/10 | 9/10 | 0/10 | 1/10 |
-| `0x7A` | Course select | 8 | 7/8 | 0/8 | 1/8 | 7/8 | 0/8 | 1/8 |
+| `0x79` | Fun-mode options | 10 | 9/10 | 0/10 | 1/10 | 10/10 | 0/10 | 0/10 |
+| `0x7A` | Course select | 8 | 7/8 | 0/8 | 1/8 | 8/8 | 0/8 | 0/8 |
 | `0x7C` | Race results | 1 | 1/1 | 0/1 | 0/1 | 1/1 | 0/1 | 0/1 |
-| `0x7E` | Versus options | 9 | 8/9 | 0/9 | 1/9 | 8/9 | 0/9 | 1/9 |
-| `0x80` | Network sessions | 4 | 3/4 | 0/4 | 1/4 | 2/4 | 2/4 | 0/4 |
-| `0x82` | Network lobby | 23 | 9/23 | 0/23 | 14/23 | 5/23 | 1/23 | 17/23 |
-| `0x85` | In-race network panel | 20 | 5/20 | 0/20 | 15/20 | 0/20 | 5/20 | 15/20 |
+| `0x7E` | Versus options | 9 | 8/9 | 0/9 | 1/9 | 9/9 | 0/9 | 0/9 |
+| `0x80` | Network sessions | 4 | 3/4 | 0/4 | 1/4 | 4/4 | 0/4 | 0/4 |
+| `0x82` | Network lobby | 23 | 9/23 | 0/23 | 14/23 | 22/23 | 0/23 | 1/23 |
+| `0x85` | In-race network panel | 20 | 6/20 | 0/20 | 14/20 | 19/20 | 0/20 | 1/20 |
 | `0x87` | Overall rating | 1 | 1/1 | 0/1 | 0/1 | 1/1 | 0/1 | 0/1 |
-| `0x89` | Championship options | 6 | 5/6 | 0/6 | 1/6 | 5/6 | 0/6 | 1/6 |
-| `0x8A` | Network status panel | 10 | 0/10 | 0/10 | 10/10 | 0/10 | 2/10 | 8/10 |
+| `0x89` | Championship options | 6 | 5/6 | 0/6 | 1/6 | 6/6 | 0/6 | 0/6 |
+| `0x8A` | Network status panel | 10 | 0/10 | 0/10 | 10/10 | 9/10 | 0/10 | 1/10 |
 | `0x8C` | Single-player setup | 6 | 6/6 | 0/6 | 0/6 | 6/6 | 0/6 | 0/6 |
 | `0x8F` | Race pause | 3 | 3/3 | 0/3 | 0/3 | 3/3 | 0/3 | 0/3 |
 | `0x91` | Not qualified | 1 | 1/1 | 0/1 | 0/1 | 1/1 | 0/1 | 0/1 |
 | `0x93` | New league | 1 | 1/1 | 0/1 | 0/1 | 1/1 | 0/1 | 0/1 |
-| `0xC3` | Championship game menu | 7 | 6/7 | 0/7 | 1/7 | 5/7 | 1/7 | 1/7 |
+| `0xC3` | Championship game menu | 7 | 6/7 | 0/7 | 1/7 | 6/7 | 1/7 | 0/7 |
 | `0xC9` | Main menu | 6 | 6/6 | 0/6 | 0/6 | 6/6 | 0/6 | 0/6 |
 | `0xCB` | Empty template | 0 | - | - | - | - | - | - |
 | `0xCF` | Controls | 12 | 12/12 | 0/12 | 0/12 | 12/12 | 0/12 | 0/12 |
@@ -90,7 +90,7 @@ Neither status claims pixel, timing, sound or behavioural parity, and
 - `0x7E` Versus options: Chat input (`0x4E6`).
 - `0x80` Network sessions: Session list (`0x4E5`).
 - `0x82` Network lobby: Player 2 emblem (`0x43A`), Player 3 emblem (`0x43B`), Player 4 emblem (`0x43C`), Player 5 emblem (`0x43D`), Player 6 emblem (`0x43E`), Player 7 emblem (`0x43F`), Player 8 emblem (`0x440`), Kick player 1 (`0x4E7`), Kick player 3 (`0x4E9`), Kick player 4 (`0x4EA`), Kick player 5 (`0x4EB`), Kick player 6 (`0x4EC`), Kick player 7 (`0x4ED`), Kick player 8 (`0x4EE`).
-- `0x85` In-race network panel: Chat input (`0x4E6`), Kick player 1 (`0x4E7`), Kick player 3 (`0x4E9`), Kick player 4 (`0x4EA`), Kick player 5 (`0x4EB`), Kick player 6 (`0x4EC`), Kick player 7 (`0x4ED`), Kick player 8 (`0x4EE`), Surrender 2 (`0x509`), Surrender 3 (`0x50C`), Surrender 4 (`0x50F`), Surrender 5 (`0x512`), Surrender 6 (`0x515`), Surrender 7 (`0x518`), Surrender 8 (`0x51B`).
+- `0x85` In-race network panel: Chat input (`0x4E6`), Kick player 1 (`0x4E7`), Kick player 3 (`0x4E9`), Kick player 4 (`0x4EA`), Kick player 5 (`0x4EB`), Kick player 6 (`0x4EC`), Kick player 7 (`0x4ED`), Kick player 8 (`0x4EE`), Surrender 3 (`0x50C`), Surrender 4 (`0x50F`), Surrender 5 (`0x512`), Surrender 6 (`0x515`), Surrender 7 (`0x518`), Surrender 8 (`0x51B`).
 - `0x89` Championship options: Chat input (`0x4E6`).
 - `0x8A` Network status panel: Leave Game (`0x51E`), Kick player 1 (`0x4E7`), Kick player 2 (`0x4E8`), Kick player 3 (`0x4E9`), Kick player 4 (`0x4EA`), Kick player 5 (`0x4EB`), Kick player 6 (`0x4EC`), Kick player 7 (`0x4ED`), Kick player 8 (`0x4EE`), Chat input (`0x4E6`).
 - `0xC3` Championship game menu: Chat input (`0x4E6`).

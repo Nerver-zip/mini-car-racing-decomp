@@ -36,7 +36,7 @@ struct Viewer {
 
     const Options &options;
     FrontendRaceRecord *const frontend_record;
-    const bool versus_session;
+    const bool grid_session;
     Playbacks playback;
     DatFile dat;
     std::optional<DialogAssets> dialogs;

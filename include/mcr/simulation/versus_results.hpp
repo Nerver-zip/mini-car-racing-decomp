@@ -58,6 +58,9 @@ public:
     // satisfy the human completion gate for the race-end runout.
     void update(std::span<const VersusResultDriverState> drivers);
 
+    // 0x4233f0. Process pending retirements in participant order before motion.
+    void retire(std::size_t participant);
+
     [[nodiscard]] bool race_finished() const noexcept { return race_finished_; }
     [[nodiscard]] bool computer_controlled(std::size_t participant) const {
         return computer_controlled_.at(participant);
@@ -103,7 +106,7 @@ private:
     std::vector<bool> computer_controlled_;
     std::vector<std::optional<std::size_t>> places_;
     std::vector<std::size_t> ranks_;
-    std::size_t next_place_{};
+    std::size_t next_place_{}, retired_{};
     std::size_t expected_human_finishers_{};
     std::size_t human_finishers_{};
     std::uint32_t runout_remaining_{kVersusPostFinishTicks};

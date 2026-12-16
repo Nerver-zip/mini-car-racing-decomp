@@ -19,7 +19,8 @@ Compatibility with the eGames Mini Car Racing edition is not a milestone gate.
 See [ADR-0001](decisions/0001-ASPHALT-DUELL-REFERENCE.md).
 
 **Current direction.** Single-human Versus and offline Championship are
-playable. MCR-15 is in release validation. See [release readiness](MCR-15-CHAMPIONSHIP-REPORT.md#release-readiness)
+playable. MCR-16 adds native Linux LAN play across Versus, Fun and
+Championship, validated by the owner on 2026-12-16. See [release readiness](MCR-15-CHAMPIONSHIP-REPORT.md#release-readiness)
 for the remaining work and the [handoff](HANDOFF.md) for commands.
 
 ## M0 — Preserve and identify (static baseline)
@@ -744,6 +745,29 @@ and [session contract](../include/mcr/app/race_session.hpp) for current entry
 points and constraints. Detailed comparisons live in the
 [Championship evidence](../analysis/evidence/MCR-15-ROSTER.md) and the
 [comparison guide](COMPARISON.md).
+
+## MCR-16 — Native LAN multiplayer
+
+- [x] Reproduce desktop roles, Ready and host quit in the
+  [isolated pair](../analysis/evidence/MCR-16-NETWORK.md).
+- [x] Validate portable session state, compatibility and the wire codec.
+- [x] Exercise production LAN discovery, Join and the live frontend.
+- [x] Finish A1 with two humans, settle once, rematch and swap hosts.
+- [x] Verify [live 2+1, 4+4 and three-peer races](MCR-16-LAN-REPORT.md#live-versus).
+- [x] Compare every observed tick of two original two-driver finishes.
+- [x] Verify host and guest departure, hangs and process loss with [recovery](MCR-16-LAN-REPORT.md).
+- [x] Exercise both limit types, scoring and rematches in [each network Fun mode](MCR-16-LAN-REPORT.md#live-fun-modes).
+- [x] Complete network Championship through qualification, elimination and the ending.
+- [x] Compare independent processes and release applications under delay.
+- [x] Verify the offline certification matrix: 148 of 148 cases,
+  `certified=true`, after recording the Moon originals again.
+- [x] Observe and follow the [host elimination](../analysis/evidence/MCR-16-NETWORK.md#host-fails-to-qualify) route ([D-51](DEVIATIONS.md)).
+- [x] Make guests follow the eliminated host's Game Over OK (rules 5);
+  an original guest leaving first remains unobserved.
+- [x] Play Versus, Deathmatch and Championship between [two physical machines](MCR-16-LAN-REPORT.md#two-physical-machines).
+
+Linux is the first target. Native peers exchange game commands. The
+original remains a reference, with no DirectPlay compatibility requirement.
 
 ## M2 — Native vertical slice (weeks)
 

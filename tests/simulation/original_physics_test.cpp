@@ -835,6 +835,61 @@ void test_versus_turn_rounding() {
     assert(car.speed == 1.0655949885496248);
 }
 
+void test_lan_quarter_turn_heading() {
+    // LNP3 natural A1 finish, resource 266, first throttle at tick 416.
+    // System libm without the FCOS reduction gives 0xbda2caf4f734899a.
+    const auto params = OriginalVehicleParameters::from_model_index(0U, 0, 0, -1);
+    const auto world = make_ground_world(8.0F);
+    constexpr std::array residual{-0xe.1837b968p-36, -0xe.1837b968p-35, 0xa.9229cb0ep-34};
+    for (std::size_t i = 0; i < residual.size(); ++i) {
+        auto car = canonical_a1_initial_state();
+        car.tick = 416;
+        car.yaw = static_cast<double>(i + 1) * 1.570796327;
+        assert(step_original_vehicle_motion(car, {0.0F, 1.0F, 0U}, params, world));
+        assert((i == 1 ? car.forward_y : car.forward_x) == residual[i]);
+        if (i == 0)
+            assert(std::bit_cast<std::uint64_t>(car.vel_x) == 0xbda2caf4f7355555ULL);
+    }
+}
+
+void test_lan_steered_heading() {
+    // LNP3 Capture the Flag, tick 706. Leave speed at zero to enter
+    // 0x4090c8 with the observed (non-snapped) yaw unchanged.
+    const auto params = OriginalVehicleParameters::from_model_index(0U, 0, 0, -1);
+    auto car = canonical_a1_initial_state();
+    car.tick = 706;
+    car.yaw = 0x1.842f73a1ec65ap+1;
+    car.grip_state = 1;
+    assert(step_original_vehicle_motion(car, {1.0F, 0.0F, 0U}, params, make_ground_world(8.0F)));
+    assert(car.yaw == 0x1.842f73a1ec65ap+1);
+    assert(car.forward_y == 0x1.bd26abebebf25p-4);
+    assert(std::bit_cast<std::uint64_t>(car.forward_y * -0x1.57f379ef95142p+0) ==
+           0xbfc2b0b180b15d51ULL);
+}
+
+void test_lan_sliding_heading() {
+#if (defined(__GNUC__) || defined(__clang__)) && (defined(__i386__) || defined(__x86_64__)) &&     \
+    defined(__LDBL_MANT_DIG__) && __LDBL_MANT_DIG__ == 64
+    // LNP3 Keep the Flag, guest row 0, tick 1335 -> 1336. The
+    // computed radius is 0x1.63ca68p-1. The reduced library cosine
+    // ends one extended bit below a binary64 rounding boundary.
+    auto params = OriginalVehicleParameters::from_model_index(1, 0, 0, 0);
+    params.model_contact_anchors.emplace().wheelbase = 0x1.383cf4p-3;
+    OriginalVehicleState car{};
+    car.tick = 1336;
+    car.vel_x = 0x1.17fda6d805224p-3;
+    car.vel_y = 0x1.5fb84af1de350p+0;
+    car.yaw = 0x1.0fcdb7bf42399p+1;
+    car.grip_state = 0;
+    assert(step_original_vehicle_motion(car, {-1.0F, 1.0F, 0U}, params,
+                                        CourseCollisionWorld::flat_plane()));
+    assert(car.yaw == 0x1.128f08c1eca5cp+1);
+    assert(car.forward_x == -0x1.1618ce25a8102p-1);
+    assert(car.vel_x == 0x1.d61018ecfe247p-4);
+    assert(car.vel_y == 0x1.5f5a70af15cf9p+0);
+#endif
+}
+
 void test_moon_turn_drag_rounds_the_product() {
     // Course 39, Moon loss diagnostic, row 5 at tick 12969. Remove
     // drive and lateral friction to inspect the velocity after drag.
@@ -1367,6 +1422,17 @@ void test_offroad_themes_and_fatal_abyss() {
         forward_impact.speed_negative = false;
         forward_impact.collision_spark_cooldown = -1;
         for (auto& anchor : forward_impact.wheel_positions) anchor = {0.05, 0.0, 0.0};
+        auto resting = forward_impact;
+        // Force an exactly axis-aligned normal. The previous moving
+        // contact can leave a small lateral component in the heading.
+        resting.forward_x = 1.0;
+        resting.yaw = resting.forward_y = 0.0;
+        resting.speed = resting.vel_x = 0.0;
+        assert(step_inactive_original_barriers(resting, params, wall_world));
+        assert(resting.barrier_collided_this_tick);
+        assert(resting.vel_x == 0.0 && !std::signbit(resting.vel_x));
+        assert(resting.vel_y == 0.0 && std::signbit(resting.vel_y));
+
         auto reverse_impact = forward_impact;
         reverse_impact.speed_negative = true;
         const auto before_spark = reverse_impact.collision_spark_rng;
@@ -1966,6 +2032,9 @@ int main() {
     test_steering_direction_forward_and_reverse_two_models();
     test_versus_turn_rounding();
     test_moon_turn_drag_rounds_the_product();
+    test_lan_quarter_turn_heading();
+    test_lan_steered_heading();
+    test_lan_sliding_heading();
     test_near_straight_arc_rounds_before_subtracting_center();
     test_tiny_steer_uses_exact_zero_test();
     test_steer_mirror_and_drive_key_mapping();
