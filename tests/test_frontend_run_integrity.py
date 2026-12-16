@@ -48,6 +48,18 @@ class RunIntegrityTest(unittest.TestCase):
             (directory / "second.bmp").write_bytes(b"changed")
             self.assertIsNone(find_native(runs, "case", "second", scenario))
 
+    def test_quit_step_needs_no_capture(self):
+        # A session that quits through the menu leaves no frame for that step.
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            scenario = {"name": "case", "steps": [
+                {"capture": "first", "expect": "main_menu"}, {"expect": "exit"}]}
+            (directory / "metadata.json").write_text(json.dumps({"scenario": scenario}))
+            (directory / "first.bmp").write_bytes(b"first")
+            record_success(directory, scenario)
+            marker = json.loads((directory / "success.json").read_text())
+            self.assertEqual(list(marker["captures"]), ["first.bmp"])
+
 
 if __name__ == "__main__":
     unittest.main()

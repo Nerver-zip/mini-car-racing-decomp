@@ -14,7 +14,7 @@ def record_success(directory: Path, scenario: dict) -> None:
     metadata_hash = hashlib.sha256(metadata_path.read_bytes()).hexdigest()
     captures = {}
     for step in scenario["steps"]:
-        if step["expect"] == "exit":
+        if step.get("expect") == "exit":
             continue  # quitting leaves no frame
         name = step["capture"] + ".bmp"
         path = directory / name
