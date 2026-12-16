@@ -1138,12 +1138,43 @@ Game Over clicks and Quit on Main), so its Game Over timing is
 unresolved. Scripted shutdown then timed out waiting for the guest to
 exit. The runner cleaned up the processes and prefixes.
 
+**Follow-up attempts (16 December).** Five more bounded pairs tried
+to bring a qualified guest to that Game Over and press its
+“Really bad!” before the host's, logging each attempt with a frame.
+None reached the test:
+
+- `20261216T032614Z-2752786` and `20261216T034303Z-2761957`: the
+  guest drove four and six races and finished league A on 1,200 and
+  1,000 points, below 1,600. In the first, with both humans
+  eliminated, the host's Rating OK did not move the waiting guest; it
+  stayed on Overall Rating for over 60 s. This is the terminal route,
+  not the one under test.
+- `20261216T040417Z-2771498`, `20261216T042549Z-2779383` and
+  `20261216T044733Z-2787789`: the guest drove eight races, but the
+  diagnostic script removed the pilot file as soon as the guest
+  finished race 10. The QA observer then ends the process by design
+  (`ExitProcess(83)`), so the guest window disappeared. The third run
+  also used a transient observer with a doubled frame budget; the
+  tracked header was restored and is unchanged.
+- `20261216T050843Z-2795143`: with the pilot file kept, both peers'
+  last rows are race 10 tick 13,501 (eight finishers, timer 1). The
+  guest's frame then stayed identical for 600 s until the runner's
+  30-minute cap. The cause was not investigated further.
+
+Guest-first timing therefore remains unobserved.
+
 **Native consequence** ([D-51](../../docs/DEVIATIONS.md)). A host
 whose seats all fail a non-final league keeps the session through its
-Results and Overall Rating. Its Rating OK sends Bye `eliminated` and
-shows its own Game Over. Each guest, on any screen, then shows Game
-Over naming the host's newly removed drivers and returns to Main on
-its own OK, with no notice. Native run
-`20261215T235357.828141Z-promotion` (`--host-out`) reproduced the
-route with two release applications: the guest's Game Over matched
-the original “Alpha” notice mask.
+Results and Overall Rating. Its Rating OK (`Op::advance`) moves every
+peer to phase `ending`; each guest, on any screen of the next league,
+shows Game Over naming the host's newly removed drivers. A guest's own
+OK there waits, so every guest follows the host, as observed. The
+host's Game Over OK sends Bye `eliminated` and every peer returns to
+Main with no notice. Native run `20261216T054315.526545Z-promotion`
+(`--host-out`, rules 5) reproduced the route with two release
+applications: the guest's Game Over matched the original “Alpha”
+notice mask, its own OK left it on Game Over, and the host's OK
+brought it to Main with no notice and no sockets. A host lost on that
+screen closes the guest's session (socket close, or the 10 s receive
+timeout that 500 ms pings keep from firing while the host is alive);
+the guest then shows the departure notice and Main (`lan-championship`).

@@ -762,6 +762,9 @@ points and constraints. Detailed comparisons live in the
 - [x] Verify the offline certification matrix: 148 of 148 cases,
   `certified=true`, after recording the Moon originals again.
 - [x] Observe and follow the [host elimination](../analysis/evidence/MCR-16-NETWORK.md#host-fails-to-qualify) route ([D-51](DEVIATIONS.md)).
+- [x] Make guests follow the eliminated host's Game Over OK (rules 5);
+  an original guest leaving first remains unobserved.
+- [x] Play Versus, Deathmatch and Championship between [two physical machines](MCR-16-LAN-REPORT.md#two-physical-machines).
 
 Linux is the first target. Native peers exchange game commands. The
 original remains a reference, with no DirectPlay compatibility requirement.

@@ -30,9 +30,12 @@ bool can_enter(Phase from, Phase to) {
             return true;
         [[fallthrough]];
     case Phase::garage:
-        return to == Phase::waiting || to == Phase::course || to == Phase::loading;
+        // Ending also follows an eliminated host's Overall Rating, wherever
+        // the qualified peers are in the next league's menus.
+        return to == Phase::waiting || to == Phase::course || to == Phase::loading ||
+               to == Phase::ending;
     case Phase::waiting:
-        return to == Phase::course || to == Phase::loading;
+        return to == Phase::course || to == Phase::loading || to == Phase::ending;
     case Phase::course:
         return to == Phase::loading;
     case Phase::loading:

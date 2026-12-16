@@ -86,8 +86,9 @@ flag in the settlement vote. Follow the [original elimination branch](../../anal
 a guest whose last driver fails to qualify leaves after the agreed
 settlement and reads its own results and Game Over offline. Survivors
 see the localized notice and race the replacement CPU. An eliminated
-host stays through its Overall Rating, then ends the game for everyone
-with Bye `eliminated`; guests show Game Over with the host's drivers
+host stays through its Overall Rating, which puts every guest on Game
+Over with the host's drivers; the host's own Game Over OK ends the game
+for everyone with Bye `eliminated`
 ([host elimination](../../analysis/evidence/MCR-16-NETWORK.md#host-fails-to-qualify), [D-51](../DEVIATIONS.md)). Nobody watches
 a race without a driver. The cosmetic stream is part of the compared
 state, so every effect that draws from it runs on simulation ticks,

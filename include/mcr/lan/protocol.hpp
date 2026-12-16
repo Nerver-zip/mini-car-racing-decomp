@@ -29,7 +29,7 @@ inline constexpr std::size_t max_text = 49;
 inline constexpr std::size_t max_frame = 2048;
 inline constexpr std::uint16_t discovery_version = 1;
 inline constexpr std::uint16_t protocol_version = 1;
-inline constexpr std::uint32_t rules_version = 4;
+inline constexpr std::uint32_t rules_version = 5;
 inline constexpr std::uint32_t lockstep = 1;
 inline constexpr std::uint32_t ticks_per_input = 4;
 inline constexpr std::uint16_t button_mask = 0x1ff;
@@ -82,8 +82,8 @@ enum class Reason : std::uint8_t {
     settlement_mismatch,
     load_failed,
     unavailable,
-    // A host without a qualifying seat ends the league for everyone after
-    // its Overall Rating (0x433df0(2), 0x432180).
+    // A host without a qualifying seat ends the league for everyone when
+    // it leaves its Game Over (0x432180); peers return to Main.
     eliminated
 };
 

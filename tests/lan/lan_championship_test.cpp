@@ -264,7 +264,7 @@ void champion() {
 // Rating. Its Rating Ok ends the game for everyone (0x433df0(2), then
 // 0x432180). The qualified guest shows Game Over naming only the host's
 // drivers, then Main, with no notice (original 20261215T224049Z-2648733).
-void host_eliminated() {
+void host_eliminated(bool host_lost) {
     Pair pair;
     auto &host = pair.host;
     auto &guest = pair.guest;
@@ -289,18 +289,37 @@ void host_eliminated() {
     REQUIRE(pair.h.phase() == Phase::rating && pair.g.phase() == Phase::rating);
     REQUIRE(host.state.screen == S::overall_rating && guest.state.screen == S::overall_rating);
     host.click(A::overall_rating_ok);
-    REQUIRE(pair.h.phase() == Phase::closed && pair.h.reason() == Reason::eliminated);
-    REQUIRE(host.state.screen == S::not_qualified && !host.state.lan.live);
+    REQUIRE(pair.h.phase() == Phase::ending && host.state.screen == S::not_qualified);
     REQUIRE(host.state.post_race.eliminated == (std::vector<std::string>{"Alpha", "Foxtrot"}));
     pair.sync();
-    REQUIRE(pair.g.phase() == Phase::closed && pair.g.reason() == Reason::eliminated);
-    REQUIRE(guest.state.screen == S::not_qualified && !guest.state.lan.live);
-    REQUIRE(guest.state.lan.error.empty());
+    // The guest follows without input and keeps its session.
+    REQUIRE(pair.g.phase() == Phase::ending && guest.state.screen == S::not_qualified);
+    REQUIRE(guest.state.lan.live && guest.state.lan.error.empty());
     REQUIRE(guest.state.post_race.eliminated == (std::vector<std::string>{"Alpha", "Foxtrot"}));
-    for (auto *w : {&host, &guest}) {
-        REQUIRE(apply_frontend_action(w->state, A::not_qualified_ok).to == S::not_qualified);
-        REQUIRE(apply_frontend_action(w->state, A::not_qualified_ok).to == S::main_menu);
+    // Its own OK waits for the host.
+    REQUIRE(guest.menu.act(guest.state, pair.g, A::not_qualified_ok, 0).status ==
+            FrontendTransitionStatus::ignored);
+    REQUIRE(guest.state.screen == S::not_qualified);
+    if (host_lost) {
+        // A host that crashes or stops answering on Game Over: the closed
+        // link or the receive timeout returns the guest to Main through
+        // the departure notice (NetworkGame::stop), never a stranded screen.
+        pair.g.lost(1, Reason::timeout);
+        REQUIRE(pair.g.phase() == Phase::closed && pair.g.reason() == Reason::timeout);
+        guest.menu.exit(guest.state, pair.g.reason());
+        REQUIRE(guest.state.screen == S::network_notice && !guest.state.lan.error.empty());
+        REQUIRE(guest.state.notice_return == S::main_menu && !guest.state.lan.live);
+        return;
     }
+    host.click(A::not_qualified_ok);
+    REQUIRE(host.state.screen == S::not_qualified && pair.h.phase() == Phase::ending);
+    host.click(A::not_qualified_ok);
+    REQUIRE(pair.h.phase() == Phase::closed && pair.h.reason() == Reason::eliminated);
+    REQUIRE(host.state.screen == S::main_menu && !host.state.lan.live);
+    pair.sync();
+    REQUIRE(pair.g.phase() == Phase::closed && pair.g.reason() == Reason::eliminated);
+    REQUIRE(guest.state.screen == S::main_menu && !guest.state.lan.live);
+    REQUIRE(guest.state.lan.error.empty());
     REQUIRE(host.state.saved_championships[1].credits == 31560);
     REQUIRE(guest.state.saved_championships[1].credits == 31560);
 }
@@ -370,6 +389,7 @@ void eliminated() {
 int main() {
     every_roster_size();
     champion();
-    host_eliminated();
+    host_eliminated(false);
+    host_eliminated(true);
     eliminated();
 }

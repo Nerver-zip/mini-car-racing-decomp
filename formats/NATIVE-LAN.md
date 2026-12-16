@@ -71,7 +71,8 @@ Compatibility is u32 rules, u32 feature bits and u64 game content
 fingerprint. Rules version 2 adds Fun matches to the original native
 Versus rules and requires lockstep (bit 0). Rules version 3 adds the
 network Championship. Rules version 4 adds Bye `eliminated` for a host
-that fails to qualify. Match data and
+that fails to qualify. Rules version 5 moves every peer to phase
+`ending` at that host's Rating OK, before the Bye. Match data and
 rules exactly before admission. The receiver checks required feature bits.
 OS, CPU, executable, file locations and input bindings stay private.
 A seat contains a nonblank name up to 16 bytes, then u8 emblem 0 through 12.
@@ -206,10 +207,13 @@ For each human who was active and is not any more, every peer posts
 CPU drivers. A guest that keeps no active seat leaves after accepting
 the settlement (Bye `left`). It reads Results, Rating and Game Over
 locally, then returns to Main. A host in that position stays through
-Results and Overall Rating. Its Rating OK ends the session for every
-guest with Bye `eliminated` (reason 19). A guest receiving it shows Game
-Over naming the host's drivers that the settlement removed, then Main,
-with no notice ([D-51](../docs/DEVIATIONS.md)). A departure adds no
+Results and Overall Rating. Its Rating OK (`advance`) moves every peer to
+`ending`, from `rating`, `garage` or `waiting`. Each guest shows Game
+Over naming the host's drivers that the settlement removed and ignores
+its own OK there. The host's Game Over OK sends Bye `eliminated`
+(reason 19) and every guest returns to Main with no notice
+([D-51](../docs/DEVIATIONS.md)). If the host is lost instead, the
+guest's ordinary receive timeout or closed link applies. A departure adds no
 “has left the game!” line for drivers that are already inactive. The
 last league, or a league in which no human qualifies, makes the
 settlement terminal: after Rating every peer closes and shows its

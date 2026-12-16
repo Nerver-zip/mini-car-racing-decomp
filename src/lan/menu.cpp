@@ -269,6 +269,13 @@ bool Session::apply(PeerId sender, const Request &request) {
         else if (peer.phase == Phase::rating) {
             if (terminal_)
                 peer.phase = Phase::ending;
+            else if (sender == host_id &&
+                     std::ranges::none_of(room_.drivers, [](const Driver &d) {
+                         return d.active && d.peer == host_id;
+                     }))
+                // 0x433df0(2): an eliminated host's rating ends the league.
+                // Every peer shows Game Over until the host leaves its own.
+                all(Phase::ending);
             else {
                 peer.phase = can_shop(room_, sender) ? Phase::garage : Phase::waiting;
                 peer.ready = peer.phase == Phase::waiting;

@@ -323,7 +323,10 @@ the guest qualified. Both windows reached Overall Rating; the host's OK
 put both on Game Over naming Alpha, the guest with no notice, and both
 returned to Main with no sockets. This follows the
 [original host elimination](../analysis/evidence/MCR-16-NETWORK.md#host-fails-to-qualify)
-except that the guest leaves Game Over on its own OK ([D-51](DEVIATIONS.md)).
+except that the guest left Game Over on its own OK. Rules 5 removed
+that difference: in `20261216T054315.526545Z-promotion` the guest's own
+OK left it on Game Over and the host's OK brought both to Main
+([D-51](DEVIATIONS.md)).
 
 `20261216T001951.549130Z-season` played the whole Championship on the
 same tree: 80 races from League A to Moon, with 1+1 seats on the
@@ -368,9 +371,39 @@ with the same pinned League H files; `championship-league-moon-win`
 and `championship-league-moon-loss` now pass with the other 58
 Championship cases.
 
+## Two physical machines
+
+On 16 December the same release binary (`8ed3cd27…`) ran on two
+physical hosts on the owner's home Wi-Fi: a laptop
+(`wlo1`, 192.168.15.6) and a homelab host whose peer ran in a disposable
+Arch Linux container on an ipvlan L2 address (192.168.15.240). Each
+peer had its own private Xvfb display, and only the game's own discovery
+broadcast and TCP crossed the network. Ping RTT was 2–10 ms during
+the runs; earlier spot checks showed spikes up to 280 ms. The
+unmodified two-window scenarios drove both applications. A local
+wrapper kept outside the repository forwarded the remote worker's
+commands over SSH and copied its files back. The container, network,
+image and copied files were removed afterwards and their absence
+verified.
+
+| Run | Case | Result | Live race timing (host / guest) |
+| --- | --- | --- | --- |
+| `20261216T062251.076079Z-versus` | Versus with rematch, pause, chat, focus loss, retire and departure notice | PASS | 120.0 / 119.9 Hz, p95 input 60 / 50 ms, longest wait 98 / 130 ms |
+| `20261216T062439.360454Z-fun` | Deathmatch to a score, two rounds | PASS | 120.3 / 120.1 Hz, p95 47 / 50 ms, longest wait 43 / 61 ms |
+| `20261216T062545.626946Z-championship` | Championship: shop, two races, Results, Rating, pause and retire, notice | PASS | 118.7 / 118.6 Hz, p95 57 / 53 ms, longest wait 285 / 265 ms |
+
+Every run agreed on every shared journal record. The timed races met
+the ordinary limits. The rematches contain pauses and are not timed
+(82–99 Hz including the panels). Three earlier attempts failed in the
+wrapper, not the game: the host-side process could not drop its
+capability bounding set outside a user namespace, the pilot route was
+not copied to the remote peer, and a check read the remote journal
+before the local copy refreshed. With the route missing, the remote
+race still ran at 119.6 Hz for 19,080 ticks until the harness timeout.
+
 ## Platform coverage
 
-The physical-machine pair and other operating systems are unverified.
+Other operating systems and build families are unverified.
 Before enabling another build family, run both directions with discovery,
 chat, ready, independent controls, agreement every tick, awards, a rematch
 and clean teardown. Reject incompatible versions, rules or data before

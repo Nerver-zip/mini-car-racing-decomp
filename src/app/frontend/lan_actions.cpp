@@ -192,25 +192,6 @@ void LanNavigation::exit(State &state, lan::Reason reason) {
     *this = {};
 }
 
-void LanNavigation::exit(State &state, const Session &session) {
-    const auto reason = session.reason();
-    if (reason != lan::Reason::eliminated || session.hosting()) {
-        exit(state, reason);
-        return;
-    }
-    // 20261215T224049Z-2648733: the guest leaves its Overall Rating for
-    // Game Over naming only the host's drivers, then Main, with no notice.
-    auto names = lan_host_disqualified(session);
-    exit(state, reason);
-    auto &report = state.post_race;
-    report.promotion.reset();
-    report.eliminated = std::move(names);
-    report.failure_index = 0;
-    report.outcome = PostRaceOutcome::not_qualified;
-    if (!report.eliminated.empty())
-        state.screen = S::not_qualified;
-}
-
 std::uint8_t LanNavigation::slot(const lan::Driver &driver) const noexcept {
     return driver.peer == self_ && driver.seat < slots_.size() ? slots_[driver.seat]
                                                                : frontend_no_player;
@@ -319,7 +300,20 @@ bool LanNavigation::sync(State &state, const Session &session) {
         (void)apply_frontend_action(state, A::championship_results_ok);
         break;
     case Phase::ending:
-        state.screen = S::main_menu;
+        if (session.terminal()) {
+            state.screen = S::main_menu;
+            break;
+        }
+        // The eliminated host shows its own Game Over. Every other peer
+        // shows one naming the host's drivers that the settlement removed.
+        if (!session.hosting()) {
+            auto &report = state.post_race;
+            report.promotion.reset();
+            report.eliminated = lan_host_disqualified(session);
+            report.failure_index = 0;
+            report.outcome = PostRaceOutcome::not_qualified;
+            state.screen = S::not_qualified;
+        }
         break;
     default:
         break;
@@ -486,14 +480,23 @@ FrontendTransitionResult LanNavigation::act(State &state, Session &session, A ac
                                             std::uint32_t target) {
     const auto from = state.screen;
     if (from == S::overall_rating && action == A::overall_rating_ok && lan_host_eliminated(session)) {
-        // 0x419d97 on a host with no qualifying seat: end the game for
-        // every peer (0x433df0(2), 0x432180), then show its Game Over.
-        auto report = std::move(state.post_race);
-        session.leave(lan::Reason::eliminated);
-        exit(state, lan::Reason::eliminated);
-        state.post_race = std::move(report);
-        state.screen = from;
+        // 0x419d97 on a host with no qualifying seat: its rating puts every
+        // peer on Game Over (0x433df0(2)). The host shows its own.
+        if (pending_ || !session.act({lan::Op::advance}))
+            return frontend::result_for(from, state, FrontendTransitionStatus::ignored);
+        phase_ = session.phase();
+        updates_ = session.updates();
         return apply_frontend_action(state, action);
+    }
+    if (from == S::not_qualified && action == A::not_qualified_ok && session.hosting() &&
+        session.phase() == Phase::ending && !session.terminal()) {
+        // Leaving that Game Over closes the session for everyone (0x432180).
+        auto result = apply_frontend_action(state, action);
+        if (state.screen == S::main_menu) {
+            session.leave(lan::Reason::eliminated);
+            exit(state, lan::Reason::eliminated);
+        }
+        return result;
     }
     const bool changed = command(state, session, action, target);
     (void)sync(state, session);
