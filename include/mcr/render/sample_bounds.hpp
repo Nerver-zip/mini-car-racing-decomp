@@ -40,17 +40,18 @@ struct SampleBounds {
     void each_pixel(std::size_t width, SampleGrid grid, Visit visit) const {
         if (empty())
             return;
-        const auto columns = static_cast<std::size_t>(grid.horizontal);
-        const auto rows = static_cast<std::size_t>(grid.vertical);
-        const auto pitch = width * columns;
-        for (auto y = top / rows; y <= bottom / rows; ++y) {
-            for (auto x = left / columns; x <= right / columns; ++x) {
-                const auto first = y * rows * pitch + x * columns;
-                const auto second = first + columns - 1U;
-                const auto below = rows == 2U ? pitch : 0U;
-                visit(y * width + x,
-                      std::array<std::size_t, 4>{first, second, first + below, second + below});
-            }
+        // Compile-time grids keep the per-pixel index arithmetic free of
+        // divisions; the three Options levels are the only grids.
+        switch (grid.level()) {
+        case 0:
+            each_pixel_in<1, 1>(width, visit);
+            break;
+        case 2:
+            each_pixel_in<2, 2>(width, visit);
+            break;
+        default:
+            each_pixel_in<2, 1>(width, visit);
+            break;
         }
     }
     // Zero samples leave the destination untouched. Duplicating the horizontal
@@ -79,6 +80,25 @@ struct SampleBounds {
                 destination = native_ghost_rgb565(values[0], values[1], destination);
         });
     }
+  private:
+    template <std::size_t Columns, std::size_t Rows, class Visit>
+    void each_pixel_in(std::size_t width, Visit &visit) const {
+        const auto pitch = width * Columns;
+        const auto below = Rows == 2U ? pitch : std::size_t{};
+        const auto first_x = left / Columns, last_x = right / Columns;
+        const auto first_y = top / Rows, last_y = bottom / Rows;
+        for (auto y = first_y; y <= last_y; ++y) {
+            const auto row = y * Rows * pitch;
+            for (auto x = first_x; x <= last_x; ++x) {
+                const auto first = row + x * Columns;
+                const auto second = first + Columns - 1U;
+                visit(y * width + x,
+                      std::array<std::size_t, 4>{first, second, first + below, second + below});
+            }
+        }
+    }
+
+  public:
     // Whether any sample of a pixel is covered.
     [[nodiscard]] static bool any(std::span<const std::uint8_t> covered,
                                   const std::array<std::size_t, 4> &at) noexcept {

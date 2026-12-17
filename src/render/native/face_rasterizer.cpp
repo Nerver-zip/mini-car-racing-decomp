@@ -195,12 +195,12 @@ SampleBounds NativeRenderer::Impl::FaceRasterizer::draw(const GpuScene *car_scen
 
         for (const auto &span : spans) {
             bool span_visible = !race_projection_enabled || !visibility_runs;
+            const auto visibility_y = span.y / race_samples.vertical;
             for (auto x = static_cast<std::int32_t>(span.left_x); x < span.right_x; ++x) {
                 std::uint16_t run_code = 0;
                 if (race_projection_enabled && visibility_runs) {
                     const auto code = native_visibility_sample_code(
-                        *visibility_runs, visibility_top, x, span.y / race_samples.vertical,
-                        race_samples.horizontal);
+                        *visibility_runs, visibility_top, x, visibility_y, race_samples.horizontal);
                     if (!code || (*code & visibility_mask) != 0U) continue;
                     run_code = *code;
                     span_visible = true;
