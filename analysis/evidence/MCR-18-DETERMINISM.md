@@ -1,6 +1,6 @@
 ---
 title: "MCR-18 cross-platform simulation determinism"
-summary: "Measured floating-point differences between glibc, MinGW-w64, Intel x87 and ARM64; the deterministic math layer that removes them; fidelity and cross-build equality results. Read before changing simulation arithmetic or the LAN compatibility check."
+summary: "Measured floating-point differences between glibc, MinGW-w64, Intel and AMD x87, and ARM64; the deterministic math layer that removes them; fidelity and cross-build equality results. Read before changing simulation arithmetic or the LAN compatibility check."
 category: evidence
 status: current
 tags:
@@ -151,13 +151,40 @@ by side: 164 of 164 calls produced the same bytes (223,746,641 bytes of
 standard output and 33 written files). See the
 [MCR-18 report](../../docs/MCR-18-DESKTOP-REPORT.md#shared-simulation).
 
+## Observed: AMD and Intel x87 results differ (2026-12-17)
+
+GitHub-hosted CI runners are Intel or AMD at random. The same Linux
+builds ran the `deterministic-math` and `original-physics` tests on
+several of each (CI run 50149487799 and a temporary probe, run
+50151785091, which built `original-physics` with non-aborting asserts):
+
+| CPU | Arithmetic fingerprint | `original-physics` Intel values |
+| --- | --- | --- |
+| Intel Core i5-1135G7 (local), Xeon Platinum 8370C, Xeon Platinum 8573C (Windows), Xeon 6975P-C | `259051f19e1a9626` | all hold |
+| AMD EPYC 7763 (Zen 3), EPYC 9V74 (Zen 4), EPYC 9V45 (Zen 5), on Linux and native Windows | `df432dc5e314f283` | the slide case only: `forward_x` and `vel_x` differ; `yaw` and `vel_y` hold |
+
+Observed: the self-test digest (portable double and float arithmetic)
+is the same on both vendors; only the x87 long double transcendentals
+differ, and each vendor agrees with itself across generations and
+operating systems. Every other test, including the Fun-grid replays and
+the seeded Versus regression, passes on AMD. The slide case is an
+Intel-observed binary64 tie one extended bit away (see above). Inferred,
+not observed: the original game executes the same FCOS, so on an AMD CPU
+it would round this tie the AMD way too.
+
+Consequences: an Intel and an AMD machine refuse each other at LAN
+admission, before any race. Two machines of the same vendor admit each
+other across Linux and Windows. On AMD, single-player results follow the
+original as run on AMD, not the Intel captures, at such ties. The
+`original-physics` test requires the Intel values only on Intel CPUs.
+Making Intel and AMD play together would need a software model of one
+vendor's FSIN/FCOS bit pattern, which no portable formula reproduces
+(above); this is not attempted.
+
 ## Unverified
 
-- Native Windows. The x87 control word at thread start and the FSIN
-  results were observed only under Wine (Wine runs the instructions on
-  the host CPU, and MinGW's CRT sets 0x37F).
-- AMD processors. Whether AMD FSIN/FCOS/FPATAN match Intel bit for bit
-  is not measured. If they differ, the fingerprint refuses such a pair
-  before the race instead of letting it diverge. The original game
-  would have diverged on the same pair.
+- Native Windows play. CI runs the asset-free tests natively on Windows
+  Server 2025 (the cross-compiled release bundle and an MSYS2 build); the
+  fingerprints there match Linux on the same vendor. The player, a race and a LAN session with a GPU have not run
+  on native Windows.
 - Android devices. Only user-mode qemu was used.

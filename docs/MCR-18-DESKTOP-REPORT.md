@@ -206,7 +206,7 @@ their own.
 | Check | Result |
 | --- | --- |
 | Deterministic math self-test digest `ba6e300894d16d37` | Arch GCC 16, Ubuntu GCC 13, MinGW GCC 13 (Wine), Clang 23, NDK Clang (ARM64, qemu) |
-| Certification suite on `build/core` at 733f68c, the last commit that changes code built on Linux (Linux, against original captures) | `certified=true`, unfiltered: 148 of 148 passed, 0 invalid, 0 diverged, 0 skipped (also at 47a77b2). 25 cases use the strict original-repeat policy (exact discrete fields, motion 10⁻⁶) and 15 the strict policy; 54 carry an original repeat capture |
+| Certification suite on `build/core` at f4e28ec, the candidate commit (Linux, against original captures). Later commits change tests, test tooling and CI only | `certified=true`, unfiltered: 148 of 148 passed, 0 invalid, 0 diverged, 0 skipped (also at 733f68c and 47a77b2). 25 cases use the strict original-repeat policy (exact discrete fields, motion 10⁻⁶) and 15 the strict policy; 54 carry an original repeat capture |
 | Cross-build equality on the same suite: every tool call runs the Linux core build and the Windows core build (Wine) with the same arguments and input | 164 of 164 calls byte-identical (223,746,641 bytes of output and 33 written files); suite again `certified=true`, 148 of 148 |
 | Windows test bundle (asset-free CTest programs) under Wine, unzipped to `/var/tmp/…/testes ü/` | 113 of 113 pass at 53975ed, fingerprint `259051f19e1a9626`. Before the fix below, two replay tests failed from this path |
 
@@ -245,19 +245,32 @@ and `core` presets on Ubuntu 26.04 and Fedora 43. It also builds `dev`
 natively on Windows (MSYS2 MinGW-w64) and runs its CTest suite. It
 builds both packages with the recipes above and runs the Windows test
 bundle on native Windows, under Windows PowerShell 5.1 and PowerShell 7.
-Finally it requires one arithmetic fingerprint across all eight x86-64
-results and records each runner's CPU model. The first results are below.
+Finally it compares the arithmetic fingerprint of all eight x86-64
+results per CPU vendor. The first runs found three problems and one
+property of the hardware:
+
+| Observation | Where | Outcome |
+| --- | --- | --- |
+| `simulation-math-imports` failed: the CMake script used `IN_LIST` without a policy version | Fedora 43, CMake 3.31 | Fixed; CMake 4 had hidden it |
+| The test bundle was empty: without Wine on the host, CTest drops each command | `packages` job | Fixed; the bundler now refuses to write an empty bundle |
+| Four Python host-tooling tests and `lan-processes` assumed a POSIX host | MSYS2 Windows | `lan-processes` now runs native Winsock peers on Windows; the four tools run on Linux only |
+| Intel and AMD x87 `FCOS` differ in the last extended bit | Ubuntu, Fedora and Windows runners | Measured: fingerprint `259051f19e1a9626` on Intel, `df432dc5e314f283` on AMD EPYC 7763, 9V74 and 9V45; see the [determinism note](../analysis/evidence/MCR-18-DETERMINISM.md#observed-amd-and-intel-x87-results-differ-2026-12-17) |
+
+On native Windows Server 2025 the release toolchain's test bundle passed
+112 of 113 on AMD under both PowerShell versions; the failure was the
+Intel-only slide value, now required only on Intel. The MSYS2 build
+passed all 300 registered tests on an Intel Xeon Platinum 8573C with the
+Intel fingerprint.
 
 ## Remaining gaps
 
-- **Native Windows** is unverified. Every Windows result above comes
-  from Wine. Steps for a Windows 10/11 x64 machine: unzip the player
+- **Native Windows play** is unverified. The asset-free tests run on
+  native Windows in CI; the player, a race and LAN play have run only
+  under Wine. Steps for a Windows 10/11 x64 machine: unzip the player
   package, copy the data, run `mini-car-racing.exe --version` from
-  `cmd` (expect the fingerprint above), play a Versus race, change
-  Options, restart. Unzip the test bundle and run
-  `powershell -ExecutionPolicy Bypass -File run-tests.ps1`. It writes
-  `results.txt` with the OS, CPU, counts and fingerprint. Then host and
-  join a LAN race with a Linux machine in both directions.
-- **AMD processors**: x87 transcendental results are not measured. A
-  mismatch would show as a different fingerprint and refuse admission.
+  `cmd` (expect the fingerprint of your CPU vendor above), play a
+  Versus race, change Options, restart. Then host and join a LAN race
+  with a Linux machine of the same CPU vendor in both directions.
+- **Intel with AMD**: the two vendors' fingerprints differ, so such
+  machines cannot play each other over the LAN. Same-vendor pairs can.
 - **Android devices**: only qemu.

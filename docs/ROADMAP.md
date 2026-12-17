@@ -786,7 +786,11 @@ In Draft PR #30. See the [MCR-18 report](MCR-18-DESKTOP-REPORT.md).
 - [x] Certification 148 of 148 (`certified=true`); identical tool output
   between the Linux and Windows builds.
 - [x] Run the headless simulation on Android arm64-v8a under qemu.
-- [ ] Verify on native Windows, an AMD processor and an Android device.
+- [x] Run the asset-free tests on native Windows and on Intel and AMD
+  CPUs in GitHub-hosted CI; Intel and AMD fingerprints differ.
+- [ ] Play and host LAN races on native Windows; run on an Android device.
+- [ ] Decide whether Intel and AMD machines should play together (needs a
+  software model of one vendor's x87 results).
 
 ## M2 — Native vertical slice (weeks)
 
