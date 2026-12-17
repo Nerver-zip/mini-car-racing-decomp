@@ -1,11 +1,13 @@
 """Exercise independent LAN endpoints. Only the UDP rendezvous port is shared.
 
 Peers may mix builds: pass several executables and process n uses
-executable n modulo their count. A Windows `.exe` runs through Wine with
-the prefix from WINEPREFIX (the caller isolates it and unsets the display).
+executable n modulo their count. On a non-Windows host a Windows `.exe`
+runs through Wine with the prefix from WINEPREFIX (the caller isolates it
+and unsets the display); on Windows it runs directly.
 """
 import argparse
 from contextlib import ExitStack
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -13,7 +15,8 @@ import time
 
 
 def launch(stack, command):
-    log = stack.enter_context(tempfile.TemporaryFile())
+    folder = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+    log = stack.enter_context(open(folder / "peer.log", "wb"))
     proc = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
 
     def cleanup():
@@ -25,8 +28,8 @@ def launch(stack, command):
 
 
 def output(log):
-    # Separate read descriptor, so observing the journal cannot affect its writer.
-    return Path(f"/proc/self/fd/{log.fileno()}").read_text(errors="replace")
+    # Separate read handle, so observing the journal cannot affect its writer.
+    return Path(log.name).read_text(errors="replace")
 
 
 def wait_for(process, marker, timeout=6):
@@ -46,7 +49,7 @@ def command(exe):
     # Wine gets no audio driver: a Windows peer must never reach the host's sound server.
     return (["env", "WINEDLLOVERRIDES=mscoree,mshtml,winepulse.drv,winealsa.drv,wineoss.drv=",
              "SDL_AUDIO_DRIVER=dummy", "wine", str(exe)]
-            if str(exe).lower().endswith(".exe") else [str(exe)])
+            if str(exe).lower().endswith(".exe") and os.name != "nt" else [str(exe)])
 
 
 def run(exe, case, seats, endpoints=None):

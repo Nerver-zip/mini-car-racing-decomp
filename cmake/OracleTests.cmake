@@ -1,9 +1,13 @@
 # Exercise CLI dispatch and the full source-owned asset-free registry
-# in both CI presets. No optional reference may satisfy this test.
-add_test(NAME state-oracle-synthetic
-  COMMAND "${Python3_EXECUTABLE}"
-          "${CMAKE_CURRENT_SOURCE_DIR}/analysis/scripts/mcr_qa_harness.py"
-          oracle-suite --profile synthetic --build "$<TARGET_FILE_DIR:mcr_state_oracle>")
+# in both CI presets. No optional reference may satisfy this test. The
+# suite counts any skip as invalid, and some of its unit tests skip on a
+# non-POSIX host, so it runs on the Linux host only (as the QA harness).
+if(NOT WIN32)
+  add_test(NAME state-oracle-synthetic
+    COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/analysis/scripts/mcr_qa_harness.py"
+            oracle-suite --profile synthetic --build "$<TARGET_FILE_DIR:mcr_state_oracle>")
+endif()
 add_test(NAME state-oracle-local-fun
   COMMAND "${Python3_EXECUTABLE}"
           "${CMAKE_CURRENT_SOURCE_DIR}/analysis/qa_harness/check_fun_damage_replays.py"
