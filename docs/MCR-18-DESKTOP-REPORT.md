@@ -246,7 +246,7 @@ natively on Windows (MSYS2 MinGW-w64) and runs its CTest suite. It
 builds both packages with the recipes above and runs the Windows test
 bundle on native Windows, under Windows PowerShell 5.1 and PowerShell 7.
 Finally it compares the arithmetic fingerprint of all eight x86-64
-results per CPU vendor. The first runs found three problems and one
+results per CPU vendor. The first runs found four problems and one
 property of the hardware:
 
 | Observation | Where | Outcome |
@@ -254,6 +254,7 @@ property of the hardware:
 | `simulation-math-imports` failed: the CMake script used `IN_LIST` without a policy version | Fedora 43, CMake 3.31 | Fixed; CMake 4 had hidden it |
 | The test bundle was empty: without Wine on the host, CTest drops each command | `packages` job | Fixed; the bundler now refuses to write an empty bundle |
 | Four Python host-tooling tests and `lan-processes` assumed a POSIX host | MSYS2 Windows | `lan-processes` now runs native Winsock peers on Windows; the four tools run on Linux only |
+| `lan-processes` intermittently ended with "Connection lost." instead of the host's quit or desync reason: the endpoint closed a stream with unread input right after its Bye, and the reset can discard the Bye | native Windows, after the merge | Fixed: streams half-close and drain before closing. A probe on three Windows runners failed 13 of 75 runs with the old peer and 0 of 75 with the fix (CI run 50161767982); Linux passed 36 of 36 either way |
 | Intel and AMD x87 `FCOS` differ in the last extended bit | Ubuntu, Fedora and Windows runners | Measured: fingerprint `259051f19e1a9626` on Intel, `df432dc5e314f283` on AMD EPYC 7763, 9V74 and 9V45; see the [determinism note](../analysis/evidence/MCR-18-DETERMINISM.md#observed-amd-and-intel-x87-results-differ-2026-12-17) |
 
 On native Windows Server 2025 the release toolchain's test bundle passed
