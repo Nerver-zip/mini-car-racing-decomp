@@ -108,6 +108,7 @@ server. **Native Windows** has not been run (see the gaps).
 | Launch outside the checkout, path with spaces and non-ASCII characters | Wine: `…/Jogos de Corrida ü/mini car racing é/` | Ubuntu 24.04.5 container (read-only package mount) and Arch host: `…/Jogos ü/Jogo de Corrida é/` |
 | Dynamic dependencies | `objdump -p`: system DLLs and `SDL3.dll` only | `ldd` on Ubuntu 24.04: bundled `libSDL3.so.0` through RUNPATH, glibc; highest symbol GLIBC_2.38 |
 | Intro, menus, Versus race to Results, second race, return to menu (`mcr-versus-frontend-smoke.py --finish`) | PASS under Wine | PASS on Ubuntu 24.04.5 (no compiler, no SDL installed) and on Arch (glibc 2.44) |
+| Race frames at ticks 100, 380, 410, 480, 1800, 2950 and 3000 | byte-identical to the Linux package on Ubuntu (same input script) | byte-identical to the Windows package |
 | Keyboard in the menus | Wine: Escape and Return reach the game | Ubuntu and Arch |
 | Audio | Wine, private `disk` driver: 55,296 non-zero samples at race start; event sequence identical to Linux | Arch, private `disk` driver |
 | Settings saved and reloaded after restart | Wine: Options → Excellent persisted in `%APPDATA%\mini-car-racing\AsphaltDuell.ini` | Arch: Options → Excellent persisted in `$XDG_DATA_HOME/mini-car-racing/AsphaltDuell.ini` |
