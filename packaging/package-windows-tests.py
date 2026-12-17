@@ -25,6 +25,8 @@ $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $tests = Get-Content -Raw -Path (Join-Path $here 'tests.json') | ConvertFrom-Json
 $log = Join-Path $here 'results.txt'
+# Tee-Object -Append writes UTF-16 in Windows PowerShell 5.1; keep one encoding.
+function Report([string]$line) { Add-Content -Path $log -Value $line; Write-Output $line }
 "system: $((Get-CimInstance Win32_OperatingSystem).Caption) $((Get-CimInstance Win32_OperatingSystem).Version)" | Set-Content $log
 "cpu: $((Get-CimInstance Win32_Processor | Select-Object -First 1).Name)" | Add-Content $log
 $passed = 0; $failed = 0; $skipped = 0
@@ -34,18 +36,21 @@ foreach ($t in $tests) {
     $out = Join-Path $here ('logs\' + $t.name + '.txt')
     New-Item -ItemType Directory -Force -Path (Split-Path $out) | Out-Null
     Push-Location $here
+    # Windows PowerShell 5.1 turns each redirected stderr line of a native
+    # program into an error record, which 'Stop' would make terminating.
+    $ErrorActionPreference = 'Continue'
     try {
         & $exe @arguments *> $out
         $code = $LASTEXITCODE
-    } finally { Pop-Location }
+    } finally { $ErrorActionPreference = 'Stop'; Pop-Location }
     if ($null -ne $t.skip -and $code -eq $t.skip) { $state = 'SKIP'; $skipped++ }
     elseif ($code -eq 0) { $state = 'PASS'; $passed++ }
     else { $state = "FAIL ($code)"; $failed++ }
-    "$state $($t.name)" | Tee-Object -FilePath $log -Append
+    Report "$state $($t.name)"
 }
 $fingerprint = Select-String -Path (Join-Path $here 'logs\deterministic-math.txt') -Pattern 'arithmetic fingerprint' | Select-Object -First 1
-"$fingerprint" | Tee-Object -FilePath $log -Append
-"passed $passed, failed $failed, skipped $skipped of $($tests.Count)" | Tee-Object -FilePath $log -Append
+Report "$($fingerprint.Line)"
+Report "passed $passed, failed $failed, skipped $skipped of $($tests.Count)"
 if ($failed) { exit 1 }
 """
 
