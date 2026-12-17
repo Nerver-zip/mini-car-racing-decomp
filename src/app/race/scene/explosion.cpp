@@ -84,7 +84,7 @@ void RaceCompositor::queue_versus_debris() {
                 0xffffffffU, fleet.debris[i], captured_a1_main_matrix(),
                 captured_a1_face_orientation_matrix(), captured_a1_light, drive.camera_matrix,
                 drive.course_camera_offsets(), viewer.course.camera,
-                static_cast<std::size_t>(viewer.sample_rows), owner ? &pieces : nullptr,
+                viewer.samples, owner ? &pieces : nullptr,
                 owner ? owner.point.depth : 0);
         }
         viewer.renderer.replace_race_debris(std::move(pieces));
@@ -165,7 +165,7 @@ void RaceCompositor::draw_debris() {
             destruction_object_mask, destruction.particles, destruction_main_matrix,
             destruction_face_orientation, captured_a1_light, drive.camera_matrix,
             drive.course_camera_offsets(), viewer.course.camera,
-            static_cast<std::size_t>(viewer.sample_rows));
+            viewer.samples);
         static bool logged_canonical_debris = false;
         if (!logged_canonical_debris) {
             logged_canonical_debris = true;

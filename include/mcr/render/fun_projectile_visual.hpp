@@ -2,6 +2,7 @@
 
 #include "mcr/formats/asphalt_duell_course.hpp"
 #include "mcr/formats/asphalt_duell_bm15_sprite_bank.hpp"
+#include "mcr/render/sample_grid.hpp"
 #include "mcr/render/native_visibility_runs.hpp"
 
 #include <array>
@@ -33,8 +34,9 @@ original_weapon_mesh_angles(formats::AsphaltDuellCoursePoint direction,
 [[nodiscard]] std::array<float, 16U> original_weapon_mesh_view_basis(
     std::span<const float, 16U> view_basis, float scale) noexcept;
 
-// FUN_00413a60 mode-1 mesh projection, before face preparation. The caller
-// supplies the already-composed 8.8 transform and integer source vertices.
+// FUN_00413a60 mesh projection, before face preparation. The caller supplies
+// the already-composed 8.8 transform (scaled to the sample grid) and integer
+// source vertices. The origin alignment follows the renderer level.
 struct OriginalWeaponMeshProjection {
     std::array<std::int32_t, 2U> bounds_origin{};
     std::vector<std::array<std::int32_t, 3U>> vertices;
@@ -42,7 +44,8 @@ struct OriginalWeaponMeshProjection {
 [[nodiscard]] std::optional<OriginalWeaponMeshProjection>
 project_original_weapon_mesh_mode1(
     std::span<const std::array<std::int32_t, 3U>> vertices,
-    std::span<const std::int32_t, 12U> transform);
+    std::span<const std::int32_t, 12U> transform,
+    SampleGrid samples = kGoodSamples);
 
 // One flat face in a local model, with source RGB888 and vertex indices.
 struct OriginalWeaponMeshFace {
@@ -51,7 +54,8 @@ struct OriginalWeaponMeshFace {
     std::uint8_t corner_count{};
     std::uint8_t flags{};
 };
-// Mode-1 flat mesh drawing with a caller-prepared projection and orientation.
+// Flat mesh drawing with a caller-prepared projection and orientation, on the
+// race sample grid: resolved for levels 1 and 2, written directly at level 0.
 // Optional runs represent Original course occlusion/shadow for this object's
 // screen bounds. Full scene ordering remains the caller's responsibility.
 [[nodiscard]] bool rasterize_original_flat_weapon_mesh_mode1(
@@ -63,7 +67,7 @@ struct OriginalWeaponMeshFace {
     std::array<std::int32_t, 3U> light,
     std::array<std::int32_t, 2U> screen_origin,
     const NativeVisibilityRuns* visibility = nullptr, std::int32_t visibility_top = 0,
-    std::uint16_t visibility_mask = 0U);
+    std::uint16_t visibility_mask = 0U, SampleGrid samples = kGoodSamples);
 
 // FUN_004138d0 shadow quad after the mode-0 sun displacement. The caller
 // supplies source XY bounds, shadow-plane Z, the mode-1 8.8 matrix (row 0

@@ -85,6 +85,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--exe", type=Path, default=ROOT / "build/dev/mini-car-racing")
+    parser.add_argument("--car-graphics", type=int, choices=(0, 1, 2), default=1,
+                        help="profile Car Graphics; other than Good needs --effects (MCR-17)")
     parser.add_argument("--level", choices=("easy", "medium", "hard"), default="easy")
     parser.add_argument("--computers", type=int, choices=range(8), default=1)
     parser.add_argument("--money", type=int, choices=(10000, 11000, 162000), default=11000)
@@ -134,7 +136,7 @@ def main():
             parser.error("grid comparison requires seven CPUs and stock car/paint 0. "
                          "Use Medium defaults, or $11k and one lap on Hard or Easy seed 10000")
         if args.level != "easy":
-            comparison_grid = versus_grid.Grid(args.seed, defaults, args.effects)
+            comparison_grid = versus_grid.Grid(args.seed, defaults, args.effects, args.car_graphics)
     if args.stallion and (args.model != 7 or args.money != 162000 or args.finish or args.idle
                           or args.observe or args.compare_grid):
         parser.error("Stallion launch requires --model 7 --money 162000 and no other scenario")
@@ -152,7 +154,12 @@ def main():
     state_log = directory / "states.txt"
     process_log = directory / "process.log"
     profile = directory / "profile.ini"
-    profile.write_bytes(scenario.seeded_profile({"drivers": [["Alpha", args.emblem]], "players": [0]}))
+    seed = {"drivers": [["Alpha", args.emblem]], "players": [0]}
+    if args.car_graphics != 1:
+        if not (args.compare_grid and args.effects):
+            parser.error("--car-graphics other than Good requires --compare-grid --effects")
+        seed["car_graphics"] = args.car_graphics
+    profile.write_bytes(scenario.seeded_profile(seed))
     script = directory / "inputs.txt"
     script.write_text(args.finish.read_text() if args.finish else
                       "0 1 0\n" if args.idle or args.compare_grid else "360 438 5\n438 540 1\n")

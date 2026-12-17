@@ -3518,7 +3518,10 @@
    "qualified_name": "FUN_004156c0",
    "region": "game_code",
    "subsystem_tags": [
-    "camera"
+    "camera",
+    "collision",
+    "menus",
+    "vehicle_data"
    ],
    "unresolved_indirect_sites": 0
   },
@@ -28196,10 +28199,10 @@
   "analysis/evidence/QA-STATE-ORACLE.md": 1,
   "audio": 43,
   "camera": 12,
-  "collision": 41,
+  "collision": 42,
   "hud": 37,
   "input": 17,
-  "menus": 32,
+  "menus": 33,
   "networking": 23,
   "particles": 18,
   "persistence": 59,
@@ -28209,7 +28212,7 @@
   "resources": 51,
   "startup": 64,
   "timing": 6,
-  "vehicle_data": 38,
+  "vehicle_data": 39,
   "windowing": 23
  },
  "unclassified_count": 146,

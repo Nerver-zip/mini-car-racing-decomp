@@ -1,0 +1,41 @@
+{
+  "name": "frontend-options-car-graphics-5-check",
+  "initial_profile": "relaunch of step 4 (Good, shadow off)",
+  "reference_language": "english",
+  "startup": "skip intro with Escape",
+  "profile": "profile.ini",
+  "cleanup": "the session quits through the main menu; private Xvfb session",
+  "steps": [
+    {
+      "action": "key",
+      "expect": "main_menu",
+      "capture": "main",
+      "key": "Escape"
+    },
+    {
+      "action": "click",
+      "expect": "options",
+      "capture": "options_relaunch_good",
+      "x": 80,
+      "y": 240
+    },
+    {
+      "action": "click",
+      "expect": "main_menu",
+      "capture": "main_after_cancel",
+      "x": 90,
+      "y": 359
+    },
+    {
+      "action": "click",
+      "expect": "exit",
+      "x": 80,
+      "y": 412
+    }
+  ],
+  "expected_final_state": "exit",
+  "expected_settings": {
+    "car_graphics": 1,
+    "shadow": 1
+  }
+}

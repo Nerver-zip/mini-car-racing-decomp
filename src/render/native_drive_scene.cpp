@@ -70,17 +70,18 @@ native_drive_projection_centering_offsets(
     if (!std::isfinite(target_anchor_x) || !std::isfinite(target_anchor_y)) {
         return std::nullopt;
     }
-    // Mode-1 X uses a 2x intermediate coordinate; the reference metadata is
+    // X and Y are in the projection's sample grid; the reference metadata is
     // relative to the normalized projected origin. Legacy projections still
     // center their full bounds as before.
+    const auto columns = static_cast<double>(projection.samples.horizontal);
+    const auto rows = static_cast<double>(projection.samples.vertical);
     const auto anchor_x = projection.reference_anchor.valid
-        ? static_cast<double>(projection.reference_anchor.x_16_16) / 131'072.0
-        : static_cast<double>(projection.bounds.width) / 4.0;
+        ? static_cast<double>(projection.reference_anchor.x_16_16) /
+              (65'536.0 * columns)
+        : static_cast<double>(projection.bounds.width) / 2.0 / columns;
     const auto anchor_y = projection.reference_anchor.valid
-        ? static_cast<double>(projection.reference_anchor.y) /
-              projection.vertical_samples
-        : static_cast<double>(projection.bounds.height) / 2.0 /
-              projection.vertical_samples;
+        ? static_cast<double>(projection.reference_anchor.y) / rows
+        : static_cast<double>(projection.bounds.height) / 2.0 / rows;
     const auto desired_left = std::round(target_anchor_x - anchor_x);
     const auto desired_top = std::round(target_anchor_y - anchor_y);
     if (desired_left < std::numeric_limits<std::int32_t>::min() ||
@@ -90,10 +91,11 @@ native_drive_projection_centering_offsets(
         return std::nullopt;
     }
     const auto offset_x = static_cast<std::int64_t>(desired_left) -
-                          projection.bounds.x_origin / 2;
+                          projection.bounds.x_origin /
+                              projection.samples.horizontal;
     const auto offset_y = static_cast<std::int64_t>(desired_top) -
                           projection.bounds.y_origin /
-                              projection.vertical_samples;
+                              projection.samples.vertical;
     if (offset_x < std::numeric_limits<std::int32_t>::min() ||
         offset_x > std::numeric_limits<std::int32_t>::max() ||
         offset_y < std::numeric_limits<std::int32_t>::min() ||

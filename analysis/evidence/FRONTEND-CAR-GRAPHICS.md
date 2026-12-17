@@ -36,9 +36,9 @@ shadow `1` unchecked, `2` checked.
   so **inferred**: the shadow does not change with the level.
 - The car selector preview sets its own mode 2 and does not read the setting
   ([picker evidence](MCR-06-VEHICLE-APPEARANCE.md)).
-- Other modes (`+0x16d8` of `0` or `2`) would use the stored values, including
-  Normal (one sample) and the unchecked shadow. They are out of scope and
-  neither is reconstructed.
+- Other modes (`+0x16d8` of `0` or `2`) use the stored values, including
+  Normal (one sample) and the unchecked shadow. Normal outside the Time Trial
+  is reconstructed by MCR-17 ([below](#normal-outside-the-time-trial-mcr-17)).
 
 ## Native
 
@@ -290,3 +290,166 @@ previously recorded replay lamp discs. Excellent has the same counts. These
 results cover the sampled settings, course and ticks, not all smoke or dust
 configurations. Results are ignored under `analysis/raw/smoke-boundary-fixed/`
 and `analysis/raw/smoke-boundary-excellent/`.
+
+## Normal outside the Time Trial (MCR-17)
+
+Static reading of the canonical executable (**observed** in the instructions,
+2026-12-16). Every race model gets its level from view `+0x40c` through the
+creators `0x4237c0`, `0x423600` and `0x424de0` (reads at `0x4237d6`,
+`0x42361b`, `0x424dfb`). `0x4237c0` builds the per-driver vehicles, the
+DAT 357 type-0 objects (the projectile meshes) and both kinds of destruction
+debris, so all of them follow the setting.
+
+| Step | Level 0 Normal | Levels 1 Good and 2 Excellent |
+| --- | --- | --- |
+| Scale (`0x4134cf..0x4134f6`) | x and y unscaled | x doubled; y doubled at 2 |
+| Target (`+0x14c`) | the frame, descriptor `+0x0` | the sample buffer, descriptor `+0x14` |
+| Origin alignment (`0x413d12..0x413d4a`) | none | odd x moves left; odd y moves up at 2 |
+| Bounds out (`0x413700`) | divided by 1 | x divided by 2; y by 2 at 2 |
+| Placement (`0x4156c0`) | absolute, unclipped; rejects y+h<0, x+w<0, x≥w, y≥h (`0x4156c6..0x41576f`) | bounding-box clip (`0x415770`, `0x4158a0`) |
+| Buffer clear (`0x4159f3..0x415a12`) | none | cleared |
+| Visibility spans (`0x4137a0`) | kept in pixels; row table rebased by `y·4` | both endpoints doubled |
+| Draw (`0x413df0`) | the same face rasterizers `0x4142e0` and `0x4148e0` | same |
+| Resolve | none | `0x414d00`, or `0x415020` when `+0x2d1` |
+
+- The face rasterizers are level-agnostic. They clip rows to `[0, +0x290)`
+  and columns to `[0, +0x294)`, take the first visibility run whose right
+  endpoint is ≥ x, skip runs whose code meets the mask, and write each
+  covered sample as a word. Level 0 therefore writes every covered pixel
+  directly, black included, without coverage flags or averaging.
+- The visibility row index is `y >> (level == 2)`. The level-0 add-back at
+  `0x413835` is unreachable.
+- Sprites (type 1, `0x424de0`) receive the level, but sprite init `0x401010`
+  copies only descriptor `+0`, `+4`, `+8`, `+0xc` and `+0x3c`, so sprites
+  ignore it.
+- The blend flag `+0x2d1` comes from scene record byte `+0x2a`. Its only
+  writer is ghost playback (`0x40e951`, FUN_0040e6c0). That runs only when
+  `+0x413ed` is set, which happens only in the Time Trial (`0x42275c`; the
+  Versus, Fun and Championship initializers clear it). No translucent model
+  exists outside the Time Trial, so translucency at Normal never occurs.
+- The Time Trial override is `0x41eedd..0x41eeee` in FUN_0041ed10: the
+  shadow is forced to `2`, and graphics `0` becomes `1` (`ebx` is zero
+  from `0x41ed18`).
+- **Inferred**: the projectile shadow (`0x4138d0`, `0x413a10`) undoes the
+  level's scale (`0x413ad9..0x413af0`), so it is the same at every level.
+
+### Original reference captures (MCR-17, 2026-12-16)
+
+All runs used the canonical executable and DAT, the headless runner and the
+prefix profile; the runner restored the profile after each run
+(`profile_restored` in every manifest; the prefix INI read back as
+`01000000 02000000` afterwards). Captures stay under ignored
+`analysis/raw/qa-harness/`. Counts are pixels whose RGB565 value differs,
+out of 307,200.
+
+| Scenario | Ticks | Normal v Good | Good v Excellent | Normal v Excellent | Repeats |
+| --- | --- | --- | --- | --- | --- |
+| Championship local-2 medium (split screen) | 0, 360, 480 | 7,896 / 8,002 / 7,649 | 10,957 / 11,118 / 10,303 | 12,723 / 12,922 / 11,968 | each level byte-identical |
+| Championship local-1 medium (one human, CPU grid) | 0, 360, 480 | 3,974 / 3,974 / 3,528 | 5,558 / 5,558 / 4,779 | 6,439 / 6,439 / 5,467 | Normal and Excellent byte-identical |
+| Fun Missile fixture (`mcr17-missile-cgN`) | 504, 510 | 1,820 / 1,822 | 2,480 / 2,490 | 2,912 / 2,922 | Normal identical; Excellent see below |
+| Time Trial `left_turn` (`analysis/raw/mcr17/tt/cgN`) | 20 frames | **0 at every frame** | | | |
+
+- **Observed**: outside the Time Trial the three levels give three different
+  images, and each level repeats exactly. In the Time Trial, Normal and Good
+  produce byte-identical frames and telemetry, which confirms the override.
+- **Observed**: the Fun Missile mesh covers 42 pixels at Normal, 45 at Good
+  and 54 at Excellent (`fun_missile_mesh_pixels.bin`).
+- **Observed**: the Excellent Missile repeat matches its first run in the
+  upper viewport, which the comparison uses, and in projectile state and
+  telemetry. It differs in 39 pixels at y 241–244, x 473–491, at the top
+  edge of the lower viewport: a small dark object appears in one run only,
+  at the same place in ticks 504, 510 and 529. The mesh dump differs only in
+  a heap pointer (byte 23). The source of the object is **unverified**.
+- **Observed**: in the Versus late-grid effects observation (seven Hard
+  CPUs, seed 4294967295, two destructions with debris), Normal and Good
+  differ at every one of the eleven compared ticks: 377 to 3,638 pixels,
+  254 to 3,099 of them in the crash region X 224–423, Y 115–291.
+  Excellent differs from Good by 550 to 5,084 pixels (302 to 4,515 in the
+  crash region). Each capture and its independent repeat are
+  byte-identical.
+- **Observed**: with the realistic shadow on (Championship local-1), the
+  three levels still differ (3,973 / 5,554 / 6,435 pixels at tick 0), and
+  each level differs from its shadow-off run by 327 to 510 pixels. All
+  repeats are byte-identical.
+- **Observed**: Championship local-4 (four views) differs by level as well:
+  Normal v Good 13,795 / 14,028 / 7,663, Good v Excellent 18,744 / 19,089 /
+  9,926 at ticks 0, 360 and 480. Every repeat is byte-identical.
+- **Observed**: in the Time Trial, Excellent differs from Good by 903 to
+  1,345 pixels per frame while Normal equals Good, so the TT capture
+  responds to the setting and the override is not an artifact.
+
+### Native results (MCR-17)
+
+The native renderer reads one `SampleGrid` (`include/mcr/render/sample_grid.hpp`):
+`{1,1}` Normal, `{2,1}` Good, `{2,2}` Excellent. Normal places each model
+with `apply_native_main_viewport_mode0` (offsets only, the four
+rejections of `0x4156c6..0x41576f`), writes covered pixels directly
+without coverage or averaging, and keeps visibility endpoints in pixels.
+`race_view_car_graphics` maps Normal to Good in the Time Trial.
+Projectile meshes and shadows are drawn at every level; the 3×3 marker
+remains only for projectiles without a mesh.
+
+Counts are RGB565 pixels that differ from the original at the same tick.
+
+| Scenario | Ticks | Normal | Good | Excellent | Baseline Normal (drawn as Good) |
+| --- | --- | --- | --- | --- | --- |
+| Championship local-2 (split screen) | 0, 360, 480 | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 | 7,896 / 8,002 / 7,649 |
+| Championship local-1 (CPU grid) | 0, 360, 480 | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 | 3,974 / 3,974 / 3,528 |
+| Championship local-4 (four views) | 0, 360, 480 | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 | 13,795 / 14,028 / 7,663 |
+| Championship local-1, realistic shadow | 0, 360, 480 | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 | not run |
+| Versus seven-CPU crashes and debris | 11 ticks, full frame | 0 at every tick | 0 at every tick | 0 at every tick | Normal v Good of the original, 377 to 3,638 |
+
+- The Championship checks are `championship_smoke --compare-local` with
+  `MCR_QA_CAR_GRAPHICS` and `MCR_QA_CAR_SHADOW`; the Versus check is
+  `mcr-versus-frontend-smoke.py --compare-grid --effects --car-graphics N`,
+  which stops at the first differing pixel.
+- The refactor commit (explicit sample grid, no behavior change) produced
+  frames byte-identical to the baseline at all three levels on local-1 and
+  local-2.
+- **Fun Missile, upper viewport** (`fun_missile_gameplay_compare.py`,
+  original ticks 504 and 510 against native 400 and 406, projectile state
+  error 0): mesh pixels that differ, of the original's 42 / 45 / 54:
+  Normal 0 / 0, Good 0 / 0, Excellent 0 / 0. In the 2,400-pixel Missile
+  region: 0 at every level. Baseline: Excellent 52 / 54 mesh and 76 / 85
+  region pixels (the 3×3 marker, no shadow); Normal 11 / 10 and 103 / 104.
+  The rest of the viewport (3,309 to 3,342 of 140,800) differs equally at
+  every level and is the fixture's known camera and scenery offset.
+- `fun-projectile-mesh-car-graphics-local` (CTest, Xvfb) counts the
+  projectile draws at ticks 400–412 and requires a mesh and a shadow with no
+  marker at every level. It failed on the commit before the fix
+  (`meshes=0 shadows=0 markers=1` at Excellent) and passes after it.
+- **Time Trial**: the frontend Time Trial ghost and destruction scenario at
+  Normal and Good gives 26 byte-identical race frames, ghost included.
+  The `left_turn` free-drive replay at Normal (mapped to Good by the
+  harness) and Good gives byte-identical native frames; both differ from
+  the original by 388 / 388 / 0 / 191 / 388 pixels around the car at the
+  five compared ticks, the same as the baseline build, so that residual
+  predates this work.
+- **Elevated road** (course 10, `bridge_c10_round_trip`, eight ticks including
+  the deck at 1900 and 2040 and the underpasses): the only frame-comparable
+  original protocol on a layered course is the Time Trial. Original
+  Excellent differs from Good by 317 to 1,621 pixels per tick, and its
+  independent repeat is byte-identical (32 of 32 frames, same telemetry).
+  The native free-drive replay differs from the original by Good 311 / 0 /
+  0 / 0 / 0 / 0 / 198 / 183 and Excellent 0 / 0 / 0 / 0 / 0 / 0 / 198 / 183
+  pixels, the same as the baseline build at both levels. These residuals
+  predate this work. **Unverified**: Normal on a layered course, because
+  the Time Trial draws Normal as Good and no non-Time-Trial original capture
+  exists on course 10.
+- **Frame time** (Release, `mcr_race_viewer` replaying the course-0 full lap,
+  116 rendered frames, Xvfb with software GL, nine runs in rotating order,
+  medians): Normal 2.17 ms per frame (face rasterization 0.144 ms), Good
+  2.27 ms (0.195), Excellent 2.54 ms (0.337). Interleaved against the
+  baseline build, Good is 2.29 against 2.34 ms and Excellent 2.71 against
+  2.63 ms; run-to-run spread under background load is larger than these
+  gaps. One car only; frontend races have no timing hook.
+- **Persistence**: `analysis/qa_harness/car_graphics_persistence.py` runs
+  five sessions, each quitting through the main menu and relaunching on the
+  saved profile: Normal + shadow with Done; Excellent then Cancel (Normal
+  kept); Excellent with Done; Good without shadow with Done; final check.
+  Every saved profile and every Options screen after relaunch matched.
+- **LAN**: `MCR_QA_LAN_CAR_GRAPHICS=0,2` and `=2,0` ran the paired Versus
+  case (two rounds, 3,902 and about 1,400 ticks). Both passed the journal
+  check, which compares every shared record, pause, award and ledger
+  between peers. The setting is not in simulation state, the RNG, the
+  protocol or the checkpoint digest.

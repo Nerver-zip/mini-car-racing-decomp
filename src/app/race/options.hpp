@@ -1,5 +1,7 @@
 #pragma once
 
+#include "mcr/render/sample_grid.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -71,5 +73,11 @@ struct Options {
 [[nodiscard]] Options parse_options(int argc, char **argv);
 [[nodiscard]] Options frontend_options(const RaceLaunch &race, const std::filesystem::path &dat,
                                        const std::filesystem::path &font);
+// The race mesh sample grid for the stored "Car Graphics" setting, after the
+// Time Trial override (render::race_view_car_graphics).
+[[nodiscard]] constexpr render::SampleGrid race_sample_grid(const Options &options) noexcept {
+    return render::SampleGrid::for_level(render::race_view_car_graphics(
+        static_cast<std::uint32_t>(options.car_graphics), options.time_trial));
+}
 
 } // namespace mcr::app::race

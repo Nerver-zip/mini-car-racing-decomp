@@ -74,6 +74,7 @@ add_test(NAME texture-bank COMMAND mcr_texture_bank_tests
 
 mcr_unit_test(render/time_trial_hud mcr_core)
 mcr_unit_test(render/sample_bounds mcr_vehicle_render_data)
+mcr_unit_test(render/sample_grid mcr_vehicle_render_data)
 mcr_unit_test(render/destruction_effect mcr_vehicle_render_data)
 mcr_unit_test(simulation/time_trial_session mcr_vehicle_simulation)
 mcr_unit_test(simulation/course_segment_crossing mcr_vehicle_simulation)

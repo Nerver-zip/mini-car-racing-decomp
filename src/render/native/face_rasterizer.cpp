@@ -101,9 +101,11 @@ SampleBounds NativeRenderer::Impl::FaceRasterizer::draw(const GpuScene *car_scen
                 const auto native_x = static_cast<double>(point.x_16_16) / 65'536.0;
                 const auto native_y = static_cast<double>(point.y);
                 const auto native_z = static_cast<double>(point.z_16_16) / 65'536.0;
-                screen_x = static_cast<double>(projection->bounds.x_origin) * 2.0 + native_x;
+                screen_x = static_cast<double>(projection->bounds.x_origin) *
+                               (race_projection_enabled ? race_samples.horizontal : 2) +
+                           native_x;
                 screen_y = static_cast<double>(projection->bounds.y_origin) *
-                               (race_projection_enabled ? race_rows : 2) +
+                               (race_projection_enabled ? race_samples.vertical : 2) +
                            native_y;
                 const auto z_range = std::max(native_max_z - native_min_z, 1.0);
                 const auto normalized_depth = (native_z - native_min_z) / z_range;
@@ -171,7 +173,8 @@ SampleBounds NativeRenderer::Impl::FaceRasterizer::draw(const GpuScene *car_scen
 
         const auto raster = rasterize_native_projected_polygon(
             std::span<const NativeProjectedVertex>(projected.data(), face.corner_count),
-            render_width, race_projection_enabled ? world_height * race_rows : render_height);
+            render_width,
+            race_projection_enabled ? world_height * race_samples.vertical : render_height);
         if (!std::holds_alternative<std::vector<NativeScanlineSpan>>(raster)) {
             throw std::runtime_error(
                 "native scanline preview encountered an unsupported projected face");
@@ -192,11 +195,12 @@ SampleBounds NativeRenderer::Impl::FaceRasterizer::draw(const GpuScene *car_scen
 
         for (const auto &span : spans) {
             bool span_visible = !race_projection_enabled || !visibility_runs;
+            const auto visibility_y = span.y / race_samples.vertical;
             for (auto x = static_cast<std::int32_t>(span.left_x); x < span.right_x; ++x) {
                 std::uint16_t run_code = 0;
                 if (race_projection_enabled && visibility_runs) {
-                    const auto code = native_visibility_mode1_code(*visibility_runs, visibility_top,
-                                                                   x, span.y / race_rows);
+                    const auto code = native_visibility_sample_code(
+                        *visibility_runs, visibility_top, x, visibility_y, race_samples.horizontal);
                     if (!code || (*code & visibility_mask) != 0U) continue;
                     run_code = *code;
                     span_visible = true;
@@ -256,7 +260,7 @@ SampleBounds NativeRenderer::Impl::FaceRasterizer::draw(const GpuScene *car_scen
 
 void NativeRenderer::Impl::FaceRasterizer::composite_car(
     std::span<std::uint16_t> pixels, bool opaque, SampleBounds bounds) const {
-    bounds.composite(pixels,surface_width,race_rows,supersample_pixels,covered,opaque);
+    bounds.composite(pixels, surface_width, race_samples, supersample_pixels, covered, opaque);
 }
 
 } // namespace mcr::render

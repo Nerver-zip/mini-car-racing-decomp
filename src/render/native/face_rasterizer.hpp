@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mcr/render/sample_bounds.hpp"
+#include "mcr/render/sample_grid.hpp"
 #include "renderer_impl.hpp"
 
 #include <array>
@@ -25,7 +26,8 @@ struct NativeRenderer::Impl::FaceRasterizer {
     int render_width;
     int render_height;
     int world_height;
-    int race_rows;
+    // Race sample grid; the picker path keeps 2x2.
+    SampleGrid race_samples;
     double native_min_z;
     double native_max_z;
     const NativePixelFormat &pixel_format;

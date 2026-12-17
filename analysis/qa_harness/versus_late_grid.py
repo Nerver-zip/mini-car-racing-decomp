@@ -18,14 +18,26 @@ class Grid:
     seed: int
     defaults: bool = False
     effects: bool = False
+    # MCR-17: profile Car Graphics, 0 Normal, 1 Good (the reference), 2 Excellent.
+    car_graphics: int = 1
 
     def __post_init__(self):
         vc.require(type(self.seed) is int and 0 <= self.seed < 2**32, "expected a uint32 seed")
         vc.require(not (self.defaults and self.effects), "effects requires the Hard grid")
+        vc.require(self.car_graphics in (0, 1, 2), "car graphics must be 0, 1 or 2")
+        vc.require(self.car_graphics == 1 or self.effects, "car graphics requires effects")
+
+    def seed_profile(self):
+        """The synthetic profile; Good keeps the original contract unchanged."""
+        if self.car_graphics == 1:
+            return vc.SEED
+        return dict(vc.SEED, car_graphics=self.car_graphics)
 
     def run_name(self, repeat=False):
         name = "defaults" if self.defaults else "hard"
-        suffix = ("-effects" if self.effects else "") + ("-repeat" if repeat else "")
+        suffix = (("-effects" if self.effects else "") +
+                  ("" if self.car_graphics == 1 else f"-cg{self.car_graphics}") +
+                  ("-repeat" if repeat else ""))
         return f"cpu-grid-{name}-c0-seed{self.seed}-{END_TICK}{suffix}"
 
     def build_plan(self, shim_sha256, repeat=False):
@@ -46,6 +58,10 @@ class Grid:
             version = 3
             config += "SCENE_DUMP=1\n" + "".join(f"CAPTURE={t}\n" for t in EFFECT_TICKS)
             contract.update(effect_ticks=list(EFFECT_TICKS))
+        if self.car_graphics != 1:
+            contract.update(car_graphics=self.car_graphics, seed_profile=self.seed_profile(),
+                            profile_sha256=hashlib.sha256(
+                                vc.load_seeded_profile(self.seed_profile())).hexdigest())
         contract.update(schema=f"mcr.versus-late-grid.v{version}",
                         seed=self.seed, difficulty="medium" if self.defaults else "hard", computer_count=7,
                         expected_money=10000 if self.defaults else 11000, independent_repeat=repeat,
@@ -60,7 +76,10 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--defaults", action="store_true", help="Medium, four laps, $10000")
     mode.add_argument("--effects", action="store_true", help="Hard with scene checkpoints")
+    parser.add_argument("--car-graphics", type=int, choices=(0, 1, 2), default=1,
+                        help="profile Car Graphics for an effects capture (MCR-17)")
     args = parser.parse_args()
-    grid = Grid(args.seed, args.defaults, args.effects)
+    grid = Grid(args.seed, args.defaults, args.effects, args.car_graphics)
     vc.capture_observation(vc.DIRECTORY / grid.run_name(args.repeat),
-                           *grid.build_plan(vc.digest(vc.SHIM_DLL), args.repeat), timeout=720)
+                           *grid.build_plan(vc.digest(vc.SHIM_DLL), args.repeat), timeout=720,
+                           profile=vc.load_seeded_profile(grid.seed_profile()))

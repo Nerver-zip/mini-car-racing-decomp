@@ -83,7 +83,7 @@ void DriveScene::update_ghost_car() {
                   : sample->spin,
         captured_a1_face_orientation_matrix(), captured_a1_light,
         qa_target ? render::original_render_angle(sample->pitch) : sample->pitch,
-        qa_target ? render::original_render_angle(sample->roll) : sample->roll, viewer.sample_rows);
+        qa_target ? render::original_render_angle(sample->roll) : sample->roll, viewer.samples);
     const auto *pose = std::get_if<render::NativePickerProjection>(&pose_result);
     if (!pose)
         return;
@@ -100,7 +100,8 @@ void DriveScene::update_ghost_car() {
         const auto &b = ghost.projection.bounds;
         auto runs = render::build_native_visibility_runs(
             viewer.course.visibility->grid(),
-            {b.x_origin, b.y_origin, b.x_origin + b.width / 2, b.y_origin + b.height},
+            {b.x_origin, b.y_origin, b.x_origin + b.width / viewer.samples.horizontal,
+             b.y_origin + b.height},
             viewer.course.camera[0], viewer.course.camera[1]);
         if (auto *decoded = std::get_if<render::NativeVisibilityRuns>(&runs)) {
             ghost.visibility = std::move(*decoded);
@@ -211,7 +212,7 @@ void DriveScene::update_versus_opponents(std::size_t subject_row, bool include_s
             render::original_visual_wheel_angle(state.visual_steer_angle, 1.3F),
             render::original_visual_wheel_angle(state.wheel_spin, 2.0),
             captured_a1_face_orientation_matrix(), captured_a1_light, angles.pitch, angles.roll,
-            viewer.sample_rows);
+            viewer.samples);
         const auto *pose = std::get_if<render::NativePickerProjection>(&pose_result);
         if (!pose)
             continue;
@@ -260,7 +261,8 @@ void DriveScene::update_versus_opponents(std::size_t subject_row, bool include_s
             const auto &bounds = opponent.projection.bounds;
             auto runs = render::build_native_visibility_runs(
                 viewer.course.visibility->grid(),
-                {bounds.x_origin, bounds.y_origin, bounds.x_origin + bounds.width / 2,
+                {bounds.x_origin, bounds.y_origin,
+                 bounds.x_origin + bounds.width / viewer.samples.horizontal,
                  bounds.y_origin + bounds.height},
                 viewer.course.camera[0], viewer.course.camera[1]);
             auto *decoded = std::get_if<render::NativeVisibilityRuns>(&runs);

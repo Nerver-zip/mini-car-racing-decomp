@@ -112,10 +112,11 @@ void NativeRenderer::Impl::draw_scanline_preview(
     const auto surface_height = race_projection_enabled && background_texture != 0U
                                     ? static_cast<int>(background_height)
                                     : viewport_height;
-    const auto render_width = surface_width * 2;
-    const int race_rows = race_projection_enabled ? race_projection_input->vertical_samples : 1;
-    const auto render_height =
-        race_projection_enabled ? surface_height * race_rows : surface_height * 2;
+    // The race grid follows the car graphics level; the picker draws 2x2.
+    const SampleGrid race_samples =
+        race_projection_enabled ? race_projection_input->samples : kExcellentSamples;
+    const auto render_width = surface_width * race_samples.horizontal;
+    const auto render_height = surface_height * race_samples.vertical;
     if (surface_width <= 0 || surface_height <= 0 ||
         surface_width > std::numeric_limits<std::int16_t>::max() / 2 ||
         render_height > std::numeric_limits<std::int16_t>::max()) {
@@ -206,7 +207,7 @@ void NativeRenderer::Impl::draw_scanline_preview(
         .render_width = render_width,
         .render_height = render_height,
         .world_height = world_height,
-        .race_rows = race_rows,
+        .race_samples = race_samples,
         .native_min_z = native_min_z,
         .native_max_z = native_max_z,
         .pixel_format = pixel_format,
@@ -295,7 +296,8 @@ void NativeRenderer::Impl::draw_scanline_preview(
             case Kind::debris:
                 for (const auto &pixel : race_debris[i].pixels) {
                     auto &dst = resolved_pixels.at(pixel.index);
-                    dst = native_opaque_car_2x2_rgb565(pixel.samples, dst);
+                    dst = race_debris[i].direct ? pixel.samples[0]
+                                                : native_opaque_car_2x2_rgb565(pixel.samples, dst);
                 }
                 break;
             case Kind::tracer:
@@ -308,7 +310,7 @@ void NativeRenderer::Impl::draw_scanline_preview(
                         resolved_pixels, surface_width, surface_height, mesh.vertices, mesh.faces,
                         mesh.transform, mesh.orientation, mesh.light, mesh.origin,
                         mesh.visibility ? &*mesh.visibility : nullptr, mesh.visibility_top,
-                        mesh.visibility_mask))
+                        mesh.visibility_mask, mesh.samples))
                     throw std::runtime_error("deferred weapon mesh rejected its frame buffer");
                 break;
             }
@@ -335,8 +337,8 @@ void NativeRenderer::Impl::draw_scanline_preview(
         rasterizer.composite_car(resolved_pixels, true, player);
         // Count only this model's coverage, before the overlaid cars
         // reuse the working mask. The split renderer may hide this model.
-        player.each_pixel(surface_width, race_rows, [&](auto, auto first, auto below) {
-            if (covered[first] || covered[first + 1] || covered[below] || covered[below + 1])
+        player.each_pixel(surface_width, race_samples, [&](auto, const auto &at) {
+            if (SampleBounds::any(covered, at))
                 ++scanline_geometry_pixels;
         });
         player.clear(covered, render_width);
@@ -364,8 +366,8 @@ void NativeRenderer::Impl::draw_scanline_preview(
                                      resolved_pixels, surface_width, 0U, 0U, pixel_format))
             throw std::runtime_error(
                 "native 2x RGB565 scanline resolve rejected its frame buffers");
-        player.each_pixel(surface_width, 2, [&](auto, auto first, auto below) {
-            if (covered[first] || covered[first + 1] || covered[below] || covered[below + 1])
+        player.each_pixel(surface_width, kExcellentSamples, [&](auto, const auto &at) {
+            if (SampleBounds::any(covered, at))
                 ++scanline_geometry_pixels;
         });
     }

@@ -97,7 +97,8 @@ struct RaceLaunch {
     std::size_t model{};
     std::size_t paint{};
     unsigned master_volume{};
-    CarGraphicsQuality car_graphics{};
+    // Value-initialized launches use the frontend default, Good.
+    CarGraphicsQuality car_graphics{CarGraphicsQuality::good};
     bool realistic_car_shadow{};
     FrontendRaceRecord record;
 

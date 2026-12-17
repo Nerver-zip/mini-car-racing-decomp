@@ -25,6 +25,10 @@ struct WorldVisuals {
     std::optional<simulation::FunObjectiveCandidate> ground_flag;
     std::vector<simulation::FunInitialPickup> refill_items;
     std::vector<simulation::FunFrontProjectileWorld::Shot> projectile_shots;
+    // How the last frame drew its projectiles; QA capture state only.
+    struct ProjectileDraws {
+        std::size_t meshes{}, shadows{}, markers{};
+    } projectile_draws;
     std::vector<simulation::FunRearMineWorld::Mine> rear_mines;
     bool flag_placement_failed{};
     bool flag_carried{};

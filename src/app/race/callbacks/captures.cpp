@@ -78,6 +78,11 @@ void OriginalDrive::capture(const std::filesystem::path &directory,
               << " camera=" << viewer.course.camera[0] << ',' << viewer.course.camera[1]
               << " vehicle=" << state.pos_x << ',' << state.pos_y << ',' << state.pos_z
               << " yaw=" << state.yaw << " shots=" << drive.visuals.projectile_shots.size() << '\n';
+        // The state file layout is parsed strictly; draw kinds go to the log.
+        std::cerr << "qa_projectile_draws race=" << race << " tick=" << race_tick
+                  << " meshes=" << drive.visuals.projectile_draws.meshes
+                  << " shadows=" << drive.visuals.projectile_draws.shadows
+                  << " markers=" << drive.visuals.projectile_draws.markers << '\n';
         for (const auto &shot : drive.visuals.projectile_shots) {
             const auto p = render::project_original_race_world_point(
                 {shot.motion.position.x, shot.motion.position.y, shot.motion.position.z},
@@ -136,7 +141,7 @@ void OriginalDrive::capture(const std::filesystem::path &directory,
                 const auto &projection = *drive.qa_target_projection;
                 trace << "target_projection=" << projection.bounds.x_origin << ','
                       << projection.bounds.y_origin << ',' << projection.bounds.width << ','
-                      << projection.bounds.height << " rows=" << projection.vertical_samples
+                      << projection.bounds.height << " rows=" << projection.samples.vertical
                       << '\n';
                 for (std::size_t i = 0; i < projection.vertices.size(); ++i) {
                     const auto &vertex = projection.vertices[i];

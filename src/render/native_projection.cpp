@@ -650,7 +650,7 @@ namespace {
     const NativeWheelAssembly* face_normal_wheels,
     std::optional<std::array<std::int32_t, 3U>> light,
     bool reference_anchor_is_model_origin,
-    std::int32_t vertical_samples = 1) {
+    SampleGrid samples = {}) {
     const bool race = projection_mode == 1;
     if (payload.header_word_count < 10U || payload.header_words[1U] != 1U) {
         return NativePickerProjectionError::invalid_source_geometry;
@@ -770,8 +770,9 @@ namespace {
         reference_anchor[row] = static_cast<std::int32_t>(sum / 4);
     }
 
+    // FUN_00413700 passes the renderer level as the alignment mode.
     auto projection_result = normalize_projected_points(
-        transformed, vertical_samples == 2 ? 2 : projection_mode,
+        transformed, race ? samples.level() : projection_mode,
         race ? &reference_anchor : nullptr);
     auto* projection = std::get_if<NativePickerProjection>(&projection_result);
     if (projection == nullptr) return projection_result;
@@ -782,7 +783,7 @@ namespace {
                               wheel_spin_radians, light)) {
         return NativePickerProjectionError::invalid_source_geometry;
     }
-    projection->vertical_samples = vertical_samples == 2 ? 2 : 1;
+    projection->samples = samples;
     return projection_result;
 }
 
@@ -799,12 +800,12 @@ NativePickerProjectionResult project_native_race_vehicle_zero_angle(
     const NativeWheelAssembly* face_normal_wheels,
     std::optional<std::array<std::int32_t, 3U>> light,
     bool reference_anchor_is_model_origin,
-    std::int32_t vertical_samples) {
+    SampleGrid samples) {
     return project_native_vehicle(
         1, payload, zero_angle_wheels, row_major_main_matrix,
         z_alignment_reference, native_face_orientation_matrix,
         steering_radians, wheel_spin_radians, face_normal_wheels, light,
-        reference_anchor_is_model_origin, vertical_samples);
+        reference_anchor_is_model_origin, samples);
 }
 
 NativePickerProjectionResult project_native_picker_vehicle(
@@ -834,7 +835,7 @@ NativePickerProjectionResult project_native_race_vehicle_pose(
     std::optional<std::array<std::int32_t, 3U>> light,
     double pitch_radians,
     double roll_radians,
-    std::int32_t vertical_samples) {
+    SampleGrid samples) {
     if (!std::isfinite(heading_radians) ||
         !std::isfinite(steering_radians) ||
         !std::isfinite(wheel_spin_radians) ||
@@ -864,11 +865,10 @@ NativePickerProjectionResult project_native_race_vehicle_pose(
         heading_radians, pitch_radians, roll_radians);
     auto posed_main_matrix = multiply_row_major_4x4(
         row_major_main_matrix, pose_matrix);
-    // The renderer scales screen y before the 8.8 quantization (0x4134eb).
-    if (vertical_samples == 2) {
-        for (std::size_t column = 4U; column < 8U; ++column)
-            posed_main_matrix[column] *= 2.0F;
-    }
+    // The renderer scales the screen axes before the 8.8 quantization
+    // (0x4134cf..0x4134f6). The captured matrix carries the level-1 grid:
+    // x doubled, y not. Scaling a float row by a power of two is exact.
+    scale_race_sample_rows(std::span<float, 16U>{posed_main_matrix}, samples);
     std::array<float, 16U> posed_face_orientation_matrix{};
     std::span<const float> posed_face_orientation_view;
     if (native_face_orientation_matrix.size() >= 16U) {
@@ -879,7 +879,33 @@ NativePickerProjectionResult project_native_race_vehicle_pose(
     return project_native_race_vehicle_zero_angle(
         payload, zero_angle_wheels, posed_main_matrix, z_alignment_reference,
         posed_face_orientation_view, steering_radians, wheel_spin_radians,
-        nullptr, light, true, vertical_samples);
+        nullptr, light, true, samples);
+}
+
+void scale_race_sample_rows(std::span<float, 16U> row_major,
+                            SampleGrid samples) noexcept {
+    for (std::size_t row = 0U; row < 2U; ++row)
+        for (std::size_t column = 0U; column < 4U; ++column)
+            row_major[row * 4U + column] *= samples.row_scale_from_good(row);
+}
+
+bool apply_native_main_viewport_mode0(
+    NativePickerProjection& projection,
+    std::int32_t viewport_width,
+    std::int32_t viewport_height,
+    std::int32_t offset_x,
+    std::int32_t offset_y) noexcept {
+    auto& bounds = projection.bounds;
+    // 0x4156d4..0x41573a: origin = offset + bounds origin, in pixels. The
+    // original adds it to every vertex; native vertices stay relative to
+    // the bounds origin, which the rasterizer adds back.
+    bounds.x_origin = wrap_add(bounds.x_origin, offset_x);
+    bounds.y_origin = wrap_add(bounds.y_origin, offset_y);
+    // 0x41571a..0x41576f: signed rejects, in this order.
+    if (wrap_add(bounds.y_origin, bounds.height) < 0) return false;
+    if (wrap_add(bounds.x_origin, bounds.width) < 0) return false;
+    if (bounds.x_origin >= viewport_width) return false;
+    return bounds.y_origin < viewport_height;
 }
 
 bool apply_native_main_viewport_mode1(

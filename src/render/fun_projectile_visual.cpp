@@ -62,7 +62,7 @@ std::array<float, 16U> original_weapon_mesh_view_basis(
 
 std::optional<OriginalWeaponMeshProjection> project_original_weapon_mesh_mode1(
     std::span<const std::array<std::int32_t, 3U>> vertices,
-    std::span<const std::int32_t, 12U> transform) {
+    std::span<const std::int32_t, 12U> transform, SampleGrid samples) {
     if (vertices.empty()) return std::nullopt;
     OriginalWeaponMeshProjection result;
     result.vertices.reserve(vertices.size());
@@ -83,11 +83,14 @@ std::optional<OriginalWeaponMeshProjection> project_original_weapon_mesh_mode1(
         min_x = std::min(min_x, v[0]);
         max_y = std::max(max_y, v[1]);
     }
-    // Arithmetic flooring and alignment follow 0x413ceb..0x413d2d.
+    // Arithmetic flooring and alignment follow 0x413ceb..0x413d4a: an odd x
+    // origin moves left unless the level is 0, an odd y origin moves up only
+    // at level 2.
     auto left = static_cast<std::uint32_t>(min_x) & 0xffff0000U;
-    if ((left & 0x10000U) != 0U) left -= 0x10000U;
+    if (samples.level() != 0 && (left & 0x10000U) != 0U) left -= 0x10000U;
     auto top = static_cast<std::uint32_t>(max_y) & 0xffff0000U;
     if ((static_cast<std::uint32_t>(max_y) & 0xffffU) != 0U) top += 0x10000U;
+    if (samples.level() == 2 && (top & 0x10000U) != 0U) top += 0x10000U;
     const auto left_signed = std::bit_cast<std::int32_t>(left);
     const auto top_signed = std::bit_cast<std::int32_t>(top);
     result.bounds_origin = {left_signed >> 16, -(top_signed >> 16)};
@@ -107,14 +110,18 @@ bool rasterize_original_flat_weapon_mesh_mode1(
     std::array<std::int32_t, 3U> light,
     std::array<std::int32_t, 2U> screen_origin,
     const NativeVisibilityRuns* visibility, std::int32_t visibility_top,
-    std::uint16_t visibility_mask) {
-    if (width <= 0 || height <= 0 || width > 16383 || height > 32767 ||
+    std::uint16_t visibility_mask, SampleGrid samples) {
+    if (width <= 0 || height <= 0 || width > 16383 || height * samples.vertical > 32767 ||
         static_cast<std::uint64_t>(width) * height != pixels.size()) return false;
-    const auto projection = project_original_weapon_mesh_mode1(vertices, transform);
+    const auto projection = project_original_weapon_mesh_mode1(vertices, transform, samples);
     if (!projection) return false;
-    const std::int64_t left = static_cast<std::int64_t>(screen_origin[0]) +
-                              projection->bounds_origin[0] / 2;
-    const std::int64_t top = static_cast<std::int64_t>(screen_origin[1]) +
+    const auto columns = samples.horizontal;
+    const auto rows = samples.vertical;
+    // FUN_004156c0 places the aligned origin at the screen offset scaled to
+    // the grid; the origins are multiples of the grid at levels 1 and 2.
+    const std::int64_t left = static_cast<std::int64_t>(screen_origin[0]) * columns +
+                              projection->bounds_origin[0];
+    const std::int64_t top = static_cast<std::int64_t>(screen_origin[1]) * rows +
                              projection->bounds_origin[1];
     struct Face {
         std::array<NativeProjectedVertex, 4U> vertices{};
@@ -145,7 +152,7 @@ bool rasterize_original_flat_weapon_mesh_mode1(
         std::array<std::int32_t, 4U> depths{};
         for (std::size_t j = 0; j < face.corner_count; ++j) {
             const auto& v = projection->vertices[face.vertices[j]];
-            const auto x = static_cast<std::int64_t>(v[0]) + left * 2 * 65536;
+            const auto x = static_cast<std::int64_t>(v[0]) + left * 65536;
             const auto y = static_cast<std::int64_t>(v[1] >> 16) + top;
             if (x < std::numeric_limits<std::int32_t>::min() || x > std::numeric_limits<std::int32_t>::max() ||
                 y < std::numeric_limits<std::int16_t>::min() || y > std::numeric_limits<std::int16_t>::max()) return false;
@@ -158,30 +165,45 @@ bool rasterize_original_flat_weapon_mesh_mode1(
     std::stable_sort(prepared.begin(), prepared.end(), [](const Face& a, const Face& b) {
         return a.depth != b.depth ? a.depth < b.depth : a.order > b.order;
     });
-    const auto sample_width = static_cast<std::size_t>(width) * 2U;
-    std::vector<std::uint16_t> samples(pixels.size() * 2U);
+    const auto sample_width = static_cast<std::size_t>(width) * static_cast<std::size_t>(columns);
+    const auto sample_height = height * rows;
+    std::vector<std::uint16_t> buffer(sample_width * static_cast<std::size_t>(sample_height));
+    std::vector<std::uint8_t> covered(samples.resolved() ? 0U : buffer.size());
     for (const auto& face : prepared) {
         const auto raster = rasterize_native_projected_polygon(
-            {face.vertices.data(), face.count}, width * 2, height);
+            {face.vertices.data(), face.count}, width * columns, sample_height);
         const auto* spans = std::get_if<std::vector<NativeScanlineSpan>>(&raster);
         if (!spans) return false;
         for (const auto& span : *spans) {
-            if (span.y < 0 || span.y >= height) continue;
-            for (auto x = std::max<int>(0, span.left_x); x < std::min<int>(width * 2, span.right_x); ++x) {
+            if (span.y < 0 || span.y >= sample_height) continue;
+            for (auto x = std::max<int>(0, span.left_x);
+                 x < std::min<int>(width * columns, span.right_x); ++x) {
                 std::uint16_t code = 0U;
                 if (visibility) {
-                    const auto run = native_visibility_mode1_code(*visibility, visibility_top, x, span.y);
+                    const auto run = native_visibility_sample_code(
+                        *visibility, visibility_top, x, span.y / rows, columns);
                     if (!run || (*run & visibility_mask) != 0U) continue;
                     code = *run;
                 }
-                samples[static_cast<std::size_t>(span.y) * sample_width + x] =
-                    destruction_visibility_run_shadowed(code) ? face.shadow : face.color;
+                const auto at = static_cast<std::size_t>(span.y) * sample_width +
+                                static_cast<std::size_t>(x);
+                buffer[at] = destruction_visibility_run_shadowed(code) ? face.shadow : face.color;
+                if (!covered.empty()) covered[at] = 1U;
             }
         }
     }
+    if (!samples.resolved()) {
+        // Level 0 writes the target directly (0x41389d..0x4138c2).
+        for (std::size_t i = 0; i < pixels.size(); ++i)
+            if (covered[i] != 0U) pixels[i] = buffer[i];
+        return true;
+    }
+    if (rows == 2)
+        return resolve_native_2x_rgb16(buffer, sample_width, static_cast<std::size_t>(sample_height),
+                                       pixels, width, 0U, 0U, format);
     std::vector<std::uint32_t> pairs(pixels.size());
     for (std::size_t i = 0; i < pairs.size(); ++i)
-        pairs[i] = samples[2U * i] | (static_cast<std::uint32_t>(samples[2U * i + 1U]) << 16U);
+        pairs[i] = buffer[2U * i] | (static_cast<std::uint32_t>(buffer[2U * i + 1U]) << 16U);
     return resolve_native_2x1_rgb16(pairs, width, height, pixels, width, 0U, 0U, format);
 }
 

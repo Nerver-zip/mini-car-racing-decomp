@@ -128,7 +128,7 @@ void DriveScene::project_vehicle(const simulation::OriginalVehicleState &active_
         viewer.vehicle.payload, *viewer.vehicle.mesh.native_wheels, captured_a1_main_matrix(),
         viewer.vehicle.prepared_race_body_source->z_alignment_reference, body_angles.heading,
         visual_wheel_steer, visual_wheel_spin, captured_a1_face_orientation_matrix(),
-        captured_a1_light, body_angles.pitch, body_angles.roll, viewer.sample_rows);
+        captured_a1_light, body_angles.pitch, body_angles.roll, viewer.samples);
     const auto *pose = std::get_if<render::NativePickerProjection>(&pose_result);
     if (!pose) {
         throw std::runtime_error("inferred A1 vehicle pose could not be projected");
@@ -171,9 +171,10 @@ void DriveScene::project_vehicle(const simulation::OriginalVehicleState &active_
     viewer.renderer.clear_race_visibility();
     if (viewer.course.visibility) {
         const auto &bounds = viewer.active_race_projection->bounds;
-        const int centre_x = bounds.x_origin + bounds.width / 4;
-        // Bounds height is in sample rows.
-        const int rows_height = bounds.height / viewer.sample_rows;
+        // Bounds are in samples (FUN_00413700 divides them, 0x413771..0x413792).
+        const int columns_width = bounds.width / viewer.samples.horizontal;
+        const int centre_x = bounds.x_origin + columns_width / 2;
+        const int rows_height = bounds.height / viewer.samples.vertical;
         const int centre_y = bounds.y_origin + rows_height / 2;
         hud.arrow_x = static_cast<double>(centre_x);
         hud.arrow_y = static_cast<double>(centre_y);
@@ -194,7 +195,7 @@ void DriveScene::project_vehicle(const simulation::OriginalVehicleState &active_
         }
         auto visibility_result = render::build_native_visibility_runs(
             viewer.course.visibility->grid(),
-            {bounds.x_origin, bounds.y_origin, bounds.x_origin + bounds.width / 2,
+            {bounds.x_origin, bounds.y_origin, bounds.x_origin + columns_width,
              bounds.y_origin + rows_height},
             viewer.course.camera[0], viewer.course.camera[1]);
         const auto *visibility = std::get_if<render::NativeVisibilityRuns>(&visibility_result);

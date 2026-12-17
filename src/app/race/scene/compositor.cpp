@@ -54,10 +54,13 @@ void RaceCompositor::compose() {
 }
 
 void RaceCompositor::draw_projectile_shadows() {
+    visuals.projectile_draws.shadows = 0U;
     // Type-0 projectile ground shadows are drawn in the original
-    // shadow pass before vehicle and projectile models (r139).
+    // shadow pass before vehicle and projectile models (r139). The shadow
+    // projection undoes the level's sample scale (0x413ad9..0x413af0), so
+    // the same unscaled transform serves every Car Graphics level.
     if ((art.swarmer_mesh || art.missile_mesh || art.homing_mesh || art.emp_missile_mesh) &&
-        viewer.sample_rows == 1 && viewer.course.visibility) {
+        viewer.course.visibility) {
         for (const auto &projectile : visuals.projectile_shots) {
             const auto &mesh = projectile.weapon_id == 5   ? art.swarmer_mesh
                                : projectile.weapon_id == 3 ? art.missile_mesh
@@ -122,6 +125,7 @@ void RaceCompositor::draw_projectile_shadows() {
                     composited_raster_pixels, static_cast<std::int32_t>(viewer.course.raster.width),
                     static_cast<std::int32_t>(viewer.course.raster.height), polygon, *runs, top,
                     projectile.layer == 0 ? 7U : 5U, color);
+                ++visuals.projectile_draws.shadows;
             }
         }
     }

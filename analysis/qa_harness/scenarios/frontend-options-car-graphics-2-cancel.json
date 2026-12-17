@@ -1,0 +1,62 @@
+{
+  "name": "frontend-options-car-graphics-2-cancel",
+  "initial_profile": "relaunch of step 1 (Normal, shadow on)",
+  "reference_language": "english",
+  "startup": "skip intro with Escape",
+  "profile": "profile.ini",
+  "cleanup": "the session quits through the main menu; private Xvfb session",
+  "steps": [
+    {
+      "action": "key",
+      "expect": "main_menu",
+      "capture": "main",
+      "key": "Escape"
+    },
+    {
+      "action": "click",
+      "expect": "options",
+      "capture": "options_relaunch_normal",
+      "x": 80,
+      "y": 240
+    },
+    {
+      "action": "click",
+      "expect": "options",
+      "capture": "excellent_pending",
+      "x": 90,
+      "y": 183
+    },
+    {
+      "action": "click",
+      "expect": "main_menu",
+      "capture": "main_after_cancel",
+      "x": 90,
+      "y": 359
+    },
+    {
+      "action": "click",
+      "expect": "options",
+      "capture": "options_after_cancel",
+      "x": 80,
+      "y": 240
+    },
+    {
+      "action": "click",
+      "expect": "main_menu",
+      "capture": "main_again",
+      "x": 90,
+      "y": 359
+    },
+    {
+      "action": "click",
+      "expect": "exit",
+      "x": 80,
+      "y": 412
+    }
+  ],
+  "expected_final_state": "exit",
+  "expected_settings": {
+    "car_graphics": 0,
+    "shadow": 2
+  }
+}

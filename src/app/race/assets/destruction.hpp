@@ -83,7 +83,7 @@ build_destruction_geometry(const DestructionMeshArray &executable_meshes,
     std::span<const render::DestructionParticle> particles, std::span<const float, 16U> main_matrix,
     std::span<const float, 16U> face_orientation_matrix, std::array<std::int32_t, 3U> light,
     std::span<const float, 16U> projection_matrix, std::array<float, 2U> course_offsets,
-    std::array<std::int32_t, 2U> raster_camera, std::size_t sample_rows,
+    std::array<std::int32_t, 2U> raster_camera, render::SampleGrid samples,
     std::vector<render::NativeRaceDebris> *deferred = nullptr, std::int32_t owner_depth = 0);
 
 } // namespace mcr::app::race
