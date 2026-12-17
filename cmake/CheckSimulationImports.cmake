@@ -5,6 +5,9 @@
 # (original_volume.hpp: log2, pow); it never feeds simulation state.
 # ALLOWED lists names a target may import (AArch64: sqrtl, see Tests.cmake).
 # Usage: cmake -DNM=<nm> -DLIBRARY=<archive> [-DALLOWED=a;b] -P CheckSimulationImports.cmake
+# Script mode sets no policies: without this, CMake 3.x reads IN_LIST
+# below as an unknown argument (CMake 4 defaults it to NEW).
+cmake_policy(VERSION 3.21)
 set(exempt_objects combat_cues.cpp.o combat_cues.cpp.obj)
 execute_process(COMMAND "${NM}" -A -u "${LIBRARY}" OUTPUT_VARIABLE symbols
                 RESULT_VARIABLE result)
