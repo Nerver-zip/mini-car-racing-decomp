@@ -31,17 +31,19 @@ the original.
 | `mini-car-racing-<version>-linux-x86_64.tar.gz` | `mcr-linux:24.04` (Ubuntu 24.04, GCC 13.3, glibc 2.39, SDL 3.4.22) | glibc 2.39 (Ubuntu 24.04 LTS) with X11 or Wayland and OpenGL 3.3 | `mini-car-racing`, `lib/libSDL3.so.0`, `data/`, `README.txt`, `NOTICES.txt`, `BUILD-INFO.txt` |
 
 Tested artifacts, built from commit
-`733f68c6e60fb3572f55a27a38d71b33f56f6543` (local `dist/`, not published):
+`53975ed9659004a6511613c62cf29c4acd9bcd2d` (local `dist/`, not published).
+Linux code is unchanged since the certified 733f68c: `cmake --build
+--preset core` has no work to do at 53975ed.
 
 | File | SHA-256 |
 | --- | --- |
-| `mini-car-racing-0.1.0-research-733f68c6e60f-windows-x86_64.zip` | `ccc7bcb6b25ed0c55fd0b1f932e9007bab251e8d71291cdcb83b2818929be532` |
-| ↳ `mini-car-racing.exe` | `25b5234f3e60acb1f7779e6ab05b6f66d080348f3a327c2ff07e1863c606d86c` |
+| `mini-car-racing-0.1.0-research-53975ed96590-windows-x86_64.zip` | `aa6c532b36dbc905f2eb379bc7a093ea23a28b102c5bd2951c625a9b74e1dee9` |
+| ↳ `mini-car-racing.exe` | `fa129ee2c508465dadbd221f7c2d9977103839cd09f97a1a6d6c988a94c77d65` |
 | ↳ `SDL3.dll` | `40f56011c81eb3512cd75576dc7ced2db20f4a49290a0e1b8e36129cff3cceda` |
-| `mini-car-racing-0.1.0-research-733f68c6e60f-linux-x86_64.tar.gz` | `7f7b75a605c591189bada186961216e3a9329112b50ef5caa99db5ff92842982` |
-| ↳ `mini-car-racing` | `ee66472fe72e3bbc11d79808d141d76f8582cd9f6b6981cfb18e29f30e7b5bf2` |
+| `mini-car-racing-0.1.0-research-53975ed96590-linux-x86_64.tar.gz` | `c2be10ba98f0d7e3753b471144c5d72c06f57adcefbc3e39a30c9b02b6191df9` |
+| ↳ `mini-car-racing` | `16f0746d2fd3e74091ca9c71760dcf75672fa9445cecdf8dca7fd95df2cb4cee` |
 | ↳ `lib/libSDL3.so.0` | `995895ceaf27d682a412a63dd09bef432fed641d3676fad9cd24a985f9230d97` |
-| `mini-car-racing-0.1.0-research-733f68c6e60f-windows-x86_64-tests.zip` (113 asset-free test programs) | `175745e7e24929279ce63a664e05fb3b7af26af43d6330ffc29bfbd46d04d2d1` |
+| `mini-car-racing-0.1.0-research-53975ed96590-windows-x86_64-tests.zip` (113 asset-free test programs) | `ecba2aa261059554351c71c26e9f8f2f0c71dfb7d821822d21470eff04ab45d1` |
 
 Neither package contains game data. The player copies `datfile.dat` and
 `AsphaltDuell.exe` from the Asphalt Duell CD into `data/`, or passes
@@ -121,7 +123,7 @@ server. **Native Windows** has not been run (see the gaps).
 
 | Check | Windows package | Linux package |
 | --- | --- | --- |
-| Launch outside the checkout, path with spaces and non-ASCII characters (final artifacts at 733f68c, unpacked under `/var/tmp/mcr18-pkgtest`) | Wine: `…/Jogos de Corrida ü/mini car racing é/` | Ubuntu 24.04.5 container (read-only package mount) and Arch host: `…/Jogo de Corrida é/` |
+| Launch outside the checkout, path with spaces and non-ASCII characters (final artifacts at 53975ed, unpacked under `/var/tmp/mcr18-pkgtest`) | Wine: `…/Jogos de Corrida ü/mini car racing é/` | Ubuntu 24.04.5 container (read-only package mount) and Arch host: `…/Jogo de Corrida é/` |
 | Dynamic dependencies | `objdump -p`: system DLLs and `SDL3.dll` only | `ldd` on Ubuntu 24.04: bundled `libSDL3.so.0` through RUNPATH, glibc; highest symbol GLIBC_2.38 |
 | Intro, menus, Versus race to Results, second race, return to menu (`mcr-versus-frontend-smoke.py --finish`) | PASS under Wine | PASS on Ubuntu 24.04.5 (no compiler, no SDL installed) and on Arch (glibc 2.44) |
 | Race frames at ticks 100, 380, 410, 480, 1800, 2950 and 3000 | byte-identical to the Linux package on Ubuntu and Arch (same input script) | byte-identical to the Windows package |
@@ -168,6 +170,17 @@ tick record, the pause ticks, the awards and the ledger between peers,
 then the timing limits (p95 frame ≤130 ms, p99 wait ≤100 ms, max wait
 ≤750 ms, ≥110 Hz).
 
+Final artifacts (53975ed), Versus with finish, awards and a rematch
+with pause and resume, on a quiet machine:
+
+| Host | Guest | Race 1 | Rematch |
+| --- | --- | --- | --- |
+| Linux | Windows | PASS, 3,902 ticks, 120 Hz, p95 48/48 ms, max wait 22 ms | PASS, 1,400 ticks |
+| Windows | Linux | PASS, 3,902 ticks, 120 Hz, p95 47/42 ms, max wait 8 ms | PASS, 1,408 ticks |
+| Windows | Windows | PASS, 3,902 ticks, 120 Hz, p95 49/49 ms, max wait 24 ms | PASS, 1,428 ticks |
+
+Earlier builds of this branch (47a77b2, 733f68c), same simulation:
+
 | Case | Host | Guests | Result |
 | --- | --- | --- | --- |
 | Versus, finish, awards, rematch with pause and resume | Windows | Linux | PASS. Race 1: 3,902 ticks, 117 Hz, p95 53/58 ms |
@@ -195,7 +208,7 @@ their own.
 | Deterministic math self-test digest `ba6e300894d16d37` | Arch GCC 16, Ubuntu GCC 13, MinGW GCC 13 (Wine), Clang 23, NDK Clang (ARM64, qemu) |
 | Certification suite on `build/core` at 733f68c, the last commit that changes code built on Linux (Linux, against original captures) | `certified=true`, unfiltered: 148 of 148 passed, 0 invalid, 0 diverged, 0 skipped (also at 47a77b2). 25 cases use the strict original-repeat policy (exact discrete fields, motion 10⁻⁶) and 15 the strict policy; 54 carry an original repeat capture |
 | Cross-build equality on the same suite: every tool call runs the Linux core build and the Windows core build (Wine) with the same arguments and input | 164 of 164 calls byte-identical (223,746,641 bytes of output and 33 written files); suite again `certified=true`, 148 of 148 |
-| Windows test bundle (asset-free CTest programs) under Wine, unzipped to `/var/tmp/…/testes ü/` | 113 of 113 pass at 733f68c, fingerprint `259051f19e1a9626`. Before the fix below, two replay tests failed from this path |
+| Windows test bundle (asset-free CTest programs) under Wine, unzipped to `/var/tmp/…/testes ü/` | 113 of 113 pass at 53975ed, fingerprint `259051f19e1a9626`. Before the fix below, two replay tests failed from this path |
 
 ### Android (arm64-v8a, headless)
 

@@ -138,11 +138,18 @@ mixed-precision long double/double/float probe in the simulation float
 environment, and 2,049 long double transcendental results (including
 the slide yaw). It goes into protocol-2 Hello; a host refuses a
 different value as "Different simulation versions." Measured values:
-`259051f19e1a9626` for the Linux dev build (GCC 16) and the Windows
-player build under Wine (GCC 13), both on the Intel test machine. The
-portable `self_test_digest()` is `ba6e300894d16d37` on every build,
-including ARM64. On ARM64, long double is binary128 and the x87 model
-replaces the instructions, so its fingerprint differs by design.
+`259051f19e1a9626` for the Linux dev build (GCC 16), the Linux package
+(GCC 13) on Ubuntu 24.04 and Arch, the Windows package and the Windows
+test bundle under Wine (MinGW GCC 13), all on the Intel test machine.
+The portable `self_test_digest()` is `ba6e300894d16d37` on every build,
+including ARM64. On ARM64 (NDK r27c, qemu), long double is binary128
+and the x87 model replaces the instructions. Its fingerprint is
+`4ac94648f43e2186`, so an x86 session refuses an ARM64 peer.
+
+The Linux and Windows core tools ran the whole certification suite side
+by side: 164 of 164 calls produced the same bytes (223,746,641 bytes of
+standard output and 33 written files). See the
+[MCR-18 report](../../docs/MCR-18-DESKTOP-REPORT.md#shared-simulation).
 
 ## Unverified
 
