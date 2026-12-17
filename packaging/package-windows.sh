@@ -73,6 +73,11 @@ if [ -n "$unexpected" ]; then
     echo "$unexpected" >&2
     exit 1
 fi
+# The UTF-8 code page manifest lets narrow file names carry any character.
+if ! grep -aq 'activeCodePage' "$stage/mini-car-racing.exe"; then
+    echo "mini-car-racing.exe lacks the UTF-8 code page manifest" >&2
+    exit 1
+fi
 
 (cd "$stage" && find . -type f ! -name BUILD-INFO.txt -print0 | sort -z | xargs -0 sha256sum |
     sed 's|  \./|  |' | sed 's/^/  /') > "$build/sums"

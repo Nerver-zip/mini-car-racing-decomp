@@ -13,6 +13,8 @@ endfunction()
 
 # Package data discovery and the GDATA font lookup (synthetic executable)
 mcr_unit_test(app/game_data mcr_core)
+# Non-ASCII narrow file names (the Windows UTF-8 code page manifest)
+mcr_unit_test(app/narrow_paths)
 
 # Native multiplayer without sockets or game assets
 mcr_unit_test(lan/lan_protocol mcr_core)

@@ -65,3 +65,20 @@ if(MCR_BUILD_TESTS)
     endif()
   endif()
 endif()
+
+# MinGW's libstdc++ decodes narrow strings as UTF-8, but Windows passes
+# argv and narrow file names in the ANSI code page, so a non-ASCII path
+# argument fails to convert. This manifest switches the process code page
+# to UTF-8 (Windows 10 1903 and later) in every executable.
+if(MINGW)
+  enable_language(RC)
+  file(WRITE "${CMAKE_BINARY_DIR}/mcr_utf8_manifest.rc"
+       "1 24 \"${CMAKE_SOURCE_DIR}/packaging/windows/utf8.manifest\"\n")
+  get_property(mcr_targets DIRECTORY "${CMAKE_SOURCE_DIR}" PROPERTY BUILDSYSTEM_TARGETS)
+  foreach(mcr_target IN LISTS mcr_targets)
+    get_target_property(mcr_type ${mcr_target} TYPE)
+    if(mcr_type STREQUAL "EXECUTABLE")
+      target_sources(${mcr_target} PRIVATE "${CMAKE_BINARY_DIR}/mcr_utf8_manifest.rc")
+    endif()
+  endforeach()
+endif()

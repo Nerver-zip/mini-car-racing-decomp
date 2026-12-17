@@ -123,21 +123,63 @@ points PulseAudio and PipeWire at a nonexistent socket. A monitor sampled
 the host's playback streams every 0.3 s during the Wine and Linux audio
 runs and saw no new client.
 
+The game itself reads its command line and environment as wide
+strings, so it worked from non-ASCII folders from the start. The test
+tools take narrow `argv`. MinGW's libstdc++ decodes narrow strings as
+UTF-8, but Windows passes them in the ANSI code page (1252 under Wine).
+So `mcr_vehicle_replay.exe` threw `filesystem_error` on a fixture under
+`…\testes ü\…`. Every Windows executable now embeds a manifest that sets
+the process code page to UTF-8 (`packaging/windows/utf8.manifest`,
+Windows 10 1903 and later; Wine honours it). The `narrow-paths` test
+checks the code page and a non-ASCII round trip through
+`std::filesystem` and `fopen`. The packaging script refuses an
+executable without the manifest.
+
 ### Cross-platform LAN
 
-| Check | Result |
-| --- | --- |
-| Endpoint process matrix (pair, 4+4 slow, 2+1+2 slow, leave, corrupt, kill, hang), Linux host with Windows guests | PASS, all 7 cases (Wine guests) |
-| Same matrix, Windows host with Linux guests | PASS, all 7 cases |
-| Same matrix, Windows only | PASS, all 7 cases |
-| Live Versus, Linux host and Windows guest, real keys, private loopback | Every tick record, pause tick, award and ledger agreed. The Wine guest missed the timing limit (p95 input 137 ms > 130 ms, 103 Hz < 110 Hz) on a loaded machine |
+Endpoint processes (`lan_processes`, real sockets, no display):
+
+| Pairing | Cases | Result |
+| --- | --- | --- |
+| Linux host, Windows guests (Wine) | pair, 4+4 slow, 2+1+2 slow, leave, corrupt, kill, hang | PASS, 7 of 7 |
+| Windows host, Linux guests | same | PASS, 7 of 7 |
+| Windows only | same | PASS, 7 of 7 |
+
+Live frontends: packaged games, real keys and clicks, one private
+display per peer, loopback sockets (`mcr-frontend-scenario.py --lan`).
+Every Windows peer ran under Wine. Each race compares every committed
+tick record, the pause ticks, the awards and the ledger between peers,
+then the timing limits (p95 frame ≤130 ms, p99 wait ≤100 ms, max wait
+≤750 ms, ≥110 Hz).
+
+| Case | Host | Guests | Result |
+| --- | --- | --- | --- |
+| Versus, finish, awards, rematch with pause and resume | Windows | Linux | PASS. Race 1: 3,902 ticks, 117 Hz, p95 53/58 ms |
+| Versus, same | Windows | Windows | PASS. Race 1: 3,903 ticks, 120 Hz, p95 64/64 ms |
+| Versus, same | Linux | Windows | Peers agreed exactly on all records in two runs. Timing failed both times on a loaded machine: max wait 824 ms > 750 (certification running), and earlier p95 137 ms > 130. See the result on a quiet machine below |
+| Fun mode, two rounds with pause | Windows | Linux | PASS. 8,159 ticks at 120 Hz |
+| Championship, two races with pause | Linux | Windows | PASS. 11,566 ticks at 120 Hz |
+| Disconnect in race: guest process killed | Linux | Windows | PASS: the host detects the loss, no results applied on the departed peer, saves intact; the restarted guest joins a fresh session |
+| Disconnect in race: host leaves | Windows | Linux | PASS: the guest detects the loss, no awards on either side, saves intact; the guest hosts a fresh session and the Windows peer joins it |
+| Admission, 4+2+2 seats | Windows | Linux, Linux | PASS |
+| Admission, 4+4+1 seats (ninth seat refused) | Linux | Windows, Windows | PASS |
+| Rejection: MCR-16 build (protocol 1) browses a protocol 2 session | Windows | Linux MCR-16 | PASS: listed as incompatible, Join refused before the lobby |
+
+Two Wine peers on one machine need separate Wine prefixes, because
+one wineserver binds one X display. With a shared prefix the second
+peer died with `BadWindow`. The harness now gives each Wine peer its
+own copy ([QA harness](QA-HARNESS.md#windows-peers-under-wine-mcr-18)).
+This is a property of the test setup. Two Windows machines each have
+their own.
 
 ### Shared simulation
 
 | Check | Result |
 | --- | --- |
 | Deterministic math self-test digest `ba6e300894d16d37` | Arch GCC 16, Ubuntu GCC 13, MinGW GCC 13 (Wine), Clang 23, NDK Clang (ARM64, qemu) |
-| Cross-build equality: certification suite through `cross_build` shims (Linux core reference, Windows core candidate under Wine) | 155 tool calls compared so far, all byte-identical (run in progress) |
+| Certification suite on `build/core` at 47a77b2 (Linux, against original captures) | `certified=true`, unfiltered: 148 of 148 passed, 0 invalid, 0 diverged, 0 skipped. 25 cases use the strict original-repeat policy (exact discrete fields, motion 10⁻⁶) and 15 the strict policy; 54 carry an original repeat capture |
+| Cross-build equality on the same suite: every tool call runs the Linux core build and the Windows core build (Wine) with the same arguments and input | 164 of 164 calls byte-identical (223,746,641 bytes of output and 33 written files); suite again `certified=true`, 148 of 148 |
+| Windows test bundle (asset-free CTest programs) under Wine | 112 bundled; all pass from an ASCII path. From a non-ASCII path, two replay tests failed, fixed below |
 
 ### Android (arm64-v8a, headless)
 
@@ -147,9 +189,8 @@ run under user-mode `qemu-aarch64` in a container, not on a device.
 | Result | Tests |
 | --- | --- |
 | Compiled | All 146 executables (simulation, LAN, fixtures, tools) |
-| Executed and passed | 115 of 118 CTest tests in the full run, then `simulation-math-imports` after allowing `sqrtl` (binary128) |
+| Executed and passed | 117 of 118: 115 in the full run, then `simulation-math-imports` after allowing `sqrtl` (binary128) and `texture-bank` alone (2,991 s under qemu, 77 s on x86) |
 | Skipped by design | `asphalt-duell-course-tile-map-renderer`: the course tile table reproduces x87 extended arithmetic and refuses hosts without it (`unsupported_x87_host`). The test called `std::get` on that error and aborted; it now reports a skip |
-| Did not finish | `texture-bank` (77 s on x86 dev): no result within 900 s under qemu |
 | Not built | the SDL frontend, viewer and renderer (`MCR_BUILD_VIEWER=OFF`) |
 
 The portable self-test digest is `ba6e300894d16d37`, as on the desktop

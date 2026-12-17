@@ -102,6 +102,11 @@ def worker(out):
         options["MCR_LAN_INPUTS"] = str(out / "commands.txt")
     if spec.get("fps"):
         options["MCR_LAN_FPS"] = str(spec["fps"])
+    if spec.get("wine"):
+        # One wineserver binds one X display, so concurrent Wine peers on
+        # separate private displays need separate prefixes. The wrapper
+        # uses this name to pick its own copy of the test prefix.
+        options["MCR_WINE_PEER"] = out.name
     process, windows, monitor, xid = ui.startup(
         Path(spec["exe"]), Path(spec["dat"]), Path(spec["font8"]), out / "profile.ini",
         out, env, replay=options)

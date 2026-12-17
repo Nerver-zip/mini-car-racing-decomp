@@ -307,7 +307,11 @@ and different capture overhead.
 A Windows build joins these checks through a wrapper script that runs
 the packaged `mini-car-racing.exe` with Wine in the isolated prefix
 (`WINEPREFIX=build/wine-tests`, `WINEDEBUG=-all`,
-`WINEDLLOVERRIDES=mscoree,mshtml=`, no `WAYLAND_DISPLAY`). The wrapper
+`WINEDLLOVERRIDES=mscoree,mshtml,winepulse.drv,winealsa.drv,wineoss.drv=`,
+no `WAYLAND_DISPLAY`). No test may play sound on the host. Wine removes
+`SDL_AUDIO_DRIVER` from the inherited environment, so set it in the
+prefix as well: `wine reg add 'HKCU\Environment' /v SDL_AUDIO_DRIVER /d dummy /f`
+and an empty `Audio` value under `HKCU\Software\Wine\Drivers`. The wrapper
 drops `--dat` and `--font8` so that the package finds its own `data`
 folder. Pass `--wine host`, `guest` or `both` to name the peers that run
 through Wine:
@@ -328,7 +332,12 @@ top-level window. The window monitor ignores Wine's unnamed
 override-redirect helpers stacked below the game window: a 1×1 window
 and the GL surface of the hidden car-preview window. A helper above the
 game window still fails the run. Set the same variable for the
-single-window smoke scripts. `lan_processes` runs a `.exe` through Wine
+single-window smoke scripts. One wineserver binds one X display, so
+two Wine peers sharing a prefix fail on their separate private displays
+(`BadWindow` on `X_UnmapWindow`, then no input). For each Wine peer the
+worker sets `MCR_WINE_PEER` to its directory name (`peer2`). The wrapper
+copies the test prefix to `build/wine-tests-peers/<name>` once and runs
+the peer there. `lan_processes` runs a `.exe` through Wine
 directly. It needs `WINEPREFIX` and no display. The namespace LAN
 (`--network lan`) cannot run Wine. Use loopback for mixed pairs.
 
