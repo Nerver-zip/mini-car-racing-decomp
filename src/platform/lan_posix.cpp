@@ -180,6 +180,8 @@ long receive_stream(const Socket &s, std::span<std::uint8_t> buffer) {
     return static_cast<long>(n);
 }
 
+void shutdown_send(const Socket &s) { (void)::shutdown(fd(s), SHUT_WR); }
+
 long send_datagram(const Socket &s, Ip ip, std::uint16_t port,
                    std::span<const std::uint8_t> bytes) {
     const auto to = address(ip, port);

@@ -96,6 +96,8 @@ inline constexpr long would_block = -1;
 inline constexpr long failed = -2;
 [[nodiscard]] long send_stream(const Socket &s, std::span<const std::uint8_t> bytes);
 [[nodiscard]] long receive_stream(const Socket &s, std::span<std::uint8_t> buffer);
+// Half-close: queue a FIN behind the data already sent.
+void shutdown_send(const Socket &s);
 [[nodiscard]] long send_datagram(const Socket &s, Ip ip, std::uint16_t port,
                                  std::span<const std::uint8_t> bytes);
 

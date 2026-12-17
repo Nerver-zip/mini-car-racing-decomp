@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <map>
+#include <thread>
 
 // The LAN endpoint shared by Linux and Windows. Platform differences live
 // in the socket primitives (lan_socket.hpp); the session, discovery,
@@ -36,6 +38,15 @@ struct LanEndpoint::Impl {
     Socket responder;
     Socket listener;
     std::map<PeerId, Stream> streams;
+    // Streams whose Bye is sent: half-closed, read until the peer closes.
+    // Closing a socket with unread input resets the connection, and a
+    // reset can discard the Bye before the peer has read it.
+    struct Draining {
+        Socket socket;
+        std::uint64_t until;
+    };
+    std::vector<Draining> draining;
+    static constexpr std::uint64_t linger_ms = 500;
     PeerId next_peer{host_id + 1};
     Reason error{};
     NetworkStats stats;
@@ -53,7 +64,29 @@ struct LanEndpoint::Impl {
         responder.reset();
         listener.reset();
         streams.clear();
+        // draining outlives a closed session: pump() and stop() finish it.
         directory = Directory(session.compatibility());
+    }
+
+    void retire(Stream &stream) {
+        net::shutdown_send(stream.socket);
+        draining.push_back({std::move(stream.socket), net::now_ms() + linger_ms});
+    }
+
+    // Read and discard what each half-closed peer still sends; release the
+    // socket at its orderly close, an error or the deadline.
+    void drain() {
+        std::array<std::uint8_t, 4096> scratch;
+        const auto now = net::now_ms();
+        std::erase_if(draining, [&](const Draining &d) {
+            for (;;) {
+                const auto n = net::receive_stream(d.socket, scratch);
+                if (n == net::would_block)
+                    return now >= d.until;
+                if (n <= 0)
+                    return true;
+            }
+        });
     }
 
     void datagram(const Socket &s, Ip to, std::uint16_t to_port, const Message &message) {
@@ -150,6 +183,8 @@ struct LanEndpoint::Impl {
             if (why != Reason::none || (stream.closing && stream.pending.empty())) {
                 if (why != Reason::none)
                     session.lost(id, why);
+                else
+                    retire(stream);
                 it = streams.erase(it);
             } else
                 ++it;
@@ -157,6 +192,7 @@ struct LanEndpoint::Impl {
     }
 
     void pump() {
+        drain();
         const auto now = net::now_ms();
         session.update(now);
         if (session.phase() != Phase::closed) {
@@ -266,6 +302,12 @@ void LanEndpoint::stop(Reason reason) {
     auto &net = *impl_;
     net.session.leave(reason);
     net.send_pending();
+    // Let each peer read the Bye and close first (bounded by linger_ms).
+    while (!net.draining.empty()) {
+        net.drain();
+        if (!net.draining.empty())
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
     net.cleanup();
 }
 
