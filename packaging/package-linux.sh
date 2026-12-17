@@ -28,7 +28,7 @@ name=mini-car-racing-${version//+/-}-linux-x86_64
 packaging/in-container.sh "$image" bash -c "
     set -euo pipefail
     cmake --fresh -S . -B '$build' -G Ninja -DCMAKE_BUILD_TYPE=Release \
-        -DCMAKE_PREFIX_PATH=/opt/sdl3 -DMCR_BUILD_TESTS=OFF \
+        -DCMAKE_PREFIX_PATH=/opt/sdl3 -DMCR_BUILD_TESTS=OFF -DCMAKE_CXX_COMPILER_LAUNCHER=\$MCR_LAUNCHER \
         -DCMAKE_EXE_LINKER_FLAGS='-static-libstdc++ -static-libgcc' \
         -DMCR_BUILD_REVISION='$revision' >/dev/null
     cmake --build '$build' --target mini-car-racing

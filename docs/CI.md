@@ -136,13 +136,25 @@ captures and the pinned DAT. A skipped comparison contributes no evidence.
 
 ## Caches
 
-Each Linux leg and the Windows job keep a ccache directory in the
-workspace, restored with `actions/cache` under a per-platform key
-(`ccache-<platform>-<sha>`, falling back to the newest entry for that
-platform). `CCACHE_COMPILERCHECK=content` invalidates entries when the
-compiler changes, and `CCACHE_BASEDIR` makes paths relative so hits survive a
-new workspace. Build trees are never cached: each job configures fresh. The
+Every job that compiles uses ccache: both Linux legs, the MSYS2 Windows
+job and the `packages` job. The other jobs compile nothing. Each keeps a
+ccache directory in the workspace, restored with `actions/cache` under a
+per-platform key (`ccache-<platform>-<sha>`, falling back to the newest
+entry for that platform; the `packages` key also hashes the Dockerfiles).
+`CCACHE_COMPILERCHECK=content` invalidates entries when the compiler
+changes, and `CCACHE_BASEDIR` makes paths relative so hits survive a new
+workspace. Build trees are never cached: each job configures fresh. The
 final `ccache --show-stats` step is a diagnostic, not a gate.
+
+The package builds run in the Docker images, which include ccache.
+[in-container.sh](../packaging/in-container.sh) enables it only when
+`MCR_CCACHE_DIR` is set, as CI does; local package builds keep ccache off.
+A warm cache does not change the packages: on 2026-12-17 a Linux package
+built through ccache (178 of 178 hits on the second build) had the same
+executable and library bytes as one built without it.
+
+The Docker toolchain images themselves are cached as build layers
+(`type=gha`), so SDL3 is rebuilt only when a Dockerfile changes.
 
 ## Security
 

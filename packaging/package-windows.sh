@@ -29,7 +29,7 @@ packaging/in-container.sh "$image" bash -c "
     cmake --fresh -S . -B '$build' -G Ninja \
         -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/mingw-w64-x86_64.cmake \
         -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/opt/mingw-sdl3 \
-        -DMCR_BUILD_TESTS=OFF -DMCR_BUILD_REVISION='$revision' >/dev/null
+        -DMCR_BUILD_TESTS=OFF -DCMAKE_CXX_COMPILER_LAUNCHER=\$MCR_LAUNCHER -DMCR_BUILD_REVISION='$revision' >/dev/null
     cmake --build '$build' --target mini-car-racing
     rm -rf '$build/stage' && mkdir -p '$build/stage/data'
     # strip writes the PE time stamp; pin it to the commit time.

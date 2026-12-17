@@ -213,6 +213,13 @@ jobs:
           load: true
           cache-from: type=gha,scope=mcr-linux
           cache-to: type=gha,mode=max,scope=mcr-linux
+      - name: Configure ccache for the container builds
+        run: echo "MCR_CCACHE_DIR=$GITHUB_WORKSPACE/.ccache" >> "$GITHUB_ENV"
+      - uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-packages-${{ hashFiles('packaging/docker/*.Dockerfile') }}-${{ github.sha }}
+          restore-keys: ccache-packages-${{ hashFiles('packaging/docker/*.Dockerfile') }}-
       - name: Package Windows
         run: packaging/package-windows.sh dist
       - name: Package Linux
@@ -221,7 +228,8 @@ jobs:
         run: |
           # No Wine here: without an emulator CTest still lists each command.
           packaging/in-container.sh mcr-mingw:24.04 sh -c \
-            'cmake --preset windows-core -DCMAKE_CROSSCOMPILING_EMULATOR= &&
+            'cmake --preset windows-core -DCMAKE_CROSSCOMPILING_EMULATOR= \
+               -DCMAKE_CXX_COMPILER_LAUNCHER="$MCR_LAUNCHER" &&
              cmake --build --preset windows-core'
           name=$(basename dist/*-windows-x86_64.zip .zip)-tests
           python3 packaging/package-windows-tests.py --build build/windows-core --out dist --name "$name"
@@ -246,6 +254,9 @@ jobs:
           done
       - name: Checksums
         run: (cd dist && sha256sum *.zip *.tar.gz | tee SHA256SUMS)
+      - name: Report ccache statistics
+        if: always()
+        run: packaging/in-container.sh mcr-mingw:24.04 ccache --show-stats || true
       - uses: actions/upload-artifact@v7
         with:
           name: packages

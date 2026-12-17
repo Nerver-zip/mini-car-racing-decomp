@@ -3,7 +3,7 @@
 FROM ubuntu:24.04
 ARG SDL_TAG=release-3.4.22
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-      g++ cmake ninja-build git ca-certificates python3 file pkg-config patchelf \
+      g++ cmake ninja-build git ca-certificates python3 file ccache pkg-config patchelf \
       libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxfixes-dev \
       libxkbcommon-dev libwayland-dev wayland-protocols libdecor-0-dev libegl-dev libgl-dev \
       libgles-dev libpulse-dev libasound2-dev libpipewire-0.3-dev libdbus-1-dev libudev-dev \

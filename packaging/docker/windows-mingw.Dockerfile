@@ -4,7 +4,7 @@ FROM ubuntu:24.04
 ARG SDL_TAG=release-3.4.22
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       g++-mingw-w64-x86-64-posix gcc-mingw-w64-x86-64-posix binutils-mingw-w64-x86-64 \
-      cmake ninja-build git ca-certificates python3 file \
+      cmake ninja-build git ca-certificates python3 file ccache \
     && rm -rf /var/lib/apt/lists/*
 COPY mingw-w64-x86_64.cmake /opt/toolchains/mingw-w64-x86_64.cmake
 RUN git clone --depth 1 --branch ${SDL_TAG} https://github.com/libsdl-org/SDL.git /src/SDL \
