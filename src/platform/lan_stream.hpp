@@ -1,79 +1,14 @@
 #pragma once
 
-#include "mcr/platform/lan.hpp"
+#include "lan_socket.hpp"
 
-#include <arpa/inet.h>
-#include <cerrno>
-#include <chrono>
-#include <netinet/tcp.h>
-#include <poll.h>
-#include <sys/socket.h>
-#include <unistd.h>
-#include <utility>
+#include <algorithm>
+#include <array>
 
-namespace mcr::platform::linux_lan {
+namespace mcr::platform::detail {
 
 using namespace mcr::lan;
-
-inline std::uint64_t now_ms() {
-    using namespace std::chrono;
-    return static_cast<std::uint64_t>(
-        duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count());
-}
-
-class Socket {
-  public:
-    Socket() = default;
-    explicit Socket(int fd) : fd_(fd) {}
-    ~Socket() { reset(); }
-    Socket(Socket &&s) noexcept : fd_(std::exchange(s.fd_, -1)) {}
-    Socket &operator=(Socket &&s) noexcept {
-        if (this != &s) {
-            reset();
-            fd_ = std::exchange(s.fd_, -1);
-        }
-        return *this;
-    }
-    void reset() {
-        if (fd_ >= 0)
-            ::close(std::exchange(fd_, -1));
-    }
-    [[nodiscard]] bool open() const { return fd_ >= 0; }
-    [[nodiscard]] int get() const { return fd_; }
-    [[nodiscard]] bool enable(int level, int flag) const {
-        int one = 1;
-        return setsockopt(fd_, level, flag, &one, sizeof(one)) == 0;
-    }
-    [[nodiscard]] std::uint16_t port() const {
-        sockaddr_in addr{};
-        socklen_t size = sizeof(addr);
-        return getsockname(fd_, reinterpret_cast<sockaddr *>(&addr), &size) == 0
-                   ? ntohs(addr.sin_port)
-                   : 0;
-    }
-
-  private:
-    int fd_{-1};
-};
-
-inline Socket make_socket(int type) {
-    return Socket(::socket(AF_INET, type | SOCK_NONBLOCK | SOCK_CLOEXEC, 0));
-}
-
-inline sockaddr_in address(in_addr ip, std::uint16_t port) {
-    sockaddr_in result{};
-    result.sin_family = AF_INET;
-    result.sin_port = htons(port);
-    result.sin_addr = ip;
-    return result;
-}
-
-inline bool bind_to(const Socket &s, in_addr ip, std::uint16_t port) {
-    const auto addr = address(ip, port);
-    return ::bind(s.get(), reinterpret_cast<const sockaddr *>(&addr), sizeof(addr)) == 0;
-}
-
-inline bool retry() { return errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR; }
+using net::Socket;
 
 // At most 8 KiB read, 64 frames dispatched and 16 KiB written per pass.
 // The adapter never waits on a socket. Leave a stalled writer only a small,
@@ -88,26 +23,23 @@ struct Stream {
     bool admitted{};
 
     explicit Stream(Socket s, bool dialing = false)
-        : socket(std::move(s)), since(now_ms()), connecting(dialing) {}
+        : socket(std::move(s)), since(net::now_ms()), connecting(dialing) {}
 
     Reason connected(std::uint64_t now) {
         if (!admitted && now >= since && now - since >= LanEndpoint::connect_ms)
             return Reason::timeout;
         if (!connecting)
             return Reason::none;
-        pollfd p{socket.get(), POLLOUT, 0};
-        const auto result = ::poll(&p, 1, 0);
-        if (result < 0 && errno != EINTR)
-            return Reason::unavailable;
-        if (result <= 0)
+        switch (net::connect_poll(socket)) {
+        case net::Progress::pending:
             return Reason::none;
-        int failure = 0;
-        socklen_t length = sizeof(failure);
-        if (getsockopt(socket.get(), SOL_SOCKET, SO_ERROR, &failure, &length) != 0 || failure ||
-            !(p.revents & POLLOUT))
+        case net::Progress::failed:
             return Reason::unavailable;
-        connecting = false;
-        return Reason::none;
+        case net::Progress::done:
+            connecting = false;
+            return Reason::none;
+        }
+        return Reason::unavailable;
     }
 
     Reason enqueue(const Message &m, NetworkStats &stats) {
@@ -126,10 +58,12 @@ struct Stream {
     Reason flush(NetworkStats &stats) {
         if (pending.empty() || connecting)
             return Reason::none;
-        const auto n = ::send(socket.get(), pending.data(),
-                              std::min<std::size_t>(pending.size(), 16384), MSG_NOSIGNAL);
+        const auto n = net::send_stream(
+            socket, std::span(pending).first(std::min<std::size_t>(pending.size(), 16384)));
+        if (n == net::would_block)
+            return Reason::none;
         if (n < 0)
-            return retry() ? Reason::none : Reason::disconnected;
+            return Reason::disconnected;
         pending.erase(pending.begin(), pending.begin() + n);
         stats.sent += static_cast<std::size_t>(n);
         return Reason::none;
@@ -140,10 +74,10 @@ struct Stream {
             return Reason::none;
         std::array<std::uint8_t, 8192> buf;
         if (!incoming.pending() || !deferred_) {
-            const auto n = ::recv(socket.get(), buf.data(), buf.size(), 0);
+            const auto n = net::receive_stream(socket, buf);
             if (n == 0)
                 return incoming.pending() ? Reason::malformed : Reason::disconnected;
-            if (n < 0 && !retry())
+            if (n == net::failed)
                 return Reason::disconnected;
             if (n > 0) {
                 stats.received += static_cast<std::size_t>(n);
@@ -188,4 +122,4 @@ struct Stream {
     bool deferred_{};
 };
 
-} // namespace mcr::platform::linux_lan
+} // namespace mcr::platform::detail

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mcr/simulation/fun_objective_candidates.hpp"
+#include "mcr/simulation/deterministic_math.hpp"
 
 #include <bit>
 #include <cmath>
@@ -45,7 +46,7 @@ struct FunRefillPlacement {
         const double x1 = b.x - a.x, y1 = b.y - a.y, z1 = b.z - a.z;
         const double x2 = c.x - a.x, y2 = c.y - a.y, z2 = c.z - a.z;
         const double x = y1*z2 - z1*y2, y = z1*x2 - x1*z2, z = x1*y2 - y1*x2;
-        area = static_cast<float>(area + std::sqrt(x*x + y*y + z*z) * 0.5);
+        area = static_cast<float>(area + dmath::sqrt(x*x + y*y + z*z) * 0.5);
     }
     return area;
 }

@@ -11,6 +11,21 @@ tags:
 
 # Project handoff
 
+**MCR-18 (desktop packages and Windows–Linux LAN) is in a Draft PR.**
+`packaging/package-windows.sh` and `packaging/package-linux.sh` build
+relocatable x86-64 packages in pinned containers (MinGW-w64 GCC 13 and
+Ubuntu 24.04, glibc 2.39 floor). The simulation no longer calls the C
+library for transcendental functions: [deterministic math](../include/mcr/simulation/deterministic_math.hpp)
+makes Linux, Windows and ARM64 builds agree bit for bit. Long double
+still runs the original's x87 instructions on x86. See the
+[determinism note](../analysis/evidence/MCR-18-DETERMINISM.md) and
+deviation D-54. LAN protocol 2 admits only builds with the same
+arithmetic fingerprint. The [MCR-18 report](MCR-18-DESKTOP-REPORT.md)
+lists what ran natively, under Wine and under qemu. Native Windows is
+still unverified: run the steps in that report on a Windows machine.
+Test runs must never reach the host's sound server (see the report's
+audio notes and `docs/QA-HARNESS.md`, Windows peers under Wine).
+
 **MCR-17 (car graphics parity) is in review in PR #29.** All three
 Options levels now draw as in the original. Outside the Time Trial,
 Normal uses a one-sample grid with unclipped placement and direct
@@ -31,7 +46,7 @@ Run the [paired harness](QA-HARNESS.md#paired-original-lan-observations)
 only in the authorized, isolated environment. The [portable session](../include/mcr/lan/session.hpp)
 and [wire format](../formats/NATIVE-LAN.md) have headless coverage in
 `lan-session`, `lan-protocol` and `lan-championship`. The
-[Linux adapter](../src/platform/lan_linux.cpp) and native lobby drive
+[LAN endpoint](../src/platform/lan_endpoint.cpp) and native lobby drive
 real sockets. Linux games support Versus, the three human-only Fun
 modes and Championship. The [LAN report](MCR-16-LAN-REPORT.md) covers
 real-keyboard driving, three processes on private loopback, two

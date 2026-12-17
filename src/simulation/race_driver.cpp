@@ -1,4 +1,5 @@
 #include "mcr/simulation/race_driver.hpp"
+#include "mcr/simulation/float_environment.hpp"
 #include "mcr/simulation/fun_damage.hpp"
 #include "mcr/simulation/fun_extra.hpp"
 #include "mcr/simulation/original_camera_anchor.hpp"
@@ -188,6 +189,7 @@ CpuObservation RaceDrivers::observe_cpu(std::size_t i) const {
 FunVehicleCollisionReport RaceDrivers::step(std::span<const RaceRequest> requests,
                                             SkidMarkPool* marks, OriginalSmokePool* smoke,
                                             const SkidEmitter& emit_skid) {
+    const SimulationFloatEnvironment environment;
     if (requests.size() != cars_.size()) throw std::invalid_argument("missing driver request");
     // Network requests are applied before controllers and inactive-car checks.
     // The intervening three ticks retain the latched values, including recovery

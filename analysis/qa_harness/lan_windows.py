@@ -76,9 +76,13 @@ def focus(windows, xid, active):
 def worker(out):
     if not out.is_relative_to(OUTPUT.resolve()):
         raise ValueError("expected a private native LAN run")
+    spec = json.loads((out / "launch.json").read_text())
+    if spec.get("wine"):
+        # The input helpers and the window monitor read this; see
+        # championship_smoke.wine_peer.
+        os.environ["MCR_X11_FOCUS_TOPLEVEL"] = "1"
     ui.run_probe(out)
     env = ui.private_display()
-    spec = json.loads((out / "launch.json").read_text())
     # Reject any inherited path to the host desktop or input override.
     if any(key in env for key in ("WAYLAND_DISPLAY", "WAYLAND_SOCKET")):
         raise RuntimeError("unexpected graphical session")

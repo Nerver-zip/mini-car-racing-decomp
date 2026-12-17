@@ -791,11 +791,11 @@ bool run_season(DatReader& dat, const Options& options) {
     std::ofstream journal;
     if (!options.league_record.empty()) {
         journal.exceptions(std::ios::failbit | std::ios::badbit);
-        journal.open(options.league_record);
+        journal.open(options.league_record, std::ios::out | std::ios::trunc | std::ios::binary);
     }
     std::ofstream trace;
     if (!options.ledger.empty()) {
-        trace.open(options.ledger);
+        trace.open(options.ledger, std::ios::out | std::ios::trunc | std::ios::binary);
         if (!trace) throw std::runtime_error("cannot open ledger");
     }
     auto* ledger = trace.is_open() ? &trace : nullptr;

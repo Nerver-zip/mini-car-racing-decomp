@@ -890,6 +890,36 @@ void test_lan_sliding_heading() {
 #endif
 }
 
+// MCR-18: Windows x64 may start a thread at 53-bit x87 precision (0x27F).
+// The step entry points pin 64-bit precision and restore the caller's word.
+void test_step_pins_x87_precision() {
+#if (defined(__GNUC__) || defined(__clang__)) && (defined(__i386__) || defined(__x86_64__)) &&     \
+    defined(__LDBL_MANT_DIG__) && __LDBL_MANT_DIG__ == 64
+    std::uint16_t saved{};
+    __asm__ volatile("fnstcw %0" : "=m"(saved));
+    const std::uint16_t windows_thread = 0x027F;
+    __asm__ volatile("fldcw %0" : : "m"(windows_thread) : "memory");
+    auto params = OriginalVehicleParameters::from_model_index(1, 0, 0, 0);
+    params.model_contact_anchors.emplace().wheelbase = 0x1.383cf4p-3;
+    OriginalVehicleState car{};
+    car.tick = 1336;
+    car.vel_x = 0x1.17fda6d805224p-3;
+    car.vel_y = 0x1.5fb84af1de350p+0;
+    car.yaw = 0x1.0fcdb7bf42399p+1;
+    car.grip_state = 0;
+    const bool stepped = step_original_vehicle_motion(car, {-1.0F, 1.0F, 0U}, params,
+                                                      CourseCollisionWorld::flat_plane());
+    std::uint16_t after{};
+    __asm__ volatile("fnstcw %0" : "=m"(after));
+    __asm__ volatile("fldcw %0" : : "m"(saved) : "memory");
+    assert(stepped);
+    assert(after == windows_thread);
+    assert(car.forward_x == -0x1.1618ce25a8102p-1);
+    assert(car.vel_x == 0x1.d61018ecfe247p-4);
+    assert(car.vel_y == 0x1.5f5a70af15cf9p+0);
+#endif
+}
+
 void test_moon_turn_drag_rounds_the_product() {
     // Course 39, Moon loss diagnostic, row 5 at tick 12969. Remove
     // drive and lateral friction to inspect the velocity after drag.
@@ -2035,6 +2065,7 @@ int main() {
     test_lan_quarter_turn_heading();
     test_lan_steered_heading();
     test_lan_sliding_heading();
+    test_step_pins_x87_precision();
     test_near_straight_arc_rounds_before_subtracting_center();
     test_tiny_steer_uses_exact_zero_test();
     test_steer_mirror_and_drive_key_mapping();

@@ -27,9 +27,13 @@ inline constexpr std::size_t max_lines = 5;
 inline constexpr std::size_t max_name = 16;
 inline constexpr std::size_t max_text = 49;
 inline constexpr std::size_t max_frame = 2048;
+// Discovery stays at version 1 so builds of every protocol version list
+// each other (Listing::version reports the protocol). Protocol 2 (MCR-18)
+// carries the arithmetic fingerprint in Hello.
 inline constexpr std::uint16_t discovery_version = 1;
-inline constexpr std::uint16_t protocol_version = 1;
-inline constexpr std::uint32_t rules_version = 5;
+inline constexpr std::uint16_t protocol_version = 2;
+// Rules 6 (MCR-18): deterministic simulation math replaces the C library.
+inline constexpr std::uint32_t rules_version = 6;
 inline constexpr std::uint32_t lockstep = 1;
 inline constexpr std::uint32_t ticks_per_input = 4;
 inline constexpr std::uint16_t button_mask = 0x1ff;
@@ -92,10 +96,15 @@ enum class Reason : std::uint8_t {
 
 // Contents identify game data consumed by the simulation. OS, input devices,
 // installation paths and executable identity are deliberately absent.
+// `arithmetic` is the simulation's own measurement of its floating-point
+// results (simulation::arithmetic_fingerprint): peers whose builds or
+// processors would round differently are refused when they join (Hello).
+// Discovery listings omit it; the version-one Listing layout is frozen.
 struct Compatibility {
     std::uint32_t rules{rules_version};
     std::uint32_t features{lockstep};
     Digest content{};
+    Digest arithmetic{};
 };
 
 struct Seat {

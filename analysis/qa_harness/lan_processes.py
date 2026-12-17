@@ -1,4 +1,9 @@
-"""Exercise independent Linux endpoints. Only the UDP rendezvous port is shared."""
+"""Exercise independent LAN endpoints. Only the UDP rendezvous port is shared.
+
+Peers may mix builds: pass several executables and process n uses
+executable n modulo their count. A Windows `.exe` runs through Wine with
+the prefix from WINEPREFIX (the caller isolates it and unsets the display).
+"""
 import argparse
 from contextlib import ExitStack
 from pathlib import Path
@@ -37,17 +42,25 @@ def wait_for(process, marker, timeout=6):
     raise RuntimeError(f"missing {marker} in process {proc.pid}")
 
 
+def command(exe):
+    # Wine gets no audio driver: a Windows peer must never reach the host's sound server.
+    return (["env", "WINEDLLOVERRIDES=mscoree,mshtml,winepulse.drv,winealsa.drv,wineoss.drv=",
+             "SDL_AUDIO_DRIVER=dummy", "wine", str(exe)]
+            if str(exe).lower().endswith(".exe") else [str(exe)])
+
+
 def run(exe, case, seats, endpoints=None):
+    exes = exe if isinstance(exe, (list, tuple)) else [exe]
     if endpoints is None:
-        endpoints = [([], "lo")] * len(seats)
+        endpoints = [([], "loopback")] * len(seats)
     total = str(sum(int(n) for n in seats))
     peers = []
     with ExitStack() as stack:
         try:
             for n, (count, (prefix, interface)) in enumerate(zip(seats, endpoints, strict=True)):
                 role = "guest" if n else "host"
-                peer = launch(stack, [*prefix, exe, role, case, interface, count, total,
-                                      port if n else "0"])
+                peer = launch(stack, [*prefix, *command(exes[n % len(exes)]), role, case,
+                                      interface, count, total, port if n else "0"])
                 peers.append(peer)
                 if not n:
                     _, port, tcp, session = wait_for(peer, "LISTEN ")
@@ -87,7 +100,7 @@ def run(exe, case, seats, endpoints=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("peer", type=Path)
+    parser.add_argument("peer", type=Path, nargs="+")
     parser.add_argument("--case", choices=["pair", "slow", "kill", "hang", "leave", "corrupt"])
     parser.add_argument("--seats", default="11")
     args = parser.parse_args()

@@ -1,6 +1,10 @@
 {
   "version": 3,
-  "cmakeMinimumRequired": { "major": 3, "minor": 21, "patch": 0 },
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 21,
+    "patch": 0
+  },
   "configurePresets": [
     {
       "name": "dev",
@@ -17,7 +21,9 @@
       "name": "release",
       "inherits": "dev",
       "binaryDir": "${sourceDir}/build/release",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
     },
     {
       "name": "core",
@@ -30,16 +36,114 @@
         "MCR_BUILD_VIEWER": "OFF",
         "MCR_SKIP_FULL_INTRO_DECODE": "ON"
       }
+    },
+    {
+      "name": "windows",
+      "displayName": "Windows x86-64 release (MinGW-w64 cross, run tests with Wine)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/windows",
+      "toolchainFile": "${sourceDir}/cmake/toolchains/mingw-w64-x86_64.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "MCR_BUILD_TESTS": "ON",
+        "CMAKE_PREFIX_PATH": "/opt/mingw-sdl3",
+        "CMAKE_CROSSCOMPILING_EMULATOR": "wine"
+      }
+    },
+    {
+      "name": "windows-core",
+      "displayName": "Windows x86-64 graphics-free core and tools (MinGW-w64 cross)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/windows-core",
+      "toolchainFile": "${sourceDir}/cmake/toolchains/mingw-w64-x86_64.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "MCR_BUILD_TESTS": "ON",
+        "MCR_BUILD_VIEWER": "OFF",
+        "MCR_SKIP_FULL_INTRO_DECODE": "ON",
+        "CMAKE_CROSSCOMPILING_EMULATOR": "wine"
+      }
+    },
+    {
+      "name": "android-headless",
+      "displayName": "Android arm64-v8a headless simulation and tests (NDK, static, qemu-user)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/android-headless",
+      "toolchainFile": "$env{ANDROID_NDK_HOME}/build/cmake/android.toolchain.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "ANDROID_ABI": "arm64-v8a",
+        "ANDROID_PLATFORM": "android-26",
+        "ANDROID_STL": "c++_static",
+        "CMAKE_EXE_LINKER_FLAGS": "-static",
+        "MCR_BUILD_TESTS": "ON",
+        "MCR_BUILD_VIEWER": "OFF",
+        "MCR_SKIP_FULL_INTRO_DECODE": "ON",
+        "CMAKE_CROSSCOMPILING_EMULATOR": "${sourceDir}/packaging/qemu-aarch64.sh"
+      }
     }
   ],
   "buildPresets": [
-    { "name": "dev", "configurePreset": "dev" },
-    { "name": "release", "configurePreset": "release" },
-    { "name": "core", "configurePreset": "core" }
+    {
+      "name": "dev",
+      "configurePreset": "dev"
+    },
+    {
+      "name": "release",
+      "configurePreset": "release"
+    },
+    {
+      "name": "core",
+      "configurePreset": "core"
+    },
+    {
+      "name": "windows",
+      "configurePreset": "windows"
+    },
+    {
+      "name": "windows-core",
+      "configurePreset": "windows-core"
+    },
+    {
+      "name": "android-headless",
+      "configurePreset": "android-headless"
+    }
   ],
   "testPresets": [
-    { "name": "dev", "configurePreset": "dev", "output": { "outputOnFailure": true } },
-    { "name": "core", "configurePreset": "core", "output": { "outputOnFailure": true } }
+    {
+      "name": "dev",
+      "configurePreset": "dev",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "core",
+      "configurePreset": "core",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "windows",
+      "configurePreset": "windows",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "windows-core",
+      "configurePreset": "windows-core",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "android-headless",
+      "configurePreset": "android-headless",
+      "output": {
+        "outputOnFailure": true
+      }
+    }
   ]
 }
-

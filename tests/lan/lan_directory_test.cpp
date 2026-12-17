@@ -36,4 +36,15 @@ int main() {
     const auto newer = decode(encode(current));
     REQUIRE(newer && d.update(3602, "a", *newer));
     REQUIRE(d.game(current.session)->problem == Reason::incompatible);
+    // MCR-18: the frozen version-one listing omits the arithmetic
+    // fingerprint, so a listed game is joinable until Hello compares it.
+    Directory local({rules_version, lockstep, 0, 0x7967d7a7d57ea149ULL});
+    REQUIRE(local.query(4000, 6));
+    auto foreign = one;
+    std::get<Listing>(foreign.payload).nonce = 6;
+    std::get<Listing>(foreign.payload).compatibility.arithmetic = 0x1234;
+    const auto wire = decode(encode(foreign));
+    REQUIRE(wire && std::get<Listing>(wire->payload).compatibility.arithmetic == 0);
+    REQUIRE(wire && local.update(4001, "c", *wire));
+    REQUIRE(local.game(foreign.session)->problem == Reason::none);
 }

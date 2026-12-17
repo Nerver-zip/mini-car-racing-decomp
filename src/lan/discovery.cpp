@@ -25,8 +25,11 @@ bool Directory::update(std::uint64_t now, const std::string &from, const Message
         !listing->humans || listing->humans > max_drivers || listing->mode > Mode::keep ||
         !valid(Seat{listing->name, 0}) || from.empty())
         return false;
+    // Listings do not carry the arithmetic fingerprint; Hello checks it.
+    auto advertised = listing->compatibility;
+    advertised.arithmetic = compatibility_.arithmetic;
     const auto problem = listing->version == protocol_version
-                             ? compatible(compatibility_, listing->compatibility)
+                             ? compatible(compatibility_, advertised)
                              : Reason::incompatible;
     auto it = std::ranges::find(games_, m.session, &Game::generation);
     if (it == games_.end()) {

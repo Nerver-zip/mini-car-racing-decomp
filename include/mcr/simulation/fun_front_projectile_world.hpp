@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mcr/simulation/deterministic_math.hpp"
 #include "mcr/simulation/fun_projectile.hpp"
 #include "mcr/simulation/fun_damage.hpp"
 #include "mcr/simulation/fun_refill.hpp"
@@ -151,8 +152,8 @@ public:
             const double angle = static_cast<double>(i) * static_cast<double>(angle_step);
             const FunProjectileMotion motion{
                 {position[0], position[1], position[2]},
-                {static_cast<float>(std::cos(angle)),
-                 static_cast<float>(std::sin(angle)), 0.0F}, 0.2F};
+                {static_cast<float>(dmath::cos(angle)),
+                 static_cast<float>(dmath::sin(angle)), 0.0F}, 0.2F};
             // Cluster fragments always follow the ground; their ID 9 has no
             // weapon-table row, so the flag is supplied here instead.
             shots_.push_back({motion, 360, 0, slot_memory_ground_[shots_.size()], 6U, 20, true, true, 0U,
@@ -243,7 +244,7 @@ public:
                     : fun_weapon_muzzle(car, half_extent, muzzle_orientation);
                 const float initial_speed = definition->acceleration == 0.0F
                     ? definition->maximum_speed
-                    : static_cast<float>(std::sqrt(
+                    : static_cast<float>(dmath::sqrt(
                           car.vel_x * car.vel_x + car.vel_y * car.vel_y)) + 1.0F;
                 const auto spawned = spawn_fun_straight_projectiles(
                     muzzle.origin, muzzle.lateral_reference, muzzle.direction,
@@ -540,7 +541,7 @@ public:
         if (smoke_pool) for (const auto& shot : shots_) {
             if (shot.smoke_emitter < 0 || shot.lifetime < 0) continue;
             const auto& d = shot.motion.direction;
-            const double magnitude = std::sqrt(static_cast<double>(d.x) * d.x +
+            const double magnitude = dmath::sqrt(static_cast<double>(d.x) * d.x +
                                                static_cast<double>(d.y) * d.y);
             if (!(magnitude > 0.0)) continue;
             const auto kind = static_cast<std::uint8_t>(shot.weapon_id == 5 ? 3U : 0U);

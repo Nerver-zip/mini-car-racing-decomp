@@ -33,7 +33,7 @@ UTF-8 Hello and a full input window.
 | Offset | Width | Field |
 | --- | --- | --- |
 | 0 | 4 | ASCII MCRL |
-| 4 | 2 | Discovery version 1 on UDP, session protocol version 1 on TCP |
+| 4 | 2 | Discovery version 1 on UDP, session protocol version 2 on TCP (MCR-18; version 1 before) |
 | 6 | 2 | Total frame length, 30 through 2,048 bytes inclusive |
 | 8 | 1 | Kind from the table below |
 | 9 | 1 | Reserved zero |
@@ -54,7 +54,7 @@ local seat ordinal, label, original profile slot and current grid position.
 
 | Kind | Name | Body in order |
 | --- | --- | --- |
-| 1 | Hello | Compatibility, count 1 through 4, seats |
+| 1 | Hello | Compatibility, u64 arithmetic fingerprint (protocol 2), count 1 through 4, seats |
 | 2 | State | u32 recipient, Room |
 | 3 | Request | u32 revision, u8 operation, u32 driver, u8 value, u8 category, text up to 49 bytes |
 | 4 | Loaded | u64 frozen setup digest |
@@ -72,13 +72,28 @@ fingerprint. Rules version 2 adds Fun matches to the original native
 Versus rules and requires lockstep (bit 0). Rules version 3 adds the
 network Championship. Rules version 4 adds Bye `eliminated` for a host
 that fails to qualify. Rules version 5 moves every peer to phase
-`ending` at that host's Rating OK, before the Bye. Match data and
+`ending` at that host's Rating OK, before the Bye. Rules version 6
+(MCR-18) replaces the C library's elementary functions in the shared
+simulation with the [deterministic math](../include/mcr/simulation/deterministic_math.hpp),
+which changes rounding relative to version 5. Match data and
 rules exactly before admission. The receiver checks required feature bits.
-OS, CPU, executable, file locations and input bindings stay private.
+
+Protocol 2 Hello appends the u64 arithmetic fingerprint after the
+Compatibility block: `dmath::arithmetic_fingerprint()`, FNV-1a 64 over the
+simulation's own results for a fixed set of double, float and long double
+operations, including the x87 FSIN, FCOS, FPTAN and FPATAN results on x86.
+The host refuses a different value with `rules` ("Different simulation
+versions."). Builds that would round any simulated operation differently,
+such as an ARM64 build with binary128 long double, or a processor whose x87
+transcendental results differ in the probed bits, are refused before the
+race. The Listing keeps the version-one layout without the fingerprint,
+so builds of either protocol still list each other and report a different
+protocol version. The fingerprint identifies arithmetic only: OS,
+processor model, executable, file locations and input bindings stay private.
 A seat contains a nonblank name up to 16 bytes, then u8 emblem 0 through 12.
 The host assigns a free emblem if two requests conflict.
 
-### Linux transport
+### Linux and Windows transport
 
 The browser binds an ephemeral socket on the selected IPv4 address.
 It sends to that interface's subnet broadcast address on UDP 45816
@@ -89,6 +104,16 @@ the Linux local route. The directory retains at most 16 listings
 and expires entries after 2,400 ms. The lobby binds its UDP listener
 to the broadcast address and its TCP listener to the selected unicast
 address. The advertised TCP port is normally ephemeral.
+
+Windows (MCR-18) uses the same endpoint over Winsock 2. Interfaces come
+from GetAdaptersAddresses (operational IPv4, excluding PPP and tunnel
+adapters). The UDP listener binds the wildcard address on 45816 and
+filters by the IP_PKTINFO arrival interface and subnet, because Windows
+does not deliver broadcasts to a socket bound to the broadcast address.
+On loopback the browser queries both 127.255.255.255 and the local
+address. Connection-reset reports on UDP are disabled (SIO_UDP_CONNRESET).
+Nonblocking connect completes through select(). A first Create or Join
+triggers the Windows Defender Firewall prompt; allow Private networks.
 
 The connection deadline is five seconds. Sockets are nonblocking and
 use TCP_NODELAY. One pump handles up to 16 datagrams, four accepts

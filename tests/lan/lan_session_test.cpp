@@ -421,6 +421,12 @@ void admission() {
     transfer(legacy, h, 6, 1, false);
     transfer(h, legacy, 1, 6);
     REQUIRE(legacy.reason() == Reason::rules);
+    // A peer with the same rules but different simulation arithmetic.
+    Session other_arithmetic({rules_version, lockstep, 0, 0x5eed});
+    REQUIRE(other_arithmetic.join(7, {{"Arm", 1}}));
+    transfer(other_arithmetic, h, 7, 1, false);
+    transfer(h, other_arithmetic, 1, 7);
+    REQUIRE(other_arithmetic.reason() == Reason::rules);
 }
 
 void fun_rematch() {

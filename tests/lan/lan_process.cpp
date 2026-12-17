@@ -3,6 +3,7 @@
 #include "check.hpp"
 #include "mcr/lan/digest.hpp"
 #include "mcr/platform/lan.hpp"
+#include "mcr/simulation/deterministic_math.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -272,9 +273,19 @@ struct Player {
 } // namespace
 
 int main(int argc, char **argv) {
-    REQUIRE(argc == 7);
     const auto routes = lan_interfaces();
-    const auto it = std::ranges::find(routes, std::string(argv[3]), &LanInterface::name);
+    if (argc == 2 && std::string(argv[1]) == "interfaces") {
+        for (const auto &r : routes)
+            std::cout << r.name << '\t' << r.address << (r.loopback ? "\tloopback" : "") << '\n';
+        return 0;
+    }
+    REQUIRE(argc == 7);
+    // "loopback" selects the loopback route on any platform; interface
+    // names differ between Linux, Windows and Wine.
+    const std::string wanted = argv[3];
+    const auto it = wanted == "loopback"
+                        ? std::ranges::find(routes, true, &LanInterface::loopback)
+                        : std::ranges::find(routes, wanted, &LanInterface::name);
     REQUIRE(it != routes.end());
     const bool host = std::string(argv[1]) == "host";
     std::vector<Seat> seats;
@@ -282,7 +293,7 @@ int main(int argc, char **argv) {
         seats.push_back({(host ? "Alpha" : "Echo") + std::to_string(i), 1});
     Player player{
         host, argv[2],  seats, std::stoul(argv[5]), static_cast<std::uint16_t>(std::stoi(argv[6])),
-        *it,  Session{}};
+        *it,  Session{{rules_version, lockstep, 0, mcr::simulation::dmath::arithmetic_fingerprint()}}};
     player.play();
     if (player.scenario == "pair")
         player.play();

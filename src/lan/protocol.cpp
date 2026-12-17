@@ -171,6 +171,7 @@ template <class IO> void input(IO &io, Input &i) {
 template <class IO, class T> void body(IO &io, T &p) {
     if constexpr (std::is_same_v<T, Hello>) {
         compatibility(io, p.compatibility);
+        io.number(p.compatibility.arithmetic);
         list(io, p.seats, max_seats, [&](Seat &seat) {
             fields(io, seat.name, seat.emblem);
             if (!valid(seat))

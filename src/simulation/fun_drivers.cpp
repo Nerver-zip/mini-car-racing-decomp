@@ -1,4 +1,5 @@
 #include "mcr/simulation/fun_drivers.hpp"
+#include "mcr/simulation/float_environment.hpp"
 
 #include <cmath>
 #include <stdexcept>
@@ -113,6 +114,7 @@ void FunDrivers::publish_ranks() {
 FunVehicleCollisionReport FunDrivers::step(std::span<const RaceRequest> requests,
                                            SkidMarkPool *marks, OriginalSmokePool *smoke,
                                            const SkidEmitter &emit_skid) {
+    const SimulationFloatEnvironment environment;
     if (requests.size() != size())
         throw std::invalid_argument("missing Fun driver request");
     if (ready_for_results())

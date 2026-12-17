@@ -22,6 +22,7 @@ tracked `.md` file is listed here, has valid frontmatter, and has working links.
 | [README.md](../README.md) | Human-facing introduction, status, quick start. |
 | [AGENTS.md](../AGENTS.md) | Mandatory agent rules and safety invariants (current). |
 | [HANDOFF.md](HANDOFF.md) | Current state, open questions, next step, reproduction commands. |
+| [MCR-18-DESKTOP-REPORT.md](MCR-18-DESKTOP-REPORT.md) | Windows and Linux packages, Windows–Linux LAN cross-play, Android headless build, verification and gaps. |
 | [MCR-16-LAN-REPORT.md](MCR-16-LAN-REPORT.md) | Linux play instructions, validation and platform coverage. |
 | [MCR-15-CHAMPIONSHIP-REPORT.md](MCR-15-CHAMPIONSHIP-REPORT.md) | Campaign coverage, validation and remaining checks. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Find the source files and tests for a change. Follow a race from menu selection through simulation and rendering to results. |
@@ -77,6 +78,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/qa_harness/THREE-DRIVER-ROUTE.md](../analysis/qa_harness/THREE-DRIVER-ROUTE.md) | Three-driver Fun Deathmatch route with observed/inferred clicks, driver-2 bindings and grid, participant limits, and the shim and native changes for a three-car Disruptor capture. |
 | [analysis/evidence/TEMPLATE.md](../analysis/evidence/TEMPLATE.md) | Template for an evidence note. |
 | [analysis/baselines/README.md](../analysis/baselines/README.md) | Where baseline scenario descriptions go. |
+| [analysis/scripts/mcr18_math_probes/README.md](../analysis/scripts/mcr18_math_probes/README.md) | Probes that measured libm and x87 differences for MCR-18 and how to rerun them. |
 
 ### Local workspace agent skills
 
@@ -264,6 +266,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/QA-DIFFERENTIAL-HARNESS.md](../analysis/evidence/QA-DIFFERENTIAL-HARNESS.md) | Canonical `75df2508...` PE hook signatures, telemetry offsets, and differential QA validation. |
 | [analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md](../analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md) | Provenance and validation record for the pinned Ghidra function inventory: analysis configuration, deterministic export hashes, reconciliation findings, representative checks and discovery gaps. |
 | [analysis/evidence/MCR-16-NETWORK.md](../analysis/evidence/MCR-16-NETWORK.md) | Paired DirectPlay sessions, role-specific screens and the network input queue. |
+| [analysis/evidence/MCR-18-DETERMINISM.md](../analysis/evidence/MCR-18-DETERMINISM.md) | C library and x87 differences between Linux, Windows and ARM64, the deterministic math layer, fidelity checks and the arithmetic fingerprint. |
 
 ## Architecture decisions
 

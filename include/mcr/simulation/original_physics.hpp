@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mcr/simulation/deterministic_math.hpp"
 #include "mcr/audio/sound_event.hpp"
 
 #include "mcr/formats/asphalt_duell_course.hpp"
@@ -626,7 +627,7 @@ struct OriginalVehicleState {
     // FUN_0040d190. Sine, planar projection and their product each
     // spill to a DWORD. The final addition goes directly to a QWORD.
     void launch_vertical(float impulse) noexcept {
-        const float sine = static_cast<float>(std::sin(pitch));
+        const float sine = static_cast<float>(dmath::sin(pitch));
         const float forward = static_cast<float>(forward_x * vel_x + forward_y * vel_y);
         const float vertical = forward * sine;
         vel_z = static_cast<double>(vertical) + impulse;

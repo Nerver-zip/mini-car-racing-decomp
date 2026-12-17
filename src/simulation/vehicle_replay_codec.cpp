@@ -1,4 +1,5 @@
 #include "mcr/simulation/vehicle_replay_codec.hpp"
+#include "mcr/core/parse_floating.hpp"
 
 #include <array>
 #include <charconv>
@@ -91,9 +92,7 @@ void append_parameters(std::string& output, const VehicleParameters& p) {
 [[nodiscard]] bool parse_double(std::string_view text,
                                 double& value) noexcept {
     if (text.empty()) return false;
-    const auto result = std::from_chars(text.data(), text.data() + text.size(),
-                                        value, std::chars_format::general);
-    return result.ec == std::errc{} && result.ptr == text.data() + text.size();
+    return core::parse_floating(text, value);
 }
 
 [[nodiscard]] bool parse_state(

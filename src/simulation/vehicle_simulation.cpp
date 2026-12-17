@@ -1,3 +1,4 @@
+#include "mcr/simulation/deterministic_math.hpp"
 #include "mcr/simulation/vehicle_simulation.hpp"
 
 #include <algorithm>
@@ -173,12 +174,12 @@ bool simulate_vehicle_step(
     }
     next.forward_speed_units_per_second = speed;
 
-    const double yaw_rate = speed * std::tan(next.steering_angle_radians) /
+    const double yaw_rate = speed * dmath::tan(next.steering_angle_radians) /
                             parameters.wheelbase_units;
     const double heading_delta = yaw_rate * timestep_seconds;
     const double midpoint_heading = next.heading_radians + heading_delta * 0.5;
-    next.map_x_units += std::cos(midpoint_heading) * speed * timestep_seconds;
-    next.map_y_units += std::sin(midpoint_heading) * speed * timestep_seconds;
+    next.map_x_units += dmath::cos(midpoint_heading) * speed * timestep_seconds;
+    next.map_y_units += dmath::sin(midpoint_heading) * speed * timestep_seconds;
     next.heading_radians = normalize_heading(next.heading_radians + heading_delta);
     next.wheel_rotation_radians = normalize_heading(
         next.wheel_rotation_radians +

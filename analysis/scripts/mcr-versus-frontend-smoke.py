@@ -11,6 +11,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import time
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location("scenario", Path(__file__).with_name("mcr-frontend-scenario.py"))
@@ -202,7 +203,16 @@ def main():
             def checkpoint(x, y, expected):
                 before = len(state_log.read_text().splitlines()) if state_log.exists() else 0
                 if x is None:
-                    smoke.key("Escape", 320, 240, env)
+                    # A Windows build under Wine maps its window later.
+                    deadline = time.monotonic() + 30
+                    while True:
+                        try:
+                            smoke.key("Escape", 320, 240, env)
+                            break
+                        except subprocess.CalledProcessError:
+                            if time.monotonic() > deadline or process.poll() is not None:
+                                raise
+                            time.sleep(1)
                 else:
                     click(x, y)
                 scenario.wait_state(state_log, {"expect": expected}, before, process, timeout=30)

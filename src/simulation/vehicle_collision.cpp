@@ -1,4 +1,5 @@
 #include "mcr/simulation/vehicle_collision.hpp"
+#include "mcr/simulation/deterministic_math.hpp"
 
 #include <cmath>
 
@@ -158,7 +159,7 @@ VehicleCollisionResult resolve_vehicle_collision(VehicleCollisionBody& first,
     float nx = -diff_x;  // [esp+0x48]
     float ny = -diff_y;  // [esp+0x2c]
     // 0x40dcea..0x40dd05: dist = sqrt(nx^2 + ny^2), stored as float.
-    const float dist = f32(std::sqrt(static_cast<double>(nx) * nx +
+    const float dist = f32(dmath::sqrt(static_cast<double>(nx) * nx +
                                      static_cast<double>(ny) * ny));
     // 0x40dd05..0x40dd2e: a zero (or unordered) distance selects (1, 0);
     // otherwise divide.
@@ -277,7 +278,7 @@ VehicleCollisionResult resolve_vehicle_collision(VehicleCollisionBody& first,
         // 0x40e0bf..0x40e0f6: relative velocity and its speed.
         const float rel_x = f32(static_cast<double>(f32(victim.vel_x)) - avg_vx);  // [esp+0x18]
         const float rel_y = f32(static_cast<double>(f32(victim.vel_y)) - avg_vy);  // [esp+0x38]
-        const float speed = f32(std::sqrt(static_cast<double>(rel_y) * rel_y +
+        const float speed = f32(dmath::sqrt(static_cast<double>(rel_y) * rel_y +
                                           static_cast<double>(rel_x) * rel_x));  // [esp+0x28]
 
         // 0x40e10d..0x40e13d: victim position relative to the centroid, float.
@@ -285,7 +286,7 @@ VehicleCollisionResult resolve_vehicle_collision(VehicleCollisionBody& first,
         const float yf = f32(victim.pos_y);
         const float rx = f32(static_cast<double>(xf) - avg_x);  // [esp+0x34]
         const float ry = f32(static_cast<double>(yf) - avg_y);  // [esp+0x1c]
-        const float radius = f32(std::sqrt(static_cast<double>(rx) * rx +
+        const float radius = f32(dmath::sqrt(static_cast<double>(rx) * rx +
                                            static_cast<double>(ry) * ry));  // [esp+0x24]
 
         // 0x40e158..0x40e1a8: spin term added to yaw (+0x770) as

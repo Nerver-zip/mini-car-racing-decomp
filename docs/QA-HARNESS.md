@@ -302,6 +302,55 @@ and different capture overhead.
 | Ordinary | 110 Hz | 130 ms | 100 ms | 750 ms |
 | Degraded | 96 Hz | 180 ms | 180 ms | 1,500 ms |
 
+### Windows peers under Wine (MCR-18)
+
+A Windows build joins these checks through a wrapper script that runs
+the packaged `mini-car-racing.exe` with Wine in the isolated prefix
+(`WINEPREFIX=build/wine-tests`, `WINEDEBUG=-all`,
+`WINEDLLOVERRIDES=mscoree,mshtml=`, no `WAYLAND_DISPLAY`). The wrapper
+drops `--dat` and `--font8` so that the package finds its own `data`
+folder. Pass `--wine host`, `guest` or `both` to name the peers that run
+through Wine:
+
+```sh
+python3 analysis/scripts/mcr-frontend-scenario.py --lan --case versus \
+  --exe build/release/mini-car-racing --guest-exe "$wine_wrapper" --wine guest
+python3 analysis/scripts/mcr-frontend-scenario.py --lan --case versus \
+  --exe "$wine_wrapper" --guest-exe build/release/mini-car-racing --wine host
+python3 -m analysis.qa_harness.lan_processes build/core/mcr_lan_peer build/windows-core/mcr_lan_peer.exe
+```
+
+Wine on a bare Xvfb (no window manager) delivers XTEST keys only when
+its top-level window holds the X focus. The window under the pointer
+is its OpenGL child. For a Wine peer, the worker sets
+`MCR_X11_FOCUS_TOPLEVEL=1`. The key and click helpers then focus the
+top-level window. The window monitor ignores Wine's unnamed
+override-redirect helpers stacked below the game window: a 1×1 window
+and the GL surface of the hidden car-preview window. A helper above the
+game window still fails the run. Set the same variable for the
+single-window smoke scripts. `lan_processes` runs a `.exe` through Wine
+directly. It needs `WINEPREFIX` and no display. The namespace LAN
+(`--network lan`) cannot run Wine. Use loopback for mixed pairs.
+
+Software GL under Wine is slower than on Linux. The timing limits
+above apply unchanged. `lan_journal.compare` checks every shared
+record, the pause ticks, the awards and the ledger before timing. A
+timing failure after these checks therefore still shows exact peer
+agreement for that round.
+
+For cross-build equality of the headless tools, `cross_build` writes
+shims that run a Linux build and a Windows build with the same
+arguments and standard input. It compares exit status, standard output
+and written files, and records the first differing line and CSV field:
+
+```sh
+python3 -m analysis.qa_harness.cross_build make --reference build/core \
+  --candidate build/windows-core --shims build/cross-check --reports analysis/raw/mcr18/cross
+TMPDIR=$PWD/analysis/raw/mcr18/tmp analysis/raw/qa-harness/oracle-v1/env/bin/python \
+  analysis/scripts/mcr_qa_harness.py oracle-suite --profile certification --build build/cross-check --json
+python3 -m analysis.qa_harness.cross_build summary --reports analysis/raw/mcr18/cross
+```
+
 ## Design overview
 
 ```text

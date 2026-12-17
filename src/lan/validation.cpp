@@ -65,7 +65,7 @@ std::string_view describe(Phase phase) noexcept {
 }
 
 Reason compatible(const Compatibility &expected, const Compatibility &other) noexcept {
-    if (expected.rules != other.rules)
+    if (expected.rules != other.rules || expected.arithmetic != other.arithmetic)
         return Reason::rules;
     if (expected.content != other.content)
         return Reason::content;

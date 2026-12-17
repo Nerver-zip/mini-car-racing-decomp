@@ -1,3 +1,4 @@
+#include "mcr/simulation/deterministic_math.hpp"
 #include "mcr/simulation/vehicle_attributes.hpp"
 
 #include <algorithm>
@@ -39,7 +40,7 @@ inline constexpr std::array<OriginalVehicleAttributes, kOriginalVehicleModelCoun
     const OriginalVehicleAttributes& attrs) noexcept {
     // FUN_00402aa6: table[+0x04] / pow(FUN_0044fc20(model) * 0.5, 1.1)
     return static_cast<double>(attrs.raw_acceleration) /
-           std::pow(attrs.ui_speed_metric * 0.5, 1.1);
+           dmath::pow(attrs.ui_speed_metric * 0.5, 1.1);
 }
 
 [[nodiscard]] double normalize_range(double value, double min_val,

@@ -208,7 +208,7 @@ int run_native_legacy_drive_loop(SDL_Window* window,
                 options.diagnostic_trace_path->parent_path());
         }
         diagnostic_trace.open(*options.diagnostic_trace_path,
-                              std::ios::out | std::ios::trunc);
+                              std::ios::out | std::ios::trunc | std::ios::binary);
         if (!diagnostic_trace) {
             throw std::runtime_error(
                 "could not create drive diagnostic trace: " +

@@ -1,3 +1,4 @@
+#include "mcr/simulation/deterministic_math.hpp"
 #include "mcr/simulation/cpu_driver.hpp"
 
 #include <algorithm>
@@ -172,10 +173,10 @@ CpuObservation cpu_observation(const OriginalVehicleState& car, const OriginalVe
         o.up = car.original_contact_up;
         return o;
     }
-    const auto cr = std::cos(car.roll), sr = std::sin(car.roll);
-    const auto cp = std::cos(car.pitch), sp = std::sin(car.pitch);
-    o.up = {float(-cr * sp * std::cos(car.yaw) + sr * std::sin(car.yaw)),
-            float(-cr * sp * std::sin(car.yaw) - sr * std::cos(car.yaw)), float(cr * cp)};
+    const auto cr = dmath::cos(car.roll), sr = dmath::sin(car.roll);
+    const auto cp = dmath::cos(car.pitch), sp = dmath::sin(car.pitch);
+    o.up = {float(-cr * sp * dmath::cos(car.yaw) + sr * dmath::sin(car.yaw)),
+            float(-cr * sp * dmath::sin(car.yaw) - sr * dmath::cos(car.yaw)), float(cr * cp)};
     return o;
 }
 

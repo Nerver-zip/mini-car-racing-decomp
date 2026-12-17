@@ -17,6 +17,11 @@
 
 namespace mcr::app {
 
+void show_startup_error(const std::string &message) {
+    (void)SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Mini Car Racing", message.c_str(),
+                                   nullptr);
+}
+
 int run_native_frontend(const std::filesystem::path &dat_path,
                         const std::filesystem::path &system_font8_path,
                         const std::filesystem::path &profile_path) {

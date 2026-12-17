@@ -1,4 +1,6 @@
+#include "mcr/simulation/deterministic_math.hpp"
 #include "physics/damage.hpp"
+#include "mcr/simulation/float_environment.hpp"
 #include "physics/numeric.hpp"
 
 #include "mcr/formats/asphalt_duell_angle.hpp"
@@ -36,54 +38,24 @@ constexpr double kSlideYawMultiplier = 1.3;
 // explicitly so this case also works with binary64 long double.
 [[nodiscard]] double arc_cosine(double angle) noexcept {
     if (std::abs(angle) < 0x1p-12) {
-        const double half_sine = std::sin(angle * 0.5);
+        const double half_sine = dmath::sin(angle * 0.5);
         return 1.0 - std::nearbyint(half_sine * half_sine * 0x1p65) * 0x1p-64;
     }
-    return static_cast<double>(std::cos(static_cast<long double>(angle)));
+    return static_cast<double>(dmath::cos(static_cast<long double>(angle)));
 }
 
 // FCOS / FSIN (0x452832 and 0x452782) return an extended result.
 // The final bit of their approximation can resolve a binary64 tie.
+// The deterministic model reduces with the 66-bit pi/2 of the x87 and
+// rounds once to 64 bits; Intel FSIN/FCOS agree with it except in rare
+// last-bit cases (MCR-18 evidence), and every build agrees with it.
 struct Heading {
     long double x, y;
 };
 
 [[nodiscard]] Heading original_heading(double yaw) noexcept {
-#if (defined(__GNUC__) || defined(__clang__)) && (defined(__i386__) || defined(__x86_64__)) &&     \
-    defined(__LDBL_MANT_DIG__) && __LDBL_MANT_DIG__ == 64
-    // Outside the x87 argument range FCOS and FSIN can leave ST(0)
-    // unchanged. All measured headings are far inside this range.
-    if (std::abs(yaw) < 0x1p63) {
-        const long double angle = yaw;
-        Heading value;
-        __asm__("fcos" : "=t"(value.x) : "0"(angle));
-        __asm__("fsin" : "=t"(value.y) : "0"(angle));
-        return value;
-    }
-#endif
-    // Portable approximation of the 66-bit pi/2 reduction. Keep both
-    // parts for cancellation near multiples of a quarter turn.
-    constexpr double high = 0x1.921fb54442d18p0;
-    constexpr double low = 0x1.1a6p-54;
-    const auto quarter = std::nearbyint(yaw / high);
-    // Normal driving spans just over one revolution. Bound the integral
-    // conversion and keep the high product exact for outlying yaw.
-    if (std::abs(quarter) <= 8) {
-        const long double angle = (static_cast<long double>(yaw) - quarter * high) - quarter * low;
-        const auto s = std::sin(angle);
-        const auto c = std::cos(angle);
-        switch ((static_cast<int>(quarter) + 8) % 4) {
-        case 1:
-            return {-s, c};
-        case 2:
-            return {-c, -s};
-        case 3:
-            return {s, -c};
-        default:
-            return {c, s};
-        }
-    }
-    return {std::cos(static_cast<long double>(yaw)), std::sin(static_cast<long double>(yaw))};
+    const long double angle = yaw;
+    return {dmath::cos(angle), dmath::sin(angle)};
 }
 
 // Both 0x408a56..97 and 0x4091f0..231 multiply the x87 trigonometric
@@ -92,10 +64,10 @@ struct Heading {
 void refresh_pitched_forward(OriginalVehicleState& state) noexcept {
     const auto heading = original_heading(state.yaw);
     const long double pitch = state.pitch;
-    const long double scale = std::cos(pitch);
+    const long double scale = dmath::cos(pitch);
     state.forward_x = static_cast<double>(heading.x * scale);
     state.forward_y = static_cast<double>(heading.y * scale);
-    state.forward_z = static_cast<double>(std::sin(pitch));
+    state.forward_z = static_cast<double>(dmath::sin(pitch));
 }
 
 void update_wheel_positions(OriginalVehicleState& state,
@@ -114,8 +86,8 @@ void update_wheel_positions(OriginalVehicleState& state,
         {static_cast<double>(params.front_axle_offset), half_track},
         {static_cast<double>(params.front_axle_offset), -half_track},
     }};
-    const double cos_yaw = std::cos(state.yaw);
-    const double sin_yaw = std::sin(state.yaw);
+    const double cos_yaw = dmath::cos(state.yaw);
+    const double sin_yaw = dmath::sin(state.yaw);
     for (std::size_t w = 0; w < 4U; ++w) {
         const double lx = local_wheels[w][0];
         const double ly = local_wheels[w][1];
@@ -202,6 +174,7 @@ bool step_original_vehicle_motion(OriginalVehicleState &state, OriginalVehicleIn
                                   const OriginalVehicleParameters &params,
                                   const CourseCollisionWorld &world, ControlPoll poll,
                                   std::uint8_t *fun_protection) noexcept {
+    const SimulationFloatEnvironment environment;
     if (!std::isfinite(state.pos_x) || !std::isfinite(state.pos_y) ||
         !std::isfinite(state.pos_z) || !std::isfinite(state.vel_x) ||
         !std::isfinite(state.vel_y) || !std::isfinite(state.vel_z) ||
@@ -273,7 +246,7 @@ bool step_original_vehicle_motion(OriginalVehicleState &state, OriginalVehicleIn
         state.vel_y += static_cast<double>(state.push_vec[1]) * scale;
     }
 
-    state.speed = std::sqrt(state.vel_x * state.vel_x +
+    state.speed = dmath::sqrt(state.vel_x * state.vel_x +
                             state.vel_y * state.vel_y +
                             state.vel_z * state.vel_z);
     state.speed_negative = false;
@@ -450,13 +423,13 @@ bool step_original_vehicle_motion(OriginalVehicleState &state, OriginalVehicleIn
         const double f_mag = static_cast<float>(static_cast<double>(params.gravity_scale) *
                                                 static_cast<double>(params.mass_scale) *
                                                 static_cast<double>(state.slope_magnitude));
-        const double cos_az = std::cos(az);
-        const double sin_az = std::sin(az);
+        const double cos_az = dmath::cos(az);
+        const double sin_az = dmath::sin(az);
         const double t1 =
             (sin_az * state.forward_y + cos_az * state.forward_x) * f_mag;
         const double steered = state.yaw + delta;
         const double t2 =
-            (sin_az * std::sin(steered) + cos_az * std::cos(steered)) * f_mag;
+            (sin_az * dmath::sin(steered) + cos_az * dmath::cos(steered)) * f_mag;
         slope_force = 0.5 * (t1 + t2);
     }
 
@@ -493,7 +466,7 @@ bool step_original_vehicle_motion(OriginalVehicleState &state, OriginalVehicleIn
     // 0.36 at tick 216. The flag is kept for state-digest compatibility only.
     if (state.contact_state != GroundContactState::airborne && delta != 0.0) {
         // 0x408d26..3d consumes FSIN directly in the speed product.
-        const auto sine = std::sin(static_cast<long double>(delta));
+        const auto sine = dmath::sin(static_cast<long double>(delta));
         dv_loss += static_cast<double>(std::abs(sine) * v) / kOriginalIntegrationDivisor;
     }
     dv_loss = std::min(v, dv_loss);
@@ -517,8 +490,8 @@ bool step_original_vehicle_motion(OriginalVehicleState &state, OriginalVehicleIn
         state.contact_state != GroundContactState::airborne) {
         const double theta_steered = state.yaw + delta;
         const double v_lat_cand =
-            -std::sin(theta_steered) * state.vel_x +
-            std::cos(theta_steered) * state.vel_y;
+            -dmath::sin(theta_steered) * state.vel_x +
+            dmath::cos(theta_steered) * state.vel_y;
         const double a_lat =
             (static_cast<double>(kOriginalIntegrationDivisor) * v_lat_cand) /
             4.0;
@@ -541,7 +514,7 @@ bool step_original_vehicle_motion(OriginalVehicleState &state, OriginalVehicleIn
         state.vel_x += dv_drive * state.forward_x;
         state.vel_y += dv_drive * state.forward_y;
         // Two products and a sum before the square root at 0x408f5a.
-        double horiz_speed = std::sqrt(state.vel_x * state.vel_x + state.vel_y * state.vel_y);
+        double horiz_speed = dmath::sqrt(state.vel_x * state.vel_x + state.vel_y * state.vel_y);
         if (state.vel_x * state.forward_x + state.vel_y * state.forward_y < 0.0) {
             horiz_speed = -horiz_speed;
         }
@@ -560,7 +533,7 @@ bool step_original_vehicle_motion(OriginalVehicleState &state, OriginalVehicleIn
             const double dx = state.pos_x - cx;
             const double dy = state.pos_y - cy;
             const double c = arc_cosine(-d_theta);
-            const double s = static_cast<double>(std::sin(-static_cast<long double>(d_theta)));
+            const double s = static_cast<double>(dmath::sin(-static_cast<long double>(d_theta)));
             // 0x40905d..0x40909c stores both rotated offsets as QWORDs
             // before adding the centre. Cancellation on nearly straight
             // arcs is observable in the next computer steering request.
@@ -637,7 +610,7 @@ bool step_original_vehicle_motion(OriginalVehicleState &state, OriginalVehicleIn
     const double v_forward =
         state.forward_x * state.vel_x + state.forward_y * state.vel_y;
     state.signed_speed = static_cast<float>(v_forward);
-    state.speed_2d = static_cast<float>(std::hypot(state.vel_x, state.vel_y));
+    state.speed_2d = static_cast<float>(dmath::hypot(state.vel_x, state.vel_y));
     // FUN_00408590 0x4093ec..0x409434: +0x790 += float(dot(+0x750, +0x738) /
     // (2 * +0x8b8 * +0x7e8)); never wrapped.
     state.wheel_spin += static_cast<float>(
@@ -712,6 +685,7 @@ bool step_original_vehicle(
     OriginalSmokePool* smoke_pool,
     bool latch_input_every_6_ticks,
     std::uint8_t* fun_protection) noexcept {
+    const SimulationFloatEnvironment environment;
     // Standalone callers do not have the Fun lifecycle that precedes split motion.
     advance_fun_damage_clock(state);
     if (!step_original_vehicle_motion(state, requested_input, params, world,

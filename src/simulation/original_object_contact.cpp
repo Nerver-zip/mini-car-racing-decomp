@@ -1,3 +1,4 @@
+#include "mcr/simulation/deterministic_math.hpp"
 #include "mcr/simulation/original_object_contact.hpp"
 #include "mcr/simulation/original_physics.hpp"
 
@@ -19,10 +20,10 @@ bool original_object_contact_impl(const OriginalVehicleState& car,
     if (car.barrier_pose != BarrierPose::valid || (require_active && !car.car_active)) return false;
     const double fx = car.forward_x;
     const double fy = car.forward_y;
-    const double cr = std::cos(car.roll);
-    const double sr = std::sin(car.roll);
-    const double cp = std::cos(car.pitch);
-    const double sp = std::sin(car.pitch);
+    const double cr = dmath::cos(car.roll);
+    const double sr = dmath::sin(car.roll);
+    const double cp = dmath::cos(car.pitch);
+    const double sp = dmath::sin(car.pitch);
     const double dx = static_cast<double>(object_x) - car.pos_x;
     const double dy = static_cast<double>(object_y) - car.pos_y;
     std::array<float, 3U> up = car.original_contact_up;
@@ -30,8 +31,8 @@ bool original_object_contact_impl(const OriginalVehicleState& car,
         // Standalone contact queries can run before the first movement-boundary
         // transform. Use the current pose as the fallback; after that, +0x798
         // is the exact cached value written by FUN_0040c850.
-        up = {static_cast<float>((-cr * sp) * std::cos(car.yaw) + sr * std::sin(car.yaw)),
-              static_cast<float>((-cr * sp) * std::sin(car.yaw) - sr * std::cos(car.yaw)),
+        up = {static_cast<float>((-cr * sp) * dmath::cos(car.yaw) + sr * dmath::sin(car.yaw)),
+              static_cast<float>((-cr * sp) * dmath::sin(car.yaw) - sr * dmath::cos(car.yaw)),
               static_cast<float>(cr * cp)};
     }
     const std::array<float, 3U> object_position{object_x, object_y, object_z};

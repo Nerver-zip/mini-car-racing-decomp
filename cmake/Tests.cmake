@@ -11,15 +11,18 @@ function(mcr_unit_test source)
   add_test(NAME "${name}" COMMAND ${target})
 endfunction()
 
+# Package data discovery and the GDATA font lookup (synthetic executable)
+mcr_unit_test(app/game_data mcr_core)
+
 # Native multiplayer without sockets or game assets
 mcr_unit_test(lan/lan_protocol mcr_core)
 mcr_unit_test(lan/lan_directory mcr_core)
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+if(MCR_LAN_ENDPOINT)
   mcr_unit_test(lan/lan_endpoint mcr_lan_transport)
   add_executable(mcr_lan_peer tests/lan/lan_process.cpp)
-  target_link_libraries(mcr_lan_peer PRIVATE mcr_lan_transport)
+  target_link_libraries(mcr_lan_peer PRIVATE mcr_lan_transport mcr_vehicle_simulation)
   mcr_enable_warnings(mcr_lan_peer)
-  if(Python3_Interpreter_FOUND)
+  if(Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
     add_test(NAME lan-processes COMMAND "${Python3_EXECUTABLE}"
       -m analysis.qa_harness.lan_processes "$<TARGET_FILE:mcr_lan_peer>")
     set_tests_properties(lan-processes PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" TIMEOUT 90)
@@ -47,6 +50,17 @@ add_test(NAME mcr09-drive-coherence-replay-fixture
   COMMAND mcr_vehicle_replay
     ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/mcr09-drive-coherence.mcrtrace)
 
+mcr_unit_test(simulation/deterministic_math mcr_vehicle_simulation)
+# AArch64 long double is software binary128: sqrtl is a library call
+# there, and the IEEE 754 square root it implements is correctly rounded.
+set(mcr_allowed_math_imports "")
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
+  set(mcr_allowed_math_imports sqrtl)
+endif()
+add_test(NAME simulation-math-imports
+  COMMAND "${CMAKE_COMMAND}" -DNM=${CMAKE_NM} "-DALLOWED=${mcr_allowed_math_imports}"
+          -DLIBRARY=$<TARGET_FILE:mcr_vehicle_simulation>
+          -P "${CMAKE_SOURCE_DIR}/cmake/CheckSimulationImports.cmake")
 mcr_unit_test(simulation/vehicle_attributes mcr_vehicle_simulation)
 mcr_unit_test(simulation/original_physics mcr_vehicle_simulation mcr_vehicle_render_data)
 mcr_unit_test(simulation/original_upgrade_formula mcr_vehicle_simulation)
@@ -180,7 +194,8 @@ add_executable(mcr_frontend_edge_dump tools/frontend_edge_dump.cpp)
 target_include_directories(mcr_frontend_edge_dump PRIVATE tests/lan)
 target_link_libraries(mcr_frontend_edge_dump PRIVATE mcr_frontend_compose mcr_navigation_checks mcr_race_session)
 mcr_enable_warnings(mcr_frontend_edge_dump mcr_navigation_checks)
-if(Python3_Interpreter_FOUND)
+# The script runs the dumper directly, so it needs a host-native build.
+if(Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
   add_test(NAME frontend-transition-coverage
     COMMAND "${Python3_EXECUTABLE}"
       "${CMAKE_CURRENT_SOURCE_DIR}/analysis/scripts/mcr_frontend_transition_coverage.py"
@@ -282,6 +297,7 @@ target_link_libraries(mcr_course_tile_map_renderer_tests
 mcr_enable_warnings(mcr_course_tile_map_renderer_tests)
 add_test(NAME asphalt-duell-course-tile-map-renderer
   COMMAND mcr_course_tile_map_renderer_tests)
+set_tests_properties(asphalt-duell-course-tile-map-renderer PROPERTIES SKIP_RETURN_CODE 77)
 
 mcr_unit_test(app/course_viewer_navigation mcr_core)
 
