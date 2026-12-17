@@ -30,6 +30,19 @@ the original.
 | `mini-car-racing-<version>-windows-x86_64.zip` | `mcr-mingw:24.04` (MinGW-w64 GCC 13-posix, SDL 3.4.22) | Windows 10 x64 with an OpenGL 3.3 driver | `mini-car-racing.exe`, `SDL3.dll`, `data/`, `README.txt`, `NOTICES.txt`, `BUILD-INFO.txt` |
 | `mini-car-racing-<version>-linux-x86_64.tar.gz` | `mcr-linux:24.04` (Ubuntu 24.04, GCC 13.3, glibc 2.39, SDL 3.4.22) | glibc 2.39 (Ubuntu 24.04 LTS) with X11 or Wayland and OpenGL 3.3 | `mini-car-racing`, `lib/libSDL3.so.0`, `data/`, `README.txt`, `NOTICES.txt`, `BUILD-INFO.txt` |
 
+Tested artifacts, built from commit
+`733f68c6e60fb3572f55a27a38d71b33f56f6543` (local `dist/`, not published):
+
+| File | SHA-256 |
+| --- | --- |
+| `mini-car-racing-0.1.0-research-733f68c6e60f-windows-x86_64.zip` | `ccc7bcb6b25ed0c55fd0b1f932e9007bab251e8d71291cdcb83b2818929be532` |
+| ↳ `mini-car-racing.exe` | `25b5234f3e60acb1f7779e6ab05b6f66d080348f3a327c2ff07e1863c606d86c` |
+| ↳ `SDL3.dll` | `40f56011c81eb3512cd75576dc7ced2db20f4a49290a0e1b8e36129cff3cceda` |
+| `mini-car-racing-0.1.0-research-733f68c6e60f-linux-x86_64.tar.gz` | `7f7b75a605c591189bada186961216e3a9329112b50ef5caa99db5ff92842982` |
+| ↳ `mini-car-racing` | `ee66472fe72e3bbc11d79808d141d76f8582cd9f6b6981cfb18e29f30e7b5bf2` |
+| ↳ `lib/libSDL3.so.0` | `995895ceaf27d682a412a63dd09bef432fed641d3676fad9cd24a985f9230d97` |
+| `mini-car-racing-0.1.0-research-733f68c6e60f-windows-x86_64-tests.zip` (113 asset-free test programs) | `175745e7e24929279ce63a664e05fb3b7af26af43d6330ffc29bfbd46d04d2d1` |
+
 Neither package contains game data. The player copies `datfile.dat` and
 `AsphaltDuell.exe` from the Asphalt Duell CD into `data/`, or passes
 `--data FOLDER`. The game reads the menu fonts from `AsphaltDuell.exe`
@@ -66,7 +79,10 @@ Builds run as the calling user with the network off. Both scripts name
 the package after the commit (with `-dirty` for an unclean tree). They
 write `BUILD-INFO.txt` with the compiler, SDL revision, dynamic
 dependencies and the SHA-256 of every file. The archives are
-reproducible: sorted entries, fixed times and owners.
+reproducible: sorted entries, fixed times and owners. The Windows
+executable is linked with `--no-insert-timestamp`, and `strip` sets
+the PE time stamp to the commit time (`SOURCE_DATE_EPOCH`). Two
+consecutive builds of each package gave byte-identical archives.
 
 ## Play over the LAN
 
@@ -105,14 +121,14 @@ server. **Native Windows** has not been run (see the gaps).
 
 | Check | Windows package | Linux package |
 | --- | --- | --- |
-| Launch outside the checkout, path with spaces and non-ASCII characters | Wine: `…/Jogos de Corrida ü/mini car racing é/` | Ubuntu 24.04.5 container (read-only package mount) and Arch host: `…/Jogos ü/Jogo de Corrida é/` |
+| Launch outside the checkout, path with spaces and non-ASCII characters (final artifacts at 733f68c, unpacked under `/var/tmp/mcr18-pkgtest`) | Wine: `…/Jogos de Corrida ü/mini car racing é/` | Ubuntu 24.04.5 container (read-only package mount) and Arch host: `…/Jogo de Corrida é/` |
 | Dynamic dependencies | `objdump -p`: system DLLs and `SDL3.dll` only | `ldd` on Ubuntu 24.04: bundled `libSDL3.so.0` through RUNPATH, glibc; highest symbol GLIBC_2.38 |
 | Intro, menus, Versus race to Results, second race, return to menu (`mcr-versus-frontend-smoke.py --finish`) | PASS under Wine | PASS on Ubuntu 24.04.5 (no compiler, no SDL installed) and on Arch (glibc 2.44) |
-| Race frames at ticks 100, 380, 410, 480, 1800, 2950 and 3000 | byte-identical to the Linux package on Ubuntu (same input script) | byte-identical to the Windows package |
+| Race frames at ticks 100, 380, 410, 480, 1800, 2950 and 3000 | byte-identical to the Linux package on Ubuntu and Arch (same input script) | byte-identical to the Windows package |
 | Keyboard in the menus | Wine: Escape and Return reach the game | Ubuntu and Arch |
-| Audio | Wine, private `disk` driver: 55,296 non-zero samples at race start; event sequence identical to Linux | Arch, private `disk` driver |
+| Audio (private SDL `disk` driver, race start) | Wine: 40,960 of 79,872 samples non-zero, peak 1.0. The mixer event log (`audio.csv`) is identical to Linux apart from line endings | Arch: 26,624 of 63,488 non-zero, peak 1.0. Capture length depends on real time, so the PCM is not compared sample by sample |
 | Settings saved and reloaded after restart | Wine: Options → Excellent persisted in `%APPDATA%\mini-car-racing\AsphaltDuell.ini` | Arch: Options → Excellent persisted in `$XDG_DATA_HOME/mini-car-racing/AsphaltDuell.ini` |
-| Missing data | Wine: dialog lists every folder searched and the fix | — |
+| Missing data | Wine, executable alone in `…/sem dados ü/`: dialog names the files to copy and lists every folder searched, non-ASCII names intact | Linux, executable alone (no display): the same text on standard error, exit status 1 |
 | `--version` | `LAN rules 6, protocol 2, arithmetic 259051f19e1a9626` | same on Ubuntu and Arch |
 
 The race smoke drives menus with real keys and clicks. The race itself
@@ -156,7 +172,7 @@ then the timing limits (p95 frame ≤130 ms, p99 wait ≤100 ms, max wait
 | --- | --- | --- | --- |
 | Versus, finish, awards, rematch with pause and resume | Windows | Linux | PASS. Race 1: 3,902 ticks, 117 Hz, p95 53/58 ms |
 | Versus, same | Windows | Windows | PASS. Race 1: 3,903 ticks, 120 Hz, p95 64/64 ms |
-| Versus, same | Linux | Windows | Peers agreed exactly on all records in two runs. Timing failed both times on a loaded machine: max wait 824 ms > 750 (certification running), and earlier p95 137 ms > 130. See the result on a quiet machine below |
+| Versus, same | Linux | Windows | PASS on a quiet machine with the final packages: 3,902 ticks, 120 Hz, p95 54/49 ms, max wait 54 ms. Two earlier runs under heavy load (certification in the background) agreed exactly on every record but missed timing: max wait 824 ms > 750, and p95 137 ms > 130 |
 | Fun mode, two rounds with pause | Windows | Linux | PASS. 8,159 ticks at 120 Hz |
 | Championship, two races with pause | Linux | Windows | PASS. 11,566 ticks at 120 Hz |
 | Disconnect in race: guest process killed | Linux | Windows | PASS: the host detects the loss, no results applied on the departed peer, saves intact; the restarted guest joins a fresh session |
@@ -177,9 +193,9 @@ their own.
 | Check | Result |
 | --- | --- |
 | Deterministic math self-test digest `ba6e300894d16d37` | Arch GCC 16, Ubuntu GCC 13, MinGW GCC 13 (Wine), Clang 23, NDK Clang (ARM64, qemu) |
-| Certification suite on `build/core` at 47a77b2 (Linux, against original captures) | `certified=true`, unfiltered: 148 of 148 passed, 0 invalid, 0 diverged, 0 skipped. 25 cases use the strict original-repeat policy (exact discrete fields, motion 10⁻⁶) and 15 the strict policy; 54 carry an original repeat capture |
+| Certification suite on `build/core` at 733f68c, the last commit that changes code built on Linux (Linux, against original captures) | `certified=true`, unfiltered: 148 of 148 passed, 0 invalid, 0 diverged, 0 skipped (also at 47a77b2). 25 cases use the strict original-repeat policy (exact discrete fields, motion 10⁻⁶) and 15 the strict policy; 54 carry an original repeat capture |
 | Cross-build equality on the same suite: every tool call runs the Linux core build and the Windows core build (Wine) with the same arguments and input | 164 of 164 calls byte-identical (223,746,641 bytes of output and 33 written files); suite again `certified=true`, 148 of 148 |
-| Windows test bundle (asset-free CTest programs) under Wine | 112 bundled; all pass from an ASCII path. From a non-ASCII path, two replay tests failed, fixed below |
+| Windows test bundle (asset-free CTest programs) under Wine, unzipped to `/var/tmp/…/testes ü/` | 113 of 113 pass at 733f68c, fingerprint `259051f19e1a9626`. Before the fix below, two replay tests failed from this path |
 
 ### Android (arm64-v8a, headless)
 

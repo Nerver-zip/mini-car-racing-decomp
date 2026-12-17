@@ -11,20 +11,26 @@ tags:
 
 # Project handoff
 
-**MCR-18 (desktop packages and Windows–Linux LAN) is in a Draft PR.**
+**MCR-18 (desktop packages and Windows–Linux LAN) is in Draft PR #30.**
 `packaging/package-windows.sh` and `packaging/package-linux.sh` build
 relocatable x86-64 packages in pinned containers (MinGW-w64 GCC 13 and
 Ubuntu 24.04, glibc 2.39 floor). The simulation no longer calls the C
 library for transcendental functions: [deterministic math](../include/mcr/simulation/deterministic_math.hpp)
-makes Linux, Windows and ARM64 builds agree bit for bit. Long double
-still runs the original's x87 instructions on x86. See the
+makes Linux and Windows builds agree bit for bit. Long double still runs
+the original's x87 instructions on x86. See the
 [determinism note](../analysis/evidence/MCR-18-DETERMINISM.md) and
 deviation D-54. LAN protocol 2 admits only builds with the same
-arithmetic fingerprint. The [MCR-18 report](MCR-18-DESKTOP-REPORT.md)
-lists what ran natively, under Wine and under qemu. Native Windows is
-still unverified: run the steps in that report on a Windows machine.
-Test runs must never reach the host's sound server (see the report's
-audio notes and `docs/QA-HARNESS.md`, Windows peers under Wine).
+arithmetic fingerprint, so ARM64 (binary128 long double) cannot join an
+x86 session. The certification suite passed 148 of 148 cases with
+`certified=true`, and its tool calls matched byte for byte between
+the Linux and Windows builds. Live cross-play under Wine passed Versus,
+Fun, Championship, disconnects, admission and rejection with either
+platform hosting. The [MCR-18 report](MCR-18-DESKTOP-REPORT.md) lists
+what ran natively, under Wine and under qemu, with artifact checksums.
+Open items: native Windows (steps in the report), AMD x87 results, an
+Android device, and x87 emulation if ARM64 is to join x86 sessions.
+Test runs must never reach the host's sound server. Two Wine peers need
+separate prefixes (`docs/QA-HARNESS.md`, Windows peers under Wine).
 
 **MCR-17 (car graphics parity) is in review in PR #29.** All three
 Options levels now draw as in the original. Outside the Time Trial,

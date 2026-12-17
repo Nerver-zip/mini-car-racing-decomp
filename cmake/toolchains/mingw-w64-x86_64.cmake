@@ -12,4 +12,7 @@ set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
 set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE BOTH)
 # Ship one executable plus SDL3.dll: link the GCC, C++ and winpthread
 # runtimes statically. Windows system DLLs remain dynamic imports.
-set(CMAKE_EXE_LINKER_FLAGS_INIT "-static")
+# Leave the PE header time stamp at zero so that a rebuild of the same
+# commit produces the same bytes.
+set(CMAKE_EXE_LINKER_FLAGS_INIT "-static -Wl,--no-insert-timestamp")
+set(CMAKE_SHARED_LINKER_FLAGS_INIT "-Wl,--no-insert-timestamp")

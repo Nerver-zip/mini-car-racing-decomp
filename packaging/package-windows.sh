@@ -21,17 +21,20 @@ if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
     revision="$revision-dirty"
 fi
 version=0.1.0-research+$revision
+epoch=$(git log -1 --format=%ct)
 name=mini-car-racing-${version//+/-}-windows-x86_64
 
 packaging/in-container.sh "$image" bash -c "
     set -euo pipefail
-    cmake -S . -B '$build' -G Ninja \
+    cmake --fresh -S . -B '$build' -G Ninja \
         -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/mingw-w64-x86_64.cmake \
         -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/opt/mingw-sdl3 \
         -DMCR_BUILD_TESTS=OFF -DMCR_BUILD_REVISION='$revision' >/dev/null
     cmake --build '$build' --target mini-car-racing
     rm -rf '$build/stage' && mkdir -p '$build/stage/data'
-    x86_64-w64-mingw32-strip -o '$build/stage/mini-car-racing.exe' '$build/mini-car-racing.exe'
+    # strip writes the PE time stamp; pin it to the commit time.
+    SOURCE_DATE_EPOCH=$epoch \
+        x86_64-w64-mingw32-strip -o '$build/stage/mini-car-racing.exe' '$build/mini-car-racing.exe'
     cp /opt/mingw-sdl3/bin/SDL3.dll '$build/stage/'
     {
         echo 'Third-party notices for the Mini Car Racing reconstruction (Windows build)'
