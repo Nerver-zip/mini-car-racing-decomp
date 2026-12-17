@@ -1,4 +1,5 @@
 #include "mcr/simulation/original_vehicle_replay.hpp"
+#include "mcr/core/parse_floating.hpp"
 
 #include <bit>
 #include <charconv>
@@ -155,16 +156,12 @@ template <typename T>
 }
 
 [[nodiscard]] bool parse_double_value(std::string_view text, double& value) {
-    const auto result = std::from_chars(text.data(), text.data() + text.size(),
-                                        value, std::chars_format::general);
-    return result.ec == std::errc{} && result.ptr == text.data() + text.size() &&
+    return core::parse_floating(text, value) &&
            std::isfinite(value);
 }
 
 [[nodiscard]] bool parse_float_value(std::string_view text, float& value) {
-    const auto result = std::from_chars(text.data(), text.data() + text.size(),
-                                        value, std::chars_format::general);
-    return result.ec == std::errc{} && result.ptr == text.data() + text.size() &&
+    return core::parse_floating(text, value) &&
            std::isfinite(value);
 }
 

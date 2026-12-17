@@ -29,6 +29,10 @@ def private_display_environment() -> dict[str, str]:
     environment.pop("WAYLAND_DISPLAY", None)
     environment["SDL_VIDEODRIVER"] = "x11"
     environment["SDL_AUDIODRIVER"] = "dummy"
+    environment["SDL_AUDIO_DRIVER"] = "dummy"  # SDL3 name; the line above is SDL2's
+    # A test must never reach the host sound server, whatever the driver.
+    environment["PULSE_SERVER"] = "unix:/nonexistent/mcr-no-audio"
+    environment["PIPEWIRE_REMOTE"] = "/nonexistent/mcr-no-audio"
     return environment
 
 

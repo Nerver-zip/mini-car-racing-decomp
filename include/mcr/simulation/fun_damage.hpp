@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mcr/simulation/fun_refill.hpp"
+#include "mcr/simulation/deterministic_math.hpp"
 #include "mcr/simulation/original_physics.hpp"
 
 #include <bit>
@@ -84,7 +85,7 @@ struct OriginalBarrierImpact {
     const float u = static_cast<float>(static_cast<double>(head) + 0.5);
 
     // Planar speed and normal speed, both stored as float.
-    const float speed = static_cast<float>(std::sqrt(vel_x * vel_x + vel_y * vel_y));
+    const float speed = static_cast<float>(dmath::sqrt(vel_x * vel_x + vel_y * vel_y));
     float normal_speed_ratio = cancelled || speed == 0.0F ? -1.0F : static_cast<float>(
         (static_cast<double>(vy) * static_cast<double>(ny) +
          static_cast<double>(vx) * static_cast<double>(nx)) /
@@ -121,7 +122,7 @@ inline void apply_fun_impact_impulse(
     const float dx = hit.x - static_cast<float>(car.pos_x);
     const float dy = hit.y - static_cast<float>(car.pos_y);
     const float dz = hit.z - static_cast<float>(car.pos_z);
-    float length = static_cast<float>(std::sqrt(
+    float length = static_cast<float>(dmath::sqrt(
         static_cast<long double>(dx) * dx + static_cast<long double>(dy) * dy +
         static_cast<long double>(dz) * dz));
     if (length == 0.0F) length = 1.0F;

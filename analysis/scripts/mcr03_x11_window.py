@@ -85,3 +85,22 @@ def verify_desktop(x11, display, target, desktop):
             break
         target = parent.value
     raise RuntimeError("pointer left the requested private desktop")
+
+
+def toplevel_ancestor(x11, display, target, root):
+    """The child of the root window that contains target."""
+    for _ in range(32):
+        parent = ctypes.c_ulong()
+        root_return = ctypes.c_ulong()
+        children = ctypes.POINTER(ctypes.c_ulong)()
+        count = ctypes.c_uint()
+        if not x11.XQueryTree(ctypes.c_void_p(display), ctypes.c_ulong(target),
+                              ctypes.byref(root_return), ctypes.byref(parent),
+                              ctypes.byref(children), ctypes.byref(count)):
+            break
+        if children:
+            x11.XFree(children)
+        if parent.value in (0, root):
+            return target
+        target = parent.value
+    raise RuntimeError("no top-level ancestor for the window under the pointer")

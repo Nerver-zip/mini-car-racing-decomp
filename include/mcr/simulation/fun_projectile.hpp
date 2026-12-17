@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mcr/simulation/deterministic_math.hpp"
 #include "mcr/simulation/original_physics.hpp"
 
 #include <algorithm>
@@ -53,15 +54,15 @@ inline void steer_fun_homing_projectile(FunProjectileMotion& shot,
     constexpr double pi = static_cast<double>(0x1.921fb4p+1F);
     constexpr double two_pi = static_cast<double>(0x1.921fb4p+2F);
     constexpr float turn_rate = 0x1.41b2f6p-1F;
-    const double heading = std::atan2(static_cast<double>(shot.direction.y),
+    const double heading = dmath::atan2(static_cast<double>(shot.direction.y),
                                       static_cast<double>(shot.direction.x));
-    double delta = std::atan2(target_y - shot.position.y, target_x - shot.position.x) - heading;
+    double delta = dmath::atan2(target_y - shot.position.y, target_x - shot.position.x) - heading;
     while (delta > pi) delta -= two_pi;
     while (delta < -pi) delta += two_pi;
     const float max_turn = (turn_rate / fun_projectile_manager_rate) * shot.speed;
     delta = std::clamp(delta, -static_cast<double>(max_turn), static_cast<double>(max_turn));
-    shot.direction.x = static_cast<float>(std::cos(heading + delta));
-    shot.direction.y = static_cast<float>(std::sin(heading + delta));
+    shot.direction.x = static_cast<float>(dmath::cos(heading + delta));
+    shot.direction.y = static_cast<float>(dmath::sin(heading + delta));
 }
 
 // FUN_0040afc5..0x40b08b transforms local muzzle (+0x7f0) using the
@@ -126,7 +127,7 @@ struct FunMuzzleOrientation {
     std::vector<FunProjectileMotion> shots;
     // 0x411492..0x4114ae keeps all three products on the x87 stack.
     // Only the norm after fsqrt is rounded to a DWORD before division.
-    const float length = static_cast<float>(std::sqrt(
+    const float length = static_cast<float>(dmath::sqrt(
         static_cast<double>(direction.x) * direction.x +
         static_cast<double>(direction.y) * direction.y +
         static_cast<double>(direction.z) * direction.z));
@@ -159,7 +160,7 @@ struct FunMuzzleOrientation {
             const float z = static_cast<float>((axis(2) - origin.z) + static_cast<double>(direction.z) / length);
             // 0x411541 spills each component. The norm at 0x41156d
             // remains in x87 until the final float direction stores.
-            const double fan_length = std::sqrt(static_cast<double>(z) * z +
+            const double fan_length = dmath::sqrt(static_cast<double>(z) * z +
                                                 static_cast<double>(y) * y +
                                                 static_cast<double>(x) * x);
             if (!(fan_length > 0.0) || !std::isfinite(fan_length)) continue;
@@ -210,10 +211,10 @@ struct FunMuzzleOrientation {
     // a movement update can derive the basis from the supplied pose.
     auto up = car.original_contact_up;
     if (!car.original_contact_up_valid) {
-        const double cr = std::cos(car.roll), sr = std::sin(car.roll);
-        const double cp = std::cos(car.pitch), sp = std::sin(car.pitch);
-        up = {static_cast<float>(-cr * sp * std::cos(car.yaw) + sr * std::sin(car.yaw)),
-              static_cast<float>(-cr * sp * std::sin(car.yaw) - sr * std::cos(car.yaw)),
+        const double cr = dmath::cos(car.roll), sr = dmath::sin(car.roll);
+        const double cp = dmath::cos(car.pitch), sp = dmath::sin(car.pitch);
+        up = {static_cast<float>(-cr * sp * dmath::cos(car.yaw) + sr * dmath::sin(car.yaw)),
+              static_cast<float>(-cr * sp * dmath::sin(car.yaw) - sr * dmath::cos(car.yaw)),
               static_cast<float>(cr * cp)};
     }
     // 0x40a6c9..0x40a6eb: the position words, coefficients (car+0x798..+0x7a0)
@@ -243,7 +244,7 @@ struct FunMuzzleOrientation {
     // beyond the current point (d > len) the current point is; otherwise the
     // perpendicular distance.
     double r2 = 0.0;
-    const double len = f32(std::sqrt(len2));
+    const double len = f32(dmath::sqrt(len2));
     const double nx = len2 > 0.0 ? f32(vx / len) : 0.0;
     const double ny = len2 > 0.0 ? f32(vy / len) : 0.0;
     const double d = f32(-yp * ny - xp * nx);
@@ -267,7 +268,7 @@ struct FunMuzzleOrientation {
         const double disc = f32(b * b - 4.0 * c * len2);
         double t = 1.0;
         if (disc >= 0.0) {
-            const double root = f32(std::sqrt(disc));
+            const double root = f32(dmath::sqrt(disc));
             const double a = len2 == 0.0 ? f32(1e-10) : len2;
             const double denom = f32(2.0 * a);
             double t0 = f32((-b - root) / denom);
@@ -323,7 +324,7 @@ struct FunProjectileEdgeContact {
 fun_projectile_reflect_direction(float edge_x, float edge_y,
                                  const formats::AsphaltDuellCoursePoint& direction) noexcept {
     const double ex = edge_x, ey = edge_y;
-    const double edge_length = std::sqrt(ex * ex + ey * ey);
+    const double edge_length = dmath::sqrt(ex * ex + ey * ey);
     if (!(edge_length > 0.0)) return std::nullopt;
     const float normal_x_stored = static_cast<float>(-ey / edge_length);
     const double normal_x = normal_x_stored;
@@ -411,7 +412,7 @@ find_fun_projectile_edge_contact(const CourseCollisionWorld& world,
     const double dx = static_cast<double>(current.x) - static_cast<double>(previous.x);
     const double dy = static_cast<double>(current.y) - static_cast<double>(previous.y);
     const double dz = static_cast<double>(current.z) - static_cast<double>(previous.z);
-    const double length = std::sqrt(dx * dx + dy * dy + dz * dz);
+    const double length = dmath::sqrt(dx * dx + dy * dy + dz * dz);
     if (length == 0.0) return std::nullopt;
     const formats::AsphaltDuellCoursePoint direction{static_cast<float>(dx / length),
         static_cast<float>(dy / length), static_cast<float>(dz / length)};

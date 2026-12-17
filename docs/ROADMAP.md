@@ -20,7 +20,8 @@ See [ADR-0001](decisions/0001-ASPHALT-DUELL-REFERENCE.md).
 
 **Current direction.** Single-human Versus and offline Championship are
 playable. MCR-16 adds native Linux LAN play across Versus, Fun and
-Championship, validated by the owner on 2026-12-16. See [release readiness](MCR-15-CHAMPIONSHIP-REPORT.md#release-readiness)
+Championship, validated by the owner on 2026-12-16. MCR-18 packages
+Windows and Linux builds that play each other over the LAN. See [release readiness](MCR-15-CHAMPIONSHIP-REPORT.md#release-readiness)
 for the remaining work and the [handoff](HANDOFF.md) for commands.
 
 ## M0 — Preserve and identify (static baseline)
@@ -768,6 +769,28 @@ points and constraints. Detailed comparisons live in the
 
 Linux is the first target. Native peers exchange game commands. The
 original remains a reference, with no DirectPlay compatibility requirement.
+
+## MCR-18 — Desktop packages and Windows–Linux LAN
+
+In Draft PR #30. See the [MCR-18 report](MCR-18-DESKTOP-REPORT.md).
+
+- [x] Build relocatable, reproducible Windows x86-64 and Linux x86-64
+  packages (glibc 2.39 floor) with player instructions and notices.
+- [x] Find game data and per-user profiles outside the checkout; show
+  every searched folder when data is missing.
+- [x] Make the simulation's arithmetic identical across compilers and C
+  libraries ([D-54](DEVIATIONS.md), [determinism note](../analysis/evidence/MCR-18-DETERMINISM.md)).
+- [x] Admit only builds with the same arithmetic fingerprint (protocol 2).
+- [x] Play Versus, Fun and Championship between Linux and Windows (Wine)
+  with either one hosting; recover from disconnects.
+- [x] Certification 148 of 148 (`certified=true`); identical tool output
+  between the Linux and Windows builds.
+- [x] Run the headless simulation on Android arm64-v8a under qemu.
+- [x] Run the asset-free tests on native Windows and on Intel and AMD
+  CPUs in GitHub-hosted CI; Intel and AMD fingerprints differ.
+- [ ] Play and host LAN races on native Windows; run on an Android device.
+- [ ] Decide whether Intel and AMD machines should play together (needs a
+  software model of one vendor's x87 results).
 
 ## M2 — Native vertical slice (weeks)
 

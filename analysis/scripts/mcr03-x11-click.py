@@ -6,7 +6,7 @@ import os
 import re
 import sys
 import time
-from mcr03_x11_window import verify_desktop, wait_for_stable_pointer_window
+from mcr03_x11_window import toplevel_ancestor, verify_desktop, wait_for_stable_pointer_window
 
 
 def main() -> int:
@@ -115,6 +115,9 @@ def main() -> int:
         expected = os.environ.get("MCR03_EXPECT_WINDOW")
         if expected:
             verify_desktop(x11, display, target, int(expected, 16))
+        if os.environ.get("MCR_X11_FOCUS_TOPLEVEL") == "1":
+            # See mcr03-x11-key.py: focus Wine's top-level window.
+            target = toplevel_ancestor(x11, display, target, root)
         x11.XSetInputFocus(display, target, 2, 0)
         x11.XSync(display, 0)
         focus = ctypes.c_ulong()

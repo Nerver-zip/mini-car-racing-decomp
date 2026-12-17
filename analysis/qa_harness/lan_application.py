@@ -91,7 +91,8 @@ def run(args, endpoints):
                 pause_at=getattr(args, "pause_at", None) if not index else None,
                 ending=args.case == "season",
                 inputs=args.commands[index] if args.case in ("replay", "season", "promotion") else "",
-                fps=(args.fps if index else args.host_fps)),
+                fps=(args.fps if index else args.host_fps),
+                wine=args.wine in ("both", "guest" if index else "host")),
                        car_graphics(profile(identity, count, offset=identity if swap_players else 0),
                                     index))
             w.name = NAMES[identity].split()[0]
@@ -165,6 +166,8 @@ def main():
                         default=ROOT / "analysis/qa_harness/scenarios/frontend-network.json")
     parser.add_argument("--exe", type=Path, default=ROOT / "build/release/mini-car-racing")
     parser.add_argument("--guest-exe", type=Path, help="use a second build on the clients")
+    parser.add_argument("--wine", choices=["host", "guest", "both"],
+                        help="these peers are Windows builds started through a Wine wrapper")
     parser.add_argument("--offline", action="store_true", help="play Time Trial after leaving")
     parser.add_argument("--dat", type=Path, default=ROOT / "extracted/asphalt-duell/datfile.dat")
     parser.add_argument("--font8", type=Path, default=ROOT / "extracted/asphalt-duell/resources/GDATA_CGSYSTEMFONT8.bin")

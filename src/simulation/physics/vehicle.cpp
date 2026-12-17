@@ -1,3 +1,4 @@
+#include "mcr/simulation/deterministic_math.hpp"
 #include "numeric.hpp"
 
 #include "mcr/formats/asphalt_duell_course.hpp"
@@ -249,8 +250,8 @@ OriginalVehicleState canonical_a1_initial_state() noexcept {
     s.pos_y = -2.5;
     s.pos_z = 0.0;
     s.yaw = kPi * 0.5;
-    s.forward_x = std::cos(s.yaw);
-    s.forward_y = std::sin(s.yaw);
+    s.forward_x = dmath::cos(s.yaw);
+    s.forward_y = dmath::sin(s.yaw);
     s.forward_z = 0.0;
     s.contact_state = GroundContactState::on_ground;
     s.grip_state = 1U;
@@ -469,8 +470,8 @@ OriginalVehicleRotation original_vehicle_rotation_matrix(
         {{0.0F, 0.0F, 1.0F, 0.0F}},
     }};
     const auto rotate = [&](std::size_t axis, float angle) noexcept {
-        const long double cosine = std::cos(static_cast<long double>(angle));
-        const long double sine = std::sin(static_cast<long double>(angle));
+        const long double cosine = dmath::cos(static_cast<long double>(angle));
+        const long double sine = dmath::sin(static_cast<long double>(angle));
         const auto old = matrix;
         for (std::size_t column = 0; column < 4U; ++column) {
             if (axis == 0U) {
@@ -559,16 +560,16 @@ OriginalVehicleState make_original_vehicle_start_state(
     const double yaw = static_cast<double>(slot.yaw);
     state.yaw = yaw;
     state.pos_x = static_cast<double>(slot.position.x) -
-                  static_cast<double>(model_half_extent) * std::cos(yaw);
+                  static_cast<double>(model_half_extent) * dmath::cos(yaw);
     state.pos_y = static_cast<double>(slot.position.y) -
-                  static_cast<double>(model_half_extent) * std::sin(yaw);
+                  static_cast<double>(model_half_extent) * dmath::sin(yaw);
     state.pos_z = static_cast<double>(slot.position.z);
     // Native startup policy only: the original setup copy proves slot Z, but
     // no retained runtime sample establishes terrain/contact before update 1.
     state.ground_z = state.pos_z;
     state.prev_ground_z = state.pos_z;
-    state.forward_x = std::cos(yaw);
-    state.forward_y = std::sin(yaw);
+    state.forward_x = dmath::cos(yaw);
+    state.forward_y = dmath::sin(yaw);
     state.forward_z = 0.0;
     // These simulation defaults are not claimed as original seed-time flags.
     state.contact_state = GroundContactState::on_ground;

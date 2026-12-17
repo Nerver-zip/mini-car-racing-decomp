@@ -1,4 +1,5 @@
 #include "mcr/simulation/fun_objective_candidates.hpp"
+#include "mcr/simulation/deterministic_math.hpp"
 
 #include <cmath>
 #include <limits>
@@ -43,7 +44,7 @@ bool edge_clearance(const CourseCollisionWorld& world,
         const auto& a = vertices[static_cast<std::size_t>(face.vertices[edge])];
         const auto& b = vertices[static_cast<std::size_t>(face.vertices[(edge + 1) % 3])];
         const float dx = b.x - a.x, dy = b.y - a.y;
-        const float length = std::sqrt(dx * dx + dy * dy);
+        const float length = dmath::sqrt(dx * dx + dy * dy);
         if (!(length > 0.0F)) return false;
         const float signed_distance = (dy * (x - a.x) - dx * (y - a.y)) / length;
         if (signed_distance < 0.05F) return false;

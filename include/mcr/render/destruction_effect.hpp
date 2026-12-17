@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mcr/simulation/course_forces.hpp"
+#include "mcr/simulation/deterministic_math.hpp"
 
 #include <array>
 #include <algorithm>
@@ -273,9 +274,9 @@ inline std::size_t spawn_fun_destruction_burst_with(
         p.x = spawn.x;
         p.y = spawn.y;
         p.z = spawn.z;
-        p.vx = velocity(spawn.vx, std::cos(ay) * std::cos(ax));
-        p.vy = velocity(spawn.vy, std::cos(ay) * std::sin(ax));
-        p.vz = velocity(spawn.vz, std::sin(ay));
+        p.vx = velocity(spawn.vx, ::mcr::simulation::dmath::cos(ay) * ::mcr::simulation::dmath::cos(ax));
+        p.vy = velocity(spawn.vy, ::mcr::simulation::dmath::cos(ay) * ::mcr::simulation::dmath::sin(ax));
+        p.vz = velocity(spawn.vz, ::mcr::simulation::dmath::sin(ay));
         p.angle_x = p.angle_y = p.angle_z = 0.0F;
         p.omega_x = omega(BurstDraw::omega_x, omega_x_scale, omega_x_bias);
         p.omega_y = omega(BurstDraw::omega_y, omega_y_scale, other_omega_bias);
@@ -435,9 +436,9 @@ destruction_mesh_instance_matrix(std::span<const float, 16U> main_matrix,
     const double x = radians(angles[0U]);
     const double y = radians(angles[1U]);
     const double z = radians(angles[2U]);
-    const double cx = std::cos(x), sx = std::sin(x);
-    const double cy = std::cos(y), sy = std::sin(y);
-    const double cz = std::cos(z), sz = std::sin(z);
+    const double cx = ::mcr::simulation::dmath::cos(x), sx = ::mcr::simulation::dmath::sin(x);
+    const double cy = ::mcr::simulation::dmath::cos(y), sy = ::mcr::simulation::dmath::sin(y);
+    const double cz = ::mcr::simulation::dmath::cos(z), sz = ::mcr::simulation::dmath::sin(z);
 
     // Explicit row-major Rz(x) * Rx(y) * Ry(z), matching the recovered axis
     // call order in FUN_00416e60 and the captured object-7 matrix at tick 146.

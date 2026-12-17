@@ -11,7 +11,7 @@ import sys
 import time
 
 from PIL import Image, ImageChops
-from mcr03_x11_window import verify_desktop, wait_for_stable_pointer_window
+from mcr03_x11_window import toplevel_ancestor, verify_desktop, wait_for_stable_pointer_window
 
 
 RACE_START_LAMP_REGION = (294, 108, 365, 143)
@@ -161,6 +161,10 @@ def main() -> int:
         expected = os.environ.get("MCR03_EXPECT_WINDOW")
         if expected:
             verify_desktop(x11, display, target, int(expected, 16))
+        if os.environ.get("MCR_X11_FOCUS_TOPLEVEL") == "1":
+            # Wine delivers keys only when its top-level window holds the X
+            # focus; the window under the pointer is its OpenGL child.
+            target = toplevel_ancestor(x11, display, target, root)
         x11.XSetInputFocus(display, target, 2, 0)
         x11.XSync(display, 0)
         focus = ctypes.c_ulong()

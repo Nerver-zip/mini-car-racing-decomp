@@ -5,143 +5,342 @@ on:
     branches: [main]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-# Repository-local deduplication only. The M910q's cross-repository mutex
-# remains the authority for one active CI job across all repositories.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# GitHub-hosted runners only. Draft pull requests are skipped to save
+# runner minutes; docs/CI.md describes every job and how to reproduce it.
+
 jobs:
+  repository:
+    name: repository checks
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check documentation metadata and index
+        run: python3 analysis/scripts/check_docs.py
+      - name: Check that the preservation audit is current
+        run: python3 analysis/scripts/mcr_preservation_audit.py --check
+
   linux:
-    # Keep the job id/name "linux" so existing required-check configuration
-    # keeps working. Draft PRs and external fork PRs never reach the runner:
-    # only same-repository, ready-for-review code runs on self-hosted hardware.
-    # This gate is defense in depth; repository settings must also keep the
-    # runner group private and fork workflows disabled or approval-gated.
-    if: >-
-      github.event_name != 'pull_request' ||
-      (!github.event.pull_request.draft &&
-       github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, Linux, X64, m910q]
-    timeout-minutes: 60
-    permissions:
-      contents: read
+    name: linux (${{ matrix.distro }})
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - distro: ubuntu-26.04
+            family: debian
+            image: ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db
+          - distro: fedora-43
+            family: fedora
+            image: fedora:43@sha256:f01112b9a1f1d0504ad962d9adfa401425033f8ab067e0a821904ebdde5b8ca5
     container:
-      # Digest-pinned Ubuntu 26.04 matches the previous hosted-runner OS while
-      # removing any dependency on the M910q host image. Install current
-      # Ubuntu archive packages and record their versions in the job log.
-      image: ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db
-      volumes:
-        - mcr-mini-car-racing-decomp-ccache:/ccache
+      image: ${{ matrix.image }}
       env:
         CCACHE_COMPILERCHECK: content
-        CCACHE_DIR: /ccache
-        CCACHE_MAXSIZE: 2G
-        CMAKE_BUILD_PARALLEL_LEVEL: "2"
-        DEBIAN_FRONTEND: noninteractive
+        CCACHE_MAXSIZE: 1G
+        # Tests never reach an audio server.
+        SDL_AUDIO_DRIVER: dummy
     defaults:
       run:
         shell: bash
     steps:
-      # The base image has no git. Install the complete dependency set before
-      # the shell checkout so it can run in the container and the same packages
-      # serve both the dev and core configurations.
-      - name: Install build, headless graphics, and Python dependencies
+      # The base images have no git; install it before checkout so that
+      # actions/checkout makes a real repository (the docs checks use it).
+      - name: Install git
+        shell: sh
         run: |
-          apt-get -o Acquire::Retries=3 update
-          apt-get -o Acquire::Retries=3 install --yes --no-install-recommends \
-            build-essential \
-            ca-certificates \
-            ccache \
-            cmake \
-            git \
-            libgl-dev \
-            libgl1-mesa-dri \
-            libglx-mesa0 \
-            libsdl3-dev \
-            mesa-utils \
-            ninja-build \
-            python3 \
-            python3-numpy \
-            python3-pil \
-            xauth \
-            xserver-xorg-core \
-            xvfb
-      - name: Record container, toolchain, graphics, and Python versions
+          if command -v apt-get >/dev/null; then
+            apt-get -o Acquire::Retries=3 update
+            DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends \
+              ca-certificates git
+          else
+            dnf -y install git-core
+          fi
+      - uses: actions/checkout@v7
+      - name: Install build, headless graphics and Python dependencies
+        run: .github/scripts/install-linux-deps.sh ${{ matrix.family }}
+      - name: Configure ccache
         run: |
-          printf 'image: ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db\n'
-          dpkg-query -W -f='${Package} ${Version}\n' \
-            build-essential ccache cmake git libgl-dev libgl1-mesa-dri \
-            libglx-mesa0 libsdl3-dev mesa-utils ninja-build python3 python3-numpy python3-pil \
-            xauth xserver-xorg-core xvfb
-          cmake --version | sed -n '1p'
-          g++ --version | sed -n '1p'
-          ninja --version
-          ccache --version | sed -n '1p'
-          python3 --version
-          python3 -c "import numpy, PIL; print(f'NumPy {numpy.__version__}, Pillow {PIL.__version__}')"
-          # Fail before configure if a required tool is absent; otherwise CMake
-          # would warn and silently omit the headless renderer tests.
-          command -v ccache glxinfo xvfb-run
-      # The DinD job container receives a read-only /__e mount, and this image
-      # has no runner Node externals there; JavaScript actions such as
-      # actions/checkout therefore cannot start. Fetch the exact event ref with
-      # git instead. The token is sent in an ephemeral HTTP header and is not
-      # persisted in .git/config.
-      - name: Checkout
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GIT_TERMINAL_PROMPT: "0"
-        run: |
-          cd "$GITHUB_WORKSPACE" || exit 1
-          # The container runs as root while the runner-owned workspace is
-          # mounted from the host; Git would otherwise reject it as dubious.
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          git init -q .
-          git remote remove origin 2>/dev/null || true
-          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
-          git -c http.extraheader="AUTHORIZATION: basic ${auth}" \
-            fetch --depth=1 --no-tags origin "+${GITHUB_REF}"
-          git reset --hard -q 2>/dev/null || true
-          git clean -ffdx
-          git -c advice.detachedHead=false checkout --detach FETCH_HEAD
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-      # github.workspace can still be the host path in a container job. Use
-      # GITHUB_WORKSPACE, which is the mounted /__w path, for ccache path
-      # rewriting.
-      - name: Configure ccache base directory
+          echo "CCACHE_DIR=$GITHUB_WORKSPACE/.ccache" >> "$GITHUB_ENV"
+          echo "CCACHE_BASEDIR=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+      - uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-${{ matrix.distro }}-${{ github.sha }}
+          restore-keys: ccache-${{ matrix.distro }}-
+      - name: Configure dev
+        run: cmake --preset dev -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+      - name: Build dev
+        run: cmake --build --preset dev
+      - name: Record the arithmetic fingerprint and CPU
         run: |
-          test -n "$GITHUB_WORKSPACE"
-          ccache --set-config=base_dir="$GITHUB_WORKSPACE"
-      - name: Configure
-        run: >-
-          cmake --preset dev
-          -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
-      - name: Build
-        run: cmake --build --preset dev --parallel 2
+          mkdir -p fingerprint
+          out="fingerprint/linux-${{ matrix.distro }}.txt"
+          ctest --test-dir build/dev --no-tests=error -R '^deterministic-math$' -V |
+            sed -n 's/.*arithmetic fingerprint \([0-9a-f]*\).*/\1/p' > "$out"
+          sed -n 's/^model name[[:space:]]*: //p' /proc/cpuinfo | head -1 >> "$out"
+          cat "$out"
+          test "$(wc -l < "$out")" -eq 2
+      - uses: actions/upload-artifact@v7
+        with:
+          name: fingerprint-linux-${{ matrix.distro }}
+          path: fingerprint/
       - name: Check seeded Versus CPU commands and respawn
-        run: ctest --preset dev --no-tests=error -R '^versus-seed-regression$' --output-on-failure
+        run: ctest --preset dev --no-tests=error -R '^versus-seed-regression$'
       - name: Inspect headless OpenGL support
         run: |
           timeout 300 env LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a \
             -s '-screen 0 800x600x24 +extension GLX +render -noreset' \
             glxinfo -B
-      - name: Test
-        run: ctest --preset dev
-      - name: Verify graphics-free core configuration
+      - name: Test dev
+        run: ctest --preset dev --parallel "$(nproc)"
+      - name: Configure, build and test the graphics-free core
         run: |
-          cmake --preset core \
-            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
-          cmake --build --preset core --parallel 2
-          ctest --preset core
+          cmake --preset core -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          cmake --build --preset core
+          ctest --preset core --parallel "$(nproc)"
       - name: Report ccache statistics
         if: always()
+        run: ccache --show-stats || true
+
+  windows:
+    name: windows (MSYS2 MinGW-w64, native)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: windows-2025
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: msys2 {0}
+    env:
+      CCACHE_COMPILERCHECK: content
+      CCACHE_MAXSIZE: 1G
+      SDL_AUDIO_DRIVER: dummy
+    steps:
+      # Test fixtures are read byte for byte: no line-ending conversion.
+      - name: Disable line-ending conversion
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            git
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-cmake
+            mingw-w64-x86_64-ninja
+            mingw-w64-x86_64-ccache
+            mingw-w64-x86_64-sdl3
+            mingw-w64-x86_64-python
+            mingw-w64-x86_64-python-numpy
+            mingw-w64-x86_64-python-pillow
+      - name: Record toolchain versions
         run: |
-          if command -v ccache >/dev/null 2>&1; then
-            ccache --show-stats
+          pacman -Q mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-sdl3 \
+            mingw-w64-x86_64-python
+          echo "CCACHE_DIR=$(cygpath -m "$GITHUB_WORKSPACE")/.ccache" >> "$GITHUB_ENV"
+          echo "CCACHE_BASEDIR=$(cygpath -m "$GITHUB_WORKSPACE")" >> "$GITHUB_ENV"
+      - uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-windows-msys2-${{ github.sha }}
+          restore-keys: ccache-windows-msys2-
+      # FindPython would prefer the runner's registered Windows Python;
+      # use the MSYS2 one, which has NumPy and Pillow.
+      - name: Configure dev
+        run: >-
+          cmake --preset dev -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          -DPython3_EXECUTABLE="$(cygpath -m "$(command -v python3)")"
+      - name: Build dev
+        run: cmake --build --preset dev
+      - name: Record the arithmetic fingerprint and CPU
+        run: |
+          mkdir -p fingerprint
+          out=fingerprint/windows-msys2.txt
+          ctest --test-dir build/dev --no-tests=error -R '^deterministic-math$' -V |
+            sed -n 's/.*arithmetic fingerprint \([0-9a-f]*\).*/\1/p' > "$out"
+          sed -n 's/^model name[[:space:]]*: //p' /proc/cpuinfo | head -1 >> "$out"
+          cat "$out"
+          test "$(wc -l < "$out")" -eq 2
+      - uses: actions/upload-artifact@v7
+        with:
+          name: fingerprint-windows-msys2
+          path: fingerprint/
+      - name: Test dev
+        run: ctest --preset dev --parallel "$(nproc)"
+      - name: Report ccache statistics
+        if: always()
+        run: ccache --show-stats || true
+
+  packages:
+    name: packages (Windows zip, Linux tarball)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      # The pinned toolchain images of packaging/docker, cached between runs.
+      - name: Build the MinGW-w64 image
+        uses: docker/build-push-action@v7
+        with:
+          context: packaging/docker
+          file: packaging/docker/windows-mingw.Dockerfile
+          tags: mcr-mingw:24.04
+          load: true
+          cache-from: type=gha,scope=mcr-mingw
+          cache-to: type=gha,mode=max,scope=mcr-mingw
+      - name: Build the Ubuntu 24.04 image
+        uses: docker/build-push-action@v7
+        with:
+          context: packaging/docker
+          file: packaging/docker/linux-ubuntu2404.Dockerfile
+          tags: mcr-linux:24.04
+          load: true
+          cache-from: type=gha,scope=mcr-linux
+          cache-to: type=gha,mode=max,scope=mcr-linux
+      - name: Package Windows
+        run: packaging/package-windows.sh dist
+      - name: Package Linux
+        run: packaging/package-linux.sh dist
+      - name: Bundle the asset-free Windows tests
+        run: |
+          # No Wine here: without an emulator CTest still lists each command.
+          packaging/in-container.sh mcr-mingw:24.04 sh -c \
+            'cmake --preset windows-core -DCMAKE_CROSSCOMPILING_EMULATOR= &&
+             cmake --build --preset windows-core'
+          name=$(basename dist/*-windows-x86_64.zip .zip)-tests
+          python3 packaging/package-windows-tests.py --build build/windows-core --out dist --name "$name"
+      - name: Run the Linux package on other distributions
+        run: |
+          mkdir -p pkg fingerprint
+          tar -xzf dist/*-linux-x86_64.tar.gz -C pkg
+          player=$(ls -d pkg/*-linux-x86_64)/mini-car-racing
+          for image in \
+            ubuntu:24.04@sha256:b70dd3c4c01054b2d52f59986b17a9b070612a0a8eee1bc8a8dde885bd120e18 \
+            debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2 \
+            fedora:43@sha256:f01112b9a1f1d0504ad962d9adfa401425033f8ab067e0a821904ebdde5b8ca5
+          do
+            tag=${image%%@*}
+            tag=${tag/:/-}
+            echo "== $tag"
+            docker run --rm --network none -v "$PWD/pkg:/pkg:ro" "$image" \
+              "/pkg/${player#pkg/}" --version | tee version.txt
+            sed -n 's/.*arithmetic \([0-9a-f]*\).*/\1/p' version.txt > "fingerprint/package-linux-$tag.txt"
+            test -s "fingerprint/package-linux-$tag.txt"
+            sed -n 's/^model name[[:space:]]*: //p' /proc/cpuinfo | head -1 >> "fingerprint/package-linux-$tag.txt"
+          done
+      - name: Checksums
+        run: (cd dist && sha256sum *.zip *.tar.gz | tee SHA256SUMS)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: |
+            dist/*.zip
+            dist/*.tar.gz
+            dist/SHA256SUMS
+      - uses: actions/upload-artifact@v7
+        with:
+          name: fingerprint-package-linux
+          path: fingerprint/
+
+  windows-package:
+    name: windows (packaged tests, native)
+    needs: packages
+    runs-on: windows-2025
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # The bundle documents Windows PowerShell 5.1; also check PowerShell 7.
+        shell: [powershell, pwsh]
+    env:
+      SDL_AUDIO_DRIVER: dummy
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: dist
+      - name: Run the bundled tests
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem dist -Filter '*-windows-x86_64-tests.zip' | Select-Object -First 1
+          Expand-Archive $zip.FullName -DestinationPath run
+          $bundle = Get-ChildItem run -Directory | Select-Object -First 1
+          & ${{ matrix.shell }} -NoProfile -ExecutionPolicy Bypass -File (Join-Path $bundle.FullName 'run-tests.ps1')
+          $code = $LASTEXITCODE
+          Get-Content (Join-Path $bundle.FullName 'results.txt')
+          New-Item -ItemType Directory -Force fingerprint | Out-Null
+          $line = Select-String -Path (Join-Path $bundle.FullName 'results.txt') -Pattern 'arithmetic fingerprint ([0-9a-f]+)' | Select-Object -First 1
+          $cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name
+          if ($line) { @($line.Matches[0].Groups[1].Value, $cpu) | Set-Content fingerprint/package-windows-${{ matrix.shell }}.txt }
+          if ($code -ne 0 -or -not $line) { exit 1 }
+      - name: Inspect the player package
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem dist -Filter '*-windows-x86_64.zip' | Select-Object -First 1
+          Expand-Archive $zip.FullName -DestinationPath player
+          Get-Content (Get-ChildItem player -Recurse -Filter BUILD-INFO.txt | Select-Object -First 1).FullName
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: windows-test-results-${{ matrix.shell }}
+          path: |
+            run/*/results.txt
+            run/*/logs/
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: fingerprint-package-windows-${{ matrix.shell }}
+          path: fingerprint/
+
+  cross-platform:
+    name: cross-platform arithmetic fingerprint
+    needs: [linux, windows, packages, windows-package]
+    # Also after a failed test job: the table helps diagnose it.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: fingerprint-*
+          path: fingerprint
+          merge-multiple: true
+      - name: Require one fingerprint per CPU vendor
+        run: |
+          # Each file holds the fingerprint, then the CPU model of the runner.
+          # Hosted runners are Intel or AMD at random, and the last bit of
+          # x87 FSIN/FCOS is vendor-specific, so equality is per vendor.
+          table=$(for f in fingerprint/*.txt; do
+            printf '%-36s %-17s %s\n' "$(basename "$f" .txt)" \
+              "$(sed -n 1p "$f" | tr -d '\r')" "$(sed -n 2p "$f" | tr -d '\r' | sed 's/ *$//')"
+          done)
+          echo "$table"
+          { echo '```'; echo "$table"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          test "$(ls fingerprint/*.txt | wc -l)" -eq 8
+          status=0
+          for vendor in intel amd; do
+            distinct=$(echo "$table" | grep -i " $vendor" | awk '{print $2}' | sort -u)
+            echo "$vendor: ${distinct:-none}" | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ "$(echo "$distinct" | sed '/^$/d' | wc -l)" -gt 1 ]; then status=1; fi
+          done
+          if echo "$table" | grep -viE ' (intel|amd)' | grep -q .; then
+            echo "unknown CPU vendor" >&2
+            status=1
           fi
+          exit "$status"

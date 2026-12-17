@@ -1,4 +1,6 @@
+#include "mcr/simulation/deterministic_math.hpp"
 #include "mcr/simulation/combat_scenario.hpp"
+#include "mcr/simulation/float_environment.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -268,12 +270,12 @@ void CombatScenario::probe_set_car_pose(std::uint8_t id, double x, double y, dou
     car.ground_z = z;
     car.prev_ground_z = z;
     car.yaw = heading;
-    car.forward_x = std::cos(heading);
-    car.forward_y = std::sin(heading);
+    car.forward_x = dmath::cos(heading);
+    car.forward_y = dmath::sin(heading);
     car.vel_x = vx;
     car.vel_y = vy;
     car.vel_z = 0.0;
-    car.speed = std::sqrt(vx * vx + vy * vy);
+    car.speed = dmath::sqrt(vx * vx + vy * vy);
     car.wheel_positions_valid = false;
 }
 void CombatScenario::probe_set_car_position(std::uint8_t id, double x, double y, double z) {
@@ -399,6 +401,7 @@ std::uint64_t CombatScenario::run_until(const std::function<bool(const CombatSce
 }
 
 const CombatTickRecord& CombatScenario::step(FunVehicleObserver observer, void* context) {
+    const SimulationFloatEnvironment environment;
     CombatTickRecord record;
     record.tick = tick_;
 

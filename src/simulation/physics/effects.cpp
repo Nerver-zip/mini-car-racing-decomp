@@ -1,4 +1,5 @@
 #include "numeric.hpp"
+#include "mcr/simulation/deterministic_math.hpp"
 
 #include "mcr/simulation/original_physics.hpp"
 
@@ -307,7 +308,7 @@ void emit_original_wheel_effects(
         // FUN_0040b870: unit planar velocity direction (defaults to (1, 0) at rest).
         const auto planar_dir = [&]() -> std::array<float, 2U> {
             const float planar_speed = static_cast<float>(
-                std::sqrt(state.vel_x * state.vel_x + state.vel_y * state.vel_y));
+                dmath::sqrt(state.vel_x * state.vel_x + state.vel_y * state.vel_y));
             if (planar_speed == 0.0F) return {1.0F, 0.0F};
             return {static_cast<float>(state.vel_x) / planar_speed,
                     static_cast<float>(state.vel_y) / planar_speed};

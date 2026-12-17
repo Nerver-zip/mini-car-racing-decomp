@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mcr/simulation/deterministic_math.hpp"
 #include "mcr/simulation/original_physics.hpp"
 #include "mcr/simulation/fun_rear_pool.hpp"
 
@@ -67,7 +68,7 @@ struct FunObjectClock {
             anchors = transform_original_vehicle_contact_anchors(car, *params.model_contact_anchors);
         } else {
             const double track = static_cast<double>(params.bounding_radius) * 0.65;
-            const double c = std::cos(car.yaw), s = std::sin(car.yaw);
+            const double c = dmath::cos(car.yaw), s = dmath::sin(car.yaw);
             const std::array<std::array<double, 2U>, 4U> local{{
                 {params.rear_axle_offset, track}, {params.rear_axle_offset, -track},
                 {params.front_axle_offset, track}, {params.front_axle_offset, -track}}};

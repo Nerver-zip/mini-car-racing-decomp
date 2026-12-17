@@ -1,3 +1,4 @@
+#include "mcr/simulation/deterministic_math.hpp"
 #include "height.hpp"
 #include "numeric.hpp"
 
@@ -47,13 +48,13 @@ void compute_missing_face_slopes(
             // FST (0x44cb8b) keeps the extended value in ST(0).
             // Its first multiply reads back the rounded copy.
             const long double nz = store_x87_float(z);
-            const long double length = store_x87_float(std::sqrt(z * nz + ny * ny + nx * nx));
+            const long double length = store_x87_float(dmath::sqrt(z * nz + ny * ny + nx * nx));
             if (length == 0 || nz == 0) continue;
             const auto x_unit = nx / length;
             const auto y_unit = ny / length;
             const auto z_unit = nz / length;
-            f.slope_magnitude = store_x87_float(std::sqrt(y_unit * y_unit + x_unit * x_unit) / z_unit);
-            f.slope_azimuth = store_x87_float(std::atan2(y_unit, x_unit));
+            f.slope_magnitude = store_x87_float(dmath::sqrt(y_unit * y_unit + x_unit * x_unit) / z_unit);
+            f.slope_azimuth = store_x87_float(dmath::atan2(y_unit, x_unit));
         }
     }
 }

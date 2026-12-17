@@ -1,5 +1,13 @@
 find_package(SDL3 3.2 CONFIG REQUIRED)
-find_package(OpenGL REQUIRED)
+
+# OpenGL entry points are resolved at run time through SDL on every
+# platform, so no target links libGL or opengl32 directly.
+add_library(mcr_gl_api STATIC src/render/native/gl_api.cpp)
+target_include_directories(mcr_gl_api PUBLIC
+  "${CMAKE_CURRENT_SOURCE_DIR}/include"
+  "${CMAKE_CURRENT_SOURCE_DIR}/third_party/khronos/include")
+target_link_libraries(mcr_gl_api PUBLIC SDL3::SDL3)
+target_compile_features(mcr_gl_api PUBLIC cxx_std_20)
 
 add_library(mcr_native_renderer STATIC
   src/render/native_renderer.cpp
@@ -12,8 +20,7 @@ add_library(mcr_native_renderer STATIC
 target_include_directories(mcr_native_renderer
   PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(mcr_native_renderer
-  PUBLIC mcr_vehicle_render_data SDL3::SDL3
-  PRIVATE OpenGL::GL)
+  PUBLIC mcr_vehicle_render_data mcr_gl_api SDL3::SDL3)
 target_compile_features(mcr_native_renderer PUBLIC cxx_std_20)
 
 add_executable(mcr_vehicle_viewer src/app/native_vehicle_viewer.cpp)
@@ -97,8 +104,7 @@ add_library(mcr_native_track_renderer STATIC src/render/native_track_renderer.cp
 target_include_directories(mcr_native_track_renderer
   PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(mcr_native_track_renderer
-  PUBLIC mcr_vehicle_render_data SDL3::SDL3
-  PRIVATE OpenGL::GL)
+  PUBLIC mcr_vehicle_render_data mcr_gl_api SDL3::SDL3)
 target_compile_features(mcr_native_track_renderer PUBLIC cxx_std_20)
 
 add_executable(mcr_track_viewer src/app/native_track_viewer.cpp)
@@ -128,3 +134,10 @@ add_executable(mcr_frontend_preview_states
   tools/frontend_preview_states.cpp src/app/native_vehicle_preview.cpp)
 target_link_libraries(mcr_frontend_preview_states
   PRIVATE mcr_frontend_compose mcr_native_race_app SDL3::SDL3)
+
+if(WIN32)
+  # Run from the build tree: put the SDL3 runtime next to the player build.
+  add_custom_command(TARGET mini-car-racing POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "$<TARGET_FILE:SDL3::SDL3>"
+            "$<TARGET_FILE_DIR:mini-car-racing>")
+endif()

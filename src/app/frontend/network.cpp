@@ -5,6 +5,7 @@
 
 #include "mcr/app/frontend_controls.hpp"
 #include "mcr/lan/digest.hpp"
+#include "mcr/simulation/deterministic_math.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -106,8 +107,9 @@ void NetworkGame::choose(State &state) {
 void NetworkGame::browse(State &state) {
     menu.enter(state);
     // A port can run the codec, replay and transport tests before enabling
-    // lockstep in the frontend. See the platform gate in the LAN report.
-#if !defined(__linux__) || !defined(__x86_64__) || defined(__FAST_MATH__)
+    // lockstep in the frontend. Enabled: Linux and Windows x86-64 (MCR-16,
+    // MCR-18). The arithmetic fingerprint still refuses mismatched peers.
+#if !(defined(__linux__) || defined(_WIN32)) || !defined(__x86_64__) || defined(__FAST_MATH__)
     stop(state, Reason::capabilities);
     state.lan.error = "LAN simulation unverified for this build.";
     return;
@@ -119,7 +121,8 @@ void NetworkGame::browse(State &state) {
         stop(state, Reason::unavailable);
         return;
     }
-    session = lan::Session({lan::rules_version, lan::lockstep, *fingerprint_});
+    session = lan::Session({lan::rules_version, lan::lockstep, *fingerprint_,
+                            simulation::dmath::arithmetic_fingerprint()});
     if (interface_ >= interfaces_.size())
         interface_ = 0;
     choose(state);

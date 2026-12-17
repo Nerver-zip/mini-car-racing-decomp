@@ -12,10 +12,16 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
+#include <cstring>
 #include <iostream>
 #include <limits>
 #include <numbers>
+#include <string>
 #include <vector>
+#if (defined(__GNUC__) || defined(__clang__)) && (defined(__i386__) || defined(__x86_64__))
+#include <cpuid.h>
+#endif
 
 using namespace mcr::simulation;
 
@@ -867,12 +873,30 @@ void test_lan_steered_heading() {
            0xbfc2b0b180b15d51ULL);
 }
 
+#if (defined(__GNUC__) || defined(__clang__)) && (defined(__i386__) || defined(__x86_64__))
+std::string cpu_vendor() {
+    unsigned a = 0, b = 0, c = 0, d = 0;
+    if (!__get_cpuid(0, &a, &b, &c, &d))
+        return {};
+    char vendor[13] = {};
+    std::memcpy(vendor, &b, 4);
+    std::memcpy(vendor + 4, &d, 4);
+    std::memcpy(vendor + 8, &c, 4);
+    return vendor;
+}
+#endif
+
 void test_lan_sliding_heading() {
 #if (defined(__GNUC__) || defined(__clang__)) && (defined(__i386__) || defined(__x86_64__)) &&     \
     defined(__LDBL_MANT_DIG__) && __LDBL_MANT_DIG__ == 64
     // LNP3 Keep the Flag, guest row 0, tick 1335 -> 1336. The
     // computed radius is 0x1.63ca68p-1. The reduced library cosine
     // ends one extended bit below a binary64 rounding boundary.
+    // The expected values are the original's on an Intel CPU. FCOS's last
+    // extended bit is processor-specific: AMD EPYC 7763, 9V74 and 9V45
+    // round this tie the other way (forward_x and vel_x), as the original
+    // game would on them. The arithmetic fingerprint keeps Intel and AMD
+    // machines out of each other's LAN sessions (docs/CI.md).
     auto params = OriginalVehicleParameters::from_model_index(1, 0, 0, 0);
     params.model_contact_anchors.emplace().wheelbase = 0x1.383cf4p-3;
     OriginalVehicleState car{};
@@ -883,10 +907,54 @@ void test_lan_sliding_heading() {
     car.grip_state = 0;
     assert(step_original_vehicle_motion(car, {-1.0F, 1.0F, 0U}, params,
                                         CourseCollisionWorld::flat_plane()));
+    if (const auto vendor = cpu_vendor(); vendor != "GenuineIntel") {
+        std::printf("x87 on %s: slide heading yaw %a forward_x %a vel %a %a "
+                    "(Intel values not required)\n",
+                    vendor.c_str(), car.yaw, car.forward_x, car.vel_x, car.vel_y);
+        return;
+    }
     assert(car.yaw == 0x1.128f08c1eca5cp+1);
     assert(car.forward_x == -0x1.1618ce25a8102p-1);
     assert(car.vel_x == 0x1.d61018ecfe247p-4);
     assert(car.vel_y == 0x1.5f5a70af15cf9p+0);
+#endif
+}
+
+// MCR-18: Windows x64 may start a thread at 53-bit x87 precision (0x27F).
+// The step entry points pin 64-bit precision and restore the caller's word.
+void test_step_pins_x87_precision() {
+#if (defined(__GNUC__) || defined(__clang__)) && (defined(__i386__) || defined(__x86_64__)) &&     \
+    defined(__LDBL_MANT_DIG__) && __LDBL_MANT_DIG__ == 64
+    // The slide case of test_lan_sliding_heading, whose result depends on
+    // the 64th bit of FCOS. Compare with the same step at the default
+    // 64-bit precision on this CPU, so the check holds on any x87 vendor.
+    auto params = OriginalVehicleParameters::from_model_index(1, 0, 0, 0);
+    params.model_contact_anchors.emplace().wheelbase = 0x1.383cf4p-3;
+    OriginalVehicleState start{};
+    start.tick = 1336;
+    start.vel_x = 0x1.17fda6d805224p-3;
+    start.vel_y = 0x1.5fb84af1de350p+0;
+    start.yaw = 0x1.0fcdb7bf42399p+1;
+    start.grip_state = 0;
+    auto reference = start;
+    assert(step_original_vehicle_motion(reference, {-1.0F, 1.0F, 0U}, params,
+                                        CourseCollisionWorld::flat_plane()));
+    std::uint16_t saved{};
+    __asm__ volatile("fnstcw %0" : "=m"(saved));
+    const std::uint16_t windows_thread = 0x027F;
+    __asm__ volatile("fldcw %0" : : "m"(windows_thread) : "memory");
+    auto car = start;
+    const bool stepped = step_original_vehicle_motion(car, {-1.0F, 1.0F, 0U}, params,
+                                                      CourseCollisionWorld::flat_plane());
+    std::uint16_t after{};
+    __asm__ volatile("fnstcw %0" : "=m"(after));
+    __asm__ volatile("fldcw %0" : : "m"(saved) : "memory");
+    assert(stepped);
+    assert(after == windows_thread);
+    assert(car.forward_x == reference.forward_x);
+    assert(car.vel_x == reference.vel_x);
+    assert(car.vel_y == reference.vel_y);
+    assert(car.yaw == reference.yaw);
 #endif
 }
 
@@ -2035,6 +2103,7 @@ int main() {
     test_lan_quarter_turn_heading();
     test_lan_steered_heading();
     test_lan_sliding_heading();
+    test_step_pins_x87_precision();
     test_near_straight_arc_rounds_before_subtracting_center();
     test_tiny_steer_uses_exact_zero_test();
     test_steer_mirror_and_drive_key_mapping();

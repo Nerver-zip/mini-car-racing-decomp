@@ -777,6 +777,20 @@ int compare_runtime_target(const std::filesystem::path& dat_path,
 } // namespace
 
 int main(int argc, char** argv) {
+    {
+        // The tile pattern table reproduces x87 extended arithmetic and
+        // refuses other hosts (for example ARM64 binary128 long double).
+        render::AsphaltDuellTilePaletteInputs inputs;
+        inputs.palette_indices = render::make_asphalt_duell_tile_palette_indices();
+        inputs.palette_parameter = 64;
+        const auto lookup = render::make_asphalt_duell_tile_pattern_lookup_table(inputs);
+        const auto* error = std::get_if<render::AsphaltDuellTilePatternLookupError>(&lookup);
+        if (error && error->code ==
+                         render::AsphaltDuellTilePatternLookupErrorCode::unsupported_x87_host) {
+            std::cout << "SKIP: the tile renderer requires x87 extended precision\n";
+            return 77;
+        }
+    }
     if (test_single_tile_composition() != 0) return 1;
     if (test_incremental_course_scroll_matches_full_render() != 0) return 1;
     if (test_source_derived_tile_map_overview() != 0) return 1;

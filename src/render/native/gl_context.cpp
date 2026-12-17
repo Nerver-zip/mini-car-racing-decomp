@@ -215,6 +215,8 @@ NativeRenderer::Impl::Impl(const NativeRendererConfig &config) {
             std::fprintf(stderr, "window_gl create=%p sdl_id=%u\n", static_cast<void *>(context),
                          SDL_GetWindowID(window));
         if (!SDL_GL_MakeCurrent(window, context)) sdl_error("OpenGL context activation failed");
+        if (std::string missing; !gl::load(&missing))
+            throw std::runtime_error("OpenGL entry point unavailable: " + missing);
         (void)SDL_GL_SetSwapInterval(1);
 
         GLint major = 0;

@@ -90,7 +90,7 @@ void Replay::begin(bool time_trial) {
         if (!race.options.diagnostic_trace_path->parent_path().empty()) {
             std::filesystem::create_directories(race.options.diagnostic_trace_path->parent_path());
         }
-        telemetry.open(*race.options.diagnostic_trace_path, std::ios::out | std::ios::trunc);
+        telemetry.open(*race.options.diagnostic_trace_path, std::ios::out | std::ios::trunc | std::ios::binary);
         if (!telemetry) {
             throw std::runtime_error("could not create original telemetry: " +
                                      race.options.diagnostic_trace_path->string());

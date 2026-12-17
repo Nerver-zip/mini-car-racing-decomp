@@ -1,3 +1,4 @@
+#include "mcr/simulation/deterministic_math.hpp"
 #include "damage.hpp"
 #include "height.hpp"
 #include "numeric.hpp"
@@ -101,7 +102,7 @@ static void original_barrier_pass(
             // The second endpoint stays on the FPU until after subtraction.
             const double edx = stored(long_b * fx + lat_b * fy - scaled_ax);
             const double edy = stored(long_b * fy - lat_b * fx - scaled_ay);
-            const double edge_len = stored(std::sqrt(edx * edx + edy * edy));
+            const double edge_len = stored(dmath::sqrt(edx * edx + edy * edy));
             if (edge_len <= 1e-12) {
                 continue;
             }
@@ -147,7 +148,7 @@ static void original_barrier_pass(
         const double v_lat = stored(accum_y * fy - accum_x * fx);
         const double unscaled_x = stored(v_long * fx + v_lat * fy);
         const double unscaled_y = stored(v_long * fy - v_lat * fx);
-        const double norm_len = stored(std::sqrt(unscaled_x * unscaled_x + unscaled_y * unscaled_y));
+        const double norm_len = stored(dmath::sqrt(unscaled_x * unscaled_x + unscaled_y * unscaled_y));
         if (std::isfinite(norm_len)) {
             // 0x409a76/82 divide unconditionally, including exact cancellation
             // of opposing edges. Preserve damage and the spark draw. A zero
@@ -180,14 +181,14 @@ static void original_barrier_pass(
                     static_cast<std::int32_t>((draw * 20U) / kOriginalRandomMaximum);
             }
 
-            const double min_dist = stored(std::sqrt(min_dist_sq));
+            const double min_dist = stored(dmath::sqrt(min_dist_sq));
             const double depth = stored(params.bounding_radius - min_dist);
             state.pos_x += depth * nx;
             state.pos_y += depth * ny;
 
             // 0x4099ca stores the norm before the components are narrowed
             // at 0x409bc5/0x409bd7 for the normal projection.
-            const double speed = stored(std::sqrt(state.vel_x * state.vel_x + state.vel_y * state.vel_y));
+            const double speed = stored(dmath::sqrt(state.vel_x * state.vel_x + state.vel_y * state.vel_y));
             const double vx = stored(state.vel_x), vy = stored(state.vel_y);
             double v_dot_n = 0.0;
             if (speed > 1e-12) {
@@ -341,8 +342,8 @@ void step_original_vehicle_contact(
     // 0x40a263..275 and 0x40a423..435 call the x87 cosine/sine helpers
     // before spilling to DWORD. The float overload can round differently.
     const auto trig = [](double angle) {
-        return std::array<double, 2>{store_x87_float(std::cos(angle)),
-                                     store_x87_float(std::sin(angle))};
+        return std::array<double, 2>{store_x87_float(dmath::cos(angle)),
+                                     store_x87_float(dmath::sin(angle))};
     };
     const auto [cos_az, sin_az] = best_face_idx >= 0
         ? trig(faces[static_cast<std::size_t>(best_face_idx)].slope_azimuth)
@@ -361,9 +362,9 @@ void step_original_vehicle_contact(
         // arguments are individually stored, the dot products are not.
         const double fx = static_cast<float>(state.forward_x);
         const double fy = static_cast<float>(state.forward_y);
-        state.target_pitch = -std::atan(store_x87_float(
+        state.target_pitch = -dmath::atan(store_x87_float(
             (fx * cos_az + fy * sin_az) * f.slope_magnitude));
-        state.target_roll = -std::atan(store_x87_float(
+        state.target_roll = -dmath::atan(store_x87_float(
             (fx * sin_az - fy * cos_az) * f.slope_magnitude));
     } else {
         // FUN_0044cf80 interpolates unordered XY to an unordered height.
@@ -414,7 +415,7 @@ void step_original_vehicle_contact(
             // (|v| = 1 when zero), NOT the car's pitch.
             // 0x40a3cc..0x40a4ae: preserve DWORD intermediates
             // including the projection before the restitution average.
-            const double hypot_v = store_x87_float(std::hypot(state.vel_x, state.vel_y));
+            const double hypot_v = store_x87_float(dmath::hypot(state.vel_x, state.vel_y));
             const double v_horiz = hypot_v > 0.0 ? hypot_v : 1.0;
             const float ang = store_x87_float(
                 -((static_cast<float>(state.vel_y) * sin_az +

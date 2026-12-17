@@ -1,4 +1,5 @@
 #include "mcr/simulation/opponent_course_navigation.hpp"
+#include "mcr/simulation/deterministic_math.hpp"
 
 #include "mcr/simulation/original_physics.hpp"
 
@@ -41,7 +42,7 @@ constexpr std::size_t interactive_record_size = 28U;
 
     const auto x_squared = static_cast<double>(segment_x) * segment_x;
     const auto y_squared = static_cast<double>(segment_y) * segment_y;
-    const auto length = as_binary32(std::sqrt(x_squared + y_squared));
+    const auto length = as_binary32(dmath::sqrt(x_squared + y_squared));
     const auto direction_x = as_binary32(
         static_cast<double>(segment_x) / static_cast<double>(length));
     const auto direction_y = as_binary32(

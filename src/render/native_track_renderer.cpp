@@ -1,5 +1,4 @@
-#define GL_GLEXT_PROTOTYPES 1
-#include <GL/glcorearb.h>
+#include "mcr/render/gl_api.hpp"
 
 #include "mcr/render/course_minimap_layout.hpp"
 #include "mcr/render/liga_stage_selector.hpp"
@@ -425,6 +424,8 @@ struct NativeTrackRenderer::Impl {
             if (context == nullptr) sdl_error("OpenGL context creation failed");
             if (!SDL_GL_MakeCurrent(window, context))
                 sdl_error("OpenGL context activation failed");
+            if (std::string missing; !gl::load(&missing))
+                throw std::runtime_error("OpenGL entry point unavailable: " + missing);
             (void)SDL_GL_SetSwapInterval(1);
 
             GLint major = 0;

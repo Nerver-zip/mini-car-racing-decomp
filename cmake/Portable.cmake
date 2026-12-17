@@ -15,6 +15,7 @@ add_library(mcr_core STATIC
   src/app/frontend/race_actions.cpp
   src/app/frontend/setup_actions.cpp
   src/app/frontend_garage.cpp
+  src/app/game_data.cpp
   src/app/frontend_profile.cpp
   src/audio/audio_clip.cpp
   src/audio/audio_mixer.cpp
@@ -22,6 +23,7 @@ add_library(mcr_core STATIC
   src/audio/race_audio_controls.cpp
   src/audio/race_voice.cpp
   src/core/version.cpp
+  src/simulation/deterministic_math.cpp
   src/formats/asphalt_duell_record_chain.cpp
   src/formats/asphalt_duell_resource139.cpp
   src/formats/asphalt_duell_mesh_payload.cpp
@@ -39,6 +41,11 @@ add_library(mcr_core STATIC
   src/formats/datfile_index.cpp
 )
 target_include_directories(mcr_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+set(MCR_BUILD_REVISION "" CACHE STRING "Revision appended to the version (package builds)")
+if(MCR_BUILD_REVISION)
+  set_property(SOURCE src/core/version.cpp APPEND PROPERTY
+    COMPILE_DEFINITIONS "MCR_BUILD_REVISION=\"${MCR_BUILD_REVISION}\"")
+endif()
 target_compile_features(mcr_core PUBLIC cxx_std_20)
 
 add_library(mcr_vehicle_simulation STATIC
@@ -137,10 +144,20 @@ mcr_enable_warnings(mcr_core mcr_vehicle_simulation mcr_vehicle_render_data)
 
 # The portable session is always available, including to headless checks.
 # Only the native endpoint knows about interfaces, socket handles or clocks.
+# Linux and Windows share one endpoint over small socket primitives.
+# Other targets (for example Android) get the unavailable stub.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  add_library(mcr_lan_transport STATIC src/platform/lan_linux.cpp)
+  add_library(mcr_lan_transport STATIC
+    src/platform/lan_endpoint.cpp src/platform/lan_posix.cpp)
+  set(MCR_LAN_ENDPOINT ON)
+elseif(WIN32)
+  add_library(mcr_lan_transport STATIC
+    src/platform/lan_endpoint.cpp src/platform/lan_winsock.cpp)
+  target_link_libraries(mcr_lan_transport PRIVATE ws2_32 iphlpapi)
+  set(MCR_LAN_ENDPOINT ON)
 else()
   add_library(mcr_lan_transport STATIC src/platform/lan_unavailable.cpp)
+  set(MCR_LAN_ENDPOINT OFF)
 endif()
 target_link_libraries(mcr_lan_transport PUBLIC mcr_core)
 mcr_enable_warnings(mcr_lan_transport)

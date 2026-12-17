@@ -11,6 +11,32 @@ tags:
 
 # Project handoff
 
+**MCR-18 (desktop packages and Windows–Linux LAN) is merged (PR #30).**
+`packaging/package-windows.sh` and `packaging/package-linux.sh` build
+relocatable x86-64 packages in pinned containers (MinGW-w64 GCC 13 and
+Ubuntu 24.04, glibc 2.39 floor). The simulation no longer calls the C
+library for transcendental functions: [deterministic math](../include/mcr/simulation/deterministic_math.hpp)
+makes Linux and Windows builds agree bit for bit. Long double still runs
+the original's x87 instructions on x86. See the
+[determinism note](../analysis/evidence/MCR-18-DETERMINISM.md) and
+deviation D-54. LAN protocol 2 admits only builds with the same
+arithmetic fingerprint, so ARM64 (binary128 long double) cannot join an
+x86 session, and Intel and AMD CPUs, whose x87 `FCOS` differs in the
+last extended bit, cannot join each other (measured in CI). The
+certification suite passed 148 of 148 cases with `certified=true`, and
+its tool calls matched byte for byte between the Linux and Windows
+builds. Live cross-play under Wine passed Versus, Fun, Championship,
+disconnects, admission and rejection with either platform hosting. The
+[MCR-18 report](MCR-18-DESKTOP-REPORT.md) lists what ran natively, under
+Wine, under qemu and in CI, with artifact checksums. [CI](CI.md) now
+runs on GitHub-hosted Linux and Windows runners, including the asset-free
+tests on native Windows. Open items: native Windows play and LAN (steps
+in the report), Intel–AMD cross-play (would need a software model of one
+vendor's x87 results), an Android device, and x87 emulation if ARM64 is
+to join x86 sessions. Test runs must never reach the host's sound
+server. Two Wine peers need separate prefixes (`docs/QA-HARNESS.md`,
+Windows peers under Wine).
+
 **MCR-17 (car graphics parity) is in review in PR #29.** All three
 Options levels now draw as in the original. Outside the Time Trial,
 Normal uses a one-sample grid with unclipped placement and direct
@@ -31,7 +57,7 @@ Run the [paired harness](QA-HARNESS.md#paired-original-lan-observations)
 only in the authorized, isolated environment. The [portable session](../include/mcr/lan/session.hpp)
 and [wire format](../formats/NATIVE-LAN.md) have headless coverage in
 `lan-session`, `lan-protocol` and `lan-championship`. The
-[Linux adapter](../src/platform/lan_linux.cpp) and native lobby drive
+[LAN endpoint](../src/platform/lan_endpoint.cpp) and native lobby drive
 real sockets. Linux games support Versus, the three human-only Fun
 modes and Championship. The [LAN report](MCR-16-LAN-REPORT.md) covers
 real-keyboard driving, three processes on private loopback, two
@@ -131,8 +157,9 @@ python3 analysis/scripts/check_docs.py
 python3 analysis/scripts/mcr_preservation_audit.py --check
 ```
 
-- [CI](CI.md#seeded-versus-regression) includes a focused asset-free
-  regression for seeded CPU input and respawn. Draft PRs skip remote CI.
+- [CI](CI.md) runs on GitHub-hosted Linux (Ubuntu 26.04, Fedora 43) and
+  Windows runners, builds both desktop packages and requires one arithmetic
+  fingerprint on every x86-64 build. Draft PRs skip remote CI.
 - For covered simulation state, follow the [oracle procedure](QA-HARNESS.md#differential-state-oracle).
   Use verified local originals when only C++ changes. Recapture when the
   protocol, inputs or shim change. The [opponent handoff](QA-OPPONENT-READINESS.md)

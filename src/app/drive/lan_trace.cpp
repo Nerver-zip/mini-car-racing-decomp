@@ -22,7 +22,7 @@ void masks(std::ostream &out, const lan::Buttons &buttons) {
 LanTrace::LanTrace(const FrontendRaceRecord &record) {
     const auto &r = *record.network;
     if (const char *path = std::getenv("MCR_LAN_JOURNAL")) {
-        log_.open(path, std::ios::app);
+        log_.open(path, std::ios::app | std::ios::binary);
         if (!log_)
             throw std::runtime_error("cannot create LAN journal");
         log_ << "MCRJ1 " << r.round << ' ' << r.peer << ' ' << r.setup.seed << ' '

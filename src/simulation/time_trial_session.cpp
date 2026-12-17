@@ -1,3 +1,4 @@
+#include "mcr/simulation/deterministic_math.hpp"
 #include "mcr/simulation/time_trial_session.hpp"
 #include "mcr/simulation/course_segment_crossing.hpp"
 #include "mcr/simulation/fun_damage.hpp"
@@ -314,10 +315,10 @@ void TimeTrialSession::respawn(OriginalVehicleState& car) {
         car.pos_z = interpolate(s.z0, s.z1);
         const float dx = s.x1 - s.x0;
         const float dy = s.y1 - s.y0;
-        const float yaw = std::atan2(dx, -dy);  // fpatan(st1 = dx, st0 = -dy)
+        const float yaw = dmath::atan2(dx, -dy);  // fpatan(st1 = dx, st0 = -dy)
         car.yaw = static_cast<double>(yaw);
-        car.forward_x = std::cos(car.yaw);
-        car.forward_y = std::sin(car.yaw);
+        car.forward_x = dmath::cos(car.yaw);
+        car.forward_y = dmath::sin(car.yaw);
         const double h = static_cast<double>(config_.probe_half_extent);
         car.pos_x = x - h * car.forward_x;
         car.pos_y = y - h * car.forward_y;

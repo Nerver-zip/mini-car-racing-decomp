@@ -1,81 +1,37 @@
 #include "lan_stream.hpp"
 
 #include <algorithm>
-#include <cstring>
-#include <ifaddrs.h>
-#include <net/if.h>
-#include <random>
+#include <array>
+#include <map>
 
+// The LAN endpoint shared by Linux and Windows. Platform differences live
+// in the socket primitives (lan_socket.hpp); the session, discovery,
+// admission and stream handling below are identical on every platform.
 namespace mcr::platform {
 namespace {
 
-using namespace linux_lan;
-
-struct Route {
-    LanInterface interface;
-    in_addr local{};
-    in_addr mask{};
-    in_addr broadcast{};
-    unsigned index{};
-
-    bool accepts(in_addr source) const noexcept {
-        return source.s_addr && source.s_addr != broadcast.s_addr &&
-               ((source.s_addr ^ local.s_addr) & mask.s_addr) == 0;
-    }
-};
-
-std::string ip_text(in_addr ip) {
-    std::array<char, INET_ADDRSTRLEN> s{};
-    return ::inet_ntop(AF_INET, &ip, s.data(), s.size()) ? std::string(s.data()) : std::string{};
-}
-
-std::vector<Route> routes() {
-    ifaddrs *start{};
-    if (::getifaddrs(&start))
-        return {};
-    const std::unique_ptr<ifaddrs, decltype(&::freeifaddrs)> guard(start, ::freeifaddrs);
-    std::vector<Route> result;
-    for (auto *i = start; i; i = i->ifa_next) {
-        if (!i->ifa_addr || i->ifa_addr->sa_family != AF_INET || !i->ifa_netmask ||
-            !(i->ifa_flags & IFF_UP) || !(i->ifa_flags & (IFF_LOOPBACK | IFF_BROADCAST)))
-            continue;
-        const auto index = ::if_nametoindex(i->ifa_name);
-        const auto ip = reinterpret_cast<sockaddr_in *>(i->ifa_addr)->sin_addr;
-        const auto mask = reinterpret_cast<sockaddr_in *>(i->ifa_netmask)->sin_addr;
-        if (!index || !ip.s_addr || !mask.s_addr || ntohl(~mask.s_addr) < 3)
-            continue;
-        const in_addr broadcast{ip.s_addr | ~mask.s_addr};
-        result.push_back({{i->ifa_name, ip_text(ip), bool(i->ifa_flags & IFF_LOOPBACK)},
-                          ip,
-                          mask,
-                          broadcast,
-                          index});
-    }
-    std::ranges::stable_sort(result, {}, [](const auto &r) { return r.interface.loopback; });
-    return result;
-}
-
-std::uint32_t random_word() {
-    static thread_local std::mt19937 rng(std::random_device{}());
-    auto n = static_cast<std::uint32_t>(rng());
-    return n ? n : 1;
-}
+using namespace mcr::lan;
+using detail::Stream;
+using net::Ip;
+using net::Socket;
 
 } // namespace
 
 std::vector<LanInterface> lan_interfaces() {
     std::vector<LanInterface> result;
-    for (auto &r : routes())
+    for (auto &r : net::routes())
         result.push_back(r.interface);
     return result;
 }
 
-Generation new_lan_generation() { return (Generation{random_word()} << 32) | random_word(); }
+Generation new_lan_generation() {
+    return (Generation{net::random_word()} << 32) | net::random_word();
+}
 
 struct LanEndpoint::Impl {
     Session &session;
     Directory directory;
-    Route route;
+    net::Route route;
     Socket browser;
     Socket responder;
     Socket listener;
@@ -100,19 +56,18 @@ struct LanEndpoint::Impl {
         directory = Directory(session.compatibility());
     }
 
-    void datagram(const Socket &s, const sockaddr_in &to, const Message &message) {
+    void datagram(const Socket &s, Ip to, std::uint16_t to_port, const Message &message) {
         const auto bytes = encode(message);
         if (bytes.empty())
             return;
-        const auto n = ::sendto(s.get(), bytes.data(), bytes.size(), MSG_NOSIGNAL,
-                                reinterpret_cast<const sockaddr *>(&to), sizeof(to));
+        const auto n = net::send_datagram(s, to, to_port, bytes);
         if (n > 0) {
             stats.sent += static_cast<std::size_t>(n);
             ++stats.datagrams;
         }
     }
 
-    void advertise(const sockaddr_in &to, const Message &m) {
+    void advertise(Ip to, std::uint16_t to_port, const Message &m) {
         auto *query = std::get_if<Query>(&m.payload);
         if (!query || !query->nonce || m.sequence || m.session || m.round || m.sender ||
             session.phase() != Phase::lobby)
@@ -124,7 +79,8 @@ struct LanEndpoint::Impl {
                         room.settings.mode,
                         static_cast<std::uint8_t>(room.drivers.size()),
                         listener.port()};
-        datagram(responder, to, Message{session.generation(), 0, host_id, 0, std::move(listing)});
+        datagram(responder, to, to_port,
+                 Message{session.generation(), 0, host_id, 0, std::move(listing)});
     }
 
     void discovery(std::uint64_t now) {
@@ -132,48 +88,33 @@ struct LanEndpoint::Impl {
         if (!udp.open())
             return;
         if (!session.hosting()) {
-            if (auto request = directory.query(now, random_word()))
-                datagram(udp, address(route.broadcast, port), *request);
+            if (auto request = directory.query(now, net::random_word()))
+                for (const auto to : net::query_destinations(route))
+                    datagram(udp, to, port, *request);
         }
         for (int i = 0; i < 16; ++i) {
             std::array<std::uint8_t, 128> bytes;
-            sockaddr_in from{};
-            iovec payload{bytes.data(), bytes.size()};
-            alignas(cmsghdr) std::array<std::byte, CMSG_SPACE(sizeof(in_pktinfo))> data{};
-            msghdr message{};
-            message.msg_name = &from;
-            message.msg_namelen = sizeof(from);
-            message.msg_iov = &payload;
-            message.msg_iovlen = 1;
-            message.msg_control = data.data();
-            message.msg_controllen = data.size();
-            auto n = ::recvmsg(udp.get(), &message, 0);
-            if (n < 0)
+            const auto received = net::receive_datagram(udp, bytes);
+            if (!received)
                 break;
-            stats.received += static_cast<std::size_t>(n);
+            stats.received += received->size;
             ++stats.datagrams;
-            if (message.msg_flags & (MSG_TRUNC | MSG_CTRUNC) || !route.accepts(from.sin_addr))
+            if (received->truncated || !route.accepts(received->from) || !received->interface)
                 continue;
-            auto *info = CMSG_FIRSTHDR(&message);
-            if (!info || info->cmsg_level != IPPROTO_IP || info->cmsg_type != IP_PKTINFO ||
-                info->cmsg_len < CMSG_LEN(sizeof(in_pktinfo)))
-                continue;
-            in_pktinfo packet{};
-            std::memcpy(&packet, CMSG_DATA(info), sizeof(packet));
             // A unicast reply from our own IP can arrive via the local
             // routing table, even when the chosen address belongs to Ethernet.
-            if (static_cast<unsigned>(packet.ipi_ifindex) != route.index &&
-                (session.hosting() || route.local.s_addr != from.sin_addr.s_addr))
+            if (*received->interface != route.index &&
+                (session.hosting() || route.local != received->from))
                 continue;
-            auto m = decode(std::span{bytes}.first(static_cast<std::size_t>(n)));
+            auto m = decode(std::span{bytes}.first(received->size));
             if (!m) {
                 ++stats.rejected;
                 continue;
             }
             if (session.hosting())
-                advertise(from, *m);
-            else if (ntohs(from.sin_port) == port &&
-                     !directory.update(now, ip_text(from.sin_addr), *m))
+                advertise(received->from, received->from_port, *m);
+            else if (received->from_port == port &&
+                     !directory.update(now, net::ip_text(received->from), *m))
                 ++stats.rejected;
         }
     }
@@ -182,13 +123,11 @@ struct LanEndpoint::Impl {
         if (!listener.open())
             return;
         for (int i = 0; i < 4 && streams.size() < 12; ++i) {
-            sockaddr_in from{};
-            socklen_t size = sizeof(from);
-            Socket s(::accept4(listener.get(), reinterpret_cast<sockaddr *>(&from), &size,
-                               SOCK_CLOEXEC | SOCK_NONBLOCK));
+            Ip from{};
+            Socket s = net::accept_from(listener, from);
             if (!s.open())
                 break;
-            if (!route.accepts(from.sin_addr) || !s.enable(IPPROTO_TCP, TCP_NODELAY))
+            if (!route.accepts(from) || !net::enable_no_delay(s))
                 continue;
             streams.try_emplace(next_peer++, std::move(s));
         }
@@ -218,7 +157,7 @@ struct LanEndpoint::Impl {
     }
 
     void pump() {
-        const auto now = now_ms();
+        const auto now = net::now_ms();
         session.update(now);
         if (session.phase() != Phase::closed) {
             discovery(now);
@@ -254,17 +193,17 @@ bool LanEndpoint::browse(const LanInterface &interface, std::uint16_t port) {
     auto &net = *impl_;
     stop();
     net.session.reset();
-    net.session.update(now_ms());
+    net.session.update(net::now_ms());
     net.error = Reason::none;
     net.stats = {};
-    const auto candidates = routes();
-    auto it = std::ranges::find(candidates, interface, &Route::interface);
+    const auto candidates = net::routes();
+    auto it = std::ranges::find(candidates, interface, &net::Route::interface);
     if (it == candidates.end())
         return net.fail(Reason::unavailable);
     net.route = *it;
-    auto s = make_socket(SOCK_DGRAM);
-    if (!s.open() || !s.enable(SOL_SOCKET, SO_BROADCAST) || !s.enable(IPPROTO_IP, IP_PKTINFO) ||
-        !bind_to(s, it->local, 0))
+    auto s = net::make_socket(net::Kind::datagram);
+    if (!s.open() || !net::enable_broadcast(s) || !net::enable_packet_info(s) ||
+        !net::bind_to(s, it->local, 0))
         return net.fail(Reason::unavailable);
     net.browser = std::move(s);
     net.port = port;
@@ -276,11 +215,11 @@ bool LanEndpoint::create(Generation id, std::uint32_t seed, const std::vector<Se
     auto &net = *impl_;
     if (!net.browser.open() || net.session.phase() != Phase::browsing)
         return false;
-    auto udp = make_socket(SOCK_DGRAM);
-    auto tcp = make_socket(SOCK_STREAM);
-    if (!udp.open() || !tcp.open() || !udp.enable(SOL_SOCKET, SO_REUSEADDR) ||
-        !udp.enable(IPPROTO_IP, IP_PKTINFO) || !bind_to(udp, net.route.broadcast, net.port) ||
-        !bind_to(tcp, net.route.local, tcp_port) || ::listen(tcp.get(), 12))
+    auto udp = net::make_socket(net::Kind::datagram);
+    auto tcp = net::make_socket(net::Kind::stream);
+    if (!udp.open() || !tcp.open() || !net::enable_reuse(udp) || !net::enable_packet_info(udp) ||
+        !net::bind_discovery(udp, net.route, net.port) ||
+        !net::bind_to(tcp, net.route.local, tcp_port) || !net::listen_on(tcp, 12))
         return net.fail(Reason::unavailable);
     if (!net.session.host(id, seed, seats))
         return net.fail(Reason::malformed);
@@ -298,21 +237,19 @@ bool LanEndpoint::join(Generation id, const std::vector<Seat> &seats) {
     if (!net.browser.open() || net.session.phase() != Phase::browsing)
         return false;
     const auto *game = net.directory.game(id);
-    if (!game || now_ms() - game->seen >= Directory::expiry_ms)
+    if (!game || net::now_ms() - game->seen >= Directory::expiry_ms)
         return net.fail(Reason::unavailable);
     if (game->problem != Reason::none)
         return net.fail(game->problem);
     if (game->info.humans + seats.size() > max_drivers)
         return net.fail(Reason::full);
-    in_addr ip{};
-    if (::inet_pton(AF_INET, game->address.c_str(), &ip) != 1 || !net.route.accepts(ip))
+    const auto ip = net::parse_ip(game->address);
+    if (!ip || !net.route.accepts(*ip))
         return net.fail(Reason::unavailable);
-    auto s = make_socket(SOCK_STREAM);
-    if (!s.open() || !s.enable(IPPROTO_TCP, TCP_NODELAY) || !bind_to(s, net.route.local, 0))
+    auto s = net::make_socket(net::Kind::stream);
+    if (!s.open() || !net::enable_no_delay(s) || !net::bind_to(s, net.route.local, 0))
         return net.fail(Reason::unavailable);
-    const auto to = address(ip, game->info.port);
-    if (::connect(s.get(), reinterpret_cast<const sockaddr *>(&to), sizeof(to)) != 0 &&
-        errno != EINPROGRESS)
+    if (net::connect_start(s, *ip, game->info.port) == net::Progress::failed)
         return net.fail(Reason::unavailable);
     if (!net.session.join(id, seats))
         return net.fail(Reason::malformed);

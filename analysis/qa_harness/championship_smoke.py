@@ -57,6 +57,12 @@ smoke = load_module("mcr15_native_smoke", SMOKE_SCRIPT)
 scenario = load_module("mcr15_scenario", SCENARIO_SCRIPT)
 
 
+def wine_peer() -> bool:
+    """A Windows build under Wine: the input helpers focus its top-level
+    window and the monitor ignores Wine's 1x1 helper window."""
+    return os.environ.get("MCR_X11_FOCUS_TOPLEVEL") == "1"
+
+
 class XWindowAttributes(ctypes.Structure):
     """The Xlib XWindowAttributes layout needed for visible root children."""
 
@@ -144,17 +150,39 @@ class X11Windows:
                 ctypes.byref(parent_return), ctypes.byref(children), ctypes.byref(count)):
             raise RuntimeError("XQueryTree failed on the private Xvfb root")
         windows: list[int] = []
+        self.geometry: dict[int, tuple[int, int, int, int, int]] = {}
+        helpers: list[int] = []
         try:
+            # XQueryTree lists the root's children from bottom to top.
             for index in range(count.value):
                 window = int(children[index])
                 attrs = XWindowAttributes()
                 if self.x11.XGetWindowAttributes(self.display, window, ctypes.byref(attrs)) and \
                         attrs.map_state == 2:
+                    self.geometry[window] = (attrs.x, attrs.y, attrs.width, attrs.height,
+                                             attrs.override_redirect)
+                    if wine_peer() and attrs.override_redirect and not self._named(window):
+                        # Wine's unnamed override-redirect helpers (a 1x1
+                        # window, the GL surface of a hidden SDL window)
+                        # stay below the game window and receive no input.
+                        # One above the game window could intercept input.
+                        if windows:
+                            helpers.append(window)
+                        continue
                     windows.append(window)
         finally:
             if children:
                 self.x11.XFree(children)
-        return sorted(windows)
+        return sorted(windows + helpers)
+
+    def _named(self, window: int) -> bool:
+        name = ctypes.c_char_p()
+        self.x11.XFetchName.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(ctypes.c_char_p)]
+        found = self.x11.XFetchName(self.display, window, ctypes.byref(name))
+        named = bool(found and name.value)
+        if found and name:
+            self.x11.XFree(ctypes.cast(name, ctypes.c_void_p))
+        return named
 
     def close(self) -> None:
         if self.display:
@@ -189,7 +217,8 @@ class WindowMonitor:
                 if ids != [self.expected]:
                     self.failures.append(
                         f"mapped top-level windows changed: expected {[hex(self.expected)]}, "
-                        f"observed {[hex(i) for i in ids]}")
+                        f"observed {[hex(i) for i in ids]} "
+                        f"(x, y, width, height, override): {self.windows.geometry}")
                     break
                 self.stop_event.wait(0.05)
 
@@ -408,6 +437,10 @@ def startup(executable: Path, dat: Path, font8: Path, profile: Path,
                                                            WindowMonitor, int]:
     environment = environment.copy()
     environment["SDL_AUDIODRIVER"] = "dummy"
+    environment["SDL_AUDIO_DRIVER"] = "dummy"  # SDL3 name; the line above is SDL2's
+    # A test must never reach the host sound server, whatever the driver.
+    environment["PULSE_SERVER"] = "unix:/nonexistent/mcr-no-audio"
+    environment["PIPEWIRE_REMOTE"] = "/nonexistent/mcr-no-audio"
     environment["LIBGL_ALWAYS_SOFTWARE"] = "1"
     environment["MCR_FRONTEND_STATE_LOG"] = str(out / "states.txt")
     # Discard inherited overrides. Only an explicit comparison may supply inputs.

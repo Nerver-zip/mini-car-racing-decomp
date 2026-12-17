@@ -12,7 +12,7 @@ using namespace mcr::lan;
 void fixtures() {
     // Independently transcribed little-endian fixtures. The same tests run
     // for each port, without a display, profile or game data.
-    const Bytes input = {0x4d, 0x43, 0x52, 0x4c, 1,    0, 50, 0, 5, 0, 8, 7, 6, 5,    4, 3, 2,
+    const Bytes input = {0x4d, 0x43, 0x52, 0x4c, 2,    0, 50, 0, 5, 0, 8, 7, 6, 5,    4, 3, 2,
                          1,    4,    3,    2,    1,    9, 0,  0, 0, 3, 0, 0, 0, 0x80, 1, 0, 0,
                          1,    0,    0,    1,    0xff, 1, 4,  0, 0, 0, 0, 0, 0, 0,    0, 0};
     const Message expected{0x0102030405060708ULL, 0x01020304, 9, 3, Input{384, {1, 256, 511, 4}}};
@@ -28,10 +28,15 @@ void fixtures() {
             std::get<Input>(decode(retain)->payload).buttons[0] == retain_controls);
     retain[34] = 1;
     REQUIRE(!decode(retain));
-    const Bytes hello = {0x4d, 0x43, 0x52, 0x4c, 1, 0, 52, 0, 1, 0, 1, 0, 0,   0,    0,    0, 0, 0,
-                         0,    0,    0,    0,    0, 0, 0,  0, 1, 0, 0, 0, 1,   0,    0,    0, 1, 0,
-                         0,    0,    1,    2,    3, 4, 5,  6, 7, 8, 1, 3, 'B', 0xc3, 0xa9, 12};
-    REQUIRE(encode({1, 0, 0, 1, Hello{{1, 1, 0x0807060504030201ULL}, {{"Bé", 12}}}}) == hello);
+    // Protocol 2 (MCR-18) appends the arithmetic fingerprint after content.
+    const Bytes hello = {0x4d, 0x43, 0x52, 0x4c, 2,    0,    60,   0,    1,    0,    1,   0,
+                         0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,   0,
+                         0,    0,    1,    0,    0,    0,    1,    0,    0,    0,    1,   0,
+                         0,    0,    1,    2,    3,    4,    5,    6,    7,    8,    0x18, 0x17,
+                         0x16, 0x15, 0x14, 0x13, 0x12, 0x11, 1,    3,    'B',  0xc3, 0xa9, 12};
+    REQUIRE(encode({1, 0, 0, 1,
+                    Hello{{1, 1, 0x0807060504030201ULL, 0x1112131415161718ULL}, {{"Bé", 12}}}}) ==
+            hello);
     REQUIRE(decode(hello) && std::get<Hello>(decode(hello)->payload).seats[0].name == "Bé");
     // A newer game still answers a version-one discovery query.
     const Bytes listing = {'M', 'C', 'R', 'L', 1, 0, 59,  0,   12, 0, 35,   0,    0, 0, 0,
@@ -55,10 +60,10 @@ void fixtures() {
         REQUIRE(!decode(damaged));
     }
     auto count = hello;
-    count[46] = 5;
+    count[54] = 5;
     REQUIRE(!decode(count));
     count = hello;
-    count[47] = 255;
+    count[55] = 255;
     REQUIRE(!decode(count));
     auto old = input;
     old[4] = 0;
@@ -174,6 +179,16 @@ void envelope() {
     REQUIRE(compatible({}, {1, 1, 0}) == Reason::rules);
     REQUIRE(compatible({}, {rules_version, 0, 0}) == Reason::capabilities);
     REQUIRE(compatible({}, {rules_version, 1, 1}) == Reason::content);
+    // MCR-18: builds whose simulation arithmetic differs are refused as
+    // different simulation versions, and the field crosses the wire.
+    REQUIRE(compatible({}, {rules_version, 1, 0, 0x7967d7a7d57ea149ULL}) == Reason::rules);
+    REQUIRE(compatible({rules_version, 1, 5, 9}, {rules_version, 1, 5, 9}) == Reason::none);
+    {
+        const Message hello{1, 0, 2, 0, Hello{{rules_version, 1, 5, 0x0123456789abcdefULL}, {{"A", 1}}}};
+        const auto decoded = decode(encode(hello));
+        REQUIRE(decoded && std::get<Hello>(decoded->payload).compatibility.arithmetic ==
+                               0x0123456789abcdefULL);
+    }
     Hash h;
     h.add(std::uint32_t{0x04030201});
     Hash b;

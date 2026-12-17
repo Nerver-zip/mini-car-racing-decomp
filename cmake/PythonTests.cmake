@@ -19,8 +19,13 @@ add_test(NAME docs-validation
   COMMAND "${Python3_EXECUTABLE}"
           "${CMAKE_CURRENT_SOURCE_DIR}/analysis/scripts/check_docs.py"
           --root "${CMAKE_CURRENT_SOURCE_DIR}")
-mcr_python_test(docs-validator-unit test_check_docs.py)
-mcr_python_test(qa-harness-unit test_qa_harness.py)
+# Repository and QA-host tooling that assumes a POSIX host: shebang test
+# stubs, '/' in generated paths and in tracked-file lookups. It runs on
+# the Linux host (and its CI legs); the Windows build registers the rest.
+if(NOT WIN32)
+  mcr_python_test(docs-validator-unit test_check_docs.py)
+  mcr_python_test(qa-harness-unit test_qa_harness.py)
+endif()
 mcr_python_test(lan-capture-unit test_lan_capture.py)
 mcr_python_test(lan-journal-unit test_lan_journal.py)
 mcr_python_test(fun-audio-compare-unit test_fun_audio_compare.py)
@@ -32,10 +37,12 @@ include(cmake/OracleTests.cmake)
 add_test(NAME inventory-audit-unit
   COMMAND "${Python3_EXECUTABLE}"
           "${CMAKE_CURRENT_SOURCE_DIR}/analysis/scripts/test_mcr_preservation_audit.py")
-add_test(NAME inventory-audit-check
-  COMMAND "${Python3_EXECUTABLE}"
-          "${CMAKE_CURRENT_SOURCE_DIR}/analysis/scripts/mcr_preservation_audit.py"
-          --check)
+if(NOT WIN32)
+  add_test(NAME inventory-audit-check
+    COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/analysis/scripts/mcr_preservation_audit.py"
+            --check)
+endif()
 add_test(NAME qa-harness-local-integration
   COMMAND "${Python3_EXECUTABLE}"
           "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_qa_harness_integration.py"
