@@ -425,6 +425,24 @@ Counts are RGB565 pixels that differ from the original at the same tick.
   the original by 388 / 388 / 0 / 191 / 388 pixels around the car at the
   five compared ticks, the same as the baseline build, so that residual
   predates this work.
+- **Elevated road** (course 10, `bridge_c10_round_trip`, eight ticks including
+  the deck at 1900 and 2040 and the underpasses): the only frame-comparable
+  original protocol on a layered course is the Time Trial. Original
+  Excellent differs from Good by 317 to 1,621 pixels per tick, and its
+  independent repeat is byte-identical (32 of 32 frames, same telemetry).
+  The native free-drive replay differs from the original by Good 311 / 0 /
+  0 / 0 / 0 / 0 / 198 / 183 and Excellent 0 / 0 / 0 / 0 / 0 / 0 / 198 / 183
+  pixels, the same as the baseline build at both levels. These residuals
+  predate this work. **Unverified**: Normal on a layered course, because
+  the Time Trial draws Normal as Good and no non-Time-Trial original capture
+  exists on course 10.
+- **Frame time** (Release, `mcr_race_viewer` replaying the course-0 full lap,
+  116 rendered frames, Xvfb with software GL, nine runs in rotating order,
+  medians): Normal 2.17 ms per frame (face rasterization 0.144 ms), Good
+  2.27 ms (0.195), Excellent 2.54 ms (0.337). Interleaved against the
+  baseline build, Good is 2.29 against 2.34 ms and Excellent 2.71 against
+  2.63 ms; run-to-run spread under background load is larger than these
+  gaps. One car only; frontend races have no timing hook.
 - **Persistence**: `analysis/qa_harness/car_graphics_persistence.py` runs
   five sessions, each quitting through the main menu and relaunching on the
   saved profile: Normal + shadow with Done; Excellent then Cancel (Normal
