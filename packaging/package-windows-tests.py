@@ -92,6 +92,10 @@ def main():
                          args=[str(PurePosixPath(r)).replace("/", "\\") for r in relative],
                          skip=int(properties["SKIP_RETURN_CODE"])
                          if "SKIP_RETURN_CODE" in properties else None))
+    if not kept:
+        # CTest drops the command of a test whose emulator it cannot find.
+        raise SystemExit("no test bundled: build the tests first, and install Wine "
+                         "or configure with -DCMAKE_CROSSCOMPILING_EMULATOR=")
     (stage / "tests.json").write_text(json.dumps(kept, indent=1) + "\n")
     (stage / "run-tests.ps1").write_text(RUNNER.replace("\n", "\r\n"))
     (stage / "OMITTED.txt").write_text(

@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Check documentation metadata and index
         run: python3 analysis/scripts/check_docs.py
       - name: Check that the preservation audit is current
@@ -68,7 +68,7 @@ jobs:
           else
             dnf -y install git-core
           fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install build, headless graphics and Python dependencies
         run: .github/scripts/install-linux-deps.sh ${{ matrix.family }}
       - name: Configure ccache
@@ -76,7 +76,7 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           echo "CCACHE_DIR=$GITHUB_WORKSPACE/.ccache" >> "$GITHUB_ENV"
           echo "CCACHE_BASEDIR=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .ccache
           key: ccache-${{ matrix.distro }}-${{ github.sha }}
@@ -85,6 +85,19 @@ jobs:
         run: cmake --preset dev -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
       - name: Build dev
         run: cmake --build --preset dev
+      - name: Record the arithmetic fingerprint and CPU
+        run: |
+          mkdir -p fingerprint
+          out="fingerprint/linux-${{ matrix.distro }}.txt"
+          ctest --test-dir build/dev --no-tests=error -R '^deterministic-math$' -V |
+            sed -n 's/.*arithmetic fingerprint \([0-9a-f]*\).*/\1/p' > "$out"
+          sed -n 's/^model name[[:space:]]*: //p' /proc/cpuinfo | head -1 >> "$out"
+          cat "$out"
+          test "$(wc -l < "$out")" -eq 2
+      - uses: actions/upload-artifact@v7
+        with:
+          name: fingerprint-linux-${{ matrix.distro }}
+          path: fingerprint/
       - name: Check seeded Versus CPU commands and respawn
         run: ctest --preset dev --no-tests=error -R '^versus-seed-regression$'
       - name: Inspect headless OpenGL support
@@ -99,18 +112,6 @@ jobs:
           cmake --preset core -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           cmake --build --preset core
           ctest --preset core --parallel "$(nproc)"
-      - name: Record the arithmetic fingerprint
-        run: |
-          mkdir -p fingerprint
-          ctest --test-dir build/core --no-tests=error -R '^deterministic-math$' -V |
-            sed -n 's/.*arithmetic fingerprint \([0-9a-f]*\).*/\1/p' > "fingerprint/linux-${{ matrix.distro }}.txt"
-          test -s "fingerprint/linux-${{ matrix.distro }}.txt"
-          sed -n 's/^model name[[:space:]]*: //p' /proc/cpuinfo | head -1 >> "fingerprint/linux-${{ matrix.distro }}.txt"
-          cat "fingerprint/linux-${{ matrix.distro }}.txt"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: fingerprint-linux-${{ matrix.distro }}
-          path: fingerprint/
       - name: Report ccache statistics
         if: always()
         run: ccache --show-stats || true
@@ -132,7 +133,7 @@ jobs:
       - name: Disable line-ending conversion
         shell: pwsh
         run: git config --global core.autocrlf false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: msys2/setup-msys2@v2
         with:
           msystem: MINGW64
@@ -153,29 +154,34 @@ jobs:
             mingw-w64-x86_64-python
           echo "CCACHE_DIR=$(cygpath -m "$GITHUB_WORKSPACE")/.ccache" >> "$GITHUB_ENV"
           echo "CCACHE_BASEDIR=$(cygpath -m "$GITHUB_WORKSPACE")" >> "$GITHUB_ENV"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .ccache
           key: ccache-windows-msys2-${{ github.sha }}
           restore-keys: ccache-windows-msys2-
+      # FindPython would prefer the runner's registered Windows Python;
+      # use the MSYS2 one, which has NumPy and Pillow.
       - name: Configure dev
-        run: cmake --preset dev -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+        run: >-
+          cmake --preset dev -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          -DPython3_EXECUTABLE="$(cygpath -m "$(command -v python3)")"
       - name: Build dev
         run: cmake --build --preset dev
-      - name: Test dev
-        run: ctest --preset dev --parallel "$(nproc)"
-      - name: Record the arithmetic fingerprint
+      - name: Record the arithmetic fingerprint and CPU
         run: |
           mkdir -p fingerprint
+          out=fingerprint/windows-msys2.txt
           ctest --test-dir build/dev --no-tests=error -R '^deterministic-math$' -V |
-            sed -n 's/.*arithmetic fingerprint \([0-9a-f]*\).*/\1/p' > fingerprint/windows-msys2.txt
-          test -s fingerprint/windows-msys2.txt
-          sed -n 's/^model name[[:space:]]*: //p' /proc/cpuinfo | head -1 >> fingerprint/windows-msys2.txt
-          cat fingerprint/windows-msys2.txt
-      - uses: actions/upload-artifact@v4
+            sed -n 's/.*arithmetic fingerprint \([0-9a-f]*\).*/\1/p' > "$out"
+          sed -n 's/^model name[[:space:]]*: //p' /proc/cpuinfo | head -1 >> "$out"
+          cat "$out"
+          test "$(wc -l < "$out")" -eq 2
+      - uses: actions/upload-artifact@v7
         with:
           name: fingerprint-windows-msys2
           path: fingerprint/
+      - name: Test dev
+        run: ctest --preset dev --parallel "$(nproc)"
       - name: Report ccache statistics
         if: always()
         run: ccache --show-stats || true
@@ -186,11 +192,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
       # The pinned toolchain images of packaging/docker, cached between runs.
       - name: Build the MinGW-w64 image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: packaging/docker
           file: packaging/docker/windows-mingw.Dockerfile
@@ -199,7 +205,7 @@ jobs:
           cache-from: type=gha,scope=mcr-mingw
           cache-to: type=gha,mode=max,scope=mcr-mingw
       - name: Build the Ubuntu 24.04 image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: packaging/docker
           file: packaging/docker/linux-ubuntu2404.Dockerfile
@@ -213,8 +219,10 @@ jobs:
         run: packaging/package-linux.sh dist
       - name: Bundle the asset-free Windows tests
         run: |
+          # No Wine here: without an emulator CTest still lists each command.
           packaging/in-container.sh mcr-mingw:24.04 sh -c \
-            'cmake --preset windows-core && cmake --build --preset windows-core'
+            'cmake --preset windows-core -DCMAKE_CROSSCOMPILING_EMULATOR= &&
+             cmake --build --preset windows-core'
           name=$(basename dist/*-windows-x86_64.zip .zip)-tests
           python3 packaging/package-windows-tests.py --build build/windows-core --out dist --name "$name"
       - name: Run the Linux package on other distributions
@@ -238,14 +246,14 @@ jobs:
           done
       - name: Checksums
         run: (cd dist && sha256sum *.zip *.tar.gz | tee SHA256SUMS)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: packages
           path: |
             dist/*.zip
             dist/*.tar.gz
             dist/SHA256SUMS
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fingerprint-package-linux
           path: fingerprint/
@@ -263,7 +271,7 @@ jobs:
     env:
       SDL_AUDIO_DRIVER: dummy
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: packages
           path: dist
@@ -287,14 +295,14 @@ jobs:
           $zip = Get-ChildItem dist -Filter '*-windows-x86_64.zip' | Select-Object -First 1
           Expand-Archive $zip.FullName -DestinationPath player
           Get-Content (Get-ChildItem player -Recurse -Filter BUILD-INFO.txt | Select-Object -First 1).FullName
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: windows-test-results-${{ matrix.shell }}
           path: |
             run/*/results.txt
             run/*/logs/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fingerprint-package-windows-${{ matrix.shell }}
           path: fingerprint/
@@ -302,22 +310,36 @@ jobs:
   cross-platform:
     name: cross-platform arithmetic fingerprint
     needs: [linux, windows, packages, windows-package]
+    # Also after a failed test job: the table helps diagnose it.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: fingerprint-*
           path: fingerprint
           merge-multiple: true
-      - name: Require one fingerprint on every x86-64 build
+      - name: Require one fingerprint per CPU vendor
         run: |
           # Each file holds the fingerprint, then the CPU model of the runner.
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-          for f in fingerprint/*.txt; do
+          # Hosted runners are Intel or AMD at random, and the last bit of
+          # x87 FSIN/FCOS is vendor-specific, so equality is per vendor.
+          table=$(for f in fingerprint/*.txt; do
             printf '%-36s %-17s %s\n' "$(basename "$f" .txt)" \
-              "$(sed -n 1p "$f" | tr -d '\r')" "$(sed -n 2p "$f" | tr -d '\r')"
-          done | tee -a "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
+              "$(sed -n 1p "$f" | tr -d '\r')" "$(sed -n 2p "$f" | tr -d '\r' | sed 's/ *$//')"
+          done)
+          echo "$table"
+          { echo '```'; echo "$table"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           test "$(ls fingerprint/*.txt | wc -l)" -eq 8
-          test "$(for f in fingerprint/*.txt; do sed -n 1p "$f" | tr -d '\r'; done | sort -u | wc -l)" -eq 1
+          status=0
+          for vendor in intel amd; do
+            distinct=$(echo "$table" | grep -i " $vendor" | awk '{print $2}' | sort -u)
+            echo "$vendor: ${distinct:-none}" | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ "$(echo "$distinct" | sed '/^$/d' | wc -l)" -gt 1 ]; then status=1; fi
+          done
+          if echo "$table" | grep -viE ' (intel|amd)' | grep -q .; then
+            echo "unknown CPU vendor" >&2
+            status=1
+          fi
+          exit "$status"

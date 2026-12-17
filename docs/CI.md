@@ -45,15 +45,19 @@ run.
 | `windows (MSYS2 MinGW-w64, native)` | `windows-2025` | Native Windows build of the full `dev` preset with the MSYS2 MINGW64 toolchain and SDL3, and the CTest suite run on Windows. |
 | `packages` | `ubuntu-24.04` | The release recipes of [MCR-18-DESKTOP-REPORT.md](MCR-18-DESKTOP-REPORT.md): builds the pinned Docker toolchain images, `package-windows.sh`, `package-linux.sh` and the Windows test bundle; runs the Linux player's `--version` on Ubuntu 24.04, Debian 13 and Fedora 43 containers; uploads the archives with `SHA256SUMS`. |
 | `windows (packaged tests, native)` | `windows-2025`, once with `powershell` 5.1 and once with `pwsh` 7 | Unzips the Windows test bundle built by `packages` and runs its `run-tests.ps1`: the cross-compiled release toolchain's test executables run on native Windows. |
-| `cross-platform arithmetic fingerprint` | `ubuntu-24.04` | Collects the arithmetic fingerprint from all eight x86-64 results above and fails unless they are identical. |
+| `cross-platform arithmetic fingerprint` | `ubuntu-24.04` | Collects the arithmetic fingerprint and CPU model of all eight x86-64 results above and fails unless every CPU vendor reports exactly one fingerprint. |
 
 The last check compares the fingerprint that LAN admission uses
-([MCR-18-DETERMINISM.md](../analysis/evidence/MCR-18-DETERMINISM.md)). The `deterministic-math`
-test in every job already requires the fixed self-test digest; the
-fingerprint additionally covers the x87 transcendental results, so equal
-fingerprints mean that a Windows and a Linux build would admit each other.
-It does not replace the cross-build replay equality or the certification
-suite, which need private captures and stay local.
+([MCR-18-DETERMINISM.md](../analysis/evidence/MCR-18-DETERMINISM.md)). The
+`deterministic-math` test in every job already requires the fixed
+self-test digest; the fingerprint additionally covers the x87
+transcendental results. GitHub assigns Intel or AMD runners at random,
+and the last extended bit of x87 `FSIN`/`FCOS` differs between the two
+vendors, so the check requires one fingerprint per vendor, not one
+overall. Equal fingerprints mean that two machines admit each other; an
+Intel and an AMD machine do not. The check does not replace the
+cross-build replay equality or the certification suite, which need
+private captures and stay local.
 
 The hosted Windows runner has no GPU and no display for the player, so CI
 does not launch the game or a LAN race on Windows; those remain manual steps
@@ -86,6 +90,11 @@ python3 packaging/package-windows-tests.py --build build/windows-core --out dist
 
 On Windows, MSYS2 MINGW64 with the packages listed in `ci.yml` builds with
 `cmake --preset dev`, `cmake --build --preset dev` and `ctest --preset dev`.
+The Windows build does not register four Linux-host tooling tests
+(`docs-validator-unit`, `qa-harness-unit`, `inventory-audit-check`,
+`state-oracle-synthetic`): they rely on POSIX paths, shebang stubs or a
+skip-free POSIX run, and they run in the Linux legs. `lan-processes` does
+run on Windows, with native Winsock peers.
 
 ## Seeded Versus regression
 
@@ -123,7 +132,7 @@ captures and the pinned DAT. A skipped comparison contributes no evidence.
 - `install-linux-deps.sh` fails if `ccache`, `glxinfo` or `xvfb-run` is
   missing, because CMake would otherwise silently drop the renderer tests.
 - Actions are the GitHub-maintained `actions/*`, `docker/*` and
-  `msys2/setup-msys2`, at major-version tags.
+  `msys2/setup-msys2`, at major-version tags that run on Node 24.
 
 ## Caches
 
@@ -158,3 +167,7 @@ for the first runs of this workflow and what they established.
   reproduce the leg locally, and run `actionlint`.
 - The fingerprint check expects eight results. Adding or removing an x86-64
   job changes that count in the `cross-platform` job.
+- The packaged-test bundle needs CTest to list each test's command. CTest
+  drops the command when it cannot find the configured emulator, so the
+  CI build of `windows-core` clears `CMAKE_CROSSCOMPILING_EMULATOR`; the
+  bundler fails when it would bundle nothing.
