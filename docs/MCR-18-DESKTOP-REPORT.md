@@ -238,6 +238,16 @@ cmake --build --preset android-headless
 ANDROID_NDK_HOME=/opt/android-sdk/ndk/27.2.12479018 ctest --preset android-headless -j3
 ```
 
+### Continuous integration
+
+[CI](CI.md) runs on GitHub-hosted runners. It builds and tests the `dev`
+and `core` presets on Ubuntu 26.04 and Fedora 43. It also builds `dev`
+natively on Windows (MSYS2 MinGW-w64) and runs its CTest suite. It
+builds both packages with the recipes above and runs the Windows test
+bundle on native Windows, under Windows PowerShell 5.1 and PowerShell 7.
+Finally it requires one arithmetic fingerprint across all eight x86-64
+results and records each runner's CPU model. The first results are below.
+
 ## Remaining gaps
 
 - **Native Windows** is unverified. Every Windows result above comes

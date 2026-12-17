@@ -60,7 +60,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | Document | Purpose |
 | --- | --- |
 | [Code map](ARCHITECTURE.md#where-to-change-something) | Source ownership, [build targets](ARCHITECTURE.md#build-boundaries) and [focused checks](ARCHITECTURE.md#focused-tests). |
-| [CI.md](CI.md) | Automatic M910q self-hosted CI, pinned container and dependencies, ccache, security gates, and validation limits. |
+| [CI.md](CI.md) | GitHub-hosted CI: Linux distribution matrix, native Windows build and packaged tests, desktop packages, cross-platform fingerprint check. |
 | [ROADMAP.md](ROADMAP.md) | Milestones and exit gates. |
 | [MCR-05-NATIVE-VEHICLE-VIEWER.md](MCR-05-NATIVE-VEHICLE-VIEWER.md) | Viewer usage, controls and catalog-validation command. |
 | [MCR-07-TRACK-WORLD-VIEWER.md](MCR-07-TRACK-WORLD-VIEWER.md) | Source-derived course raster, textured free-camera surface, controls, and headless capture. |
@@ -296,7 +296,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | `docs/ROADMAP.md` | Milestones and exit gates |
 | `docs/WORKFLOW.md` | Repeatable reconstruction process |
 | `docs/ARCHITECTURE.md` | Evidence-supported architecture |
-| `docs/CI.md` | Automatic CI infrastructure and runner contract |
+| `docs/CI.md` | Automatic CI jobs, platforms and reproduction |
 | `docs/FUNCTION_MAP.md` | Function inventory and reconstruction state |
 | `docs/EXECUTABLE-INVENTORY.md` | Recognized-function inventory, classification and recognition gaps |
 | `docs/PRESERVATION-AUDIT.md` | Independent preservation/fidelity audit and next priorities |

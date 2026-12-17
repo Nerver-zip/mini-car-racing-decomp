@@ -152,8 +152,9 @@ python3 analysis/scripts/check_docs.py
 python3 analysis/scripts/mcr_preservation_audit.py --check
 ```
 
-- [CI](CI.md#seeded-versus-regression) includes a focused asset-free
-  regression for seeded CPU input and respawn. Draft PRs skip remote CI.
+- [CI](CI.md) runs on GitHub-hosted Linux (Ubuntu 26.04, Fedora 43) and
+  Windows runners, builds both desktop packages and requires one arithmetic
+  fingerprint on every x86-64 build. Draft PRs skip remote CI.
 - For covered simulation state, follow the [oracle procedure](QA-HARNESS.md#differential-state-oracle).
   Use verified local originals when only C++ changes. Recapture when the
   protocol, inputs or shim change. The [opponent handoff](QA-OPPONENT-READINESS.md)
