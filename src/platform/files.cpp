@@ -285,14 +285,24 @@ void rename_durable(const fs::path &from, const fs::path &to) {
 }
 
 void write_durable(const fs::path &path, std::span<const std::byte> bytes) {
-    const auto temporary = temporary_beside(path);
+    // A killed process leaves its temporary file, and a later process can have
+    // the same number, after a restart or in a container. Take the next name.
+    std::optional<File> file;
+    fs::path temporary;
+    for (unsigned attempt = 0; !file; ++attempt) {
+        temporary = temporary_beside(path);
+        try {
+            file.emplace(temporary, File::Mode::create);
+        } catch (const FileError &error) {
+            if (error.code() != std::errc::file_exists || attempt == 100)
+                throw;
+        }
+    }
     std::error_code ignored;
     try {
-        {
-            File file(temporary, File::Mode::create);
-            file.write(bytes);
-            file.sync();
-        }
+        file->write(bytes);
+        file->sync();
+        file->close();
         rename_durable(temporary, path);
     } catch (...) {
         fs::remove(temporary, ignored);

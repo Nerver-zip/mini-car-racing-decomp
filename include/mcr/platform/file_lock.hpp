@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -15,6 +16,10 @@ class FileLock {
     // FileError when the lock file cannot be opened at all.
     [[nodiscard]] static std::optional<FileLock> try_lock(const std::filesystem::path &path,
                                                           Mode mode);
+    // The same, but waits. A process that was killed keeps its locks until the
+    // system has finished its last write.
+    [[nodiscard]] static std::optional<FileLock>
+    wait_lock(const std::filesystem::path &path, Mode mode, std::chrono::milliseconds patience);
     FileLock(FileLock &&other) noexcept;
     FileLock &operator=(FileLock &&other) noexcept;
     ~FileLock();

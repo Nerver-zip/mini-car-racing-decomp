@@ -13,6 +13,7 @@
 #include "mcr/app/native_frontend.hpp"
 #endif
 
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -219,8 +220,9 @@ int main(int argc, char **argv) {
         std::optional<mcr::platform::FileLock> in_use;
         if (installation) {
             try {
-                in_use = mcr::platform::FileLock::try_lock(installation->game_lock(),
-                                                           mcr::platform::FileLock::Mode::shared);
+                in_use = mcr::platform::FileLock::wait_lock(
+                    installation->game_lock(), mcr::platform::FileLock::Mode::shared,
+                    std::chrono::seconds(5));
                 if (!in_use)
                     throw std::runtime_error("Mini Car Racing is being updated or repaired. Try "
                                              "again in a moment.");

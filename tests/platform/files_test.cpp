@@ -46,6 +46,20 @@ void files(const fs::path &root) {
     check(!read_text(target, 5), "the size limit is enforced");
     check(!read_text(root / "absent", 5), "an absent file has no contents");
 
+    // Files of a killed process that had this process's number.
+    const auto leftover = [&](int i) {
+        auto path = target;
+        path += ".tmp-" + std::to_string(process_id()) + "-" + std::to_string(i);
+        return path;
+    };
+    for (int i = 0; i < 9; ++i)
+        std::ofstream(leftover(i)) << "half";
+    write_durable(target, std::string_view("after a crash"));
+    write_durable(target, std::string_view("second"));
+    check(read_text(target, 64) == "second", "leftovers of a killed process do not block");
+    for (int i = 0; i < 9; ++i)
+        fs::remove(leftover(i));
+
     fs::create_directory(root / "folder");
     check(throws([&] { write_durable(root / "folder", std::string_view("x")); }),
           "a folder is never replaced");
@@ -98,6 +112,8 @@ void locks(const fs::path &root) {
     check(!FileLock::try_lock(path, Mode::shared), "a moved lock is still held");
     writer.reset();
     check(!FileLock::try_lock(path, Mode::shared), "the moved-from lock releases nothing");
+    check(!FileLock::wait_lock(path, Mode::shared, std::chrono::milliseconds(60)),
+          "waiting has an end");
 #ifndef _WIN32
     // A crash releases the lock.
     const auto crash = root / "crash";
@@ -114,8 +130,9 @@ void locks(const fs::path &root) {
     check(read(ready[0], &held, 1) == 1 && held == 'y', "child holds the lock");
     check(!FileLock::try_lock(crash, Mode::shared), "held across processes");
     kill(child, SIGKILL);
+    check(FileLock::wait_lock(crash, Mode::exclusive, std::chrono::seconds(10)).has_value(),
+          "released by a crash");
     waitpid(child, nullptr, 0);
-    check(FileLock::try_lock(crash, Mode::exclusive).has_value(), "released by a crash");
 #endif
 }
 } // namespace

@@ -2,6 +2,7 @@
 
 #include "mcr/platform/files.hpp"
 
+#include <thread>
 #include <utility>
 
 #ifdef _WIN32
@@ -51,6 +52,17 @@ std::optional<FileLock> FileLock::try_lock(const std::filesystem::path &path, Mo
         return std::nullopt;
     throw FileError("could not lock", path, {code, std::generic_category()});
 #endif
+}
+
+std::optional<FileLock> FileLock::wait_lock(const std::filesystem::path &path, Mode mode,
+                                            std::chrono::milliseconds patience) {
+    const auto end = std::chrono::steady_clock::now() + patience;
+    while (true) {
+        auto lock = try_lock(path, mode);
+        if (lock || std::chrono::steady_clock::now() >= end)
+            return lock;
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
 }
 
 FileLock::FileLock(FileLock &&other) noexcept : handle_(std::exchange(other.handle_, -1)) {}
