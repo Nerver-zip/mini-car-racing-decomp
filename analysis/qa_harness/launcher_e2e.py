@@ -19,10 +19,12 @@ may show game pictures are named PRIVATE-*; never publish those.
 from __future__ import annotations
 
 import argparse
+import collections
 import hashlib
 import importlib.util
 import json
 import os
+import random
 import shutil
 import subprocess
 import sys
@@ -74,7 +76,7 @@ def host(arguments) -> int:
         "--tmpfs", "/home/player/small:size=200m,uid=1000",
         "-e", f"MCR_E2E_WINDOWS={int(arguments.windows)}",
         arguments.image, "python3", "/harness/launcher_e2e.py", "--inside",
-        "--suite", arguments.suite,
+        "--suite", arguments.suite, *(["--keep"] if arguments.keep else []),
         "--display", arguments.display]
     try:
         run = subprocess.Popen(command)
@@ -292,6 +294,18 @@ def originals_intact(player: Player) -> bool:
             sha256(stored / "AsphaltDuell.exe").startswith("75df2508"))
 
 
+def take_disc_out() -> None:
+    for file in Path("/disc").iterdir():
+        file.chmod(0o644)
+        file.unlink()
+
+
+def put_disc_in(player: Player) -> None:
+    (player.out / "insert-disc").touch()
+    while (player.out / "insert-disc").exists():
+        time.sleep(0.2)
+
+
 def first_install(player: Player, publisher: Publisher) -> None:
     download = player.unpack_setup("a")
     launcher = player.start(player.setup)
@@ -376,9 +390,7 @@ def first_install(player: Player, publisher: Publisher) -> None:
     check(Path("/disc/DATFILE.DAT").stat().st_size == 475009693, "the source is untouched")
     launcher.press("Start Mini Car Racing")
     trace.page("play", 60)
-    for file in Path("/disc").iterdir():
-        file.chmod(0o644)
-        file.unlink()
+    take_disc_out()
     shutil.rmtree(download)
     check(not any(Path("/disc").iterdir()), "the source and the download are gone")
     trace.says("Version: 0.2.0")
@@ -593,9 +605,7 @@ def repairs(player: Player, publisher: Publisher) -> None:
     player.launcher.press("Repair now")
     trace.says("needed once more", 120)
     player.shot("17-needs-the-disc")
-    (player.out / "insert-disc").touch()
-    while (player.out / "insert-disc").exists():
-        time.sleep(0.2)
+    put_disc_in(player)
     player.launcher.press("##path")
     player.desktop.type(player.named(Path("/disc")))
     player.desktop.key("Return")
@@ -657,6 +667,9 @@ def kill_everything(player: Player) -> None:
         except ProcessLookupError:
             pass
     player.launcher.process.wait(timeout=20)
+    end = time.monotonic() + 20  # the system may still write what they had open
+    while player.running("mini-car-racing-launcher") and time.monotonic() < end:
+        time.sleep(0.05)
 
 
 def installs_over_kills(player: Player, publisher: Publisher) -> None:
@@ -703,6 +716,7 @@ def installs_over_kills(player: Player, publisher: Publisher) -> None:
     launcher.press("Start Mini Car Racing")
     launcher.trace.page("play", 60)
     shutil.rmtree(old)
+    take_disc_out()
     check(sha256(profile) == before, "the drivers and saves of the old package are in place")
     launcher.press("SAVES")
     player.shot("20-migrated-saves")
@@ -720,28 +734,34 @@ def in_game(player: Player, shot: str, width: int, height: int, scale: str, bars
     player.launcher.press("PLAY", kind="button")
     player.launcher.trace.page("racing", 90)
     time.sleep(1.5)
-    end = time.monotonic() + 30
-    while "main_menu" not in states(player):
-        check(time.monotonic() < end, "the main menu opens")
-        player.desktop.key("Escape")
-        time.sleep(0.7)
-    time.sleep(0.5)
-    player.desktop.screenshot(player.out / f"PRIVATE-{shot}.png")
+    from launcher_desktop import settled_origin
+    left, top = settled_origin(player.desktop, "Asphalt Duell")
     ready = [line for line in (player.user / "logs/launcher.log").read_text().splitlines()
              if "ready: " in line][-1]
     x, y, wide, tall = map(int, ready.split("picture=")[1].split()[0].split(","))
-    check((wide, tall) == (width, height), f"{shot}: the picture is {wide}x{tall}, {scale}")
-    left, top = player.desktop.window_origin("Asphalt Duell")
+    density = player.desktop.scale  # the picture is reported in pixels, the pointer moves in points
 
     def click(at_x: float, at_y: float) -> None:
-        player.desktop.click(left + x + (at_x + 0.5) * wide / 640,
-                             top + y + (at_y + 0.5) * tall / 480)
+        player.desktop.click(left + (x + (at_x + 0.5) * wide / 640) / density,
+                             top + (y + (at_y + 0.5) * tall / 480) / density)
         time.sleep(0.4)
+
+    # A click skips the intro, and in the middle of the menu it does nothing.
+    # A key could count twice: the original also skips when its window is
+    # activated again, which some compositors do for a new keyboard.
+    end = time.monotonic() + 30
+    while "main_menu" not in states(player):
+        check(time.monotonic() < end, "the main menu opens")
+        click(400, 300)
+        time.sleep(0.5)
+    time.sleep(0.5)
+    player.desktop.screenshot(player.out / f"PRIVATE-{shot}.png")
+    check((wide, tall) == (width, height), f"{shot}: the picture is {wide}x{tall}, {scale}")
 
     for corner in ((0, 0), (639, 0), (0, 479), (639, 479)):
         click(*corner)
     if bars:
-        player.desktop.click(left + max(x // 2, 1), top + max(y // 2, 1))
+        player.desktop.click(left + max(x // 2, 1) / density, top + max(y // 2, 1) / density)
         time.sleep(0.4)
     check(bool(player.game()) and states(player)[-1] == "main_menu",
           f"{shot}: corners and bars press nothing")
@@ -755,6 +775,9 @@ def in_game(player: Player, shot: str, width: int, height: int, scale: str, bars
 
 def pictures(player: Player, publisher: Publisher) -> None:
     launcher = player.launcher
+    density = player.desktop.scale
+    standard = 640 * density, 480 * density
+    monitor = round(800 * density * 4 / 3), 800 * density
 
     def choose(*labels: str) -> None:
         launcher.press("PICTURE")
@@ -762,7 +785,7 @@ def pictures(player: Player, publisher: Publisher) -> None:
             launcher.press(label)
         time.sleep(0.4)
 
-    in_game(player, "picture-standard", 640, 480, "1:1", False)
+    in_game(player, "picture-standard", *standard, f"{density}:1", False)
     choose("960 x 720")
     launcher.shot(player.out / "21-picture-window.png")
     launcher.press("PLAY", kind="tab")
@@ -773,7 +796,7 @@ def pictures(player: Player, publisher: Publisher) -> None:
     choose("On the whole monitor", "As large as possible", "Smooth")
     launcher.shot(player.out / "22-picture-monitor.png")
     launcher.press("PLAY", kind="tab")
-    in_game(player, "picture-monitor", 1067, 800, "as tall as the monitor", True)
+    in_game(player, "picture-monitor", *monitor, "as tall as the monitor", True)
 
     # A damaged file, and a monitor that was unplugged.
     player.close()
@@ -783,7 +806,7 @@ def pictures(player: Player, publisher: Publisher) -> None:
     player.start().trace.page("play", 60)
     launcher = player.launcher
     launcher.press("PLAY", kind="tab")
-    in_game(player, "picture-damaged-settings", 640, 480, "the safe standard", False)
+    in_game(player, "picture-damaged-settings", *standard, "the safe standard", False)
     player.close()
     config.write_text(good + "monitor=Nowhere 3000\nmonitor_index=7\n")
     player.start().trace.page("play", 60)
@@ -792,7 +815,7 @@ def pictures(player: Player, publisher: Publisher) -> None:
     launcher.trace.says("is not connected")
     player.shot("23-monitor-gone")
     launcher.press("PLAY", kind="tab")
-    in_game(player, "picture-monitor-gone", 1067, 800, "on the remaining monitor", True)
+    in_game(player, "picture-monitor-gone", *monitor, "on the remaining monitor", True)
     launcher.press("PICTURE")
     launcher.press("Use the standard picture")
     launcher.press("PLAY", kind="tab")
@@ -804,18 +827,18 @@ def updates_over_kills(player: Player, publisher: Publisher) -> None:
     publisher.site.start()
     game = lambda: (player.root / "game" / player.record["game"]["active"] /
                     f"mini-car-racing{EXE}")
-    moments = [0.1, 0.5, 1.0, 1.6, 2.2, 2.8, 3.4, 4.0]
+    moments = [0.1, 0.6, 1.1, 1.4, 1.7, 2.0, 2.3, 0.1, 0.4, 0.8, 1.2]
     for delay in [*moments, None]:
         publisher.site.bytes_per_second = 4_000_000 if delay else None
         launcher = (player.launcher if player.running("mini-car-racing-launcher")
                     else player.start())
-        launcher.trace.page("play", 90)
-        if player.record["game"]["active"] == "0.3.0":
-            break
-        launcher.press("VERSIONS")
-        launcher.press("Check for updates")
-        launcher.press("Update now")
-        if delay is None:
+        # A launcher that was replaced continues with the game by itself.
+        launcher.trace.wait(lambda page, _: page in ("play", "updating"), "a page", 90)
+        if player.record["launcher"]["active"] != "0.2.0":
+            launcher.press("VERSIONS")
+            launcher.press("Check for updates")
+            launcher.press("Update now")
+        if delay is None or player.record["game"]["active"] == "0.3.0":
             break
         time.sleep(delay)
         kill_everything(player)
@@ -824,33 +847,109 @@ def updates_over_kills(player: Player, publisher: Publisher) -> None:
                                 capture_output=True, env=launcher.env)
         check(result.returncode == 0,
               f"killed after {delay} s: launcher {record['launcher']['active']}, "
-              f"game {record['game']['active']} still works")
-    player.launcher.trace.wait(lambda page, _: page == "play" and
+              f"game {record['game']['active']} still works" +
+              (f": {result}" if result.returncode else ""))
+    player.launcher.trace.wait(lambda page, _: page != "updating" and
                                player.record["game"]["active"] == "0.3.0", "the update", 120)
     check(player.record["launcher"]["active"] == "0.2.0", "the interrupted update completed")
+    player.launcher.press("PLAY", kind="tab")
     player.play("after-interrupted-updates")
     check(sha256(player.user / "AsphaltDuell.ini") != "" and originals_intact(player),
           "saves and originals survived")
 
 
+def update_storm(player: Player, publisher: Publisher) -> None:
+    """Kill the same combined update at many random moments."""
+    publisher.publish([publisher.package("b", "launcher"), publisher.package("b", "game")])
+    publisher.site.start()
+    player.close()
+    saved = player.home / "before-update"
+    shutil.copytree(player.root, saved, symlinks=True,
+                    ignore=shutil.ignore_patterns("original"))
+    seed = time.time_ns() % 100000
+    print(f"     seed {seed}", flush=True)
+    random.seed(seed)
+    reached = collections.Counter()
+    for turn in range(40):
+        publisher.site.bytes_per_second = random.choice((4_000_000, 20_000_000, None))
+        launcher = player.start()
+        launcher.trace.page("play", 90)
+        launcher.press("VERSIONS")
+        launcher.press("Check for updates")
+        launcher.press("Update now")
+        delay = random.choice((random.uniform(0.05, 1.5), random.uniform(1.5, 3.0)))
+        time.sleep(delay)
+        kill_everything(player)
+        record = player.record
+        chosen = (record["launcher"]["active"], record["game"]["active"])
+        reached[chosen] += 1
+        for name, version in zip(("launcher", "game"), chosen):
+            program = (f"mini-car-racing{EXE}" if name == "game"
+                       else f"mini-car-racing-launcher{EXE}")
+            word = "--check-data" if name == "game" else "--build-info"
+            result = subprocess.run([*player.prefix, player.root / name / version / program, word],
+                                    cwd="/", capture_output=True, env=launcher.env)
+            check(result.returncode == 0,
+                  f"turn {turn}, killed after {delay:.2f} s: {name} {version} works" +
+                  (f": {result}" if result.returncode else ""))
+        # Back to the first state, by hand.
+        for entry in player.root.iterdir():
+            if entry.name != "data":
+                shutil.rmtree(entry) if entry.is_dir() else entry.unlink()
+        shutil.copytree(saved, player.root, symlinks=True, dirs_exist_ok=True)
+    print(f"     reached {dict(reached)}", flush=True)
+    check(len(reached) > 1, "the storm hit different stages")
+
+
 def setup_again(player: Player, publisher: Publisher) -> None:
-    """The setup program of the first version, over the updated installation."""
+    """The setup program over an existing installation, with the disc long gone."""
     player.close()
     launcher = player.start(player.setup)
-    launcher.trace.wait(lambda page, _: page.startswith("setup") or page == "play", "a page", 60)
+    launcher.trace.page("setup-2", 60)
+    launcher.trace.says("you do not need the disc")
     player.shot("24-setup-again")
-    (player.out / "setup-again.txt").write_text("\n".join(launcher.trace.texts()))
-    launcher.press("Install*", kind="button") if any(
-        c.label.startswith("Install") and c.enabled for c in launcher.trace.read()[2]) else None
-    launcher.trace.wait(lambda page, _: page in ("installed", "play"), "the end of setup", 240)
-    check(originals_intact(player), "setup kept the existing copy of the originals")
-    check({"0.2.0", "0.3.0"} <= {v["version"] for v in player.record["versions"]
-                                 if v["component"] == "game"}, "no version was lost")
+    launcher.press("Install")
+    launcher.trace.page("installed", 240)
+    launcher.trace.says("was checked and is complete")
+    check(originals_intact(player), "setup without the disc kept the copy of the originals")
+    check(player.record["game"]["active"] == "0.3.0" and
+          {"0.2.0", "0.3.0"} <= {v["version"] for v in player.record["versions"]
+                                 if v["component"] == "game"},
+          "no version was lost and none went back")
+
+    # The same with a damaged copy: the disc is needed, once.
+    player.close()
+    stored = player.root / "data/original/datfile.dat"
+    stored.chmod(0o644)
+    with stored.open("r+b") as file:
+        file.seek(123456789)
+        file.write(b"damage")
+    launcher = player.start(player.setup)
+    launcher.trace.page("setup-2", 60)
+    launcher.press("Install")
+    launcher.trace.says("is damaged", 60)
+    player.shot("25-setup-needs-the-disc")
+    put_disc_in(player)
+    launcher.press("Next: your disc")
+    launcher.trace.page("setup-1")
+    launcher.press("##source")
+    player.desktop.type(player.named(Path("/disc")))
+    player.desktop.key("Return")
+    launcher.trace.says("Both files are here")
+    launcher.press("Next: where to install")
+    launcher.press("Install")
+    launcher.trace.page("installed", 240)
+    check(originals_intact(player), "the damaged copy was replaced from the disc")
+    launcher.press("Start Mini Car Racing")
+    player.launcher.trace.page("play", 60)
+    player.play("after-setup-again")
 
 
 STEPS = {
     "main": [first_install, plays_offline, update, roll_back, bad_feeds, failed_starts,
              shared_use, repairs],
+    "kills": [installs_over_kills, updates_over_kills],
+    "storm": [installs_over_kills, update_storm],
     "hard": [installs_over_kills, pictures, updates_over_kills, setup_again],
 }
 
@@ -864,13 +963,17 @@ def inside(arguments) -> int:
     work.mkdir()
     publisher = Publisher(work)
     publisher.site = Site(publisher.folder)
-    desktop = (SwayDesktop() if arguments.display == "wayland" else
+    desktop = (SwayDesktop(scale=2 if arguments.display == "wayland-hidpi" else 1)
+               if arguments.display.startswith("wayland") else
                Desktop("1280x800", window_manager=True))
     player = Player(desktop, out)
     try:
         for step in STEPS[arguments.suite]:
             print(f"== {step.__name__}", flush=True)
             step(player, publisher)
+        if arguments.keep:
+            player.close()
+            shutil.copytree(player.root, player.out / "installation", symlinks=True)
     except Exception as error:  # report, then keep what explains it
         print(f"FAILED: {error}", flush=True)
         desktop.screenshot(out / "PRIVATE-failure.png")
@@ -889,8 +992,10 @@ def main() -> int:
     parser.add_argument("--dat")
     parser.add_argument("--exe")
     parser.add_argument("--image", default="mcr-desktop:24.04")
+    parser.add_argument("--keep", action="store_true",
+                        help="leave the resulting installation in the output folder")
     parser.add_argument("--suite", choices=list(STEPS), default="main")
-    parser.add_argument("--display", choices=["x11", "wayland"], default="x11")
+    parser.add_argument("--display", choices=["x11", "wayland", "wayland-hidpi"], default="x11")
     parser.add_argument("--windows", action="store_true",
                         help="the Windows packages under Wine (image mcr-desktop:wine)")
     parser.add_argument("--out", default="build/launcher-e2e/run")

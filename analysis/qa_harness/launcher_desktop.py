@@ -91,6 +91,8 @@ def program_of(pid: int) -> Path:
 class Desktop:
     """One Xvfb screen with pointer and keyboard input."""
 
+    scale = 1
+
     def __init__(self, screen: str = "1280x800", window_manager: bool = False):
         self.env = {k: v for k, v in os.environ.items()
                     if k not in ("DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "SDL_VIDEODRIVER",
@@ -139,7 +141,7 @@ class Desktop:
     # ---- input
 
     def click(self, x: float, y: float) -> None:
-        x, y = round(x), round(y)
+        x, y = int(x), int(y)  # the pixel that holds this place
         if self._xdotool:
             self._tool("mousemove", str(x), str(y))
             time.sleep(0.08)
@@ -318,13 +320,15 @@ class WaylandPointer:
 
 
 class SwayDesktop:
-    """One headless Wayland screen."""
+    """One headless Wayland screen. `size` is in points; it has `scale` times as many pixels."""
 
-    def __init__(self, size: str = "1280x800"):
+    def __init__(self, size: str = "1280x800", scale: int = 1):
+        self.scale = scale
+        mode = "x".join(str(int(n) * scale) for n in size.split("x"))
         runtime = Path(tempfile.mkdtemp(prefix="sway-"))
         runtime.chmod(0o700)
         config = runtime / "config"
-        config.write_text(f"output HEADLESS-1 mode {size}\n"
+        config.write_text(f"output HEADLESS-1 mode {mode} scale {scale}\n"
                           "default_border none\nfor_window [title=\".*\"] floating enable\n"
                           "focus_follows_mouse no\nseat seat0 fallback true\n")
         self.env = {k: v for k, v in os.environ.items()
@@ -381,7 +385,11 @@ class SwayDesktop:
                 view["rect"]["y"] + view["window_rect"]["y"])
 
     def click(self, x: float, y: float) -> None:
-        self.pointer.move(round(x), round(y), *self.size)
+        # Sway 1.9 sometimes forwards a virtual movement without its frame, and
+        # SDL then applies it after the click. The first step takes its place.
+        self.pointer.move(int(x) ^ 1, int(y), *self.size)
+        time.sleep(0.05)
+        self.pointer.move(int(x), int(y), *self.size)
         time.sleep(0.08)
         self.pointer.button(True)
         time.sleep(0.05)
@@ -393,7 +401,8 @@ class SwayDesktop:
         subprocess.run(["wtype", *around[0], "-k", plain, *around[1]], env=self.env, check=True)
 
     def type(self, text: str) -> None:
-        time.sleep(0.4)  # a click and a shortcut in one frame would reorder
+        # Software rendering of a scaled window needs a few frames to focus.
+        time.sleep(0.4 if self.scale == 1 else 1.5)
         self.key("ctrl+a")
         time.sleep(0.3)
         subprocess.run(["wtype", "-d", "15", text], env=self.env, check=True)
@@ -407,6 +416,22 @@ class SwayDesktop:
     def screenshot(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         subprocess.run(["grim", str(path)], env=self.env, check=True)
+
+
+def settled_origin(desktop, title: str) -> tuple[int, int]:
+    """The trace may be ahead of the window system, which also moves new windows."""
+    end = time.monotonic() + 15
+    last = None
+    while True:
+        try:
+            place = desktop.window_origin(title)
+            if place == last:
+                return place
+            last = place
+        except (AssertionError, subprocess.CalledProcessError):
+            if time.monotonic() > end:
+                raise
+        time.sleep(0.12)
 
 
 class Launcher:
@@ -436,28 +461,21 @@ class Launcher:
                          kind in ("", c.kind) and
                          (c.label == label or (label.endswith("*") and
                                                c.label.startswith(label[:-1])))), None)
-        control, density = self.trace.wait(find, f"control {label!r}", timeout)
+        control, _ = self.trace.wait(find, f"control {label!r}", timeout)
         while True:  # let the page settle
             time.sleep(0.15)
-            again, density = self.trace.wait(find, f"control {label!r}", timeout)
+            again, _ = self.trace.wait(find, f"control {label!r}", timeout)
             if again.box == control.box:
                 break
             control = again
         left, top = self.origin()
-        x = left + (control.box[0] + control.box[2]) / 2 * density
-        y = top + (control.box[1] + control.box[3]) / 2 * density
+        x = left + (control.box[0] + control.box[2]) / 2
+        y = top + (control.box[1] + control.box[3]) / 2
         self.desktop.click(x, y)
         time.sleep(0.15)
 
     def origin(self) -> tuple[int, int]:
-        end = time.monotonic() + 10
-        while True:  # the trace may be ahead of the window system
-            try:
-                return self.desktop.window_origin(self.title)
-            except (AssertionError, subprocess.CalledProcessError):
-                if time.monotonic() > end:
-                    raise
-                time.sleep(0.1)
+        return settled_origin(self.desktop, self.title)
 
     def shot(self, path: Path) -> None:
         time.sleep(0.3)
