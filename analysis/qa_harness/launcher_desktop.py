@@ -314,6 +314,9 @@ class WaylandPointer:
         self._send(5, 1, struct.pack("=IIIII", self._now(), x, y, width, height))
         self._send(5, 4, b"")
 
+    def end_frame(self) -> None:
+        self._send(5, 4, b"")
+
     def button(self, down: bool) -> None:
         self._send(5, 2, struct.pack("=III", self._now(), 0x110, down))  # BTN_LEFT
         self._send(5, 4, b"")
@@ -385,12 +388,12 @@ class SwayDesktop:
                 view["rect"]["y"] + view["window_rect"]["y"])
 
     def click(self, x: float, y: float) -> None:
-        # Sway 1.9 sometimes forwards a virtual movement without its frame, and
-        # SDL then applies it after the click. The first step takes its place.
-        self.pointer.move(int(x) ^ 1, int(y), *self.size)
-        time.sleep(0.05)
+        # Sway 1.9 sometimes drops the frame event of a virtual movement. SDL then
+        # applies the movement after the click, so end it once more.
         self.pointer.move(int(x), int(y), *self.size)
         time.sleep(0.08)
+        self.pointer.end_frame()
+        time.sleep(0.05)
         self.pointer.button(True)
         time.sleep(0.05)
         self.pointer.button(False)
