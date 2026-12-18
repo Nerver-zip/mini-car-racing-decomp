@@ -57,7 +57,7 @@ def run(args, endpoints):
                 font8=str(args.font8.resolve()), seed=args.seed)
     meta = dict(schema="mcr.lan.application.v1", case=args.case, seats=seats, swap=args.swap,
                 network=args.network, degraded=args.degraded, cpus=args.computers, seed=args.seed,
-                offline=args.offline, fps=[args.host_fps, args.fps], fast=args.fast, tree=source_digest(),
+                offline=args.offline, screens=args.screens, fps=[args.host_fps, args.fps], fast=args.fast, tree=source_digest(),
                 source=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT,
                                                text=True).strip(),
                 sha256={k: ui.sha256_file(Path(v)) for k, v in spec.items() if k != "seed"})
@@ -92,6 +92,7 @@ def run(args, endpoints):
                 ending=args.case == "season",
                 inputs=args.commands[index] if args.case in ("replay", "season", "promotion") else "",
                 fps=(args.fps if index else args.host_fps),
+                screen=(args.screens.split(",")[index] if args.screens else None),
                 wine=args.wine in ("both", "guest" if index else "host")),
                        car_graphics(profile(identity, count, offset=identity if swap_players else 0),
                                     index))
@@ -174,6 +175,8 @@ def main():
     parser.add_argument("--network", choices=["loopback", "lan"], default="loopback")
     parser.add_argument("--degraded", action="store_true")
     parser.add_argument("--swap", action="store_true")
+    parser.add_argument("--screens", help="one WxH per peer, for example 1366x768,1600x1200: "
+                        "the games then run borderless on screens of these sizes")
     parser.add_argument("--case", choices=["lobby", "admission", "incompatible", "shop", "versus", "grid", "replay", "recovery", "fun", "season", "promotion", "championship", "loss"], default="lobby")
     parser.add_argument("--at", choices=["lobby", "garage", "loading", "race", "settlement"],
                         default="settlement")
