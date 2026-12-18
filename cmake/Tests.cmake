@@ -416,3 +416,14 @@ foreach(case IN ITEMS qualification rewards moon flight progress input session r
   target_link_libraries(mcr_championship_${case}_tests PRIVATE mcr_race_session)
   add_test(NAME championship-${case} COMMAND mcr_championship_${case}_tests)
 endforeach()
+
+# Launcher: packages, signed metadata and the installation lifecycle, with
+# synthetic originals and a real child process in the game's place.
+add_executable(mcr_fake_game tests/launcher/fake_game.cpp)
+target_link_libraries(mcr_fake_game PRIVATE mcr_core)
+mcr_enable_warnings(mcr_fake_game)
+foreach(stem IN ITEMS package trust lifecycle update model)
+  mcr_unit_test(launcher/launcher_${stem} mcr_launcher_core mcr_miniz)
+  set_tests_properties(launcher-${stem} PROPERTIES TIMEOUT 180)
+  add_dependencies(mcr_launcher_${stem}_tests mcr_fake_game)
+endforeach()

@@ -1,0 +1,238 @@
+// The launcher's own decisions, driven the way the interface drives them.
+#include "fixtures.hpp"
+
+#include "mcr/launcher/model.hpp"
+
+#include <thread>
+
+using namespace fixture;
+using namespace std::chrono_literals;
+
+namespace {
+
+template <typename F> bool wait(Model &model, F until) {
+    for (int i = 0; i < 4000; ++i) {
+        model.update();
+        if (until())
+            return true;
+        std::this_thread::sleep_for(5ms);
+    }
+    return false;
+}
+bool idle(Model &model) {
+    return wait(model, [&] { return model.work() == Work::none; });
+}
+std::string said(const Model &model) { return model.notice() ? model.notice()->text : "nothing"; }
+
+// Several models share one server in memory.
+class Shared final : public HttpClient {
+  public:
+    explicit Shared(MemoryServer &server) : server_(server) {}
+    HttpResponse get(const HttpRequest &request, const Head &head, const Body &body) override {
+        return server_.get(request, head, body);
+    }
+
+  private:
+    MemoryServer &server_;
+};
+
+} // namespace
+
+int main() {
+    const Folder folder("mcr-model");
+    const auto user = folder.path / "user";
+    const auto media = make_originals(folder.path / "disc");
+    const auto packages = folder.path / "packages";
+    const auto pack = [&](const PackageSpec &spec) {
+        return make_package(packages, fake_game(), spec);
+    };
+    const auto root = folder.path / "Jogos é" / "corrida";
+    const auto data = rules();
+    MemoryServer server;
+    Publisher publisher;
+    const std::string base = "https://updates.test/";
+    const auto environment = [&](const fs::path &installed, const std::string &version) {
+        Environment result;
+        result.user_dir = user;
+        result.root = installed;
+        result.rules = data;
+        result.http = [&server] { return std::make_unique<Shared>(server); };
+        result.updates = UpdateContext{base, load_root(publisher.sign_root(), true),
+                                       std::string(mcr::build_target()), version, false};
+        result.launcher_version = version;
+        result.now = [] { return at("2026-12-18T00:00:00Z"); };
+        return result;
+    };
+
+    {
+        auto env = environment({}, "0.1.0");
+        env.bundle = {{pack({Component::launcher, "0.1.0"})}, {pack({})}};
+        Model setup(env);
+        check(setup.start_state() == StartState::no_installation && setup.setup_mode(), "setup");
+        setup.install();
+        check(setup.work() == Work::none, "nothing chosen yet");
+        setup.choose_source(folder.path / "nowhere");
+        check(!setup.setup().originals && !setup.setup().source_problem.empty(), "missing source");
+        setup.choose_source(media);
+        check(setup.setup().originals.has_value(), "source found");
+        setup.choose_destination(media);
+        check(!setup.setup().destination && !setup.setup().destination_problem.empty(),
+              "destination in the source");
+        setup.choose_destination(root);
+        // The disc is taken out between choosing and installing.
+        fs::rename(media, folder.path / "pocket");
+        setup.install();
+        check(setup.work() == Work::none && !setup.setup().source_problem.empty(), "disc gone");
+        fs::rename(folder.path / "pocket", media);
+        setup.choose_source(media);
+        setup.install();
+        setup.cancel();
+        check(idle(setup) && setup.notice() && setup.notice()->action == Notice::Action::retry &&
+                  !setup.setup().finished,
+              "cancelled setup offers retry: " + said(setup));
+        setup.retry();
+        check(setup.work() == Work::installing && idle(setup) && setup.setup().finished,
+              "retried setup: " + said(setup));
+        check(setup.start_state() == StartState::ready, "installed and ready");
+    }
+    fs::remove_all(media);
+
+    {
+        Model model(environment({}, "0.1.0")); // finds it through the settings
+        check(model.start_state() == StartState::ready && model.can_play(), "found again");
+        model.settings.check_on_start = false;
+        model.presented();
+        model.display.resolution = {1280, 960};
+        model.save_display();
+        model.play();
+        check(model.playing() && !model.can_play(), "playing");
+        model.play(); // a second press does nothing
+        check(wait(model, [&] { return !model.playing(); }) && !model.notice(),
+              "played: " + said(model));
+
+        // An update that does not start here goes back by itself.
+        server.files.clear();
+        Feed feed;
+        feed.version = 1;
+        feed.generated = at("2026-12-01T00:00:00Z");
+        feed.expires = at("2027-12-01T00:00:00Z");
+        const auto publish = [&] {
+            ++feed.version;
+            server.files[base + "stable.json"] = format_envelope(publisher.sign_feed(feed));
+        };
+        server.offline = true;
+        model.check_updates();
+        check(wait(model, [&] { return model.update_state() != UpdateState::checking; }) &&
+                  model.update_state() == UpdateState::failed && model.can_play() &&
+                  !model.notice(),
+              "offline is a status, not an obstacle");
+        server.offline = false;
+        feed.releases.push_back(
+            make_release(pack({Component::game, "1.1.0", "crash-early"}), server, base));
+        publish();
+        model.check_updates();
+        check(wait(model, [&] { return model.update_state() == UpdateState::available; }),
+              "update offered: " + model.update_detail());
+        model.defer_update();
+        check(model.deferred() && model.can_play(), "deferred");
+        model.update_now();
+        check(idle(model) && model.installation()->record().game.active == "1.1.0",
+              "updated: " + said(model));
+        model.play();
+        check(wait(model, [&] { return !model.playing(); }), "start ended");
+        check(model.installation()->record().game.active == "1.0.0" && model.notice() &&
+                  model.notice()->kind == Notice::Kind::warning && model.can_play(),
+              "back on the working version: " + said(model));
+
+        // A good one, then back and forth.
+        feed.releases.push_back(make_release(pack({Component::game, "1.2.0"}), server, base));
+        publish();
+        model.check_updates();
+        check(wait(model, [&] { return model.update_state() != UpdateState::checking; }) &&
+                  model.plan().game && model.plan().game->version == "1.2.0",
+              "the failed version is skipped");
+        model.update_now();
+        check(idle(model), "updating");
+        model.play();
+        check(wait(model, [&] { return !model.playing(); }) &&
+                  model.installation()->record().game.active == "1.2.0",
+              "1.2.0 works: " + said(model));
+        model.roll_back();
+        check(model.installation()->record().game.active == "1.0.0", "rolled back: " + said(model));
+        server.offline = true;
+        model.use_version("1.2.0");
+        check(model.installation()->record().game.active == "1.2.0", "reselected offline");
+        server.offline = false;
+
+        // Damage found by Play itself leads to repair, then to a game.
+        put(model.installation()->directory(Component::game, "1.2.0") / "lib" / "note.txt", "bad");
+        model.play();
+        check(!model.playing() && model.start_state() == StartState::damaged, "damage stops Play");
+        model.repair();
+        check(idle(model) && model.start_state() == StartState::ready, "repaired: " + said(model));
+
+        // A lost package is downloaded again.
+        fs::remove(model.installation()->package_file(
+            *model.installation()->record().find(Component::game, "1.2.0")));
+        model.verify();
+        check(idle(model) && model.report() && !model.report()->good(), "lost package noticed");
+        model.repair();
+        check(idle(model) && model.notice() && model.notice()->kind == Notice::Kind::success,
+              "downloaded again: " + said(model));
+
+        // Launcher update: switch, leave, continue in the new one.
+        feed.releases.push_back(make_release(pack({Component::launcher, "0.2.0"}), server, base));
+        feed.releases.push_back(
+            make_release(pack({Component::game, "2.0.0", "good", "0.2.0"}), server, base));
+        publish();
+        model.check_updates();
+        check(wait(model, [&] { return model.update_state() == UpdateState::available; }) &&
+                  model.plan().launcher && model.plan().game,
+              "combined update");
+        model.update_now();
+        check(idle(model) && model.should_exit() && model.relaunch(), "restart: " + said(model));
+    }
+    {
+        Model model(environment(root, "0.2.0"));
+        model.settings.check_on_start = false;
+        model.presented();
+        const auto &record = model.installation()->record();
+        check(record.launcher.active == "0.2.0" && !record.launcher.trial &&
+                  record.game.active == "2.0.0" && record.pending_game.empty(),
+              "the new launcher finished the update: " + said(model));
+    }
+    {
+        // A drive that is not plugged in.
+        fs::rename(root, folder.path / "unplugged");
+        Model model(environment({}, "0.2.0"));
+        check(model.start_state() == StartState::missing_location && model.missing_root() == root,
+              "missing drive");
+        model.retry_location();
+        check(model.start_state() == StartState::missing_location, "still missing");
+        model.locate(folder.path / "unplugged");
+        check(model.start_state() == StartState::ready, "located");
+        // The stored originals vanish.
+        const auto stored = folder.path / "unplugged" / "data" / "original" / "datfile.dat";
+        fs::permissions(stored, fs::perms::owner_write, fs::perm_options::add);
+        fs::remove(stored);
+        Model again(environment({}, "0.2.0"));
+        check(again.start_state() == StartState::damaged_data && !again.can_play(), "data missing");
+        again.repair();
+        check(idle(again) && again.notice()->action == Notice::Action::locate_source,
+              "asks for it");
+        again.repair(make_originals(media));
+        check(idle(again) && again.start_state() == StartState::ready, "repaired: " + said(again));
+        // Both records unreadable.
+        put(folder.path / "unplugged" / "installation.json", "x");
+        put(folder.path / "unplugged" / "installation.json.bak", "x");
+        Model broken(environment({}, "0.2.0"));
+        check(broken.start_state() == StartState::damaged, "unreadable record");
+        broken.repair();
+        check(idle(broken) && broken.start_state() == StartState::ready,
+              "rebuilt: " + said(broken));
+    }
+    const auto log = get(user / "logs" / "launcher.log");
+    check(!log.empty() && log.find(platform::utf8(root)) == std::string::npos,
+          "paths are redacted");
+    return failures ? 1 : 0;
+}

@@ -1,0 +1,861 @@
+#include "mcr/launcher/model.hpp"
+
+#include "mcr/launcher/semver.hpp"
+#include "mcr/platform/files.hpp"
+
+#include <algorithm>
+#include <atomic>
+#include <cstdlib>
+#include <fstream>
+#include <utility>
+
+namespace mcr::launcher {
+namespace fs = std::filesystem;
+using Kind = LauncherError::Kind;
+
+struct Model::Job {
+    ProgressSink sink;
+    std::atomic<bool> done{};
+    std::exception_ptr error;
+    std::function<void()> finish;
+    std::jthread thread; // last: joins before the rest goes away
+};
+
+Model::Model(Environment environment) : env_(std::move(environment)) {
+    settings = load_settings(env_.user_dir);
+    const auto file = app::read_display_file(app::display_file(env_.user_dir));
+    display = file.settings;
+    if (file.problem)
+        display_problem =
+            "Your picture settings were damaged and have been reset. " + *file.problem;
+    if (env_.updates && env_.http)
+        update_ = UpdateState::unknown;
+    setup_.needed = env_.rules.size();
+    if (setup_mode()) {
+        try {
+            std::vector<Manifest> manifests;
+            std::uint64_t bytes = 0;
+            for (const auto &package : env_.bundle) {
+                manifests.push_back(read_package(package));
+                bytes += package.size;
+            }
+            setup_.needed = needed_space(env_.rules, manifests, bytes);
+        } catch (...) {
+            fail(std::current_exception());
+        }
+    }
+    find_installation();
+}
+
+Model::~Model() {
+    for (auto *job : {job_.get(), check_.get()})
+        if (job)
+            job->sink.cancel();
+}
+
+// ---- finding out where things stand
+
+void Model::find_installation() {
+    missing_.clear();
+    if (!env_.root.empty()) {
+        open_root(env_.root);
+        return;
+    }
+    for (const auto &entry : settings.installations) {
+        const auto root = platform::from_utf8(entry);
+        if (Installation::present(root)) {
+            if (setup_mode()) {
+                // The setup program updates or repairs what is there.
+                start_ = StartState::no_installation;
+                choose_destination(root);
+            } else {
+                open_root(root);
+            }
+            return;
+        }
+        if (missing_.empty())
+            missing_ = root;
+    }
+    start_ = missing_.empty() || setup_mode() ? StartState::no_installation
+                                              : StartState::missing_location;
+    if (setup_mode())
+        choose_destination(default_destination());
+}
+
+void Model::open_root(const fs::path &root) {
+    root_ = root;
+    installation_.reset();
+    try {
+        installation_ = Installation::open(root);
+    } catch (const LauncherError &error) {
+        log(error.detail);
+        start_ = StartState::damaged;
+        return;
+    } catch (const std::exception &error) {
+        log(error.what());
+        start_ = StartState::damaged;
+        return;
+    }
+    // Power may have failed while a new version was being tried.
+    try {
+        if (!installation_->game_running())
+            if (const auto rejected = recover_game(*installation_, false))
+                tell(Notice::Kind::warning,
+                     "Version " + *rejected + " did not start properly. You are back on version " +
+                         installation_->record().game.active + ".");
+    } catch (const std::exception &error) {
+        log(error.what());
+    }
+    assess();
+}
+
+bool Model::active_game_intact() const {
+    if (!installation_)
+        return false;
+    const auto directory =
+        installation_->directory(Component::game, installation_->record().game.active);
+    const auto text = platform::read_text(directory / "manifest.json", 4U << 20U);
+    if (!text)
+        return false;
+    try {
+        ProgressSink ignored;
+        return damaged_files(parse_manifest(*text), directory, ignored).empty();
+    } catch (const std::exception &) {
+        return false;
+    }
+}
+
+void Model::assess() {
+    const auto &record = installation_->record();
+    if (!record.complete)
+        start_ = StartState::partial;
+    else if (!record.find(Component::game, record.game.active) || !active_game_intact())
+        start_ = StartState::damaged;
+    else if (!quick_check(env_.rules, installation_->paths()).good())
+        start_ = StartState::damaged_data;
+    else
+        start_ = StartState::ready;
+    log("state " + std::to_string(static_cast<int>(start_)) + ", game " + record.game.active);
+}
+
+void Model::presented() {
+    if (!installation_ || env_.root.empty())
+        return;
+    (void)change([&](Installation &installation) {
+        if (installation.record().launcher.active == env_.launcher_version) {
+            installation.confirm(Component::launcher);
+            if (!refresh_entry_point(installation))
+                log("entry point is in use");
+        }
+        installation.prune(1);
+    });
+    apply_pending();
+    if (settings.check_on_start)
+        check_updates();
+    const auto text = platform::utf8(root_);
+    if (settings.installations.empty() || settings.installations.front() != text) {
+        remember_installation(settings, root_);
+        save_settings();
+    }
+}
+
+void Model::apply_pending() {
+    if (!installation_ || installation_->record().pending_game.empty() || playing())
+        return;
+    const auto version = installation_->record().pending_game;
+    const auto *entry = installation_->record().find(Component::game, version);
+    if (!entry || installation_->game_running())
+        return;
+    if (change([&](Installation &installation) { switch_game(installation, version, profile()); }))
+        tell(Notice::Kind::success, "Version " + version + " is ready to play.");
+    else if (installation_)
+        (void)change([&](Installation &installation) {
+            installation.record().pending_game.clear(); // ask again instead of failing every start
+            installation.save();
+        });
+    if (installation_)
+        assess();
+}
+
+template <typename F> bool Model::change(F action) {
+    if (!installation_)
+        return false;
+    try {
+        const auto lock = installation_->lock_for_changes();
+        installation_->reload();
+        action(*installation_);
+        return true;
+    } catch (...) {
+        fail(std::current_exception());
+        return false;
+    }
+}
+
+// ---- workers
+
+void Model::begin(Work work, std::function<void(ProgressSink &)> run,
+                  std::function<void()> finish) {
+    if (work_ != Work::none || playing())
+        return;
+    notice_.reset();
+    work_ = work;
+    job_ = std::make_unique<Job>();
+    job_->finish = std::move(finish);
+    auto &job = *job_;
+    job.thread = std::jthread([&job, run = std::move(run)] {
+        try {
+            run(job.sink);
+        } catch (...) {
+            job.error = std::current_exception();
+        }
+        job.done = true;
+    });
+}
+
+ProgressSink::Snapshot Model::progress() const {
+    return job_ ? job_->sink.snapshot() : ProgressSink::Snapshot{};
+}
+
+bool Model::cancelling() const { return job_ && job_->sink.cancelling(); }
+
+void Model::update() {
+    if (job_ && job_->done)
+        finish_job();
+    if (check_ && check_->done)
+        finish_check();
+    if (session_)
+        finish_session();
+}
+
+void Model::finish_job() {
+    const auto job = std::move(job_);
+    job->thread.join();
+    work_ = Work::none;
+    if (!job->error) {
+        job->finish();
+        return;
+    }
+    // The worker may have completed some steps; show what is really there.
+    if (!root_.empty() && Installation::present(root_))
+        open_root(root_);
+    fail(job->error);
+}
+
+void Model::cancel() {
+    if (job_)
+        job_->sink.cancel();
+    if (session_ && installation_ && session_->state() == GameState::starting) {
+        session_->cancel(*installation_);
+        session_.reset();
+        tell(Notice::Kind::info, "The start was cancelled.");
+    }
+}
+
+void Model::retry() {
+    if (auto again = std::exchange(retry_, nullptr)) {
+        notice_.reset();
+        again();
+    }
+}
+
+void Model::tell(Notice::Kind kind, std::string text, Notice::Action action) {
+    log(text);
+    notice_ = {kind, std::move(text), action};
+}
+
+void Model::fail(const std::exception_ptr &error) {
+    using Action = Notice::Action;
+    const auto again = retry_ ? Action::retry : Action::none;
+    try {
+        std::rethrow_exception(error);
+    } catch (const Cancelled &) {
+        tell(Notice::Kind::info, "Cancelled. Everything is as it was before.", again);
+    } catch (const LauncherError &failure) {
+        if (!failure.detail.empty())
+            log(failure.detail);
+        auto action = again;
+        switch (failure.kind) {
+        case Kind::missing_source:
+        case Kind::unsupported_data:
+            action = Action::locate_source;
+            break;
+        case Kind::destination:
+            action = Action::choose_folder;
+            break;
+        case Kind::damaged:
+            action = Action::repair;
+            break;
+        case Kind::profile:
+            action = Action::restore_backup;
+            break;
+        default:
+            break;
+        }
+        tell(Notice::Kind::error, failure.what(), action);
+    } catch (const platform::FileError &failure) {
+        log(failure.what());
+        tell(Notice::Kind::error,
+             failure.no_space() ? "The disk is full. Free some space, then try again."
+             : failure.denied()
+                 ? "A file could not be opened or changed because access was denied. Another "
+                   "program may be using it."
+                 : "A file could not be read or written. Check the disk, then try again.",
+             again);
+    } catch (const std::exception &failure) {
+        log(failure.what());
+        tell(Notice::Kind::error, "Something unexpected went wrong. Details are in the log.",
+             again);
+    }
+}
+
+// ---- first installation
+
+std::vector<fs::path> Model::suggestions() const { return suggest_sources(env_.rules); }
+
+void Model::choose_source(fs::path path) {
+    setup_.source = path;
+    setup_.originals.reset();
+    setup_.source_problem.clear();
+    try {
+        setup_.originals = find_originals(env_.rules, path);
+        setup_.source = setup_.originals->dat.parent_path();
+        if (setup_.destination)
+            choose_destination(setup_.destination->root);
+    } catch (const std::exception &error) {
+        setup_.source_problem = error.what();
+    }
+}
+
+void Model::choose_destination(fs::path path) {
+    setup_.destination.reset();
+    setup_.destination_problem.clear();
+    try {
+        setup_.destination = plan_destination(path, setup_.source, setup_.needed);
+    } catch (const std::exception &error) {
+        setup_.destination_problem = error.what();
+    }
+}
+
+void Model::install() {
+    if (!setup_.originals || !setup_.destination)
+        return;
+    // The drive or the free space may have changed since it was chosen.
+    choose_source(setup_.source);
+    if (!setup_.originals || !setup_.destination)
+        return;
+    retry_ = [this] { install(); };
+    const auto result = std::make_shared<std::optional<Installation>>();
+    const SetupRequest request{*setup_.destination, *setup_.originals, env_.bundle, env_.user_dir};
+    root_ = request.destination.root;
+    begin(
+        Work::installing,
+        [this, result, request](ProgressSink &sink) {
+            *result = launcher::install(env_.rules, request, env_.probe, sink);
+        },
+        [this, result] {
+            retry_ = nullptr;
+            installation_ = std::move(*result);
+            setup_.finished = true;
+            remember_installation(settings, root_);
+            save_settings();
+            assess();
+        });
+}
+
+void Model::locate(fs::path root) {
+    notice_.reset();
+    for (const auto &candidate : {root, root / "Mini Car Racing"})
+        if (Installation::present(candidate)) {
+            open_root(candidate);
+            remember_installation(settings, candidate);
+            save_settings();
+            return;
+        }
+    tell(Notice::Kind::error, "Mini Car Racing is not installed in that folder.",
+         Notice::Action::choose_folder);
+}
+
+void Model::retry_location() { find_installation(); }
+
+void Model::start_over() {
+    start_ = StartState::no_installation;
+    installation_.reset();
+    notice_.reset();
+}
+
+// ---- playing
+
+fs::path Model::good_display_file() const { return env_.user_dir / "display-last-good.cfg"; }
+
+void Model::save_display() {
+    try {
+        fs::create_directories(env_.user_dir);
+        platform::write_durable(app::display_file(env_.user_dir),
+                                std::string_view(app::format_display_file(display)));
+        display_problem.clear();
+    } catch (...) {
+        fail(std::current_exception());
+    }
+}
+
+void Model::reset_display() {
+    // The last choice that showed a picture, or else the safe defaults.
+    const auto good = app::read_display_file(good_display_file());
+    display = good.settings == display ? app::DisplaySettings{} : good.settings;
+    save_display();
+    tell(Notice::Kind::success, "Picture settings were reset.");
+}
+
+bool Model::playing() const noexcept {
+    return session_ &&
+           (session_->state() == GameState::starting || session_->state() == GameState::ready);
+}
+
+bool Model::can_play() const noexcept {
+    return start_ == StartState::ready && work_ == Work::none && !playing();
+}
+
+void Model::play() {
+    if (!can_play())
+        return;
+    notice_.reset();
+    retry_ = [this] { play(); };
+    assess(); // the drive may have gone, or a file may have changed
+    if (start_ != StartState::ready)
+        return;
+    try {
+        session_ = GameSession::start(*installation_, display, env_.user_dir);
+        log("started game " + session_->version());
+    } catch (...) {
+        fail(std::current_exception());
+    }
+}
+
+void Model::finish_session() {
+    const auto before = session_->state();
+    const auto state = session_->poll(*installation_);
+    if (state == GameState::ready && before != state) {
+        log("ready: " + session_->placement());
+        try {
+            platform::write_durable(good_display_file(),
+                                    std::string_view(app::format_display_file(display)));
+        } catch (const platform::FileError &error) {
+            log(error.what());
+        }
+        if (!settings.keep_open)
+            exit_ = true;
+    }
+    if (state == GameState::starting || state == GameState::ready)
+        return;
+    const auto session = *std::exchange(session_, std::nullopt);
+    retry_ = [this] { play(); };
+    if (state == GameState::failed) {
+        log("game failed: " + session.problem() + " code " +
+            std::to_string(session.exit_code().value_or(-1)));
+        std::optional<std::string> rejected;
+        try {
+            rejected = recover_game(*installation_, true);
+        } catch (const std::exception &error) {
+            log(error.what());
+        }
+        if (rejected)
+            tell(Notice::Kind::warning,
+                 "Version " + *rejected +
+                     " does not work on this computer. You are back on "
+                     "version " +
+                     installation_->record().game.active + ".",
+                 Notice::Action::retry);
+        else
+            tell(Notice::Kind::error, session.problem(),
+                 session.placement().empty() && display != app::DisplaySettings{}
+                     ? Notice::Action::reset_display
+                     : Notice::Action::retry);
+    }
+    // Another launcher or a direct start may have changed things meanwhile.
+    if (Installation::present(root_)) {
+        const auto notice = std::move(notice_);
+        open_root(root_);
+        if (notice)
+            notice_ = notice;
+    } else {
+        missing_ = root_;
+        start_ = StartState::missing_location;
+        return;
+    }
+    apply_pending();
+}
+
+// ---- keeping it healthy
+
+void Model::verify() {
+    if (!installation_) {
+        repair();
+        return;
+    }
+    retry_ = [this] { verify(); };
+    const auto result = std::make_shared<CheckReport>();
+    begin(
+        Work::verifying,
+        [this, result, installation = *installation_](ProgressSink &sink) {
+            *result = launcher::verify(env_.rules, installation, sink);
+        },
+        [this, result] {
+            report_ = std::move(*result);
+            assess();
+            if (report_->good()) {
+                tell(Notice::Kind::success, "Everything is in order.");
+                return;
+            }
+            std::string text;
+            for (const auto &version : report_->versions)
+                text += std::string(name(version.component)) + ' ' + version.version + " has " +
+                        std::to_string(std::max<std::size_t>(version.files.size(), 1)) +
+                        " damaged file(s). ";
+            if (!report_->entry_point)
+                text += "The start program is damaged. ";
+            if (!report_->originals.good())
+                text += "The copy of your Asphalt Duell files is damaged; repair will ask for "
+                        "the disc.";
+            tell(Notice::Kind::warning, text, Notice::Action::repair);
+        });
+}
+
+void Model::repair(const std::optional<fs::path> &source) {
+    std::optional<Originals> originals;
+    if (source) {
+        try {
+            originals = find_originals(env_.rules, *source);
+        } catch (...) {
+            fail(std::current_exception());
+            return;
+        }
+    }
+    retry_ = [this, source] { repair(source); };
+    struct Outcome {
+        std::optional<Installation> installation;
+        RepairResult repair;
+    };
+    const auto outcome = std::make_shared<Outcome>();
+    begin(
+        Work::repairing,
+        [this, outcome, originals, root = root_, channel = settings.channel](ProgressSink &sink) {
+            auto installation = [&] {
+                try {
+                    return Installation::open(root);
+                } catch (const LauncherError &) {
+                    return Installation::rebuild(root);
+                }
+            }();
+            const auto lock = installation.lock_for_changes();
+            const auto report = launcher::verify(env_.rules, installation, sink);
+            auto result =
+                launcher::repair(env_.rules, installation, report, originals, env_.probe, sink);
+            // Versions whose own package is gone: the same signed package
+            // can be downloaded again.
+            if (!result.unrepaired.empty() && env_.updates && env_.http) {
+                try {
+                    const auto http = env_.http();
+                    const auto check =
+                        check_for_updates(root, *http, *env_.updates, channel, env_.now(), sink);
+                    for (const auto &damaged : report.versions) {
+                        if (damaged.package_good)
+                            continue;
+                        const auto label =
+                            std::string(name(damaged.component)) + ' ' + damaged.version;
+                        for (const auto &release :
+                             releases_for(check.feed, damaged.component, env_.updates->target)) {
+                            if (release.version != damaged.version || check.expired)
+                                continue;
+                            const auto url = resolve_url(env_.updates->feed_url, release.url);
+                            const auto path =
+                                installation.paths().downloads() / (release.sha256 + ".zip");
+                            sink.phase("Downloading " + label, release.size);
+                            download(*http, {url, path, release.size, release.sha256}, sink);
+                            installation.add({path}, env_.probe, sink);
+                            std::error_code error;
+                            fs::remove(path, error);
+                            std::erase(result.unrepaired, label);
+                        }
+                    }
+                    // The active launcher may carry a missing entry point.
+                    (void)refresh_entry_point(installation);
+                } catch (const LauncherError &error) {
+                    log(std::string(error.what()) + ' ' + error.detail);
+                }
+            }
+            installation.save();
+            outcome->repair = std::move(result);
+            outcome->installation = std::move(installation);
+        },
+        [this, outcome] {
+            installation_ = std::move(outcome->installation);
+            report_.reset();
+            assess();
+            if (outcome->repair.needs_originals) {
+                tell(Notice::Kind::warning,
+                     "Your Asphalt Duell files are needed once more. Insert the disc, or choose "
+                     "the folder that holds them.",
+                     Notice::Action::locate_source);
+            } else if (!outcome->repair.unrepaired.empty()) {
+                tell(Notice::Kind::error,
+                     "Could not repair " + outcome->repair.unrepaired.front() +
+                         " from this computer. Connect to the internet and try again, or run the "
+                         "setup program and choose this folder.",
+                     Notice::Action::retry);
+            } else {
+                tell(Notice::Kind::success,
+                     "Repair finished. Your drivers and saves are untouched.");
+            }
+        });
+}
+
+std::vector<ProfileBackup> Model::backups() const { return list_backups(profile()); }
+
+void Model::restore(const ProfileBackup &backup) {
+    if (!installation_ || playing() || work_ != Work::none)
+        return;
+    (void)change([&](Installation &installation) {
+        if (installation.game_running())
+            throw LauncherError(Kind::busy, "Close the game before restoring a backup.");
+        restore_backup(profile(), backup, installation.record().game.active);
+        tell(Notice::Kind::success, "The backup from " + backup.taken.substr(0, 10) +
+                                        " is back. The saves it replaced were backed up first.");
+    });
+}
+
+void Model::clear_caches() {
+    // Only the folder this project creates for rebuilt files.
+    std::error_code error;
+    const auto cache = env_.user_dir / "cache";
+    if (fs::is_directory(fs::symlink_status(cache, error)))
+        fs::remove_all(cache, error);
+    if (installation_ && work_ == Work::none) {
+        const auto downloads = installation_->paths().downloads();
+        if (fs::is_directory(fs::symlink_status(downloads, error)))
+            for (const auto &entry : fs::directory_iterator(downloads, error)) {
+                const auto file = entry.path().filename().string();
+                if (file.ends_with(".zip") || file.ends_with(".part") ||
+                    file.ends_with(".part.json"))
+                    fs::remove(entry.path(), error);
+            }
+    }
+    tell(Notice::Kind::success, "Temporary files were removed. The game rebuilds what it needs.");
+}
+
+// ---- versions
+
+void Model::check_updates() {
+    if (!env_.updates || !env_.http || !installation_ || check_)
+        return;
+    update_ = UpdateState::checking;
+    const auto result = std::make_shared<std::optional<UpdateCheck>>();
+    check_ = std::make_unique<Job>();
+    auto &job = *check_;
+    job.finish = [this, result] {
+        feed_ = std::move(*result);
+        if (installation_ && work_ == Work::none) {
+            (void)change([&](Installation &installation) {
+                if (apply_revocations(installation.record(), feed_->feed))
+                    installation.save();
+            });
+            const auto &record = installation_->record();
+            const auto *active = record.find(Component::game, record.game.active);
+            if (active && !active->revoked.empty())
+                tell(Notice::Kind::warning, "Version " + active->version +
+                                                " was withdrawn: " + active->revoked +
+                                                " Choose another version when you can.");
+        }
+        replan();
+    };
+    job.thread = std::jthread([&job, this, result, root = root_, channel = settings.channel] {
+        try {
+            const auto http = env_.http();
+            *result = check_for_updates(root, *http, *env_.updates, channel, env_.now(), job.sink);
+        } catch (...) {
+            job.error = std::current_exception();
+        }
+        job.done = true;
+    });
+}
+
+void Model::finish_check() {
+    const auto job = std::move(check_);
+    job->thread.join();
+    if (!job->error) {
+        job->finish();
+        return;
+    }
+    update_ = UpdateState::failed;
+    update_detail_.clear();
+    try {
+        std::rethrow_exception(job->error);
+    } catch (const LauncherError &error) {
+        update_detail_ = error.what();
+        log(update_detail_ + ' ' + error.detail);
+    } catch (const std::exception &error) {
+        update_detail_ = "The check for updates did not finish.";
+        log(error.what());
+    } catch (const Cancelled &) {
+        update_ = UpdateState::unknown;
+    }
+}
+
+void Model::replan() {
+    plan_ = {};
+    if (!feed_ || !installation_)
+        return;
+    update_detail_.clear();
+    if (feed_->expired) {
+        update_ = UpdateState::stale;
+        update_detail_ = "The update information is out of date. Nothing new can be installed "
+                         "until it is renewed.";
+        return;
+    }
+    plan_ = plan_update(feed_->feed, installation_->record(), *env_.updates);
+    update_detail_ = plan_.blocked;
+    update_ = !plan_.empty()           ? UpdateState::available
+              : !plan_.blocked.empty() ? UpdateState::blocked
+                                       : UpdateState::current;
+}
+
+void Model::install_plan(const UpdatePlan &plan) {
+    struct Outcome {
+        std::optional<Installation> installation;
+        NextStep next{};
+    };
+    const auto outcome = std::make_shared<Outcome>();
+    begin(
+        Work::updating,
+        [this, outcome, plan, root = root_](ProgressSink &sink) {
+            auto installation = Installation::open(root);
+            const auto lock = installation.lock_for_changes();
+            installation.reload();
+            const auto http = env_.http();
+            fetch_plan(installation, plan, *env_.updates, *http, env_.probe, sink);
+            sink.phase("Switching versions", 0, false);
+            outcome->next = activate_plan(installation, plan, profile());
+            outcome->installation = std::move(installation);
+        },
+        [this, outcome, plan] {
+            installation_ = std::move(outcome->installation);
+            assess();
+            replan();
+            switch (outcome->next) {
+            case NextStep::done:
+                tell(Notice::Kind::success, "Version " + installation_->record().game.active +
+                                                " is ready. The previous version stays available.");
+                break;
+            case NextStep::restart_launcher:
+                exit_ = relaunch_ = true;
+                break;
+            case NextStep::wait_for_game:
+                tell(Notice::Kind::info, "Version " + plan.game->version +
+                                             " is installed and takes over when the running game "
+                                             "ends.");
+                break;
+            }
+        });
+}
+
+void Model::update_now() {
+    if (plan_.empty())
+        return;
+    retry_ = [this] { update_now(); };
+    install_plan(plan_);
+}
+
+void Model::use_version(std::string version) {
+    if (!installation_ || playing() || work_ != Work::none)
+        return;
+    notice_.reset();
+    if (installation_->record().find(Component::game, version)) {
+        if (change(
+                [&](Installation &installation) { switch_game(installation, version, profile()); }))
+            tell(Notice::Kind::success, "Version " + version + " is selected.");
+        assess();
+        replan();
+        return;
+    }
+    if (!feed_ || feed_->expired || !env_.updates)
+        return;
+    retry_ = [this, version] { use_version(version); };
+    try {
+        install_plan(plan_version(feed_->feed, installation_->record(), *env_.updates, version));
+    } catch (...) {
+        fail(std::current_exception());
+    }
+}
+
+void Model::roll_back() {
+    if (installation_ && !installation_->record().game.previous.empty())
+        use_version(installation_->record().game.previous);
+}
+
+void Model::remove_version(std::string version) {
+    if (change([&](Installation &installation) { installation.remove(Component::game, version); }))
+        tell(Notice::Kind::success, "Version " + version + " was removed.");
+    replan();
+}
+
+void Model::set_channel(Channel channel) {
+    if (settings.channel == channel)
+        return;
+    settings.channel = channel;
+    save_settings();
+    feed_.reset();
+    plan_ = {};
+    if (env_.updates)
+        update_ = UpdateState::unknown;
+    check_updates();
+}
+
+// ---- preferences and diagnostics
+
+void Model::save_settings() {
+    try {
+        launcher::save_settings(env_.user_dir, settings);
+    } catch (const std::exception &error) {
+        log(error.what());
+    }
+}
+
+std::string redact(std::string text, const fs::path &user_dir, const fs::path &root) {
+    const auto replace = [&](const std::string &from, std::string_view to) {
+        if (from.size() < 3)
+            return;
+        for (std::size_t at = 0; (at = text.find(from, at)) != std::string::npos; at += to.size())
+            text.replace(at, from.size(), to);
+    };
+    // Longest first, so that a folder inside another keeps its own name.
+    replace(platform::utf8(root), "<installation>");
+    replace(platform::utf8(user_dir), "<user data>");
+    for (const char *variable : {"USERPROFILE", "HOME"})
+        if (const char *home = std::getenv(variable))
+            replace(home, "<home>");
+    for (const char *variable : {"USERNAME", "USER", "LOGNAME"})
+        if (const char *user = std::getenv(variable))
+            replace(user, "<user>");
+    return text;
+}
+
+void Model::log(std::string_view text) const {
+    try {
+        const auto folder = env_.user_dir / "logs";
+        fs::create_directories(folder);
+        const auto file = folder / "launcher.log";
+        std::error_code error;
+        if (fs::file_size(file, error) > 256U * 1024U && !error) {
+            auto old = file;
+            old += ".old";
+            fs::rename(file, old, error);
+        }
+        auto line = redact(std::string(text), env_.user_dir, root_);
+        std::ranges::replace(line, '\n', ' ');
+        std::ofstream(file, std::ios::app)
+            << (env_.now ? format_time(env_.now()) : std::string()) << ' ' << line << '\n';
+    } catch (const std::exception &) {
+        // Diagnostics never stop anything.
+    }
+}
+
+} // namespace mcr::launcher

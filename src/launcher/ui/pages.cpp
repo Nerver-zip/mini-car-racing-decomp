@@ -1,0 +1,1124 @@
+#include "app.hpp"
+#include "theme.hpp"
+
+#include "mcr/core/version.hpp"
+#include "mcr/launcher/semver.hpp"
+#include "mcr/launcher/version.hpp"
+#include "mcr/platform/desktop.hpp"
+#include "mcr/platform/files.hpp"
+
+#include "imgui_stdlib.h"
+
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <chrono>
+#include <cstdio>
+#include <memory>
+#include <utility>
+
+namespace mcr::launcher::ui {
+namespace fs = std::filesystem;
+namespace {
+
+constexpr const char *menu_key = "mini-car-racing-launcher";
+constexpr const char *menu_name = "Mini Car Racing";
+
+std::string megabytes(std::uint64_t bytes) {
+    char text[32];
+    const double value = static_cast<double>(bytes) / (1024.0 * 1024.0);
+    if (value >= 1024 * 10)
+        std::snprintf(text, sizeof text, "%.0f GB", value / 1024);
+    else
+        std::snprintf(text, sizeof text, value < 10 ? "%.1f MB" : "%.0f MB", value);
+    return text;
+}
+
+std::string size_text(render::Extent size) {
+    return std::to_string(size.width) + " x " + std::to_string(size.height);
+}
+
+float content_width() { return std::min(px(720), ImGui::GetContentRegionAvail().x); }
+
+ImU32 tone(Notice::Kind kind) {
+    switch (kind) {
+    case Notice::Kind::success:
+        return colors().good;
+    case Notice::Kind::warning:
+        return colors().warn;
+    case Notice::Kind::error:
+        return colors().bad;
+    default:
+        return colors().text;
+    }
+}
+
+// A label and value on one line; the value wraps below when it must.
+void fact(const char *label, const std::string &value, ImU32 color = 0) {
+    {
+        const Text font(Font::body, 17);
+        ImGui::PushStyleColor(ImGuiCol_Text, colors().muted);
+        ImGui::TextUnformatted(label);
+        ImGui::PopStyleColor();
+    }
+    ImGui::SameLine(px(170));
+    const Text font(Font::label, 17);
+    ImGui::PushTextWrapPos(0);
+    ImGui::PushStyleColor(ImGuiCol_Text, color ? color : colors().text);
+    ImGui::TextUnformatted(value.c_str());
+    ImGui::PopStyleColor();
+    ImGui::PopTextWrapPos();
+    trace("fact", std::string(label) + ": " + value, ImGui::GetItemRectMin(),
+          ImGui::GetItemRectMax(), true);
+}
+
+} // namespace
+
+std::string Pages::page_name() const {
+    if (model_.playing())
+        return model_.session()->state() == GameState::starting ? "starting" : "racing";
+    switch (model_.work()) {
+    case Work::installing:
+        return "installing";
+    case Work::verifying:
+        return "verifying";
+    case Work::repairing:
+        return "repairing";
+    case Work::updating:
+        return "updating";
+    default:
+        break;
+    }
+    if (model_.setup_mode() || model_.start_state() == StartState::no_installation)
+        return model_.setup().finished ? "installed" : "setup-" + std::to_string(step_ + 1);
+    switch (model_.start_state()) {
+    case StartState::missing_location:
+        return "missing-location";
+    case StartState::partial:
+        return "partial";
+    default:
+        break;
+    }
+    constexpr std::array names{"play", "picture", "versions", "saves", "repair", "settings"};
+    std::string name = names[static_cast<std::size_t>(page_)];
+    if (page_ == Page::play && model_.start_state() != StartState::ready)
+        name += "-damaged";
+    return name;
+}
+
+void Pages::refresh_monitors() { monitors_ = platform::monitors(); }
+
+// ---- folders
+
+void Pages::search_discs() {
+    if (!searched_ && !search_.valid()) {
+        searched_ = true;
+        search_ = std::async(std::launch::async, [this] { return model_.suggestions(); });
+    }
+    if (search_.valid() && search_.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+        found_ = search_.get();
+}
+
+void Pages::browse(Pick pick, const fs::path &from) {
+    dialog_problem_.clear();
+    struct Request {
+        std::shared_ptr<Choice> choice;
+        Pick pick;
+    };
+    const auto done = [](void *user, const char *const *files, int) {
+        const std::unique_ptr<Request> request(static_cast<Request *>(user));
+        const std::lock_guard lock(request->choice->mutex);
+        request->choice->pick = request->pick;
+        if (!files)
+            request->choice->unavailable = true;
+        else if (files[0])
+            request->choice->path = files[0];
+    };
+    const auto start = platform::utf8(from);
+    SDL_ShowOpenFolderDialog(done, new Request{choice_, pick}, window_,
+                             start.empty() ? nullptr : start.c_str(), false);
+}
+
+void Pages::collect_choice() {
+    std::optional<std::string> path;
+    Pick pick{};
+    {
+        const std::lock_guard lock(choice_->mutex);
+        if (std::exchange(choice_->unavailable, false))
+            dialog_problem_ = "This desktop has no folder chooser. Type the folder's path instead.";
+        path = std::exchange(choice_->path, std::nullopt);
+        pick = choice_->pick;
+    }
+    if (!path)
+        return;
+    const auto folder = platform::from_utf8(*path);
+    switch (pick) {
+    case Pick::source:
+        model_.choose_source(folder);
+        source_ = *path;
+        break;
+    case Pick::destination:
+        model_.choose_destination(folder);
+        destination_.clear();
+        break;
+    case Pick::locate:
+        locate_ = *path;
+        model_.locate(folder);
+        break;
+    case Pick::repair_source:
+        repair_source_ = *path;
+        model_.repair(folder);
+        break;
+    case Pick::none:
+        break;
+    }
+}
+
+void Pages::open_folder(const fs::path &path) {
+    std::error_code error;
+    fs::create_directories(path, error);
+    auto text = platform::utf8(path);
+    std::ranges::replace(text, '\\', '/');
+    std::string url = text.starts_with('/') ? "file://" : "file:///";
+    for (const char c : text) {
+        const auto byte = static_cast<unsigned char>(c);
+        if (std::isalnum(byte) || std::string_view("/-_.~:").find(c) != std::string_view::npos) {
+            url += c;
+        } else {
+            char escaped[4];
+            std::snprintf(escaped, sizeof escaped, "%%%02X", byte);
+            url += escaped;
+        }
+    }
+    if (!SDL_OpenURL(url.c_str()))
+        dialog_problem_ = "No file manager could be opened.";
+}
+
+void Pages::location(const char *label, const fs::path &path) {
+    ImGui::PushID(label);
+    field_label(label);
+    paragraph(platform::utf8(path), colors().muted);
+    if (button("Open folder"))
+        open_folder(path);
+    ImGui::PopID();
+}
+
+void Pages::menu_entry(bool wanted) {
+    try {
+        if (!wanted) {
+            platform::remove_menu_entry(menu_key, menu_name);
+        } else if (model_.installation()) {
+            const auto &installation = *model_.installation();
+            const auto &root = installation.paths().root;
+            platform::add_menu_entry(
+                {menu_key, menu_name, "Toy-car racing with your own Asphalt Duell disc",
+                 entry_point(root),
+                 installation.directory(Component::launcher,
+                                        installation.record().launcher.active) /
+                     "mini-car-racing.png"});
+        }
+    } catch (const std::exception &error) {
+        model_.log(error.what());
+    }
+    in_menu_.reset();
+}
+
+// ---- frame
+
+void Pages::draw(ImVec2 size) {
+    ImGui::SetNextWindowPos({0, 0});
+    ImGui::SetNextWindowSize(size);
+    ImGui::Begin("launcher", nullptr,
+                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+                     ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus);
+    const bool compact = size.x < px(860);
+    const auto state = model_.start_state();
+    const bool wizard = model_.setup_mode() || state == StartState::no_installation ||
+                        state == StartState::missing_location || state == StartState::partial;
+    if (!wizard)
+        rail(size, compact);
+    if (!compact && !wizard)
+        ImGui::SameLine(0, 0);
+    if (wizard && !compact) {
+        // First use: the scenery fills the side that later holds the menu.
+        const float width = std::min(size.x * 0.36F, px(400));
+        auto *draw = ImGui::GetWindowDrawList();
+        circuit(draw, {0, 0}, {width, size.y}, true);
+        draw->AddRectFilled({0, 0}, {width, px(124)}, colors().ground);
+        wordmark({px(28), px(20)}, px(84));
+        ImGui::SetCursorPos({width, 0});
+    }
+    const bool full_bleed =
+        !wizard && page_ == Page::play && model_.work() == Work::none && !model_.playing();
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,
+                        full_bleed ? ImVec2{0, 0} : ImVec2{px(compact ? 20 : 40), px(28)});
+    ImGui::BeginChild("content", {0, 0},
+                      ImGuiChildFlags_NavFlattened | ImGuiChildFlags_AlwaysUseWindowPadding);
+    ImGui::PopStyleVar();
+    content();
+    ImGui::EndChild();
+    ImGui::End();
+}
+
+void Pages::rail(ImVec2 size, bool compact) {
+    const auto &c = colors();
+    constexpr std::array names{"PLAY", "PICTURE", "VERSIONS", "SAVES", "REPAIR", "SETTINGS"};
+    const bool update = model_.update_state() == UpdateState::available && !model_.deferred();
+    const bool busy = model_.work() != Work::none || model_.playing();
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, c.rail);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {px(compact ? 12 : 16), px(16)});
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 0);
+    ImGui::BeginChild("rail", {compact ? size.x : px(212), compact ? 0 : size.y},
+                      ImGuiChildFlags_NavFlattened | ImGuiChildFlags_AlwaysUseWindowPadding |
+                          (compact ? ImGuiChildFlags_AutoResizeY : 0));
+    ImGui::PopStyleVar(2);
+    if (!compact) {
+        wordmark({ImGui::GetCursorScreenPos().x + px(8), ImGui::GetCursorScreenPos().y + px(4)},
+                 px(72));
+        ImGui::Dummy({0, px(96)});
+    }
+    ImGui::BeginDisabled(busy);
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {px(4), px(4)});
+    for (std::size_t i = 0; i < names.size(); ++i) {
+        ImVec2 item{ImGui::GetContentRegionAvail().x, px(42)};
+        if (compact) {
+            const Text font(Font::heading, 21);
+            item.x = ImGui::CalcTextSize(names[i]).x + px(48);
+            if (i)
+                same_row(item.x);
+        }
+        const auto page = static_cast<Page>(i);
+        if (nav_item(names[i], page_ == page, page == Page::versions && update, item)) {
+            page_ = page;
+            focus_ = false;
+            confirm_.clear();
+            dialog_problem_.clear();
+            backups_.reset();
+            in_menu_.reset();
+            refresh_monitors();
+        }
+    }
+    ImGui::PopStyleVar();
+    ImGui::EndDisabled();
+    if (!compact) {
+        const Text font(Font::body, 14);
+        const auto text = "Launcher " + std::string(launcher_version());
+        ImGui::SetCursorPos({px(24), size.y - px(36)});
+        ImGui::PushStyleColor(ImGuiCol_Text, c.muted);
+        ImGui::TextUnformatted(text.c_str());
+        ImGui::PopStyleColor();
+        if (update_service().fixture) {
+            ImGui::SetCursorPos({px(24), size.y - px(60)});
+            ImGui::PushStyleColor(ImGuiCol_Text, c.warn);
+            ImGui::TextUnformatted("TEST BUILD");
+            ImGui::PopStyleColor();
+        }
+    }
+    ImGui::EndChild();
+    ImGui::PopStyleColor();
+}
+
+void Pages::content() {
+    if (model_.playing()) {
+        starting();
+        return;
+    }
+    switch (model_.work()) {
+    case Work::installing:
+        working("INSTALLING");
+        return;
+    case Work::verifying:
+        working("CHECKING");
+        return;
+    case Work::repairing:
+        working("REPAIRING");
+        return;
+    case Work::updating:
+        working("UPDATING");
+        return;
+    default:
+        break;
+    }
+    const auto state = model_.start_state();
+    if (state == StartState::no_installation || model_.setup_mode())
+        setup();
+    else if (state == StartState::missing_location || state == StartState::partial)
+        problem();
+    else
+        switch (page_) {
+        case Page::play:
+            home();
+            break;
+        case Page::picture:
+            picture();
+            break;
+        case Page::versions:
+            versions();
+            break;
+        case Page::saves:
+            saves();
+            break;
+        case Page::repair:
+            repair_page();
+            break;
+        case Page::settings:
+            settings_page();
+            break;
+        }
+    // Trailing room, so that the last control is never against the edge.
+    if (page_ != Page::play)
+        ImGui::Dummy({0, px(24)});
+}
+
+void Pages::notice() {
+    if (!dialog_problem_.empty())
+        paragraph(dialog_problem_, colors().warn);
+    const auto &notice = model_.notice();
+    if (!notice)
+        return;
+    const auto &c = colors();
+    const float width = ImGui::GetContentRegionAvail().x;
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, c.panel);
+    ImGui::PushStyleColor(ImGuiCol_Border, tone(notice->kind));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {px(18), px(14)});
+    ImGui::BeginChild("notice", {width, 0},
+                      ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_Borders |
+                          ImGuiChildFlags_NavFlattened);
+    ImGui::PopStyleVar();
+    ImGui::PopStyleColor(2);
+    const auto copy = *notice; // a button below may replace it
+    paragraph(copy.text, tone(copy.kind));
+    using Action = Notice::Action;
+    bool first = true;
+    const auto action = [&](const char *label) {
+        if (!first)
+            same_row(button_width(label));
+        first = false;
+        return button(label, Kind::secondary);
+    };
+    switch (copy.action) {
+    case Action::retry:
+        if (action("Try again"))
+            model_.retry();
+        break;
+    case Action::repair:
+        if (action("Repair now"))
+            model_.repair();
+        break;
+    case Action::reset_display:
+        if (action("Reset picture settings"))
+            model_.reset_display();
+        if (action("Try again"))
+            model_.retry();
+        break;
+    case Action::restore_backup:
+        if (action("Show backups")) {
+            page_ = Page::saves;
+            backups_.reset();
+        }
+        break;
+    case Action::locate_source:
+        if (!model_.setup_mode()) {
+            search_discs();
+            for (const auto &source : found_)
+                if (action(("Use " + platform::utf8(source)).c_str()))
+                    model_.repair(source);
+            if (action("Choose disc or folder..."))
+                browse(Pick::repair_source, {});
+            if (action("Look for the disc again"))
+                searched_ = false;
+            ImGui::PushID("repair source");
+            if (path_field("##path", &repair_source_,
+                           std::min(px(420), ImGui::GetContentRegionAvail().x)) &&
+                !repair_source_.empty())
+                model_.repair(platform::from_utf8(repair_source_));
+            ImGui::PopID();
+        }
+        break;
+    default:
+        break;
+    }
+    if (action("Dismiss"))
+        model_.dismiss_notice();
+    ImGui::EndChild();
+    ImGui::Dummy({0, px(6)});
+}
+
+void Pages::status_line() {
+    const auto &record = model_.installation()->record();
+    const auto state = model_.start_state();
+    fact("Version", record.game.active);
+    const auto &display = model_.display;
+    std::string shown = display.mode == app::WindowMode::borderless ? "Whole monitor"
+                        : display.resolution.empty() ? "Window, standard size"
+                                                     : "Window, " + size_text(display.resolution);
+    if (!display.monitor.empty())
+        shown += " on " + display.monitor;
+    fact("Picture", shown);
+    fact("Game data", state == StartState::damaged_data ? "Needs repair" : "Your copy is in place",
+         state == StartState::damaged_data ? colors().bad : 0);
+    std::string updates;
+    ImU32 color = 0;
+    switch (model_.update_state()) {
+    case UpdateState::unavailable:
+        updates = "This build has no update service";
+        break;
+    case UpdateState::unknown:
+        updates = "Not checked yet";
+        break;
+    case UpdateState::checking:
+        updates = "Checking...";
+        break;
+    case UpdateState::current:
+        updates = "Up to date";
+        break;
+    case UpdateState::available:
+        updates = model_.plan().game
+                      ? "Version " + model_.plan().game->version + " is available"
+                      : "Launcher " + model_.plan().launcher->version + " is available";
+        if (!model_.deferred())
+            color = colors().accent;
+        break;
+    case UpdateState::blocked:
+    case UpdateState::stale:
+    case UpdateState::failed:
+        updates = model_.update_detail();
+        break;
+    }
+    fact("Updates", updates, color);
+}
+
+// ---- pages
+
+void Pages::home() {
+    const auto &c = colors();
+    const auto state = model_.start_state();
+    const auto area = ImGui::GetContentRegionAvail();
+    const auto origin = ImGui::GetCursorScreenPos();
+    const float hero = std::clamp(area.y * 0.56F, px(230), px(460));
+    auto *draw = ImGui::GetWindowDrawList();
+    circuit(draw, origin, {origin.x + area.x, origin.y + hero}, true);
+    const float left = px(40), button_height = px(104);
+    const float button_width_ = std::min(px(340), area.x - 2 * left);
+    ImGui::SetCursorPos({left, hero - button_height * 0.62F});
+    const bool ready = state == StartState::ready;
+    const std::string detail =
+        ready ? "Version " + model_.installation()->record().game.active : "Repair it first";
+    if (focus_ && ready) {
+        ImGui::SetKeyboardFocusHere();
+        focus_ = false;
+    }
+    if (play_button("PLAY", detail.c_str(), ready, {button_width_, button_height}))
+        model_.play();
+    ImGui::SetCursorPos({left, hero + button_height * 0.38F + px(22)});
+    ImGui::BeginChild("below", {area.x - 2 * left, 0},
+                      ImGuiChildFlags_NavFlattened | ImGuiChildFlags_AutoResizeY);
+    if (!ready && !model_.notice()) {
+        paragraph(state == StartState::damaged_data
+                      ? "The game's copy of your Asphalt Duell files is missing or incomplete. "
+                        "Repair will ask for the disc or a folder with both files."
+                      : "Some program files are missing or changed. Repair restores them and "
+                        "leaves your drivers and saves alone.",
+                  c.warn);
+        if (button("Repair now", Kind::primary))
+            model_.repair();
+        ImGui::Dummy({0, px(6)});
+    }
+    if (!model_.display_problem.empty())
+        paragraph(model_.display_problem, c.warn);
+    notice();
+    if (model_.installation())
+        status_line();
+    if (model_.update_state() == UpdateState::available && !model_.deferred()) {
+        const auto label = "Update now (" + megabytes(model_.plan().download_size()) + ")";
+        if (button(label.c_str()))
+            model_.update_now();
+        same_row(button_width("Later"));
+        if (button("Later", Kind::quiet))
+            model_.defer_update();
+    }
+    ImGui::Dummy({0, px(20)});
+    ImGui::EndChild();
+}
+
+void Pages::picture() {
+    title("PICTURE");
+    paragraph("The game draws a 4:3 picture. Choose where it goes and how large it is.",
+              colors().muted);
+    auto &display = model_.display;
+    const auto before = display;
+    if (monitors_.info.empty())
+        refresh_monitors();
+    if (monitors_.info.empty()) {
+        paragraph("No monitor was found.", colors().bad);
+        return;
+    }
+    const auto chosen = app::choose_monitor(display, monitors_.info);
+    const auto &monitor = monitors_.info[chosen.index];
+
+    // Beside the choices when there is room, so that it answers each one.
+    const float room = ImGui::GetContentRegionAvail().x, sketch = px(236);
+    const bool beside = room > px(740);
+    const auto top_left = ImGui::GetCursorPos();
+    ImGui::BeginChild("choices", {beside ? room - sketch - px(28) : 0, 0},
+                      ImGuiChildFlags_NavFlattened | ImGuiChildFlags_AutoResizeY);
+    if (monitors_.info.size() > 1 || chosen.substituted) {
+        field_label("Monitor",
+                    chosen.substituted
+                        ? ("\"" + display.monitor +
+                           "\" is not connected. The picture goes to another monitor until it is "
+                           "back.")
+                              .c_str()
+                        : nullptr);
+        std::vector<std::string> names;
+        for (std::size_t i = 0; i < monitors_.info.size(); ++i)
+            names.push_back(std::to_string(i + 1) + ": " + monitors_.info[i].name + " (" +
+                            size_text(monitors_.info[i].pixels) + ")" +
+                            (monitors_.info[i].primary ? ", main" : ""));
+        std::vector<const char *> labels;
+        for (const auto &name : names)
+            labels.push_back(name.c_str());
+        int index = static_cast<int>(chosen.index);
+        if (choices("monitor", labels.data(), static_cast<int>(labels.size()), &index)) {
+            display.monitor = monitors_.info[static_cast<std::size_t>(index)].name;
+            display.monitor_index = index;
+        }
+    }
+    field_label("Show the game");
+    constexpr std::array modes{"In a window", "On the whole monitor"};
+    int mode = display.mode == app::WindowMode::borderless ? 1 : 0;
+    if (choices("mode", modes.data(), 2, &mode))
+        display.mode = mode ? app::WindowMode::borderless : app::WindowMode::windowed;
+
+    int top = 0, side = 0, bottom = 0, right = 0;
+    (void)SDL_GetWindowBordersSize(window_, &top, &side, &bottom, &right);
+    const float density = std::max(1.0F, SDL_GetWindowPixelDensity(window_));
+    const auto pixels = [density](int points) {
+        return static_cast<int>(static_cast<float>(points) * density);
+    };
+    const render::Extent frame{pixels(side + right), pixels(top + bottom)};
+    if (!mode) {
+        field_label("Window size");
+        std::vector<std::string> names{"Standard"};
+        std::vector<render::Extent> sizes{{}};
+        std::string hidden;
+        for (const auto size : app::window_sizes) {
+            if (!app::window_fits(size, monitor, frame)) {
+                hidden = hidden.empty() ? size_text(size) : hidden;
+                continue;
+            }
+            names.push_back(size_text(size));
+            sizes.push_back(size);
+        }
+        // A stored size that no longer fits stays visible, with the reason.
+        if (!display.resolution.empty() &&
+            std::ranges::find(sizes, display.resolution) == sizes.end()) {
+            names.push_back(size_text(display.resolution) + " (too large)");
+            sizes.push_back(display.resolution);
+        }
+        std::vector<const char *> labels;
+        for (const auto &name : names)
+            labels.push_back(name.c_str());
+        int index = static_cast<int>(std::ranges::find(sizes, display.resolution) - sizes.begin());
+        if (choices("size", labels.data(), static_cast<int>(labels.size()), &index))
+            display.resolution = sizes[static_cast<std::size_t>(index)];
+        if (!hidden.empty())
+            paragraph("Sizes from " + hidden + " do not fit on this monitor, which has room for " +
+                          size_text(monitor.usable) + ".",
+                      colors().muted);
+    }
+    field_label("Fit");
+    constexpr std::array fits{"As large as possible", "Whole steps only"};
+    int fit = display.output.scale == render::ScalePolicy::integer ? 1 : 0;
+    if (choices("fit", fits.data(), 2, &fit))
+        display.output.scale = fit ? render::ScalePolicy::integer : render::ScalePolicy::fit;
+    paragraph(fit ? "Every pixel of the original becomes the same number of screen pixels. The "
+                    "picture may be smaller."
+                  : "The picture fills the height or the width. Some original pixels are one "
+                    "screen pixel wider than others.",
+              colors().muted);
+    field_label("Pixels");
+    constexpr std::array filters{"Sharp", "Smooth"};
+    int filter = display.output.sampling == render::Sampling::linear ? 1 : 0;
+    if (choices("filter", filters.data(), 2, &filter))
+        display.output.sampling = filter ? render::Sampling::linear : render::Sampling::nearest;
+
+    auto window = display.mode == app::WindowMode::borderless ? monitor.pixels
+                  : display.resolution.empty() ? render::Extent{pixels(app::logical_frame.width),
+                                                                pixels(app::logical_frame.height)}
+                  : app::window_fits(display.resolution, monitor, {})
+                      ? display.resolution
+                      : app::largest_fitting_window(monitor, {});
+    const auto view = render::place_picture(app::logical_frame, window, display.output.scale);
+    if (display != app::DisplaySettings{}) {
+        ImGui::Dummy({0, px(6)});
+        if (button("Use the standard picture"))
+            display = {};
+    }
+    ImGui::EndChild();
+    const auto below = ImGui::GetCursorPos();
+    if (beside)
+        ImGui::SetCursorPos({top_left.x + room - sketch, top_left.y + px(34)});
+    ImGui::BeginChild("sketch", {beside ? sketch : 0, 0}, ImGuiChildFlags_AutoResizeY);
+    const auto f = [](int value) { return static_cast<float>(value); };
+    monitor_sketch({beside ? sketch : std::min(px(360), room), px(210)},
+                   {f(monitor.pixels.width), f(monitor.pixels.height)},
+                   {f(window.width), f(window.height)},
+                   {f(view.x), f(view.y), f(view.width), f(view.height)});
+    paragraph("Picture " + std::to_string(view.width) + " x " + std::to_string(view.height) +
+              " on a " + size_text(monitor.pixels) + " monitor.");
+    ImGui::EndChild();
+    if (beside) {
+        ImGui::SetCursorPos(below);
+        ImGui::Dummy({0, 0});
+    }
+    if (display != before)
+        model_.save_display();
+}
+
+void Pages::versions() {
+    title("VERSIONS");
+    const auto &c = colors();
+    notice();
+    if (!model_.installation())
+        return;
+    const auto &record = model_.installation()->record();
+
+    subtitle("Updates");
+    switch (model_.update_state()) {
+    case UpdateState::unavailable:
+        paragraph("This build does not know an update service. Newer versions come as a new setup "
+                  "program, which updates this installation and keeps your saves.",
+                  c.muted);
+        break;
+    case UpdateState::unknown:
+        paragraph("Not checked yet.", c.muted);
+        break;
+    case UpdateState::checking:
+        paragraph("Checking...", c.muted);
+        break;
+    case UpdateState::current:
+        paragraph("You have the newest version.");
+        break;
+    case UpdateState::blocked:
+    case UpdateState::stale:
+    case UpdateState::failed:
+        paragraph(model_.update_detail(), c.warn);
+        break;
+    case UpdateState::available: {
+        const auto &plan = model_.plan();
+        for (const auto *release :
+             {plan.game ? &*plan.game : nullptr, plan.launcher ? &*plan.launcher : nullptr}) {
+            if (!release)
+                continue;
+            fact(release->component == Component::game ? "Game" : "Launcher",
+                 release->version + ", " + release->date + ", " + megabytes(release->size));
+            if (!release->notes.empty())
+                paragraph(release->notes, c.muted);
+        }
+        if (button("Update now", Kind::primary))
+            model_.update_now();
+        if (!model_.deferred()) {
+            same_row(button_width("Later"));
+            if (button("Later", Kind::quiet))
+                model_.defer_update();
+        }
+        break;
+    }
+    }
+    if (model_.update_state() != UpdateState::unavailable) {
+        if (button("Check for updates", Kind::secondary,
+                   model_.update_state() != UpdateState::checking))
+            model_.check_updates();
+        field_label("Release channel");
+        constexpr std::array channels{"Stable", "Experimental"};
+        int channel = model_.settings.channel == Channel::experimental ? 1 : 0;
+        if (choices("channel", channels.data(), 2, &channel))
+            model_.set_channel(channel ? Channel::experimental : Channel::stable);
+        if (channel)
+            paragraph("Experimental versions are for trying things early. They may have faults "
+                      "and may not race against stable versions.",
+                      c.warn);
+    }
+
+    subtitle("Game versions");
+    struct Row {
+        std::string version, about;
+        bool installed{}, active{}, removable{}, usable{};
+        std::string problem;
+    };
+    std::vector<Row> rows;
+    for (const auto &version : record.versions) {
+        if (version.component != Component::game)
+            continue;
+        Row row{version.version,
+                megabytes(version.installed_size),
+                true,
+                version.version == record.game.active,
+                version.version != record.game.active,
+                true,
+                {}};
+        if (row.active)
+            row.about = "selected";
+        else if (version.version == record.game.previous)
+            row.about = "used before";
+        if (version.health == Health::failed)
+            row.problem = "It did not start on this computer.";
+        if (!version.revoked.empty())
+            row.problem = "Withdrawn: " + version.revoked;
+        rows.push_back(std::move(row));
+    }
+    if (model_.feed())
+        for (const auto &release :
+             releases_for(model_.feed()->feed, Component::game, build_target()))
+            if (!record.find(Component::game, release.version))
+                rows.push_back({release.version, "download, " + megabytes(release.size), false,
+                                false, false, release.revoked.empty() && !model_.feed()->expired,
+                                release.revoked.empty() ? "" : "Withdrawn: " + release.revoked});
+    std::ranges::sort(rows, [](const Row &a, const Row &b) { return older(b.version, a.version); });
+    for (const auto &row : rows) {
+        ImGui::PushID(row.version.c_str());
+        separator();
+        fact(row.version.c_str(), row.about, row.active ? c.accent : c.muted);
+        if (!row.problem.empty())
+            paragraph(row.problem, c.warn);
+        if (!row.active) {
+            const auto use = (row.installed ? "Use " : "Download and use ") + row.version;
+            if (button(use.c_str(), Kind::secondary, row.usable))
+                model_.use_version(row.version);
+            if (row.removable) {
+                const auto remove = "Remove " + row.version;
+                same_row(button_width(remove.c_str()));
+                if (confirm_ == remove) {
+                    if (button(("Really remove " + row.version).c_str(), Kind::danger)) {
+                        confirm_.clear();
+                        model_.remove_version(row.version);
+                        ImGui::PopID();
+                        break; // the list changed
+                    }
+                } else if (button(remove.c_str(), Kind::quiet)) {
+                    confirm_ = remove;
+                }
+            }
+        }
+        ImGui::PopID();
+    }
+
+    subtitle("Racing against friends");
+    if (const auto *active = record.find(Component::game, record.game.active)) {
+        paragraph("Both players need matching rules, protocol and arithmetic. Choose the same "
+                  "version on both computers first. Arithmetic can still differ between "
+                  "processors, and the game then refuses the race instead of letting it drift "
+                  "apart.",
+                  c.muted);
+        fact("Rules", std::to_string(active->lan.rules));
+        fact("Protocol", std::to_string(active->lan.protocol));
+        fact("Arithmetic", active->lan.arithmetic.empty() ? "unknown" : active->lan.arithmetic);
+        const auto summary = "Mini Car Racing " + active->version + " (" + active->revision + ", " +
+                             active->target + "), rules " + std::to_string(active->lan.rules) +
+                             ", protocol " + std::to_string(active->lan.protocol) +
+                             ", arithmetic " + active->lan.arithmetic;
+        if (button("Copy for a friend"))
+            (void)SDL_SetClipboardText(summary.c_str());
+    }
+}
+
+void Pages::saves() {
+    title("SAVES");
+    paragraph("Drivers, records and Championship saves belong to you, not to a version. A copy is "
+              "kept before another version opens them for the first time.",
+              colors().muted);
+    notice();
+    location("Your saves and settings", model_.user_dir());
+    subtitle("Backups");
+    if (!backups_)
+        backups_ = model_.backups();
+    if (backups_->empty()) {
+        paragraph("No backups yet. The first one is made when you change versions.",
+                  colors().muted);
+        return;
+    }
+    for (std::size_t i = 0; i < backups_->size(); ++i) {
+        const auto backup = (*backups_)[i];
+        ImGui::PushID(static_cast<int>(i));
+        separator();
+        auto when = backup.taken;
+        std::ranges::replace(when, 'T', ' ');
+        std::erase(when, 'Z');
+        fact(when.substr(0, 10).c_str(), when.substr(11) + " UTC, from version " + backup.version);
+        const auto label = "Restore backup " + std::to_string(i + 1);
+        if (confirm_ == label) {
+            if (button("Replace current saves", Kind::danger)) {
+                confirm_.clear();
+                model_.restore(backup);
+                backups_.reset();
+                ImGui::PopID();
+                return;
+            }
+            same_row(button_width("Keep current"));
+            if (button("Keep current", Kind::quiet))
+                confirm_.clear();
+        } else if (button(label.c_str())) {
+            confirm_ = label;
+        }
+        ImGui::PopID();
+    }
+}
+
+void Pages::repair_page() {
+    title("REPAIR");
+    paragraph("Check compares every file with what was installed. Repair restores only what is "
+              "damaged. Neither touches your saves.",
+              colors().muted);
+    notice();
+    if (button("Check everything", Kind::primary))
+        model_.verify();
+    same_row(button_width("Repair"));
+    if (button("Repair"))
+        model_.repair();
+    if (model_.installation()) {
+        const auto &paths = model_.installation()->paths();
+        location("Installation", paths.root);
+        location("The game's copy of your Asphalt Duell files", paths.original());
+        paragraph("This copy is what lets you play without the disc. Deleting it means importing "
+                  "from the disc again.",
+                  colors().muted);
+    }
+    subtitle("Temporary files");
+    paragraph("The game rebuilds these when it needs them.", colors().muted);
+    if (button("Remove temporary files"))
+        model_.clear_caches();
+    subtitle("Diagnostics");
+    paragraph("The log stays on this computer. Personal folder names are left out of it.",
+              colors().muted);
+    if (button("Open log folder"))
+        open_folder(model_.user_dir() / "logs");
+}
+
+void Pages::settings_page() {
+    title("SETTINGS");
+    auto &settings = model_.settings;
+    const auto before = settings;
+    field_label("Text size");
+    constexpr std::array sizes{"100%", "125%", "150%", "175%", "200%"};
+    int size = std::clamp((settings.text_scale - 100 + 12) / 25, 0, 4);
+    if (choices("text", sizes.data(), 5, &size))
+        settings.text_scale = 100 + 25 * size;
+    ImGui::Dummy({0, px(4)});
+    (void)toggle("High contrast", &settings.high_contrast);
+    (void)toggle("Reduce motion", &settings.reduced_motion, "Cars and progress lanes stand still.");
+    subtitle("Behavior");
+    (void)toggle("Come back here after the game", &settings.keep_open,
+                 "Otherwise this window closes once the game is on screen.");
+    if (model_.update_state() != UpdateState::unavailable)
+        (void)toggle("Look for updates when this window opens", &settings.check_on_start,
+                     "One request to the update server. Nothing is installed without your choice.");
+    if (!in_menu_)
+        in_menu_ = platform::has_menu_entry(menu_key, menu_name);
+    bool listed = *in_menu_;
+    if (toggle("Show in the applications menu", &listed))
+        menu_entry(listed);
+    if (!(settings == before))
+        model_.save_settings();
+    subtitle("About");
+    paragraph("An independent reconstruction for owners of Asphalt Duell. It contains no files "
+              "from the original game and is not affiliated with its publishers.",
+              colors().muted);
+    if (model_.installation() && button("Licenses"))
+        open_folder(model_.installation()->directory(
+            Component::launcher, model_.installation()->record().launcher.active));
+}
+
+// ---- first use and recovery
+
+void Pages::setup() {
+    const auto &c = colors();
+    const auto &setup = model_.setup();
+    const float width = content_width();
+    if (setup.finished) {
+        title("READY TO RACE");
+        paragraph("Your Asphalt Duell files were copied and checked. You can eject the disc, and "
+                  "delete any temporary copy you made of it. The game no longer needs either.");
+        field_label("Installed in");
+        paragraph(platform::utf8(setup.destination->root), c.muted);
+        paragraph("Keep the \"data\" folder in there: it holds the game's own copy.", c.muted);
+        notice();
+        ImGui::Dummy({0, px(8)});
+        if (toggle("Add to the applications menu", &add_to_menu_))
+            focus_ = false;
+        ImGui::Dummy({0, px(8)});
+        if (std::exchange(focus_, false))
+            ImGui::SetKeyboardFocusHere();
+        if (button("Start Mini Car Racing", Kind::primary)) {
+            menu_entry(add_to_menu_);
+            model_.leave_for_installed();
+        }
+        return;
+    }
+    if (!model_.setup_mode()) {
+        title("NOT INSTALLED YET");
+        paragraph("This is the launcher on its own. Run the Mini Car Racing setup program to "
+                  "install the game, or show where it is already installed.");
+        notice();
+        if (path_field("Folder", &locate_, width * 0.7F) && !locate_.empty())
+            model_.locate(platform::from_utf8(locate_));
+        if (button("Browse..."))
+            browse(Pick::locate, {});
+        return;
+    }
+    if (step_ == 0) {
+        title("YOUR ASPHALT DUELL DISC");
+        paragraph("Insert the disc, or choose a folder that holds datfile.dat and "
+                  "AsphaltDuell.exe. Both are only read, never changed or run.");
+        notice();
+        search_discs();
+        if (!found_.empty() && !setup.originals && source_.empty()) {
+            source_ = platform::utf8(found_.front());
+            model_.choose_source(found_.front());
+        }
+        field_label("Disc or folder");
+        if (path_field("##source", &source_, width) && !source_.empty())
+            model_.choose_source(platform::from_utf8(source_));
+        if (button("Browse..."))
+            browse(Pick::source, platform::from_utf8(source_));
+        same_row(button_width("Look for the disc again"));
+        if (button("Look for the disc again"))
+            searched_ = false;
+        // Offered below the field, so that nothing moves under the pointer.
+        for (const auto &source : found_) {
+            if (source == setup.source)
+                continue;
+            const auto label = "Use " + platform::utf8(source);
+            if (button(label.c_str())) {
+                source_ = platform::utf8(source);
+                model_.choose_source(source);
+            }
+        }
+        if (search_.valid())
+            paragraph("Looking for a disc...", c.muted);
+        if (!setup.source_problem.empty())
+            paragraph(setup.source_problem, c.bad);
+        else if (setup.originals)
+            paragraph("Both files are here.", c.good);
+        separator();
+        if (button("Next: where to install", Kind::primary, setup.originals.has_value())) {
+            step_ = 1;
+            model_.dismiss_notice();
+            destination_.clear();
+        }
+        return;
+    }
+    title("WHERE TO INSTALL");
+    paragraph("About " + megabytes(setup.needed) +
+              " are needed. The game data is copied, so the disc can leave the drive afterwards.");
+    notice();
+    if (destination_.empty() && setup.destination)
+        destination_ = platform::utf8(setup.destination->root);
+    field_label("Folder");
+    if (path_field("##destination", &destination_, width) && !destination_.empty()) {
+        model_.choose_destination(platform::from_utf8(destination_));
+        if (model_.setup().destination)
+            destination_.clear();
+    }
+    if (button("Browse..."))
+        browse(Pick::destination,
+               setup.destination ? setup.destination->root.parent_path() : fs::path());
+    same_row(button_width("Suggested folder"));
+    if (button("Suggested folder", Kind::quiet)) {
+        model_.choose_destination(default_destination());
+        destination_.clear();
+    }
+    if (!setup.destination_problem.empty()) {
+        paragraph(setup.destination_problem, c.bad);
+    } else if (setup.destination) {
+        const auto &to = *setup.destination;
+        if (to.existing)
+            paragraph("Mini Car Racing is already here. It will be updated or repaired, and your "
+                      "saves stay as they are.",
+                      c.good);
+        else
+            paragraph(megabytes(to.free_space) + " free.", c.good);
+    }
+    separator();
+    if (setup.originals)
+        fact("From", platform::utf8(setup.source));
+    if (setup.destination)
+        fact("To", platform::utf8(setup.destination->root));
+    if (button("Install", Kind::primary, setup.destination && setup.originals))
+        model_.install();
+    same_row(button_width("Back"));
+    if (button("Back"))
+        step_ = 0;
+    if (!setup.source_problem.empty())
+        step_ = 0; // the disc went away
+}
+
+void Pages::problem() {
+    if (model_.start_state() == StartState::missing_location) {
+        title("WHERE DID IT GO?");
+        paragraph("Mini Car Racing was installed here, but the folder is not available. If it is "
+                  "on a USB drive or another disk, connect it and try again.");
+        paragraph(platform::utf8(model_.missing_root()), colors().muted);
+        notice();
+        if (button("Try again", Kind::primary))
+            model_.retry_location();
+        separator();
+        field_label("Moved it?", "Show the folder that holds it now.");
+        if (path_field("##locate", &locate_, content_width()) && !locate_.empty())
+            model_.locate(platform::from_utf8(locate_));
+        if (button("Browse..."))
+            browse(Pick::locate, {});
+        return;
+    }
+    title("ALMOST THERE");
+    paragraph("The installation was interrupted before it finished. Run the setup program again "
+              "and choose the same folder; it continues with what is already there.");
+    notice();
+    if (button("Try to repair", Kind::primary))
+        model_.repair();
+}
+
+void Pages::working(const char *heading) {
+    const auto progress = model_.progress();
+    title(heading);
+    const float width = content_width();
+    ImGui::Dummy({0, px(12)});
+    {
+        const Text font(Font::label, 19);
+        paragraph(progress.label.empty() ? "Getting ready" : progress.label);
+    }
+    progress_lane(progress, width);
+    if (progress.total) {
+        // Tabular enough: both numbers use one unit and one format.
+        paragraph(megabytes(progress.done) + " of " + megabytes(progress.total), colors().muted);
+    } else {
+        paragraph("Working...", colors().muted);
+    }
+    ImGui::Dummy({0, px(12)});
+    const bool cancelling = model_.cancelling();
+    if (button(cancelling ? "Stopping at a safe point..." : "Cancel", Kind::secondary,
+               progress.can_cancel && !cancelling))
+        model_.cancel();
+    if (!progress.can_cancel && !cancelling)
+        paragraph("This step is short and finishes on its own.", colors().muted);
+}
+
+void Pages::starting() {
+    const auto &session = *model_.session();
+    title(session.state() == GameState::starting ? "STARTING" : "RACING");
+    ImGui::Dummy({0, px(12)});
+    if (session.state() == GameState::starting) {
+        paragraph(session.slow() ? "This takes longer than usual. The first start after an update "
+                                   "can be slow. You can keep waiting, or stop and check the "
+                                   "picture settings."
+                                 : "Loading the game data. The game opens its own window.");
+        progress_lane({"Starting the game", 0, 0, true}, content_width());
+        ImGui::Dummy({0, px(12)});
+        if (button("Cancel"))
+            model_.cancel();
+    } else {
+        paragraph("The game is running. This window comes back when you are done.");
+    }
+}
+
+} // namespace mcr::launcher::ui
