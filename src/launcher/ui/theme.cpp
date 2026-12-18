@@ -264,6 +264,13 @@ bool play_button(const char *label, const char *detail, bool enabled, ImVec2 siz
     return pressed && enabled;
 }
 
+unsigned focused_control() { return ImGui::GetFocusID(); }
+bool focused_control_drawn() { return GImGui->NavIdIsAlive; }
+void focus_last_item() {
+    ImGui::SetFocusID(ImGui::GetItemID(), ImGui::GetCurrentWindow());
+    ImGui::SetNavCursorVisible(true);
+}
+
 bool nav_item(const char *label, bool selected, bool marked, ImVec2 size) {
     const auto &c = colors();
     const Text font(Font::heading, 21);

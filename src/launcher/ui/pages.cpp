@@ -225,6 +225,27 @@ void Pages::menu_entry(bool wanted) {
 
 // ---- frame
 
+// Dear ImGui moves left or right only to controls at the same height. When such
+// a press finds nothing, it goes from the tabs into the page or back.
+void Pages::move_sideways() {
+    const auto focused = focused_control();
+    const bool free =
+        !ImGui::IsAnyItemActive() && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup);
+    const bool stuck = free && focused && focused == focused_before_;
+    enter_page_ = stuck && sideways_ > 0 && (rail_focused_ || focus_gone_);
+    enter_rail_ = stuck && sideways_ < 0 && !rail_focused_;
+    const auto pressed = [](std::initializer_list<ImGuiKey> keys) {
+        return std::ranges::any_of(keys, [](ImGuiKey key) { return ImGui::IsKeyPressed(key); });
+    };
+    sideways_ = 0;
+    if (free)
+        sideways_ =
+            pressed({ImGuiKey_RightArrow, ImGuiKey_GamepadDpadRight, ImGuiKey_GamepadLStickRight}) -
+            pressed({ImGuiKey_LeftArrow, ImGuiKey_GamepadDpadLeft, ImGuiKey_GamepadLStickLeft});
+    focused_before_ = focused;
+    rail_focused_ = false;
+}
+
 void Pages::draw(ImVec2 size) {
     ImGui::SetNextWindowPos({0, 0});
     ImGui::SetNextWindowSize(size);
@@ -235,6 +256,7 @@ void Pages::draw(ImVec2 size) {
     const auto state = model_.start_state();
     const bool wizard = model_.setup_mode() || state == StartState::no_installation ||
                         state == StartState::missing_location || state == StartState::partial;
+    move_sideways();
     if (!wizard)
         rail(size, compact);
     if (!compact && !wizard)
@@ -255,8 +277,11 @@ void Pages::draw(ImVec2 size) {
     ImGui::BeginChild("content", {0, 0},
                       ImGuiChildFlags_NavFlattened | ImGuiChildFlags_AlwaysUseWindowPadding);
     ImGui::PopStyleVar();
+    if (enter_page_ && !compact)
+        ImGui::SetKeyboardFocusHere();
     content();
     ImGui::EndChild();
+    focus_gone_ = !focused_control_drawn();
     ImGui::End();
 }
 
@@ -288,7 +313,12 @@ void Pages::rail(ImVec2 size, bool compact) {
                 same_row(item.x);
         }
         const auto page = static_cast<Page>(i);
-        if (nav_item(names[i], page_ == page, page == Page::versions && update, item)) {
+        const bool chosen =
+            nav_item(names[i], page_ == page, page == Page::versions && update, item);
+        if (enter_rail_ && !compact && page_ == page)
+            focus_last_item();
+        rail_focused_ |= ImGui::IsItemFocused();
+        if (chosen) {
             page_ = page;
             focus_ = false;
             confirm_.clear();

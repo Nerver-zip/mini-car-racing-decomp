@@ -30,6 +30,7 @@ class Pages {
     void refresh_monitors();
 
   private:
+    void move_sideways();
     void rail(ImVec2 size, bool compact);
     void content();
     void home();
@@ -53,6 +54,11 @@ class Pages {
     SDL_Window *window_;
     Page page_{Page::play};
     bool focus_{true}; // give the main control of a new page the focus
+    // Moving between the tabs and the page with left and right.
+    int sideways_{};
+    unsigned focused_before_{};
+    bool rail_focused_{}, enter_rail_{}, enter_page_{};
+    bool focus_gone_{}; // the focused control is no longer on the page
     int step_{0};
     bool step_chosen_{}; // an installation with its own copy skips the disc page
     bool add_to_menu_{true};

@@ -47,6 +47,13 @@ enum class Kind { secondary, primary, quiet, danger };
 bool button(const char *label, Kind kind = Kind::secondary, bool enabled = true, float width = 0);
 // The starting-grid button: the one thing a returning player needs.
 bool play_button(const char *label, const char *detail, bool enabled, ImVec2 size);
+// The control that the keyboard or a controller is on, or 0.
+unsigned focused_control();
+// Whether this frame drew it.
+bool focused_control_drawn();
+// Focus the control just drawn, at once. A request for the next frame is lost
+// when the focused control is drawn later in the same frame.
+void focus_last_item();
 bool nav_item(const char *label, bool selected, bool marked, ImVec2 size);
 bool toggle(const char *label, bool *value, const char *help = nullptr);
 // A row of exclusive choices; returns true when `selected` changed.
