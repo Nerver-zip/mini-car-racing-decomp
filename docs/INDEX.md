@@ -66,6 +66,9 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [MCR-07-TRACK-WORLD-VIEWER.md](MCR-07-TRACK-WORLD-VIEWER.md) | Source-derived course raster, textured free-camera surface, controls, and headless capture. |
 | [LEGAL.md](LEGAL.md) | Copyright and distribution boundary. |
 | [assets/README.md](../assets/README.md) | Rules for redistributable assets. |
+| [LAUNCHER.md](LAUNCHER.md) | Launcher, installation, updates, recovery, file ownership, troubleshooting and uninstall. |
+| [RELEASING.md](RELEASING.md) | Keys, packages, signed feed and hosting for the owner. |
+| [third_party/README.md](../third_party/README.md) | Vendored sources with versions, hashes and licenses. |
 | [mods/README.md](../mods/README.md) | Future modding design (no format exists). |
 
 ## Reconstruction workflow
@@ -93,6 +96,8 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | Document | Purpose |
 | --- | --- |
 | [formats/README.md](../formats/README.md) | Format overview. |
+| [formats/LAUNCHER-PACKAGES.md](../formats/LAUNCHER-PACKAGES.md) | Component packages and setup programs. |
+| [formats/LAUNCHER-FEED.md](../formats/LAUNCHER-FEED.md) | Signed release feed, root rotation and threat table. |
 | [formats/NATIVE-LAN.md](../formats/NATIVE-LAN.md) | Native LAN frames, compatibility, game commands and result agreement. |
 | [formats/DATFILE.md](../formats/DATFILE.md) | `datfile.dat` index specification. |
 | [formats/ASPHALT-DUELL-AUDIO.md](../formats/ASPHALT-DUELL-AUDIO.md) | DirectSound PCM formats and native decoder boundary. |
@@ -274,6 +279,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | --- | --- |
 | [decisions/0001-ASPHALT-DUELL-REFERENCE.md](decisions/0001-ASPHALT-DUELL-REFERENCE.md) | Asphalt Duell as canonical reference. |
 | [decisions/0002-NATIVE-VEHICLE-RENDERER.md](decisions/0002-NATIVE-VEHICLE-RENDERER.md) | SDL3 and OpenGL for the viewer. |
+| [decisions/0004-LAUNCHER.md](decisions/0004-LAUNCHER.md) | Launcher, installation and update architecture. |
 | [decisions/0003-NATIVE-LAN.md](decisions/0003-NATIVE-LAN.md) | Native LAN session roles, identity and synchronization. |
 
 ## Historical milestones

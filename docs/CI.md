@@ -43,7 +43,7 @@ run.
 | `linux (ubuntu-26.04)` | `ubuntu-24.04`, digest-pinned `ubuntu:26.04` container | Full `dev` and `core` configure, build and CTest, including the Xvfb/Mesa renderer tests and the [seeded Versus regression](#seeded-versus-regression). |
 | `linux (fedora-43)` | `ubuntu-24.04`, digest-pinned `fedora:43` container | The same on a second distribution: another GCC, glibc, SDL3 and Mesa build. |
 | `windows (MSYS2 MinGW-w64, native)` | `windows-2025` | Native Windows build of the full `dev` preset with the MSYS2 MINGW64 toolchain and SDL3, and the CTest suite run on Windows. |
-| `packages` | `ubuntu-24.04` | The release recipes of [MCR-18-DESKTOP-REPORT.md](MCR-18-DESKTOP-REPORT.md): builds the pinned Docker toolchain images, `package-windows.sh`, `package-linux.sh` and the Windows test bundle; runs the Linux player's `--version` on Ubuntu 24.04, Debian 13 and Fedora 43 containers; uploads the archives with `SHA256SUMS`. |
+| `packages` | `ubuntu-24.04` | The release recipe of [RELEASING.md](RELEASING.md): builds the pinned Docker toolchain images, both setup programs with their update packages ([package.sh](../packaging/package.sh) checks their contents and libraries) and the Windows test bundle; runs the Linux game's `--version` on Ubuntu 24.04, Debian 13 and Fedora 43 containers; uploads everything with `SHA256SUMS`. |
 | `windows (packaged tests, native)` | `windows-2025`, once with `powershell` 5.1 and once with `pwsh` 7 | Unzips the Windows test bundle built by `packages` and runs its `run-tests.ps1`: the cross-compiled release toolchain's test executables run on native Windows. |
 | `cross-platform arithmetic fingerprint` | `ubuntu-24.04` | Collects the arithmetic fingerprint and CPU model of all eight x86-64 results above and fails unless every CPU vendor reports exactly one fingerprint. |
 
@@ -58,6 +58,11 @@ overall. Equal fingerprints mean that two machines admit each other; an
 Intel and an AMD machine do not. The check does not replace the
 cross-build replay equality or the certification suite, which need
 private captures and stay local.
+
+The launcher's decisions, formats, signatures and HTTP client are tested in
+every `dev` leg (`ctest -R launcher`), and `core` runs all of them that need no
+window or network. Installing needs the player's original files, so CI cannot
+do it: [the packaged checks](QA-HARNESS.md#packaged-launcher-checks) are local.
 
 The hosted Windows runner has no GPU and no display for the player, so CI
 does not launch the game or a LAN race on Windows; those remain manual steps
@@ -78,9 +83,8 @@ docker run --rm -v "$PWD:/src" -w /src fedora:43 sh -c '
 Use `ubuntu:26.04` with `debian` for the other leg. Run it in a clean clone:
 the container writes `build/` as root.
 
-The `packages` job runs the commands of
-[MCR-18-DESKTOP-REPORT.md](MCR-18-DESKTOP-REPORT.md#build-the-packages),
-then:
+The `packages` job runs `packaging/package.sh windows dist` and
+`packaging/package.sh linux dist`, then:
 
 ```sh
 packaging/in-container.sh mcr-mingw:24.04 sh -c \

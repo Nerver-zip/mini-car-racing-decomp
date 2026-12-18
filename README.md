@@ -1,12 +1,12 @@
-# Mini Car Racing — decompilation & native Linux port
+# Mini Car Racing — decompilation & native Windows and Linux port
 
-This independent C++20 project reconstructs **Asphalt Duell** for Linux.
+This independent C++20 project reconstructs **Asphalt Duell** for Windows and Linux.
 The native game runs Time Trial, Versus, Fun modes and Championship
 using local game data. [Linux LAN play](docs/MCR-16-LAN-REPORT.md)
 supports local and remote drivers in Versus, all three Fun modes and Championship. Compatibility with the
 eGames Mini Car Racing edition is unverified and outside the project scope.
 
-[Build and test](#quick-start-linux) · [Find code and tests](docs/ARCHITECTURE.md#where-to-change-something) · [Current handoff](docs/HANDOFF.md) · [Documentation index](docs/INDEX.md)
+[Play](docs/LAUNCHER.md#for-players) · [Build and test](#quick-start-linux) · [Find code and tests](docs/ARCHITECTURE.md#where-to-change-something) · [Current handoff](docs/HANDOFF.md) · [Documentation index](docs/INDEX.md)
 
 Agents should read [AGENTS.md](AGENTS.md) first.
 
@@ -35,6 +35,8 @@ the commercial executable, textures, sounds and other proprietary assets.
 | [MCR-14 opponents](analysis/evidence/MCR-14-CPU.md) | One local driver can race up to seven live CPUs. Course 0 has two-car differential checks at all three difficulties. All 35 tracks finish in native full-grid testing at each level. Original comparisons also cover a course 4 holdout, seven opponents at launch and high-budget equipment. |
 | [MCR-15 Championship](docs/MCR-15-CHAMPIONSHIP-REPORT.md) | Solo and local campaigns run through the final league. Release validation and physical monitor checks remain open. |
 | [MCR-16 LAN](docs/MCR-16-LAN-REPORT.md) | Native Linux peers discover games, shop, chat, play Versus, Fun matches and Championship leagues, and rematch. |
+| [MCR-18 desktop packages](docs/MCR-18-DESKTOP-REPORT.md) | Windows and Linux builds play together on a LAN. |
+| [MCR-19 launcher](docs/LAUNCHER.md) | A setup program copies the player's own files, then installs, updates, repairs and rolls back the game. No public release exists yet. |
 | Mod tooling | Not started |
 
 ## Quick start (Linux)
@@ -66,6 +68,18 @@ ctest --preset dev --output-on-failure
 A checkout without local media or private captures will report skips.
 See the [test categories](CONTRIBUTING.md#test-categories) for prerequisites
 and the [focused commands](docs/ARCHITECTURE.md#focused-tests) for quick checks.
+
+### Build the player downloads
+
+```sh
+packaging/package.sh linux
+packaging/package.sh windows
+```
+
+This needs Docker and the two images in `packaging/docker/`. `dist/` then
+holds a setup program for each system. Players do not need the rest of this
+page: see the [launcher guide](docs/LAUNCHER.md) and, for publishing, the
+[release guide](docs/RELEASING.md).
 
 ### Run with local game data
 
