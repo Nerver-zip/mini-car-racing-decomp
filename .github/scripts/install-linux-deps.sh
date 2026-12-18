@@ -12,9 +12,10 @@ debian)
     export DEBIAN_FRONTEND=noninteractive
     apt-get -o Acquire::Retries=3 update
     apt-get -o Acquire::Retries=3 install --yes --no-install-recommends \
-        build-essential ca-certificates ccache cmake git libgl-dev \
+        build-essential ca-certificates ccache cmake git libcurl4-openssl-dev libgl-dev \
         libgl1-mesa-dri libglx-mesa0 libsdl3-dev mesa-utils ninja-build \
-        python3 python3-numpy python3-pil xauth xserver-xorg-core xvfb zstd
+        openssl python3 python3-numpy python3-pil python3-xlib xauth \
+        xserver-xorg-core xvfb zstd
     dpkg-query -W -f='${Package} ${Version}\n' \
         build-essential ccache cmake git libgl-dev libgl1-mesa-dri \
         libglx-mesa0 libsdl3-dev mesa-utils ninja-build python3 \
@@ -22,9 +23,9 @@ debian)
     ;;
 fedora)
     dnf -y --setopt=install_weak_deps=False install \
-        ccache cmake gcc-c++ git-core glx-utils mesa-dri-drivers \
+        ccache cmake gcc-c++ git-core glx-utils libcurl-devel mesa-dri-drivers \
         mesa-libGL-devel ninja-build python3 python3-numpy python3-pillow \
-        SDL3-devel tar which xorg-x11-server-Xvfb xorg-x11-xauth zstd
+        SDL3-devel openssl python3-xlib tar which xorg-x11-server-Xvfb xorg-x11-xauth zstd
     rpm -q ccache cmake gcc-c++ git-core glx-utils mesa-dri-drivers \
         mesa-libGL-devel ninja-build python3 python3-numpy python3-pillow \
         SDL3-devel xorg-x11-server-Xvfb
