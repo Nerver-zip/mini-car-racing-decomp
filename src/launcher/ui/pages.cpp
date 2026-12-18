@@ -1000,8 +1000,16 @@ void Pages::setup() {
             browse(Pick::locate, {});
         return;
     }
-    if (!std::exchange(step_chosen_, true) && setup.has_copy)
-        step_ = 1;
+    const bool checking = model_.checking_folders();
+    if (!step_chosen_) {
+        if (checking) {
+            paragraph("Checking the folder...", c.muted);
+            return;
+        }
+        step_chosen_ = true;
+        if (setup.has_copy)
+            step_ = 1;
+    }
     if (step_ == 0) {
         title("YOUR ASPHALT DUELL DISC");
         paragraph("Insert the disc, or choose a folder that holds datfile.dat and "
@@ -1030,7 +1038,9 @@ void Pages::setup() {
                 model_.choose_source(source);
             }
         }
-        if (search_.valid())
+        if (checking)
+            paragraph("Checking the folder...", c.muted);
+        else if (search_.valid())
             paragraph("Looking for a disc...", c.muted);
         if (!setup.source_problem.empty())
             paragraph(setup.source_problem, c.bad);
@@ -1041,7 +1051,8 @@ void Pages::setup() {
                 "The installation already holds its own copy. You can go on without the disc.",
                 c.good);
         separator();
-        if (button("Next: where to install", Kind::primary, setup.originals || setup.has_copy)) {
+        if (button("Next: where to install", Kind::primary,
+                   setup.originals || setup.has_copy || checking)) {
             step_ = 1;
             model_.dismiss_notice();
             destination_.clear();
@@ -1062,7 +1073,12 @@ void Pages::setup() {
     field_label("Folder");
     if (path_field("##destination", &destination_, width) && !destination_.empty()) {
         model_.choose_destination(platform::from_utf8(destination_));
-        if (model_.setup().destination)
+        destination_typed_ = true;
+    }
+    // A good answer names the exact folder; a bad one leaves what was typed.
+    if (destination_typed_ && !model_.checking_folders()) {
+        destination_typed_ = false;
+        if (setup.destination)
             destination_.clear();
     }
     if (button("Browse..."))
@@ -1073,7 +1089,9 @@ void Pages::setup() {
         model_.choose_destination(default_destination());
         destination_.clear();
     }
-    if (!setup.destination_problem.empty()) {
+    if (checking) {
+        paragraph("Checking the folder...", c.muted);
+    } else if (!setup.destination_problem.empty()) {
         paragraph(setup.destination_problem, c.bad);
     } else if (setup.destination) {
         const auto &to = *setup.destination;
@@ -1093,7 +1111,7 @@ void Pages::setup() {
         // Another folder than the one that already has the data.
         if (button("Next: your disc", Kind::primary))
             step_ = 0;
-    } else if (button("Install", Kind::primary, setup.ready())) {
+    } else if (button("Install", Kind::primary, setup.ready() || checking)) {
         model_.install();
     }
     same_row(button_width("Back"));

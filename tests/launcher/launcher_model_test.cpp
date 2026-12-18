@@ -20,7 +20,10 @@ template <typename F> bool wait(Model &model, F until) {
     return false;
 }
 bool idle(Model &model) {
-    return wait(model, [&] { return model.work() == Work::none; });
+    return wait(model, [&] { return model.work() == Work::none && !model.checking_folders(); });
+}
+bool looked(Model &model) {
+    return wait(model, [&] { return !model.checking_folders(); });
 }
 std::string said(const Model &model) { return model.notice() ? model.notice()->text : "nothing"; }
 
@@ -72,26 +75,34 @@ int main() {
         setup.install();
         check(setup.work() == Work::none, "nothing chosen yet");
         setup.choose_source(folder.path / "nowhere");
-        check(!setup.setup().originals && !setup.setup().source_problem.empty(), "missing source");
+        check(setup.checking_folders() && looked(setup) && !setup.setup().originals &&
+                  !setup.setup().source_problem.empty(),
+              "missing source");
         setup.choose_source(media);
-        check(setup.setup().originals.has_value(), "source found");
+        check(looked(setup) && setup.setup().originals.has_value(), "source found");
         setup.choose_destination(media);
-        check(!setup.setup().destination && !setup.setup().destination_problem.empty(),
+        check(looked(setup) && !setup.setup().destination &&
+                  !setup.setup().destination_problem.empty(),
               "destination in the source");
         setup.choose_destination(root);
+        check(looked(setup) && setup.setup().ready(), "both chosen");
         // The disc is taken out between choosing and installing.
         fs::rename(media, folder.path / "pocket");
         setup.install();
-        check(setup.work() == Work::none && !setup.setup().source_problem.empty(), "disc gone");
+        check(looked(setup) && setup.work() == Work::none && !setup.setup().source_problem.empty(),
+              "disc gone");
         fs::rename(folder.path / "pocket", media);
+        // Pressed while the folder is still being looked at.
         setup.choose_source(media);
         setup.install();
+        check(looked(setup) && setup.work() == Work::installing, "installs after the look");
         setup.cancel();
         check(idle(setup) && setup.notice() && setup.notice()->action == Notice::Action::retry &&
                   !setup.setup().finished,
               "cancelled setup offers retry: " + said(setup));
         setup.retry();
-        check(setup.work() == Work::installing && idle(setup) && setup.setup().finished,
+        check(looked(setup) && setup.work() == Work::installing && idle(setup) &&
+                  setup.setup().finished,
               "retried setup: " + said(setup));
         check(setup.start_state() == StartState::ready, "installed and ready");
     }
@@ -102,11 +113,12 @@ int main() {
         auto env = environment({}, "0.2.0");
         env.bundle = {{pack({Component::launcher, "0.1.0"})}, {pack({})}};
         Model setup(env);
-        check(setup.setup_mode() && setup.setup().has_copy && setup.setup().ready() &&
-                  !setup.setup().originals,
+        check(setup.setup_mode() && looked(setup) && setup.setup().has_copy &&
+                  setup.setup().ready() && !setup.setup().originals,
               "the installed copy is enough");
         setup.choose_destination(folder.path / "other");
-        check(setup.setup().destination && !setup.setup().ready(), "another folder needs the disc");
+        check(looked(setup) && setup.setup().destination && !setup.setup().ready(),
+              "another folder needs the disc");
         setup.choose_destination(root);
         setup.install();
         check(idle(setup) && setup.setup().finished, "setup without the disc: " + said(setup));
@@ -118,6 +130,7 @@ int main() {
         fs::permissions(stored, fs::perms::owner_write, fs::perm_options::add);
         put(stored, bytes);
         Model damaged(env);
+        check(looked(damaged), "looked");
         damaged.install();
         check(idle(damaged) && !damaged.setup().finished && damaged.notice() &&
                   damaged.notice()->action == Notice::Action::locate_source &&

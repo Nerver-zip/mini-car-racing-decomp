@@ -61,6 +61,7 @@ class Pages {
     bool focus_gone_{}; // the focused control is no longer on the page
     int step_{0};
     bool step_chosen_{}; // an installation with its own copy skips the disc page
+    bool destination_typed_{};
     bool add_to_menu_{true};
     std::string source_, destination_, locate_, repair_source_;
     std::string selected_version_;

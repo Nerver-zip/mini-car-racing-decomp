@@ -129,8 +129,11 @@ class Model {
         bool finished{};
     };
     [[nodiscard]] const Setup &setup() const noexcept { return setup_; }
+    // Looking at a folder can take seconds when a disc spins up or a drive is
+    // busy, so it runs in a worker. install() waits for it.
     void choose_source(std::filesystem::path path);
     void choose_destination(std::filesystem::path path);
+    [[nodiscard]] bool checking_folders() const noexcept { return look_ != nullptr; }
     void install();
     [[nodiscard]] std::vector<std::filesystem::path> suggestions() const;
     // End the setup program and start the installed launcher.
@@ -185,6 +188,15 @@ class Model {
 
   private:
     struct Job;
+    struct Look;
+    struct Choice {
+        std::optional<std::filesystem::path> source, destination;
+        bool operator==(const Choice &) const = default;
+    };
+    void look_at(Choice choice);
+    void next_look();
+    void finish_look();
+    void start_install();
     void find_installation();
     void open_root(const std::filesystem::path &root);
     void assess();
@@ -210,6 +222,10 @@ class Model {
     Setup setup_;
     Work work_{};
     std::unique_ptr<Job> job_, check_;
+    std::unique_ptr<Look> look_;
+    std::vector<Choice> choices_; // still to look at
+    Choice looked_;               // the last answer is about these
+    bool install_wanted_{};
     std::function<void()> retry_;
     std::optional<Notice> notice_;
     std::optional<GameSession> session_;

@@ -13,6 +13,13 @@ namespace mcr::launcher {
 namespace fs = std::filesystem;
 using Kind = LauncherError::Kind;
 
+struct Model::Look {
+    Choice choice;
+    Setup setup;
+    std::atomic<bool> done{};
+    std::jthread thread;
+};
+
 struct Model::Job {
     ProgressSink sink;
     std::atomic<bool> done{};
@@ -223,6 +230,8 @@ void Model::update() {
         finish_job();
     if (check_ && check_->done)
         finish_check();
+    if (look_ && look_->done)
+        finish_look();
     if (session_)
         finish_session();
 }
@@ -314,45 +323,110 @@ void Model::fail(const std::exception_ptr &error) {
 
 std::vector<fs::path> Model::suggestions() const { return suggest_sources(env_.rules); }
 
-void Model::choose_source(fs::path path) {
-    setup_.source = path;
-    setup_.originals.reset();
-    setup_.source_problem.clear();
+namespace {
+
+void look_at_destination(const DataRules &rules, Model::Setup &setup, const fs::path &path) {
+    setup.destination.reset();
+    setup.destination_problem.clear();
+    setup.has_copy = false;
     try {
-        setup_.originals = find_originals(env_.rules, path);
-        setup_.source = setup_.originals->dat.parent_path();
-        if (setup_.destination)
-            choose_destination(setup_.destination->root);
+        // Originals that are already there need no second space.
+        const auto programs = setup.needed - std::min(setup.needed, rules.size());
+        auto destination = plan_destination(path, setup.source, programs);
+        setup.has_copy = quick_check(rules, app::InstallationPaths{destination.root}).good();
+        if (!setup.has_copy)
+            destination = plan_destination(path, setup.source, setup.needed);
+        setup.destination = std::move(destination);
     } catch (const std::exception &error) {
-        setup_.source_problem = error.what();
+        setup.destination_problem = error.what();
     }
+}
+
+void look_at_source(const DataRules &rules, Model::Setup &setup, const fs::path &path) {
+    setup.source = path;
+    setup.originals.reset();
+    setup.source_problem.clear();
+    try {
+        setup.originals = find_originals(rules, path);
+        setup.source = setup.originals->dat.parent_path();
+    } catch (const std::exception &error) {
+        setup.source_problem = error.what();
+    }
+}
+
+} // namespace
+
+void Model::choose_source(fs::path path) {
+    if (Choice choice{path, {}}; looked_.source != choice.source || !setup_.originals)
+        look_at(std::move(choice));
 }
 
 void Model::choose_destination(fs::path path) {
-    setup_.destination.reset();
-    setup_.destination_problem.clear();
-    setup_.has_copy = false;
-    try {
-        // Originals that are already there need no second space.
-        const auto programs = setup_.needed - std::min(setup_.needed, env_.rules.size());
-        auto destination = plan_destination(path, setup_.source, programs);
-        setup_.has_copy = quick_check(env_.rules, app::InstallationPaths{destination.root}).good();
-        if (!setup_.has_copy)
-            destination = plan_destination(path, setup_.source, setup_.needed);
-        setup_.destination = std::move(destination);
-    } catch (const std::exception &error) {
-        setup_.destination_problem = error.what();
+    if (Choice choice{{}, path}; looked_.destination != choice.destination || !setup_.destination)
+        look_at(std::move(choice));
+}
+
+void Model::look_at(Choice choice) {
+    const auto &last = !choices_.empty() ? choices_.back() : look_ ? look_->choice : Choice{};
+    if (last != choice)
+        choices_.push_back(std::move(choice));
+    next_look();
+}
+
+void Model::next_look() {
+    if (look_ || choices_.empty())
+        return;
+    look_ = std::make_unique<Look>();
+    look_->choice = std::move(choices_.front());
+    choices_.erase(choices_.begin());
+    look_->setup = setup_;
+    // No old answer stands beside the new question.
+    if (look_->choice.source) {
+        setup_.originals.reset();
+        setup_.source_problem.clear();
     }
+    if (look_->choice.destination) {
+        setup_.destination.reset();
+        setup_.destination_problem.clear();
+    }
+    look_->thread = std::jthread([&look = *look_, rules = env_.rules] {
+        auto &setup = look.setup;
+        if (look.choice.source) {
+            look_at_source(rules, setup, *look.choice.source);
+            // The destination depends on it: one may not lie in the other.
+            if (!look.choice.destination && setup.originals && setup.destination)
+                look_at_destination(rules, setup, fs::path(setup.destination->root));
+        }
+        if (look.choice.destination)
+            look_at_destination(rules, setup, *look.choice.destination);
+        look.done = true;
+    });
+}
+
+void Model::finish_look() {
+    const auto look = std::move(look_);
+    look->thread.join();
+    setup_ = std::move(look->setup);
+    if (look->choice.source)
+        looked_.source = look->choice.source;
+    if (look->choice.destination)
+        looked_.destination = look->choice.destination;
+    next_look();
+    if (!look_ && std::exchange(install_wanted_, false))
+        start_install();
 }
 
 void Model::install() {
-    if (!setup_.ready())
+    if (!setup_.ready() && !look_)
         return;
+    install_wanted_ = true;
     // The drive or the free space may have changed since it was chosen.
-    if (setup_.originals)
-        choose_source(setup_.source);
-    else
-        choose_destination(fs::path(setup_.destination->root));
+    if (!look_)
+        look_at({setup_.originals ? std::optional(setup_.source) : std::nullopt,
+                 setup_.destination->root});
+}
+
+void Model::start_install() {
     if (!setup_.ready())
         return;
     retry_ = [this] { install(); };
