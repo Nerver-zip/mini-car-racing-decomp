@@ -39,7 +39,7 @@ step after everything it names is in place, and copied to a backup. It can be
 rebuilt from the retained packages. There is no journal: a crash leaves either
 the old record, or unused files in `staging/`.
 
-**Whole packages.** A component is about 2 to 4 MB compressed. Deltas would add
+**Whole packages.** A component is about 4 to 5 MB compressed. Deltas would add
 a second format and more failure modes to save seconds.
 
 **Signed feed modeled on TUF, not the full framework.** One publisher and one

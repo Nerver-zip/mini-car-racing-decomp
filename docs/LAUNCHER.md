@@ -91,6 +91,12 @@ monitor that is gone, a window that does not fit and a mode that fails each
 fall back to something visible and say so. A damaged `display.cfg` is reset.
 When a start shows no picture, the launcher offers the last settings that did.
 
+## Keyboard and controller
+
+Everything works without a mouse. Arrow keys or the directional pad move the
+focus, also between the tabs and the page; Tab goes through all controls. Enter,
+Space or the lower face button presses.
+
 ## Updates
 
 The launcher asks the feed once when it opens, unless turned off, and on

@@ -4080,8 +4080,10 @@ python3 analysis/qa_harness/launcher_e2e.py build/launcher-e2e/releases \
 source with existing saves, setup and updates killed at many moments, every
 picture option with clicks in all corners, damaged settings, an unplugged
 monitor, and the setup program over an existing installation without the disc.
-`--suite storm` kills one combined update 40 times at random moments. `--keep`
-leaves the resulting installation in the output folder.
+`--suite storm` kills one combined update 40 times at random moments. `--suite
+production` installs and plays the real player downloads, which must lie in a
+folder named `a`. `--suite controller` (Linux) goes from the start page to the
+game with a virtual SDL gamepad only. `--keep` leaves the resulting installation in the output folder.
 
 For the Windows packages, build the desktop image with `--build-arg WINE=1`
 from `debian:13`, run `make-test-releases.sh RELEASES windows` and pass
