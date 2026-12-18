@@ -54,6 +54,7 @@ class Pages {
     Page page_{Page::play};
     bool focus_{true}; // give the main control of a new page the focus
     int step_{0};
+    bool step_chosen_{}; // an installation with its own copy skips the disc page
     bool add_to_menu_{true};
     std::string source_, destination_, locate_, repair_source_;
     std::string selected_version_;

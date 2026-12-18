@@ -47,7 +47,6 @@ using namespace std::chrono_literals;
 struct Arguments {
     fs::path setup;        // a setup program whose packages to install
     fs::path ready_signal; // report to the start program
-    bool continued{};      // the previous launcher is still closing
 };
 
 std::vector<std::string> command_line([[maybe_unused]] int argc, [[maybe_unused]] char **argv) {
@@ -64,25 +63,32 @@ std::vector<std::string> command_line([[maybe_unused]] int argc, [[maybe_unused]
     return result;
 }
 
-// One launcher per user and installation. A second start asks the first one
-// to come forward instead of opening another window.
+// One launcher per user. A second start asks the first one to come forward
+// instead of opening another window. One that is closing, or was killed while
+// the system still writes its data, does not answer; its successor waits for
+// the lock. Leaving without an answer would look like a start that did nothing.
 class SingleInstance {
   public:
-    SingleInstance(const fs::path &user_dir, bool wait) : request_(user_dir / "launcher.raise") {
+    explicit SingleInstance(const fs::path &user_dir) : request_(user_dir / "launcher.raise") {
         fs::create_directories(user_dir);
-        const auto end = std::chrono::steady_clock::now() + (wait ? 10s : 0s);
-        while (true) {
+        const auto end = std::chrono::steady_clock::now() + 30s;
+        std::error_code error;
+        for (bool asked = false;; asked = true) {
             lock_ = platform::FileLock::try_lock(user_dir / "launcher.lock",
                                                  platform::FileLock::Mode::exclusive);
-            if (lock_ || std::chrono::steady_clock::now() >= end)
-                break;
+            if (lock_) {
+                fs::remove(request_, error);
+                return;
+            }
+            if (!asked)
+                platform::write_durable(request_, std::string_view("raise\n"));
+            else if (!fs::exists(request_, error))
+                return; // answered
+            if (std::chrono::steady_clock::now() >= end)
+                throw std::runtime_error("Mini Car Racing is already open but does not answer. "
+                                         "Close it, then start it again.");
             std::this_thread::sleep_for(50ms);
         }
-        std::error_code error;
-        if (lock_)
-            fs::remove(request_, error);
-        else
-            platform::write_durable(request_, std::string_view("raise\n"));
     }
     [[nodiscard]] bool first() const noexcept { return lock_.has_value(); }
     [[nodiscard]] bool asked_to_raise() const {
@@ -105,6 +111,9 @@ struct Video {
                                  "mini-car-racing-launcher");
         // The game owns the controller while this window is hidden.
         (void)SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "0");
+        // The click that activates this window also counts, as in other
+        // programs. The game keeps SDL's default: there it could start a race.
+        (void)SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
         platform::set_video_hints();
         if (!SDL_Init(SDL_INIT_VIDEO))
             fail("no display is available");
@@ -200,7 +209,7 @@ int run(const Arguments &arguments) {
     const auto user_dir = app::user_data_directory();
     if (user_dir.empty())
         throw std::runtime_error("no folder for user data is available");
-    const SingleInstance instance(user_dir, arguments.continued || !arguments.setup.empty());
+    const SingleInstance instance(user_dir);
     app::StartupSignal signal;
     if (!arguments.ready_signal.empty())
         signal = app::StartupSignal(arguments.ready_signal);
@@ -269,7 +278,7 @@ int run(const Arguments &arguments) {
         const bool now_racing = model.playing() && model.session()->state() == GameState::ready;
         if (const auto now = std::chrono::steady_clock::now(); now >= next_raise_check) {
             next_raise_check = now + 500ms;
-            if (instance.asked_to_raise() && !now_racing)
+            if (!quit && instance.asked_to_raise() && !now_racing)
                 window.raise();
         }
         if (now_racing != hidden) {
@@ -306,13 +315,16 @@ int run(const Arguments &arguments) {
             signal.report(app::StartupState::ready, "window");
             model.presented();
         }
-        // Hidden or minimized windows ignore vsync.
-        std::this_thread::sleep_for(SDL_GetWindowFlags(window.get()) & SDL_WINDOW_MINIMIZED ? 100ms
-                                                                                            : 4ms);
+        // Hidden or minimized windows ignore vsync, and a window in the
+        // background needs no smooth cars.
+        const auto flags = SDL_GetWindowFlags(window.get());
+        std::this_thread::sleep_for(flags & SDL_WINDOW_MINIMIZED     ? 100ms
+                                    : flags & SDL_WINDOW_INPUT_FOCUS ? 4ms
+                                                                     : 50ms);
     }
     if (model.relaunch()) {
         const auto program = entry_point(model.root());
-        (void)platform::Process::start({program, {"--continue"}, program.parent_path(), {}});
+        (void)platform::Process::start({program, {}, program.parent_path(), {}});
     }
     return 0;
 }
@@ -340,12 +352,10 @@ int main(int argc, char **argv) {
                 arguments.setup = fs::absolute(value());
             else if (word == "--ready-signal")
                 arguments.ready_signal = fs::absolute(value());
-            else if (word == "--continue")
-                arguments.continued = true;
             else {
                 std::cout
-                    << "Usage: mini-car-racing-launcher [--setup PROGRAM] [--continue]\n"
-                       "         [--ready-signal FILE] [--version | --build-info]\n"
+                    << "Usage: mini-car-racing-launcher [--setup PROGRAM] [--ready-signal FILE]\n"
+                       "         [--version | --build-info]\n"
                        "Opens the Mini Car Racing launcher. Start MiniCarRacing in the\n"
                        "installation folder instead: it also recovers from a failed update.\n";
                 return word == "--help" ? 0 : 2;

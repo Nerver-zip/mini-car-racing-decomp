@@ -17,13 +17,13 @@ Linux:   unpack the archive and run MiniCarRacing-Setup.
 
 Afterwards you can eject the disc and delete any temporary copy of it. The
 game keeps its own copy in data/original inside the installation folder.
-Keep that folder.
+Keep that folder. A newer setup program uses it and does not need the disc.
 
 Requirements
 ------------
-Windows 10 version 1903 or newer, or Windows 11, 64-bit; or an x86-64 Linux with glibc 2.39
-or newer (Ubuntu 24.04, Debian 13, Fedora 40) and X11 or Wayland. A graphics
-driver with OpenGL 3.3. About 600 MB of disk space.
+Windows 10 version 1903 or newer, or Windows 11, 64-bit; or an x86-64 Linux
+with glibc 2.39 or newer (Ubuntu 24.04, Debian 13, Fedora 40) and X11 or
+Wayland. A graphics driver with OpenGL 3.3. About 600 MB of disk space.
 
 Your files
 ----------

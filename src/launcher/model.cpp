@@ -276,6 +276,8 @@ void Model::fail(const std::exception_ptr &error) {
         auto action = again;
         switch (failure.kind) {
         case Kind::missing_source:
+            setup_.has_copy = false; // it looked complete but is not
+            [[fallthrough]];
         case Kind::unsupported_data:
             action = Action::locate_source;
             break;
@@ -329,23 +331,33 @@ void Model::choose_source(fs::path path) {
 void Model::choose_destination(fs::path path) {
     setup_.destination.reset();
     setup_.destination_problem.clear();
+    setup_.has_copy = false;
     try {
-        setup_.destination = plan_destination(path, setup_.source, setup_.needed);
+        // Originals that are already there need no second space.
+        const auto programs = setup_.needed - std::min(setup_.needed, env_.rules.size());
+        auto destination = plan_destination(path, setup_.source, programs);
+        setup_.has_copy = quick_check(env_.rules, app::InstallationPaths{destination.root}).good();
+        if (!setup_.has_copy)
+            destination = plan_destination(path, setup_.source, setup_.needed);
+        setup_.destination = std::move(destination);
     } catch (const std::exception &error) {
         setup_.destination_problem = error.what();
     }
 }
 
 void Model::install() {
-    if (!setup_.originals || !setup_.destination)
+    if (!setup_.ready())
         return;
     // The drive or the free space may have changed since it was chosen.
-    choose_source(setup_.source);
-    if (!setup_.originals || !setup_.destination)
+    if (setup_.originals)
+        choose_source(setup_.source);
+    else
+        choose_destination(fs::path(setup_.destination->root));
+    if (!setup_.ready())
         return;
     retry_ = [this] { install(); };
     const auto result = std::make_shared<std::optional<Installation>>();
-    const SetupRequest request{*setup_.destination, *setup_.originals, env_.bundle, env_.user_dir};
+    const SetupRequest request{*setup_.destination, setup_.originals, env_.bundle, env_.user_dir};
     root_ = request.destination.root;
     begin(
         Work::installing,

@@ -98,6 +98,35 @@ int main() {
     fs::remove_all(media);
 
     {
+        // A newer setup program, long after the disc was given away.
+        auto env = environment({}, "0.2.0");
+        env.bundle = {{pack({Component::launcher, "0.1.0"})}, {pack({})}};
+        Model setup(env);
+        check(setup.setup_mode() && setup.setup().has_copy && setup.setup().ready() &&
+                  !setup.setup().originals,
+              "the installed copy is enough");
+        setup.choose_destination(folder.path / "other");
+        check(setup.setup().destination && !setup.setup().ready(), "another folder needs the disc");
+        setup.choose_destination(root);
+        setup.install();
+        check(idle(setup) && setup.setup().finished, "setup without the disc: " + said(setup));
+
+        const auto stored = root / "data" / "original" / "datfile.dat";
+        auto bytes = get(stored);
+        const auto good = bytes;
+        bytes[100] ^= 1;
+        fs::permissions(stored, fs::perms::owner_write, fs::perm_options::add);
+        put(stored, bytes);
+        Model damaged(env);
+        damaged.install();
+        check(idle(damaged) && !damaged.setup().finished && damaged.notice() &&
+                  damaged.notice()->action == Notice::Action::locate_source &&
+                  !damaged.setup().ready(),
+              "a damaged copy asks for the disc: " + said(damaged));
+        put(stored, good);
+    }
+
+    {
         Model model(environment({}, "0.1.0")); // finds it through the settings
         check(model.start_state() == StartState::ready && model.can_play(), "found again");
         model.settings.check_on_start = false;

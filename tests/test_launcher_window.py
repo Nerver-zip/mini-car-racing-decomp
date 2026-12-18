@@ -4,6 +4,7 @@ Builds a setup program from this build's own programs, then uses it with
 pointer and keyboard. Skips when Xvfb or python-xlib is missing.
 """
 
+import fcntl
 import importlib.util
 import json
 import shutil
@@ -84,6 +85,22 @@ def main() -> None:
         assert launcher.process.returncode == 0, launcher.process.stderr.read().decode()
         assert not list(home.rglob("installation.json")), "closing the window installed something"
         assert not [p for p in home.iterdir() if p.name.startswith("mcr-")], "left files behind"
+
+        # A launcher that is still closing holds the lock and does not answer.
+        user = home / ".local/share/mini-car-racing"
+        with open(user / "launcher.lock", "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            launcher = Launcher(desktop, work / "setup", home, work / "trace")
+            end = time.monotonic() + 20
+            while not (user / "launcher.raise").exists():
+                assert time.monotonic() < end, "the second start did not ask"
+                time.sleep(0.05)
+            time.sleep(1)
+            assert launcher.process.poll() is None, "the second start gave up silently"
+        launcher.trace.page("setup-1", 30)
+        # One that answers keeps its window, and the second start ends.
+        second = subprocess.run([work / "setup"], env=launcher.env, timeout=30)
+        assert second.returncode == 0 and launcher.process.poll() is None
     finally:
         if launcher and launcher.process.poll() is None:
             launcher.process.kill()

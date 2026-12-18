@@ -33,7 +33,9 @@ struct Destination {
 
 struct SetupRequest {
     Destination destination;
-    Originals originals;
+    // Empty when the installation already holds its own copy: a player who
+    // gave the disc away can still run a newer setup program.
+    std::optional<Originals> originals;
     std::vector<PackageSource> packages; // one game, one launcher
     std::filesystem::path user_dir;
 };

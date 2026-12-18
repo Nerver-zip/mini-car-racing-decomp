@@ -937,8 +937,12 @@ void Pages::setup() {
     const float width = content_width();
     if (setup.finished) {
         title("READY TO RACE");
-        paragraph("Your Asphalt Duell files were copied and checked. You can eject the disc, and "
-                  "delete any temporary copy you made of it. The game no longer needs either.");
+        paragraph(setup.originals
+                      ? "Your Asphalt Duell files were copied and checked. You can eject the disc, "
+                        "and delete any temporary copy you made of it. The game no longer needs "
+                        "either."
+                      : "The installed copy of your Asphalt Duell files was checked and is "
+                        "complete. Your saves are as they were.");
         field_label("Installed in");
         paragraph(platform::utf8(setup.destination->root), c.muted);
         paragraph("Keep the \"data\" folder in there: it holds the game's own copy.", c.muted);
@@ -966,6 +970,8 @@ void Pages::setup() {
             browse(Pick::locate, {});
         return;
     }
+    if (!std::exchange(step_chosen_, true) && setup.has_copy)
+        step_ = 1;
     if (step_ == 0) {
         title("YOUR ASPHALT DUELL DISC");
         paragraph("Insert the disc, or choose a folder that holds datfile.dat and "
@@ -1000,8 +1006,12 @@ void Pages::setup() {
             paragraph(setup.source_problem, c.bad);
         else if (setup.originals)
             paragraph("Both files are here.", c.good);
+        else if (setup.has_copy)
+            paragraph(
+                "The installation already holds its own copy. You can go on without the disc.",
+                c.good);
         separator();
-        if (button("Next: where to install", Kind::primary, setup.originals.has_value())) {
+        if (button("Next: where to install", Kind::primary, setup.originals || setup.has_copy)) {
             step_ = 1;
             model_.dismiss_notice();
             destination_.clear();
@@ -1009,8 +1019,13 @@ void Pages::setup() {
         return;
     }
     title("WHERE TO INSTALL");
-    paragraph("About " + megabytes(setup.needed) +
-              " are needed. The game data is copied, so the disc can leave the drive afterwards.");
+    if (setup.has_copy && !setup.originals)
+        paragraph("This folder already holds its own copy of the game data, so you do not need the "
+                  "disc.");
+    else
+        paragraph("About " + megabytes(setup.needed) +
+                  " are needed. The game data is copied, so "
+                  "the disc can leave the drive afterwards.");
     notice();
     if (destination_.empty() && setup.destination)
         destination_ = platform::utf8(setup.destination->root);
@@ -1044,12 +1059,17 @@ void Pages::setup() {
         fact("From", platform::utf8(setup.source));
     if (setup.destination)
         fact("To", platform::utf8(setup.destination->root));
-    if (button("Install", Kind::primary, setup.destination && setup.originals))
+    if (setup.destination && !setup.ready()) {
+        // Another folder than the one that already has the data.
+        if (button("Next: your disc", Kind::primary))
+            step_ = 0;
+    } else if (button("Install", Kind::primary, setup.ready())) {
         model_.install();
+    }
     same_row(button_width("Back"));
     if (button("Back"))
         step_ = 0;
-    if (!setup.source_problem.empty())
+    if (!setup.source_problem.empty() && !setup.has_copy)
         step_ = 0; // the disc went away
 }
 

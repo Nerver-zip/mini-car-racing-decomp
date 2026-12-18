@@ -161,8 +161,13 @@ Installation install(const DataRules &rules, const SetupRequest &request, const 
     std::vector<Manifest> manifests;
     for (const auto &package : request.packages)
         manifests.push_back(read_package(package));
-    if (!full_check(rules, paths, progress).good())
-        import_originals(rules, request.originals, installation, progress);
+    if (!full_check(rules, paths, progress).good()) {
+        if (!request.originals)
+            throw LauncherError(Kind::missing_source,
+                                "The installed copy of your Asphalt Duell files is damaged. Insert "
+                                "the disc, or show where the files are.");
+        import_originals(rules, *request.originals, installation, progress);
+    }
 
     for (std::size_t i = 0; i < request.packages.size(); ++i) {
         const auto &manifest = manifests[i];

@@ -123,6 +123,8 @@ class Model {
         std::string source_problem;
         std::optional<Destination> destination;
         std::string destination_problem;
+        bool has_copy{}; // the destination already holds both originals
+        [[nodiscard]] bool ready() const { return destination && (originals || has_copy); }
         std::uint64_t needed{};
         bool finished{};
     };
