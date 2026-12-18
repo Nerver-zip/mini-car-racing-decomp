@@ -232,7 +232,7 @@ class Player:
 
     def start(self, program: Path | None = None, *words: str):
         self.launcher = self.make(self.desktop, program or self.root / f"MiniCarRacing{EXE}",
-                                  self.home, self.home / "ui.trace", *words, prefix=self.prefix)
+                                  self.home, Path("/dev/shm/ui.trace"), *words, prefix=self.prefix)
         return self.launcher
 
     @property
@@ -870,6 +870,7 @@ def update_storm(player: Player, publisher: Publisher) -> None:
     print(f"     seed {seed}", flush=True)
     random.seed(seed)
     reached = collections.Counter()
+    span = 0.0  # what the first turn needs until the new launcher is chosen
     for turn in range(40):
         publisher.site.bytes_per_second = random.choice((4_000_000, 20_000_000, None))
         launcher = player.start()
@@ -877,8 +878,15 @@ def update_storm(player: Player, publisher: Publisher) -> None:
         launcher.press("VERSIONS")
         launcher.press("Check for updates")
         launcher.press("Update now")
-        delay = random.choice((random.uniform(0.05, 1.5), random.uniform(1.5, 3.0)))
-        time.sleep(delay)
+        pressed = time.monotonic()
+        if span:
+            time.sleep(random.uniform(0.05, 1.5 * span))
+        else:
+            while player.record["launcher"]["active"] == "0.1.0":
+                check(time.monotonic() - pressed < 60, "the update switches")
+                time.sleep(0.02)
+            span = time.monotonic() - pressed
+        delay = time.monotonic() - pressed
         kill_everything(player)
         record = player.record
         chosen = (record["launcher"]["active"], record["game"]["active"])
