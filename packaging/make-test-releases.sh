@@ -36,6 +36,10 @@ for system in $systems; do
         MCR_MIN_LAUNCHER=0.2.0 "$root/packaging/package.sh" "$system"
 done
 cp "$tool" "$out/mcr_release"
+case " $systems " in *" linux "*)
+    run gcc -std=gnu17 -O1 -shared -fPIC -I/opt/sdl3/include -o "$out/virtual-gamepad.so" \
+        "$root/analysis/qa_harness/virtual_gamepad.c" -ldl ;;
+esac
 case " $systems " in *" windows "*)
     "$root/packaging/in-container.sh" "${MCR_WINDOWS_IMAGE:-mcr-mingw:24.04}" \
         x86_64-w64-mingw32-gcc -O1 -static -s -o "$out/broken-start.exe" \

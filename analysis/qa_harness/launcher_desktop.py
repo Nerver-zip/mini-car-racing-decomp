@@ -405,7 +405,8 @@ class SwayDesktop:
         time.sleep(0.4 if self.scale == 1 else 1.5)
         self.key("ctrl+a")
         time.sleep(0.3)
-        subprocess.run(["wtype", "-d", "15", text], env=self.env, check=True)
+        # The window takes a moment to follow the new keyboard.
+        subprocess.run(["wtype", "-s", "300", "-d", "15", text], env=self.env, check=True)
 
     def close_window(self, title: str, program: str | None = None) -> None:
         self._sway(f"[con_id={self._view(title, program)['id']}] kill")

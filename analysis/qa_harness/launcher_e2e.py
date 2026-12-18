@@ -945,10 +945,50 @@ def setup_again(player: Player, publisher: Publisher) -> None:
     player.play("after-setup-again")
 
 
+def controller(player: Player, publisher: Publisher) -> None:
+    """From the start page to a race and back with a (virtual) gamepad only."""
+    buttons = {"A": 0, "B": 1, "UP": 11, "DOWN": 12, "LEFT": 13, "RIGHT": 14}
+    player.close()
+    pipe = player.home / "gamepad"
+    os.mkfifo(pipe)
+    commands = os.open(pipe, os.O_RDWR)
+    player.desktop.env |= {"LD_PRELOAD": "/releases/virtual-gamepad.so",
+                           "MCR_VIRTUAL_GAMEPAD": str(pipe)}
+    trace = player.start().trace
+    trace.page("play", 60)
+    time.sleep(1.0)
+
+    def press(*names: str) -> None:
+        for name in names:
+            for state in (1, 0):
+                os.write(commands, b"%03d%d\n" % (buttons[name], state))
+                time.sleep(0.15)
+            time.sleep(0.25)
+
+    press("LEFT", "DOWN", "A")  # leave the large button, next tab
+    trace.page("picture")
+    press("RIGHT", "RIGHT", "A")
+    time.sleep(0.5)
+    check("mode = borderless" in (player.user / "display.cfg").read_text(),
+          "the controller changes a setting")
+    player.shot("25-controller")
+    press("LEFT", "LEFT", "A")
+    check(trace.read()[0] == "picture", "two steps to the left are the tabs again")
+    press("UP", "A")
+    trace.page("play")
+    press("RIGHT", "A")
+    trace.page("racing", 90)
+    check(bool(player.game()), "the controller starts the game")
+    player.quit_game()
+    trace.page("play", 30)
+    os.close(commands)
+
+
 STEPS = {
     "main": [first_install, plays_offline, update, roll_back, bad_feeds, failed_starts,
              shared_use, repairs],
-    "kills": [installs_over_kills, updates_over_kills],
+    "production": [first_install, plays_offline],  # player downloads, in RELEASES/a
+    "controller": [first_install, controller],  # Linux packages only
     "storm": [installs_over_kills, update_storm],
     "hard": [installs_over_kills, pictures, updates_over_kills, setup_again],
 }
