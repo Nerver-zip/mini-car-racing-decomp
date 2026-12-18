@@ -11,6 +11,13 @@ function(mcr_unit_test source)
   add_test(NAME "${name}" COMMAND ${target})
 endfunction()
 
+mcr_unit_test(core/sha256 mcr_core)
+# Logical, internal and output sizes; display options, file and monitors
+mcr_unit_test(render/presentation mcr_core)
+mcr_unit_test(app/display_settings mcr_core)
+# Durable files, process locks and the launcher's startup report
+mcr_unit_test(platform/files mcr_core)
+mcr_unit_test(app/startup_signal mcr_core)
 # Package data discovery and the GDATA font lookup (synthetic executable)
 mcr_unit_test(app/game_data mcr_core)
 # Non-ASCII narrow file names (the Windows UTF-8 code page manifest)
@@ -232,6 +239,11 @@ add_test(NAME asphalt-duell-msd COMMAND mcr_msd_tests)
 add_executable(mcr_msd_decoder_tests tests/formats/asphalt_duell_msd_decoder_test.cpp)
 target_link_libraries(mcr_msd_decoder_tests PRIVATE mcr_core)
 add_test(NAME asphalt-duell-msd-decoder COMMAND mcr_msd_decoder_tests)
+
+add_executable(mcr_visual_source_tests tests/render/visual_source_test.cpp)
+target_link_libraries(mcr_visual_source_tests PRIVATE mcr_core)
+mcr_enable_warnings(mcr_visual_source_tests)
+add_test(NAME visual-source COMMAND mcr_visual_source_tests)
 
 add_executable(mcr_frontend_image_tests
   tests/formats/asphalt_duell_frontend_image_test.cpp)

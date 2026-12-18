@@ -14,6 +14,99 @@
 
 namespace mcr::render {
 
+void NativeRenderer::Impl::begin_picture(Extent logical) {
+    Extent output;
+    if (!SDL_GetWindowSizeInPixels(window, &output.width, &output.height))
+        sdl_error("could not query drawable size");
+    picture = present_picture(logical, internal_override, output, output_policy.scale);
+    if (picture_framebuffer == 0U) glGenFramebuffers(1, &picture_framebuffer);
+    if (picture_texture == 0U) {
+        glGenTextures(1, &picture_texture);
+        glBindTexture(GL_TEXTURE_2D, picture_texture);
+        const GLint filter = output_policy.sampling == Sampling::linear ? GL_LINEAR : GL_NEAREST;
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    }
+    if (picture_framebuffer == 0U || picture_texture == 0U)
+        throw std::runtime_error("OpenGL race picture allocation failed");
+    glBindFramebuffer(GL_FRAMEBUFFER, picture_framebuffer);
+    if (picture_size != picture.internal) {
+        glBindTexture(GL_TEXTURE_2D, picture_texture);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, picture.internal.width, picture.internal.height,
+                     0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
+                               picture_texture, 0);
+        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+            throw std::runtime_error("OpenGL race picture is incomplete");
+        }
+        picture_size = picture.internal;
+    }
+    picture_active = true;
+    picture_on_window = false;
+    last_viewport_x = last_viewport_y = 0;
+    last_viewport_width = picture.internal.width;
+    last_viewport_height = picture.internal.height;
+    glViewport(0, 0, last_viewport_width, last_viewport_height);
+    glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
+    glClear(GL_COLOR_BUFFER_BIT);
+}
+
+void NativeRenderer::Impl::bind_picture() noexcept {
+    if (!picture_active) return;
+    glBindFramebuffer(GL_FRAMEBUFFER, picture_framebuffer);
+    picture_on_window = false;
+}
+
+void NativeRenderer::Impl::leave_picture() noexcept {
+    if (picture_framebuffer != 0U) glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    picture_active = false;
+}
+
+void NativeRenderer::Impl::place_picture_on_window() {
+    if (!picture_active || picture_on_window) return;
+    // The window may have changed since the picture was composed.
+    Extent output;
+    if (!SDL_GetWindowSizeInPixels(window, &output.width, &output.height))
+        sdl_error("could not query drawable size");
+    picture.output = place_picture(picture.logical, output, output_policy.scale);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    picture_on_window = true;
+    if (picture.output.empty()) return; // minimized
+    glViewport(0, 0, output.width, output.height);
+    glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    // GL counts rows from the bottom.
+    glViewport(picture.output.x, output.height - picture.output.y - picture.output.height,
+               picture.output.width, picture.output.height);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_CULL_FACE);
+    glDepthMask(GL_FALSE);
+    glUseProgram(scanline_frame_program);
+    glUniform1i(glGetUniformLocation(scanline_frame_program, "uFrame"), 0);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, picture_texture);
+    glBindVertexArray(texture_vao);
+    constexpr std::array<TextureVertex, 4> quad{{
+        {{-1.0F, -1.0F}, {0.0F, 0.0F}},
+        {{1.0F, -1.0F}, {1.0F, 0.0F}},
+        {{1.0F, 1.0F}, {1.0F, 1.0F}},
+        {{-1.0F, 1.0F}, {0.0F, 1.0F}},
+    }};
+    glBindBuffer(GL_ARRAY_BUFFER, texture_vbo);
+    glBufferSubData(GL_ARRAY_BUFFER, 0,
+                    static_cast<GLsizeiptr>(quad.size() * sizeof(TextureVertex)), quad.data());
+    draw_elements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, nullptr);
+    glBindVertexArray(0);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glUseProgram(0);
+    glDepthMask(GL_TRUE);
+    glEnable(GL_DEPTH_TEST);
+}
+
 void NativeRenderer::Impl::draw_background(int x, int y, int width, int height) {
     if (background_texture == 0U) return;
     glUseProgram(scanline_frame_program);
@@ -246,6 +339,7 @@ void NativeRenderer::draw_screen_overlay_rgb565_alpha(std::size_t width, std::si
     }
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
 
+    impl_->bind_picture();
     glViewport(impl_->last_viewport_x, impl_->last_viewport_y, impl_->last_viewport_width,
                impl_->last_viewport_height);
     glDisable(GL_DEPTH_TEST);
@@ -283,27 +377,11 @@ void NativeRenderer::draw_screen_overlay_rgb565_alpha(std::size_t width, std::si
 }
 
 void NativeRenderer::begin_letterboxed_frame(std::size_t image_width, std::size_t image_height) {
-    if (image_width == 0U || image_height == 0U) {
-        throw std::invalid_argument("letterboxed frame has no size");
-    }
+    constexpr std::size_t limit = 16384U;
+    if (image_width == 0U || image_height == 0U || image_width > limit || image_height > limit)
+        throw std::invalid_argument("letterboxed frame has no usable size");
     impl_->make_current();
-    int width = 0;
-    int height = 0;
-    if (!SDL_GetWindowSizeInPixels(impl_->window, &width, &height))
-        Impl::sdl_error("could not query drawable size");
-    width = std::max(width, 1);
-    height = std::max(height, 1);
-    const double scale = std::min(static_cast<double>(width) / static_cast<double>(image_width),
-                                  static_cast<double>(height) / static_cast<double>(image_height));
-    impl_->last_viewport_width =
-        std::max(1, static_cast<int>(std::lround(scale * static_cast<double>(image_width))));
-    impl_->last_viewport_height =
-        std::max(1, static_cast<int>(std::lround(scale * static_cast<double>(image_height))));
-    impl_->last_viewport_x = (width - impl_->last_viewport_width) / 2;
-    impl_->last_viewport_y = (height - impl_->last_viewport_height) / 2;
-    glViewport(0, 0, width, height);
-    glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    impl_->begin_picture({static_cast<int>(image_width), static_cast<int>(image_height)});
 }
 
 void NativeRenderer::draw_screen_overlay_rgba(std::size_t width, std::size_t height,
@@ -360,6 +438,7 @@ void NativeRenderer::draw_screen_overlay_rgba(std::size_t width, std::size_t hei
     }
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
 
+    impl_->bind_picture();
     glViewport(impl_->last_viewport_x, impl_->last_viewport_y, impl_->last_viewport_width,
                impl_->last_viewport_height);
     glDisable(GL_DEPTH_TEST);

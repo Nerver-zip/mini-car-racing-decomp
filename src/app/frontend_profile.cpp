@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <fstream>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <system_error>
@@ -280,6 +281,22 @@ std::optional<formats::AsphaltDuellSaveFile> read_frontend_profile(
         stream.peek() != std::char_traits<char>::eof() || !stream.eof())
         return std::nullopt;
     return formats::AsphaltDuellSaveFile::load(content);
+}
+
+std::filesystem::path profile_schema_file(const std::filesystem::path& profile) {
+    auto path = profile;
+    path += ".schema";
+    return path;
+}
+
+int read_profile_schema(const std::filesystem::path& profile) {
+    std::error_code error;
+    const auto path = profile_schema_file(profile);
+    if (!std::filesystem::exists(path, error)) return 1;
+    std::ifstream stream(path);
+    int schema{};
+    // Unreadable counts as newer than any build: protect the progress.
+    return stream >> schema && schema >= 1 ? schema : std::numeric_limits<int>::max();
 }
 
 bool write_frontend_profile(const std::filesystem::path& path,

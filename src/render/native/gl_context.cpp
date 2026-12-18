@@ -1,5 +1,6 @@
 #include "renderer_impl.hpp"
 
+#include "mcr/platform/sdl_hints.hpp"
 #include "mcr/render/native_gl_config.hpp"
 
 #include <SDL3/SDL.h>
@@ -195,7 +196,9 @@ void NativeRenderer::Impl::sdl_error(const char *action) {
     throw std::runtime_error(std::string(action) + ": " + SDL_GetError());
 }
 
-NativeRenderer::Impl::Impl(const NativeRendererConfig &config) {
+NativeRenderer::Impl::Impl(const NativeRendererConfig &config)
+    : internal_override(config.internal), output_policy(config.output) {
+    platform::set_video_hints();
     if (!SDL_Init(SDL_INIT_VIDEO)) sdl_error("SDL video initialization failed");
     try {
         if (!configure_native_gl()) {
@@ -295,6 +298,8 @@ void NativeRenderer::Impl::cleanup() noexcept {
     if (scanline_frame_texture != 0U) glDeleteTextures(1, &scanline_frame_texture);
     if (screen_overlay_texture != 0U) glDeleteTextures(1, &screen_overlay_texture);
     if (background_texture != 0U) glDeleteTextures(1, &background_texture);
+    if (picture_texture != 0U) glDeleteTextures(1, &picture_texture);
+    if (picture_framebuffer != 0U) glDeleteFramebuffers(1, &picture_framebuffer);
     if (scanline_frame_program != 0U) glDeleteProgram(scanline_frame_program);
     if (texture_program != 0U) glDeleteProgram(texture_program);
     if (mesh_program != 0U) glDeleteProgram(mesh_program);

@@ -191,35 +191,44 @@ void NativeRenderer::draw(const OrbitCamera &camera, const NativeFrameOptions &o
     const auto width = std::max(options.width, 1);
     const auto height = std::max(options.height, 1);
     const auto main_width = options.show_texture_atlas ? std::max(width * 3 / 4, 1) : width;
+    const bool scanline =
+        (options.native_scanline_preview || options.race_projection_preview) && !options.wireframe;
     auto viewport_x = 0;
     auto viewport_y = 0;
     auto viewport_width = main_width;
     auto viewport_height = height;
-    if (impl_->background_texture != 0U) {
-        const auto raster_aspect = static_cast<double>(impl_->background_width) /
-                                   static_cast<double>(impl_->background_height);
-        const auto region_aspect = static_cast<double>(main_width) / static_cast<double>(height);
-        if (region_aspect > raster_aspect) {
-            viewport_width = std::max(
-                1, static_cast<int>(std::lround(static_cast<double>(height) * raster_aspect)));
-            viewport_x = (main_width - viewport_width) / 2;
-        } else {
-            viewport_height = std::max(
-                1, static_cast<int>(std::lround(static_cast<double>(main_width) / raster_aspect)));
-            viewport_y = (height - viewport_height) / 2;
+    // A race or car-picker picture has a fixed size: compose it there and scale
+    // it once when it reaches the window. The other views follow the window.
+    const bool fixed_picture =
+        scanline && (options.race_projection_preview || options.picker_vehicle_projection);
+    if (impl_->background_texture != 0U && fixed_picture && !options.show_texture_atlas) {
+        impl_->begin_picture({static_cast<int>(impl_->background_width),
+                              static_cast<int>(impl_->background_height)});
+        viewport_width = impl_->last_viewport_width;
+        viewport_height = impl_->last_viewport_height;
+    } else {
+        impl_->leave_picture();
+        if (impl_->background_texture != 0U) {
+            const auto view = place_picture({static_cast<int>(impl_->background_width),
+                                             static_cast<int>(impl_->background_height)},
+                                            {main_width, height}, impl_->output_policy.scale);
+            viewport_x = view.x;
+            viewport_y = height - view.y - view.height;
+            viewport_width = view.width;
+            viewport_height = view.height;
         }
+        impl_->last_viewport_x = viewport_x;
+        impl_->last_viewport_y = viewport_y;
+        impl_->last_viewport_width = viewport_width;
+        impl_->last_viewport_height = viewport_height;
+        glViewport(0, 0, width, height);
+        // Around a race picture the bars are black, like the menus'.
+        if (impl_->background_texture != 0U)
+            glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
+        else
+            glClearColor(0.055F, 0.070F, 0.090F, 1.0F);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     }
-    impl_->last_viewport_x = viewport_x;
-    impl_->last_viewport_y = viewport_y;
-    impl_->last_viewport_width = viewport_width;
-    impl_->last_viewport_height = viewport_height;
-    glViewport(0, 0, width, height);
-    // Around a race picture the bars are black, like the menus'.
-    if (impl_->background_texture != 0U)
-        glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
-    else
-        glClearColor(0.055F, 0.070F, 0.090F, 1.0F);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     impl_->draw_background(viewport_x, viewport_y, viewport_width, viewport_height);
     if (impl_->background_texture != 0U) glClear(GL_DEPTH_BUFFER_BIT);
     glViewport(viewport_x, viewport_y, viewport_width, viewport_height);
@@ -237,8 +246,7 @@ void NativeRenderer::draw(const OrbitCamera &camera, const NativeFrameOptions &o
     }
     impl_->scanline_native_viewport_clipping_succeeded =
         options.race_projection_preview ? impl_->race_projection_clipping_succeeded : false;
-    impl_->last_draw_was_scanline =
-        (options.native_scanline_preview || options.race_projection_preview) && !options.wireframe;
+    impl_->last_draw_was_scanline = scanline;
     if (impl_->last_draw_was_scanline) {
         impl_->draw_scanline_preview(
             mvp, camera, options.race_projection_preview ? &*impl_->race_projection : nullptr,
@@ -302,6 +310,10 @@ void NativeRenderer::draw(const OrbitCamera &camera, const NativeFrameOptions &o
 
 void NativeRenderer::present() {
     impl_->make_current();
+    impl_->place_picture_on_window();
+    // The swap leaves the back buffer undefined; a repeated present or a
+    // later read places the picture again.
+    impl_->picture_on_window = false;
     if (!impl_->profiling_enabled) {
         SDL_GL_SwapWindow(impl_->window);
         return;
@@ -329,27 +341,53 @@ NativeRenderProfile NativeRenderer::render_profile() {
     return result;
 }
 
+namespace {
+
+// The bound framebuffer, top row first.
+std::vector<std::uint8_t> read_bound_rgba(Extent size, GLenum buffer) {
+    std::vector<std::uint8_t> result(static_cast<std::size_t>(size.width) * size.height * 4U);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glReadBuffer(buffer);
+    glReadPixels(0, 0, size.width, size.height, GL_RGBA, GL_UNSIGNED_BYTE, result.data());
+    glPixelStorei(GL_PACK_ALIGNMENT, 4);
+    if (glGetError() != GL_NO_ERROR) throw std::runtime_error("OpenGL frame read failed");
+    const auto row_bytes = static_cast<std::size_t>(size.width) * 4U;
+    for (int row = 0; row < size.height / 2; ++row) {
+        const auto top = static_cast<std::ptrdiff_t>(row) * static_cast<std::ptrdiff_t>(row_bytes);
+        const auto bottom = static_cast<std::ptrdiff_t>(size.height - row - 1) *
+                            static_cast<std::ptrdiff_t>(row_bytes);
+        std::swap_ranges(result.begin() + top,
+                         result.begin() + top + static_cast<std::ptrdiff_t>(row_bytes),
+                         result.begin() + bottom);
+    }
+    return result;
+}
+
+} // namespace
+
 std::vector<std::uint8_t> NativeRenderer::read_rgba(int &width, int &height) {
     impl_->make_current();
+    impl_->place_picture_on_window();
     if (!SDL_GetWindowSizeInPixels(impl_->window, &width, &height))
         Impl::sdl_error("could not query drawable size");
     width = std::max(width, 1);
     height = std::max(height, 1);
-    std::vector<std::uint8_t> result(static_cast<std::size_t>(width) * height * 4U);
-    glPixelStorei(GL_PACK_ALIGNMENT, 1);
-    glReadBuffer(GL_BACK);
-    glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, result.data());
-    glPixelStorei(GL_PACK_ALIGNMENT, 4);
-    if (glGetError() != GL_NO_ERROR) throw std::runtime_error("OpenGL back-buffer read failed");
-    const auto row_bytes = static_cast<std::size_t>(width) * 4U;
-    for (int row = 0; row < height / 2; ++row) {
-        const auto top = static_cast<std::size_t>(row) * row_bytes;
-        const auto bottom = static_cast<std::size_t>(height - row - 1) * row_bytes;
-        for (std::size_t column = 0; column < row_bytes; ++column)
-            std::swap(result[top + column], result[bottom + column]);
-    }
-    return result;
+    if (impl_->picture_framebuffer != 0U) glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    return read_bound_rgba({width, height}, GL_BACK);
 }
+
+std::vector<std::uint8_t> NativeRenderer::read_picture_rgba(int &width, int &height) {
+    if (!impl_->picture_active) return read_rgba(width, height);
+    impl_->make_current();
+    glBindFramebuffer(GL_FRAMEBUFFER, impl_->picture_framebuffer);
+    width = impl_->picture.internal.width;
+    height = impl_->picture.internal.height;
+    auto pixels = read_bound_rgba(impl_->picture.internal, GL_COLOR_ATTACHMENT0);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    return pixels;
+}
+
+Presentation NativeRenderer::presentation() const noexcept { return impl_->picture; }
 
 std::size_t NativeRenderer::read_geometry_coverage_pixels(int width, int height) {
     impl_->make_current();

@@ -14,42 +14,11 @@
 
 namespace mcr::app::frontend {
 
-Menu::Renderer Menu::create_renderer(SDL_Window *window) {
-    Renderer renderer(SDL_CreateRenderer(window, nullptr), SDL_DestroyRenderer);
-    if (renderer == nullptr) {
-        throw std::runtime_error("could not create frontend renderer: " +
-                                 std::string(SDL_GetError()));
-    }
-    if (!SDL_SetRenderDrawBlendMode(renderer.get(), SDL_BLENDMODE_BLEND)) {
-        throw std::runtime_error("could not enable frontend alpha drawing: " +
-                                 std::string(SDL_GetError()));
-    }
-    if (!SDL_SetRenderLogicalPresentation(renderer.get(), render::frontend_width,
-                                          render::frontend_height,
-                                          SDL_LOGICAL_PRESENTATION_LETTERBOX)) {
-        throw std::runtime_error("could not set 640x480 frontend canvas: " +
-                                 std::string(SDL_GetError()));
-    }
-    return renderer;
-}
-
-Menu::Texture Menu::create_canvas(SDL_Renderer *renderer) {
-    Texture canvas_texture(SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
-                                             SDL_TEXTUREACCESS_STREAMING, render::frontend_width,
-                                             render::frontend_height),
-                           SDL_DestroyTexture);
-    if (!canvas_texture || !SDL_SetTextureScaleMode(canvas_texture.get(), SDL_SCALEMODE_NEAREST)) {
-        throw std::runtime_error("could not create frontend canvas texture");
-    }
-    return canvas_texture;
-}
-
-Menu::Menu(SDL_Window *window, SDL_Renderer *renderer, const MenuAssets &media,
+Menu::Menu(Screen &screen, const MenuAssets &media,
            FrontendNavigationState &state, RaceSession &races, NetworkGame &network,
            std::size_t &capture_sequence_index, std::function<void()> persist)
-    : window(window), media(media), state(state), races(races), network(network),
-      capture_sequence_index(capture_sequence_index), persist(std::move(persist)),
-      renderer(renderer), canvas_texture(create_canvas(renderer)) {
+    : screen(screen), window(screen.window()), media(media), state(state), races(races), network(network),
+      capture_sequence_index(capture_sequence_index), persist(std::move(persist)) {
     // The game hides the system pointer and draws its own on top of every
     // screen. Captures leave it out unless a QA frame is fixed.
     (void)SDL_HideCursor();
@@ -59,7 +28,6 @@ Menu::Menu(SDL_Window *window, SDL_Renderer *renderer, const MenuAssets &media,
 
 Menu::~Menu() {
     vehicle_preview.reset();
-    canvas_texture.reset();
     if (text_input_active) (void)SDL_StopTextInput(window);
 }
 
@@ -104,7 +72,7 @@ Menu::Result Menu::run(bool play_intro, FrontendPixels scene) {
         std::optional<std::filesystem::path> intro_capture_sequence;
         if (capture_sequence) intro_capture_sequence = capture_sequence_env;
         const auto result = play_native_intro(
-            renderer, audio_backend, media.intro_media, media.intro_container,
+            screen, audio_backend, media.intro_media, media.intro_container,
             state.sound_volume, intro_capture, intro_capture_sequence, capture_sequence_index);
         if (result != IntroEnd::quit) {
             play_sound(media.slide_sound);
@@ -167,8 +135,12 @@ Menu::Result Menu::run(bool play_intro, FrontendPixels scene) {
         bool pointer_moved = tick && mouse.has_value();
         if (event.type == SDL_EVENT_MOUSE_MOTION || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
             SDL_Event logical = event;
-            (void)SDL_ConvertEventToRenderCoordinates(renderer, &logical);
-            mouse = logical.type == SDL_EVENT_MOUSE_MOTION
+            const bool on_picture = screen.locate(logical);
+            // The drawn pointer lives in the picture. Over the bars the
+            // system pointer takes over, so it never seems to vanish.
+            (void)(on_picture ? SDL_HideCursor() : SDL_ShowCursor());
+            if (!on_picture) mouse.reset();
+            else mouse = logical.type == SDL_EVENT_MOUSE_MOTION
                         ? std::pair{static_cast<int>(logical.motion.x),
                                     static_cast<int>(logical.motion.y)}
                         : std::pair{static_cast<int>(logical.button.x),

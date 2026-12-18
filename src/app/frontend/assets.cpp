@@ -1,5 +1,6 @@
 #include "assets.hpp"
 
+#include "mcr/app/frontend_scene.hpp"
 #include "mcr/app/frontend_vehicle_tables.hpp"
 #include "mcr/formats/asphalt_duell_hud_sprite.hpp"
 #include "mcr/formats/datfile_index.hpp"
@@ -62,43 +63,6 @@ constexpr std::array<std::size_t, std::tuple_size_v<MenuAssets::Scenes>> scene_r
     file.read(reinterpret_cast<char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
     if (!file) throw std::runtime_error("could not read " + path.string());
     return bytes;
-}
-
-[[nodiscard]] std::pair<formats::DatfileIndex, std::vector<std::byte>>
-load_main_menu_image(const std::filesystem::path &path) {
-    std::ifstream file(path, std::ios::binary | std::ios::ate);
-    if (!file) throw std::runtime_error("could not open DAT file: " + path.string());
-    const auto end = file.tellg();
-    if (end < 0) throw std::runtime_error("could not size DAT file: " + path.string());
-    file.seekg(0);
-    std::array<std::byte, formats::datfile_index_size> index_bytes{};
-    file.read(reinterpret_cast<char *>(index_bytes.data()),
-              static_cast<std::streamsize>(index_bytes.size()));
-    if (!file) throw std::runtime_error("could not read DAT index: " + path.string());
-    const auto parsed = formats::parse_datfile_index(index_bytes, static_cast<std::uint64_t>(end));
-    const auto *index = std::get_if<formats::DatfileIndex>(&parsed);
-    if (index == nullptr) throw std::runtime_error("DAT index failed bounds validation");
-    const auto extent = index->entry(140U);
-    if (!extent) throw std::runtime_error("main menu resource 140 is outside the DAT index");
-    std::vector<std::byte> bytes(extent->length);
-    file.clear();
-    file.seekg(extent->offset);
-    file.read(reinterpret_cast<char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-    if (!file) throw std::runtime_error("could not read main menu resource 140");
-    return {*index, std::move(bytes)};
-}
-
-[[nodiscard]] formats::FrontendImage load_frontend_scene(const std::filesystem::path &path,
-                                                         std::size_t resource_id) {
-    const auto encoded = load_dat_resource(path, resource_id, 8U * 1024U * 1024U);
-    const auto decoded = formats::decode_asphalt_duell_frontend_image(encoded);
-    const auto *image = std::get_if<formats::FrontendImage>(&decoded);
-    if (image == nullptr || image->width != render::frontend_width ||
-        image->height != render::frontend_height) {
-        throw std::runtime_error("DAT scene resource " + std::to_string(resource_id) +
-                                 " is not a supported 640x480 image");
-    }
-    return *image;
 }
 
 [[nodiscard]] audio::AudioClip load_frontend_sound(const std::filesystem::path &dat_path,
@@ -187,22 +151,15 @@ load_bank_art(const std::filesystem::path &path, std::size_t resource_id, std::s
     return frames;
 }
 
-MenuAssets::Scenes load_scenes(const std::filesystem::path &dat_path) {
-    const auto [index, encoded_background] = load_main_menu_image(dat_path);
-    (void)index;
-    const auto decoded_background =
-        formats::decode_asphalt_duell_frontend_image(encoded_background);
-    const auto *background = std::get_if<formats::FrontendImage>(&decoded_background);
-    if (background == nullptr || background->width != render::frontend_width ||
-        background->height != render::frontend_height) {
-        throw std::runtime_error("DAT resource 140 is not a supported 640x480 scene");
-    }
+MenuAssets::Scenes load_scenes(const std::filesystem::path &dat_path,
+                               render::VisualSource *visuals) {
     // Resource assignments are based on English capture pixel comparisons;
     // overlays, live previews, and unmatched states remain separate work.
     MenuAssets::Scenes scenes{};
-    scenes[0] = *background;
-    for (std::size_t i = 1; i < scenes.size(); ++i) {
-        scenes[i] = load_frontend_scene(dat_path, scene_resource_ids[i]);
+    for (std::size_t i = 0; i < scenes.size(); ++i) {
+        const auto id = scene_resource_ids[i];
+        scenes[i] = decode_frontend_scene(load_dat_resource(dat_path, id, 8U * 1024U * 1024U),
+                                          static_cast<std::uint32_t>(id), visuals);
     }
     return scenes;
 }
@@ -275,9 +232,9 @@ FrontendComposeAssets FrontendArt::assets() const {
     return result;
 }
 
-MenuAssets::MenuAssets(const std::filesystem::path &dat,
-                       const std::filesystem::path &system_font8_path)
-    : dat_path(dat), scenes(load_scenes(dat)), art(dat) {
+MenuAssets::MenuAssets(const GameFiles &files, render::VisualSource *visuals)
+    : dat_path(files.dat), executable_path(files.executable), scenes(load_scenes(files.dat, visuals)),
+      art(files.dat) {
     auto pointer_art = render::decode_frontend_pointer(
         load_dat_resource(dat_path, render::frontend_pointer_resource_id, 64U * 1024U));
     if (!pointer_art) throw std::runtime_error("DAT pointer sprite is invalid");
@@ -299,20 +256,20 @@ MenuAssets::MenuAssets(const std::filesystem::path &dat,
         if (!sprite) throw std::runtime_error("DAT course preview sprite is invalid");
         course_sprites[i] = std::move(*sprite);
     }
-    const auto font_bytes = read_file(system_font8_path, 64U * 1024U);
+    const auto font_bytes = read_file(files.font8, 64U * 1024U);
     auto decoded_font = formats::decode_system_font(font_bytes);
     if (!decoded_font) {
         throw std::runtime_error("could not decode native system font: " +
-                                 system_font8_path.string());
+                                 files.font8.string());
     }
     font = std::move(*decoded_font);
     // FONT6 sits next to FONT8 in the extracted resources; without it the
     // small captions fall back to FONT8.
-    auto small_name = system_font8_path.filename().string();
+    auto small_name = files.font8.filename().string();
     if (const auto digit = small_name.rfind('8'); digit != std::string::npos) {
         small_name[digit] = '6';
     }
-    const auto small_path = system_font8_path.parent_path() / small_name;
+    const auto small_path = files.font8.parent_path() / small_name;
     if (std::filesystem::is_regular_file(small_path)) {
         small_font = formats::decode_system_font(read_file(small_path, 64U * 1024U));
     }

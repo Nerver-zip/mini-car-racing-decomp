@@ -15,20 +15,30 @@ add_library(mcr_core STATIC
   src/app/frontend/race_actions.cpp
   src/app/frontend/setup_actions.cpp
   src/app/frontend_garage.cpp
+  src/app/display_settings.cpp
+  src/app/build_info.cpp
   src/app/game_data.cpp
+  src/app/installation.cpp
+  src/app/startup_signal.cpp
   src/app/frontend_profile.cpp
   src/audio/audio_clip.cpp
   src/audio/audio_mixer.cpp
   src/audio/combat_cues.cpp
   src/audio/race_audio_controls.cpp
   src/audio/race_voice.cpp
+  src/core/sha256.cpp
   src/core/version.cpp
+  src/platform/file_lock.cpp
+  src/platform/files.cpp
+  src/platform/process.cpp
   src/simulation/deterministic_math.cpp
   src/formats/asphalt_duell_record_chain.cpp
   src/formats/asphalt_duell_resource139.cpp
   src/formats/asphalt_duell_mesh_payload.cpp
   src/formats/asphalt_duell_course.cpp
+  src/app/frontend_scene.cpp
   src/formats/asphalt_duell_frontend_image.cpp
+  src/render/visual_source.cpp
   src/formats/asphalt_duell_bm15_sprite_bank.cpp
   src/formats/asphalt_duell_destruction_mesh.cpp
   src/formats/asphalt_duell_minimap.cpp
@@ -41,7 +51,14 @@ add_library(mcr_core STATIC
   src/formats/datfile_index.cpp
 )
 target_include_directories(mcr_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+# Half a gigabyte is hashed per installation; unoptimized that takes minutes.
+if(NOT MSVC)
+  set_property(SOURCE src/core/sha256.cpp APPEND PROPERTY COMPILE_OPTIONS -O2)
+endif()
 set(MCR_BUILD_REVISION "" CACHE STRING "Revision appended to the version (package builds)")
+set(MCR_GAME_VERSION "${PROJECT_VERSION}" CACHE STRING "Game release version (SemVer)")
+set_property(SOURCE src/core/version.cpp APPEND PROPERTY
+  COMPILE_DEFINITIONS "MCR_GAME_VERSION=\"${MCR_GAME_VERSION}\"")
 if(MCR_BUILD_REVISION)
   set_property(SOURCE src/core/version.cpp APPEND PROPERTY
     COMPILE_DEFINITIONS "MCR_BUILD_REVISION=\"${MCR_BUILD_REVISION}\"")
@@ -139,7 +156,12 @@ target_include_directories(mcr_vehicle_render_data
 target_link_libraries(mcr_vehicle_render_data PUBLIC mcr_core)
 target_compile_features(mcr_vehicle_render_data PUBLIC cxx_std_20)
 
-mcr_enable_warnings(mcr_core mcr_vehicle_simulation mcr_vehicle_render_data)
+# Opens everything the game takes from the player's own files. Shared by
+# `mini-car-racing --check-data` and the launcher's installer.
+add_library(mcr_original_resources STATIC src/app/original_resources.cpp)
+target_link_libraries(mcr_original_resources PUBLIC mcr_vehicle_render_data)
+
+mcr_enable_warnings(mcr_core mcr_vehicle_simulation mcr_vehicle_render_data mcr_original_resources)
 
 
 # The portable session is always available, including to headless checks.

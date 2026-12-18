@@ -64,7 +64,7 @@ void OriginalDrive::capture(const std::filesystem::path &directory,
     drive.render_frame(state.tick, false);
     int width{};
     int height{};
-    const auto rgba = viewer.renderer.read_rgba(width, height);
+    const auto rgba = viewer.renderer.read_picture_rgba(width, height);
     write_ppm(directory /
                   ("race" + std::to_string(race) + "_" + std::to_string(race_tick) + ".ppm"),
               width, height, rgba);

@@ -101,6 +101,16 @@ struct NativeRenderer::Impl {
     GLuint background_texture{};
     std::size_t background_width{};
     std::size_t background_height{};
+    // A race frame is composed here once, then scaled into the window.
+    // Diagnostic 3D views draw straight to the window instead.
+    GLuint picture_framebuffer{};
+    GLuint picture_texture{};
+    Extent picture_size{}; // allocated pixels
+    Extent internal_override{};
+    OutputPolicy output_policy{};
+    Presentation picture{};
+    bool picture_active{};
+    bool picture_on_window{};
     int last_viewport_x{};
     int last_viewport_y{};
     int last_viewport_width{};
@@ -165,6 +175,11 @@ struct NativeRenderer::Impl {
     [[nodiscard]] int begin_gpu_draw_query() noexcept;
     void end_gpu_draw_query(int index) noexcept;
     void draw_elements(GLenum mode, GLsizei count, GLenum type, const void *indices) noexcept;
+    void begin_picture(Extent logical);
+    void bind_picture() noexcept;
+    // Scale the picture into the window's back buffer, once per change.
+    void place_picture_on_window();
+    void leave_picture() noexcept;
     void draw_background(int x, int y, int width, int height);
     [[nodiscard]] std::unique_ptr<GpuScene> make_scene(const VehicleMesh &mesh,
                                                        const DiagnosticMaterial &material);

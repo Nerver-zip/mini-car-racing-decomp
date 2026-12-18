@@ -148,12 +148,78 @@ bool letterbox_follows_window_size() {
            red(390, 250) == 255U;
 }
 
+// The same race picture under each policy, at exact pixels. A denser internal
+// target must not move it.
+bool output_policies_place_the_picture() {
+    using namespace mcr::render;
+    struct Case {
+        OutputPolicy output;
+        Extent internal;
+        Viewport expected;
+    };
+    const std::array cases{
+        Case{{ScalePolicy::fit, Sampling::nearest}, {}, {12, 0, 776, 582}},
+        Case{{ScalePolicy::integer, Sampling::nearest}, {}, {80, 51, 640, 480}},
+        Case{{ScalePolicy::fit, Sampling::linear}, {1280, 960}, {12, 0, 776, 582}},
+    };
+    // Left half red, right half green, and a blue HUD mark in one corner.
+    std::vector<std::uint16_t> background(640U * 480U);
+    for (std::size_t i = 0; i < background.size(); ++i)
+        background[i] = i % 640U < 320U ? 0xf800U : 0x07e0U;
+    std::vector<std::uint16_t> hud(640U * 480U);
+    for (std::size_t y = 464U; y < 480U; ++y)
+        for (std::size_t x = 624U; x < 640U; ++x) hud[y * 640U + x] = 0x001fU;
+    for (const auto &c : cases) {
+        NativeRendererConfig config{"MCR output policy", 800, 582};
+        config.output = c.output;
+        config.internal = c.internal;
+        NativeRenderer renderer(config);
+        renderer.present();
+        (void)SDL_SyncWindow(renderer.window());
+        renderer.replace_background_rgb565(640U, 480U, background);
+        renderer.begin_letterboxed_frame(640U, 480U);
+        renderer.draw_screen_overlay_rgb565(640U, 480U, background);
+        renderer.draw_screen_overlay_rgb565(640U, 480U, hud);
+        int width = 0, height = 0;
+        const auto pixels = renderer.read_rgba(width, height);
+        if (width != 800 || height != 582) return false;
+        const auto shown = renderer.presentation();
+        const auto is = [&](int x, int y, std::array<std::uint8_t, 3> rgb) {
+            const auto at = (static_cast<std::size_t>(y) * width + x) * 4U;
+            return std::abs(pixels[at] - rgb[0]) < 9 && std::abs(pixels[at + 1U] - rgb[1]) < 9 &&
+                   std::abs(pixels[at + 2U] - rgb[2]) < 9;
+        };
+        const auto v = c.expected;
+        const bool exact =
+            shown.output == v && shown.logical == Extent{640, 480} &&
+            is(v.x - 1, 300, {0, 0, 0}) && is(v.x + v.width, 300, {0, 0, 0}) &&
+            is(v.x, v.y, {255, 0, 0}) && is(v.x + v.width / 2 - 3, 300, {255, 0, 0}) &&
+            is(v.x + v.width / 2 + 3, 300, {0, 255, 0}) &&
+            is(v.x + v.width - 1, v.y + v.height - 1, {0, 0, 255}) &&
+            is(v.x + v.width - 1, v.y + v.height - 22, {0, 255, 0});
+        int picture_width = 0, picture_height = 0;
+        (void)renderer.read_picture_rgba(picture_width, picture_height);
+        const auto internal = c.internal.empty() ? Extent{640, 480} : c.internal;
+        if (!exact || Extent{picture_width, picture_height} != internal) {
+            std::cerr << "picture at " << shown.output.x << ',' << shown.output.y << ' '
+                      << shown.output.width << 'x' << shown.output.height << " internal "
+                      << picture_width << 'x' << picture_height << '\n';
+            return false;
+        }
+    }
+    return true;
+}
+
 }  // namespace
 
 int main() {
     try {
         if (!frontend_race_reuses_window()) {
             std::cerr << "frontend/race window transition failed\n";
+            return 1;
+        }
+        if (!output_policies_place_the_picture()) {
+            std::cerr << "output policy placed the race picture wrongly\n";
             return 1;
         }
         if (!letterbox_follows_window_size()) {

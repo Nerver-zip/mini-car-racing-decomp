@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(MiniCarRacingDecomp VERSION 0.1.0 LANGUAGES CXX)
+project(MiniCarRacingDecomp VERSION 0.2.0 LANGUAGES CXX)
 
 option(MCR_BUILD_TESTS "Build verification tests" ON)
 option(MCR_BUILD_VIEWER "Build the SDL3/OpenGL native vehicle viewer" ON)
@@ -33,7 +33,7 @@ include(cmake/Portable.cmake)
 include(cmake/Tools.cmake)
 
 add_executable(mini-car-racing src/app/main.cpp)
-target_link_libraries(mini-car-racing PRIVATE mcr_core mcr_vehicle_simulation)
+target_link_libraries(mini-car-racing PRIVATE mcr_core mcr_original_resources mcr_vehicle_simulation)
 if(WIN32)
   # Player build: no console window. main() reattaches to a parent console.
   set_target_properties(mini-car-racing PROPERTIES WIN32_EXECUTABLE ON)

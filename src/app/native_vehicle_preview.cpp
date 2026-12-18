@@ -29,7 +29,7 @@ struct NativeVehiclePreview::Impl {
     std::optional<render::VehicleMesh> loaded_mesh;
     std::optional<render::PinnedWheelTexture> wheel_texture;
 
-    explicit Impl(const std::filesystem::path& path)
+    Impl(const std::filesystem::path& path, const std::filesystem::path& exe)
         : dat(path, std::ios::binary),
           renderer(render::NativeRendererConfig{
               .title = "Asphalt Duell vehicle preview",
@@ -43,7 +43,6 @@ struct NativeVehiclePreview::Impl {
         const auto* parsed_index = std::get_if<formats::DatfileIndex>(&parsed);
         if (parsed_index == nullptr) throw std::runtime_error("invalid DAT index for vehicle preview");
         index = *parsed_index;
-        const std::filesystem::path exe{"original/asphalt-duell/AsphaltDuell.exe"};
         if (std::filesystem::is_regular_file(exe)) {
             const auto loaded = render::load_pinned_wheel_texture(exe);
             if (const auto* wheel = std::get_if<render::PinnedWheelTexture>(&loaded)) {
@@ -92,8 +91,9 @@ struct NativeVehiclePreview::Impl {
     }
 };
 
-NativeVehiclePreview::NativeVehiclePreview(const std::filesystem::path& path)
-    : impl_(std::make_unique<Impl>(path)) {}
+NativeVehiclePreview::NativeVehiclePreview(const std::filesystem::path& path,
+                                           const std::filesystem::path& executable)
+    : impl_(std::make_unique<Impl>(path, executable)) {}
 NativeVehiclePreview::~NativeVehiclePreview() = default;
 
 std::vector<std::uint8_t> NativeVehiclePreview::frame(std::size_t model,
@@ -131,7 +131,7 @@ std::vector<std::uint8_t> NativeVehiclePreview::frame(std::size_t model,
     options.picker_vehicle_projection = std::move(*projection);
     impl_->renderer.draw(impl_->camera, options);
     int actual_width = 0, actual_height = 0;
-    auto pixels = impl_->renderer.read_rgba(actual_width, actual_height);
+    auto pixels = impl_->renderer.read_picture_rgba(actual_width, actual_height);
     if (actual_width != width || actual_height != height) {
         throw std::runtime_error("unexpected vehicle preview dimensions");
     }

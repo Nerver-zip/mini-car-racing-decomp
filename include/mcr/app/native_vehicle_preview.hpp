@@ -12,7 +12,9 @@ namespace mcr::app {
 // remains a documented approximation until compared at a matching angle.
 class NativeVehiclePreview {
 public:
-    explicit NativeVehiclePreview(const std::filesystem::path& dat_path);
+    // The executable supplies the wheel texture; empty leaves wheels flat.
+    NativeVehiclePreview(const std::filesystem::path& dat_path,
+                         const std::filesystem::path& executable_path);
     ~NativeVehiclePreview();
     NativeVehiclePreview(const NativeVehiclePreview&) = delete;
     NativeVehiclePreview& operator=(const NativeVehiclePreview&) = delete;

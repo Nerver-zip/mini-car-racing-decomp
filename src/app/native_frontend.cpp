@@ -2,16 +2,16 @@
 #include "frontend/diagnostics.hpp"
 #include "frontend/menu.hpp"
 #include "frontend/race.hpp"
+#include "frontend/screen.hpp"
 #include "mcr/app/lan_drive.hpp"
 
+#include "mcr/app/build_info.hpp"
 #include "mcr/app/frontend_profile.hpp"
 #include "mcr/formats/asphalt_duell_profile.hpp"
-#include "mcr/render/frontend_canvas.hpp"
-#include "mcr/render/native_gl_config.hpp"
+#include "mcr/platform/sdl_hints.hpp"
 
 #include <SDL3/SDL.h>
 #include <iostream>
-#include <memory>
 #include <stdexcept>
 #include <string>
 
@@ -22,16 +22,20 @@ void show_startup_error(const std::string &message) {
                                    nullptr);
 }
 
-int run_native_frontend(const std::filesystem::path &dat_path,
-                        const std::filesystem::path &system_font8_path,
-                        const std::filesystem::path &profile_path) {
-    const frontend::MenuAssets media(dat_path, system_font8_path);
+int run_native_frontend(const GameFiles &files, const std::filesystem::path &profile_path,
+                        const DisplaySettings &display, const FrontendReady &ready) {
+    const frontend::MenuAssets media(files);
     FrontendNavigationState state;
     RaceSession races;
-    frontend::NetworkGame network(dat_path);
+    frontend::NetworkGame network(files.dat);
     formats::AsphaltDuellSaveFile save = formats::AsphaltDuellSaveFile::defaults(0U);
     std::optional<formats::AsphaltDuellSaveFile::Bytes> saved_bytes;
     if (!profile_path.empty()) {
+        if (read_profile_schema(profile_path) > profile_schema)
+            throw std::runtime_error(
+                "Your drivers and saves were written by a newer version of the game, which this "
+                "version cannot open safely. Choose the newer version, or restore a backup. "
+                "Nothing was changed.");
         if (const auto loaded = read_frontend_profile(profile_path)) {
             save = *loaded;
             saved_bytes = save.bytes();
@@ -59,38 +63,22 @@ int run_native_frontend(const std::filesystem::path &dat_path,
     };
     bool intro_pending = true;
     std::size_t capture_sequence_index = 0U;
+    platform::set_video_hints();
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         throw std::runtime_error("SDL video initialization failed: " + std::string(SDL_GetError()));
     }
     struct VideoGuard {
         ~VideoGuard() { SDL_QuitSubSystem(SDL_INIT_VIDEO); }
     } video_guard;
-    // The race shares this window, so choose its GL/EGL configuration now.
-    if (!render::configure_native_gl()) {
-        throw std::runtime_error("SDL OpenGL attribute setup failed: " +
-                                 std::string(SDL_GetError()));
-    }
-    // SDL may replace a window during renderer creation when it needs a
-    // graphics-API-compatible surface. Create it while hidden, then retain the
-    // renderer across race context handoffs to keep the visible native window.
     frontend::WindowTrace trace;
-    auto owned_window = std::unique_ptr<SDL_Window, decltype(&SDL_DestroyWindow)>(
-        SDL_CreateWindow("Asphalt Duell", render::frontend_width, render::frontend_height,
-                         SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN),
-        &SDL_DestroyWindow);
-    if (!owned_window) {
-        throw std::runtime_error("could not create frontend window: " +
-                                 std::string(SDL_GetError()));
-    }
-    SDL_Window *window = owned_window.get();
-    auto menu_renderer = frontend::Menu::create_renderer(window);
-    if (!SDL_ShowWindow(window)) {
-        throw std::runtime_error("could not show frontend window: " +
-                                 std::string(SDL_GetError()));
-    }
+    frontend::Screen screen(display);
+    SDL_Window *window = screen.window();
+    if (!screen.note().empty()) std::cerr << "mini-car-racing: " << screen.note() << '\n';
+    screen.show();
+    if (ready) screen.on_first_picture([&] { ready(screen.placement()); });
     trace.log(window, "renderer-created");
     const auto show_menu = [&](bool intro, FrontendPixels scene = {}) {
-        return frontend::Menu(window, menu_renderer.get(), media, state, races, network,
+        return frontend::Menu(screen, media, state, races, network,
                               capture_sequence_index, persist)
             .run(intro, scene);
     };
@@ -116,8 +104,8 @@ int run_native_frontend(const std::filesystem::path &dat_path,
         trace.log(window, "enter-race");
         const auto outcome =
             state.lan.live
-                ? frontend::play_network(state, races, network, system_font8_path, window, panel)
-                : frontend::play_race(state, races, dat_path, system_font8_path, window);
+                ? frontend::play_network(state, races, network, files, screen, panel)
+                : frontend::play_race(state, races, files, screen);
         trace.log(window, "return-from-race");
         if (outcome.save_profile) persist();
         if (!outcome.keep_running) break;

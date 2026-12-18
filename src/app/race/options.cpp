@@ -206,11 +206,11 @@ void validate_options(const Options &options) {
 
 } // namespace
 
-Options frontend_options(const RaceLaunch &race, const std::filesystem::path &dat,
-                         const std::filesystem::path &font) {
+Options frontend_options(const RaceLaunch &race, const GameFiles &files) {
     Options options;
-    options.dat_path = dat;
-    options.system_font8_path = font;
+    options.dat_path = files.dat;
+    options.executable_path = files.executable;
+    options.system_font8_path = files.font8;
     options.drive_mode = true;
     options.frontend_session = true;
     options.width = 640;

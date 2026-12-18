@@ -7,6 +7,7 @@
 #include "mcr/app/race_session.hpp"
 #include "mcr/platform/sdl_audio_backend.hpp"
 #include "network.hpp"
+#include "screen.hpp"
 
 #include <SDL3/SDL.h>
 #include <chrono>
@@ -24,14 +25,11 @@
 
 namespace mcr::app::frontend {
 
-// The application owns one renderer for the window's lifetime. Each Menu owns
-// only the textures and other screen-specific state for one visit.
+// The application owns one Screen for the window's lifetime. Each Menu owns
+// only the screen-specific state for one visit.
 class Menu {
   public:
-    using Renderer = std::unique_ptr<SDL_Renderer, decltype(&SDL_DestroyRenderer)>;
-    static Renderer create_renderer(SDL_Window *window);
-
-    Menu(SDL_Window *window, SDL_Renderer *renderer, const MenuAssets &media,
+    Menu(Screen &screen, const MenuAssets &media,
          FrontendNavigationState &state, RaceSession &races, NetworkGame &network,
          std::size_t &capture_sequence_index, std::function<void()> persist);
     ~Menu();
@@ -40,6 +38,7 @@ class Menu {
     [[nodiscard]] Result run(bool play_intro, FrontendPixels scene = {});
 
   private:
+    Screen &screen;
     SDL_Window *window;
     const MenuAssets &media;
     FrontendNavigationState &state;
@@ -47,9 +46,6 @@ class Menu {
     NetworkGame &network;
     std::size_t &capture_sequence_index;
     std::function<void()> persist;
-    using Texture = std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)>;
-    static Texture create_canvas(SDL_Renderer *renderer);
-    SDL_Renderer *renderer;
     platform::SdlAudioBackend audio_backend;
 
     int play_sound(const audio::AudioClip &clip);
@@ -115,7 +111,6 @@ class Menu {
     FrontendPixels race_background;
     render::FrontendCanvas canvas;
     std::vector<std::uint16_t> course_preview_pixels;
-    Texture canvas_texture;
     std::chrono::steady_clock::time_point preview_epoch = std::chrono::steady_clock::now();
     std::size_t preview_course = state.selected_course;
     std::uint32_t preview_restarts = state.course_preview_restarts;

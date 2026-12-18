@@ -6,6 +6,7 @@
 #include "mcr/render/native_projection.hpp"
 #include "mcr/render/native_visibility_runs.hpp"
 #include "mcr/render/orbit_camera.hpp"
+#include "mcr/render/presentation.hpp"
 #include "mcr/render/race_viewport.hpp"
 #include "mcr/render/vehicle_mesh.hpp"
 
@@ -29,6 +30,10 @@ struct NativeRendererConfig {
     bool hidden{};
     // Optional OpenGL-capable window owned by the caller.
     SDL_Window* window{};
+    // How a finished race picture is scaled into the window.
+    OutputPolicy output{};
+    // Pixels of the offscreen race picture; empty uses its logical size.
+    Extent internal{};
 };
 
 // Applied synchronously to the resolved RGB565 race surface, after scene
@@ -222,8 +227,8 @@ public:
         std::span<const std::uint16_t> pixels, std::uint16_t alpha_0_to_256);
     // Draw a premultiplied-independent RGBA overlay at the fitted background
     // viewport. A zero alpha pixel leaves the race frame unchanged.
-    // Clear the whole window and centre a width x height image in it for the
-    // overlays that follow, whatever size the window has now.
+    // Start a black width x height picture for the overlays that follow. It is
+    // centred in the window when presented, whatever size the window has then.
     void begin_letterboxed_frame(std::size_t width, std::size_t height);
     void draw_screen_overlay_rgba(std::size_t width, std::size_t height,
                                   std::span<const std::uint8_t> rgba);
@@ -267,7 +272,13 @@ public:
     // Once enabled, measurements accumulate until the renderer is destroyed.
     void set_render_profiling_enabled(bool enabled);
     [[nodiscard]] NativeRenderProfile render_profile();
+    // The window's pixels, after output scaling.
     [[nodiscard]] std::vector<std::uint8_t> read_rgba(int& width, int& height);
+    // The composed race picture before output scaling, at the internal
+    // extent. Independent of the window size; also valid after present().
+    [[nodiscard]] std::vector<std::uint8_t> read_picture_rgba(int& width, int& height);
+    // Sizes of the current race picture. Pointer input inverts `output`.
+    [[nodiscard]] Presentation presentation() const noexcept;
     [[nodiscard]] std::size_t read_geometry_coverage_pixels(int width, int height);
     // Number of horizontally non-empty scanline spans that survive the race
     // visibility mask. This follows the original body's +0x2d0 visibility
