@@ -4076,7 +4076,23 @@ python3 analysis/qa_harness/launcher_e2e.py build/launcher-e2e/releases \
   --image mcr-desktop:24.04 --display x11 --out build/launcher-e2e/x11
 ```
 
-`--display wayland` uses a headless Sway session instead of Xvfb with Openbox.
+`--suite hard` covers what a patient player does not: the MCR-18 folder as the
+source with existing saves, setup and updates killed at many moments, every
+picture option with clicks in all corners, damaged settings, an unplugged
+monitor, and the setup program over an existing installation without the disc.
+`--suite storm` kills one combined update 40 times at random moments. `--keep`
+leaves the resulting installation in the output folder.
+
+For the Windows packages, build the desktop image with `--build-arg WINE=1`
+from `debian:13`, run `make-test-releases.sh RELEASES windows` and pass
+`--windows`. The prefix is created in the container, audio drivers are off and
+no Wine run uses the host display.
+
+`mcr-frontend-scenario.py --lan --screens 1366x768,1600x1200` gives each LAN
+peer its own borderless screen.
+
+`--display wayland` uses a headless Sway session instead of Xvfb with Openbox,
+and `wayland-hidpi` gives it two pixels per point.
 `make-test-releases.sh` builds two real versions of both parts with disposable
 keys. These programs say TEST BUILD and accept only `http://127.0.0.1:8765/`;
 never hand them out. Files named `PRIVATE-*` may show original pictures.

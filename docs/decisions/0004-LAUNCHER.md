@@ -59,6 +59,20 @@ break when the player deletes the source or unplugs the drive.
 **Updates need a choice.** The launcher checks and offers. It never installs on
 its own, and never blocks Play.
 
+**One launcher at a time, and a start never vanishes.** A second start asks the
+first to come forward and ends only when it answered. A launcher that is
+closing, or was killed while the system still writes its download, holds the
+lock without answering; the second start then waits and takes over.
+
+**The game draws its menus with OpenGL on every system.** The race draws into
+the menu's window, and a window can have one graphics interface. SDL's default
+on Windows, Direct3D, crashed at the first race under Wine. The launcher itself
+keeps SDL's default, because it never shares its window.
+
+**XInput2 is off on X11.** With SDL 3.4.22 and a click-to-focus window manager,
+short clicks arrived twice (20 presses for 12 clicks under Openbox). Core X11
+events are exact, and neither program uses touch or raw motion.
+
 ## Rejected
 
 - SDL_GPU or OpenGL for the interface: the launcher must open on a machine

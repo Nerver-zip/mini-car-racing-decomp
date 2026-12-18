@@ -23,6 +23,7 @@ tracked `.md` file is listed here, has valid frontmatter, and has working links.
 | [AGENTS.md](../AGENTS.md) | Mandatory agent rules and safety invariants (current). |
 | [HANDOFF.md](HANDOFF.md) | Current state, open questions, next step, reproduction commands. |
 | [MCR-18-DESKTOP-REPORT.md](MCR-18-DESKTOP-REPORT.md) | Windows and Linux packages, Windows–Linux LAN cross-play, Android headless build, verification and gaps. |
+| [MCR-19-LAUNCHER-REPORT.md](MCR-19-LAUNCHER-REPORT.md) | Launcher milestone: acceptance results by platform, how to repeat them, clean-machine checklist and owner steps. |
 | [MCR-16-LAN-REPORT.md](MCR-16-LAN-REPORT.md) | Linux play instructions, validation and platform coverage. |
 | [MCR-15-CHAMPIONSHIP-REPORT.md](MCR-15-CHAMPIONSHIP-REPORT.md) | Campaign coverage, validation and remaining checks. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Find the source files and tests for a change. Follow a race from menu selection through simulation and rendering to results. |

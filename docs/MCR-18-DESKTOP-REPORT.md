@@ -25,6 +25,10 @@ the original.
 
 ## Packages
 
+> MCR-19 replaced these portable archives with a setup program and update
+> packages ([launcher guide](LAUNCHER.md)). The table describes the artifacts
+> tested for MCR-18.
+
 | Package | Built in | Runtime floor | Contents |
 | --- | --- | --- | --- |
 | `mini-car-racing-<version>-windows-x86_64.zip` | `mcr-mingw:24.04` (MinGW-w64 GCC 13-posix, SDL 3.4.22) | Windows 10 x64 with an OpenGL 3.3 driver | `mini-car-racing.exe`, `SDL3.dll`, `data/`, `README.txt`, `NOTICES.txt`, `BUILD-INFO.txt` |

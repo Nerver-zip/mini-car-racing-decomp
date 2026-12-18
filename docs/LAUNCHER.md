@@ -35,6 +35,10 @@ that folder: deleting it means importing from the disc again.
 Windows may warn that the program is from an unknown publisher, because the
 project has no code-signing certificate. Compare the published SHA-256 first.
 
+A newer setup program updates an existing installation. It finds the copy in
+`data/original`, checks it and does not ask for the disc again. It asks only
+when that copy is damaged, or for another folder.
+
 Coming from the portable MCR-18 package: choose that package's folder as the
 source, since it holds both files under `data`. Drivers, records and
 Championship saves are in the per-user folder, which both use, so they appear
@@ -99,6 +103,10 @@ When an update has both parts, the launcher goes first: it switches, restarts
 itself, and the new launcher then switches the game. If the new launcher fails
 to open, the start program returns to the old one and the game stays as it was.
 
+A launcher that was killed in the middle continues at the next start: the old
+version stays selected until the new one is complete, and a verified download
+is not fetched twice.
+
 A running game holds a shared lock, also when started directly. Switching,
 removing and repairing wait for it, so an online race is never disturbed.
 
@@ -131,6 +139,7 @@ only displays this. The game's own handshake decides.
 | A version does not work on this computer | Its first start failed | Nothing; the previous version is already selected |
 | Updates: offline | The feed could not be reached | Play on |
 | Update information out of date | The signed feed expired | Play on; the publisher must renew it |
+| *Already open but does not answer* | Another launcher hangs | End it in the task manager, then start again |
 | The launcher never opens | | Start `game/VERSION/mini-car-racing` directly, or run the setup program again with the same folder |
 
 *Repair > Check everything* compares every file. Repair replaces program files
