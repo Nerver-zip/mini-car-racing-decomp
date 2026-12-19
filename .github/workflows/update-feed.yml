@@ -1,0 +1,68 @@
+name: Update feed
+
+# Serves the signed feed that installed launchers read, on GitHub Pages.
+# The owner signs it locally and commits it (docs/RELEASING.md); this workflow
+# only checks it against the public root and adds the released packages.
+# The weekly run fails two weeks before the feed expires, as a reminder.
+on:
+  push:
+    branches: [main]
+    paths: ["packaging/update/**", ".github/workflows/update-feed.yml"]
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-feed
+  cancel-in-progress: false
+
+jobs:
+  site:
+    name: assemble and verify
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      signed: ${{ steps.feed.outputs.signed }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Look for a signed feed
+        id: feed
+        run: |
+          if [ -e packaging/update/stable.json ]; then echo signed=true; else echo signed=false; fi |
+            tee -a "$GITHUB_OUTPUT"
+      - name: Remind before the feed expires
+        if: steps.feed.outputs.signed == 'true' && github.event_name == 'schedule'
+        run: python3 packaging/update-feed.py expiry --days 14
+      - name: Build the verifier
+        if: steps.feed.outputs.signed == 'true' && github.event_name != 'schedule'
+        run: |
+          cmake -S . -B build/feed-tool -DCMAKE_BUILD_TYPE=Release \
+            -DMCR_BUILD_TESTS=OFF -DMCR_BUILD_VIEWER=OFF
+          cmake --build build/feed-tool --target mcr_release --parallel "$(nproc)"
+      - name: Add the released packages and verify everything
+        if: steps.feed.outputs.signed == 'true' && github.event_name != 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 packaging/update-feed.py site --tool build/feed-tool/mcr_release --out _site
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.feed.outputs.signed == 'true' && github.event_name != 'schedule'
+
+  deploy:
+    name: deploy
+    needs: site
+    if: needs.site.outputs.signed == 'true' && github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

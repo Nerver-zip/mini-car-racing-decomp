@@ -1,7 +1,10 @@
 # The launcher: a portable core that every build tests headlessly, and the
 # SDL3 program itself. Nothing here is linked into the game.
 
-set(MCR_LAUNCHER_VERSION "0.1.0" CACHE STRING "Launcher release version (SemVer)")
+set(MCR_LAUNCHER_VERSION "" CACHE STRING "Launcher release version (SemVer); empty: the project's")
+if(NOT MCR_LAUNCHER_VERSION)
+  set(MCR_LAUNCHER_VERSION "${PROJECT_VERSION}")
+endif()
 set(MCR_UPDATE_URL "" CACHE STRING "Folder that serves the signed feed; empty builds have no updates")
 set(MCR_TRUST_ROOT_FILE "" CACHE FILEPATH "Signed root document that this launcher trusts")
 # Test builds only: accept fixture roots and http://127.0.0.1.

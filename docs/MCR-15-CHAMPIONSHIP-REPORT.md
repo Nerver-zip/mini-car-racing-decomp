@@ -66,7 +66,7 @@ desktop tests use scripted keys.
 
 ## Architecture and rules
 
-The [offline route](../README.md#quick-start-linux) goes through the existing
+The [offline route](DEVELOPMENT.md#run-with-local-game-data) goes through the existing
 frontend and `RaceSession`. A `ChampionshipSession` owns the participants,
 CPU queues, object RNG, ledger, starts and league state. A starting position
 is a property of a participant. It never selects the driver's saved
@@ -658,7 +658,7 @@ rating. Model 6 and 7 trades also finished without the single-player title.
 
 Run from the repository root on the desktop being tested. Use the release
 binary under review. This creates a separate profile and keeps the trace
-private. Follow the [player instructions](../README.md#run-with-local-game-data)
+private. Follow the [player instructions](DEVELOPMENT.md#run-with-local-game-data)
 for the local DAT and system font.
 
 ```sh

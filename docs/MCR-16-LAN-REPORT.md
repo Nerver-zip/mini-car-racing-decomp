@@ -21,7 +21,7 @@ interoperability is outside this protocol.
 ## Play on two Linux machines
 
 1. Build the same revision on both machines. Follow the
-   [local data instructions](../README.md#run-with-local-game-data) on each.
+   [local data instructions](DEVELOPMENT.md#run-with-local-game-data) on each.
    Use a trusted IPv4 LAN where the machines can exchange subnet broadcasts
    on UDP 45816 and connect to the host's advertised TCP port.
    There is no authentication or encryption. For two instances on one

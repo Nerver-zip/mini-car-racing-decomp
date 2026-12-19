@@ -20,11 +20,10 @@ system=${1:?linux or windows}
 out=$(realpath -m "${2:-$root/dist}")
 cd "$root"
 
-# The default versions live in CMake; read them there.
-cmake_default() { sed -n "s/^set($1 \"\([^\"]*\)\" CACHE.*/\1/p" cmake/*.cmake CMakeLists.txt; }
+# The default version of both parts lives in CMake; read it there.
 project_version=$(sed -n 's/^project(.* VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
 game_version=${MCR_GAME_VERSION:-$project_version}
-launcher_version=${MCR_LAUNCHER_VERSION:-$(cmake_default MCR_LAUNCHER_VERSION)}
+launcher_version=${MCR_LAUNCHER_VERSION:-$project_version}
 min_launcher=${MCR_MIN_LAUNCHER:-0.1.0}
 url=${MCR_UPDATE_URL:-}
 fixture=${MCR_FIXTURE_TRUST:-OFF}
@@ -129,13 +128,15 @@ packaging/in-container.sh "$image" bash -euo pipefail -c '
         fi
     }
     {
-        echo "Third-party notices for Mini Car Racing, the game"
+        echo "Notices for Mini Car Racing, the game"
+        section "Mini Car Racing (MIT); the original game is not covered"; cat LICENSE
         section "Khronos OpenGL headers (MIT), used at build time"
         sed -n "1,/\*\//p" third_party/khronos/include/GL/glcorearb.h | head -40
         common
     } > "$stage/game/NOTICES.txt"
     {
-        echo "Third-party notices for Mini Car Racing, the launcher"
+        echo "Notices for Mini Car Racing, the launcher"
+        section "Mini Car Racing (MIT); the original game is not covered"; cat LICENSE
         section "Dear ImGui (MIT)"; cat third_party/imgui/LICENSE.txt
         section "miniz (MIT)"; cat third_party/miniz/LICENSE
         section "Monocypher (CC0-1.0 or BSD-2-Clause)"; cat third_party/monocypher/LICENCE.txt

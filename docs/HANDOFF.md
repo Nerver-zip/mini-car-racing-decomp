@@ -11,7 +11,18 @@ tags:
 
 # Project handoff
 
-**MCR-19 (launcher, installation and updates) is in review in
+**The first public release, 0.3.0, is prepared and not yet published.**
+[RELEASING.md](RELEASING.md) is the
+procedure: a version tag makes
+[release.yml](../.github/workflows/release.yml) build the downloads and draft
+the GitHub release; the owner publishes it, signs the update feed locally with
+`packaging/update-feed.py`, and
+[update-feed.yml](../.github/workflows/update-feed.yml) serves it on GitHub
+Pages. No workflow holds a signing key. The game and the launcher share one
+version, set in `CMakeLists.txt`, with its notes in
+[CHANGELOG.md](../CHANGELOG.md).
+
+**MCR-19 (launcher, installation and updates) is
 [PR #31](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/31).**
 A setup program for Windows and Linux copies the player's two original files
 from a disc, an ISO image or a folder into the installation and no longer needs
@@ -20,10 +31,8 @@ game, changes the picture settings, repairs, installs signed updates, replaces
 itself and returns to the previous version when a new one fails. Read the
 [launcher guide](LAUNCHER.md), [ADR-0004](decisions/0004-LAUNCHER.md) and the
 [MCR-19 report](MCR-19-LAUNCHER-REPORT.md), which separates what ran on native
-Linux, under Wine and nowhere yet. `packaging/package.sh linux|windows` builds
-the player downloads. No production key, update server or public release
-exists; [RELEASING.md](RELEASING.md) lists those owner steps. The simulation
-did not change.
+Linux, under Wine and on native Windows (reported by the owner on 2026-12-19,
+with a Windows-Linux LAN race). The simulation did not change.
 
 **MCR-18 (desktop packages and Windows–Linux LAN) is merged (PR #30).**
 The simulation no longer calls the C library for transcendental functions:

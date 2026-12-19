@@ -17,7 +17,9 @@ Design reasons: [ADR-0004](decisions/0004-LAUNCHER.md). Making a release:
 
 ## For players
 
-1. Download the setup program. On Windows run
+1. Download the setup program from the
+   [latest release](https://github.com/Nerver-zip/mini-car-racing-decomp/releases/latest).
+   On Windows run
    `MiniCarRacing-Setup-VERSION-windows-x86_64.exe`. On Linux unpack the
    `.tar.gz` and run the program inside.
 2. Show where your Asphalt Duell files are. Any of these works:

@@ -33,8 +33,12 @@ These words mean one thing each in this report.
 | Unit | CTest with synthetic files, on Linux |
 | **Not run** | No result. The [checklist](#what-only-real-machines-can-show) has the steps |
 
-Native Windows has **not run** for this milestone. Wine is not Windows: it has
-no SmartScreen, antivirus, Explorer, real graphics driver or NTFS.
+The table below predates native Windows runs. On 2026-12-19 the owner reported a
+full test on native Windows, including a LAN race between Windows and Linux.
+The report gave no build hash and did not go through the
+[checklist](#what-only-real-machines-can-show) row by row, so the rows below keep
+their own results. Wine is not Windows: it has no SmartScreen, antivirus,
+Explorer, real graphics driver or NTFS.
 
 ## Acceptance
 
@@ -215,12 +219,8 @@ own session for step 3 and the menu entry instead of the Start menu.
 
 ## Left to the owner
 
-- Create the production keys offline and put the root into the build
-  ([RELEASING.md](RELEASING.md)). Until then a production launcher says that it
-  knows no update service; a newer setup program updates the installation.
-- Choose and test the HTTPS host for the feed. Only a local server was used.
 - Decide on a Windows code-signing certificate. Without one, SmartScreen warns.
-- Review and merge the pull request, then publish.
+- Publish a release as [RELEASING.md](RELEASING.md) describes.
 
 ## Known limits
 

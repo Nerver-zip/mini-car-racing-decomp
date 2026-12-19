@@ -26,6 +26,10 @@ domain status. Applicable legal rules vary by country, contract and use.
   applies to the game or the recovered code.
 - Do not remove DRM/copy-protection as a hidden prerequisite; raise any
   protection mechanism as a separate scope and legal question.
-- No project source-code license has been chosen yet. This is intentionally a
-  private-first research scaffold, not a grant of redistribution rights.
-
+- The repository and its releases contain independently written code, notes and
+  file hashes. They contain no file of the game. Pictures and recordings in the
+  README show the engine running with the files of an original disc.
+- Releases need the player's own disc, disc image or files and say so.
+- The project's own code and notes are under the [MIT license](../LICENSE), chosen
+  by the owner on 2026-12-19. It grants no rights to the original game. Libraries
+  in `third_party/` keep their own licenses.

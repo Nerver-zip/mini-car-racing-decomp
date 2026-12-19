@@ -24,6 +24,10 @@ run.
   and on manual dispatch. Draft pull requests are skipped to save runner
   minutes, so a Draft PR still needs the local gates of
   [AGENTS.md](../AGENTS.md).
+- [release.yml](../.github/workflows/release.yml) builds the player downloads
+  for a version tag and drafts the GitHub release, and
+  [update-feed.yml](../.github/workflows/update-feed.yml) checks the signed feed
+  and serves it on GitHub Pages. [RELEASING.md](RELEASING.md) describes both.
 - [mcr06-protected-assets.yml](../.github/workflows/mcr06-protected-assets.yml)
   is a separate, manually dispatched validation path. It needs the canonical
   original files, which must never be uploaded to GitHub, so it stays on its
@@ -43,7 +47,7 @@ run.
 | `linux (ubuntu-26.04)` | `ubuntu-24.04`, digest-pinned `ubuntu:26.04` container | Full `dev` and `core` configure, build and CTest, including the Xvfb/Mesa renderer tests and the [seeded Versus regression](#seeded-versus-regression). |
 | `linux (fedora-43)` | `ubuntu-24.04`, digest-pinned `fedora:43` container | The same on a second distribution: another GCC, glibc, SDL3 and Mesa build. |
 | `windows (MSYS2 MinGW-w64, native)` | `windows-2025` | Native Windows build of the full `dev` preset with the MSYS2 MINGW64 toolchain and SDL3, and the CTest suite run on Windows. |
-| `packages` | `ubuntu-24.04` | The release recipe of [RELEASING.md](RELEASING.md): builds the pinned Docker toolchain images, both setup programs with their update packages ([package.sh](../packaging/package.sh) checks their contents and libraries) and the Windows test bundle; runs the Linux game's `--version` on Ubuntu 24.04, Debian 13 and Fedora 43 containers; uploads everything with `SHA256SUMS`. |
+| `packages` | `ubuntu-24.04` | The recipe of the [release](RELEASING.md), shared through [build-packages](../.github/actions/build-packages/action.yml): builds the pinned Docker toolchain images, both setup programs with their update packages ([package.sh](../packaging/package.sh) checks their contents and libraries) and the Windows test bundle; runs the Linux game's `--version` on Ubuntu 24.04, Debian 13 and Fedora 43 containers; uploads everything with `SHA256SUMS`. |
 | `windows (packaged tests, native)` | `windows-2025`, once with `powershell` 5.1 and once with `pwsh` 7 | Unzips the Windows test bundle built by `packages` and runs its `run-tests.ps1`: the cross-compiled release toolchain's test executables run on native Windows. |
 | `cross-platform arithmetic fingerprint` | `ubuntu-24.04` | Collects the arithmetic fingerprint and CPU model of all eight x86-64 results above and fails unless every CPU vendor reports exactly one fingerprint. Runs after failed jobs too; skipped only when every input job was skipped, as on draft pull requests. |
 
@@ -164,9 +168,11 @@ The Docker toolchain images themselves are cached as build layers
 
 ## Security
 
-- `permissions: contents: read` at workflow level; no job writes to the
-  repository, packages or releases. There is no `pull_request_target`
-  workflow.
+- `permissions: contents: read` at workflow level. Only two jobs get more: the
+  `draft` job of a version tag may create a release and attest its files, and the
+  `deploy` job may publish to Pages. Neither checks out or runs repository code.
+  There is no `pull_request_target` workflow, and no workflow holds a signing key.
+- Release builds compile everything: they do not restore the compiler cache.
 - Hosted runners are discarded after each job, so pull requests from forks
   cannot persist state on the owner's hardware. Fork workflow approval stays
   a repository setting.
