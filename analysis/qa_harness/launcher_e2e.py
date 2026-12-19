@@ -403,7 +403,8 @@ def first_install(player: Player, publisher: Publisher) -> None:
     take_disc_out()
     shutil.rmtree(download)
     check(not any(Path("/disc").iterdir()), "the source and the download are gone")
-    trace.says("Version: 0.2.0")
+    version = publisher.package("a", "game").name.split("-")[1]
+    trace.says(f"Version: {version}")
     player.shot("06-ready")
     check(any(p.suffix in (".desktop", ".lnk") for p in player.menu.iterdir()), "there is a menu entry")
 

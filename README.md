@@ -19,7 +19,7 @@
 
 </div>
 
-@@TRAILER@@
+https://github.com/user-attachments/assets/ef009d11-585c-4b4b-a7ca-9def602eee35
 
 Asphalt Duell is a top-down combat racer from 2001: eight small cars, ramps,
 oil slicks, missiles and a garage to spend your winnings in. This project
@@ -31,8 +31,8 @@ an ISO image of it, or a folder with its files.
 
 | | | |
 | :---: | :---: | :---: |
-| @@desert-ramp@@ | @@snow-bridge@@ | @@alpine@@ |
-| @@lava-explosion@@ | @@split-screen@@ | @@garage@@ |
+| ![Cars sliding through a desert bend](https://github.com/user-attachments/assets/83329865-a57a-493f-9561-b50e0aa3edce) | ![Eight cars on a snowy bridge](https://github.com/user-attachments/assets/df1c9e5f-780c-4b1c-894c-a5d5ca616a5e) | ![The field leaving a junction beside a tunnel](https://github.com/user-attachments/assets/0d9ffde8-893c-4e48-ad66-2f2ac3da5453) |
+| ![Cars jumping beside a lava lake](https://github.com/user-attachments/assets/df13ac25-351a-4556-b154-6ef2d037fe60) | ![Two players in split screen](https://github.com/user-attachments/assets/b89deaf3-7db7-4b0d-b9b4-20618f8d870d) | ![Upgrading a car in the garage](https://github.com/user-attachments/assets/5dc24b49-359b-4a36-8aca-a152c6a55d1b) |
 
 ## What you get
 
