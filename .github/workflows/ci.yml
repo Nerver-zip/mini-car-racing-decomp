@@ -212,6 +212,8 @@ jobs:
           tar -xzf dist/MiniCarRacing-Setup-*-linux-x86_64.tar.gz -C pkg
           unzip -q dist/game-*-linux-x86_64.zip -d pkg/game
           unzip -q dist/launcher-*-linux-x86_64.zip -d pkg/launcher
+          # The zips carry no Unix modes; the installer sets them from the manifest.
+          chmod +x pkg/game/mini-car-racing pkg/launcher/mini-car-racing-launcher
           for image in \
             ubuntu:24.04@sha256:b70dd3c4c01054b2d52f59986b17a9b070612a0a8eee1bc8a8dde885bd120e18 \
             debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2 \
