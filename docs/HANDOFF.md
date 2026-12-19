@@ -11,9 +11,9 @@ tags:
 
 # Project handoff
 
-**The first public release, 0.3.0, is prepared and not yet published.**
-[RELEASING.md](RELEASING.md) is the
-procedure: a version tag makes
+**The first public release, 0.3.0, is published** (2026-12-19) and the
+repository is public. [RELEASING.md](RELEASING.md) is the
+procedure for the next one: a version tag makes
 [release.yml](../.github/workflows/release.yml) build the downloads and draft
 the GitHub release; the owner publishes it, signs the update feed locally with
 `packaging/update-feed.py`, and
@@ -22,8 +22,8 @@ Pages. No workflow holds a signing key. The game and the launcher share one
 version, set in `CMakeLists.txt`, with its notes in
 [CHANGELOG.md](../CHANGELOG.md).
 
-**MCR-19 (launcher, installation and updates) is
-[PR #31](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/31).**
+**MCR-19 (launcher, installation and updates) is merged
+([PR #31](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/31)).**
 A setup program for Windows and Linux copies the player's two original files
 from a disc, an ISO image or a folder into the installation and no longer needs
 the source. The launcher starts the

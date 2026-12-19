@@ -48,31 +48,6 @@ launcher's builds contain the address
 `https://nerver-zip.github.io/mini-car-racing-decomp/`, so renaming the
 repository or the account cuts installed launchers off from updates.
 
-## Going public with 0.3.0
-
-Everything below is prepared; the repository is still private. `root-1.json` is
-in place, and its private keys are in the ignored `private/update-keys/` of the
-owner's checkout. Delete this section afterwards.
-
-1. Copy `private/update-keys/root` to two offline places, check both copies,
-   then delete it from the computer. Keep `feed`.
-2. Make the repository public, then let outside contributors run workflows only
-   after approval, and turn on Pages:
-
-   ```sh
-   R=Nerver-zip/mini-car-racing-decomp
-   gh repo edit $R --visibility public --accept-visibility-change-consequences
-   gh api -X PUT repos/$R/actions/permissions/fork-pr-contributor-approval \
-     -f approval_policy=all_external_contributors
-   gh api -X POST repos/$R/pages -f build_type=workflow
-   ```
-
-3. Open the README in a private browser window. The trailer and the pictures
-   were uploaded while the repository was private; if one is missing, upload it
-   again and replace its address.
-4. Continue with step 2 of the next section for `v0.3.0`. Tag it only now:
-   GitHub attests where the files were built for public repositories only.
-
 ## Every release
 
 1. Set `project(... VERSION ...)` in `CMakeLists.txt` and add a section to
