@@ -1,9 +1,10 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(MiniCarRacingDecomp VERSION 0.1.0 LANGUAGES CXX)
+project(MiniCarRacingDecomp VERSION 0.2.0 LANGUAGES C CXX)
 
 option(MCR_BUILD_TESTS "Build verification tests" ON)
 option(MCR_BUILD_VIEWER "Build the SDL3/OpenGL native vehicle viewer" ON)
+option(MCR_BUILD_LAUNCHER "Build the desktop launcher (needs the viewer's SDL3, and libcurl)" ON)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -33,7 +34,7 @@ include(cmake/Portable.cmake)
 include(cmake/Tools.cmake)
 
 add_executable(mini-car-racing src/app/main.cpp)
-target_link_libraries(mini-car-racing PRIVATE mcr_core mcr_vehicle_simulation)
+target_link_libraries(mini-car-racing PRIVATE mcr_core mcr_original_resources mcr_vehicle_simulation)
 if(WIN32)
   # Player build: no console window. main() reattaches to a parent console.
   set_target_properties(mini-car-racing PROPERTIES WIN32_EXECUTABLE ON)
@@ -44,6 +45,8 @@ if(MCR_BUILD_VIEWER)
 else()
   target_compile_definitions(mini-car-racing PRIVATE MCR_HAS_NATIVE_FRONTEND=0)
 endif()
+
+include(cmake/Launcher.cmake)
 
 if(MCR_BUILD_TESTS)
   include(CTest)
@@ -74,6 +77,14 @@ if(MINGW)
   enable_language(RC)
   file(WRITE "${CMAKE_BINARY_DIR}/mcr_utf8_manifest.rc"
        "1 24 \"${CMAKE_SOURCE_DIR}/packaging/windows/utf8.manifest\"\n")
+  # What players open also carries the icon.
+  file(WRITE "${CMAKE_BINARY_DIR}/mcr_icon.rc"
+       "1 ICON \"${CMAKE_SOURCE_DIR}/packaging/icon/mini-car-racing.ico\"\n")
+  foreach(mcr_target mini-car-racing mini-car-racing-launcher mini-car-racing-start)
+    if(TARGET ${mcr_target})
+      target_sources(${mcr_target} PRIVATE "${CMAKE_BINARY_DIR}/mcr_icon.rc")
+    endif()
+  endforeach()
   get_property(mcr_targets DIRECTORY "${CMAKE_SOURCE_DIR}" PROPERTY BUILDSYSTEM_TARGETS)
   foreach(mcr_target IN LISTS mcr_targets)
     get_target_property(mcr_type ${mcr_target} TYPE)

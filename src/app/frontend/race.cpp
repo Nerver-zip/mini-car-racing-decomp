@@ -1,4 +1,5 @@
 #include "race.hpp"
+#include "screen.hpp"
 
 #include "mcr/app/frontend_state.hpp"
 #include "mcr/app/native_race_viewer.hpp"
@@ -86,14 +87,14 @@ std::uint32_t versus_seed() {
 }
 
 RaceReturn play_race(FrontendNavigationState &state, RaceSession &races,
-                     const std::filesystem::path &dat_path, const std::filesystem::path &font_path,
-                     SDL_Window *window) {
+                     const GameFiles &files, const Screen &screen) {
+    SDL_Window *window = screen.window();
     auto race = races.prepare(state);
     if (race.fun()) {
         set_fun_fixture(*race.record.fun_session);
         (void)SDL_SetWindowTitle(window, "Asphalt Duell - Fun practice (partial rules)");
     }
-    const auto exit = run_frontend_race(dat_path, font_path, race, window);
+    const auto exit = run_frontend_race(files, race, window, screen.output());
     if (race.fun()) {
         (void)SDL_SetWindowTitle(window, "Asphalt Duell");
         if (exit == RaceExit::finished || exit == RaceExit::cancelled) log_standings(race.record);

@@ -126,7 +126,8 @@ int main(int argc, char** argv) try {
     const std::filesystem::path path{argv[2]};
     std::ofstream output(argv[3], std::ios::binary);
     if (mode == "car") {
-        mcr::app::NativeVehiclePreview preview(path);
+        mcr::app::NativeVehiclePreview preview(
+            path, "original/asphalt-duell/AsphaltDuell.exe");
         const auto model = static_cast<std::size_t>(std::strtoul(argv[4], nullptr, 10));
         const int paint = argc == 6 ? std::atoi(argv[5]) : 8;
         for (int angle = 0; angle < 360; ++angle) {

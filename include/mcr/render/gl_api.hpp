@@ -13,11 +13,13 @@
     X(PFNGLATTACHSHADERPROC, glAttachShader) \
     X(PFNGLBEGINQUERYPROC, glBeginQuery) \
     X(PFNGLBINDBUFFERPROC, glBindBuffer) \
+    X(PFNGLBINDFRAMEBUFFERPROC, glBindFramebuffer) \
     X(PFNGLBINDTEXTUREPROC, glBindTexture) \
     X(PFNGLBINDVERTEXARRAYPROC, glBindVertexArray) \
     X(PFNGLBLENDFUNCPROC, glBlendFunc) \
     X(PFNGLBUFFERDATAPROC, glBufferData) \
     X(PFNGLBUFFERSUBDATAPROC, glBufferSubData) \
+    X(PFNGLCHECKFRAMEBUFFERSTATUSPROC, glCheckFramebufferStatus) \
     X(PFNGLCLEARPROC, glClear) \
     X(PFNGLCLEARCOLORPROC, glClearColor) \
     X(PFNGLCOMPILESHADERPROC, glCompileShader) \
@@ -25,6 +27,7 @@
     X(PFNGLCREATESHADERPROC, glCreateShader) \
     X(PFNGLCULLFACEPROC, glCullFace) \
     X(PFNGLDELETEBUFFERSPROC, glDeleteBuffers) \
+    X(PFNGLDELETEFRAMEBUFFERSPROC, glDeleteFramebuffers) \
     X(PFNGLDELETEPROGRAMPROC, glDeleteProgram) \
     X(PFNGLDELETEQUERIESPROC, glDeleteQueries) \
     X(PFNGLDELETESHADERPROC, glDeleteShader) \
@@ -39,7 +42,9 @@
     X(PFNGLENABLEPROC, glEnable) \
     X(PFNGLENABLEVERTEXATTRIBARRAYPROC, glEnableVertexAttribArray) \
     X(PFNGLENDQUERYPROC, glEndQuery) \
+    X(PFNGLFRAMEBUFFERTEXTURE2DPROC, glFramebufferTexture2D) \
     X(PFNGLGENBUFFERSPROC, glGenBuffers) \
+    X(PFNGLGENFRAMEBUFFERSPROC, glGenFramebuffers) \
     X(PFNGLGENQUERIESPROC, glGenQueries) \
     X(PFNGLGENTEXTURESPROC, glGenTextures) \
     X(PFNGLGENVERTEXARRAYSPROC, glGenVertexArrays) \
@@ -91,11 +96,13 @@ MCR_GL_FUNCTIONS(MCR_GL_DECLARE)
 #define glAttachShader ::mcr::render::gl::glAttachShader
 #define glBeginQuery ::mcr::render::gl::glBeginQuery
 #define glBindBuffer ::mcr::render::gl::glBindBuffer
+#define glBindFramebuffer ::mcr::render::gl::glBindFramebuffer
 #define glBindTexture ::mcr::render::gl::glBindTexture
 #define glBindVertexArray ::mcr::render::gl::glBindVertexArray
 #define glBlendFunc ::mcr::render::gl::glBlendFunc
 #define glBufferData ::mcr::render::gl::glBufferData
 #define glBufferSubData ::mcr::render::gl::glBufferSubData
+#define glCheckFramebufferStatus ::mcr::render::gl::glCheckFramebufferStatus
 #define glClear ::mcr::render::gl::glClear
 #define glClearColor ::mcr::render::gl::glClearColor
 #define glCompileShader ::mcr::render::gl::glCompileShader
@@ -103,6 +110,7 @@ MCR_GL_FUNCTIONS(MCR_GL_DECLARE)
 #define glCreateShader ::mcr::render::gl::glCreateShader
 #define glCullFace ::mcr::render::gl::glCullFace
 #define glDeleteBuffers ::mcr::render::gl::glDeleteBuffers
+#define glDeleteFramebuffers ::mcr::render::gl::glDeleteFramebuffers
 #define glDeleteProgram ::mcr::render::gl::glDeleteProgram
 #define glDeleteQueries ::mcr::render::gl::glDeleteQueries
 #define glDeleteShader ::mcr::render::gl::glDeleteShader
@@ -117,7 +125,9 @@ MCR_GL_FUNCTIONS(MCR_GL_DECLARE)
 #define glEnable ::mcr::render::gl::glEnable
 #define glEnableVertexAttribArray ::mcr::render::gl::glEnableVertexAttribArray
 #define glEndQuery ::mcr::render::gl::glEndQuery
+#define glFramebufferTexture2D ::mcr::render::gl::glFramebufferTexture2D
 #define glGenBuffers ::mcr::render::gl::glGenBuffers
+#define glGenFramebuffers ::mcr::render::gl::glGenFramebuffers
 #define glGenQueries ::mcr::render::gl::glGenQueries
 #define glGenTextures ::mcr::render::gl::glGenTextures
 #define glGenVertexArrays ::mcr::render::gl::glGenVertexArrays

@@ -1,6 +1,6 @@
 ---
 title: "Project handoff"
-summary: "Playable modes, evidence limits, local verification and Championship integration."
+summary: "Launcher and playable modes, evidence limits, local verification and Championship integration."
 category: handoff
 status: current
 tags:
@@ -11,33 +11,37 @@ tags:
 
 # Project handoff
 
-**MCR-18 (desktop packages and Windows–Linux LAN) is merged (PR #30).**
-`packaging/package-windows.sh` and `packaging/package-linux.sh` build
-relocatable x86-64 packages in pinned containers (MinGW-w64 GCC 13 and
-Ubuntu 24.04, glibc 2.39 floor). The simulation no longer calls the C
-library for transcendental functions: [deterministic math](../include/mcr/simulation/deterministic_math.hpp)
-makes Linux and Windows builds agree bit for bit. Long double still runs
-the original's x87 instructions on x86. See the
-[determinism note](../analysis/evidence/MCR-18-DETERMINISM.md) and
-deviation D-54. LAN protocol 2 admits only builds with the same
-arithmetic fingerprint, so ARM64 (binary128 long double) cannot join an
-x86 session, and Intel and AMD CPUs, whose x87 `FCOS` differs in the
-last extended bit, cannot join each other (measured in CI). The
-certification suite passed 148 of 148 cases with `certified=true`, and
-its tool calls matched byte for byte between the Linux and Windows
-builds. Live cross-play under Wine passed Versus, Fun, Championship,
-disconnects, admission and rejection with either platform hosting. The
-[MCR-18 report](MCR-18-DESKTOP-REPORT.md) lists what ran natively, under
-Wine, under qemu and in CI, with artifact checksums. [CI](CI.md) now
-runs on GitHub-hosted Linux and Windows runners, including the asset-free
-tests on native Windows. Open items: native Windows play and LAN (steps
-in the report), Intel–AMD cross-play (would need a software model of one
-vendor's x87 results), an Android device, and x87 emulation if ARM64 is
-to join x86 sessions. Test runs must never reach the host's sound
-server. Two Wine peers need separate prefixes (`docs/QA-HARNESS.md`,
-Windows peers under Wine).
+**MCR-19 (launcher, installation and updates) is in review in
+[PR #31](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/31).**
+A setup program for Windows and Linux copies the player's two original files
+from a disc, an ISO image or a folder into the installation and no longer needs
+the source. The launcher starts the
+game, changes the picture settings, repairs, installs signed updates, replaces
+itself and returns to the previous version when a new one fails. Read the
+[launcher guide](LAUNCHER.md), [ADR-0004](decisions/0004-LAUNCHER.md) and the
+[MCR-19 report](MCR-19-LAUNCHER-REPORT.md), which separates what ran on native
+Linux, under Wine and nowhere yet. `packaging/package.sh linux|windows` builds
+the player downloads. No production key, update server or public release
+exists; [RELEASING.md](RELEASING.md) lists those owner steps. The simulation
+did not change.
 
-**MCR-17 (car graphics parity) is in review in PR #29.** All three
+**MCR-18 (desktop packages and Windows–Linux LAN) is merged (PR #30).**
+The simulation no longer calls the C library for transcendental functions:
+[deterministic math](../include/mcr/simulation/deterministic_math.hpp) makes
+Linux and Windows builds agree bit for bit
+([determinism note](../analysis/evidence/MCR-18-DETERMINISM.md), deviation
+D-54). Long double still runs the original's x87 instructions on x86. LAN
+protocol 2 admits only builds with the same arithmetic fingerprint, so ARM64
+cannot join an x86 session, and Intel and AMD CPUs, whose x87 `FCOS` differs
+in the last extended bit, cannot join each other (measured in CI). The
+certification suite passed 148 of 148 cases with `certified=true`. The
+[MCR-18 report](MCR-18-DESKTOP-REPORT.md) lists what ran where; its portable
+packages are replaced by the MCR-19 downloads. Open items: Intel–AMD
+cross-play, an Android device, and x87 emulation if ARM64 is to join x86
+sessions. Test runs must never reach the host's sound server. Two Wine peers
+need separate prefixes (`docs/QA-HARNESS.md`, Windows peers under Wine).
+
+**MCR-17 (car graphics parity) is merged (PR #29).** All three
 Options levels now draw as in the original. Outside the Time Trial,
 Normal uses a one-sample grid with unclipped placement and direct
 writes. The Time Trial still draws Normal as Good. Projectile meshes

@@ -792,6 +792,24 @@ In Draft PR #30. See the [MCR-18 report](MCR-18-DESKTOP-REPORT.md).
 - [ ] Decide whether Intel and AMD machines should play together (needs a
   software model of one vendor's x87 results).
 
+## MCR-19 — Launcher, installation and updates
+
+- [x] Display contract shared by the launcher, `display.cfg` and the command
+      line; one scaling step for SDL and GL.
+- [x] Native launcher and setup program for Windows and Linux with verified,
+      independent copies of the player's files.
+- [x] Repair, side-by-side versions, trial starts, rollback and launcher
+      self-update.
+- [x] Signed feed with channels, key rotation and replay protection, and the
+      tool that produces it.
+- [ ] Publish: production keys, an HTTPS host and, if wanted, a Windows
+      code-signing certificate. These are owner decisions
+      ([release guide](RELEASING.md)).
+
+Later work, outside this milestone: higher internal resolution, alternate
+artwork and mods. [ARCHITECTURE.md](ARCHITECTURE.md#picture-and-window)
+describes the two boundaries that were prepared for them.
+
 ## M2 — Native vertical slice (weeks)
 
 These early planning categories overlap the detailed milestones above.

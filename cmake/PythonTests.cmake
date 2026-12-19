@@ -52,3 +52,17 @@ set_tests_properties(qa-harness-local-integration
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   mcr_python_test(headless-runner-safety test_headless_runner.py)
 endif()
+if(TARGET mcr_launcher_http)
+  add_executable(mcr_launcher_http_probe tests/launcher/http_probe.cpp)
+  target_link_libraries(mcr_launcher_http_probe PRIVATE mcr_launcher_http)
+  mcr_enable_warnings(mcr_launcher_http_probe)
+  add_test(NAME launcher-http
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_launcher_http.py"
+            "$<TARGET_FILE:mcr_launcher_http_probe>")
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_test(NAME launcher-window
+      COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_launcher_window.py"
+              "$<TARGET_FILE_DIR:mini-car-racing-launcher>")
+    set_tests_properties(launcher-window PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL ON)
+  endif()
+endif()

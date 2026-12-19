@@ -33,7 +33,11 @@ For fidelity and open work see the [handoff](HANDOFF.md),
 | Change the race HUD | [Preparation](../src/app/race/scene/hud.cpp), [drawing](../src/app/race/scene/hud_frame.cpp) | [Deferred Versus drawing](../tests/app/native_race_hud_test.cpp), [layout](../tests/render/time_trial_hud_test.cpp) |
 | Trace a LAN update or a stalled peer | [Session](../include/mcr/lan/session.hpp), [endpoint](../src/platform/lan_endpoint.cpp), [race loop](../src/app/drive/lan.cpp) | [Protocol and process tests](../tests/lan/), [application matrix](QA-HARNESS.md#native-lan-checks) |
 | Change simulation arithmetic (sin, atan2, sqrt, long double) | [Deterministic math](../include/mcr/simulation/deterministic_math.hpp), [float environment](../include/mcr/simulation/float_environment.hpp) | `deterministic-math`, `simulation-math-imports`, [cross-build equality](QA-HARNESS.md#windows-peers-under-wine-mcr-18) |
-| Build a player package | `packaging/package-windows.sh`, `packaging/package-linux.sh` | [MCR-18 report](MCR-18-DESKTOP-REPORT.md#verification) |
+| Build a player package or publish a release | [packaging/package.sh](../packaging/package.sh), [mcr_release](../tools/release.cpp) | [Release guide](RELEASING.md) |
+| Change installation, repair or updates | [Model](../src/launcher/model.cpp) and the part it calls in [src/launcher](../src/launcher/) | [Launcher tests](../tests/launcher/), [packaged end-to-end check](QA-HARNESS.md#packaged-launcher-checks) |
+| Change the launcher's look or a page | [Pages](../src/launcher/ui/pages.cpp), [controls and colors](../src/launcher/ui/theme.cpp) | `launcher-window`, `MCR_UI_TRACE` |
+| Change the window, scaling or a display option | [Display settings](../include/mcr/app/display_settings.hpp), [placement](../include/mcr/render/presentation.hpp), [window](../src/app/frontend/screen.cpp) | `display-settings`, `presentation`, `native-renderer-smoke` |
+| Find which file a resource comes from | [Data resolver](../src/app/game_data.cpp), `mini-car-racing --check-data` | [Resolver tests](../tests/app/game_data_test.cpp) |
 | Follow a sound | [Race audio](../src/app/race/audio.cpp), [mixer](../src/audio/audio_mixer.cpp), [SDL output](../src/platform/sdl_audio_backend.cpp) | [Audio tests](../tests/audio/) |
 
 ## Follow a race
@@ -167,6 +171,65 @@ or grid. [Checkpoints](../src/lan/checkpoint.cpp) name the shared fields
 in order. The camera, audio output and profile slots remain private.
 A cancelled race discards the provisional copy. See the
 [wire contract](../formats/NATIVE-LAN.md) for timeouts and phase changes.
+
+### Picture and window
+
+Three sizes stay separate ([presentation.hpp](../include/mcr/render/presentation.hpp)):
+
+- **Logical:** 640x480. Menus, HUD, pointer positions and the race's 640x460
+  view with its 20-pixel strip are laid out here.
+- **Internal:** what is actually rendered. Today it always equals the logical
+  size. The GL race draws into a framebuffer of this size.
+- **Output:** where the finished picture goes in the window. `place_picture`
+  computes it once for SDL and for GL; its inverse maps the pointer.
+
+A later high-resolution world pass would raise only the internal size. Layout,
+input and framing do not depend on it, which `presentation` and
+`native-renderer-smoke` check with differing extents.
+
+### Alternate artwork
+
+Menu scenes pass through [resolve_visual](../include/mcr/render/visual_source.hpp).
+The game supplies no `VisualSource`, so it always draws the original pixels. A
+source can offer a picture of any density with the same shape; it is brought to
+the original's size and is ignored when it is damaged, was made from other
+bytes, or has another shape. The `visual-source` test does this with a synthetic
+provider.
+
+The boundary covers drawing only. Physics, collision, navigation, LAN content
+checks and replays read the DAT themselves. More consumers should be added one
+at a time, when something exists that would supply them.
+
+**How a local art processor could work later.** It would be one more component
+package beside the game and the launcher (`processor/VERSION/`), with the same
+manifest, signature and trial rules, so it can be updated, rolled back and
+removed on its own. The launcher would start it as a separate low-priority
+process that reads `data/original`, and cancel it by ending it. It would write
+to a per-user folder keyed by the SHA-256 of the original entry, the entry
+number, the algorithm and its version, its parameters, the output size and the
+pixel format. Each result is written under a temporary name and renamed with
+its own digest, so an interrupted run leaves nothing that is believed. A
+`VisualSource` in the game would look up that key. Turning it off, or deleting
+the folder, brings the original pixels back. It never writes to the originals,
+and changing the window size never starts it. Anything that altered
+gameplay would be a different matter with its own LAN compatibility rule.
+
+### Launcher
+
+The launcher, the start program and the game are separate programs that share
+`mcr_core`. [ADR-0004](decisions/0004-LAUNCHER.md) gives the reasons and
+[LAUNCHER.md](LAUNCHER.md) the behavior.
+
+```text
+MiniCarRacing (start program, or setup program with packages appended)
+  └─ launcher/VERSION/mini-car-racing-launcher
+       ui/pages.cpp ── draws, calls ──> Model ─┬─ setup, originals, installation
+                                               ├─ updater ─ trust, http, package
+                                               └─ session ─ starts ─> game/VERSION/mini-car-racing
+```
+
+The game tells the launcher through `--ready-signal FILE` that its first
+picture is on screen. Started directly, it needs neither.
 
 ## Build boundaries
 

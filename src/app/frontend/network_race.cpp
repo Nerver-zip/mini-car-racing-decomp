@@ -1,4 +1,5 @@
 #include "race.hpp"
+#include "screen.hpp"
 
 #include "mcr/app/lan_drive.hpp"
 #include "mcr/app/native_race_viewer.hpp"
@@ -62,7 +63,7 @@ void receipt(const lan::Session &session, const PostRaceReport &report, lan::Dig
 
 RaceReturn
 play_network(FrontendNavigationState &state, RaceSession &races, NetworkGame &network,
-             const std::filesystem::path &font_path, SDL_Window *window,
+             const GameFiles &files, const Screen &screen,
              const std::function<NativeDrivePauseChoice(std::span<const std::uint16_t>)> &panel) {
     auto &session = network.session;
     const auto abort = [&](Reason reason) {
@@ -80,7 +81,7 @@ play_network(FrontendNavigationState &state, RaceSession &races, NetworkGame &ne
         network.trace(state, "loading");
         if (closing(network, state, "before_load"))
             return {false, false};
-        const auto exit = run_frontend_race(network.data_, font_path, race, window);
+        const auto exit = run_frontend_race(files, race, screen.window(), screen.output());
         if (exit == RaceExit::window_closed)
             return {false, false};
         if (exit != RaceExit::finished)

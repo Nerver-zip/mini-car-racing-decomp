@@ -101,6 +101,7 @@ render::NativeRendererConfig renderer_settings(const Options &options,
     renderer_config.height = options.height;
     renderer_config.hidden = options.capture_path.has_value();
     renderer_config.window = frontend_window;
+    renderer_config.output = options.output;
     return renderer_config;
 }
 

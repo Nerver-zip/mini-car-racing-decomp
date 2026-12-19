@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mcr/app/game_data.hpp"
 #include "mcr/app/frontend_compose.hpp"
 #include "mcr/audio/audio_clip.hpp"
 #include "mcr/formats/asphalt_duell_frontend_image.hpp"
@@ -8,6 +9,7 @@
 #include "mcr/render/frontend_canvas.hpp"
 #include "mcr/render/frontend_course_preview.hpp"
 #include "mcr/render/frontend_pointer.hpp"
+#include "mcr/render/visual_source.hpp"
 
 #include <array>
 #include <cstddef>
@@ -37,10 +39,11 @@ struct FrontendArt {
 // Loaded once before SDL starts. Menu instances borrow this storage across
 // race launches, including the samples used by outstanding audio voices.
 struct MenuAssets {
-    explicit MenuAssets(const std::filesystem::path &dat,
-                        const std::filesystem::path &system_font8_path);
+    // `visuals` may replace how the menu scenes look, never where anything is.
+    explicit MenuAssets(const GameFiles &files, render::VisualSource *visuals = nullptr);
 
     std::filesystem::path dat_path;
+    std::filesystem::path executable_path;
     using Scenes = std::array<formats::FrontendImage, 23U>;
     Scenes scenes;
     FrontendArt art;

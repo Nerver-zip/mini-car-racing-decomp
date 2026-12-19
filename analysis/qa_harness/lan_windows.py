@@ -81,6 +81,8 @@ def worker(out):
         # The input helpers and the window monitor read this; see
         # championship_smoke.wine_peer.
         os.environ["MCR_X11_FOCUS_TOPLEVEL"] = "1"
+    if spec.get("screen"):
+        os.environ["MCR_QA_SCREEN"] = spec["screen"]
     ui.run_probe(out)
     env = ui.private_display()
     # Reject any inherited path to the host desktop or input override.
@@ -163,7 +165,8 @@ def worker(out):
                 # sample is possible. Verify the target before the click.
                 if windows.mapped_root_children() != [xid]:
                     raise RuntimeError("lost application window at Quit")
-                ui.smoke.send_input(ui.CLICK_HELPER, "80", "411", environment=env)
+                ui.smoke.send_input(ui.CLICK_HELPER, *map(str, ui.on_screen(80, 411)),
+                                    environment=env)
             elif command == "shot" and re.fullmatch("[a-z0-9_-]+", args[1]):
                 ui.capture_screen(env, out / (args[1] + ".png"))
             else:
@@ -204,7 +207,7 @@ class Window:
         # number. Reserve disjoint starting ranges for the filesystem socket.
         auto = ["-n", str(300+os.getpid()%3000+16*spec.get("index",0)), "-a"]
         command = [*prefix, "xvfb-run", *auto, "-e", str(out / "xvfb.log"), "-s",
-                   "-screen 0 640x480x24 -nolisten tcp", sys.executable, "-m", MODULE, str(out)]
+                   f"-screen 0 {spec.get('screen') or '640x480'}x24 -nolisten tcp", sys.executable, "-m", MODULE, str(out)]
         with (out / "worker.log").open("wb") as stderr:
             self.process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                             env=env, cwd=ROOT, stderr=stderr, start_new_session=True)

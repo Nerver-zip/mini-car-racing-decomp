@@ -9,7 +9,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cstring>
 #include <stdexcept>
 #include <string>
 
@@ -103,34 +102,6 @@ namespace {
     }
 }
 
-void present_canvas(SDL_Renderer *renderer, SDL_Texture *texture,
-                    const render::FrontendCanvas &canvas,
-                    const std::optional<std::filesystem::path> &capture) {
-    void *pixels{};
-    int pitch{};
-    if (!SDL_LockTexture(texture, nullptr, &pixels, &pitch))
-        throw std::runtime_error("could not lock frontend canvas: " + std::string(SDL_GetError()));
-    std::array<std::uint32_t, render::frontend_width> line;
-    auto source = canvas.pixels();
-    for (int y = 0; y < render::frontend_height; ++y) {
-        const auto row = source.first(line.size());
-        std::transform(row.begin(), row.end(), line.begin(), render::frontend_argb8888);
-        std::memcpy(static_cast<std::byte *>(pixels) + y * pitch, line.data(), sizeof(line));
-        source = source.subspan(line.size());
-    }
-    SDL_UnlockTexture(texture);
-    if (!SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255) || !SDL_RenderClear(renderer) ||
-        !SDL_RenderTexture(renderer, texture, nullptr, nullptr)) {
-        throw std::runtime_error("could not draw composed frontend screen: " +
-                                 std::string(SDL_GetError()));
-    }
-    if (capture) capture_rendered_frame(renderer, *capture);
-    if (!SDL_RenderPresent(renderer)) {
-        throw std::runtime_error("could not present native frontend: " +
-                                 std::string(SDL_GetError()));
-    }
-}
-
 } // namespace
 
 FrontendScreen Menu::visible_screen() const {
@@ -159,16 +130,16 @@ unsigned Menu::pointer_frame() const {
 void Menu::present_with_pointer(const std::optional<std::filesystem::path> &capture) {
     const bool in_capture = pointer_qa != nullptr;
     if (capture && !in_capture)
-        present_canvas(renderer, canvas_texture.get(), canvas, capture);
+        screen.present(canvas, capture);
     if (!mouse) {
         if (!capture || in_capture)
-            present_canvas(renderer, canvas_texture.get(), canvas, capture);
+            screen.present(canvas, capture);
         return;
     }
     render::FrontendCanvas topped = canvas;
     render::draw_frontend_pointer(topped, media.pointer, mouse->first, mouse->second,
                                   pointer_frame());
-    present_canvas(renderer, canvas_texture.get(), topped,
+    screen.present(topped,
                    in_capture ? capture : std::nullopt);
 }
 
@@ -246,7 +217,7 @@ void Menu::update_focus() {
 
 void Menu::update_vehicle(const FrontendNavigationState &visible) {
     if (!vehicle_preview) {
-        vehicle_preview = std::make_unique<NativeVehiclePreview>(media.dat_path);
+        vehicle_preview = std::make_unique<NativeVehiclePreview>(media.dat_path, media.executable_path);
     }
     const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
                              std::chrono::steady_clock::now() - preview_epoch)
@@ -319,7 +290,7 @@ void Menu::draw_slide(const FrontendComposeAssets &assets,
                 step_path =
                     std::filesystem::path(dir) / (std::string(frontend_screen_name(state.screen)) +
                                                   "-" + std::to_string(step) + ".bmp");
-            present_canvas(renderer, canvas_texture.get(), frame, step_path);
+            screen.present(frame, step_path);
             // Inferred 60 Hz pacing: the original has no timer here
             // and waits for one DirectDraw flip per step.
             SDL_Delay(16);
@@ -333,8 +304,7 @@ void Menu::draw() {
     auto visible = is_modal(state) ? underlying_state(state) : state;
     if (visible.lan.live && (visible.screen == FrontendScreen::network_status_panel ||
                              visible.screen == FrontendScreen::network_race_panel)) {
-        static const auto table =
-            render::load_pinned_cpu_names("original/asphalt-duell/AsphaltDuell.exe");
+        static const auto table = render::load_pinned_cpu_names(media.executable_path);
         const auto *names = std::get_if<render::PinnedCpuNames>(&table);
         races.network_opponents(visible.network_panel, names ? std::span<const std::string>(*names)
                                                              : std::span<const std::string>{});

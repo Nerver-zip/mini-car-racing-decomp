@@ -1,6 +1,7 @@
 // Asset-free checks of package data discovery and the bounded GDATA lookup.
 // A synthetic PE32 stands in for AsphaltDuell.exe; no game data is used.
 #include "mcr/app/game_data.hpp"
+#include "mcr/app/installation.hpp"
 
 #include <array>
 #include <cstdint>
@@ -189,6 +190,59 @@ void resolution(const fs::path &root) {
     files.dat = pkg / "data" / "DATFILE.DAT";
     files.font8 = pkg / "data" / "resources" / "GDATA_CGSYSTEMFONT8.bin";
     check(mcr::app::resolve_game_data(files).dat == *files.dat, "explicit files");
+    // A build with another hash still supplies fonts, never its offsets.
+    check(found.executable.empty(), "an unknown executable is left out");
+    files.executable = pkg / "data" / "ASPHALTDUELL.EXE";
+    try {
+        (void)mcr::app::resolve_game_data(files);
+        check(false, "--exe must be the supported build");
+    } catch (const mcr::app::GameDataMissing &) {
+    }
+}
+
+// An installed game accepts only its own base, whatever else is around.
+void installed(const fs::path &root) {
+    const auto base = root / "Mini Car Racing";
+    const auto program = base / "game" / "0.2.0";
+    fs::create_directories(program);
+    check(!mcr::app::managed_installation(program), "no record, no installation");
+    write(base / "installation.json", Bytes(2));
+    const auto paths = mcr::app::managed_installation(program);
+    check(paths && paths->root == base, "found from the game folder");
+    check(mcr::app::managed_installation(base / "launcher" / "0.1.0").has_value(), "and launcher");
+    check(!mcr::app::managed_installation(base), "a program in the root is not a version");
+
+    mcr::app::GameDataRequest request;
+    request.executable_dir = program;
+    request.user_dir = root / "user";
+    request.working_dir = root;
+    request.environment_dir = root / "media";
+    request.installed_dir = paths->original();
+    const auto image = pe_with({{u"CGSYSTEMFONT6", font_blob(9)}, {u"CGSYSTEMFONT8", font_blob(14)}});
+    for (const auto &usable : {root / "media", program / "data", root / "extracted/asphalt-duell"}) {
+        write(usable / "datfile.dat", Bytes(64));
+        write(usable / "AsphaltDuell.exe", image);
+    }
+    const auto problem = [&] {
+        try {
+            (void)mcr::app::resolve_game_data(request);
+        } catch (const mcr::app::GameDataMissing &e) {
+            return std::string(e.what());
+        }
+        return std::string();
+    };
+    check(problem().find("datfile.dat is missing") != std::string::npos &&
+              problem().find("Repair") != std::string::npos,
+          "no fallback to other data");
+    write(paths->original() / "datfile.dat", Bytes(64));
+    check(problem().find("missing or incomplete") != std::string::npos, "a short DAT is refused");
+    fs::resize_file(paths->original() / "datfile.dat", mcr::app::original_dat.size); // sparse
+    check(problem().find("AsphaltDuell.exe is missing") != std::string::npos, "both are needed");
+    write(paths->original() / "AsphaltDuell.exe", image);
+    check(problem().find("AsphaltDuell.exe is damaged") != std::string::npos, "hash checked");
+    // An explicit choice still works for advanced use.
+    request.data_dir = root / "media";
+    check(mcr::app::resolve_game_data(request).origin == root / "media", "--data overrides");
 }
 
 } // namespace
@@ -201,6 +255,7 @@ int main() {
     fs::remove_all(root, ignored);
     try {
         resolution(root);
+        installed(root / "installed");
     } catch (const std::exception &e) {
         std::cerr << "FAIL: unexpected exception: " << e.what() << '\n';
         ++failures;

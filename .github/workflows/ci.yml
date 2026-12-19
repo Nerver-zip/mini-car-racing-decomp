@@ -145,9 +145,9 @@ jobs:
             mingw-w64-x86_64-ninja
             mingw-w64-x86_64-ccache
             mingw-w64-x86_64-sdl3
+            mingw-w64-x86_64-curl
             mingw-w64-x86_64-python
             mingw-w64-x86_64-python-numpy
-            mingw-w64-x86_64-python-pillow
       - name: Record toolchain versions
         run: |
           pacman -Q mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-sdl3 \
@@ -160,7 +160,7 @@ jobs:
           key: ccache-windows-msys2-${{ github.sha }}
           restore-keys: ccache-windows-msys2-
       # FindPython would prefer the runner's registered Windows Python;
-      # use the MSYS2 one, which has NumPy and Pillow.
+      # use the MSYS2 one, which has NumPy.
       - name: Configure dev
         run: >-
           cmake --preset dev -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
@@ -187,7 +187,7 @@ jobs:
         run: ccache --show-stats || true
 
   packages:
-    name: packages (Windows zip, Linux tarball)
+    name: packages (Windows and Linux setup programs)
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 75
@@ -231,13 +231,16 @@ jobs:
             'cmake --preset windows-core -DCMAKE_CROSSCOMPILING_EMULATOR= \
                -DCMAKE_CXX_COMPILER_LAUNCHER="$MCR_LAUNCHER" &&
              cmake --build --preset windows-core'
-          name=$(basename dist/*-windows-x86_64.zip .zip)-tests
+          name=mini-car-racing-${GITHUB_SHA::12}-windows-x86_64-tests
           python3 packaging/package-windows-tests.py --build build/windows-core --out dist --name "$name"
       - name: Run the Linux package on other distributions
         run: |
           mkdir -p pkg fingerprint
-          tar -xzf dist/*-linux-x86_64.tar.gz -C pkg
-          player=$(ls -d pkg/*-linux-x86_64)/mini-car-racing
+          tar -xzf dist/MiniCarRacing-Setup-*-linux-x86_64.tar.gz -C pkg
+          unzip -q dist/game-*-linux-x86_64.zip -d pkg/game
+          unzip -q dist/launcher-*-linux-x86_64.zip -d pkg/launcher
+          # The zips carry no Unix modes; the installer sets them from the manifest.
+          chmod +x pkg/game/mini-car-racing pkg/launcher/mini-car-racing-launcher
           for image in \
             ubuntu:24.04@sha256:b70dd3c4c01054b2d52f59986b17a9b070612a0a8eee1bc8a8dde885bd120e18 \
             debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2 \
@@ -247,13 +250,14 @@ jobs:
             tag=${tag/:/-}
             echo "== $tag"
             docker run --rm --network none -v "$PWD/pkg:/pkg:ro" "$image" \
-              "/pkg/${player#pkg/}" --version | tee version.txt
+              sh -c '/pkg/launcher/mini-car-racing-launcher --build-info >&2 &&
+                     /pkg/game/mini-car-racing --version' | tee version.txt
             sed -n 's/.*arithmetic \([0-9a-f]*\).*/\1/p' version.txt > "fingerprint/package-linux-$tag.txt"
             test -s "fingerprint/package-linux-$tag.txt"
             sed -n 's/^model name[[:space:]]*: //p' /proc/cpuinfo | head -1 >> "fingerprint/package-linux-$tag.txt"
           done
       - name: Checksums
-        run: (cd dist && sha256sum *.zip *.tar.gz | tee SHA256SUMS)
+        run: (cd dist && sha256sum *.zip *.tar.gz *.exe | tee SHA256SUMS)
       - name: Report ccache statistics
         if: always()
         run: packaging/in-container.sh mcr-mingw:24.04 ccache --show-stats || true
@@ -263,6 +267,8 @@ jobs:
           path: |
             dist/*.zip
             dist/*.tar.gz
+            dist/*.exe
+            dist/BUILD-INFO-*.txt
             dist/SHA256SUMS
       - uses: actions/upload-artifact@v7
         with:
@@ -303,9 +309,17 @@ jobs:
       - name: Inspect the player package
         shell: pwsh
         run: |
-          $zip = Get-ChildItem dist -Filter '*-windows-x86_64.zip' | Select-Object -First 1
-          Expand-Archive $zip.FullName -DestinationPath player
-          Get-Content (Get-ChildItem player -Recurse -Filter BUILD-INFO.txt | Select-Object -First 1).FullName
+          Get-Content dist/BUILD-INFO-windows-x86_64.txt
+          foreach ($part in 'game', 'launcher') {
+            $zip = Get-ChildItem dist -Filter "$part-*-windows-x86_64.zip" | Select-Object -First 1
+            Expand-Archive $zip.FullName -DestinationPath "player/$part"
+          }
+          # Window programs: PowerShell waits only with -Wait.
+          foreach ($program in 'player/game/mini-car-racing.exe', 'player/launcher/mini-car-racing-launcher.exe') {
+            $run = Start-Process $program -ArgumentList '--build-info' -Wait -PassThru -RedirectStandardOutput info.txt
+            Get-Content info.txt
+            if ($run.ExitCode -ne 0 -or -not (Select-String -Quiet windows-x86_64 info.txt)) { exit 1 }
+          }
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -322,8 +336,10 @@ jobs:
   cross-platform:
     name: cross-platform arithmetic fingerprint
     needs: [linux, windows, packages, windows-package]
-    # Also after a failed test job: the table helps diagnose it.
-    if: ${{ !cancelled() }}
+    # Also after a failed test job: the table helps diagnose it. Skipped only
+    # when every input was skipped, as on draft pull requests; with some of
+    # them missing it runs and fails.
+    if: ${{ !cancelled() && (contains(needs.*.result, 'success') || contains(needs.*.result, 'failure')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

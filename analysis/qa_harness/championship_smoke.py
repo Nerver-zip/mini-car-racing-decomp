@@ -276,8 +276,33 @@ def assert_xid(output: str, expected: int, monitor: WindowMonitor) -> None:
         raise RuntimeError(f"input reached XID {found:#x}; original window is {expected:#x}")
 
 
+def picture() -> tuple[int, int, int, int]:
+    """Where the 640x480 picture is on this private screen (x, y, w, h).
+
+    MCR_QA_SCREEN=WxH describes a borderless game on a larger screen, where
+    it draws the largest 4:3 picture in the middle.
+    """
+    width, height = map(int, os.environ.get("MCR_QA_SCREEN", "640x480").split("x"))
+    wide = min(width, height * 4 // 3)
+    tall = min(height, width * 3 // 4)
+    return (width - wide) // 2, (height - tall) // 2, wide, tall
+
+
+def on_screen(x: int, y: int) -> tuple[int, int]:
+    left, top, width, height = picture()
+    return left + (2 * x + 1) * width // 1280, top + (2 * y + 1) * height // 960
+
+
+def grab(display: str):
+    from PIL import Image, ImageGrab
+    left, top, width, height = picture()
+    image = ImageGrab.grab(bbox=(left, top, left + width, top + height), xdisplay=display)
+    return image if image.size == (640, 480) else image.resize((640, 480), Image.Resampling.NEAREST)
+
+
 def send_click(x: int, y: int, environment: dict[str, str],
                xid: int, monitor: WindowMonitor) -> None:
+    x, y = on_screen(x, y)
     result = subprocess.run(
         [sys.executable, str(CLICK_HELPER), str(x), str(y)], cwd=ROOT,
         env=environment, check=True, capture_output=True, text=True, timeout=12)
@@ -356,12 +381,8 @@ def wait_for_startup(process: subprocess.Popen, environment: dict[str, str],
 
 
 def capture_screen(environment: dict[str, str], path: Path) -> None:
-    from PIL import ImageGrab
-
     with display_lock:
-        image = ImageGrab.grab(bbox=(0, 0, 640, 480), xdisplay=environment["DISPLAY"])
-    if image.size != (640, 480):
-        raise RuntimeError(f"unexpected private display screenshot size: {image.size}")
+        image = grab(environment["DISPLAY"])
     image.convert("RGB").save(path)
 
 
@@ -453,9 +474,10 @@ def startup(executable: Path, dat: Path, font8: Path, profile: Path,
         environment.update(replay)
     environment["MCR_WINDOW_TRACE"] = "1"
     log = (out / "process.log").open("wb")
+    shown = ["--display-mode", "borderless"] if "MCR_QA_SCREEN" in os.environ else []
     process = subprocess.Popen(
         ["stdbuf", "-oL", str(executable), "--frontend", "--dat", str(dat), "--font8", str(font8),
-         "--profile", str(profile)], cwd=ROOT, env=environment, stdout=log, stderr=log)
+         "--profile", str(profile), *shown], cwd=ROOT, env=environment, stdout=log, stderr=log)
     # Keep the process log open until the child is reaped.
     process._mcr15_log = log  # type: ignore[attr-defined]
     windows = X11Windows()

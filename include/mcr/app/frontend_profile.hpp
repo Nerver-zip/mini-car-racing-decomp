@@ -36,6 +36,10 @@ void store_frontend_profile(const FrontendNavigationState& state,
 // nullopt when the file is missing or is not a version 2 profile.
 [[nodiscard]] std::optional<formats::AsphaltDuellSaveFile>
 read_frontend_profile(const std::filesystem::path& path);
+// The layout version stored beside the profile as "<profile>.schema". Absent
+// means 1, the original format. A game older than the file must not open it.
+[[nodiscard]] std::filesystem::path profile_schema_file(const std::filesystem::path& profile);
+[[nodiscard]] int read_profile_schema(const std::filesystem::path& profile);
 // Replaces the file by renaming a private staged write. Returns false on I/O failure.
 [[nodiscard]] bool write_frontend_profile(
     const std::filesystem::path& path,

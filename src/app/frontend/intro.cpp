@@ -1,5 +1,6 @@
 #include "intro.hpp"
-#include "diagnostics.hpp"
+
+#include "mcr/app/frontend_navigation.hpp"
 
 #include "mcr/audio/audio_clip.hpp"
 #include "mcr/audio/audio_mixer.hpp"
@@ -42,7 +43,7 @@ namespace {
 } // namespace
 
 [[nodiscard]] IntroEnd
-play_native_intro(SDL_Renderer *renderer, platform::SdlAudioBackend &audio_backend,
+play_native_intro(Screen &screen, platform::SdlAudioBackend &audio_backend,
                   std::span<const std::byte> media, const formats::MsdContainer &container,
                   std::uint8_t volume, const std::optional<std::filesystem::path> &single_capture,
                   const std::optional<std::filesystem::path> &capture_sequence_directory,
@@ -72,24 +73,13 @@ play_native_intro(SDL_Renderer *renderer, platform::SdlAudioBackend &audio_backe
         throw std::runtime_error("intro header has no frame rate");
     }
 
-    std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)> texture(
-        SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGB565, SDL_TEXTUREACCESS_STREAMING,
-                          formats::msd_intro_width, formats::msd_intro_height),
-        SDL_DestroyTexture);
-    if (!texture) {
-        throw std::runtime_error("could not create intro frame texture: " +
-                                 std::string(SDL_GetError()));
-    }
-    (void)SDL_SetTextureScaleMode(texture.get(), SDL_SCALEMODE_NEAREST);
-
     // Optional timing trace: microseconds since the video clock started.
     std::ofstream trace;
     if (const char *path = std::getenv("MCR_FRONTEND_INTRO_LOG")) trace.open(path);
     trace << std::unitbuf; // the check script follows it while it plays
 
     struct Host {
-        SDL_Renderer *renderer;
-        SDL_Texture *texture;
+        Screen &screen;
         std::span<const std::span<const std::byte>> frames;
         const std::optional<std::filesystem::path> &single_capture;
         const std::optional<std::filesystem::path> &sequence_directory;
@@ -136,39 +126,32 @@ play_native_intro(SDL_Renderer *renderer, platform::SdlAudioBackend &audio_backe
                 throw std::runtime_error("intro frame decode failed at frame " +
                                          std::to_string(frame));
             }
-            if (!SDL_UpdateTexture(texture, nullptr, image->rgb565.data(),
-                                   static_cast<int>(image->width * sizeof(std::uint16_t)))) {
-                throw std::runtime_error("could not upload intro frame: " +
-                                         std::string(SDL_GetError()));
+            // 320x168, doubled into the middle of the same 640x480 picture as
+            // the menus.
+            constexpr int left = (render::frontend_width - 2 * formats::msd_intro_width) / 2;
+            constexpr int top = (render::frontend_height - 2 * formats::msd_intro_height) / 2;
+            static_assert(left == 0 && top == 72);
+            render::FrontendCanvas canvas;
+            for (int y = 0; y < 2 * formats::msd_intro_height; ++y) {
+                const auto *row = image->rgb565.data() +
+                                  static_cast<std::size_t>(y / 2) * formats::msd_intro_width;
+                auto *out = canvas.pixels().data() +
+                            static_cast<std::size_t>(top + y) * render::frontend_width;
+                for (int x = 0; x < 2 * formats::msd_intro_width; ++x) out[x] = row[x / 2];
             }
-            if (!SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255) || !SDL_RenderClear(renderer)) {
-                throw std::runtime_error("could not clear intro frame: " +
-                                         std::string(SDL_GetError()));
+            std::optional<std::filesystem::path> capture;
+            if (frame == 0U && sequence_directory) {
+                capture = *sequence_directory /
+                          ("frontend-" + std::to_string(sequence_index++) + ".bmp");
+            } else if (frame == 0U && single_capture) {
+                capture = single_capture;
+                captured_only = true;
             }
-            const SDL_FRect destination{0.0F, 72.0F, 640.0F, 336.0F};
-            if (!SDL_RenderTexture(renderer, texture, nullptr, &destination)) {
-                throw std::runtime_error("could not draw intro frame: " +
-                                         std::string(SDL_GetError()));
-            }
-            if (frame == 0U) {
-                if (sequence_directory) {
-                    capture_rendered_frame(
-                        renderer, *sequence_directory /
-                                      ("frontend-" + std::to_string(sequence_index++) + ".bmp"));
-                } else if (single_capture) {
-                    capture_rendered_frame(renderer, *single_capture);
-                    captured_only = true;
-                }
-            }
-            if (!SDL_RenderPresent(renderer)) {
-                throw std::runtime_error("could not present intro frame: " +
-                                         std::string(SDL_GetError()));
-            }
+            screen.present(canvas, capture);
             if (trace) trace << "present " << frame << ' ' << elapsed_us() << '\n';
             activation_armed = true;
         }
-    } host{renderer,
-           texture.get(),
+    } host{screen,
            frames,
            single_capture,
            capture_sequence_directory,

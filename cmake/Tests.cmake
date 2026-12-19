@@ -11,6 +11,13 @@ function(mcr_unit_test source)
   add_test(NAME "${name}" COMMAND ${target})
 endfunction()
 
+mcr_unit_test(core/sha256 mcr_core)
+# Logical, internal and output sizes; display options, file and monitors
+mcr_unit_test(render/presentation mcr_core)
+mcr_unit_test(app/display_settings mcr_core)
+# Durable files, process locks and the launcher's startup report
+mcr_unit_test(platform/files mcr_core)
+mcr_unit_test(app/startup_signal mcr_core)
 # Package data discovery and the GDATA font lookup (synthetic executable)
 mcr_unit_test(app/game_data mcr_core)
 # Non-ASCII narrow file names (the Windows UTF-8 code page manifest)
@@ -233,6 +240,11 @@ add_executable(mcr_msd_decoder_tests tests/formats/asphalt_duell_msd_decoder_tes
 target_link_libraries(mcr_msd_decoder_tests PRIVATE mcr_core)
 add_test(NAME asphalt-duell-msd-decoder COMMAND mcr_msd_decoder_tests)
 
+add_executable(mcr_visual_source_tests tests/render/visual_source_test.cpp)
+target_link_libraries(mcr_visual_source_tests PRIVATE mcr_core)
+mcr_enable_warnings(mcr_visual_source_tests)
+add_test(NAME visual-source COMMAND mcr_visual_source_tests)
+
 add_executable(mcr_frontend_image_tests
   tests/formats/asphalt_duell_frontend_image_test.cpp)
 target_link_libraries(mcr_frontend_image_tests PRIVATE mcr_core)
@@ -403,4 +415,15 @@ foreach(case IN ITEMS qualification rewards moon flight progress input session r
   add_executable(mcr_championship_${case}_tests tests/championship/${case}_test.cpp)
   target_link_libraries(mcr_championship_${case}_tests PRIVATE mcr_race_session)
   add_test(NAME championship-${case} COMMAND mcr_championship_${case}_tests)
+endforeach()
+
+# Launcher: packages, signed metadata and the installation lifecycle, with
+# synthetic originals and a real child process in the game's place.
+add_executable(mcr_fake_game tests/launcher/fake_game.cpp)
+target_link_libraries(mcr_fake_game PRIVATE mcr_core)
+mcr_enable_warnings(mcr_fake_game)
+foreach(stem IN ITEMS package trust image lifecycle update model)
+  mcr_unit_test(launcher/launcher_${stem} mcr_launcher_core mcr_miniz)
+  set_tests_properties(launcher-${stem} PROPERTIES TIMEOUT 180)
+  add_dependencies(mcr_launcher_${stem}_tests mcr_fake_game)
 endforeach()

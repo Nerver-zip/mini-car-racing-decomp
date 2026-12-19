@@ -9,6 +9,10 @@ target_include_directories(mcr_gl_api PUBLIC
 target_link_libraries(mcr_gl_api PUBLIC SDL3::SDL3)
 target_compile_features(mcr_gl_api PUBLIC cxx_std_20)
 
+add_library(mcr_sdl_monitors STATIC src/platform/sdl_monitors.cpp)
+target_link_libraries(mcr_sdl_monitors PUBLIC mcr_core SDL3::SDL3)
+mcr_enable_warnings(mcr_sdl_monitors)
+
 add_library(mcr_native_renderer STATIC
   src/render/native_renderer.cpp
   src/render/native/face_rasterizer.cpp
@@ -125,10 +129,11 @@ target_sources(mini-car-racing PRIVATE
   src/app/frontend/ending.cpp
   src/app/frontend/menu.cpp
   src/app/frontend/race.cpp
+  src/app/frontend/screen.cpp
   src/app/native_vehicle_preview.cpp
 )
 target_link_libraries(mini-car-racing
-  PRIVATE mcr_frontend_compose mcr_native_race_app mcr_lan_transport SDL3::SDL3)
+  PRIVATE mcr_frontend_compose mcr_native_race_app mcr_lan_transport mcr_sdl_monitors SDL3::SDL3)
 target_compile_definitions(mini-car-racing PRIVATE MCR_HAS_NATIVE_FRONTEND=1)
 add_executable(mcr_frontend_preview_states
   tools/frontend_preview_states.cpp src/app/native_vehicle_preview.cpp)

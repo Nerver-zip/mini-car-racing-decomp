@@ -36,11 +36,22 @@ struct GameDataRequest {
     std::filesystem::path user_dir;                 // per-user data
     std::filesystem::path working_dir;              // checkout fallback
     std::optional<std::filesystem::path> environment_dir;  // MCR_DATA_DIR
+    std::optional<std::filesystem::path> executable;       // --exe
+    // <root>/data/original of the installation that owns this program.
+    std::optional<std::filesystem::path> installed_dir;
 };
 
-struct GameData {
+// The player's own files, read by menus and races. The original executable is
+// only a data source (wheel texture, smoke noise, weapon palettes, debris
+// meshes, computer names) and is never started.
+struct GameFiles {
     std::filesystem::path dat;
-    std::filesystem::path font8;   // FONT6 is looked up beside it
+    std::filesystem::path font8; // FONT6 is looked up beside it
+    // Empty when it was not found; those visuals then use their fallbacks.
+    std::filesystem::path executable;
+};
+
+struct GameData : GameFiles {
     std::filesystem::path origin;  // directory that supplied the DAT
     bool fonts_extracted{};        // copied from AsphaltDuell.exe to the cache
 };
@@ -55,6 +66,17 @@ class GameDataMissing : public std::runtime_error {
 // datfile.dat plus either the GDATA font files (in it or resources/) or
 // AsphaltDuell.exe, whose fonts are extracted to <user>/cache. File names
 // match case-insensitively. Throws GameDataMissing with player guidance.
+//
+// `executable` is the pinned build found beside that data or, in a checkout,
+// under original/asphalt-duell. An unknown build still supplies fonts but is
+// left out, so its offsets are never read.
+//
+// An installed game (installed_dir) uses that directory alone unless --data,
+// --dat or --font8 is given: no environment, package or checkout fallback.
+// Both files must be present and the executable must match its SHA-256.
 [[nodiscard]] GameData resolve_game_data(const GameDataRequest &request);
+
+// Whether the file is the hash-pinned AsphaltDuell.exe.
+[[nodiscard]] bool is_original_executable(const std::filesystem::path &path);
 
 }  // namespace mcr::app

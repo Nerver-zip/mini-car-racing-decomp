@@ -1,12 +1,14 @@
 #include "mcr/app/game_data.hpp"
 
+#include "mcr/app/installation.hpp"
+#include "mcr/core/sha256.hpp"
 #include "mcr/formats/asphalt_duell_system_font.hpp"
+#include "mcr/platform/files.hpp"
 
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
 #include <cstdlib>
-#include <fstream>
 #include <sstream>
 #include <system_error>
 
@@ -85,28 +87,63 @@ std::optional<fs::path> find_file(const fs::path &directory, std::string_view na
     return std::nullopt;
 }
 
-std::optional<std::vector<std::byte>> read_bounded(const fs::path &path, std::size_t limit) {
-    std::ifstream file(path, std::ios::binary | std::ios::ate);
-    if (!file)
-        return std::nullopt;
-    const auto end = file.tellg();
-    if (end < 0 || static_cast<std::uint64_t>(end) > limit)
-        return std::nullopt;
-    std::vector<std::byte> bytes(static_cast<std::size_t>(end));
-    file.seekg(0);
-    file.read(reinterpret_cast<char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-    if (!file)
-        return std::nullopt;
-    return bytes;
-}
-
 bool valid_font(std::span<const std::byte> bytes) {
     return formats::decode_system_font(bytes).has_value();
 }
 
-std::string display(const fs::path &path) {
-    const auto text = path.u8string();
-    return {reinterpret_cast<const char *>(text.data()), text.size()};
+bool is_original(std::span<const std::byte> bytes) {
+    return bytes.size() == original_executable.size &&
+           sha256_hex(bytes) == original_executable.sha256;
+}
+
+// Replace a cached font only when its bytes differ, so that a second running
+// game never reads a half-written file.
+void refresh(const fs::path &path, std::span<const std::byte> bytes) {
+    const auto current = platform::read_file(path, max_font_size);
+    if (!current || !std::ranges::equal(*current, bytes)) platform::write_durable(path, bytes);
+}
+
+// Derive both fonts from the executable into the disposable cache.
+fs::path cache_fonts(std::span<const std::byte> image, const fs::path &user_dir) {
+    const auto big = extract_gdata_resource(image, "CGSYSTEMFONT8");
+    const auto small = extract_gdata_resource(image, "CGSYSTEMFONT6");
+    if (!big || !valid_font(*big))
+        throw std::runtime_error("has no readable CGSYSTEMFONT8 resource");
+    const auto cache = (user_dir.empty() ? fs::temp_directory_path() : user_dir) / "cache";
+    fs::create_directories(cache);
+    refresh(cache / "GDATA_CGSYSTEMFONT8.bin", *big);
+    const auto second = cache / "GDATA_CGSYSTEMFONT6.bin";
+    if (small && valid_font(*small)) {
+        refresh(second, *small);
+    } else {
+        // Never pair this build's large font with another build's small one.
+        std::error_code ignored;
+        fs::remove(second, ignored);
+    }
+    return cache / "GDATA_CGSYSTEMFONT8.bin";
+}
+
+GameData resolve_installed(const GameDataRequest &request) {
+    const auto &directory = *request.installed_dir;
+    const auto damaged = [&](const std::string &what) {
+        return GameDataMissing("This installation's copy of " + what + ".\n\nOpen Mini Car Racing "
+                               "and choose Repair. Your drivers and saves are not affected.\n\n" +
+                               platform::utf8(directory));
+    };
+    GameData result;
+    result.origin = directory;
+    result.dat = directory / original_dat.name;
+    result.executable = directory / original_executable.name;
+    std::error_code error;
+    if (!fs::is_regular_file(result.dat, error) ||
+        fs::file_size(result.dat, error) != original_dat.size)
+        throw damaged("datfile.dat is missing or incomplete");
+    const auto image = platform::read_file(result.executable, max_executable_size);
+    if (!image) throw damaged("AsphaltDuell.exe is missing");
+    if (!is_original(*image)) throw damaged("AsphaltDuell.exe is damaged");
+    result.font8 = cache_fonts(*image, request.user_dir);
+    result.fonts_extracted = true;
+    return result;
 }
 
 struct Candidate {
@@ -254,9 +291,46 @@ fs::path executable_directory() {
 #endif
 }
 
+bool is_original_executable(const fs::path &path) {
+    const auto bytes = platform::read_file(path, original_executable.size);
+    return bytes && is_original(*bytes);
+}
+
 GameData resolve_game_data(const GameDataRequest &request) {
+    const bool chosen = request.data_dir || request.dat || request.font8;
+    if (request.installed_dir && !chosen) return resolve_installed(request);
+
+    // The executable that goes with the data in `directory`.
+    const auto pinned = [&](const fs::path &directory) -> fs::path {
+        if (request.executable) {
+            if (!is_original_executable(*request.executable))
+                throw GameDataMissing("--exe does not name the supported AsphaltDuell.exe.\n\n" +
+                                      platform::utf8(*request.executable));
+            return *request.executable;
+        }
+        if (const auto beside = find_file(directory, original_executable.name);
+            beside && is_original_executable(*beside))
+            return *beside;
+        // A checkout keeps the executable apart from the extracted data.
+        if (!request.installed_dir && !request.working_dir.empty()) {
+            const auto checkout = request.working_dir / "original" / "asphalt-duell" /
+                                  original_executable.name;
+            if (is_original_executable(checkout)) return checkout;
+        }
+        return {};
+    };
+    const auto found = [&](fs::path dat, fs::path font8, const fs::path &directory,
+                           bool extracted) {
+        GameData result;
+        result.dat = std::move(dat);
+        result.font8 = std::move(font8);
+        result.executable = pinned(directory);
+        result.origin = directory;
+        result.fonts_extracted = extracted;
+        return result;
+    };
     if (request.dat && request.font8)
-        return {*request.dat, *request.font8, request.dat->parent_path(), false};
+        return found(*request.dat, *request.font8, request.dat->parent_path(), false);
     std::vector<Candidate> candidates;
     if (request.data_dir)
         candidates.push_back({*request.data_dir, "--data"});
@@ -287,50 +361,26 @@ GameData resolve_game_data(const GameDataRequest &request) {
         if (!font8)
             font8 = find_file(c.directory / "resources", "GDATA_CGSYSTEMFONT8.bin");
         const auto executable = font8 ? std::nullopt : find_file(c.directory, "AsphaltDuell.exe");
-        searched << "  " << display(c.directory) << " (" << c.label << "):"
+        searched << "  " << platform::utf8(c.directory) << " (" << c.label << "):"
                  << (dat ? " DAT found" : " no datfile.dat")
                  << (font8 ? ", fonts found" : executable ? ", AsphaltDuell.exe found"
                                                           : ", no AsphaltDuell.exe")
                  << '\n';
         if (!dat || (!font8 && !executable))
             continue;
-        GameData result{*dat, {}, c.directory, false};
-        if (font8) {
-            result.font8 = *font8;
-            return result;
-        }
-        const auto image = read_bounded(*executable, max_executable_size);
+        if (font8) return found(*dat, *font8, c.directory, false);
+        const auto image = platform::read_file(*executable, max_executable_size);
         if (!image) {
-            searched << "    could not read " << display(*executable) << '\n';
+            searched << "    could not read " << platform::utf8(*executable) << '\n';
             continue;
         }
-        const auto big = extract_gdata_resource(*image, "CGSYSTEMFONT8");
-        const auto small = extract_gdata_resource(*image, "CGSYSTEMFONT6");
-        if (!big || !valid_font(*big)) {
-            searched << "    " << display(*executable)
-                     << " has no readable CGSYSTEMFONT8 resource\n";
-            continue;
+        try {
+            return found(*dat, cache_fonts(*image, request.user_dir), c.directory, true);
+        } catch (const GameDataMissing &) {
+            throw;
+        } catch (const std::exception &error) {
+            searched << "    " << platform::utf8(*executable) << ": " << error.what() << '\n';
         }
-        const auto cache = (request.user_dir.empty() ? fs::temp_directory_path()
-                                                     : request.user_dir) /
-                           "cache";
-        std::error_code error;
-        fs::create_directories(cache, error);
-        const auto write = [&](const fs::path &path, std::span<const std::byte> bytes) {
-            std::ofstream out(path, std::ios::binary | std::ios::trunc);
-            out.write(reinterpret_cast<const char *>(bytes.data()),
-                      static_cast<std::streamsize>(bytes.size()));
-            return static_cast<bool>(out);
-        };
-        result.font8 = cache / "GDATA_CGSYSTEMFONT8.bin";
-        if (!write(result.font8, *big)) {
-            searched << "    could not write the font cache " << display(cache) << '\n';
-            continue;
-        }
-        if (small && valid_font(*small))
-            (void)write(cache / "GDATA_CGSYSTEMFONT6.bin", *small);
-        result.fonts_extracted = true;
-        return result;
     }
 
     std::ostringstream message;

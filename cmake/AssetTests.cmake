@@ -2,6 +2,8 @@ set(MCR_DAT_ASSET "${CMAKE_CURRENT_SOURCE_DIR}/extracted/asphalt-duell/datfile.d
   CACHE FILEPATH "Optional canonical Asphalt Duell DAT used by local asset tests")
 set(MCR_EXE_ASSET "${CMAKE_CURRENT_SOURCE_DIR}/original/asphalt-duell/AsphaltDuell.exe"
   CACHE FILEPATH "Optional hash-pinned Asphalt Duell executable used for embedded wheel material")
+set(MCR_ISO_ASSET "${CMAKE_CURRENT_SOURCE_DIR}/original/asphalt-duell/Asphalt Duell.iso"
+  CACHE FILEPATH "Optional image of the canonical Asphalt Duell disc, only read")
 set(MCR_DAT_ASSET_GATE
   "${CMAKE_CURRENT_SOURCE_DIR}/analysis/scripts/run_canonical_dat_asset_test.py")
 # Keep the gate and its missing-DAT exit code together for every test.
@@ -51,7 +53,14 @@ add_test(NAME destruction-mesh-local-exe
   COMMAND "$<TARGET_FILE:mcr_destruction_mesh_tests>" "${MCR_EXE_ASSET}")
 add_test(NAME bm15-fire-local-dat
   COMMAND "$<TARGET_FILE:mcr_bm15_tests>" "${MCR_DAT_ASSET}")
-set_tests_properties(native-race-projection-local-capture
+# The launcher's import from the owner's disc image, against the canonical hashes.
+add_executable(mcr_launcher_image_asset_tests tests/launcher/launcher_image_asset_test.cpp)
+target_link_libraries(mcr_launcher_image_asset_tests PRIVATE mcr_launcher_core)
+mcr_enable_warnings(mcr_launcher_image_asset_tests)
+add_test(NAME launcher-image-local-iso
+  COMMAND "$<TARGET_FILE:mcr_launcher_image_asset_tests>" "${MCR_ISO_ASSET}")
+set_tests_properties(launcher-image-local-iso PROPERTIES TIMEOUT 300)
+set_tests_properties(native-race-projection-local-capture launcher-image-local-iso
   destruction-mesh-local-exe bm15-fire-local-dat
   PROPERTIES SKIP_RETURN_CODE 77)
 # MCR-13 full-viewport EMP Missile hit: the pre-HUD P1 viewport and the post-HUD P0

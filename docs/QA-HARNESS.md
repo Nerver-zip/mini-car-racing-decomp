@@ -4056,3 +4056,49 @@ Cosmetic trace: `fun_cosmetic_full_calls.bin` holds every draw of the run. `anal
 Native checks. `fun_pair_replay.cpp` gained `FUN_PAIR_PRINT_COSMETIC=1` (stderr `COSMETIC,tick,before,after` on each draw), read with `FUN_PAIR_PROJECTILE_RNG=<seed>`. Replays use the `native_command` saved in each `*-pair.txt`. The binary is built as `c++ -std=c++20 -O1 -Iinclude -o analysis/raw/qa-harness/bin/fun_pair_replay analysis/qa_harness/fun_pair_replay.cpp build/dev/libmcr_vehicle_simulation.a build/dev/libmcr_core.a`. The previous binary is kept as `fun_pair_replay-pre-cos`.
 
 Results and limits: [MCR-13-PROJECTILE-IMPACT-SLOTS.md](../analysis/evidence/MCR-13-PROJECTILE-IMPACT-SLOTS.md#mine-emp-mine-cluster-and-kill-records-mcr-13-round-21-2026-12-11). The 86 blits match with 0 mismatches. The cosmetic draw differences (D-42) and the slot-14 and slot-24 producers (D-43) are open. The native mine, EMP and cluster replays draw nothing, as the Original does. The `--shim KEY=VALUE` pass-through of `fun_standoff_run.py` is described by its argparse help.
+
+## Packaged launcher checks
+
+[launcher_e2e.py](../analysis/qa_harness/launcher_e2e.py) uses the shipped
+setup program as a player would, in a desktop container without network,
+compiler or checkout. Real pointer and key events press the controls that the
+launcher lists in `MCR_UI_TRACE`. The container gets disposable copies of the
+two original files and the check deletes them after the import.
+
+```sh
+for base in ubuntu:24.04 debian:13; do
+  docker build -f packaging/docker/desktop-test.Dockerfile --build-arg BASE=$base \
+    -t mcr-desktop:${base#*:} packaging/docker
+done
+packaging/make-test-releases.sh build/launcher-e2e/releases
+python3 analysis/qa_harness/launcher_e2e.py build/launcher-e2e/releases \
+  --dat extracted/asphalt-duell/datfile.dat --exe original/asphalt-duell/AsphaltDuell.exe \
+  --image mcr-desktop:24.04 --display x11 --out build/launcher-e2e/x11
+```
+
+`--suite hard` covers what a patient player does not: the MCR-18 folder as the
+source with existing saves, setup and updates killed at many moments, every
+picture option with clicks in all corners, damaged settings, an unplugged
+monitor, and the setup program over an existing installation without the disc.
+`--suite storm` kills one combined update 40 times at random moments. `--suite
+production` installs and plays the real player downloads, which must lie in a
+folder named `a`. `--suite controller` (Linux) goes from the start page to the
+game with a virtual SDL gamepad only. `--suite image --iso IMAGE` (X11) gives
+the container a copy of the disc image and no disc: setup refuses broken
+images, takes the good one through the system's file dialog (Zenity, or Wine's
+own), installs and repairs from it, and the game then plays without it.
+`--keep` leaves the resulting installation in the output folder.
+
+For the Windows packages, build the desktop image with `--build-arg WINE=1`
+from `debian:13`, run `make-test-releases.sh RELEASES windows` and pass
+`--windows`. The prefix is created in the container, audio drivers are off and
+no Wine run uses the host display.
+
+`mcr-frontend-scenario.py --lan --screens 1366x768,1600x1200` gives each LAN
+peer its own borderless screen.
+
+`--display wayland` uses a headless Sway session instead of Xvfb with Openbox,
+and `wayland-hidpi` gives it two pixels per point.
+`make-test-releases.sh` builds two real versions of both parts with disposable
+keys. These programs say TEST BUILD and accept only `http://127.0.0.1:8765/`;
+never hand them out. Files named `PRIVATE-*` may show original pictures.

@@ -19,6 +19,8 @@ void compare(const RaceLaunch &launch) {
     std::vector<std::string> args{"mini-car-racing",
                                   "--dat",
                                   "local media/data.dat",
+                                  "--exe",
+                                  "local media/AsphaltDuell.exe",
                                   "--font8",
                                   "font.bin",
                                   "--drive",
@@ -41,14 +43,17 @@ void compare(const RaceLaunch &launch) {
 
     std::vector<char *> argv;
     for (auto &arg : args) argv.push_back(arg.data());
-    const auto parsed = race::parse_options(static_cast<int>(argv.size()), argv.data());
-    const auto typed = race::frontend_options(launch, "local media/data.dat", "font.bin");
+    auto parsed = race::parse_options(static_cast<int>(argv.size()), argv.data());
+    // Only a typed --exe makes a missing executable an error.
+    parsed.executable_explicit = false;
+    const auto typed = race::frontend_options(
+        launch, {"local media/data.dat", "font.bin", "local media/AsphaltDuell.exe"});
     if (parsed != typed) throw std::runtime_error("different viewer options from frontend launch");
 }
 
 void reject(const RaceLaunch &launch, const std::string &argument) {
     try {
-        (void)race::frontend_options(launch, {}, {});
+        (void)race::frontend_options(launch, {});
     } catch (const std::runtime_error &error) {
         if (std::string_view(error.what()).starts_with(argument)) return;
         throw;
@@ -99,10 +104,10 @@ int main() try {
         launch.car_graphics = quality;
         launch.record.fun_session.reset();
         compare(launch);
-        const auto trial = race::frontend_options(launch, {}, {});
+        const auto trial = race::frontend_options(launch, {});
         launch.record.versus.emplace();
         compare(launch);
-        const auto versus = race::frontend_options(launch, {}, {});
+        const auto versus = race::frontend_options(launch, {});
         launch.record.versus.reset();
         if (!trial.time_trial || trial.car_graphics != level || versus.time_trial ||
             versus.car_graphics != level ||

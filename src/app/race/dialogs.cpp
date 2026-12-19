@@ -69,23 +69,16 @@ void present_race_canvas(render::NativeRenderer &renderer, const render::Fronten
             load(112U, render::frontend_button_art_pixels)};
 }
 
-// Copy the current race back buffer into a 640x480 RGB565 canvas, sampling the
-// letterboxed viewport when the window was resized.
+// Copy the composed race picture into a 640x480 RGB565 canvas.
 [[nodiscard]] render::FrontendCanvas capture_race_canvas(render::NativeRenderer &renderer) {
     int width = 0;
     int height = 0;
-    const auto rgba = renderer.read_rgba(width, height);
-    const float scale = std::min(static_cast<float>(width) / render::frontend_width,
-                                 static_cast<float>(height) / render::frontend_height);
-    const float left = (static_cast<float>(width) - scale * render::frontend_width) * 0.5F;
-    const float top = (static_cast<float>(height) - scale * render::frontend_height) * 0.5F;
+    const auto rgba = renderer.read_picture_rgba(width, height);
     render::FrontendCanvas canvas;
     for (int y = 0; y < render::frontend_height; ++y) {
-        const int source_y = std::clamp(
-            static_cast<int>(top + (static_cast<float>(y) + 0.5F) * scale), 0, height - 1);
+        const int source_y = (2 * y + 1) * height / (2 * render::frontend_height);
         for (int x = 0; x < render::frontend_width; ++x) {
-            const int source_x = std::clamp(
-                static_cast<int>(left + (static_cast<float>(x) + 0.5F) * scale), 0, width - 1);
+            const int source_x = (2 * x + 1) * width / (2 * render::frontend_width);
             const auto at = (static_cast<std::size_t>(source_y) * static_cast<std::size_t>(width) +
                              static_cast<std::size_t>(source_x)) *
                             4U;
@@ -128,22 +121,21 @@ run_race_dialog(render::NativeRenderer &renderer, std::span<const render::Fronte
                 static_cast<unsigned>(SDL_GetTicks() / render::frontend_pointer_frame_ms));
         present_race_canvas(renderer, canvas);
     };
+    // Window coordinates count points; the picture is placed in pixels.
     const auto hit_test = [&](float x, float y) -> int {
-        int window_width = 0;
-        int window_height = 0;
-        SDL_GetWindowSize(renderer.window(), &window_width, &window_height);
-        if (window_width <= 0 || window_height <= 0) return -1;
-        const float scale = std::min(static_cast<float>(window_width) / render::frontend_width,
-                                     static_cast<float>(window_height) / render::frontend_height);
-        const float left =
-            (static_cast<float>(window_width) - scale * render::frontend_width) * 0.5F;
-        const float top =
-            (static_cast<float>(window_height) - scale * render::frontend_height) * 0.5F;
-        const int logical_x = static_cast<int>((x - left) / scale);
-        const int logical_y = static_cast<int>((y - top) / scale);
-        mouse = std::pair{logical_x, logical_y};
+        const auto shown = renderer.presentation();
+        const float density = SDL_GetWindowPixelDensity(renderer.window());
+        const auto point =
+            render::to_logical(shown.output, shown.logical, x * density, y * density);
+        // The game's own pointer lives in the picture; the bars show the system's.
+        (void)(point.inside ? SDL_HideCursor() : SDL_ShowCursor());
+        if (!point.inside) {
+            mouse.reset();
+            return -1;
+        }
+        mouse = std::pair{static_cast<int>(point.x), static_cast<int>(point.y)};
         for (std::size_t i = 0U; i < buttons.size(); ++i) {
-            if (buttons[i].contains(logical_x, logical_y)) return static_cast<int>(i);
+            if (buttons[i].contains(mouse->first, mouse->second)) return static_cast<int>(i);
         }
         return -1;
     };

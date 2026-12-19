@@ -1,5 +1,11 @@
+#include "mcr/app/build_info.hpp"
+#include "mcr/app/display_settings.hpp"
 #include "mcr/app/game_data.hpp"
+#include "mcr/app/installation.hpp"
+#include "mcr/app/original_resources.hpp"
+#include "mcr/app/startup_signal.hpp"
 #include "mcr/core/version.hpp"
+#include "mcr/platform/file_lock.hpp"
 #include "mcr/lan/protocol.hpp"
 #include "mcr/simulation/deterministic_math.hpp"
 
@@ -7,6 +13,7 @@
 #include "mcr/app/native_frontend.hpp"
 #endif
 
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -28,13 +35,26 @@ namespace {
 namespace fs = std::filesystem;
 
 void print_usage(std::ostream &output) {
-    output << "Usage: mini-car-racing [--data DIR] [--dat PATH] [--font8 PATH]\n"
-           << "       [--profile PATH | --no-profile] [--version]\n"
-           << "Plays the English Asphalt Duell intro, then opens the native frontend.\n"
-           << "Game data: copy datfile.dat and AsphaltDuell.exe from your Asphalt Duell\n"
-           << "CD into the data folder next to this program, or pass --data DIR.\n"
-           << "Also searched: MCR_DATA_DIR, the per-user data folder and, in a\n"
-           << "checkout, extracted/asphalt-duell.\n"
+    output << "Usage: mini-car-racing [display options] [--data DIR] [--dat PATH] [--font8 PATH]\n"
+           << "       [--exe PATH] [--profile PATH | --no-profile] [--ready-signal PATH]\n"
+           << "       mini-car-racing --version | --build-info | --check-data | --help\n"
+           << "Plays the English Asphalt Duell intro, then opens the native frontend.\n\n"
+           << "Display (this run only):\n"
+           << "  --monitor N|NAME          monitor number, starting at 0, or its name\n"
+           << "  --display-mode MODE       windowed (default) or borderless\n"
+           << "  --resolution WxH          window size in pixels, for example 1280x960\n"
+           << "  --scaling fit|integer     largest 4:3 picture, or whole multiples of 640x480\n"
+           << "  --filter nearest|linear   sharp pixels (default) or smoothed\n"
+           << "Without an option, display.cfg in the per-user folder applies, then a\n"
+           << "640x480 window. The launcher writes that file.\n\n"
+           << "Game data: an installed game uses its own verified copy. Otherwise copy\n"
+           << "datfile.dat and AsphaltDuell.exe from your Asphalt Duell CD into the data\n"
+           << "folder next to this program, or pass --data DIR. Also searched:\n"
+           << "MCR_DATA_DIR, the per-user data folder and, in a checkout,\n"
+           << "extracted/asphalt-duell. AsphaltDuell.exe is only read, never started.\n"
+           << "--check-data opens every resource the game takes from those files and prints\n"
+           << "where each one came from.\n"
+           << "--ready-signal appends starting, ready, failed and exited lines to a file.\n"
            << "Drivers, options and records are kept in an AsphaltDuell.ini-compatible\n"
 #ifdef _WIN32
            << "file, by default under %APPDATA%\\mini-car-racing.\n";
@@ -66,8 +86,11 @@ Arguments arguments(int, char **) {
 }
 
 // The player build uses the GUI subsystem. Reattach to a parent console so
-// --help, --version and errors still reach a terminal that launched it.
+// --help, --version and errors still reach a terminal that launched it. Keep
+// an output the parent redirected to a file or pipe.
 void attach_console() {
+    const auto output = GetStdHandle(STD_OUTPUT_HANDLE);
+    if (output && output != INVALID_HANDLE_VALUE && GetFileType(output) != FILE_TYPE_UNKNOWN) return;
     if (AttachConsole(ATTACH_PARENT_PROCESS)) {
         (void)std::freopen("CONOUT$", "w", stdout);
         (void)std::freopen("CONOUT$", "w", stderr);
@@ -97,10 +120,12 @@ std::optional<fs::path> environment_data_dir() {
     return std::nullopt;
 }
 
-void report(const std::string &message) {
+void report(const std::string &message, mcr::app::StartupSignal &signal, bool quiet) {
     std::cerr << "mini-car-racing: " << message << '\n';
+    signal.report(mcr::app::StartupState::failed, message);
 #if MCR_HAS_NATIVE_FRONTEND
-    mcr::app::show_startup_error(message);
+    // The launcher shows the reason itself.
+    if (!signal.active() && !quiet) mcr::app::show_startup_error(message);
 #endif
 }
 
@@ -116,6 +141,10 @@ int main(int argc, char **argv) {
                   << mcr::simulation::dmath::arithmetic_fingerprint() << std::dec << '\n';
         return 0;
     }
+    if (args.text.size() == 2 && args.text[1] == "--build-info") {
+        std::cout << mcr::app::build_info() << std::endl;
+        return 0;
+    }
     if (args.text.size() == 2 && (args.text[1] == "--help" || args.text[1] == "-h")) {
         print_usage(std::cout);
         return 0;
@@ -129,15 +158,28 @@ int main(int argc, char **argv) {
     request.working_dir = fs::current_path(cwd_error);
     fs::path profile_path =
         request.user_dir.empty() ? fs::path{} : request.user_dir / "AsphaltDuell.ini";
+    const auto installation = mcr::app::managed_installation(request.executable_dir);
+    if (installation) request.installed_dir = installation->original();
+    auto display = mcr::app::read_display_file(mcr::app::display_file(request.user_dir));
+    if (display.problem)
+        std::cerr << "mini-car-racing: " << *display.problem << "; using the default display.\n";
+    mcr::app::StartupSignal signal;
+    bool check_data = false;
     for (std::size_t i = 1; i < args.text.size(); ++i) {
         const std::string_view argument(args.text[i]);
         if (argument == "--frontend")
             continue;
+        if (argument == "--check-data") {
+            check_data = true;
+            continue;
+        }
         if (argument == "--no-profile") {
             profile_path.clear();
             continue;
         }
-        if (argument == "--dat" || argument == "--font8" || argument == "--profile" ||
+        const bool display_option = mcr::app::is_display_option(argument);
+        if (display_option || argument == "--exe" || argument == "--ready-signal" ||
+            argument == "--dat" || argument == "--font8" || argument == "--profile" ||
             argument == "--data") {
             if (i + 1 >= args.text.size()) {
                 std::cerr << "missing value for " << argument << '\n';
@@ -145,7 +187,17 @@ int main(int argc, char **argv) {
                 return 2;
             }
             const auto &value = args.paths[++i];
-            if (argument == "--dat")
+            if (display_option) {
+                if (const auto problem = mcr::app::apply_display_option(display.settings, argument,
+                                                                        args.text[i])) {
+                    std::cerr << *problem << '\n';
+                    return 2;
+                }
+            } else if (argument == "--exe")
+                request.executable = value;
+            else if (argument == "--ready-signal")
+                signal = mcr::app::StartupSignal(value);
+            else if (argument == "--dat")
                 request.dat = value;
             else if (argument == "--font8")
                 request.font8 = value;
@@ -161,17 +213,36 @@ int main(int argc, char **argv) {
     }
 
 #if MCR_HAS_NATIVE_FRONTEND
-    mcr::app::GameData data;
+    signal.report(mcr::app::StartupState::starting);
     try {
-        data = mcr::app::resolve_game_data(request);
-    } catch (const mcr::app::GameDataMissing &missing) {
-        report(missing.what());
-        return 1;
-    }
-    try {
-        return mcr::app::run_native_frontend(data.dat, data.font8, profile_path);
+        // Tell the launcher that this installation is in use. A read-only
+        // installation has no writable lock and nobody to change it either.
+        std::optional<mcr::platform::FileLock> in_use;
+        if (installation) {
+            try {
+                in_use = mcr::platform::FileLock::wait_lock(
+                    installation->game_lock(), mcr::platform::FileLock::Mode::shared,
+                    std::chrono::seconds(5));
+                if (!in_use)
+                    throw std::runtime_error("Mini Car Racing is being updated or repaired. Try "
+                                             "again in a moment.");
+            } catch (const fs::filesystem_error &error) {
+                std::cerr << "mini-car-racing: " << error.what() << '\n';
+            }
+        }
+        const auto data = mcr::app::resolve_game_data(request);
+        if (check_data) {
+            std::cout << mcr::app::check_original_resources(data) << std::endl;
+            return 0;
+        }
+        const int code = mcr::app::run_native_frontend(
+            data, profile_path, display.settings, [&](const std::string &placement) {
+                signal.report(mcr::app::StartupState::ready, placement);
+            });
+        signal.report(mcr::app::StartupState::exited, std::to_string(code));
+        return code;
     } catch (const std::exception &error) {
-        report(error.what());
+        report(error.what(), signal, check_data);
         return 1;
     }
 #else
