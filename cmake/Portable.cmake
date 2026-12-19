@@ -61,7 +61,11 @@ if(NOT MSVC)
   set_property(SOURCE src/core/sha256.cpp APPEND PROPERTY COMPILE_OPTIONS -O2)
 endif()
 set(MCR_BUILD_REVISION "" CACHE STRING "Revision appended to the version (package builds)")
-set(MCR_GAME_VERSION "${PROJECT_VERSION}" CACHE STRING "Game release version (SemVer)")
+# Empty means the project's version, so that a build folder follows a change.
+set(MCR_GAME_VERSION "" CACHE STRING "Game release version (SemVer); empty: the project's")
+if(NOT MCR_GAME_VERSION)
+  set(MCR_GAME_VERSION "${PROJECT_VERSION}")
+endif()
 set_property(SOURCE src/core/version.cpp APPEND PROPERTY
   COMPILE_DEFINITIONS "MCR_GAME_VERSION=\"${MCR_GAME_VERSION}\"")
 if(MCR_BUILD_REVISION)

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(MiniCarRacingDecomp VERSION 0.2.0 LANGUAGES C CXX)
+project(MiniCarRacingDecomp VERSION 0.3.0 LANGUAGES C CXX)
 
 option(MCR_BUILD_TESTS "Build verification tests" ON)
 option(MCR_BUILD_VIEWER "Build the SDL3/OpenGL native vehicle viewer" ON)

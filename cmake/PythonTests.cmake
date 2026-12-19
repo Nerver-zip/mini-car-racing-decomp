@@ -52,6 +52,11 @@ set_tests_properties(qa-harness-local-integration
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   mcr_python_test(headless-runner-safety test_headless_runner.py)
 endif()
+if(NOT WIN32)
+  add_test(NAME update-feed
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_update_feed.py"
+            "$<TARGET_FILE:mcr_release>")
+endif()
 if(TARGET mcr_launcher_http)
   add_executable(mcr_launcher_http_probe tests/launcher/http_probe.cpp)
   target_link_libraries(mcr_launcher_http_probe PRIVATE mcr_launcher_http)
