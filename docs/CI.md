@@ -45,7 +45,7 @@ run.
 | `windows (MSYS2 MinGW-w64, native)` | `windows-2025` | Native Windows build of the full `dev` preset with the MSYS2 MINGW64 toolchain and SDL3, and the CTest suite run on Windows. |
 | `packages` | `ubuntu-24.04` | The release recipe of [RELEASING.md](RELEASING.md): builds the pinned Docker toolchain images, both setup programs with their update packages ([package.sh](../packaging/package.sh) checks their contents and libraries) and the Windows test bundle; runs the Linux game's `--version` on Ubuntu 24.04, Debian 13 and Fedora 43 containers; uploads everything with `SHA256SUMS`. |
 | `windows (packaged tests, native)` | `windows-2025`, once with `powershell` 5.1 and once with `pwsh` 7 | Unzips the Windows test bundle built by `packages` and runs its `run-tests.ps1`: the cross-compiled release toolchain's test executables run on native Windows. |
-| `cross-platform arithmetic fingerprint` | `ubuntu-24.04` | Collects the arithmetic fingerprint and CPU model of all eight x86-64 results above and fails unless every CPU vendor reports exactly one fingerprint. |
+| `cross-platform arithmetic fingerprint` | `ubuntu-24.04` | Collects the arithmetic fingerprint and CPU model of all eight x86-64 results above and fails unless every CPU vendor reports exactly one fingerprint. Runs after failed jobs too; skipped only when every input job was skipped, as on draft pull requests. |
 
 The last check compares the fingerprint that LAN admission uses
 ([MCR-18-DETERMINISM.md](../analysis/evidence/MCR-18-DETERMINISM.md)). The
@@ -181,6 +181,9 @@ for the first runs of this workflow and what they established.
   directory to make a failing gate pass.
 - When a pinned image changes, update the digest here and in `ci.yml`,
   reproduce the leg locally, and run `actionlint`.
+- A skipped fingerprint check compared nothing. Once an input job ran, the
+  check runs and fails on a missing result, even when later jobs were skipped
+  because an earlier one failed.
 - The fingerprint check expects eight results. Adding or removing an x86-64
   job changes that count in the `cross-platform` job.
 - The packaged-test bundle needs CTest to list each test's command. CTest
