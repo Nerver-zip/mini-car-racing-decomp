@@ -51,6 +51,7 @@ add_library(mcr_launcher_core STATIC
   src/launcher/bundle.cpp
   src/launcher/http.cpp
   src/launcher/installation.cpp
+  src/launcher/iso9660.cpp
   src/launcher/model.cpp
   src/launcher/originals.cpp
   src/launcher/package.cpp

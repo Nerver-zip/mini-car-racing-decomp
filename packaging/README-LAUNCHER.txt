@@ -10,12 +10,13 @@ Install
 Windows: run MiniCarRacing-Setup-VERSION-windows-x86_64.exe.
 Linux:   unpack the archive and run MiniCarRacing-Setup.
 
-1. Insert the disc, or choose a folder with datfile.dat and AsphaltDuell.exe.
-   They are read, checked and copied. Neither is changed or run.
+1. Insert the disc, choose its ISO image (.iso), or choose a folder with
+   datfile.dat and AsphaltDuell.exe. An image needs no mounting or unpacking.
+   Both files are read, checked and copied. Nothing is changed or run.
 2. Choose where to install. No administrator rights are needed.
 3. Press Play.
 
-Afterwards you can eject the disc and delete any temporary copy of it. The
+Afterwards you can eject the disc and move or delete the image. The
 game keeps its own copy in data/original inside the installation folder.
 Keep that folder. A newer setup program uses it and does not need the disc.
 

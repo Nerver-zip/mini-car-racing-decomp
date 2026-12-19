@@ -1,7 +1,7 @@
 #pragma once
 
-// The player's two Asphalt Duell files: finding them on a disc or in a
-// folder, and keeping a verified, independent copy.
+// The player's two Asphalt Duell files: finding them on a disc, in a folder or
+// in a disc image, and keeping a verified, independent copy.
 
 #include "mcr/launcher/installation.hpp"
 
@@ -25,13 +25,20 @@ struct DataRules {
 };
 [[nodiscard]] const DataRules &canonical_rules();
 
+// `size` bytes from `offset` of a file: all of it, or a part of an image.
+struct SourceFile {
+    std::filesystem::path file;
+    std::uint64_t offset{};
+    std::uint64_t size{};
+};
 struct Originals {
-    std::filesystem::path dat;
-    std::filesystem::path executable;
+    SourceFile dat, executable;
+    std::filesystem::path source; // the folder or the image that holds both
 };
 
-// Look in the chosen folder, in the folder of a chosen file, and in the
-// `data` folder of an earlier portable package. Only names and sizes are
+// Look in the chosen folder, or in the folder of a chosen original. Any other
+// chosen file is read as an ISO image. Both may hold the files in a `data`
+// folder, as an earlier portable package does. Only names and sizes are
 // checked here; the copy checks every byte. Throws LauncherError with
 // missing_source or unsupported_data.
 [[nodiscard]] Originals find_originals(const DataRules &rules, const std::filesystem::path &chosen);

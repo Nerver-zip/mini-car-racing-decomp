@@ -1,5 +1,7 @@
 #include "mcr/platform/files.hpp"
 
+#include "mcr/platform/file_reader.hpp"
+
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -330,16 +332,24 @@ std::optional<std::string> hash_file(const fs::path &path, const Progress &progr
 
 std::optional<std::string> store_copy(const fs::path &from, const fs::path &to,
                                       const Progress &progress, const Progress &checking) {
+    const auto source = open_reader(from);
+    return store_copy(*source, 0, source->size(), to, progress, checking);
+}
+
+std::optional<std::string> store_copy(const ByteReader &from, std::uint64_t offset,
+                                      std::uint64_t size, const fs::path &to,
+                                      const Progress &progress, const Progress &checking) {
     std::error_code ignored;
     try {
         {
-            File source(from, File::Mode::read);
             File target(to, File::Mode::create);
             std::vector<std::byte> buffer(chunk_size);
-            std::uint64_t done = 0;
-            while (const auto count = source.read(buffer)) {
-                target.write(std::span(buffer).first(count));
-                done += count;
+            for (std::uint64_t done = 0; done < size;) {
+                const auto part = std::span(buffer).first(
+                    static_cast<std::size_t>(std::min<std::uint64_t>(chunk_size, size - done)));
+                from.read(offset + done, part);
+                target.write(part);
+                done += part.size();
                 if (progress && !progress(done)) {
                     target.close();
                     fs::remove(to, ignored);

@@ -76,6 +76,17 @@ def main() -> None:
         trace.wait(lambda _, c: not any("not found here" in x.label for x in c), "a new answer")
         assert not enabled("Next: where to install"), "two wrong files were accepted"
 
+        # A file that is not an image is named as such. Without a file chooser
+        # on this private screen, the launcher asks for the path.
+        image = empty / "Asphalt.iso"
+        image.write_bytes(b"not a disc" * 10000)
+        launcher.press("##source")
+        desktop.type(str(image))
+        desktop.key("Return")
+        trace.says("not an ISO disc image")
+        assert not enabled("Next: where to install"), "a file that is no image was accepted"
+        assert enabled("Choose ISO image...") and enabled("Choose folder...")
+
         # The keyboard alone reaches the buttons.
         assert launcher.process.poll() is None
         desktop.key("Tab")

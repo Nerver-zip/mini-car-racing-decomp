@@ -13,7 +13,7 @@ tags:
 # Launcher, installation and updates: results
 
 MCR-19 gives players a setup program and a launcher for Windows and Linux. It
-copies the two original files from the player's disc, and from then on neither
+copies the two original files from the player's disc or its ISO image, and from then on neither
 the disc, the checkout nor the internet is needed. Player behavior is in the
 [launcher guide](LAUNCHER.md), reasons are in
 [ADR-0004](decisions/0004-LAUNCHER.md), and making a release is in
@@ -41,7 +41,8 @@ no SmartScreen, antivirus, Explorer, real graphics driver or NTFS.
 | Row | Linux | Wine | Notes |
 | --- | --- | --- | --- |
 | **Fresh install**: folder with spaces and `é`, cancel and retry, too little space, read-only media, wrong pair, unrelated file in the target, missing drive | passed | passed | Real pointer and keys |
-| The production setup program finds the mounted original disc by itself and installs from it | passed | not run | Read-only ISO mount |
+| The production setup program finds the mounted original disc by itself and installs from it | passed | not run | The owner's image, mounted read-only to stand in for a disc. Players do not need to mount an image; see the next row |
+| **ISO image**: setup reads both files from the `.iso` itself, chosen in the system's file dialog; text, incomplete and altered images refused; repair from the image; image deleted, then offline play | passed | passed | [Details](#iso-images-in-setup). The real Windows file dialog has **not run** |
 | Migration from the MCR-18 folder, with drivers and a saved Championship | passed | passed | Setup is killed four times on the way |
 | Setup over an existing installation, without the disc | passed | passed | Asks for the disc only when the copy is damaged |
 | **Source removal**: disc, setup program and download deleted, no network, other working directory, launcher and direct start | passed | passed | Open files are checked: none outside the installation |
@@ -92,6 +93,48 @@ These ran on slightly older builds of this branch and were not repeated: the
 refused LAN pairing, and the pause, split-screen and pointer scenarios. Since
 then the game itself only changed how long it waits for a lock and how it names
 a temporary file.
+
+## ISO images in setup
+
+Added after the final round, so the candidate downloads below do not have it.
+Setup and *Repair* accept the `.iso` file itself: nothing is mounted or
+unpacked. [ADR-0004](decisions/0004-LAUNCHER.md) has the reader's limits.
+
+*Observed* on the owner's `Asphalt Duell.iso` (527 MB, not in the repository):
+Joliet level 1, no Rock Ridge, 2048-byte blocks. `AsphaltDuell.exe` starts at
+block 24816 and `datfile.dat` at 25067. Both imported files have the canonical
+hashes, and the image's size and time did not change.
+
+| Check | Result |
+| --- | --- |
+| `launcher-image` (CTest, synthetic images) | passed on Linux, with address and undefined-behavior sanitizers, and as a Windows program under Wine |
+| `launcher-image-local-iso` (CTest, the owner's image; skips without it) | passed on Linux |
+| Images that `genisoimage` (Joliet, with and without Rock Ridge) and `bsdtar` made from the two files | both files found |
+| Packaged *main* suite, Ubuntu 24.04, X11 | passed, 55 checks |
+| Packaged *image* suite, Ubuntu 24.04, X11, Zenity's dialog | passed, 13 checks |
+| Packaged *image* suite, Windows package, Wine 10.0 with its own dialog | passed, 13 checks |
+| `dev` and `core` presets | no failures in 325 and 314 tests; 13 skipped in each, and `core` disables one |
+| Seven `state-oracle-local-cpu-*grid*` comparisons that CTest skipped because no disc was mounted at `/mnt/asphalt` | passed when run directly on the extracted `datfile.dat` |
+
+A first parallel `dev` run failed `native-renderer-smoke`, because its private
+X server did not start ("x11 not available"). The test passed three times alone
+and in the complete second run.
+
+The packages were test builds of these sources. The *image* suite works on a
+copy of the owner's image and deletes it before the game plays.
+
+Not verified: the file dialog of real Windows; the desktop portal dialogs of
+GNOME and KDE; the *image* suite on Wayland; the *hard*, *storm* and
+*production* suites on these sources.
+
+```sh
+docker build -f packaging/docker/desktop-test.Dockerfile --build-arg BASE=ubuntu:24.04 \
+  -t mcr-desktop:24.04 packaging/docker   # now with Zenity
+python3 analysis/qa_harness/launcher_e2e.py build/e2e/releases \
+  --dat extracted/asphalt-duell/datfile.dat --exe original/asphalt-duell/AsphaltDuell.exe \
+  --iso "original/asphalt-duell/Asphalt Duell.iso" \
+  --image mcr-desktop:24.04 --suite image --out build/e2e/image
+```
 
 ## Candidate downloads
 
@@ -158,7 +201,8 @@ Use a clean account. Compare the SHA-256 of the download first.
 
 1. Run the setup program. Note what SmartScreen and the antivirus say.
 2. Install from the disc into a folder with a space and an accent. Cancel once,
-   then finish. Eject the disc and restart the computer.
+   then finish. Eject the disc and restart the computer. Install once more into
+   another folder with *Choose ISO image...*, without mounting the image.
 3. Start from the Start menu. Play a race with sound. Try borderless on a
    second monitor and at 150 % scaling. Click in the corners and the bars.
 4. Plug in a controller. Move through the launcher with it, then play.

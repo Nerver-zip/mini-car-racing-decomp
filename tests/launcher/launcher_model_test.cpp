@@ -1,5 +1,6 @@
 // The launcher's own decisions, driven the way the interface drives them.
 #include "fixtures.hpp"
+#include "iso_image.hpp"
 
 #include "mcr/launcher/model.hpp"
 
@@ -107,6 +108,37 @@ int main() {
         check(setup.start_state() == StartState::ready, "installed and ready");
     }
     fs::remove_all(media);
+
+    // The same from a disc image, and a repair from it.
+    const auto image = folder.path / "Downloads" / "Asphalt.iso";
+    put(image, IsoWriter::write({{"AsphaltDuell.exe", "ASPHAL~1.EXE", exe_bytes, {}, {}},
+                                 {"datfile.dat", "DATFILE.DAT", dat_bytes, {}, {}}}));
+    {
+        auto env = environment({}, "0.1.0");
+        env.user_dir = folder.path / "image user";
+        env.bundle = {{pack({Component::launcher, "0.1.0"})}, {pack({})}};
+        const auto beside = image.parent_path(); // the image is no folder to stay out of
+        Model setup(env);
+        setup.choose_source(image);
+        setup.choose_destination(beside);
+        check(looked(setup) && setup.setup().ready() && setup.setup().source == image &&
+                  setup.setup().destination->root == beside / "Mini Car Racing",
+              "image chosen: " + setup.setup().source_problem + setup.setup().destination_problem);
+        setup.install();
+        check(looked(setup) && idle(setup) && setup.setup().finished,
+              "setup from an image: " + said(setup));
+        const auto stored = beside / "Mini Car Racing" / "data" / "original" / "datfile.dat";
+        check(get(stored) == dat_bytes, "stored from the image");
+        fs::permissions(stored, fs::perms::owner_write, fs::perm_options::add);
+        fs::remove(stored);
+        env.bundle.clear();
+        Model launcher(env);
+        check(launcher.start_state() == StartState::damaged_data, "data missing");
+        launcher.repair(image);
+        check(idle(launcher) && launcher.start_state() == StartState::ready &&
+                  get(stored) == dat_bytes,
+              "repaired from the image: " + said(launcher));
+    }
 
     {
         // A newer setup program, long after the disc was given away.

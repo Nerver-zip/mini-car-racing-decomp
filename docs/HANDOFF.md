@@ -14,7 +14,8 @@ tags:
 **MCR-19 (launcher, installation and updates) is in review in
 [PR #31](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/31).**
 A setup program for Windows and Linux copies the player's two original files
-into the installation and no longer needs the source. The launcher starts the
+from a disc, an ISO image or a folder into the installation and no longer needs
+the source. The launcher starts the
 game, changes the picture settings, repairs, installs signed updates, replaces
 itself and returns to the previous version when a new one fails. Read the
 [launcher guide](LAUNCHER.md), [ADR-0004](decisions/0004-LAUNCHER.md) and the

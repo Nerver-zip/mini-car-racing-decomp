@@ -54,8 +54,9 @@ int main() {
     ProgressSink progress;
 
     // Finding the originals.
-    check(find_originals(data, media).dat.filename() == "DATFILE.DAT", "upper-case disc names");
-    check(find_originals(data, media / "DATFILE.DAT").dat.filename() == "DATFILE.DAT",
+    check(find_originals(data, media).dat.file.filename() == "DATFILE.DAT",
+          "upper-case disc names");
+    check(find_originals(data, media / "DATFILE.DAT").dat.file.filename() == "DATFILE.DAT",
           "choosing a file means its folder");
     put(folder.path / "half" / "datfile.dat", dat_bytes);
     refuses(Kind::missing_source, "only one file",

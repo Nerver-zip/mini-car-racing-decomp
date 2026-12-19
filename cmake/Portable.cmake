@@ -50,6 +50,11 @@ add_library(mcr_core STATIC
   src/formats/datfile_catalog.cpp
   src/formats/datfile_index.cpp
 )
+if(WIN32)
+  target_sources(mcr_core PRIVATE src/platform/file_reader_windows.cpp)
+else()
+  target_sources(mcr_core PRIVATE src/platform/file_reader_posix.cpp)
+endif()
 target_include_directories(mcr_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 # Half a gigabyte is hashed per installation; unoptimized that takes minutes.
 if(NOT MSVC)

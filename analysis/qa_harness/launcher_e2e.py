@@ -12,8 +12,9 @@ no compiler and no view of the checkout.
 
 Inside, a private screen, real pointer and key events, the shipped setup
 program and a release host on 127.0.0.1 are used. The player's files are
-disposable copies that the check deletes after the import. Screenshots that
-may show game pictures are named PRIVATE-*; never publish those.
+disposable copies that the check deletes after the import. --iso adds a copy
+of the disc image, which the `image` suite needs. Screenshots that may show
+game pictures are named PRIVATE-*; never publish those.
 """
 
 from __future__ import annotations
@@ -64,6 +65,13 @@ def host(arguments) -> int:
             (disc / f".{to}").rename(disc / to)
 
     insert_disc()
+    # Never the owner's image itself: the check deletes its copy.
+    image = out / "image"
+    image.mkdir()
+    if arguments.iso:
+        subprocess.run(["cp", "--reflink=auto", arguments.iso, image / "Asphalt Duell.iso"],
+                       check=True)
+        (image / "Asphalt Duell.iso").chmod(0o444)
     (out / "results").mkdir()
     (out / "results/old-profile.ini").write_bytes(old_profile())
     name = f"mcr-e2e-{os.getpid()}"
@@ -72,7 +80,7 @@ def host(arguments) -> int:
         "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--shm-size", "512m",
         "-e", "HOME=/home/player", "-e", "LANG=C.UTF-8", "-e", "PYTHONDONTWRITEBYTECODE=1",
         "-v", f"{HERE}:/harness:ro", "-v", f"{Path(arguments.releases).resolve()}:/releases:ro",
-        "-v", f"{disc}:/disc", "-v", f"{out / 'results'}:/results",
+        "-v", f"{disc}:/disc", "-v", f"{image}:/image", "-v", f"{out / 'results'}:/results",
         "--tmpfs", "/home/player/small:size=200m,uid=1000",
         "-e", f"MCR_E2E_WINDOWS={int(arguments.windows)}",
         arguments.image, "python3", "/harness/launcher_e2e.py", "--inside",
@@ -91,6 +99,7 @@ def host(arguments) -> int:
     finally:
         subprocess.run(["docker", "kill", name], capture_output=True)
         shutil.rmtree(disc, ignore_errors=True)
+        shutil.rmtree(image, ignore_errors=True)
 
 
 # ---- inside the container
@@ -201,6 +210,7 @@ class Player:
         devices = self.home / ".wine/dosdevices"
         (devices / "d:").symlink_to("/disc")
         (devices / "e:").symlink_to("/home/player/small")
+        (devices / "f:").symlink_to("/image")
         self.drive = self.home / ".wine/drive_c"
         account = next(p for p in (self.drive / "users").iterdir() if p.name != "Public")
         self.data = account / "AppData/Roaming"
@@ -212,7 +222,7 @@ class Player:
         if not WINDOWS:
             return str(path)
         for place, letter in ((self.drive, "C:"), (Path("/disc"), "D:"),
-                              (self.home / "small", "E:")):
+                              (self.home / "small", "E:"), (Path("/image"), "F:")):
             if path.is_relative_to(place):
                 rest = str(path.relative_to(place)).replace("/", "\\")
                 return f"{letter}\\{'' if rest == '.' else rest}"
@@ -279,7 +289,7 @@ class Player:
         self.launcher.shot(self.out / f"PRIVATE-{shot}.png")
         opened = {os.readlink(f) for p in self.game() + self.running("wineserver")
                   for f in Path(f"/proc/{p}/fd").iterdir() if f.exists()}
-        check(not any(str(f).startswith(("/disc", "/releases")) for f in opened),
+        check(not any(str(f).startswith(("/disc", "/image", "/releases")) for f in opened),
               "the game has no file open outside the installation")
         self.quit_game()
         self.launcher.trace.page("play", 30)
@@ -992,10 +1002,140 @@ def controller(player: Player, publisher: Publisher) -> None:
     os.close(commands)
 
 
+def pick_image(player: Player, image: Path) -> None:
+    """Choose the image in the system's own file dialog (X11 only)."""
+    def tool(*words: str) -> list[str]:
+        return subprocess.run(["xdotool", *words], env=player.desktop.env, capture_output=True,
+                              text=True).stdout.split()
+
+    def windows() -> set[str]:
+        return set(tool("search", "--onlyvisible", "--name", "."))
+
+    def wait(done, what: str) -> None:
+        end = time.monotonic() + 60
+        while not done() and time.monotonic() < end:
+            time.sleep(0.2)
+        check(done(), what)
+
+    before = windows()
+    player.launcher.press("Choose ISO image...")
+    wait(lambda: windows() - before, "the system's file dialog opens")
+    time.sleep(1.5)  # it takes the focus and lists the folder
+    player.desktop.screenshot(player.out / "30-file-dialog.png")
+    if WINDOWS:
+        player.desktop.type(player.named(image))
+        player.desktop.key("Return")
+    else:
+        # GTK completes a typed path while it is typed. Take the first file of
+        # the list instead: the folder holds one image, and the filter is on.
+        for _ in range(10):
+            dialog = windows() - before
+            if not dialog:
+                break
+            place = subprocess.run(["xwininfo", "-id", max(dialog)], env=player.desktop.env,
+                                   capture_output=True, text=True).stdout.splitlines()
+            left, top = (int(line.split(":")[1]) for line in place if "Absolute upper-left" in line)
+            player.desktop.screenshot(player.out / "30-file-dialog.png")
+            tool("mousemove", str(left + 240), str(top + 92))
+            tool("click", "--repeat", "2", "--delay", "120", "1")
+            time.sleep(2)
+    wait(lambda: not windows() - before, "the system's file dialog closes")
+
+
+def image_install(player: Player, publisher: Publisher) -> None:
+    """The player has only the .iso file: no disc, no mount, no unpacking."""
+    take_disc_out()
+    image = Path("/image/Asphalt Duell.iso")
+    check(image.is_file(), "the host gave a copy of the image (--iso)")
+    before = sha256(image), image.stat().st_mtime_ns
+    download = player.unpack_setup("a")
+    launcher = player.start(player.setup)
+    trace = launcher.trace
+    trace.page("setup-1", 60)
+
+    def type_source(path: Path) -> None:
+        launcher.press("##source")
+        player.desktop.type(player.named(path))
+        player.desktop.key("Return")
+
+    # Files that look like it but are not.
+    broken = player.drive / "broken"
+    broken.mkdir()
+    (broken / "text.iso").write_bytes(b"not a disc" * 50000)
+    with image.open("rb") as file:
+        (broken / "half.iso").write_bytes(file.read(120_000_000))
+    type_source(broken / "text.iso")
+    trace.says("not an ISO disc image")
+    type_source(broken / "half.iso")
+    trace.says("ends before the files on it do")
+    player.shot("31-incomplete-image")
+    # One changed byte inside datfile.dat: only reading everything finds it.
+    altered = broken / "altered.iso"
+    shutil.copyfile(image, altered)
+    with altered.open("r+b") as file:
+        file.seek(300_000_000)
+        byte = file.read(1)
+        file.seek(300_000_000)
+        file.write(bytes([byte[0] ^ 1]))
+    type_source(altered)
+    trace.says("Both files are here")
+    launcher.press("Next: where to install")
+    trace.page("setup-2")
+    launcher.press("##destination")
+    player.desktop.type(player.named(player.root))
+    player.desktop.key("Return")
+    trace.says(f"To: {player.named(player.root)}")
+    launcher.press("Install")
+    trace.says("different contents", 120)
+    check(not (player.root / "data/original/datfile.dat").exists(),
+          "an altered image is refused and nothing is kept")
+    shutil.rmtree(broken)
+
+    launcher.press("Back")
+    trace.page("setup-1")
+    type_source(image.with_name("gone.iso"))
+    trace.says("That place is not available")
+    pick_image(player, image)
+    trace.says("Both files are here")
+    check(True, "the image was chosen in the system's file dialog")
+    player.shot("32-image-chosen")
+    launcher.press("Next: where to install")
+    trace.page("setup-2")
+    trace.says(f"From: {player.named(image)}")
+    launcher.press("Install")
+    trace.page("installed", 240)
+    player.shot("33-installed-from-image")
+    check(originals_intact(player), "the files from the image have the canonical hashes")
+    check((sha256(image), image.stat().st_mtime_ns) == before, "the image is untouched")
+    launcher.press("Start Mini Car Racing")
+    trace.page("play", 60)
+
+    # A repair takes the image too.
+    stored = player.root / "data/original/datfile.dat"
+    stored.chmod(0o644)
+    with stored.open("r+b") as file:
+        file.seek(300_000_000)
+        file.write(b"damage")
+    launcher.press("REPAIR")
+    launcher.press("Check everything")
+    trace.says("the disc", 120)
+    launcher.press("Repair now")
+    trace.says("needed once more", 120)
+    launcher.press("##path")
+    player.desktop.type(player.named(image))
+    player.desktop.key("Return")
+    trace.says("Repair finished", 240)
+    check(originals_intact(player), "the damaged copy was replaced from the image")
+    image.unlink()
+    shutil.rmtree(download)
+    launcher.press("PLAY", kind="tab")
+
+
 STEPS = {
     "main": [first_install, plays_offline, update, roll_back, bad_feeds, failed_starts,
              shared_use, repairs],
     "production": [first_install, plays_offline],  # player downloads, in RELEASES/a
+    "image": [image_install, plays_offline],  # needs --iso
     "controller": [first_install, controller],  # Linux packages only
     "storm": [installs_over_kills, update_storm],
     "hard": [installs_over_kills, pictures, updates_over_kills, setup_again],
@@ -1039,6 +1179,7 @@ def main() -> int:
     parser.add_argument("releases", nargs="?")
     parser.add_argument("--dat")
     parser.add_argument("--exe")
+    parser.add_argument("--iso", help="disc image for the image suite; only copied")
     parser.add_argument("--image", default="mcr-desktop:24.04")
     parser.add_argument("--keep", action="store_true",
                         help="leave the resulting installation in the output folder")

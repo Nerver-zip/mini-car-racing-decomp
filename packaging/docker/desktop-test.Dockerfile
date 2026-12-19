@@ -10,7 +10,7 @@ RUN apt-get update \
       sway grim wtype xwayland libegl1 libgl1 libgl1-mesa-dri libgles2 libxkbcommon0 \
       libx11-6 libx11-xcb1 libxext6 libxcursor1 libxi6 libxrandr2 libxss1 libxfixes3 \
       libwayland-client0 libwayland-cursor0 libwayland-egl1 libdecor-0-0 \
-      python3 python3-minimal strace iproute2 \
+      python3 python3-minimal strace iproute2 zenity \
  && rm -rf /var/lib/apt/lists/*
 # --build-arg WINE=1 (Debian) adds Wine for the Windows packages.
 ARG WINE=

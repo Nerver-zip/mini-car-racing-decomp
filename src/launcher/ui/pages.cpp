@@ -119,7 +119,16 @@ void Pages::search_discs() {
         found_ = search_.get();
 }
 
-void Pages::browse(Pick pick, const fs::path &from) {
+namespace {
+bool is_image_name(const fs::path &path) {
+    auto extension = platform::utf8(path.extension());
+    std::ranges::transform(extension, extension.begin(),
+                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return extension == ".iso";
+}
+} // namespace
+
+void Pages::browse(Pick pick, fs::path from, Find find) {
     dialog_problem_.clear();
     struct Request {
         std::shared_ptr<Choice> choice;
@@ -134,9 +143,22 @@ void Pages::browse(Pick pick, const fs::path &from) {
         else if (files[0])
             request->choice->path = files[0];
     };
+    // Beside an image chosen before. The name decides: asking the drive here
+    // could stop the window.
+    if (is_image_name(from))
+        from = from.parent_path();
+    if (find == Find::image && !from.empty())
+        from /= ""; // without a separator a file dialog takes it for a file
     const auto start = platform::utf8(from);
-    SDL_ShowOpenFolderDialog(done, new Request{choice_, pick}, window_,
-                             start.empty() ? nullptr : start.c_str(), false);
+    const char *place = start.empty() ? nullptr : start.c_str();
+    auto *request = new Request{choice_, pick};
+    if (find == Find::folder) {
+        SDL_ShowOpenFolderDialog(done, request, window_, place, false);
+        return;
+    }
+    static constexpr std::array filters{SDL_DialogFileFilter{"ISO disc images", "iso"},
+                                        SDL_DialogFileFilter{"All files", "*"}};
+    SDL_ShowOpenFileDialog(done, request, window_, filters.data(), filters.size(), place, false);
 }
 
 void Pages::collect_choice() {
@@ -145,7 +167,7 @@ void Pages::collect_choice() {
     {
         const std::lock_guard lock(choice_->mutex);
         if (std::exchange(choice_->unavailable, false))
-            dialog_problem_ = "This desktop has no folder chooser. Type the folder's path instead.";
+            dialog_problem_ = "This desktop has no file chooser. Type the path instead.";
         path = std::exchange(choice_->path, std::nullopt);
         pick = choice_->pick;
     }
@@ -455,6 +477,8 @@ void Pages::notice() {
                     model_.repair(source);
             if (action("Choose disc or folder..."))
                 browse(Pick::repair_source, {});
+            if (action("Choose ISO image..."))
+                browse(Pick::repair_source, {}, Find::image);
             if (action("Look for the disc again"))
                 searched_ = false;
             ImGui::PushID("repair source");
@@ -969,8 +993,8 @@ void Pages::setup() {
         title("READY TO RACE");
         paragraph(setup.originals
                       ? "Your Asphalt Duell files were copied and checked. You can eject the disc, "
-                        "and delete any temporary copy you made of it. The game no longer needs "
-                        "either."
+                        "and move or delete an image or temporary copy of it. The game no longer "
+                        "needs them."
                       : "The installed copy of your Asphalt Duell files was checked and is "
                         "complete. Your saves are as they were.");
         field_label("Installed in");
@@ -1012,18 +1036,21 @@ void Pages::setup() {
     }
     if (step_ == 0) {
         title("YOUR ASPHALT DUELL DISC");
-        paragraph("Insert the disc, or choose a folder that holds datfile.dat and "
-                  "AsphaltDuell.exe. Both are only read, never changed or run.");
+        paragraph("Insert the disc, choose its ISO image, or choose a folder that holds "
+                  "datfile.dat and AsphaltDuell.exe. They are only read, never changed or run.");
         notice();
         search_discs();
         if (!found_.empty() && !setup.originals && source_.empty()) {
             source_ = platform::utf8(found_.front());
             model_.choose_source(found_.front());
         }
-        field_label("Disc or folder");
+        field_label("Disc, ISO image or folder");
         if (path_field("##source", &source_, width) && !source_.empty())
             model_.choose_source(platform::from_utf8(source_));
-        if (button("Browse..."))
+        if (button("Choose ISO image..."))
+            browse(Pick::source, platform::from_utf8(source_), Find::image);
+        same_row(button_width("Choose folder..."));
+        if (button("Choose folder..."))
             browse(Pick::source, platform::from_utf8(source_));
         same_row(button_width("Look for the disc again"));
         if (button("Look for the disc again"))
@@ -1039,7 +1066,7 @@ void Pages::setup() {
             }
         }
         if (checking)
-            paragraph("Checking the folder...", c.muted);
+            paragraph("Looking for both files...", c.muted);
         else if (search_.valid())
             paragraph("Looking for a disc...", c.muted);
         if (!setup.source_problem.empty())

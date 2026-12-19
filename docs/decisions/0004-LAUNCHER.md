@@ -56,6 +56,29 @@ certificate bundle.
 outside every version folder. A hard link or a remembered source path would
 break when the player deletes the source or unplugs the drive.
 
+**Setup reads an ISO image itself, with a small reader of our own.** Mounting
+differs per system, may need rights, and is a step players should not need.
+Nothing in `third_party/` or the build reads disc images; libarchive or libcdio
+would add a library, its license and its parser's attack surface to find two
+files. `src/launcher/iso9660.cpp` is about 130 lines. It sees only a
+`ByteReader` (size and byte ranges); Linux and Windows each implement that for
+files, opened for reading only. An image then becomes two ranges, and the copy,
+size check and hash check are the same as for a folder.
+
+- *Observed:* the owner's image (volume `ASPHALTDUELL`, 2048-byte blocks) has
+  Joliet names, UCS-2 level 1, and no Rock Ridge. Its primary names are cut
+  (`ASPHAL~1.EXE`), so Joliet is needed and is preferred.
+- *Accepted:* both files in the top folder, or in a `data` folder as in an
+  MCR-18 package; without Joliet only when the primary names are whole. Bytes
+  may be missing after the two files, since nothing else is used.
+- *Limits:* no raw sectors (BIN/CUE, NRG, MDF), Rock Ridge, UDF, later
+  sessions, block sizes other than 2048, or files in several extents or
+  interleaved. Folders are limited to 1 MiB and descriptors to 64, so a hostile
+  image cannot take much memory or time. Each limit gives a message.
+- *Trust:* the canonical hashes decide, not the image's structure.
+
+A chosen file that is not one of the two originals is read as an image.
+
 **Updates need a choice.** The launcher checks and offers. It never installs on
 its own, and never blocks Play.
 

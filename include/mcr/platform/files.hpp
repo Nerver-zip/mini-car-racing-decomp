@@ -3,6 +3,7 @@
 // Durable file operations shared by the game, the launcher and the release
 // tool. Every replacement is complete or absent after a crash or power loss.
 
+#include "mcr/core/byte_reader.hpp"
 #include "mcr/core/sha256.hpp"
 
 #include <cstddef>
@@ -59,6 +60,12 @@ using Progress = std::function<bool(std::uint64_t done)>;
 // SHA-256 read back from the copy, so it describes what was stored.
 // `checking` follows that second pass.
 [[nodiscard]] std::optional<std::string> store_copy(const std::filesystem::path &from,
+                                                    const std::filesystem::path &to,
+                                                    const Progress &progress = {},
+                                                    const Progress &checking = {});
+// The same for a part of something open: `size` bytes from `offset`.
+[[nodiscard]] std::optional<std::string> store_copy(const ByteReader &from, std::uint64_t offset,
+                                                    std::uint64_t size,
                                                     const std::filesystem::path &to,
                                                     const Progress &progress = {},
                                                     const Progress &checking = {});

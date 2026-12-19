@@ -2,6 +2,8 @@
 
 #include "mcr/app/game_data.hpp"
 #include "mcr/app/original_resources.hpp"
+#include "mcr/launcher/iso9660.hpp"
+#include "mcr/platform/file_reader.hpp"
 #include "mcr/platform/files.hpp"
 
 #include <algorithm>
@@ -23,51 +25,140 @@ namespace {
 
 using Kind = LauncherError::Kind;
 
-bool named(const fs::path &file, std::string_view name) {
-    const auto text = platform::utf8(file.filename());
-    return std::ranges::equal(text, name, [](char a, char b) {
+bool named(std::string_view file, std::string_view name) {
+    return std::ranges::equal(file, name, [](char a, char b) {
         return std::tolower(static_cast<unsigned char>(a)) ==
                std::tolower(static_cast<unsigned char>(b));
     });
 }
 
 struct Found {
-    std::vector<fs::path> dat, executable;
+    std::vector<SourceFile> dat, executable;
+
+    [[nodiscard]] bool empty() const noexcept { return dat.empty() && executable.empty(); }
+    [[nodiscard]] std::vector<SourceFile> *wants(const DataRules &rules, std::string_view name) {
+        return named(name, rules.dat.name)          ? &dat
+               : named(name, rules.executable.name) ? &executable
+                                                    : nullptr;
+    }
 };
 
-Found look_in(const DataRules &rules, const fs::path &directory) {
-    Found result;
-    std::error_code error;
-    for (fs::directory_iterator it(directory, error), end; !error && it != end;
-         it.increment(error)) {
-        std::error_code kind;
-        if (!it->is_regular_file(kind))
-            continue;
-        if (named(it->path(), rules.dat.name))
-            result.dat.push_back(it->path());
-        if (named(it->path(), rules.executable.name))
-            result.executable.push_back(it->path());
-    }
-    return result;
+[[noreturn]] void unreadable(const std::string &detail) {
+    throw LauncherError(Kind::missing_source,
+                        "The disc, folder or image could not be read. Check that it is still "
+                        "connected and that you may open it, then try again.",
+                        detail);
 }
 
 [[noreturn]] void unsupported(const std::string &message, const std::string &detail = {}) {
     throw LauncherError(Kind::unsupported_data, message, detail);
 }
 
-// The size alone already identifies most other editions, before a long copy.
-void check_size(const fs::path &path, const app::OriginalFile &expected) {
+Found look_in(const DataRules &rules, const fs::path &directory) {
+    Found result;
     std::error_code error;
-    const auto size = fs::file_size(path, error);
-    if (error)
+    for (fs::directory_iterator it(directory, error), end; !error && it != end;
+         it.increment(error)) {
+        std::error_code failed;
+        if (!it->is_regular_file(failed))
+            continue;
+        if (auto *files = result.wants(rules, platform::utf8(it->path().filename()))) {
+            const auto size = it->file_size(failed);
+            if (failed)
+                unreadable(failed.message());
+            files->push_back({it->path(), 0, size});
+        }
+    }
+    return result;
+}
+
+Found look_in(const DataRules &rules, const fs::path &image,
+              const std::vector<iso9660::Entry> &entries) {
+    Found result;
+    for (const auto &entry : entries) {
+        auto *files = entry.folder ? nullptr : result.wants(rules, entry.name);
+        if (!files)
+            continue;
+        if (!entry.contiguous)
+            throw iso9660::Error(iso9660::Error::Kind::unsupported, "file in several parts");
+        files->push_back({image, entry.offset, entry.size});
+    }
+    return result;
+}
+
+// Exactly one of each, with the expected sizes. The size alone already
+// identifies most other editions, before a long copy.
+Originals choose(const DataRules &rules, Found found, fs::path source) {
+    if (found.empty())
         throw LauncherError(Kind::missing_source,
-                            "The disc or folder could not be read. Check that it is still "
-                            "connected, then try again.",
-                            error.message());
-    if (size != expected.size)
-        unsupported("This is not the supported edition, or the copy is incomplete. Mini Car "
-                    "Racing needs both files from the English Asphalt Duell disc.",
-                    std::string(expected.name) + " has " + std::to_string(size) + " bytes");
+                            "Asphalt Duell was not found here. Choose the disc, its ISO image, or "
+                            "the folder that contains datfile.dat and AsphaltDuell.exe.");
+    if (found.dat.empty())
+        throw LauncherError(Kind::missing_source,
+                            "AsphaltDuell.exe is here, but datfile.dat is missing. Both files "
+                            "from the disc are needed.");
+    if (found.executable.empty())
+        throw LauncherError(Kind::missing_source,
+                            "datfile.dat is here, but AsphaltDuell.exe is missing. Both files "
+                            "from the disc are needed.");
+    if (found.dat.size() > 1 || found.executable.size() > 1)
+        unsupported("The same game file is here more than once, with different upper and lower "
+                    "case names. Choose a place with one copy.");
+    const auto check_size = [](const SourceFile &file, const app::OriginalFile &expected) {
+        if (file.size != expected.size)
+            unsupported("This is not the supported edition, or the copy is incomplete. Mini Car "
+                        "Racing needs both files from the English Asphalt Duell disc.",
+                        std::string(expected.name) + " has " + std::to_string(file.size) +
+                            " bytes");
+    };
+    check_size(found.dat[0], rules.dat);
+    check_size(found.executable[0], rules.executable);
+    return {std::move(found.dat[0]), std::move(found.executable[0]), std::move(source)};
+}
+
+const char *explain(iso9660::Error::Kind kind) {
+    switch (kind) {
+    case iso9660::Error::Kind::not_iso:
+        return "This file is not an ISO disc image. Choose the .iso file, the disc, or the folder "
+               "with both files. BIN/CUE, NRG and MDF images do not work.";
+    case iso9660::Error::Kind::truncated:
+        return "This disc image is incomplete: it ends before the files on it do. Copy it again, "
+               "or make a new one from the disc.";
+    case iso9660::Error::Kind::damaged:
+        return "The list of files in this disc image is damaged. Copy it again, or make a new one "
+               "from the disc.";
+    case iso9660::Error::Kind::unsupported:
+        break;
+    }
+    return "This kind of disc image cannot be read here. Open it with your system, then choose "
+           "the disc that appears.";
+}
+
+Originals find_in_image(const DataRules &rules, const fs::path &path) {
+    try {
+        const auto bytes = platform::open_reader(path);
+        const iso9660::Image image(*bytes);
+        const auto entries = image.list(image.root());
+        auto found = look_in(rules, path, entries);
+        if (found.empty()) {
+            const auto data = std::ranges::find_if(entries, [](const iso9660::Entry &entry) {
+                return entry.folder && named(entry.name, "data");
+            });
+            if (data != entries.end())
+                found = look_in(rules, path, image.list(*data));
+        }
+        if (!image.long_names() && !found.dat.empty() && found.executable.empty())
+            throw iso9660::Error(iso9660::Error::Kind::unsupported, "shortened names");
+        auto result = choose(rules, std::move(found), path);
+        for (const auto *file : {&result.dat, &result.executable})
+            if (file->offset > bytes->size() || file->size > bytes->size() - file->offset)
+                throw iso9660::Error(iso9660::Error::Kind::truncated, "game file");
+        return result;
+    } catch (const platform::FileError &error) {
+        unreadable(error.what());
+    } catch (const iso9660::Error &error) {
+        unsupported(explain(error.kind), error.what());
+    }
 }
 
 DataState state_of(const fs::path &path, const app::OriginalFile &expected) {
@@ -85,37 +176,25 @@ DataState state_of(const fs::path &path, const app::OriginalFile &expected) {
 Originals find_originals(const DataRules &rules, const fs::path &chosen) {
     std::error_code error;
     auto directory = chosen;
-    if (fs::is_regular_file(chosen, error))
+    if (fs::is_regular_file(chosen, error)) {
+        if (!Found{}.wants(rules, platform::utf8(chosen.filename())))
+            return find_in_image(rules, chosen);
         directory = chosen.parent_path();
+    }
     if (!fs::is_directory(directory, error))
         throw LauncherError(Kind::missing_source,
-                            "That folder is not available. If it is on a disc or USB drive, "
+                            "That place is not available. If it is on a disc or USB drive, "
                             "connect it and try again.",
                             platform::utf8(directory));
     auto found = look_in(rules, directory);
-    if (found.dat.empty() && found.executable.empty()) {
-        const auto inner = look_in(rules, directory / "data"); // an MCR-18 package
-        if (!inner.dat.empty() || !inner.executable.empty())
-            found = inner;
+    if (found.empty()) {
+        auto inner = look_in(rules, directory / "data"); // an MCR-18 package
+        if (!inner.empty()) {
+            found = std::move(inner);
+            directory /= "data";
+        }
     }
-    if (found.dat.empty() && found.executable.empty())
-        throw LauncherError(Kind::missing_source,
-                            "Asphalt Duell was not found here. Choose the disc, or the folder "
-                            "that contains datfile.dat and AsphaltDuell.exe.");
-    if (found.dat.empty())
-        throw LauncherError(Kind::missing_source,
-                            "AsphaltDuell.exe is here, but datfile.dat is missing. Both files "
-                            "from the disc are needed.");
-    if (found.executable.empty())
-        throw LauncherError(Kind::missing_source,
-                            "datfile.dat is here, but AsphaltDuell.exe is missing. Both files "
-                            "from the disc are needed.");
-    if (found.dat.size() > 1 || found.executable.size() > 1)
-        unsupported("This folder has the same game file more than once, with different upper and "
-                    "lower case names. Choose a folder with one copy.");
-    check_size(found.dat[0], rules.dat);
-    check_size(found.executable[0], rules.executable);
-    return {found.dat[0], found.executable[0]};
+    return choose(rules, std::move(found), std::move(directory));
 }
 
 std::vector<fs::path> suggest_sources(const DataRules &rules) {
@@ -163,7 +242,7 @@ void import_originals(const DataRules &rules, const Originals &source,
             fs::remove_all(path, error);
         }
     } cleanup{work};
-    const auto copy = [&](const fs::path &from, const app::OriginalFile &expected,
+    const auto copy = [&](const SourceFile &from, const app::OriginalFile &expected,
                           const char *label) {
         progress.phase(label, expected.size);
         std::optional<std::string> hash;
@@ -173,19 +252,21 @@ void import_originals(const DataRules &rules, const Originals &source,
                 progress.advance(done);
                 return true;
             };
-            hash = platform::store_copy(from, work / expected.name, advance, [&](auto done) {
-                if (!std::exchange(checking, true))
-                    progress.phase("Checking the copied files", expected.size);
-                return advance(done);
-            });
+            const auto bytes = platform::open_reader(from.file);
+            hash = platform::store_copy(
+                *bytes, from.offset, from.size, work / expected.name, advance, [&](auto done) {
+                    if (!std::exchange(checking, true))
+                        progress.phase("Checking the copied files", expected.size);
+                    return advance(done);
+                });
         } catch (const platform::FileError &error) {
             if (error.no_space())
                 throw;
             std::error_code gone;
-            if (error.path1() == from || !fs::exists(from, gone))
+            if (error.path1() == from.file || !fs::exists(from.file, gone))
                 throw LauncherError(Kind::missing_source,
-                                    "The disc or folder stopped responding while it was read. "
-                                    "Check it, then try again.",
+                                    "The disc, folder or image stopped responding while it was "
+                                    "read. Check it, then try again.",
                                     error.what());
             throw;
         }

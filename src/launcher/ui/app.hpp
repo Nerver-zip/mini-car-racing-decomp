@@ -16,7 +16,7 @@ namespace mcr::launcher::ui {
 
 enum class Page { play, picture, versions, saves, repair, settings };
 
-// What a folder dialog was opened for.
+// What a system dialog was opened for.
 enum class Pick { none, source, destination, locate, repair_source };
 
 // Draws the model. It decides nothing: every button is one model command.
@@ -25,7 +25,7 @@ class Pages {
     Pages(Model &model, SDL_Window *window) : model_(model), window_(window) {}
     void draw(ImVec2 size);
     [[nodiscard]] std::string page_name() const;
-    // Handles a folder chosen in the system's dialog, on the main thread.
+    // Handles a folder or image chosen in the system's dialog, on the main thread.
     void collect_choice();
     void refresh_monitors();
 
@@ -45,7 +45,8 @@ class Pages {
     void starting();
     void notice();
     void status_line();
-    void browse(Pick pick, const std::filesystem::path &from);
+    enum class Find { folder, image };
+    void browse(Pick pick, std::filesystem::path from, Find find = Find::folder);
     void open_folder(const std::filesystem::path &path);
     void location(const char *label, const std::filesystem::path &path);
     void menu_entry(bool wanted);

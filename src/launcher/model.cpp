@@ -348,7 +348,7 @@ void look_at_source(const DataRules &rules, Model::Setup &setup, const fs::path 
     setup.source_problem.clear();
     try {
         setup.originals = find_originals(rules, path);
-        setup.source = setup.originals->dat.parent_path();
+        setup.source = setup.originals->source;
     } catch (const std::exception &error) {
         setup.source_problem = error.what();
     }
@@ -680,7 +680,7 @@ void Model::repair(const std::optional<fs::path> &source) {
             if (outcome->repair.needs_originals) {
                 tell(Notice::Kind::warning,
                      "Your Asphalt Duell files are needed once more. Insert the disc, or choose "
-                     "the folder that holds them.",
+                     "its ISO image or the folder that holds them.",
                      Notice::Action::locate_source);
             } else if (!outcome->repair.unrepaired.empty()) {
                 tell(Notice::Kind::error,

@@ -4083,7 +4083,11 @@ monitor, and the setup program over an existing installation without the disc.
 `--suite storm` kills one combined update 40 times at random moments. `--suite
 production` installs and plays the real player downloads, which must lie in a
 folder named `a`. `--suite controller` (Linux) goes from the start page to the
-game with a virtual SDL gamepad only. `--keep` leaves the resulting installation in the output folder.
+game with a virtual SDL gamepad only. `--suite image --iso IMAGE` (X11) gives
+the container a copy of the disc image and no disc: setup refuses broken
+images, takes the good one through the system's file dialog (Zenity, or Wine's
+own), installs and repairs from it, and the game then plays without it.
+`--keep` leaves the resulting installation in the output folder.
 
 For the Windows packages, build the desktop image with `--build-arg WINE=1`
 from `debian:13`, run `make-test-releases.sh RELEASES windows` and pass

@@ -20,17 +20,24 @@ Design reasons: [ADR-0004](decisions/0004-LAUNCHER.md). Making a release:
 1. Download the setup program. On Windows run
    `MiniCarRacing-Setup-VERSION-windows-x86_64.exe`. On Linux unpack the
    `.tar.gz` and run the program inside.
-2. Insert the Asphalt Duell disc, or choose a folder that holds `datfile.dat`
-   and `AsphaltDuell.exe`. Both are read, checked and copied. Neither is
-   changed or run.
+2. Show where your Asphalt Duell files are. Any of these works:
+   - the disc: insert it, and setup finds it;
+   - an ISO image of the disc: press *Choose ISO image...* and pick the `.iso`
+     file. Do not mount or unpack it;
+   - a folder that holds `datfile.dat` and `AsphaltDuell.exe`: press *Choose
+     folder...*.
+
+   Both files are read, checked and copied. The source is never changed, and
+   nothing on it is run.
 3. Choose where to install. No administrator rights are needed. The default is
    `%LOCALAPPDATA%\Programs\Mini Car Racing` or `~/Games/Mini Car Racing`. A
    folder that already has other files gets a `Mini Car Racing` folder inside.
 4. Press Play.
 
-After step 3 the disc can be ejected, and a temporary copy of it deleted. The
-game uses only its own copy in `data/original` inside the installation. Keep
-that folder: deleting it means importing from the disc again.
+Once *Ready to race* appears, the disc can be ejected, and an image or
+temporary copy of it moved or deleted. The game uses only its own copy in
+`data/original` inside the installation. Keep that folder: deleting it means
+importing from the disc or image again.
 
 Windows may warn that the program is from an unknown publisher, because the
 project has no code-signing certificate. Compare the published SHA-256 first.
@@ -141,7 +148,11 @@ only displays this. The game's own handshake decides.
 | *Where did it go?* | The installation's drive or folder is missing | Connect it and try again, or show the new place |
 | *Almost there* | Setup was interrupted | Run the setup program again with the same folder |
 | *Repair it first* | A program file is missing or changed | *Repair now*; works offline |
-| Game data needs repair | The copy of the originals is damaged | Repair, then insert the disc or choose the folder |
+| Game data needs repair | The copy of the originals is damaged | Repair, then insert the disc, or choose its image or the folder |
+| *Not an ISO disc image* | The file is something else, or a BIN/CUE, NRG or MDF image | Choose the `.iso` file, the disc or the folder |
+| *This disc image is incomplete* | The file ends before the two game files do | Copy it again, or make a new one from the disc |
+| *This kind of disc image cannot be read here* | An unusual layout, for example without Joliet names | Open the image with the system, then choose the disc that appears |
+| *No file chooser* | The Linux desktop has neither a portal nor Zenity | Type the path of the image or folder |
 | A version does not work on this computer | Its first start failed | Nothing; the previous version is already selected |
 | Updates: offline | The feed could not be reached | Play on |
 | Update information out of date | The signed feed expired | Play on; the publisher must renew it |
@@ -150,7 +161,8 @@ only displays this. The game's own handshake decides.
 
 *Repair > Check everything* compares every file. Repair replaces program files
 from `packages/`, downloads a package that is itself damaged, and asks for the
-disc only when the stored originals are damaged. It never writes the profile.
+disc or its image only when the stored originals are damaged. It never writes
+the profile.
 
 To uninstall, turn off *Settings > Show in the applications menu*, then delete
 the installation folder. Delete the per-user folder too only if the saves
@@ -163,7 +175,8 @@ should go.
 | Decisions, portable and headless | `src/launcher/*.cpp`, `include/mcr/launcher/` |
 | Interface | `src/launcher/ui/`; draws `Model`, decides nothing |
 | Start and setup program | `src/launcher/bootstrap.cpp` |
-| Files, locks, processes, menu entries | `src/platform/` |
+| Disc images | `src/launcher/iso9660.cpp` (portable, reads through `mcr::ByteReader`); `src/launcher/originals.cpp` picks the files |
+| Files, locks, processes, menu entries | `src/platform/`; `file_reader_posix.cpp` and `file_reader_windows.cpp` read parts of a file |
 | Producer tool | `tools/release.cpp` |
 | Build rules | `cmake/Launcher.cmake` |
 | Tests | `tests/launcher/` (`ctest -R launcher`) |
