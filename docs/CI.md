@@ -98,7 +98,9 @@ The Windows build does not register four Linux-host tooling tests
 (`docs-validator-unit`, `qa-harness-unit`, `inventory-audit-check`,
 `state-oracle-synthetic`): they rely on POSIX paths, shebang stubs or a
 skip-free POSIX run, and they run in the Linux legs. `lan-processes` does
-run on Windows, with native Winsock peers.
+run on Windows, with native Winsock peers. MSYS2 no longer
+builds Pillow for MINGW64 (2026-12-19), so `fun-smoke-controlled-input` skips
+there and runs in the Linux legs.
 
 ## Seeded Versus regression
 

@@ -148,7 +148,6 @@ jobs:
             mingw-w64-x86_64-curl
             mingw-w64-x86_64-python
             mingw-w64-x86_64-python-numpy
-            mingw-w64-x86_64-python-pillow
       - name: Record toolchain versions
         run: |
           pacman -Q mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-sdl3 \
@@ -161,7 +160,7 @@ jobs:
           key: ccache-windows-msys2-${{ github.sha }}
           restore-keys: ccache-windows-msys2-
       # FindPython would prefer the runner's registered Windows Python;
-      # use the MSYS2 one, which has NumPy and Pillow.
+      # use the MSYS2 one, which has NumPy.
       - name: Configure dev
         run: >-
           cmake --preset dev -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
