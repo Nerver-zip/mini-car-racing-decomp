@@ -19,7 +19,7 @@
 
 </div>
 
-https://github.com/user-attachments/assets/ef009d11-585c-4b4b-a7ca-9def602eee35
+https://github.com/user-attachments/assets/01ec7780-d5d3-4170-b12f-08e78385c201
 
 Asphalt Duell is a top-down combat racer from 2001: eight small cars, ramps,
 oil slicks, missiles and a garage to spend your winnings in. This project
