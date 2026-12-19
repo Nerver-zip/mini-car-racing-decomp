@@ -1,0 +1,133 @@
+name: Release
+
+# A pushed tag vX.Y.Z (or vX.Y.Z-beta.1) builds the player downloads from that
+# commit and prepares a draft GitHub release. The owner publishes the draft.
+# A manual run builds and checks the same files and publishes nothing.
+# docs/RELEASING.md walks through a release. No signing key is ever used here.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build the downloads
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    env:
+      MCR_UPDATE_URL: https://nerver-zip.github.io/mini-car-racing-decomp/
+      MCR_TRUST_ROOT_FILE: packaging/update/root-1.json
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Check the version, the commit and its CI result
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          project=$(sed -n 's/^project(.* VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          version=$project
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            version=${GITHUB_REF_NAME#v}
+            if [ "${version%%-*}" != "$project" ]; then
+              echo "::error::tag $GITHUB_REF_NAME, but CMakeLists.txt says $project"; exit 1
+            fi
+            if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+              echo "::error::the tagged commit is not on main"; exit 1
+            fi
+            passed=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --status success \
+              --json databaseId --jq length)
+            if [ "$passed" -eq 0 ]; then
+              echo "::error::CI has not passed on $GITHUB_SHA; wait for it, then run this job again"; exit 1
+            fi
+          fi
+          python3 packaging/update-feed.py notes "$version" > notes.md
+          {
+            echo "MCR_GAME_VERSION=$version"
+            echo "MCR_LAUNCHER_VERSION=$version"
+          } >> "$GITHUB_ENV"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Build both setup programs
+        uses: ./.github/actions/build-packages
+      - name: Check the Linux programs
+        run: |
+          mkdir check
+          unzip -q "dist/game-$MCR_GAME_VERSION-linux-x86_64.zip" -d check/game
+          unzip -q "dist/launcher-$MCR_LAUNCHER_VERSION-linux-x86_64.zip" -d check/launcher
+          docker run --rm --network none -v "$PWD/check:/check:ro" \
+            ubuntu:24.04@sha256:b70dd3c4c01054b2d52f59986b17a9b070612a0a8eee1bc8a8dde885bd120e18 sh -c \
+            '/check/game/mini-car-racing --version && /check/launcher/mini-car-racing-launcher --build-info' |
+            tee versions.txt
+          test "$(grep -cF "$MCR_GAME_VERSION" versions.txt)" -ge 2
+      - name: Checksums
+        run: (cd dist && sha256sum -- *.exe *.tar.gz *.zip | tee SHA256SUMS && rm SHA256SUMS-*)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: |
+            dist/
+            notes.md
+
+  windows:
+    name: check the Windows programs
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+      - name: Run each program once
+        shell: pwsh
+        run: |
+          foreach ($part in 'game', 'launcher') {
+            Expand-Archive "dist/$part-${{ needs.build.outputs.version }}-windows-x86_64.zip" -DestinationPath "check/$part"
+          }
+          foreach ($program in 'check/game/mini-car-racing.exe', 'check/launcher/mini-car-racing-launcher.exe') {
+            $run = Start-Process $program -ArgumentList '--build-info' -Wait -PassThru -RedirectStandardOutput info.txt
+            Get-Content info.txt
+            if ($run.ExitCode -ne 0 -or -not (Select-String -Quiet -SimpleMatch '${{ needs.build.outputs.version }}' info.txt)) { exit 1 }
+          }
+
+  draft:
+    name: prepare the draft release
+    if: github.ref_type == 'tag'
+    needs: [build, windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+      - name: Attest where the files were built
+        if: ${{ !github.event.repository.private }}
+        uses: actions/attest@v4
+        with:
+          subject-checksums: dist/SHA256SUMS
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          prerelease=()
+          case "$VERSION" in *-*) prerelease=(--prerelease) ;; esac
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag "${prerelease[@]}" \
+            --title "Mini Car Racing $VERSION" --notes-file notes.md dist/*

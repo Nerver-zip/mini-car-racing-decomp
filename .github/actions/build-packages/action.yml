@@ -1,0 +1,49 @@
+name: Build player packages
+description: >-
+  Builds the pinned toolchain images of packaging/docker, then both setup
+  programs and update packages into dist/. MCR_* variables of the job reach
+  packaging/package.sh.
+
+inputs:
+  ccache:
+    description: Compile through a restored ccache. Releases compile everything.
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - uses: docker/setup-buildx-action@v4
+    - name: Build the MinGW-w64 image
+      uses: docker/build-push-action@v7
+      with:
+        context: packaging/docker
+        file: packaging/docker/windows-mingw.Dockerfile
+        tags: mcr-mingw:24.04
+        load: true
+        cache-from: type=gha,scope=mcr-mingw
+        cache-to: type=gha,mode=max,scope=mcr-mingw
+    - name: Build the Ubuntu 24.04 image
+      uses: docker/build-push-action@v7
+      with:
+        context: packaging/docker
+        file: packaging/docker/linux-ubuntu2404.Dockerfile
+        tags: mcr-linux:24.04
+        load: true
+        cache-from: type=gha,scope=mcr-linux
+        cache-to: type=gha,mode=max,scope=mcr-linux
+    - name: Configure ccache for the container builds
+      if: inputs.ccache == 'true'
+      shell: bash
+      run: echo "MCR_CCACHE_DIR=$GITHUB_WORKSPACE/.ccache" >> "$GITHUB_ENV"
+    - uses: actions/cache@v6
+      if: inputs.ccache == 'true'
+      with:
+        path: .ccache
+        key: ccache-packages-${{ hashFiles('packaging/docker/*.Dockerfile') }}-${{ github.sha }}
+        restore-keys: ccache-packages-${{ hashFiles('packaging/docker/*.Dockerfile') }}-
+    - name: Package Windows
+      shell: bash
+      run: packaging/package-windows.sh dist
+    - name: Package Linux
+      shell: bash
+      run: packaging/package-linux.sh dist

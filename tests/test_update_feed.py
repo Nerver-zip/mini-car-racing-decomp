@@ -1,0 +1,115 @@
+"""packaging/update-feed.py, with disposable keys and a stand-in for GitHub."""
+import importlib.util
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import types
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+TOOL = Path(sys.argv.pop(1)) if len(sys.argv) > 1 else ROOT / "build/core/mcr_release"
+SPEC = importlib.util.spec_from_file_location("update_feed", ROOT / "packaging/update-feed.py")
+feed = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(feed)
+
+
+class Notes(unittest.TestCase):
+    LOG = "# Changelog\n\n## 1.2.0\n\nNew *things*.\n\n- a\n\n## 1.2.0-beta.1\n\nTry it.\n\n## 1.1.0\n"
+
+    def test_section(self):
+        self.assertEqual(feed.notes("1.2.0", self.LOG), "New *things*.\n\n- a\n")
+        self.assertEqual(feed.notes("1.2.0-beta.1", self.LOG), "Try it.\n")
+        for missing in ("1.1.0", "1.2", "9.9.9"):
+            with self.assertRaises(SystemExit):
+                feed.notes(missing, self.LOG)
+
+    def test_current_version_has_notes(self):
+        line = next(text for text in (ROOT / "CMakeLists.txt").read_text().splitlines()
+                    if text.startswith("project("))
+        version = line.split("VERSION ")[1].split()[0]
+        self.assertTrue(feed.summary(version))
+        self.assertNotRegex(feed.summary(version), r"[*`\[\]\n]")
+
+    def test_channel(self):
+        self.addCleanup(setattr, feed, "notes", feed.notes)
+        feed.notes = lambda version: "Notes.\n"
+        self.assertEqual({e["channel"] for e in feed.entries("1.0.0", "2027-01-01")}, {"stable"})
+        self.assertEqual({e["channel"] for e in feed.entries("1.0.0-rc.1", "2027-01-01")},
+                         {"experimental"})
+
+
+class Site(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        work = Path(self.folder.name)
+        self.work, self.released = work, work / "released"
+        feed.UPDATE = work / "update"
+        feed.UPDATE.mkdir()
+        self.released.mkdir()
+        for key in ("root", "feed", "other"):
+            self.tool("keygen", work / key)
+        self.tool("root", "--version", "1", "--purpose", "fixture", "--days", "400",
+                  "--root-key", work / "root.pub", "--feed-key", work / "feed.pub",
+                  "--sign", work / "root", "--out", feed.UPDATE / "root-1.json")
+        line = next(text for text in (ROOT / "CMakeLists.txt").read_text().splitlines()
+                    if text.startswith("project("))
+        self.version = line.split("VERSION ")[1].split()[0]
+        for component in ("game", "launcher"):
+            for target in feed.TARGETS:
+                suffix = ".exe" if target.startswith("windows") else ""
+                content = work / f"{component}-{target}"
+                content.mkdir()
+                for name in (["mini-car-racing"] if component == "game" else
+                             ["mini-car-racing-launcher", "MiniCarRacing"]):
+                    (content / (name + suffix)).write_text(component + target)
+                self.tool("package", "--component", component, "--version", self.version,
+                          "--target", target, "--out",
+                          self.released / f"{component}-{self.version}-{target}.zip", content)
+        feed.download = self.download
+
+    def tool(self, *arguments):
+        subprocess.run([TOOL, *arguments], check=True, stdout=subprocess.DEVNULL)
+
+    def download(self, names, folder):
+        folder.mkdir(parents=True, exist_ok=True)
+        for name in names:
+            shutil.copyfile(self.released / name, folder / name)
+
+    def sign(self, **changes):
+        feed.sign(types.SimpleNamespace(**{"tool": TOOL, "key": self.work / "feed", "add": None,
+                                           "days": 30, **changes}))
+
+    def test_sign_then_serve(self):
+        self.sign(add=self.version)
+        feed.make_site(types.SimpleNamespace(tool=TOOL, out=self.work / "site"))
+        self.assertEqual(len(list((self.work / "site/packages").iterdir())), 4)
+        self.assertEqual(feed.payload(self.work / "site/stable.json")["version"], 1)
+        feed.expiry(types.SimpleNamespace(days=14))
+        with self.assertRaises(SystemExit):
+            feed.expiry(types.SimpleNamespace(days=60))
+        with self.assertRaises(SystemExit):
+            self.sign(add=self.version)  # a version is listed once
+        self.sign()
+        self.assertEqual(feed.payload(feed.UPDATE / "stable.json")["version"], 2)
+        self.assertEqual(len(json.loads((feed.UPDATE / "releases.json").read_text())["releases"]), 4)
+
+    def test_wrong_key_changes_nothing(self):
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.sign(add=self.version, key=self.work / "other")
+        self.assertFalse((feed.UPDATE / "stable.json").exists())
+        self.assertFalse((feed.UPDATE / "releases.json").exists())
+
+    def test_changed_package_is_not_served(self):
+        self.sign(add=self.version)
+        with (self.released / f"game-{self.version}-linux-x86_64.zip").open("ab") as package:
+            package.write(b"x")
+        with self.assertRaises(subprocess.CalledProcessError):
+            feed.make_site(types.SimpleNamespace(tool=TOOL, out=self.work / "site"))
+
+
+if __name__ == "__main__":
+    unittest.main()

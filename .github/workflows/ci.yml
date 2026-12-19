@@ -193,37 +193,10 @@ jobs:
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
-      - uses: docker/setup-buildx-action@v4
-      # The pinned toolchain images of packaging/docker, cached between runs.
-      - name: Build the MinGW-w64 image
-        uses: docker/build-push-action@v7
+      - name: Build both setup programs
+        uses: ./.github/actions/build-packages
         with:
-          context: packaging/docker
-          file: packaging/docker/windows-mingw.Dockerfile
-          tags: mcr-mingw:24.04
-          load: true
-          cache-from: type=gha,scope=mcr-mingw
-          cache-to: type=gha,mode=max,scope=mcr-mingw
-      - name: Build the Ubuntu 24.04 image
-        uses: docker/build-push-action@v7
-        with:
-          context: packaging/docker
-          file: packaging/docker/linux-ubuntu2404.Dockerfile
-          tags: mcr-linux:24.04
-          load: true
-          cache-from: type=gha,scope=mcr-linux
-          cache-to: type=gha,mode=max,scope=mcr-linux
-      - name: Configure ccache for the container builds
-        run: echo "MCR_CCACHE_DIR=$GITHUB_WORKSPACE/.ccache" >> "$GITHUB_ENV"
-      - uses: actions/cache@v6
-        with:
-          path: .ccache
-          key: ccache-packages-${{ hashFiles('packaging/docker/*.Dockerfile') }}-${{ github.sha }}
-          restore-keys: ccache-packages-${{ hashFiles('packaging/docker/*.Dockerfile') }}-
-      - name: Package Windows
-        run: packaging/package-windows.sh dist
-      - name: Package Linux
-        run: packaging/package-linux.sh dist
+          ccache: "true"
       - name: Bundle the asset-free Windows tests
         run: |
           # No Wine here: without an emulator CTest still lists each command.
