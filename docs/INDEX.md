@@ -19,7 +19,9 @@ tracked `.md` file is listed here, has valid frontmatter, and has working links.
 
 | Document | Purpose |
 | --- | --- |
-| [README.md](../README.md) | Human-facing introduction, status, quick start. |
+| [README.md](../README.md) | Introduction for players: trailer, features, installation, controls and legal notes. |
+| [DEVELOPMENT.md](DEVELOPMENT.md) | Build, test and package from a checkout, run with local data, project layout and milestone status. |
+| [CHANGELOG.md](../CHANGELOG.md) | What each released version changed; source of the release notes. |
 | [AGENTS.md](../AGENTS.md) | Mandatory agent rules and safety invariants (current). |
 | [HANDOFF.md](HANDOFF.md) | Current state, open questions, next step, reproduction commands. |
 | [MCR-18-DESKTOP-REPORT.md](MCR-18-DESKTOP-REPORT.md) | Windows and Linux packages, Windows–Linux LAN cross-play, Android headless build, verification and gaps. |
@@ -61,14 +63,14 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | Document | Purpose |
 | --- | --- |
 | [Code map](ARCHITECTURE.md#where-to-change-something) | Source ownership, [build targets](ARCHITECTURE.md#build-boundaries) and [focused checks](ARCHITECTURE.md#focused-tests). |
-| [CI.md](CI.md) | GitHub-hosted CI: Linux distribution matrix, native Windows build and packaged tests, desktop packages, cross-platform fingerprint check. |
+| [CI.md](CI.md) | GitHub-hosted CI: Linux distribution matrix, native Windows build and packaged tests, desktop packages, cross-platform fingerprint check, release workflows. |
 | [ROADMAP.md](ROADMAP.md) | Milestones and exit gates. |
 | [MCR-05-NATIVE-VEHICLE-VIEWER.md](MCR-05-NATIVE-VEHICLE-VIEWER.md) | Viewer usage, controls and catalog-validation command. |
 | [MCR-07-TRACK-WORLD-VIEWER.md](MCR-07-TRACK-WORLD-VIEWER.md) | Source-derived course raster, textured free-camera surface, controls, and headless capture. |
 | [LEGAL.md](LEGAL.md) | Copyright and distribution boundary. |
 | [assets/README.md](../assets/README.md) | Rules for redistributable assets. |
 | [LAUNCHER.md](LAUNCHER.md) | Launcher, installation, updates, recovery, file ownership, troubleshooting and uninstall. |
-| [RELEASING.md](RELEASING.md) | Keys, packages, signed feed and hosting for the owner. |
+| [RELEASING.md](RELEASING.md) | Version tags, the release and update-feed workflows, signing keys and withdrawal, for the owner. |
 | [third_party/README.md](../third_party/README.md) | Vendored sources with versions, hashes and licenses. |
 | [mods/README.md](../mods/README.md) | Future modding design (no format exists). |
 

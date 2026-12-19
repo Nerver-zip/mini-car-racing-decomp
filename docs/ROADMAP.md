@@ -788,7 +788,8 @@ In Draft PR #30. See the [MCR-18 report](MCR-18-DESKTOP-REPORT.md).
 - [x] Run the headless simulation on Android arm64-v8a under qemu.
 - [x] Run the asset-free tests on native Windows and on Intel and AMD
   CPUs in GitHub-hosted CI; Intel and AMD fingerprints differ.
-- [ ] Play and host LAN races on native Windows; run on an Android device.
+- [x] Play on native Windows and race Linux over the LAN (owner, 2026-12-19).
+- [ ] Run on an Android device.
 - [ ] Decide whether Intel and AMD machines should play together (needs a
   software model of one vendor's x87 results).
 
@@ -802,9 +803,9 @@ In Draft PR #30. See the [MCR-18 report](MCR-18-DESKTOP-REPORT.md).
       self-update.
 - [x] Signed feed with channels, key rotation and replay protection, and the
       tool that produces it.
-- [ ] Publish: production keys, an HTTPS host and, if wanted, a Windows
-      code-signing certificate. These are owner decisions
+- [x] Release workflow, GitHub Pages feed and signing procedure
       ([release guide](RELEASING.md)).
+- [ ] A Windows code-signing certificate, if wanted.
 
 Later work, outside this milestone: higher internal resolution, alternate
 artwork and mods. [ARCHITECTURE.md](ARCHITECTURE.md#picture-and-window)
@@ -868,7 +869,7 @@ finishes a lap, and produces comparable reference traces.
 ## M5 — Release and preservation (ongoing)
 
 - [ ] Reproducible Linux build and packaging (initially Arch, then other distros).
-- [ ] Clear instructions for supplying one's own original assets locally.
+- [x] Clear instructions for supplying one's own original assets locally.
 - [ ] Licenses and provenance review before publishing code or artifacts.
 - [ ] Automated regression suite and sample mod documentation.
 
