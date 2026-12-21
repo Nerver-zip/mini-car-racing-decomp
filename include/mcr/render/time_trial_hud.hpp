@@ -329,8 +329,9 @@ struct FunBannerSprites {
     std::array<std::optional<formats::HudSprite>, 10U> small_digits;
     std::optional<formats::HudSprite> wrong_way{};   // DAT 235
     std::optional<formats::HudSprite> last_lap{};    // DAT 233
-    std::optional<formats::HudSprite> false_start{}; // DAT 240
-    std::optional<formats::HudSprite> cash{};        // DAT 238
+    std::optional<formats::HudSprite> false_start{};   // DAT 240
+    std::optional<formats::HudSprite> lapping_bonus{}; // DAT 237
+    std::optional<formats::HudSprite> cash{};          // DAT 238
 };
 
 struct FunBannerState {
@@ -343,6 +344,7 @@ struct FunBannerState {
     bool wrong_way{};
     int last_lap_ticks{};
     bool false_start{};
+    int lapping_bonus_ticks{};
     int cash_ticks{};
 };
 
@@ -406,6 +408,10 @@ inline void hud_draw_fun_banners(std::vector<std::uint16_t>& pixels,
     if (state.wrong_way && sprites.wrong_way && !blink(*sprites.wrong_way)) return;
     if (state.last_lap_ticks > 0 && sprites.last_lap && !blink(*sprites.last_lap)) return;
     if (state.false_start && sprites.false_start && !blink(*sprites.false_start)) return;
+    // FUN_0043d5a0 (0x43d954..0x43da15): Lapping Bonus (DAT 237) sits between
+    // False Start and Cash Bonus with orange-to-white fade and no combo digit.
+    if (state.lapping_bonus_ticks > 0 && sprites.lapping_bonus &&
+        !draw_centered(*sprites.lapping_bonus, state.lapping_bonus_ticks)) return;
     if (state.cash_ticks > 0 && sprites.cash &&
         !draw_centered(*sprites.cash, state.cash_ticks)) return;
     if (state.armor_up_ticks > 0 && sprites.armor_up &&
@@ -630,68 +636,6 @@ inline void draw_time_trial_hud(std::vector<std::uint16_t>& pixels,
 
 namespace mcr::render {
 
-// The hidden-vehicle marker is drawn after the vehicle body pass. These two
-// local polygons are measured from the original scene dump at course-0 tick
-// 1595 and stored in that frame's projected heading.
-inline constexpr double hidden_vehicle_arrow_reference_heading = -2.81232344;
-
-// A six-pose course-10 screen-space fit gives this effective correction from
-// the native projected-body anchor. It is not a recovered internal 3D pivot;
-// applying it leaves the course-0 reference pose unchanged.
-inline constexpr double hidden_vehicle_arrow_pivot_x = 0.0;
-inline constexpr double hidden_vehicle_arrow_pivot_y = -7.0;
-
-struct HiddenVehicleArrowPoint {
-    double x{};
-    double y{};
-};
-
-// Local vertices reconstructed from the canonical course-0 scene dump at
-// tick 1595. Coordinates are relative to the native projected-body anchor
-// (312,220); x retains the original 16.16 fraction and y is integer screen
-// space. The original submits one four-point quad and one three-point tip.
-inline constexpr std::array<HiddenVehicleArrowPoint, 4U>
-    kHiddenVehicleArrowBody{{
-        {31.33251953125, 15.0},
-        {23.553741455078125, 17.0},
-        {-1.333465576171875, 9.0},
-        {6.4453125, 6.0},
-    }};
-inline constexpr std::array<HiddenVehicleArrowPoint, 3U>
-    kHiddenVehicleArrowTip{{
-        {-9.11224365234375, 12.0},
-        {-21.553619384765625, -1.0},
-        {14.224090576171875, 4.0},
-    }};
-
-[[nodiscard]] inline std::array<double, 2U>
-hidden_vehicle_arrow_rotation_offset(double projected_heading) noexcept {
-    const double angle = projected_heading -
-                         hidden_vehicle_arrow_reference_heading;
-    const double c = std::cos(angle);
-    const double s = std::sin(angle);
-    return {
-        (c - 1.0) * hidden_vehicle_arrow_pivot_x -
-            s * hidden_vehicle_arrow_pivot_y,
-        s * hidden_vehicle_arrow_pivot_x +
-            (c - 1.0) * hidden_vehicle_arrow_pivot_y,
-    };
-}
-
-[[nodiscard]] inline std::array<double, 2U>
-hidden_vehicle_arrow_transform_point(double center_x, double center_y,
-                                     double projected_heading,
-                                     double local_x, double local_y) noexcept {
-    const double angle = projected_heading -
-                         hidden_vehicle_arrow_reference_heading;
-    const double c = std::cos(angle);
-    const double s = std::sin(angle);
-    const auto offset =
-        hidden_vehicle_arrow_rotation_offset(projected_heading);
-    return {center_x + offset[0] + local_x * c - local_y * s,
-            center_y + offset[1] + local_x * s + local_y * c};
-}
-
 [[nodiscard]] constexpr bool hidden_vehicle_arrow_should_draw(
     std::size_t visible_vehicle_spans,
     bool indicator_bounds_visible,
@@ -707,30 +651,6 @@ hidden_vehicle_arrow_transform_point(double center_x, double center_y,
     int alpha, bool previous_view_flag) noexcept {
     if (previous_view_flag) return std::min(alpha + 4, 255);
     return alpha > -1 ? alpha - 8 : alpha;
-}
-
-struct HiddenVehicleArrowPose {
-    double center_x{};
-    double center_y{};
-    double heading{};
-    bool valid{};
-};
-
-inline void hidden_vehicle_arrow_update_pose_cache(
-    HiddenVehicleArrowPose& cached_pose, double center_x, double center_y,
-    double heading, bool view_flag, int alpha) noexcept {
-    if (view_flag) {
-        cached_pose = {center_x, center_y, heading, true};
-    } else if (alpha <= 0) {
-        cached_pose.valid = false;
-    }
-}
-
-inline constexpr std::uint16_t kHiddenVehicleArrowSourceColor = 0xffe3U;
-
-[[nodiscard]] constexpr bool hidden_vehicle_arrow_anchor_visible(
-    int x, int y, int viewport_width, int viewport_height) noexcept {
-    return x >= 0 && y >= 0 && x < viewport_width && y < viewport_height;
 }
 
 template <std::size_t N, class Put>
@@ -808,37 +728,6 @@ inline void rasterize_hidden_vehicle_polygon(
             }
         }
     }
-}
-
-inline void hud_draw_hidden_vehicle_arrow(std::vector<std::uint16_t>& pixels,
-                                          std::size_t width, std::size_t height,
-                                          double cx, double cy,
-                                          double projected_heading) {
-    const auto draw_polygon = [&](const auto& local_points) {
-        using Points = std::remove_cvref_t<decltype(local_points)>;
-        std::array<std::int32_t, std::tuple_size_v<Points>> point_x_16{};
-        std::array<std::int32_t, std::tuple_size_v<Points>> point_y{};
-        for (std::size_t i = 0U; i < local_points.size(); ++i) {
-            const auto transformed = hidden_vehicle_arrow_transform_point(
-                cx, cy, projected_heading, local_points[i].x,
-                local_points[i].y);
-            const auto x_fixed = [&](double value) {
-                return static_cast<std::int32_t>(
-                    std::trunc(value * 65536.0));
-            };
-            const auto y_integer = [](double value) {
-                return static_cast<std::int32_t>(std::trunc(value));
-            };
-            point_x_16[i] = x_fixed(transformed[0]);
-            point_y[i] = y_integer(transformed[1]);
-        }
-        rasterize_hidden_vehicle_polygon(width, height, point_x_16, point_y,
-            [&](auto x, auto y) {
-                hud_put(pixels, width, height, x, y, kHiddenVehicleArrowSourceColor);
-            });
-    };
-    draw_polygon(kHiddenVehicleArrowBody);
-    draw_polygon(kHiddenVehicleArrowTip);
 }
 
 } // namespace mcr::render

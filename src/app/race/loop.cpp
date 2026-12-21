@@ -23,6 +23,7 @@ int run_legacy(DriveScene &drive) {
                                           drive.collision_world, &drive.skid_marks,
                                           &drive.drift_smoke, true);
         drive.visuals.update_collision_sparks(drive.legacy_state);
+        drive.hud.indicator.advance_alpha();
         drive.skid_marks.step_lifetimes(1);
         drive.ingest_skid_emissions(drive.skid_marks);
     };
@@ -31,9 +32,7 @@ int run_legacy(DriveScene &drive) {
         drive.skid_marks.clear();
         drive.drift_smoke.clear();
         drive.visuals.collision_sparks.clear();
-        drive.hud.arrow_previous_view_flag = false;
-        drive.hud.arrow_alpha = -1;
-        drive.hud.arrow_cached_pose = {};
+        drive.hud.indicator.reset();
     };
     legacy_callbacks.update_scene = [&](const simulation::VehicleState &state) {
         current_legacy_drive_state = state;

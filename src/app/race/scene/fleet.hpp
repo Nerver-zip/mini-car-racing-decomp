@@ -25,6 +25,7 @@ struct ChampionshipDriverViewState {
     int health{};
     int max_health{80};
     int last_lap_ticks{-1};
+    int lapping_bonus_ticks{-1};
     int cash_ticks{-1};
     int armor_ticks{-1};
     int attack_bonus_ticks{-1};

@@ -80,6 +80,37 @@ int main() {
         if (arrow.alpha != 247 || !arrow.hidden || !screen[459 * width + 319] ||
             screen[459 * width + 320] || screen[460 * width + 319]) return 1;
     }
+
+    // Single-view HudFrame must composite VehicleIndicator BEFORE HUD sprites
+    // and draw Lapping Bonus (DAT 237) centered between False Start and Cash.
+    {
+        HudState single_hud;
+        single_hud.big_digits[2] = mcr::formats::HudSprite{1, 1, {8}};
+        single_hud.ordinal_suffixes[1] = mcr::formats::HudSprite{1, 1, {8}};
+        single_hud.versus_banners.lapping_bonus_ticks = 180;
+        HudFrame draw(single_hud);
+        mcr::app::race::VehicleIndicator single_arrow;
+        std::array<float, 16> camera{};
+        camera[0] = camera[5] = camera[10] = 256.0F;
+        camera[15] = 1.0F;
+        single_arrow.project(camera, {-mcr::render::kVehicleIndicatorQuarterTurn, 0.0F, 0.0F},
+                             {320, 45});
+        single_arrow.alpha = 255;
+        draw.indicator = &single_arrow;
+        draw.state.time_trial_details_visible = false;
+        draw.state.marker_rgb = {0, 128, 255};
+        draw.versus.emplace().lapping_bonus = mcr::formats::HudSprite{20, 10, std::vector<std::uint8_t>(200, 8)};
+        std::vector<std::uint16_t> pixels(width * height, 0x0000U);
+        draw(pixels, 0U);
+        // Overlapping pixel at (320, 45) must have the Lapping Bonus banner color
+        // (drawn after indicator), while arrowhead pixel below at (327, 52) keeps arrow color.
+        const auto banner_px = mcr::render::hud_rgb565(254, 175, 0);
+        if (pixels[45 * width + 320] != banner_px || pixels[52 * width + 327] == 0U ||
+            pixels[52 * width + 327] == banner_px) {
+            std::cerr << "Single-view indicator layering or lapping bonus failed\n";
+            return 1;
+        }
+    }
     for (const std::uint16_t background : {0x1234U, 0x5678U}) {
         std::vector<std::uint16_t> pixels(width * height, background);
         auto expected = pixels;

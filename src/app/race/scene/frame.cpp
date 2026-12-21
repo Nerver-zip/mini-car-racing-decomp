@@ -38,10 +38,6 @@ void DriveScene::update_original_scene(const simulation::OriginalVehicleState &s
         std::getenv("MCR_QA_FUN_EMP_SAME_MODEL") != nullptr ||
         std::getenv("MCR_QA_FUN_STEEP_MISSILE") != nullptr)
         qa_smoke_snapshot = active_smoke_pool;
-    hud.arrow_alpha =
-        render::hidden_vehicle_arrow_next_alpha(hud.arrow_alpha, hud.arrow_previous_view_flag);
-    hud.arrow_position_valid = false;
-    hud.arrow_visible = false;
     // While the session reports the car destroyed, the original keeps
     // the camera and visual car at the destruction pose; a replay that
     // integrates past death must not move the presentation camera.
@@ -92,6 +88,21 @@ void DriveScene::update_original_scene(const simulation::OriginalVehicleState &s
     project_vehicle(active_state);
     project_smoke(active_state, active_smoke_pool);
     update_ghost_car();
+    // Standalone non-HUD drive modes still composite the 3D hidden-vehicle indicator
+    // directly inside scanline_pass.cpp after body rasterization.
+    if (!hud.active && !(viewer.options.sandbox_course && viewer.options.frontend_session)) {
+        viewer.frame.race_hud = {};
+        if (viewer.course.raster.width == 640U && std::getenv("MCR_QA_CAPTURE_PRE_HUD") == nullptr) {
+            auto *indicator_ptr = &hud.indicator;
+            const auto rgb = viewer.vehicle.mesh.minimap_rgb;
+            const render::NativeRaceViewport view{0, 0, 640, viewport_height, 0, viewport_height, 0, 1};
+            viewer.frame.race_hud = [indicator_ptr, rgb, view](std::vector<std::uint16_t> &canvas,
+                                                               std::size_t visible_spans) {
+                indicator_ptr->composite(canvas, 640U, view, visible_spans,
+                                         render::hud_rgb565(rgb[0], rgb[1], rgb[2]));
+            };
+        }
+    }
 }
 
 void DriveScene::project_vehicle(const simulation::OriginalVehicleState &active_state) {
@@ -169,30 +180,12 @@ void DriveScene::project_vehicle(const simulation::OriginalVehicleState &active_
 
     const auto visibility_start = std::chrono::steady_clock::now();
     viewer.renderer.clear_race_visibility();
+    hud.indicator.candidate.reset();
     if (viewer.course.visibility) {
         const auto &bounds = viewer.active_race_projection->bounds;
         // Bounds are in samples (FUN_00413700 divides them, 0x413771..0x413792).
         const int columns_width = bounds.width / viewer.samples.horizontal;
-        const int centre_x = bounds.x_origin + columns_width / 2;
         const int rows_height = bounds.height / viewer.samples.vertical;
-        const int centre_y = bounds.y_origin + rows_height / 2;
-        hud.arrow_x = static_cast<double>(centre_x);
-        hud.arrow_y = static_cast<double>(centre_y);
-        hud.arrow_angle = 0.0;
-        const auto offsets = course_camera_offsets();
-        const auto here = render::project_original_race_world_point(
-            {static_cast<float>(active_state.pos_x), static_cast<float>(active_state.pos_y),
-             static_cast<float>(active_state.pos_z)},
-            camera_matrix, offsets);
-        const auto ahead = render::project_original_race_world_point(
-            {static_cast<float>(active_state.pos_x + active_state.forward_x),
-             static_cast<float>(active_state.pos_y + active_state.forward_y),
-             static_cast<float>(active_state.pos_z)},
-            camera_matrix, offsets);
-        if (here && ahead) {
-            hud.arrow_angle = std::atan2(static_cast<double>((*ahead)[1] - (*here)[1]),
-                                         static_cast<double>((*ahead)[0] - (*here)[0]));
-        }
         auto visibility_result = render::build_native_visibility_runs(
             viewer.course.visibility->grid(),
             {bounds.x_origin, bounds.y_origin, bounds.x_origin + columns_width,
@@ -206,11 +199,15 @@ void DriveScene::project_vehicle(const simulation::OriginalVehicleState &active_
         // 0x4U for elevated road/bridges (layer != 0).
         const std::uint16_t vehicle_vis_mask = (active_state.surface_material == 0) ? 0x6U : 0x4U;
         viewer.renderer.replace_race_visibility(*visibility, bounds.y_origin, vehicle_vis_mask);
-        // FUN_00423c50 reads the body's per-object span flag after the
-        // body pass. Prepare the marker here; render_frame evaluates
-        // the native equivalent after visibility-masked body spans
-        // have been rasterized.
-        hud.arrow_position_valid = hud.active && viewer.frame.race_projection_preview;
+        // FUN_0042433e..0x424370 projects the 3D indicator arrow from the
+        // quantized race body angles and viewport model origin. Multi-view
+        // Championship seats project their own indicators in update_versus_opponents.
+        if (!uses_player_views() && active_state.car_active && hud.explosion_age < 0) {
+            hud.indicator.project(camera_matrix,
+                                  {body_angles.heading, body_angles.pitch, body_angles.roll},
+                                  {static_cast<std::int32_t>(airborne_anchor[0]),
+                                   static_cast<std::int32_t>(airborne_anchor[1])});
+        }
     }
     scene_profile.visibility_nanoseconds += elapsed_nanoseconds(visibility_start);
 
