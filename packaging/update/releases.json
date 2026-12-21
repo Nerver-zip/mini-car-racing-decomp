@@ -1,28 +1,60 @@
 {
   "releases": [
     {
+      "package": "launcher-0.4.0-beta.1-windows-x86_64.zip",
+      "channel": "experimental",
+      "date": "2026-12-21",
+      "notes": "enhanced: add optional gamepad controls and separate progress.",
+      "notes_url": "https://github.com/Nerver-zip/mini-car-racing-decomp/releases/tag/v0.4.0-beta.1"
+    },
+    {
+      "package": "launcher-0.4.0-beta.1-linux-x86_64.zip",
+      "channel": "experimental",
+      "date": "2026-12-21",
+      "notes": "enhanced: add optional gamepad controls and separate progress.",
+      "notes_url": "https://github.com/Nerver-zip/mini-car-racing-decomp/releases/tag/v0.4.0-beta.1"
+    },
+    {
+      "package": "game-0.4.0-beta.1-windows-x86_64.zip",
+      "channel": "experimental",
+      "date": "2026-12-21",
+      "notes": "enhanced: add optional gamepad controls and separate progress.",
+      "notes_url": "https://github.com/Nerver-zip/mini-car-racing-decomp/releases/tag/v0.4.0-beta.1"
+    },
+    {
+      "package": "game-0.4.0-beta.1-linux-x86_64.zip",
+      "channel": "experimental",
+      "date": "2026-12-21",
+      "notes": "enhanced: add optional gamepad controls and separate progress.",
+      "notes_url": "https://github.com/Nerver-zip/mini-car-racing-decomp/releases/tag/v0.4.0-beta.1"
+    },
+    {
       "package": "launcher-0.3.0-windows-x86_64.zip",
       "channel": "stable",
       "date": "2026-12-19",
-      "notes": "The first public release: Asphalt Duell running natively on Windows and Linux."
+      "notes": "The first public release: Asphalt Duell running natively on Windows and Linux.",
+      "notes_url": "https://github.com/Nerver-zip/mini-car-racing-decomp/releases/tag/v0.3.0"
     },
     {
       "package": "launcher-0.3.0-linux-x86_64.zip",
       "channel": "stable",
       "date": "2026-12-19",
-      "notes": "The first public release: Asphalt Duell running natively on Windows and Linux."
+      "notes": "The first public release: Asphalt Duell running natively on Windows and Linux.",
+      "notes_url": "https://github.com/Nerver-zip/mini-car-racing-decomp/releases/tag/v0.3.0"
     },
     {
       "package": "game-0.3.0-windows-x86_64.zip",
       "channel": "stable",
       "date": "2026-12-19",
-      "notes": "The first public release: Asphalt Duell running natively on Windows and Linux."
+      "notes": "The first public release: Asphalt Duell running natively on Windows and Linux.",
+      "notes_url": "https://github.com/Nerver-zip/mini-car-racing-decomp/releases/tag/v0.3.0"
     },
     {
       "package": "game-0.3.0-linux-x86_64.zip",
       "channel": "stable",
       "date": "2026-12-19",
-      "notes": "The first public release: Asphalt Duell running natively on Windows and Linux."
+      "notes": "The first public release: Asphalt Duell running natively on Windows and Linux.",
+      "notes_url": "https://github.com/Nerver-zip/mini-car-racing-decomp/releases/tag/v0.3.0"
     }
   ]
 }
