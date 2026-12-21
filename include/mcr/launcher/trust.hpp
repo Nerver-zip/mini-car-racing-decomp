@@ -83,6 +83,9 @@ struct Release {
     std::uint32_t lan_rules{}, lan_protocol{};
     std::string date; // YYYY-MM-DD
     std::string notes;
+    // The release page with the full notes: https only, or empty. Signed
+    // with the feed; launchers before 0.4.0 ignore it.
+    std::string notes_url;
     std::string revoked; // reason, or empty
 };
 
@@ -92,6 +95,9 @@ struct Feed {
     Seconds generated{}, expires{};
     std::vector<Release> releases;
 };
+// Empty, or an https:// address of at most 2048 printable characters with a
+// host: the only kind the launcher hands to the system browser.
+[[nodiscard]] bool valid_notes_url(std::string_view url);
 [[nodiscard]] Feed parse_feed(std::string_view payload);
 [[nodiscard]] std::string format_feed(const Feed &feed);
 

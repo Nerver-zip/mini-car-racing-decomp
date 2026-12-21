@@ -83,5 +83,7 @@ void monitor_sketch(ImVec2 size, ImVec2 monitor, ImVec2 window, ImVec4 picture);
 void trace_to(const std::filesystem::path &file);
 void trace(std::string_view kind, std::string_view label, ImVec2 min, ImVec2 max, bool enabled);
 void trace_frame(std::string_view page, float pixels_per_point);
+// SDL_OpenURL, except under MCR_UI_TRACE, where the address is only traced.
+[[nodiscard]] bool open_url(const std::string &url);
 
 } // namespace mcr::launcher::ui

@@ -7,6 +7,8 @@
 #include "imgui_internal.h"
 #include "imgui_stdlib.h"
 
+#include <SDL3/SDL_misc.h>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -33,7 +35,7 @@ constexpr Palette contrast{IM_COL32(0, 0, 0, 255),          IM_COL32(0, 0, 0, 25
 Look current;
 std::array<ImFont *, 4> fonts{};
 std::filesystem::path trace_file;
-std::string trace_lines, trace_last;
+std::string trace_lines, trace_last, trace_opened;
 
 ImVec4 vec(ImU32 color, float alpha = 1.0F) {
     auto result = ImGui::ColorConvertU32ToFloat4(color);
@@ -504,9 +506,21 @@ void trace(std::string_view kind, std::string_view label, ImVec2 min, ImVec2 max
     trace_lines += line.str() + '\n';
 }
 
+bool open_url(const std::string &url) {
+    // A traced launcher is under test: it records the address, as an
+    // "opened" line in every later frame, and starts no other program.
+    if (!trace_file.empty()) {
+        trace_opened = url;
+        return true;
+    }
+    return SDL_OpenURL(url.c_str());
+}
+
 void trace_frame(std::string_view page, float pixels_per_point) {
     if (trace_file.empty())
         return;
+    if (!trace_opened.empty())
+        trace("opened", trace_opened, {}, {}, true);
     auto text = "page\t" + std::string(page) + "\t" + std::to_string(pixels_per_point) + '\n' +
                 std::exchange(trace_lines, {});
     if (text == trace_last)

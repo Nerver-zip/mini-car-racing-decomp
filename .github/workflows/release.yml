@@ -54,7 +54,7 @@ jobs:
               echo "::error::CI has not passed on $GITHUB_SHA; wait for it, then run this job again"; exit 1
             fi
           fi
-          python3 packaging/update-feed.py notes "$version" > notes.md
+          python3 packaging/release-notes.py "$version" --to "$GITHUB_SHA" > notes.md
           {
             echo "MCR_GAME_VERSION=$version"
             echo "MCR_LAUNCHER_VERSION=$version"

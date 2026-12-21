@@ -26,6 +26,7 @@ add_test(NAME docs-validation
 if(NOT WIN32)
   mcr_python_test(docs-validator-unit test_check_docs.py)
   mcr_python_test(qa-harness-unit test_qa_harness.py)
+  mcr_python_test(release-notes test_release_notes.py)
 endif()
 mcr_python_test(lan-capture-unit test_lan_capture.py)
 mcr_python_test(lan-journal-unit test_lan_journal.py)

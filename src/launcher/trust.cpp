@@ -321,6 +321,23 @@ std::optional<Channel> parse_channel(std::string_view text) noexcept {
     return std::nullopt;
 }
 
+bool valid_notes_url(std::string_view url) {
+    constexpr std::string_view scheme = "https://";
+    if (url.empty())
+        return true;
+    if (url.size() > 2048 || !url.starts_with(scheme) || url.size() == scheme.size() ||
+        url[scheme.size()] == '/')
+        return false;
+    for (const char c : url) {
+        const auto byte = static_cast<unsigned char>(c);
+        // Printable ASCII without spaces, quotes or angle brackets: the
+        // address reaches a shell-free URL opener, but stays unambiguous.
+        if (byte <= 0x20 || byte >= 0x7f || c == '"' || c == '<' || c == '>' || c == '\\')
+            return false;
+    }
+    return true;
+}
+
 Feed parse_feed(std::string_view payload) {
     return document("feed", [&] {
         const auto json = parse_json(payload);
@@ -357,7 +374,10 @@ Feed parse_feed(std::string_view payload) {
             release.lan_protocol = field_or<std::uint32_t>(entry, "lan_protocol", 0);
             release.date = field<std::string>(entry, "date");
             release.notes = field_or<std::string>(entry, "notes", "");
+            release.notes_url = field_or<std::string>(entry, "notes_url", "");
             release.revoked = field_or<std::string>(entry, "revoked", "");
+            if (!valid_notes_url(release.notes_url))
+                throw std::runtime_error("invalid release notes address for " + release.version);
             const bool stable = feed.channel == Channel::stable;
             if (!SemVer::parse(release.version) || !SemVer::parse(release.min_launcher) ||
                 release.sha256.size() != 64 || release.size == 0 ||
@@ -389,6 +409,8 @@ std::string format_feed(const Feed &feed) {
                    {"min_launcher", release.min_launcher},
                    {"date", release.date},
                    {"notes", release.notes}};
+        if (!release.notes_url.empty())
+            entry["notes_url"] = release.notes_url;
         if (release.component == Component::game) {
             entry["profile_schema"] = release.profile_schema;
             entry["lan_rules"] = release.lan_rules;

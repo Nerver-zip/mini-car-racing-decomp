@@ -2,7 +2,8 @@
 """The signed update feed in packaging/update, from release notes to the site.
 
   update-feed.py notes VERSION
-      Print the CHANGELOG.md section of a version.
+      Print the release notes of a version (packaging/release-notes.py): the
+      CHANGELOG.md section, if any, and every change since the last release.
   update-feed.py sign --tool MCR_RELEASE --key PRIVATE [--add VERSION] [--days 180]
       Owner, on a trusted computer: list VERSION in releases.json, download the
       published packages of every listed version and sign both channels again.
@@ -23,9 +24,13 @@ import re
 import shutil
 import subprocess
 import sys
+import importlib.util
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+_SPEC = importlib.util.spec_from_file_location("release_notes", ROOT / "packaging/release-notes.py")
+release_notes = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(release_notes)
 UPDATE = ROOT / "packaging/update"
 CHANNELS = ("stable", "experimental")
 TARGETS = ("windows-x86_64", "linux-x86_64")
@@ -36,6 +41,7 @@ PAGE = """<!doctype html><html lang="en"><meta charset="utf-8"><title>Mini Car R
 
 
 def notes(version, changelog=None):
+    """The CHANGELOG.md section of a version, which the launcher summarizes."""
     text = (ROOT / "CHANGELOG.md").read_text() if changelog is None else changelog
     found = re.search(rf"^## {re.escape(version)}(?: .*)?\n(.*?)(?=^## |\Z)", text, re.M | re.S)
     if not found or not found[1].strip():
@@ -43,16 +49,35 @@ def notes(version, changelog=None):
     return found[1].strip() + "\n"
 
 
-def summary(version):
-    """The first paragraph, as plain text: the launcher shows no Markdown."""
-    paragraph = notes(version).split("\n\n")[0]
-    return re.sub(r"\[([^\]]+)\]\([^)]+\)|[*`]", lambda m: m[1] or "", " ".join(paragraph.split()))
+def plain(text):
+    return re.sub(r"\[([^\]]+)\]\([^)]+\)|[*`]", lambda m: m[1] or "", " ".join(text.split()))
+
+
+def summary(version, ref=None):
+    """Plain text for the launcher: the first CHANGELOG.md paragraph or,
+    without one, the generated list of features and fixes since the last
+    release. The launcher shows no Markdown; its What's new button opens
+    the release page for the rest."""
+    try:
+        return plain(notes(version).split("\n\n")[0])
+    except SystemExit:
+        pass
+    generated = release_notes.summary(version, ref or f"v{version}")
+    if not generated:
+        raise SystemExit(f"no notes for {version}: add a CHANGELOG.md section")
+    return plain(generated)
+
+
+def notes_url(version):
+    """The GitHub release page, which release.yml fills with the full notes."""
+    return f"https://github.com/{release_notes.REPOSITORY}/releases/tag/v{version}"
 
 
 def entries(version, date):
     channel = "experimental" if "-" in version else "stable"
     return [{"package": f"{part}-{version}-{target}.zip", "channel": channel, "date": date,
-             "notes": summary(version)} for part in ("launcher", "game") for target in TARGETS]
+             "notes": summary(version), "notes_url": notes_url(version)}
+            for part in ("launcher", "game") for target in TARGETS]
 
 
 def payload(path):
@@ -89,6 +114,8 @@ def sign(args):
         if names & {entry["package"] for entry in new}:
             raise SystemExit(f"{args.add} is already listed")
         known["releases"] = new + known["releases"]
+    for entry in known["releases"]:  # earlier versions gain their page too
+        entry.setdefault("notes_url", notes_url(package_version(entry["package"])))
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder)
         (work / "releases.json").write_text(json.dumps(known))
@@ -144,7 +171,9 @@ def main():
     commands = parser.add_subparsers(required=True)
     command = commands.add_parser("notes")
     command.add_argument("version")
-    command.set_defaults(run=lambda args: sys.stdout.write(notes(args.version)))
+    command.add_argument("--to", default="HEAD", help="the release commit or tag")
+    command.set_defaults(run=lambda args: sys.stdout.write(
+        release_notes.render(args.version, args.to)))
     command = commands.add_parser("sign")
     command.add_argument("--tool", type=Path, required=True)
     command.add_argument("--key", type=Path, required=True)

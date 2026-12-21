@@ -138,12 +138,13 @@ class Publisher:
 
     def publish(self, packages: list[Path], notes: str = "", days: int = 30,
                 revoked: dict[str, str] | None = None, version: int | None = None,
-                channel: str = "stable") -> None:
+                channel: str = "stable", page: str = "") -> None:
         self.version = version or self.version + 1
         listing = self.work / "releases.json"
         listing.write_text(json.dumps({"releases": [
             {"package": str(p), "channel": "stable", "date": "2026-12-18", "notes": notes,
-             "revoked": (revoked or {}).get(p.name, "")} for p in packages]}))
+             "revoked": (revoked or {}).get(p.name, ""),
+             **({"notes_url": page} if page else {})} for p in packages]}))
         (self.folder / f"{channel}.json").unlink(missing_ok=True)
         subprocess.run(["/releases/mcr_release", "feed", "--releases", listing, "--channel",
                         channel, "--version", str(self.version), "--days", str(days), "--sign",
@@ -502,11 +503,18 @@ def update(player: Player, publisher: Publisher) -> None:
     check(choices["experience"] == "enhanced" and not choices["features"]["steering"],
           "Enhanced is selected with custom settings before updating")
 
-    publisher.publish(a + b, notes="Second test release. Nothing about the races changed.")
+    page = "https://example.invalid/releases/tag/v0.2.0"
+    publisher.publish(a + b, notes="Second test release. Nothing about the races changed.",
+                      page=page)
     launcher.press("VERSIONS")
     launcher.press("Check for updates")
     trace.says("Second test release")
     player.shot("07-update-offered")
+    # The signed release page opens in the browser; a traced launcher only
+    # records the address, so no browser starts here.
+    launcher.press("What's new")
+    trace.wait(lambda _, c: any(x.kind == "opened" and x.label == page for x in c),
+               "the release page to open")
     launcher.press("Later")
     trace.wait(lambda _, c: not any(x.label == "Later" for x in c), "the offer to rest")
     check(player.record["game"]["active"] == "0.2.0", "Later changes nothing")
@@ -1325,7 +1333,10 @@ def standalone_update(player: Player, publisher: Publisher) -> None:
                 for path in (classic, player.user / "AsphaltDuell.ini.schema")}
     check(not settings.exists() and not enhanced.exists(),
           "a 0.3.0 player has no Enhanced save or preference")
-    publisher.publish(a + b, notes="Enhanced controls, analog LAN and shared progress.")
+    # The 0.3.0 launcher predates release pages: the signed address must not
+    # stop it from offering the update.
+    publisher.publish(a + b, notes="Enhanced controls, analog LAN and shared progress.",
+                      page=f"https://example.invalid/releases/tag/v{current}")
     launcher.press("VERSIONS")
     launcher.press("Check for updates")
     trace.says("Enhanced controls, analog LAN")
@@ -1381,6 +1392,28 @@ def standalone_update(player: Player, publisher: Publisher) -> None:
     check(enhanced.read_bytes() == separate and
           json.loads(settings.read_text())["progress"] == "separate",
           "returning to separate progress reopens the untouched Enhanced save")
+
+    # The 0.4.0 launcher links its offers to the signed release page. Only
+    # the offer is shown: nothing is installed, and no browser starts.
+    major, minor, patch = map(int, current.split("."))
+    later = f"{major}.{minor}.{patch + 2}"
+    offered = [publisher.variant(b[0], later, "mini-car-racing-launcher", answers=True),
+               publisher.variant(b[1], later, "mini-car-racing", answers=True,
+                                 min_launcher=later)]
+    page = f"https://example.invalid/releases/tag/v{later}"
+    publisher.publish([*a, *b, *offered], notes="A later test release.", page=page)
+    launcher.press("VERSIONS")
+    launcher.press("Check for updates")
+    trace.says("A later test release")
+    launcher.press("What's new")
+    trace.wait(lambda _, c: any(x.kind == "opened" and x.label == page for x in c),
+               "the release page to open")
+    player.shot("s6-whats-new")
+    launcher.press("Later")
+    check(player.record["game"]["active"] == current, "looking at the notes installs nothing")
+    publisher.publish(a + b)  # withdraw the offer, so the page is as before
+    launcher.press("Check for updates")
+    trace.wait(lambda _, c: not any(x.label == "What's new" for x in c), "the offer to go")
 
     # Back to 0.3.0 and forward again, offline.
     publisher.site.stop()

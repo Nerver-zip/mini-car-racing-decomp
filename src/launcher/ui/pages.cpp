@@ -198,7 +198,7 @@ void Pages::open_folder(const fs::path &path) {
             url += escaped;
         }
     }
-    if (!SDL_OpenURL(url.c_str()))
+    if (!open_url(url))
         dialog_problem_ = "No file manager could be opened.";
 }
 
@@ -816,6 +816,14 @@ void Pages::versions() {
             if (!release->notes.empty())
                 paragraph(release->notes, c.muted);
         }
+        // The full notes live on the release page; the feed signs its address.
+        const auto *page = plan.game && !plan.game->notes_url.empty() ? &*plan.game
+                           : plan.launcher && !plan.launcher->notes_url.empty() ? &*plan.launcher
+                                                                                : nullptr;
+        if (page && button("What's new", Kind::secondary) &&
+            !open_url(page->notes_url))
+            dialog_problem_ = "No web browser could be opened. The notes are at " +
+                              page->notes_url;
         if (button("Update now", Kind::primary))
             model_.update_now();
         if (!model_.deferred()) {

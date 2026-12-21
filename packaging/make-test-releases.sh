@@ -19,10 +19,12 @@ export MCR_FIXTURE_TRUST=ON MCR_UPDATE_URL=http://127.0.0.1:8765/ MCR_TRUST_ROOT
 tool=$root/build/package-tool/mcr_release
 run() { "$root/packaging/in-container.sh" "${MCR_LINUX_IMAGE:-mcr-linux:24.04}" "$@"; }
 
+# Always rebuilt (incremental): an old tool would sign feeds without newer
+# fields such as notes_url.
+run bash -euc 'cmake -S . -B build/package-tool -G Ninja -DCMAKE_BUILD_TYPE=Release \
+    -DMCR_BUILD_TESTS=OFF -DMCR_BUILD_VIEWER=OFF -DMCR_TRUST_ROOT_FILE= -DMCR_UPDATE_URL= >/dev/null
+    cmake --build build/package-tool --target mcr_release >/dev/null'
 if [ ! -e "$out/root.json" ]; then
-    run bash -euc 'cmake -S . -B build/package-tool -G Ninja -DCMAKE_BUILD_TYPE=Release \
-        -DMCR_BUILD_TESTS=OFF -DMCR_BUILD_VIEWER=OFF -DMCR_TRUST_ROOT_FILE= -DMCR_UPDATE_URL= >/dev/null
-        cmake --build build/package-tool --target mcr_release >/dev/null'
     for key in root feed root2 feed2; do run "$tool" keygen "$out/keys/$key"; done
     run "$tool" root --version 1 --purpose fixture --days 400 --root-key "$out/keys/root.pub" \
         --feed-key "$out/keys/feed.pub" --sign "$out/keys/root" --out "$out/root.json"
