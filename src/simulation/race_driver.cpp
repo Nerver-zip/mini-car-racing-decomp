@@ -326,9 +326,17 @@ FunVehicleCollisionReport RaceDrivers::step(std::span<const RaceRequest> request
         for (std::size_t i = 0; i < size(); ++i) {
             const auto& session = sessions_[i];
             finish[i] = {session.driver().laps_started, session.config().laps, session.controls_locked(),
-                         session.driver().route_remaining};
+                         session.driver().route_remaining, session.retired()};
         }
         results_.update(std::span(finish).first(size()));
+        // 0x420af0..0x420af8 -> FUN_0040eb50(car[i], 2): count, combo, 180-tick timer,
+        // and positional sound 422 (0x1a6) at the lapper's current coordinates.
+        for (const auto& pass : results_.last_lap_passes()) {
+            actions_[pass.lapper].lapping.collect();
+            emit_single_cue(&cues_, audio::CombatCue::lapping_bonus, tick_,
+                            std::array{float(cars_[pass.lapper].pos_x),
+                                       float(cars_[pass.lapper].pos_y)});
+        }
     }
     ++tick_;
     return report;

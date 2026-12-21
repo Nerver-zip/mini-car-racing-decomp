@@ -249,6 +249,7 @@ FunVehicleCollisionReport VehicleFleet::move_and_interact(OriginalSmokePool *smo
             --event.timer;
         --actions.last_lap;
         --actions.attack.timer;
+        --actions.lapping.timer;
     }
     if (tick_ >= 0) {
         for (const auto &cue : report.cues) {

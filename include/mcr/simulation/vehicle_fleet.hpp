@@ -98,6 +98,9 @@ class VehicleFleet {
     [[nodiscard]] const VersusPickupEvent &attack_bonus(std::size_t i) const {
         return actions_.at(i).attack;
     }
+    [[nodiscard]] const VersusPickupEvent &lapping_bonus(std::size_t i) const {
+        return actions_.at(i).lapping;
+    }
     [[nodiscard]] std::span<const CombatCueEvent> cues() const noexcept { return cues_.events(); }
     // The course raster determines which skid samples use a random lifetime.
     // Run that consumer in driver order before the low-health particle draws.
@@ -160,6 +163,7 @@ class VehicleFleet {
         bool lap_refill_sound{};
         std::array<VersusPickupEvent, 2> events{};
         VersusPickupEvent attack{};
+        VersusPickupEvent lapping{}; // car+0x988/+0x9ac/+0x9d0 (event 2)
         std::int32_t last_lap{-1}; // car+0x9e0
         std::array<std::int32_t, 3> front_ids{};
     };
