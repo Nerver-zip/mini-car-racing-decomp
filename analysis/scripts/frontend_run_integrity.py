@@ -5,6 +5,15 @@ import json
 from pathlib import Path
 
 
+def record_versus_seed(scenario: dict, environment: dict[str, str]) -> None:
+    """Include the seed actually passed to the game in the comparison key."""
+    # An inherited QA seed affects the roster and pickup positions just like
+    # an explicit scenario setting. Unseeded runs retain their original key.
+    key = "MCR_QA_VERSUS_SEED"
+    if key in environment:
+        scenario.setdefault("env", {})[key] = environment[key]
+
+
 def record_success(directory: Path, scenario: dict) -> None:
     """Atomically mark a fully validated, cleaned-up scenario run."""
     metadata_path = directory / "metadata.json"

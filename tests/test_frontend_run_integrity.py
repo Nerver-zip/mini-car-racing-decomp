@@ -11,11 +11,33 @@ sys.path.insert(0, str(ROOT / "analysis/scripts"))
 sys.path.insert(0, str(ROOT))
 from analysis.qa_harness.classic_regression import compare, digest  # noqa: E402
 from analysis.qa_harness.gamepad_driver import Sample, pad_samples  # noqa: E402
-from frontend_run_integrity import record_success  # noqa: E402
+from frontend_run_integrity import record_success, record_versus_seed  # noqa: E402
 from mcr_frontend_parity import find_native  # noqa: E402
 
 
 class RunIntegrityTest(unittest.TestCase):
+    def test_different_pickup_seeds_are_different_comparison_inputs(self):
+        with tempfile.TemporaryDirectory() as temp:
+            def capture(label, env):
+                run = Path(temp) / label
+                run.mkdir()
+                scenario = {"name": "versus", "steps": [{"expect": "exit"}]}
+                record_versus_seed(scenario, env)
+                (run / "metadata.json").write_text(json.dumps({
+                    "scenario": scenario, "native_executable_sha256": label}))
+                (run / "states.txt").write_text("course_selector\n")
+                (run / "sounds.txt").write_text("")
+                record_success(run, scenario)
+                return run
+
+            seed = {"MCR_QA_VERSUS_SEED": "10000"}
+            before = capture("release", seed)
+            same = capture("classic", {**seed, "DISPLAY": ":7"})
+            self.assertEqual(compare(before, same)["mismatches"], {})
+            for run in (capture("clock", {}), capture("different", {"MCR_QA_VERSUS_SEED": "0"})):
+                with self.assertRaisesRegex(ValueError, "different scenarios"):
+                    compare(before, run)
+
     def test_gamepad_samples_wait_for_the_complete_row(self):
         log = ("race_box_open\n"
                "pad_sample 480 0 3 -1 1 1 0.125 60\r\n"

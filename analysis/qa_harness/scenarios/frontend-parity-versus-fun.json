@@ -248,6 +248,7 @@
   "expected_final_state": "main_menu",
   "cleanup": "terminate native process and private Xvfb session",
   "env": {
-    "MCR_QA_RACE_BOX_LOG": "1"
+    "MCR_QA_RACE_BOX_LOG": "1",
+    "MCR_QA_VERSUS_SEED": "10000"
   }
 }

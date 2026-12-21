@@ -20,7 +20,7 @@ spec = importlib.util.spec_from_file_location(
 smoke = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(smoke)
 
-from frontend_run_integrity import record_success
+from frontend_run_integrity import record_success, record_versus_seed
 
 
 def wait_state(path, step, previous_lines, process, timeout=10):
@@ -198,9 +198,10 @@ def main():
                         "MCR_FRONTEND_NETWORK_PANEL", "MCR_QA_RACE_CAPTURE_TICKS",
                         "MCR_QA_INPUT_RACES", "MCR_QA_RACE_PAUSE_TICKS",
                         "MCR_QA_FUN_TELEMETRY", "MCR_QA_FUN_OBJECTIVE_FIXTURE",
-                        "MCR_QA_RACE_BOX_LOG", "MCR_FRONTEND_SLIDE_DIR"):
+                        "MCR_QA_RACE_BOX_LOG", "MCR_QA_VERSUS_SEED", "MCR_FRONTEND_SLIDE_DIR"):
             raise RuntimeError("unsupported scenario environment: " + name)
         env[name] = value
+    record_versus_seed(scenario, env)
     spans_source = scenario.get("input_spans_from")
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
     # Keep Enhanced runs out of the Classic capture cache.

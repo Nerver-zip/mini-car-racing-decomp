@@ -23,7 +23,9 @@ Classic matched the released game on all 269 exported menu images,
 saves. The [CPU traces](#controls-and-simulation) matched across 24 pairs
 of races. [Launcher checks](#launcher-and-progression) covered separate
 saves, upgrades and rollback. [LAN](#multiplayer-and-devices) keeps the
-existing digital protocol. Proportional driving resumes offline.
+existing digital protocol. Proportional driving resumes offline. See
+[the packaged build](#checks-on-the-packaged-build) for a repeat after
+the launcher recovery changes.
 
 **What remains unverified.** Missing historical isolation logs prevent
 [original-state certification](#original-evidence-and-its-limits).
@@ -211,6 +213,58 @@ cancellation. The released program showed the interrupted results, overall
 rating and game menu. Both versions now follow those screens in the
 [same scenario](../analysis/qa_harness/scenarios/frontend-parity-versus-fun.json).
 The coverage tool exercises the portable race settlement at that boundary.
+
+### Timing and pickup placement
+
+I repeated the nine scenarios on the packaged build with Classic and
+with an idle controller in Enhanced. Both passed the strict checks again.
+Of the 55 live screenshots, 47 differed in Classic and 43 in Enhanced.
+I investigated the six additional screenshot positions that had matched
+in all the earlier runs.
+
+Four were Time Trial starts. Both games had exported the same tick 480.
+The live Classic images matched the release at tick 510 on courses 0, 5
+and 10 and tick 540 when returning to 0 after the other courses. A denser
+comparison covered eight ticks in each of eight races. All 64 exports
+matched v0.3.0 for both Classic and Enhanced with an idle controller.
+
+The other two were the Versus race and its pause screen. The differences
+in Classic covered 183 and 91 pixels, respectively, at a money pickup.
+My first follow-up sampled the same 425 ticks in all three programs.
+Pickup placement still differed from the first tick. Both revisions
+take a seed from the clock in [versus_seed](../src/app/frontend/race.cpp)
+and use the state after roster generation for
+[pickup placement](../include/mcr/simulation/fun_refill_world.hpp).
+The earlier runs did not record those seeds.
+
+The Versus scenario now fixes the seed at 10000. The runner also records
+an inherited `MCR_QA_VERSUS_SEED` so the comparator rejects different
+inputs. Both Classic and idle Enhanced matched every one of 425 exports
+with seed 10000 and another 425 with seed 20000. All 425 frames also
+matched between the two release runs. The comparator still rejected that
+pair because the input seeds differed.
+
+To make the placement visible, I chose two more seeds. At tick 1 in
+v0.3.0, seed 10127 added one visible money pickup (181 pixels changed
+from seed 10000) and seed 10063 added two (362 pixels). All 19 samples
+for each seed differed from seed 10000. Both Classic and idle Enhanced
+matched the release at all 38 checkpoints when given the same seed.
+
+The live grabs after tick 720 caught the pickups at different angles.
+Sampling ticks 720 through 810 in the release reproduced three of
+the six images. The [pickup animation](../include/mcr/simulation/fun_rear_pool.hpp)
+advances every five ticks and repeats after 30 frames. Sampling every
+five ticks through 900 covered all 30 frames for each seed and reproduced
+all six images. The release grabs matched tick 810 and Classic matched
+tick 840. Idle Enhanced matched tick 780 with seed 10127 and tick 840
+with seed 10063. The screenshots do not identify a unique tick.
+Both candidate modes matched all 37 fixed exports per seed in the
+longer check. All six new live images also matched a release frame.
+
+In the complete Versus scenario at seed 10000, Classic and Enhanced
+with an idle pad matched all 34 named images, including the live race
+and pause screens, all 22 screen states and all 25 sound requests.
+This run used the ordinary live screenshot timing.
 
 ## Original evidence and its limits
 
@@ -519,7 +573,7 @@ preference change or a restart.
 
 ## Packages and platforms
 
-The gameplay comparisons and initial package checks used local 0.4.0 builds
+The first gameplay comparisons and package checks used local 0.4.0 builds
 from the working tree before the final launcher recovery change. The
 programs below report `fe3580a8e9e6-dirty` with updates off. All six test
 archives passed their SHA-256 checks. Each game's four files and each
@@ -572,6 +626,39 @@ differs from full lock and that a paused race stops an active effect. Try
 the launcher motor test on each assigned controller. Disconnect one while
 turning, reconnect it and check that held input stays suppressed until
 release. Report the two motor responses and any controls missing from SDL.
+
+### Checks on the packaged build
+
+I rebuilt the Linux and Windows packages from `c85c966c44db` with updates
+off. The six archive checksums, manifest revisions and every packaged
+file's size and hash passed. These are local verification builds.
+
+| Program | SHA-256 |
+| --- | --- |
+| Linux game | `7ea1e8641b262b73de539e095f871ee2562b0b45421beb4344ad695310bbf12c` |
+| Linux launcher | `7ca7a1eeb78c77a5b7fb338db7640ec506891467875d210b68731a07407c2804` |
+| Windows game | `f8c61b5b35d9520610c04c2b15c30caa5ca82e4774d8a4aa4bd715fb0793a38c` |
+| Windows launcher | `1920fd735fb6ffca09dbb4302554cde1031fbff287a665d6895ecaf22ab9f82c` |
+
+The packaged tests repeated installation and offline play on Linux
+and Windows under Wine, controller setup, controller-only play, large
+text and three upgrades from v0.3.0 (X11, Wayland at scale 2 and Wine).
+All eight suites passed, including separate restores and the Classic-only
+screen for the old game. The eleven in-game controller cases passed again.
+All nine nonzero callbacks in this mixed-input run matched the requested
+players, order and motor strengths. The unfiltered original-state suite
+reproduced the [same 52 passes and 96 invalid cases](#original-evidence-and-its-limits).
+
+I repeated the four LAN pairings with the same timing limits. Both peers
+agreed on each journal. The eight-car run also verified proportional
+driving offline after leaving the session.
+
+| Linux host with | Agreed ticks | Journal digest prefix | Opening Hz, host / guest | p95 ms, host / guest |
+| --- | ---: | --- | --- | --- |
+| v0.3.0 guest | 1,408 | `c37de67bc8db386e` | 120.88 / 120.97 | 49.133 / 48.159 |
+| Current Linux guest | 1,384 | `942f36fe6ded1751` | 121.03 / 121.03 | 51.159 / 44.938 |
+| Windows guest under Wine | 1,396 | `89cc5b8ecf64200d` | 120.94 / 121.12 | 49.255 / 46.375 |
+| Linux guest and five CPUs | 1,408 | `02102d581253bb55` | 120.73 / 120.79 | 52.134 / 40.987 |
 
 ## Reproducing the checks
 
@@ -654,6 +741,22 @@ later steps. Compare decoded RGB bytes at 640 × 480, including the HUD.
   the pointer down. Add 60 named `wait` steps with `screen_capture` true
   and `sleep` set to 0.08. The pointer advances every 50 ms. Counts and
   sampled phases will vary between runs.
+
+To repeat the [additional race comparisons](#timing-and-pickup-placement),
+make two more copies. Keep the full `time-trial-cycles` scenario and its
+assertions. Request ticks 30, 420, 450, 480, 510, 540, 570 and 600 for
+race 1. Await `race1_600.ppm` on all eight starts. For
+`parity-versus-fun`, stop at `versus_race` with a neutral input mask
+from tick 0 to 900. Request ticks 1, 30, 120, 240 and every tick from
+300 through 720. Replace the five-second delay with a wait for
+`race1_720.ppm`. Set `MCR_QA_VERSUS_SEED` in the scenario's `env` to
+`"10000"`, then `"20000"`. Run each seed on both programs and compare
+only runs with the same seed.
+
+For the visible pickups, reuse the neutral Versus script with seeds
+10127 and 10063. Request ticks 1, 30, 120, 240, 300, 359, 360 and then
+every 30 ticks through 720. To sample the animation, repeat with ticks
+720 through 900 in steps of five. Wait for the last export in each run.
 
 For the keyboard check with a neutral controller, keep the original
 baseline run. Add `--idle-gamepad analysis/raw/mcre-01/virtual-gamepad.so`
