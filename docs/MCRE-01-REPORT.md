@@ -654,6 +654,7 @@ SDL pad on host seat 1 with partial stick and trigger:
 | Grid 4+4 humans, host pad analog | PASS, 1,424 ticks agreed, journal `265658664b4248df` |
 | Grid 2+1 with five CPUs, then offline Time Trial | PASS, 1,412 ticks agreed, journal `e4370dbe8ec67671`; offline after LAN: steering 0.626599, throttle 0.709629 at tick 498, identical to the protocol 2 build |
 | Packaged Linux host with pad, packaged Windows guest under Wine 11.23 | PASS, 1,396 ticks agreed, journal `c035942dc972b730` |
+| Recovery in the race, isolated LAN namespace: guest killed (1+2 seats), host leaves (2+1 seats) | PASS both; the survivor continues and the departing machine applies no results |
 
 Journal prefixes are SHA-256 over the shared journal records, which every
 peer must match record for record. Every PASS run met the normal opening
