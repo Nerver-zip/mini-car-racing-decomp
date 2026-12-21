@@ -29,6 +29,9 @@ GROUPS = (
     ("Tests and tooling", {"test", "build", "ci", "chore", "refactor", "style", "revert"}),
 )
 OTHER = "Other changes"
+# Headings as in the owner's other projects (drive-tui, breathe, pomo).
+ICONS = {"Breaking changes": "💥", "Features": "🚀", "Fixes": "🐛", "Documentation": "📝",
+         "Tests and tooling": "🧰", OTHER: "🧹"}
 CONVENTIONAL = re.compile(r"^(?P<type>[a-z]+)(?:\((?P<scope>[^)]*)\))?(?P<bang>!)?:\s*(?P<text>.+)$")
 MERGE = re.compile(r"^Merge pull request #(?P<number>\d+) from \S+$")
 TAG = re.compile(r"^v(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$")
@@ -106,7 +109,7 @@ def render(version, ref="HEAD", cwd=ROOT, log=None):
         items = [f"- {text} ([{label}]({url}))" for group, text, (label, url) in found
                  if group == name]
         if items:
-            parts.append(f"### {name}\n\n" + "\n".join(items))
+            parts.append(f"### {ICONS[name]} {name}\n\n" + "\n".join(items))
     if not found:
         parts.append("No changes since the previous release.")
     return "\n\n".join(parts) + "\n"

@@ -8,6 +8,7 @@ import sys
 import tempfile
 import types
 import unittest
+import unittest.mock
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOL = Path(sys.argv.pop(1)) if len(sys.argv) > 1 else ROOT / "build/core/mcr_release"
@@ -139,6 +140,35 @@ class Site(unittest.TestCase):
             package.write(b"x")
         with self.assertRaises(subprocess.CalledProcessError):
             feed.make_site(types.SimpleNamespace(tool=TOOL, out=self.work / "site"))
+
+
+class Download(unittest.TestCase):
+    """sign needs the published release: a missing one or a draft is named, not a traceback."""
+
+    def attempt(self, view):
+        calls = []
+
+        def run(command, **_):
+            calls.append(command[:3])
+            if command[:3] == ["gh", "release", "view"]:
+                return subprocess.CompletedProcess(command, view[0], stdout=view[1], stderr="")
+            return subprocess.CompletedProcess(command, 0)
+
+        with unittest.mock.patch.object(feed.subprocess, "run", run), \
+                tempfile.TemporaryDirectory() as folder:
+            feed.download(["game-1.0.0-linux-x86_64.zip"], Path(folder))
+        return calls
+
+    def test_missing_release(self):
+        with self.assertRaisesRegex(SystemExit, "no GitHub release v1.0.0: push the tag"):
+            self.attempt((1, ""))
+
+    def test_draft_release(self):
+        with self.assertRaisesRegex(SystemExit, "v1.0.0 is still a draft"):
+            self.attempt((0, "true\n"))
+
+    def test_published_release(self):
+        self.assertEqual(self.attempt((0, "false\n"))[-1], ["gh", "release", "download"])
 
 
 if __name__ == "__main__":

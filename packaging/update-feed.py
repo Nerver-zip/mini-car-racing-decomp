@@ -96,6 +96,15 @@ def download(names, folder):
     for version in sorted({package_version(name) for name in names}):
         patterns = [part for name in names if package_version(name) == version
                     for part in ("--pattern", name)]
+        shown = subprocess.run(["gh", "release", "view", f"v{version}", "--json", "isDraft",
+                                "--jq", ".isDraft"], cwd=ROOT, capture_output=True, text=True)
+        if shown.returncode != 0:
+            raise SystemExit(f"no GitHub release v{version}: push the tag v{version}, wait for "
+                             "the Release workflow to draft it, then publish the draft "
+                             "(docs/RELEASING.md)")
+        if shown.stdout.strip() == "true":
+            raise SystemExit(f"the release v{version} is still a draft: check and publish it "
+                             "first, players download its packages from the release page")
         subprocess.run(["gh", "release", "download", f"v{version}", "--dir", str(folder), *patterns],
                        cwd=ROOT, check=True)
 
