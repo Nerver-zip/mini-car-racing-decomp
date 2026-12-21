@@ -660,6 +660,40 @@ driving offline after leaving the session.
 | Windows guest under Wine | 1,396 | `89cc5b8ecf64200d` | 120.94 / 121.12 | 49.255 / 46.375 |
 | Linux guest and five CPUs | 1,408 | `02102d581253bb55` | 120.73 / 120.79 | 52.134 / 40.987 |
 
+### Replay with the shared Versus seed
+
+I rebuilt both platforms at `0bcc5b2db6ba` and replayed all nine scenarios
+on Linux. I repeated Versus on v0.3.0 with the same seed and reused the
+other eight release runs. All [strict comparisons](#classic-checks)
+matched again. Of 55 live images, 39 differed in Classic and 37 in idle
+Enhanced. The release repeat also varied at 35 of those Classic positions
+and all 37 Enhanced positions. Each remaining Classic image matched
+a release sample. Three Time Trial starts matched tick 510 and the
+Resume pointer matched six of 60 samples with the button held.
+All 34 Versus images matched in both comparisons.
+
+All eleven controller scenarios passed. In the mixed race SDL delivered
+four nonzero pulses to player 1 and seven to player 2 in the expected
+order and strength. The four LAN pairings above agreed for 1,392, 1,416,
+1,432 and 1,420 ticks respectively. In Time Trial after the eight-car
+session, the same controller produced 0.626599 steering and 0.709629
+throttle at tick 498. The original-state suite again had 52 passes
+and 96 invalid cases.
+
+One installation under Wine timed out before copying began. Two isolated
+reruns passed at the same limits. Changing the source retains the selected
+folder. In both the failed run and one successful repeat, the test saw the
+expected destination in the summary while the folder field still showed
+only part of the typed name. The trace does not establish why the first
+click failed to start the copy.
+
+The [installer test](../analysis/qa_harness/launcher_e2e.py) now waits
+for the new disc and the retained destination in the same frame without
+retyping the destination. Installation, cancelling a copy and offline
+play passed on Linux and Windows under Wine with that check. Upgrades
+from v0.3.0 also passed under Wine and on Wayland at scale 2, including
+restoring each save independently.
+
 ## Reproducing the checks
 
 Run the portable and desktop tests from the repository root.
@@ -804,9 +838,10 @@ python3 analysis/qa_harness/launcher_e2e.py "$qa" \
   --image mcr-desktop:24.04 --display x11 --suite enhanced --out "$qa-results"
 ```
 
-Use `--suite controller` for launcher navigation, holding a button across
-game exit, swapping controllers during play and driving a Time Trial
-from a fresh Enhanced profile. Use `--suite large-text`
+Use `--suite production` for installation and offline play after removing
+the source and download. Use `--suite controller` for launcher navigation,
+holding a button across game exit, swapping controllers during play and
+driving a Time Trial from a fresh Enhanced profile. Use `--suite large-text`
 for high contrast, reduced motion and 200% text in the smallest window.
 For `--suite upgrade`, use a separate folder with the released 0.3.0
 downloads in `a/` and the new packages in `b/`. For Windows setup and upgrade, use

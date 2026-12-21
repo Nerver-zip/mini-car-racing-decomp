@@ -388,10 +388,11 @@ def first_install(player: Player, publisher: Publisher) -> None:
     trace.says("Both files are here")
     launcher.press("Next: where to install")
     trace.page("setup-2")
-    launcher.press("##destination")
-    player.desktop.type(player.named(target))
-    player.desktop.key("Return")
-    trace.says(f"To: {player.named(player.root)}")
+    # Changing the source rechecks the chosen destination. Retyping it
+    # lets the previous "To" line satisfy the wait during keyboard input.
+    expected = {"From: " + player.named(Path("/disc")), "To: " + player.named(player.root)}
+    trace.wait(lambda _, controls: expected <= {c.label for c in controls if c.kind == "fact"},
+               "the original disc and the retained destination together")
     player.shot("03-destination")
     launcher.press("Install")
     trace.wait(lambda _, c: any(x.kind == "progress" and "Copying" in x.label for x in c), "copying")
