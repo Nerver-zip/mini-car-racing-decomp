@@ -6,7 +6,8 @@ namespace mcr::launcher {
 namespace fs = std::filesystem;
 
 GameSession GameSession::start(Installation &installation, const app::DisplaySettings &display,
-                               const fs::path &user_dir, app::Experience experience) {
+                               const fs::path &user_dir, app::Experience experience,
+                               app::EnhancedProgress progress) {
     using Kind = LauncherError::Kind;
     const auto program = installation.program(Component::game);
     if (installation.game_running())
@@ -30,6 +31,10 @@ GameSession GameSession::start(Installation &installation, const app::DisplaySet
     auto arguments = app::display_arguments(display);
     if (experience == app::Experience::enhanced)
         arguments.insert(arguments.end(), {"--experience", "enhanced"});
+    // Separate progress is the game's default and stays implicit, so an
+    // Enhanced game without the classic-progress capability still starts.
+    if (app::shares_classic_progress(experience, progress))
+        arguments.insert(arguments.end(), {"--progress", "classic"});
     arguments.insert(arguments.end(), {"--ready-signal", platform::utf8(signal)});
     installation.begin_trial(Component::game);
     GameSession session([&] {

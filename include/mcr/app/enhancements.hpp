@@ -13,6 +13,17 @@ namespace mcr::app {
 
 // The execution profile owns the save namespace, even with all features off.
 enum class Experience : std::uint8_t { classic, enhanced };
+// Which progress an Enhanced session opens. Classic always opens Classic
+// progress. `classic` shares that one save between both experiences; the
+// default keeps Enhanced progress separate. Only the launch command decides
+// (`--progress classic`); the preference never redirects a running game.
+enum class EnhancedProgress : std::uint8_t { separate, classic };
+
+// Launch capabilities that a game build advertises in --build-info and its
+// package's feature list alongside the feature keys, without a switch of
+// their own. "classic-progress": the game accepts `--progress classic`.
+inline constexpr std::string_view classic_progress_capability = "classic-progress";
+inline constexpr std::array<std::string_view, 1> launch_capabilities{classic_progress_capability};
 enum class Feature : std::uint8_t { gamepad, steering, pedals, vibration, count };
 
 struct FeatureDefinition {
@@ -101,6 +112,8 @@ struct EnhancementSettings {
         return slots;
     }();
     int vibration_strength{80};
+    // Missing in older files: separate progress, the default for everyone.
+    EnhancedProgress progress{EnhancedProgress::separate};
     bool operator==(const EnhancementSettings &) const = default;
 };
 
@@ -121,6 +134,9 @@ struct EnhancementFile {
     EnhancementSettings settings;
     std::string problem;
     bool read_only{}; // e.g. written by a later, incompatible launcher
+    // The file exists but its experience or progress choice cannot be read.
+    // The launcher must not guess a save: Play waits for an explicit choice.
+    bool save_choice_unknown{};
 };
 
 [[nodiscard]] EnhancementFile parse_enhancements(std::string_view text);
@@ -129,6 +145,19 @@ struct EnhancementFile {
 void save_enhancements(const std::filesystem::path &user_dir, const EnhancementSettings &settings);
 [[nodiscard]] std::filesystem::path game_profile(const std::filesystem::path &user_dir,
                                                  Experience experience);
+// The save a session opens: Classic's for Classic and for shared Enhanced
+// progress, otherwise the separate Enhanced save.
+[[nodiscard]] std::filesystem::path session_profile(const std::filesystem::path &user_dir,
+                                                    Experience experience,
+                                                    EnhancedProgress progress);
+// The namespace a session leaves alone, still backed up on version changes.
+[[nodiscard]] std::filesystem::path unused_profile(const std::filesystem::path &user_dir,
+                                                   Experience experience,
+                                                   EnhancedProgress progress);
+[[nodiscard]] constexpr bool shares_classic_progress(Experience experience,
+                                                     EnhancedProgress progress) noexcept {
+    return experience == Experience::enhanced && progress == EnhancedProgress::classic;
+}
 
 // Check both namespaces before Enhanced play or a paired backup. Paths can
 // be spelled differently and still refer to the same directory or file.

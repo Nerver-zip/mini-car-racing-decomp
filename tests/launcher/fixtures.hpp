@@ -149,8 +149,14 @@ inline fs::path make_package(const fs::path &folder, const fs::path &program,
     fs::remove_all(files);
     fs::create_directories(files / "lib");
     fs::copy_file(program, files / manifest.program());
-    put(files / "behavior.txt",
-        std::string(name(spec.component)) + ' ' + spec.version + ' ' + spec.mode + '\n');
+    std::string features;
+    if (spec.features_declared) {
+        features = " features:";
+        for (std::size_t i = 0; i < spec.features.size(); ++i)
+            features += (i ? "," : "") + spec.features[i];
+    }
+    put(files / "behavior.txt", std::string(name(spec.component)) + ' ' + spec.version + ' ' +
+                                    spec.mode + features + '\n');
     put(files / "lib" / "note.txt", "library of " + stem);
     const auto output = folder / (stem + ".zip");
     write_package(files, manifest, output);

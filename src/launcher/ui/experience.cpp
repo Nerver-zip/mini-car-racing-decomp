@@ -86,6 +86,9 @@ void Pages::experience() {
     if (!writable)
         paragraph("A newer launcher saved these settings. Open that version to change them.",
                   colors().warn);
+    if (!model_.save_choice_problem().empty())
+        paragraph(model_.save_choice_problem() + " Choose an experience below before playing.",
+                  colors().warn);
     if (model_.supports_enhanced()) {
         constexpr std::array profiles{"Classic", "Enhanced"};
         int profile = settings.experience == Experience::enhanced ? 1 : 0;
@@ -98,10 +101,26 @@ void Pages::experience() {
             paragraph("Classic uses the original keyboard controls and your existing saves. "
                       "Your Enhanced settings below stay off until you switch.",
                       colors().muted);
+        subtitle("Enhanced progress");
+        constexpr std::array saves{"Separate", "Share Classic"};
+        int save = settings.progress == app::EnhancedProgress::classic ? 1 : 0;
+        ImGui::BeginDisabled(!writable);
+        if (choices("enhanced-progress", saves.data(), static_cast<int>(saves.size()), &save))
+            (void)model_.select_progress(save == 0 ? app::EnhancedProgress::separate
+                                                   : app::EnhancedProgress::classic);
+        ImGui::EndDisabled();
+        if (settings.progress == app::EnhancedProgress::classic)
+            paragraph("Enhanced opens your Classic drivers, records and Championships. Progress "
+                      "made in either experience appears in the other. Choose Separate to "
+                      "return to your own Enhanced save, which stays as you left it.",
+                      model_.supports_shared_progress() ? colors().muted : colors().warn);
         else
-            paragraph("Enhanced has its own drivers, records and Championship saves. "
-                      "Switch back to Classic to resume your original progress.",
+            paragraph("Enhanced has its own drivers, records and Championship saves. Nothing is "
+                      "copied or merged when you switch.",
                       colors().muted);
+        if (settings.progress == app::EnhancedProgress::classic &&
+            !model_.supports_shared_progress())
+            paragraph(model_.shared_progress_problem(), colors().warn);
     } else {
         fact("Available profile", "Classic");
         if (settings.experience == Experience::enhanced &&
@@ -125,7 +144,7 @@ void Pages::experience() {
         ImGui::EndDisabled();
     }
     if (supported[Feature::gamepad]) {
-        std::string lan = "LAN races use digital steering, throttle and brake.";
+        std::string lan = "LAN races use these switches too. Everyone needs the same game version.";
         if (supported[Feature::vibration])
             lan += " Vibration stays local when enabled.";
         paragraph(lan, colors().muted);

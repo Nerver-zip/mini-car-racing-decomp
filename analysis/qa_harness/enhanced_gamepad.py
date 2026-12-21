@@ -27,26 +27,31 @@ class Game(GamepadDriver):
     """Send actual SDL events. Synchronize on the frontend or fixed-step output."""
 
     def __init__(self, folder: Path, args, desktop: Desktop, config: dict, *,
-                 classic: bool = False, seed: bytes | None = None, diagnostics=None):
+                 classic: bool = False, seed: bytes | None = None, diagnostics=None,
+                 extra: tuple = (), home: Path | None = None):
         self.desktop = desktop
         self.folder = folder
+        home = home or folder
+        folder.mkdir(parents=True, exist_ok=True)
         states = folder / "states.txt"
         log = folder / "game.log"
         output = folder / "devices.txt"
-        user = folder / "mini-car-racing"
-        user.mkdir(parents=True)
+        user = home / "mini-car-racing"
         self.classic = user / "AsphaltDuell.ini"
         self.enhanced = user / "enhanced/AsphaltDuell.ini"
-        self.classic.write_bytes(old_profile())
-        if seed:
-            self.enhanced.parent.mkdir()
-            self.enhanced.write_bytes(seed)
+        if not user.exists():
+            # A later run with the same home keeps both saves as they are.
+            user.mkdir(parents=True)
+            self.classic.write_bytes(old_profile())
+            if seed:
+                self.enhanced.parent.mkdir()
+                self.enhanced.write_bytes(seed)
         (user / "enhancements.json").write_text(json.dumps(config))
         fifo = folder / "gamepad"
         os.mkfifo(fifo)
         pipe = os.open(fifo, os.O_RDWR)
         env = desktop.env | {
-            "HOME": str(folder), "XDG_DATA_HOME": str(folder), "XDG_CONFIG_HOME": str(folder),
+            "HOME": str(home), "XDG_DATA_HOME": str(home), "XDG_CONFIG_HOME": str(home),
             "LD_PRELOAD": str(args.shim.resolve()), "MCR_VIRTUAL_GAMEPAD_GAME": str(fifo),
             "MCR_VIRTUAL_GAMEPAD_LOG": str(output), "MCR_FRONTEND_STATE_LOG": str(states),
             "MCR_QA_RACE_BOX_LOG": "1", "MCR_QA_GAMEPAD_LOG": "1", "MCR_WINDOW_TRACE": "1",
@@ -59,6 +64,7 @@ class Game(GamepadDriver):
                    "--dat", args.dat.resolve(), "--exe", args.exe.resolve()]
         if not classic:
             command += ["--experience", "enhanced"]
+        command += list(extra)
         with log.open("wb") as stream:
             process = subprocess.Popen(command, env=env, cwd=folder, stdout=stream,
                                        stderr=subprocess.STDOUT)
@@ -508,6 +514,59 @@ def classic(folder: Path, args, desktop: Desktop):
         assert game.enhanced.read_bytes() == seed
 
 
+def shared(folder: Path, args, desktop: Desktop):
+    """MCRE-01 follow-up: Enhanced opens the Classic save only on request.
+
+    One home folder, three launches: Enhanced sharing Classic progress plays
+    and writes, Classic then reads and keeps those bytes, and Enhanced with
+    separate progress reopens its own untouched save.
+    """
+    seed = seeded_profile({"drivers": [["Ash", 2]], "players": [0]})
+    home = folder / "home"
+    sharing = {"schema": 1, "experience": "enhanced", "progress": "classic"}
+    with Game(folder / "1-enhanced-shared", args, desktop, sharing, seed=seed,
+              extra=("--progress", "classic"), home=home) as game:
+        game.ready()
+        game.screen("main_menu", "B")   # the Classic drivers: no first-run prompt
+        game.time_trial()
+        game.cancel_race()
+        game.screen("course_selector")
+        game.screen("exit_confirmation", "B")
+        game.screen("main_menu", "UP", "A")
+        game.press("B")
+        assert game.process.wait(12) == 0
+        written = game.classic.read_bytes()
+        assert written != old_profile(), "the shared session wrote no Classic progress"
+        assert game.enhanced.read_bytes() == seed, "the separate Enhanced save changed"
+    with Game(folder / "2-classic", args, desktop, sharing, classic=True, home=home) as game:
+        game.wait(lambda: "renderer-created" in text(game.log) or text(game.states),
+                  "game window", timeout=25)
+        time.sleep(0.6)
+        desktop.key("Escape")
+        game.screen("main_menu")
+        desktop.key("Escape")
+        assert game.process.wait(10) == 0
+        assert game.classic.read_bytes() == written, "Classic did not keep the shared progress"
+        assert game.enhanced.read_bytes() == seed
+    separate = {"schema": 1, "experience": "enhanced", "progress": "separate"}
+    with Game(folder / "3-enhanced-separate", args, desktop, separate, home=home) as game:
+        game.ready()
+        game.screen("main_menu", "B")   # Ash's own Enhanced save
+        game.press("B")
+        assert game.process.wait(12) == 0
+        assert game.classic.read_bytes() == written, "separate progress touched Classic"
+        assert b"Ash" in game.enhanced.read_bytes()
+    # The command alone decides: --progress needs Enhanced, and a custom
+    # profile stays refused for Enhanced whichever save it uses.
+    for options in (["--progress", "classic"],
+                    ["--experience", "enhanced", "--progress", "classic", "--profile", "x.ini"],
+                    ["--experience", "enhanced", "--progress", "both"]):
+        result = subprocess.run([args.game.resolve(), "--check-data", *options], cwd=folder,
+                                env=desktop.env | {"XDG_DATA_HOME": str(home)},
+                                capture_output=True, timeout=10)
+        assert result.returncode == 2, (options, result.stderr)
+
+
 def results(folder: Path, args, desktop: Desktop):
     """Use the existing post-race diagnostic to isolate the result buttons."""
     path = ROOT / "analysis/qa_harness/scenarios/frontend-postrace-results.json"
@@ -529,7 +588,7 @@ def main():
     cases = {"solo": solo, "digital": digital, "mixed": mixed, "four": four, "classic": classic,
              "steering": lambda *args: independent(*args, steering=True),
              "pedals": lambda *args: independent(*args, steering=False),
-             "results": results, "campaign": campaign,
+             "results": results, "campaign": campaign, "shared": shared,
              "versus": lambda *args: arcade(*args, fun=False),
              "fun": lambda *args: arcade(*args, fun=True)}
     parser = argparse.ArgumentParser(description=__doc__)

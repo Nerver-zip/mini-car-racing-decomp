@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <set>
 #include <cstdlib>
 #include <fstream>
 #include <utility>
@@ -34,6 +35,8 @@ Model::Model(Environment environment) : env_(std::move(environment)) {
     enhancements = enhancement_file.settings;
     persisted_enhancements_ = enhancements;
     enhancements_read_only_ = enhancement_file.read_only;
+    if (enhancement_file.save_choice_unknown)
+        save_choice_problem_ = enhancement_file.problem;
     const auto file = app::read_display_file(app::display_file(env_.user_dir));
     display = file.settings;
     if (file.problem)
@@ -125,10 +128,75 @@ void Model::open_root(const fs::path &root) {
     assess();
 }
 
+// The released 0.3.0 launcher (MCRE-01 follow-up) installs a newer game
+// from the signed feed by re-serializing its manifest with a formatter that
+// predates the feature list, and records the version without it. Its
+// retained package, whose digest the record holds, still declares the
+// capabilities. Restore the unpacked manifest and the record from that
+// package once, under the installation lock; never infer them otherwise.
+bool Model::restore_capabilities() {
+    const auto &record = installation_->record();
+    const auto *active = record.find(Component::game, record.game.active);
+    if (!active || active->features_declared)
+        return false;
+    const auto version = active->version, sha256 = active->sha256;
+    const auto key = version + '@' + sha256;
+    if (capabilities_checked_.contains(key))
+        return false;
+    try {
+        const auto archive = installation_->package_file(*active);
+        std::error_code missing;
+        if (!fs::is_regular_file(archive, missing))
+            return false; // Repair downloads it again
+        // Cheap checks first: a Classic-only game has nothing to restore.
+        if (!read_package({archive}).features_declared) {
+            capabilities_checked_.insert(key);
+            return false;
+        }
+        const auto directory = installation_->directory(Component::game, version);
+        const auto installed = parse_manifest(
+            platform::read_text(directory / "manifest.json", 4U << 20U).value_or(""));
+        capabilities_checked_.insert(key);
+        if (installed.features_declared || platform::hash_file(archive) != sha256)
+            return false;
+        const auto packaged = read_package({archive});
+        auto expected = packaged;
+        expected.features.clear();
+        expected.features_declared = false;
+        // Only the feature list may differ: anything else is damage for Repair.
+        if (packaged.component != Component::game || packaged.version != version ||
+            format_manifest(installed) != format_manifest(expected))
+            return false;
+        // Another window changing the installation or a read-only folder:
+        // try again at the next start rather than interrupt anything.
+        const auto lock = platform::FileLock::try_lock(installation_->paths().install_lock(),
+                                                       platform::FileLock::Mode::exclusive);
+        if (!lock) {
+            capabilities_checked_.erase(key);
+            return false;
+        }
+        installation_->reload();
+        auto *entry = installation_->record().find(Component::game, version);
+        if (!entry || entry->sha256 != sha256 || entry->features_declared)
+            return false;
+        platform::write_durable(directory / "manifest.json", format_manifest(packaged));
+        entry->features_declared = true;
+        entry->features = packaged.features;
+        installation_->save();
+        log("restored the feature list of game " + version + " from its package");
+        return true;
+    } catch (const std::exception &error) {
+        log(std::string("feature list not restored: ") + error.what());
+        return false;
+    }
+}
+
 void Model::assess() {
+    (void)restore_capabilities();
     const auto &record = installation_->record();
     supported_features_ = {};
     supports_enhanced_ = false;
+    supports_shared_progress_ = false;
     launcher_problem_.clear();
     capability_problem_.clear();
     bool intact = false;
@@ -157,9 +225,12 @@ void Model::assess() {
                                                          manifest.min_launcher);
             if (intact && launcher_problem_.empty()) {
                 supports_enhanced_ = manifest.features_declared;
-                for (const auto &id : manifest.features)
+                for (const auto &id : manifest.features) {
                     if (const auto feature = app::find_feature(id))
                         supported_features_[*feature] = true;
+                    if (id == app::classic_progress_capability)
+                        supports_shared_progress_ = manifest.features_declared;
+                }
             }
         } catch (const std::exception &error) {
             log(error.what());
@@ -226,10 +297,7 @@ void Model::apply_pending() {
 }
 
 fs::path Model::other_profile() const {
-    const auto other_experience = enhancements.experience == app::Experience::classic
-                                      ? app::Experience::enhanced
-                                      : app::Experience::classic;
-    return app::game_profile(env_.user_dir, other_experience);
+    return app::unused_profile(env_.user_dir, enhancements.experience, enhancements.progress);
 }
 
 template <typename F> bool Model::change(F action) {
@@ -555,6 +623,8 @@ bool Model::can_play() const noexcept {
             : nullptr;
     if (enhancements.experience == app::Experience::enhanced && (!supports_enhanced_ || !active))
         return false;
+    if (!save_choice_problem_.empty() || (shares_classic_progress() && !supports_shared_progress_))
+        return false;
     return true;
 }
 
@@ -572,9 +642,19 @@ void Model::play() {
         tell(Notice::Kind::warning, capability_problem());
         return;
     }
+    if (!save_choice_problem_.empty()) {
+        tell(Notice::Kind::warning, save_choice_problem_ +
+                                        " Choose Classic or Enhanced, and which save Enhanced "
+                                        "uses, under Experience.");
+        return;
+    }
+    if (shares_classic_progress() && !supports_shared_progress_) {
+        tell(Notice::Kind::warning, shared_progress_problem());
+        return;
+    }
     const auto *active =
         installation_->record().find(Component::game, installation_->record().game.active);
-    if (enhancements.experience == app::Experience::enhanced &&
+    if (enhancements.experience == app::Experience::enhanced && !shares_classic_progress() &&
         !app::independent_profiles(profile(), other_profile())) {
         tell(Notice::Kind::warning, "Classic and Enhanced need separate save folders. "
                                     "Check the enhanced folder before playing.");
@@ -592,7 +672,8 @@ void Model::play() {
     retry_ = [this] { play(); };
     try {
         session_ =
-            GameSession::start(*installation_, display, env_.user_dir, enhancements.experience);
+            GameSession::start(*installation_, display, env_.user_dir, enhancements.experience,
+                               enhancements.progress);
         log("started game " + session_->version());
     } catch (...) {
         fail(std::current_exception());
@@ -1023,10 +1104,35 @@ bool Model::select_experience(app::Experience experience) {
         tell(Notice::Kind::warning, capability_problem());
         return false;
     }
-    if (enhancements.experience == experience)
+    if (enhancements.experience == experience && save_choice_problem_.empty())
         return true;
     enhancements.experience = experience;
     return save_enhancements();
+}
+
+std::string Model::shared_progress_problem() const {
+    const auto version = installation_ ? installation_->record().game.active : std::string{};
+    return "Game version " + version +
+           " cannot share Classic progress. Choose separate Enhanced progress under Experience, "
+           "or select a newer game version.";
+}
+
+bool Model::select_progress(app::EnhancedProgress progress) {
+    if (!installation_ || work_ != Work::none || playing())
+        return false;
+    if (progress == app::EnhancedProgress::classic && !supports_shared_progress_) {
+        tell(Notice::Kind::warning, shared_progress_problem());
+        return false;
+    }
+    if (enhancements.progress == progress && save_choice_problem_.empty())
+        return true;
+    const auto previous = enhancements.progress;
+    enhancements.progress = progress;
+    if (!save_enhancements()) {
+        enhancements.progress = previous;
+        return false;
+    }
+    return true;
 }
 
 bool Model::save_enhancements() {
@@ -1039,6 +1145,8 @@ bool Model::save_enhancements() {
     try {
         app::save_enhancements(env_.user_dir, enhancements);
         persisted_enhancements_ = enhancements;
+        // An explicit edit has written a readable choice.
+        save_choice_problem_.clear();
         return true;
     } catch (const std::exception &error) {
         log(error.what());

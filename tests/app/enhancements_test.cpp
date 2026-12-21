@@ -204,6 +204,57 @@ void progress(const fs::path &dir) {
 }
 } // namespace
 
+// MCRE-01 follow-up: Enhanced can share Classic progress on request.
+void save_choice(const fs::path &dir) {
+    const fs::path user = dir / "save-choice";
+    fs::create_directories(user);
+    const auto classic = user / "AsphaltDuell.ini";
+    const auto separate = user / "enhanced" / "AsphaltDuell.ini";
+    // Missing file and older files without the key: separate progress.
+    assert(EnhancementSettings{}.progress == EnhancedProgress::separate);
+    assert(parse_enhancements(R"({"schema":1,"experience":"enhanced"})").settings.progress ==
+           EnhancedProgress::separate);
+    const auto shared = parse_enhancements(R"({"experience":"enhanced","progress":"classic"})");
+    assert(shared.problem.empty() && shared.settings.progress == EnhancedProgress::classic);
+    // An unknown value is neither guessed nor overwritten.
+    const auto unknown = parse_enhancements(R"({"experience":"enhanced","progress":"both"})");
+    assert(unknown.read_only && unknown.save_choice_unknown && !unknown.problem.empty());
+    assert(parse_enhancements(R"({"progress":3})").save_choice_unknown);
+    assert(parse_enhancements("{").save_choice_unknown);
+    assert(parse_enhancements(R"({"experience":"x"})").save_choice_unknown);
+    assert(!parse_enhancements(R"({"features":{"gamepad":3}})").save_choice_unknown);
+    std::ofstream(user / "enhancements.json") << R"({"schema":1,"progress":"both"})";
+    try {
+        save_enhancements(user, {});
+        assert(false);
+    } catch (const std::runtime_error &) {
+    }
+    // Round trip, and switching back keeps every other choice.
+    EnhancementSettings settings;
+    settings.experience = Experience::enhanced;
+    settings.progress = EnhancedProgress::classic;
+    settings.vibration_strength = 35;
+    fs::remove(user / "enhancements.json");
+    save_enhancements(user, settings);
+    assert(load_enhancements(user).settings == settings);
+    settings.progress = EnhancedProgress::separate;
+    save_enhancements(user, settings);
+    assert(load_enhancements(user).settings == settings);
+    // The session's save and the save it leaves alone.
+    assert(session_profile(user, Experience::classic, EnhancedProgress::classic) == classic);
+    assert(session_profile(user, Experience::classic, EnhancedProgress::separate) == classic);
+    assert(session_profile(user, Experience::enhanced, EnhancedProgress::separate) == separate);
+    assert(session_profile(user, Experience::enhanced, EnhancedProgress::classic) == classic);
+    assert(unused_profile(user, Experience::classic, EnhancedProgress::classic) == separate);
+    assert(unused_profile(user, Experience::enhanced, EnhancedProgress::separate) == classic);
+    assert(unused_profile(user, Experience::enhanced, EnhancedProgress::classic) == separate);
+    assert(shares_classic_progress(Experience::enhanced, EnhancedProgress::classic) &&
+           !shares_classic_progress(Experience::classic, EnhancedProgress::classic));
+    // The capability is advertised with the features but has no switch.
+    assert(!find_feature(classic_progress_capability) &&
+           valid_feature_key(classic_progress_capability));
+}
+
 int main() {
     const auto dir = fs::temp_directory_path() /
                      ("mcr-enhancements-" + std::to_string(mcr::platform::process_id()));
@@ -211,5 +262,6 @@ int main() {
     matrix();
     configuration(dir);
     progress(dir);
+    save_choice(dir);
     fs::remove_all(dir);
 }

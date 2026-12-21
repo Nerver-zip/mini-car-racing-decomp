@@ -32,7 +32,9 @@ class GameSession {
     [[nodiscard]] static GameSession start(Installation &installation,
                                            const app::DisplaySettings &display,
                                            const std::filesystem::path &user_dir,
-                                           app::Experience experience = app::Experience::classic);
+                                           app::Experience experience = app::Experience::classic,
+                                           app::EnhancedProgress progress =
+                                               app::EnhancedProgress::separate);
 
     // Cheap; call it every frame. Confirms a version on trial when its first
     // picture appears.

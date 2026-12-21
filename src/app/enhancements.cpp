@@ -233,6 +233,7 @@ Json encode(const EnhancementSettings &settings) {
             {"experience", settings.experience == Experience::enhanced ? "enhanced" : "classic"},
             {"features", requested},
             {"vibration_strength", std::clamp(settings.vibration_strength, 0, 100)},
+            {"progress", settings.progress == EnhancedProgress::classic ? "classic" : "separate"},
             {"players", players}};
 }
 
@@ -276,7 +277,13 @@ EnhancementFile parse_enhancements(std::string_view text) {
             if (doc["experience"] == "enhanced")
                 settings.experience = Experience::enhanced;
             else if (doc["experience"] != "classic")
-                return {{}, "This version cannot read the selected experience.", true};
+                return {{}, "This version cannot read the selected experience.", true, true};
+        }
+        if (doc.contains("progress")) {
+            if (doc["progress"] == "classic")
+                settings.progress = EnhancedProgress::classic;
+            else if (doc["progress"] != "separate")
+                return {{}, "This version cannot read which save Enhanced uses.", true, true};
         }
         // One bad preference must not switch a player to another save file
         // or reset the bindings on an unrelated seat.
@@ -326,7 +333,8 @@ EnhancementFile parse_enhancements(std::string_view text) {
     } catch (const std::exception &) {
         result = {};
         result.settings.requested = {};
-        result.problem = "Could not read enhancement settings. Enhancements are off.";
+        result.problem = "Could not read enhancement settings. Choose an experience to continue.";
+        result.save_choice_unknown = true;
         return result;
     }
     return result;
@@ -345,7 +353,8 @@ EnhancementFile load_enhancements(const fs::path &user_dir) {
         return {};
     if (const auto text = platform::read_text(path, max_bytes))
         return parse_enhancements(*text);
-    return {{}, "Cannot open enhancements.json or it is too large. Enhancements are off.", true};
+    return {{}, "Cannot open enhancements.json or it is too large. Enhancements are off.", true,
+            true};
 }
 
 void save_enhancements(const fs::path &user_dir, const EnhancementSettings &settings) {
@@ -379,8 +388,11 @@ void save_enhancements(const fs::path &user_dir, const EnhancementSettings &sett
                     throw std::runtime_error("Could not preserve unreadable controller settings.");
             }
         } else {
-            if (!compatible(old) || (old.contains("experience") && old["experience"] != "classic" &&
-                                     old["experience"] != "enhanced"))
+            if (!compatible(old) ||
+                (old.contains("experience") && old["experience"] != "classic" &&
+                 old["experience"] != "enhanced") ||
+                (old.contains("progress") && old["progress"] != "classic" &&
+                 old["progress"] != "separate"))
                 throw std::runtime_error("Use a newer launcher to edit these settings.");
             // Preserve fields owned by a later build of the same schema.
             // Arrays of bindings are values, but player objects have identity
@@ -412,6 +424,21 @@ fs::path game_profile(const fs::path &user_dir, Experience experience) {
         return {};
     const auto directory = experience == Experience::enhanced ? user_dir / "enhanced" : user_dir;
     return directory / "AsphaltDuell.ini";
+}
+
+fs::path session_profile(const fs::path &user_dir, Experience experience,
+                         EnhancedProgress progress) {
+    return game_profile(user_dir, shares_classic_progress(experience, progress)
+                                      ? Experience::classic
+                                      : experience);
+}
+
+fs::path unused_profile(const fs::path &user_dir, Experience experience,
+                        EnhancedProgress progress) {
+    return game_profile(user_dir, experience == Experience::enhanced &&
+                                          !shares_classic_progress(experience, progress)
+                                      ? Experience::classic
+                                      : Experience::enhanced);
 }
 
 bool independent_profiles(const fs::path &first, const fs::path &second) {

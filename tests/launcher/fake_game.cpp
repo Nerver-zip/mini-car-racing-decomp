@@ -21,29 +21,44 @@ int main(int argc, char **argv) {
     namespace fs = std::filesystem;
     using namespace std::chrono_literals;
     const auto directory = fs::absolute(mcr::platform::from_utf8(argv[0])).parent_path();
-    std::string component, version, mode;
-    std::ifstream(directory / "behavior.txt") >> component >> version >> mode;
+    std::string component, version, mode, features;
+    std::ifstream(directory / "behavior.txt") >> component >> version >> mode >> features;
     std::string signal;
     std::string experience = "classic";
+    std::string progress = "none";
     for (int i = 1; i < argc; ++i) {
         const std::string argument = argv[i];
         if (argument == "--build-info") {
             if (mode == "broken-probe")
                 return 3;
             std::cout << "{\"component\":\"" << component << "\",\"version\":\"" << version
-                      << "\",\"revision\":\"test\",\"target\":\"" << mcr::build_target()
-                      << "\",\"lan\":{\"rules\":7,\"protocol\":3,\"arithmetic\":\"00ff\"}}\n";
+                      << "\",\"revision\":\"test\",\"target\":\"" << mcr::build_target() << '"';
+            // "features:a,b" (or "features:" for an empty list) as packaged.
+            if (features.starts_with("features:")) {
+                std::cout << ",\"features\":[";
+                std::istringstream list(features.substr(9));
+                std::string key;
+                for (bool first = true; std::getline(list, key, ','); first = false)
+                    std::cout << (first ? "" : ",") << '"' << key << '"';
+                std::cout << ']';
+            }
+            std::cout << ",\"lan\":{\"rules\":7,\"protocol\":3,\"arithmetic\":\"00ff\"}}\n";
             return 0;
         }
         if (argument == "--ready-signal" && i + 1 < argc)
             signal = argv[++i];
         else if (argument == "--experience" && i + 1 < argc)
             experience = argv[++i];
+        else if (argument == "--progress" && i + 1 < argc)
+            progress = argv[++i];
     }
     if (!signal.empty()) {
         std::ofstream record(fs::path(signal).parent_path() / "experience.txt",
                              std::ios::binary | std::ios::trunc);
         record << experience;
+        std::ofstream(fs::path(signal).parent_path() / "progress.txt",
+                      std::ios::binary | std::ios::trunc)
+            << progress;
     }
     if (mode == "crash-early")
         std::_Exit(9);

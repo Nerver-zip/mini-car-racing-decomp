@@ -23,6 +23,8 @@ std::string build_info() {
         first = false;
         out << '"' << feature.key << '"';
     }
+    for (const auto capability : launch_capabilities)
+        out << ",\"" << capability << '"';
     out << ']' << ",\"lan\":{\"rules\":" << lan::rules_version
         << ",\"protocol\":" << lan::protocol_version << ",\"arithmetic\":\"" << std::hex
         << std::setw(16) << std::setfill('0') << simulation::dmath::arithmetic_fingerprint()

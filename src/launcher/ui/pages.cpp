@@ -509,6 +509,12 @@ void Pages::status_line() {
     fact("Version", record.game.active);
     fact("Experience",
          model_.enhancements.experience == app::Experience::classic ? "Classic" : "Enhanced");
+    // Name the save that Play opens before every launch (MCRE-01 follow-up).
+    fact("Progress", !model_.save_choice_problem().empty() ? "Choose under Experience"
+                     : model_.enhancements.experience == app::Experience::classic
+                         ? "Classic"
+                         : (model_.shares_classic_progress() ? "Classic (shared with Enhanced)"
+                                                             : "Enhanced (separate)"));
     const auto &display = model_.display;
     std::string shown = display.mode == app::WindowMode::borderless ? "Whole monitor"
                         : display.resolution.empty() ? "Window, standard size"
@@ -574,9 +580,16 @@ void Pages::home() {
         detail = "A newer launcher is needed";
     else if (enhanced_unavailable)
         detail = "Enhanced needs a newer game version";
+    else if (!model_.save_choice_problem().empty())
+        detail = "Choose an experience first";
+    else if (model_.shares_classic_progress() && !model_.supports_shared_progress())
+        detail = "This version cannot share Classic progress";
     else {
-        detail = model_.enhancements.experience == app::Experience::classic ? "Classic · version "
-                                                                            : "Enhanced · version ";
+        // Name the save before launch, not only the experience.
+        detail = model_.enhancements.experience == app::Experience::classic
+                     ? "Classic · version "
+                     : (model_.shares_classic_progress() ? "Enhanced · Classic progress · version "
+                                                         : "Enhanced · version ");
         detail += model_.installation()->record().game.active;
     }
     if (focus_ && ready) {
@@ -918,12 +931,22 @@ void Pages::versions() {
 
 void Pages::saves() {
     title("SAVES");
-    paragraph("Drivers, records and Championship progress are kept separately for Classic and "
-              "Enhanced. The backups below belong to the selected profile.",
+    paragraph("Classic always uses Classic progress. Enhanced uses its own progress unless you "
+              "choose to share Classic progress under Experience. The backups below belong to "
+              "the save that Play opens.",
               colors().muted);
     fact("Selected profile",
          model_.enhancements.experience == app::Experience::classic ? "Classic" : "Enhanced");
-    fact("Progress file", platform::utf8(model_.profile().filename()));
+    const char *save = model_.enhancements.experience == app::Experience::classic
+                           ? "Classic progress"
+                           : (model_.shares_classic_progress() ? "Classic progress (shared)"
+                                                               : "Enhanced progress");
+    fact("Save in use", save);
+    fact("Progress file",
+         model_.shares_classic_progress() || model_.enhancements.experience ==
+                                                 app::Experience::classic
+             ? platform::utf8(model_.profile().filename())
+             : "enhanced/" + platform::utf8(model_.profile().filename()));
     notice();
     location("Your saves and settings", model_.user_dir());
     subtitle("Backups");
