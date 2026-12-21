@@ -3,6 +3,7 @@
 #include "mcr/lan/checkpoint.hpp"
 
 #include <cassert>
+#include <limits>
 #include <cstdint>
 
 namespace {
@@ -25,7 +26,7 @@ void all_digital_commands() {
         for (std::size_t i = 0; i < buttons.size(); ++i)
             if (mask & (4U << i))
                 device.buttons |= 1U << static_cast<unsigned>(buttons[i]);
-        const auto expected = mcr::lan::controls(mask);
+        const auto expected = lan_keyboard_input(mask);
         const auto check = [&](const auto &command) {
             assert(command.steering == expected.steering && command.throttle == expected.throttle &&
                    command.buttons == expected.buttons);
@@ -37,7 +38,10 @@ void all_digital_commands() {
                     combine_gamepad_player_input({}, pad, steering, pedals)));
                 check(resolve_player_vehicle_input(
                     combine_gamepad_player_input(expected, {}, steering, pedals)));
-                check(mcr::lan::controls(gamepad_commands_to_lan_mask(pad)));
+                // Protocol 3 keeps digital controller settings and keys exact.
+                const auto sent = lan_player_command(combine_gamepad_player_input({}, pad, steering, pedals));
+                assert(sent == mcr::lan::command_from_mask(mask));
+                check(mcr::lan::controls(sent));
             }
         }
     }
@@ -60,7 +64,7 @@ void transitions() {
     // on focus return must not prevent new steering or pause presses.
     pad.buttons = south;
     pad.axes[trigger] = 1.0F;
-    assert(gamepad_commands_to_lan_mask(poll()) == 0U);
+    assert(lan_player_command(combine_gamepad_player_input({}, poll(), true, true)).empty());
     pad.axes[stick] = -0.5F;
     pad.buttons |= start;
     const auto turning = poll();
@@ -77,13 +81,13 @@ void transitions() {
     assert(driving.throttle > 0.45F && driving.throttle < 0.50F);
     assert(gamepad_action_buttons(driving) == 1);
     ++pad.instance_id;
-    assert(gamepad_commands_to_lan_mask(poll()) == 0U);
+    assert(lan_player_command(combine_gamepad_player_input({}, poll(), true, true)).empty());
     pad.axes[stick] = 0.02F;
     (void)poll();
     pad.axes[stick] = 0.5F;
     assert(poll().steering > 0.40F);
     assert(input.poll(nullptr, settings, true, true).active_actions == 0U);
-    assert(gamepad_commands_to_lan_mask(poll()) == 0U);
+    assert(lan_player_command(combine_gamepad_player_input({}, poll(), true, true)).empty());
 
     // A calibrated stick and a trigger need not return to the exact same
     // ADC sample, even with both user deadzones at zero.
@@ -99,9 +103,72 @@ void transitions() {
     const auto rearmed = input.poll(&pad, sensitive, true, true);
     assert(rearmed.steering > 0.49F && rearmed.steering < 0.51F && rearmed.throttle == 0.25F);
 }
+// LAN protocol 3 quantization and application (formats/NATIVE-LAN.md).
+void analog_commands() {
+    using namespace mcr::app;
+    using mcr::lan::Command;
+    using mcr::lan::controls;
+    using mcr::lan::quantize_axis;
+    // Endpoints, neutral and exact binary fractions survive unchanged.
+    for (float v : {-1.0F, -0.5F, -0.25F, 0.0F, 0.25F, 0.5F, 1.0F, 1.0F / 1024.0F, -3.0F / 1024.0F})
+        assert(static_cast<float>(quantize_axis(v)) / 1024.0F == v);
+    // Round half away from zero, independent of the FPU rounding mode.
+    assert(quantize_axis(0.5F / 1024.0F) == 1 && quantize_axis(-0.5F / 1024.0F) == -1);
+    assert(quantize_axis(0.4999F / 1024.0F) == 0 && quantize_axis(1.5F / 1024.0F) == 2);
+    assert(quantize_axis(2.5F / 1024.0F) == 3 && quantize_axis(-2.5F / 1024.0F) == -3);
+    // Out-of-range and non-finite samples are clamped or neutral.
+    assert(quantize_axis(1.7F) == 1024 && quantize_axis(-9.0F) == -1024);
+    assert(quantize_axis(std::numeric_limits<float>::quiet_NaN()) == 0);
+    assert(quantize_axis(std::numeric_limits<float>::infinity()) == 0);
+    // Every representable command decodes exactly and re-quantizes to itself:
+    // the sender's own simulation receives the same value as its peers.
+    for (int q = -1024; q <= 1024; ++q) {
+        const Command c{3, false, static_cast<std::int16_t>(q), static_cast<std::int16_t>(-q)};
+        const auto applied = controls(c);
+        assert(applied.steering * 1024.0F == static_cast<float>(q));
+        assert(mcr::lan::quantize(applied) == c);
+    }
+    // All 512 key masks: protocol 3 applies exactly what protocol 2 applied.
+    for (std::uint16_t mask = 0; mask < 512; ++mask) {
+        const auto keys = mcr::simulation::original_input_from_drive_keys(
+            mask & 4, mask & 8, mask & 1, mask & 2);
+        const auto applied = controls(mcr::lan::command_from_mask(mask));
+        assert(applied.steering == keys.steering && applied.throttle == keys.throttle &&
+               applied.buttons == ((mask >> 4) & 31U));
+    }
+    assert(mcr::lan::command_from_mask(mcr::lan::retain_controls) == (Command{0, true, 0, 0}));
+
+    // Mixed play on one peer or across peers: a keyboard driver's command
+    // has endpoints only, a controller can supply partial values, and each
+    // player's switches decide whether partial input is transmitted.
+    GamepadCommands pad{.steering = 0.3F, .throttle = 0.6F, .brake = 0.2F};
+    const auto analog = lan_player_command(combine_gamepad_player_input({}, pad, true, true));
+    assert(analog == (Command{0, false, 307, 410}));
+    // 0.3 * 1024 = 307.2 and (0.6 - 0.2) * 1024 = 409.6, rounded once.
+    const auto steering_only =
+        lan_player_command(combine_gamepad_player_input({}, {.steering = 0.3F}, true, false));
+    assert(steering_only == (Command{0, false, 307, 0}));
+    // Digital settings: the commands interpret_gamepad produces are 0 or 1.
+    const auto digital =
+        lan_player_command(combine_gamepad_player_input({}, {.steering = -1.0F, .throttle = 1.0F},
+                                                        false, false));
+    assert(digital == mcr::lan::command_from_mask(0x05));
+    // Simultaneous equal pedals cancel before quantization.
+    assert(lan_player_command(
+               combine_gamepad_player_input({}, {.throttle = 0.7F, .brake = 0.7F}, true, true))
+               .throttle == 0);
+    // A keyboard key on the same seat saturates the controller's channel.
+    const auto keyboard_and_pad = lan_player_command(
+        combine_gamepad_player_input(lan_keyboard_input(0x01), {.brake = 0.25F}, true, true));
+    assert(keyboard_and_pad.throttle == 768);
+    const auto keyboard = lan_player_command(
+        combine_gamepad_player_input(lan_keyboard_input(0x1f9), {}, true, true));
+    assert(keyboard == mcr::lan::command_from_mask(0x1f9));
+}
 } // namespace
 
 int main() {
+    analog_commands();
     all_digital_commands();
     transitions();
     using namespace mcr::app;
@@ -114,15 +181,18 @@ int main() {
           GamepadAction::front_weapon_3, GamepadAction::extra, GamepadAction::rear_weapon})
         commands.active_actions |= gamepad_action_bit(action);
     assert(gamepad_action_buttons(commands) == 0x1fU);
-    assert(gamepad_commands_to_lan_mask(commands) == 0x1f7U);
+    // Full steering and opposing full pedals: actions and left only.
+    assert(lan_player_command(combine_gamepad_player_input({}, commands, false, false)) ==
+           (mcr::lan::Command{0x1f, false, -1024, 0}));
 
     commands.steering = 1.0F;
-    assert((gamepad_commands_to_lan_mask(commands) & 0x0fU) == 0x0bU);
+    assert(lan_player_command(combine_gamepad_player_input({}, commands, true, true)) ==
+           (mcr::lan::Command{0x1f, false, 1024, 0}));
     commands.steering = 0.0F;
     commands.throttle = 0.0F;
     commands.brake = 0.0F;
     commands.active_actions = 0U;
-    assert(gamepad_commands_to_lan_mask(commands) == 0U);
+    assert(lan_player_command(combine_gamepad_player_input({}, commands, true, true)).empty());
 
     mcr::simulation::OriginalVehicleInput keyboard{
         .steering = -1.0F, .throttle = 1.0F, .buttons = 2U};

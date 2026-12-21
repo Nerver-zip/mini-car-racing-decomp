@@ -4,6 +4,7 @@
 #include "race.hpp"
 
 #include "mcr/app/frontend_controls.hpp"
+#include "mcr/core/version.hpp"
 #include "mcr/lan/digest.hpp"
 #include "mcr/simulation/deterministic_math.hpp"
 
@@ -38,6 +39,12 @@ std::optional<lan::Digest> fingerprint(const std::filesystem::path &file) {
 }
 
 std::string details(const lan::Game &game, std::size_t local) {
+    // Name the other build's network protocol so the player can tell an
+    // older or newer game from damaged data. Listings carry no release.
+    if (game.info.version != lan::protocol_version)
+        return game.info.version < lan::protocol_version
+                   ? "Older game version (network " + std::to_string(game.info.version) + ")"
+                   : "Newer game version (network " + std::to_string(game.info.version) + ")";
     if (game.problem != Reason::none)
         return std::string(describe(game.problem));
     if (game.info.humans + local > lan::max_drivers)
@@ -122,7 +129,8 @@ void NetworkGame::browse(State &state) {
         return;
     }
     session = lan::Session({lan::rules_version, lan::lockstep, *fingerprint_,
-                            simulation::dmath::arithmetic_fingerprint()});
+                            simulation::dmath::arithmetic_fingerprint(),
+                            std::string(game_version())});
     if (interface_ >= interfaces_.size())
         interface_ = 0;
     choose(state);

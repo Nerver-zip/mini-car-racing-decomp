@@ -52,6 +52,8 @@ std::string_view describe(Reason reason) noexcept {
         return "Cannot open the network connection.";
     case Reason::eliminated:
         return "The host could not qualify.";
+    case Reason::version:
+        return "The other computer runs a different game version.";
     }
     return "Unknown network error.";
 }
@@ -64,7 +66,18 @@ std::string_view describe(Phase phase) noexcept {
     return i < names.size() ? names[i] : "unknown";
 }
 
+bool valid_game_version(std::string_view version) noexcept {
+    if (version.empty() || version.size() > max_game_version)
+        return false;
+    return std::ranges::all_of(version, [](char c) {
+        return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+               c == '.' || c == '-' || c == '+';
+    });
+}
+
 Reason compatible(const Compatibility &expected, const Compatibility &other) noexcept {
+    if (expected.game != other.game)
+        return Reason::version;
     if (expected.rules != other.rules || expected.arithmetic != other.arithmetic)
         return Reason::rules;
     if (expected.content != other.content)

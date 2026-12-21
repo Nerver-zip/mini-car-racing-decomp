@@ -90,10 +90,10 @@ PlayerVehicleInput DriveLoop::player_input_for_row(
     if (seat >= race.gamepad_commands.size() || !gamepad_device_for_row(row)) return result;
     const auto &commands = race.gamepad_commands[seat];
     const auto &runtime = race.options.runtime;
-    return combine_gamepad_player_input(
-        digital, commands,
-        runtime.effective[Feature::steering] && !race.options.network_race,
-        runtime.effective[Feature::pedals] && !race.options.network_race);
+    // LAN protocol 3 transmits the resolved analog value, so a networked
+    // race honors the same switches as offline play.
+    return combine_gamepad_player_input(digital, commands, runtime.effective[Feature::steering],
+                                        runtime.effective[Feature::pedals]);
 }
 
 void DriveLoop::reset_gamepads() noexcept {
@@ -115,14 +115,13 @@ void DriveLoop::poll_gamepads() {
         const auto seat = gamepad_seat_for_row(row);
         if (seat < active_seats.size()) active_seats[seat] = true;
     }
-    const bool offline = !race.options.network_race;
     gamepad_focused = (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0U;
     bool pause_requested = false;
     for (std::size_t seat = 0; seat < gamepad_inputs.size(); ++seat) {
         const auto *device = gamepad_focused && active_seats[seat] ? assignments[seat] : nullptr;
         race.gamepad_commands[seat] = gamepad_inputs[seat].poll(
-            device, runtime.players[seat], runtime.effective[Feature::steering] && offline,
-            runtime.effective[Feature::pedals] && offline);
+            device, runtime.players[seat], runtime.effective[Feature::steering],
+            runtime.effective[Feature::pedals]);
         pause_requested |= gamepad_inputs[seat].pause_pressed();
     }
     if (pause_requested) {

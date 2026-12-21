@@ -155,13 +155,31 @@ template <class IO> void compatibility(IO &io, Compatibility &c) {
     fields(io, c.rules, c.features, c.content);
 }
 
+template <class IO> void axis(IO &io, std::int16_t &value) {
+    auto bits = std::bit_cast<std::uint16_t>(value);
+    io.number(bits);
+    if constexpr (IO::reading)
+        value = std::bit_cast<std::int16_t>(bits);
+}
+
+// Protocol 3: u8 flags (actions in bits 0..4, retain in bit 7), then i16
+// steering and i16 throttle, per participant row.
 template <class IO> void input(IO &io, Input &i) {
     io.number(i.tick);
     if (i.tick % ticks_per_input)
         io.ok = false;
-    for (auto &b : i.buttons) {
-        io.number(b);
-        if (!valid_command(b))
+    for (auto &c : i.commands) {
+        auto flags = command_flags(c);
+        io.number(flags);
+        if (flags & ~(action_bits | retain_flag))
+            io.ok = false;
+        if constexpr (IO::reading) {
+            c.actions = flags & action_bits;
+            c.retain = (flags & retain_flag) != 0;
+        }
+        axis(io, c.steering);
+        axis(io, c.throttle);
+        if (!valid(c))
             io.ok = false;
     }
 }
@@ -172,6 +190,9 @@ template <class IO, class T> void body(IO &io, T &p) {
     if constexpr (std::is_same_v<T, Hello>) {
         compatibility(io, p.compatibility);
         io.number(p.compatibility.arithmetic);
+        io.text(p.compatibility.game);
+        if (!valid_game_version(p.compatibility.game))
+            io.ok = false;
         list(io, p.seats, max_seats, [&](Seat &seat) {
             fields(io, seat.name, seat.emblem);
             if (!valid(seat))
@@ -204,7 +225,7 @@ template <class IO, class T> void body(IO &io, T &p) {
         fields(io, p.tick, p.ledger);
     else if constexpr (std::is_same_v<T, Bye>) {
         field(io, p.reason);
-        if (p.reason == Reason::none || p.reason > Reason::eliminated)
+        if (p.reason == Reason::none || p.reason > Reason::version)
             io.ok = false;
     } else if constexpr (std::is_same_v<T, Query>)
         io.number(p.nonce);

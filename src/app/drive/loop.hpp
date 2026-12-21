@@ -26,6 +26,10 @@ class DriveLoop {
     NativeOriginalDriveLoopExit run();
     [[nodiscard]] const GamepadDeviceSnapshot *gamepad_device_for_row(std::size_t row) const noexcept;
     [[nodiscard]] GamepadCommands gamepad_commands_for_row(std::size_t row) const noexcept;
+    // Keyboard and controller combined with this player's enabled analog
+    // features, the same resolution used offline (LAN protocol 3 quantizes it).
+    [[nodiscard]] PlayerVehicleInput player_input_for_row(
+        std::size_t row, simulation::OriginalVehicleInput digital) const noexcept;
 
   private:
     using FrameTime = std::chrono::steady_clock::time_point;
@@ -88,8 +92,6 @@ class DriveLoop {
     void change_context(SDL_Keycode key);
     bool drive_key(const SDL_KeyboardEvent &key, bool pressed);
     simulation::OriginalVehicleInput read_controls() const noexcept;
-    [[nodiscard]] PlayerVehicleInput player_input_for_row(
-        std::size_t row, simulation::OriginalVehicleInput digital) const noexcept;
     [[nodiscard]] std::size_t gamepad_seat_for_row(std::size_t row) const noexcept;
     void reset_active_session();
     void reset_clock();

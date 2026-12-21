@@ -12,6 +12,7 @@ import sys
 import time
 
 from . import championship_smoke as ui
+from . import lan_journal
 from .gamepad_driver import pad_samples
 
 ROOT = ui.ROOT
@@ -75,7 +76,8 @@ def focus(windows, xid, active):
 
 
 def virtual_driver(pipe, mask):
-    """Use partial trigger pressure and steering to exercise digital LAN conversion."""
+    """Use partial trigger pressure and steering. LAN protocol 3 transmits it
+    proportionally with analog features on, and thresholded with them off."""
     steer = 22000 * (bool(mask & 8) - bool(mask & 4))
     throttle = 14500 if mask & 1 else -32768
     brake = 14500 if mask & 2 else -32768
@@ -119,6 +121,13 @@ def worker(out):
     if spec.get("fps"):
         options["MCR_LAN_FPS"] = str(spec["fps"])
     if spec.get("gamepad"):
+        if spec.get("analog") == "off":
+            # Digital controller settings for this player; the game reads
+            # the same preference file the launcher writes.
+            settings = out / "mini-car-racing/enhancements.json"
+            settings.parent.mkdir(parents=True, exist_ok=True)
+            settings.write_text(json.dumps({"schema": 1, "experience": "enhanced", "features": {
+                "gamepad": True, "steering": False, "pedals": False, "vibration": True}}))
         os.mkfifo(out / "gamepad")
         options.update(LD_PRELOAD=spec["gamepad"], MCR_VIRTUAL_GAMEPAD_GAME=str(out / "gamepad"),
                        MCR_VIRTUAL_GAMEPAD_LOG=str(out / "devices.txt"), MCR_QA_GAMEPAD_LOG="1",
@@ -223,6 +232,7 @@ class Window:
         self.states = out / "states.txt"
         self.trace = out / "session.log"
         self.gamepad = bool(spec.get("gamepad"))
+        self.analog = spec.get("analog", "on")
         self.process = None
         self.finished = False
         self.number = 0
@@ -367,8 +377,22 @@ class Window:
             raise RuntimeError("missing gamepad steering or throttle in the host trace")
         if any(s.row != 0 for s in samples):
             raise RuntimeError("host controller reached another driver")
-        if any(value not in (-1, 0, 1) for s in samples for value in (s.steer, s.throttle)):
-            raise RuntimeError("an analog target reached LAN gameplay")
+        values = [value for s in samples for value in (s.steer, s.throttle)]
+        partial = [v for v in values if v not in (-1, 0, 1)]
+        if self.analog == "off":
+            if partial:
+                raise RuntimeError("an analog target reached LAN gameplay with analog off")
+            return
+        # Protocol 3: partial values reach every peer as multiples of 1/1024.
+        # The trace prints six significant digits.
+        if not partial:
+            raise RuntimeError("no proportional input reached LAN gameplay")
+        if any(abs(v * 1024 - round(v * 1024)) > 0.01 for v in values):
+            raise RuntimeError("a LAN target is not a transmitted 1/1024 step")
+        windows = [w for journal in lan_journal.rounds(self.out / "race")
+                   for w in journal.windows.values()]
+        if not any(isinstance(w[3], tuple) and w[3][1] not in (-1024, 0, 1024) for w in windows):
+            raise RuntimeError("the journal holds no partial command for the host controller")
 
     def check_saves(self):
         before = (self.out / "initial.ini").read_bytes()

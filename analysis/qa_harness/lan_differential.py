@@ -313,7 +313,7 @@ def compare_round(folder, run, item, meta, commands, journals):
     if source["capture"] == "delivery":
         records = original.deliveries(folder / "mcr03", 1)
         windows = journals[0].windows
-        observed = [(sum((cmd != RETAIN) << i for i, cmd in enumerate(w[3:5])), w[2])
+        observed = [(sum((not native.retained(cmd)) << i for i, cmd in enumerate(w[3:5])), w[2])
                     for w in windows.values()]
         supplementary["delivery"] = original.compare_delivery(records, observed)
     if source["capture"] in ("objectives", "delivery"):

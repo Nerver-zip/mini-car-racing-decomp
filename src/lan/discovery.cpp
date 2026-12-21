@@ -28,6 +28,7 @@ bool Directory::update(std::uint64_t now, const std::string &from, const Message
     // Listings do not carry the arithmetic fingerprint; Hello checks it.
     auto advertised = listing->compatibility;
     advertised.arithmetic = compatibility_.arithmetic;
+    advertised.game = compatibility_.game; // Hello compares the exact version.
     const auto problem = listing->version == protocol_version
                              ? compatible(compatibility_, advertised)
                              : Reason::incompatible;

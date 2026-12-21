@@ -2,6 +2,7 @@
 
 #include "mcr/app/gamepad.hpp"
 #include "mcr/app/player_vehicle_input.hpp"
+#include "mcr/lan/checkpoint.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -22,25 +23,6 @@ gamepad_action_buttons(const GamepadCommands &commands) noexcept {
         result |= 1U << 3U;
     if (commands.active_actions & gamepad_action_bit(GamepadAction::rear_weapon))
         result |= 1U << 4U;
-    return result;
-}
-
-// Protocol 2's input wire is a nine-bit digital mask. Analog samples are
-// quantized by the caller to signs/activation levels before this conversion.
-// Wire bits 0..3 are forward, reverse, left, right. Bits 4..8 are front 1..3,
-// extra and rear. Keep this independent of renderer and transport code.
-[[nodiscard]] inline std::uint16_t
-gamepad_commands_to_lan_mask(const GamepadCommands &commands) noexcept {
-    std::uint16_t result{};
-    if (commands.throttle > 0.0F)
-        result |= 1U << 0U;
-    if (commands.brake > 0.0F)
-        result |= 1U << 1U;
-    if (commands.steering < 0.0F)
-        result |= 1U << 2U;
-    if (commands.steering > 0.0F)
-        result |= 1U << 3U;
-    result |= static_cast<std::uint16_t>(gamepad_action_buttons(commands) << 4U);
     return result;
 }
 
@@ -66,6 +48,21 @@ combine_gamepad_player_input(simulation::OriginalVehicleInput keyboard,
     result.analog_steering_enabled = analog_steering;
     result.analog_pedals_enabled = analog_pedals;
     return result;
+}
+
+// LAN protocol 3, sender side. A keyboard mask keeps its digital meaning:
+// each key contributes a full-scale endpoint and opposite keys cancel.
+[[nodiscard]] inline simulation::OriginalVehicleInput
+lan_keyboard_input(std::uint16_t mask) noexcept {
+    return lan::controls(lan::command_from_mask(mask & lan::button_mask));
+}
+
+// Resolve the player's keyboard and controller exactly as offline play does
+// (combine_gamepad_player_input with that player's enabled features), then
+// quantize once. Every peer, the sender included, applies lan::controls of
+// the transmitted command, never the unquantized local value.
+[[nodiscard]] inline lan::Command lan_player_command(const PlayerVehicleInput &input) noexcept {
+    return lan::quantize(resolve_player_vehicle_input(input));
 }
 
 } // namespace mcr::app

@@ -94,6 +94,7 @@ def run(args, endpoints):
                 ending=args.case == "season",
                 inputs=args.commands[index] if args.case in ("replay", "season", "promotion") else "",
                 gamepad=str(args.host_gamepad.resolve()) if args.host_gamepad and not index else "",
+                analog=args.host_analog,
                 fps=(args.fps if index else args.host_fps),
                 screen=(args.screens.split(",")[index] if args.screens else None),
                 wine=args.wine in ("both", "guest" if index else "host")),
@@ -115,6 +116,10 @@ def run(args, endpoints):
             from .lan_scenarios import incompatible
             check(args.guest_exe and args.seats == "11", "expected an incompatible guest build")
             incompatible(*peers)
+        elif args.case == "release":
+            from .lan_scenarios import release_mismatch
+            check(args.guest_exe and args.seats == "11", "expected a guest of another release")
+            release_mismatch(*peers)
         elif args.case == "admission":
             from .lan_scenarios import admission
             check(args.seats in ("441", "422"), "admission requires 441 or 422")
@@ -174,6 +179,8 @@ def main():
     parser.add_argument("--guest-exe", type=Path, help="use a second build on the clients")
     parser.add_argument("--host-gamepad", type=Path,
                         help="grid case: use the Linux virtual-gamepad.so for Enhanced host P1")
+    parser.add_argument("--host-analog", choices=["on", "off"], default="on",
+                        help="with --host-gamepad: the host player's analog steering and pedals")
     parser.add_argument("--wine", choices=["host", "guest", "both"],
                         help="these peers are Windows builds started through a Wine wrapper")
     parser.add_argument("--offline", action="store_true", help="play Time Trial after leaving")
@@ -184,7 +191,7 @@ def main():
     parser.add_argument("--swap", action="store_true")
     parser.add_argument("--screens", help="one WxH per peer, for example 1366x768,1600x1200: "
                         "the games then run borderless on screens of these sizes")
-    parser.add_argument("--case", choices=["lobby", "admission", "incompatible", "shop", "versus", "grid", "replay", "recovery", "fun", "season", "promotion", "championship", "loss"], default="lobby")
+    parser.add_argument("--case", choices=["lobby", "admission", "incompatible", "release", "shop", "versus", "grid", "replay", "recovery", "fun", "season", "promotion", "championship", "loss"], default="lobby")
     parser.add_argument("--at", choices=["lobby", "garage", "loading", "race", "settlement"],
                         default="settlement")
     parser.add_argument("--actor", choices=["guest", "host"], default="guest")

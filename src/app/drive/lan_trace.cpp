@@ -12,9 +12,11 @@ namespace {
 std::uint32_t bits(float v) { return std::bit_cast<std::uint32_t>(v); }
 std::uint64_t bits(double v) { return std::bit_cast<std::uint64_t>(v); }
 
-void masks(std::ostream &out, const lan::Buttons &buttons) {
-    for (auto button : buttons)
-        out << ' ' << button;
+// MCRJ2: three integers per participant row: wire flags (actions, retain
+// in bit 7), steering and throttle in [-1024, 1024].
+void commands(std::ostream &out, const lan::Commands &rows) {
+    for (const auto &c : rows)
+        out << ' ' << +lan::command_flags(c) << ' ' << c.steering << ' ' << c.throttle;
     out << '\n';
 }
 } // namespace
@@ -25,7 +27,7 @@ LanTrace::LanTrace(const FrontendRaceRecord &record) {
         log_.open(path, std::ios::app | std::ios::binary);
         if (!log_)
             throw std::runtime_error("cannot create LAN journal");
-        log_ << "MCRJ1 " << r.round << ' ' << r.peer << ' ' << r.setup.seed << ' '
+        log_ << "MCRJ2 " << r.round << ' ' << r.peer << ' ' << r.setup.seed << ' '
              << +r.setup.course << ' ' << static_cast<int>(r.setup.settings.mode) << ' '
              << network_setup_digest(record);
         for (auto owner : record.local_inputs)
@@ -74,7 +76,7 @@ LanTrace::LanTrace(const FrontendRaceRecord &record) {
         std::uint32_t round, tick, seat, value;
         while (in >> round) {
             if (!(in >> tick >> seat >> value) || seat >= scripts_.size() ||
-                tick % lan::ticks_per_input || !round || !lan::valid_command(value))
+                tick % lan::ticks_per_input || !round || !lan::valid_mask(value))
                 throw std::runtime_error("malformed local LAN input");
             if (round == r.round)
                 scripts_[seat][tick] = static_cast<std::uint16_t>(value);
@@ -115,10 +117,12 @@ std::int64_t LanTrace::elapsed() const {
     return std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - epoch_).count();
 }
 
-std::uint16_t LanTrace::sample(std::uint32_t tick, std::size_t seat, std::uint16_t keyboard) const {
+std::optional<std::uint16_t> LanTrace::scripted(std::uint32_t tick, std::size_t seat) const {
     const auto &commands = scripts_.at(seat);
     const auto it = commands.upper_bound(tick);
-    return it == commands.begin() ? keyboard : std::prev(it)->second;
+    if (it == commands.begin())
+        return std::nullopt;
+    return std::prev(it)->second;
 }
 
 void LanTrace::starts(std::span<const simulation::RaceDriverSetup> grid) {
@@ -215,16 +219,16 @@ void LanTrace::tick(std::uint32_t tick, const lan::Checkpoint &check) {
              << check.objects.value() << ' ' << check.events.value() << ' ' << elapsed() << '\n';
 }
 
-void LanTrace::offered(std::uint32_t tick, const lan::Buttons &buttons) {
+void LanTrace::offered(std::uint32_t tick, const lan::Commands &rows) {
     if (log_.is_open())
-        masks(log_ << "I " << tick << ' ' << elapsed(), buttons);
+        commands(log_ << "I " << tick << ' ' << elapsed(), rows);
 }
 
 void LanTrace::consumed(const lan::Bundle &bundle, std::int64_t blocked_us) {
     if (log_.is_open()) {
-        masks(log_ << "W " << bundle.input.tick << ' ' << elapsed() << ' ' << blocked_us << ' '
-                   << +bundle.surrendered,
-              bundle.input.buttons);
+        commands(log_ << "W " << bundle.input.tick << ' ' << elapsed() << ' ' << blocked_us << ' '
+                      << +bundle.surrendered,
+                 bundle.input.commands);
         log_.flush();
     }
 }
