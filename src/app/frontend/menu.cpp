@@ -16,9 +16,11 @@ namespace mcr::app::frontend {
 
 Menu::Menu(Screen &screen, const MenuAssets &media,
            FrontendNavigationState &state, RaceSession &races, NetworkGame &network,
-           std::size_t &capture_sequence_index, std::function<void()> persist)
+           std::size_t &capture_sequence_index, std::function<void()> persist,
+           const RuntimeEnhancements &runtime, mcr::platform::SdlGamepads *gamepads)
     : screen(screen), window(screen.window()), media(media), state(state), races(races), network(network),
-      capture_sequence_index(capture_sequence_index), persist(std::move(persist)) {
+      capture_sequence_index(capture_sequence_index), persist(std::move(persist)),
+      runtime(runtime), gamepads(gamepads) {
     // The game hides the system pointer and draws its own on top of every
     // screen. Captures leave it out unless a QA frame is fixed.
     (void)SDL_HideCursor();
@@ -73,7 +75,8 @@ Menu::Result Menu::run(bool play_intro, FrontendPixels scene) {
         if (capture_sequence) intro_capture_sequence = capture_sequence_env;
         const auto result = play_native_intro(
             screen, audio_backend, media.intro_media, media.intro_container,
-            state.sound_volume, intro_capture, intro_capture_sequence, capture_sequence_index);
+            state.sound_volume, intro_capture, intro_capture_sequence, capture_sequence_index,
+            &runtime, gamepads);
         if (result != IntroEnd::quit) {
             play_sound(media.slide_sound);
             slide_pending = true;
@@ -83,6 +86,7 @@ Menu::Result Menu::run(bool play_intro, FrontendPixels scene) {
             return Result::quit;
         }
     }
+    (void)poll_gamepad_navigation(); // prime held buttons before the menu opens
     draw();
     if (!capture_sequence && !capture_requested && capture_env != nullptr && *capture_env != '\0') {
         return Result::quit;
@@ -113,7 +117,7 @@ Menu::Result Menu::run(bool play_intro, FrontendPixels scene) {
             showing_preview || mouse || shown == FrontendScreen::championship_garage ? 50 : 250};
         const auto before = std::chrono::steady_clock::now();
         next_tick = std::min(next_tick, before + period);
-        auto deadline = next_tick;
+        auto deadline = std::min(next_tick, navigation.next_repeat());
         if (state.lan.live)
             deadline = std::min(deadline, before + std::chrono::milliseconds{12});
         if (draw_pending || pointer_pending)
@@ -134,6 +138,7 @@ Menu::Result Menu::run(bool play_intro, FrontendPixels scene) {
         const bool garage_moved = advance_garage();
         bool pointer_moved = tick && mouse.has_value();
         if (event.type == SDL_EVENT_MOUSE_MOTION || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+            controller_pointer = false;
             SDL_Event logical = event;
             const bool on_picture = screen.locate(logical);
             // The drawn pointer lives in the picture. Over the bars the
@@ -152,7 +157,8 @@ Menu::Result Menu::run(bool play_intro, FrontendPixels scene) {
         }
         if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
             return Result::quit;
-        const bool input = handle_event(event);
+        bool input = handle_event(event);
+        input = poll_gamepad_navigation() || input;
         const bool updated = network.pump(state);
         if (state.lan.live && network.session.phase() == lan::Phase::garage)
             races.begin_network(network.session);

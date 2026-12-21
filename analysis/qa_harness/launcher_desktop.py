@@ -461,7 +461,7 @@ class Launcher:
     def press(self, label: str, timeout: float = 30.0, kind: str = "") -> None:
         def find(_, controls):
             return next((c for c in controls
-                         if c.enabled and c.kind not in ("text", "fact", "title") and
+                         if c.enabled and c.kind not in ("text", "fact", "title", "opened") and
                          kind in ("", c.kind) and
                          (c.label == label or (label.endswith("*") and
                                                c.label.startswith(label[:-1])))), None)

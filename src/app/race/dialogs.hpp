@@ -2,6 +2,7 @@
 
 #include "race/assets/dat.hpp"
 
+#include "mcr/app/enhancements.hpp"
 #include "mcr/formats/asphalt_duell_system_font.hpp"
 #include "mcr/render/frontend_canvas.hpp"
 #include "mcr/render/frontend_pointer.hpp"
@@ -13,6 +14,8 @@
 #include <optional>
 #include <span>
 #include <vector>
+
+namespace mcr::platform { class SdlGamepads; }
 
 namespace mcr::app::race {
 
@@ -37,7 +40,9 @@ struct FrontendWidgetPixels {
 run_race_dialog(render::NativeRenderer &renderer, std::span<const render::FrontendRect> buttons,
                 int focused, const render::FrontendCanvas &background,
                 const std::function<void(render::FrontendCanvas &, int, int)> &draw,
-                const render::FrontendPointer &pointer);
+                const render::FrontendPointer &pointer,
+                const RuntimeEnhancements *runtime = nullptr,
+                mcr::platform::SdlGamepads *gamepads = nullptr);
 
 struct DialogAssets {
     formats::SystemFont font;

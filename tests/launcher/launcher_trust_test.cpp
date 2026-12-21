@@ -38,13 +38,15 @@ int main() {
     release.min_launcher = "0.1.0";
     release.date = "2026-12-01";
     release.revoked = "Loses saves.";
+    release.notes_url = "https://github.com/o/r/releases/tag/v1.2.0";
     feed.releases.push_back(release);
     const auto now = at("2026-12-18T00:00:00Z");
     const auto envelope = publisher.sign_feed(feed);
     const auto accepted =
         check_feed(parse_envelope(format_envelope(envelope)), root, Channel::stable, {}, now);
     check(!accepted.expired && accepted.feed.releases.size() == 1 &&
-              accepted.feed.releases[0].revoked == "Loses saves.",
+              accepted.feed.releases[0].revoked == "Loses saves." &&
+              accepted.feed.releases[0].notes_url == release.notes_url,
           "valid feed");
     const auto verify_feed = [&](const Envelope &value, const FeedMark &seen = {},
                                  Channel channel = Channel::stable) {
@@ -81,6 +83,28 @@ int main() {
     twice.releases.push_back(release);
     refuses(Kind::untrusted, "one version, two artifacts",
             [&] { verify_feed(publisher.sign_feed(twice)); });
+    // The release page address is signed, and only https reaches the browser.
+    for (const char *url : {"", "https://github.com/o/r/releases/tag/v1.2.0",
+                            "https://example.org/notes?v=1.2.0#fixes"})
+        check(valid_notes_url(url), std::string("notes address ") + url);
+    for (const std::string &url : std::vector<std::string>{"http://example.org/", "file:///etc/passwd", "javascript:alert(1)", "https://",
+          "https:///path", "https://a b", "https://a\"b", "https://e.org/\x7f",
+          "HTTPS://e.org/", "https://e.org/\xc3\xa9", "https://e.org/" + std::string(2048, 'a')}) {
+        check(!valid_notes_url(url), "notes address refused: " + url);
+        auto pointed = feed;
+        pointed.releases[0].notes_url = url;
+        refuses(Kind::untrusted, "release page " + url,
+                [&] { verify_feed(publisher.sign_feed(pointed)); });
+    }
+    {
+        auto moved = parse_envelope(format_envelope(envelope));
+        auto text = moved.payload;
+        const auto at_url = text.find("releases/tag/v1.2.0");
+        check(at_url != std::string::npos, "the address is in the signed payload");
+        text.replace(at_url, 3, "XXX");
+        moved.payload = text;
+        refuses(Kind::untrusted, "altered release page", [&] { verify_feed(moved); });
+    }
     auto leaked = feed;
     leaked.releases[0].channel = Channel::experimental;
     refuses(Kind::untrusted, "experimental release in the stable feed",

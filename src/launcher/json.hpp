@@ -1,12 +1,15 @@
 #pragma once
 
+#include "mcr/app/enhancements.hpp"
 #include "nlohmann/json.hpp"
 
 #include <cstdint>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace mcr::launcher {
 
@@ -40,6 +43,25 @@ template <typename T> [[nodiscard]] T field(const Json &object, const char *key)
 template <typename T>
 [[nodiscard]] T field_or(const Json &object, const char *key, const T &fallback) {
     return object.is_object() && object.contains(key) ? field<T>(object, key) : fallback;
+}
+
+[[nodiscard]] inline std::vector<std::string> feature_keys(const Json &object) {
+    if (!object.contains("features"))
+        return {};
+    const auto values = field<Json>(object, "features");
+    if (!values.is_array() || values.size() > 256)
+        throw std::runtime_error("invalid feature list");
+    std::set<std::string> unique;
+    std::vector<std::string> result;
+    for (const auto &value : values) {
+        if (!value.is_string())
+            throw std::runtime_error("feature identifiers must be text");
+        auto key = value.get<std::string>();
+        if (!app::valid_feature_key(key) || !unique.insert(key).second)
+            throw std::runtime_error("invalid or repeated feature identifier");
+        result.push_back(std::move(key));
+    }
+    return result;
 }
 
 } // namespace mcr::launcher

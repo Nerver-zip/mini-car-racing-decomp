@@ -21,7 +21,7 @@ download. Formats: [packages](../formats/LAUNCHER-PACKAGES.md),
 
 | Step | Who | Result |
 | --- | --- | --- |
-| Merge the version and its notes | owner | [CI](CI.md) passes on `main` |
+| Merge the version (and any CHANGELOG.md words) | owner | [CI](CI.md) passes on `main` |
 | Push the tag | owner | [release.yml](../.github/workflows/release.yml) builds, checks and drafts the release |
 | Publish the draft | owner | The downloads are public |
 | Sign and merge the feed | owner | [update-feed.yml](../.github/workflows/update-feed.yml) verifies it and serves it on GitHub Pages |
@@ -50,11 +50,22 @@ repository or the account cuts installed launchers off from updates.
 
 ## Every release
 
-1. Set `project(... VERSION ...)` in `CMakeLists.txt` and add a section to
-   [CHANGELOG.md](../CHANGELOG.md). The section becomes the release notes and
-   its first paragraph the text in the launcher. The game and the launcher share
-   the version. Versions are SemVer and never reused. Merge, and wait for CI on
-   `main`.
+1. Set `project(... VERSION ...)` in `CMakeLists.txt` and, for words aimed at
+   players, add a section to [CHANGELOG.md](../CHANGELOG.md). The game and the
+   launcher share the version. Versions are SemVer and never reused. Merge, and
+   wait for CI on `main`.
+
+   The release notes are generated
+   ([release-notes.py](../packaging/release-notes.py)): the CHANGELOG.md
+   section, if any, then *What changed*, every merged pull request and direct
+   commit on `main` since the previous release, grouped by Conventional Commit
+   type (breaking changes, features, fixes, documentation, tests and tooling)
+   and linked. A stable version counts from the previous stable tag, so its
+   notes include what its prereleases had. Preview them before tagging:
+
+   ```sh
+   packaging/release-notes.py 0.4.0
+   ```
 2. Tag that commit and push the tag. `v0.4.0-beta.1` makes an experimental
    prerelease of 0.4.0.
 
@@ -76,8 +87,13 @@ repository or the account cuts installed launchers off from updates.
    ```
 
    This downloads the published packages, signs both channels for 180 days with
-   the next feed version, and checks the result. After the merge, launchers offer
-   the update.
+   the next feed version, and checks the result. Each new entry carries the
+   first CHANGELOG.md paragraph as its launcher text (without a section, the
+   generated features and fixes, cut near 400 characters) and the release page,
+   `https://github.com/Nerver-zip/mini-car-racing-decomp/releases/tag/vX.Y.Z`,
+   as `notes_url`; entries signed earlier gain their page too. After the merge,
+   launchers offer the update, and from 0.4.0 their *What's new* button opens
+   that page. Older launchers ignore the field.
 
 To withdraw a version, add `"revoked": "reason"` to its entries in
 `packaging/update/releases.json` and sign again without `--add`. It is no longer
@@ -87,6 +103,62 @@ release. To promote an experimental version, change its `channel` to `stable`.
 Sign again before the feed expires, even without a new version. A weekly run
 fails two weeks before that, and two weeks before the root document expires.
 An expired feed stops updates and nothing else.
+
+## Updates from the previous release
+
+Installed launchers update themselves, so every release must also install
+through the previous release's updater. The released programs trust only the
+production root and the feed URL compiled into them, so the full check with
+the real previous download can only run against the live feed. Do it on the
+experimental channel before the stable release:
+
+1. **Locally, before tagging.** Build the previous tag and this source with
+   disposable keys and run the update suite. It installs the old release
+   with its own setup program, lets the old launcher refuse an altered
+   package and recover from a new launcher that cannot start, then updates to
+   the candidate and checks saves, the restored feature list, the default
+   save choice and offline rollback.
+
+   ```sh
+   git worktree add build/mcre-01/v030 v0.3.0
+   packaging/make-upgrade-releases.sh build/mcre-01/standalone build/mcre-01/v030 linux windows
+   python3 analysis/qa_harness/launcher_e2e.py build/mcre-01/standalone \
+     --dat DATFILE.DAT --exe AsphaltDuell.exe --image mcr-desktop:24.04 --display x11 \
+     --suite standalone-update --out build/mcre-01/standalone-linux
+   python3 analysis/qa_harness/launcher_e2e.py build/mcre-01/standalone \
+     --dat DATFILE.DAT --exe AsphaltDuell.exe --image mcr-desktop:wine --windows --display x11 \
+     --suite standalone-update --out build/mcre-01/standalone-windows
+   ```
+
+   The old launcher here is rebuilt from the tag with test trust, so this
+   checks its updater code, not the published bytes. Wine is not Windows.
+2. **Experimental channel, with the real download.** Tag `vX.Y.Z-beta.1`,
+   publish that prerelease and sign it with `--add X.Y.Z-beta.1`; a version
+   with a suffix goes only to the experimental channel. On a test computer or
+   account with nothing to lose, install the **published** previous setup
+   program, keep a copy of the user folder, choose *Experimental* under
+   **Versions** and update. Check that the new version is selected after one
+   restart, Classic progress and the original files are unchanged, Enhanced
+   opens a fresh separate save until *Share Classic* is chosen, and
+   *Versions* can return to the previous release. Do this on native Windows
+   and on Linux.
+3. **Stable.** Tag `vX.Y.Z` and continue with *Every release*.
+
+Failure cases and what the player keeps:
+
+| Case | Result |
+| --- | --- |
+| Feed unreachable, expired, altered, older or signed by an unknown key | Nothing is downloaded or switched; the status explains it |
+| Package bytes differ from the signed digest | Refused before unpacking; the old version stays active |
+| New launcher fails to open | The start program returns to the old launcher and cancels the pending game |
+| New game fails before its first picture | The previous game is selected again and the new one is not offered |
+| New game needs a newer launcher than the one selected | It stays unavailable, also by hand, until that launcher is active |
+| Interrupted download or switch | The old version stays selected; the next start continues |
+
+Release packaging sets each game's minimum launcher to its own version
+(release.yml), so a 0.4.0 game is never started by the 0.3.0 launcher,
+which would ignore the save choice. To withdraw a broken version, revoke it
+(see above); launchers that already switched keep *Versions* to go back.
 
 ## Building the downloads locally
 

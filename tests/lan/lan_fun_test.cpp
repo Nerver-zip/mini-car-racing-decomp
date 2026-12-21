@@ -68,7 +68,7 @@ struct Match {
 void retained_controls() {
     Match m(FunMode::deathmatch, FunLimitKind::minutes, grid());
     m.until(400);
-    m.inputs[0].input = controls(1);
+    m.inputs[0].input = controls(command_from_mask(1));
     m.until(404);
     m.inputs[0].input = {};
     m.inputs[0].retain_controls = true;
@@ -86,7 +86,7 @@ void time_limit() {
     for (int tick = 0; tick < 8159; ++tick) {
         REQUIRE(!a.arena.ready_for_results());
         if (tick == 7520)
-            a.inputs[0].input = b.inputs[0].input = controls(1);
+            a.inputs[0].input = b.inputs[0].input = controls(command_from_mask(1));
         REQUIRE(a.step() == b.step());
         if (tick == 359)
             REQUIRE(a.arena.countdown_stage() == 3);
@@ -116,7 +116,7 @@ void fire(FunLimitKind kind) {
     drivers[1].inventory.front[0] = {1, 20, 20};
     Match match(FunMode::deathmatch, kind, drivers);
     match.until(400);
-    match.inputs[1].input = controls(16);
+    match.inputs[1].input = controls(command_from_mask(16));
     const auto &session = match.arena.session();
     for (int i = 0; i < 90 && match.arena.car(0).car_active; ++i)
         match.step();
@@ -151,7 +151,7 @@ void flags(FunMode mode) {
     REQUIRE(position.z == float(m.arena.car(1).pos_z));
     m.until(400);
     if (mode == FunMode::capture_flag) {
-        m.inputs[1].input = controls(1);
+        m.inputs[1].input = controls(command_from_mask(1));
         while (!session.finished() && m.arena.tick() < 660)
             m.step();
         REQUIRE(!session.carrier());
@@ -229,7 +229,7 @@ void change_carrier() {
     REQUIRE(!match.arena.car(1).car_active && session.carrier() == 1);
     match.step();
     REQUIRE(!session.carrier() && match.arena.flags()->ground_flag());
-    match.inputs[0].input = controls(1);
+    match.inputs[0].input = controls(command_from_mask(1));
     while (!session.carrier() && match.arena.tick() < 850)
         match.step();
     REQUIRE(session.carrier() == 0 && session.score(0) == 1);
@@ -237,7 +237,7 @@ void change_carrier() {
     REQUIRE(match.arena.flag_position().x == float(match.arena.car(0).pos_x));
     const int now = match.arena.tick();
     // Brake after the pickup, before the edge of the 10-unit test floor.
-    match.inputs[0].input = controls(2);
+    match.inputs[0].input = controls(command_from_mask(2));
     while (match.arena.car(0).vel_x > .5 && match.arena.tick() < now + 120)
         match.step();
     match.inputs[0].input = {};
@@ -252,7 +252,7 @@ void empty_triggers() {
     drivers[1].rear_id = 0;
     Match match(FunMode::deathmatch, FunLimitKind::minutes, drivers);
     match.until(400);
-    match.inputs[1].input = controls(16 | 256);
+    match.inputs[1].input = controls(command_from_mask(16 | 256));
     match.step();
     const auto events = match.arena.cues();
     REQUIRE(events.size() == 2);

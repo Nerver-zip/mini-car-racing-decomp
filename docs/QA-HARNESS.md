@@ -176,6 +176,32 @@ Time Trial and returns to Main in the same window. An unsuccessful run
 retains its logs under `analysis/raw/mcr16/native` but has no PASS
 manifest. The manifest hashes the input, media, executables and journals.
 
+For a controller on the Linux host, build the
+[SDL virtual gamepad](MCRE-01-REPORT.md#reproducing-the-checks) and run
+the grid test with the same partial stick and trigger inputs online and
+offline. The first host seat uses the pad, the other seats use the keyboard.
+With `--host-analog on` (the default) the test requires partial protocol 3
+commands in 1/1024 steps for the pad seat, with the same values in both
+peers' consumed windows, and exact digital commands for keyboard seats. With
+`--host-analog off` the host's analog switches are off and the pad seat must
+send exact endpoints. The host's subsequent Time Trial must again show
+fractional steering and throttle (or digital ones when off). The guest can
+also be a [Windows build under Wine](#windows-peers-under-wine-mcr-18).
+
+```sh
+python3 analysis/scripts/mcr-frontend-scenario.py --lan --case grid --seats 21 \
+  --computers 5 --offline --host-gamepad analysis/raw/mcre-01/virtual-gamepad.so
+python3 -m analysis.qa_harness.lan_application --case grid --seats 21 \
+  --host-gamepad analysis/raw/mcre-01/virtual-gamepad.so --host-analog off
+```
+
+`--case release --guest-exe OTHER` joins a session from a build of the same
+protocol but another game version (for example
+`cmake --preset release -B build/v041 -DMCR_GAME_VERSION=0.4.1`). The guest
+must return to the browser with "The other computer runs a different game
+version." and never reach the lobby. `--case incompatible` does the same with
+a build of another protocol, which the browser refuses before Join.
+
 Run the complete native matrix by group. `--list` prints each command,
 `--only` selects individual diagnosis rows. A filtered run cannot cover
 the group. Inspect the printed directory's `suite.json` and per-row logs.
@@ -256,7 +282,7 @@ notice on the guest. The guest's own OK must bring it to Main with no
 notice while the host stays on Game Over; the host's OK must then bring
 it to Main with no notice, and neither peer may keep a socket. `season` plays all 80 races to the ending
 on both machines. Every race compares the classified journal round
-with the peers' MCRJ1 journals: course, roster, accounts, ticks,
+with the peers' MCRJ2 journals: course, roster, accounts, ticks,
 awards and cumulative rating.
 
 For a **separate** strict comparison use one completed, verified original
@@ -273,8 +299,9 @@ Set `native` to the printed native application directory. See the
 The comparison reports per-field mismatches, first unequal bits and
 maximum absolute errors. Results and rating masks check bright pixels in
 the row areas. They cannot establish full-screen equivalence. A matching
-MCRJ1 journal requires the same ordered state and awards on all native
-peers. MCRJ1 records local input offers, consumed windows, shared state,
+MCRJ2 journal (MCRJ1 before protocol 3) requires the same ordered state
+and awards on all native peers. It records local input offers, consumed
+windows with each row's flags, steering and throttle, shared state,
 contacts, per-tick checkpoints and final receipts. Input times and
 render counts remain local. Truncated rows, missing windows, unowned
 commands and duplicate awards fail the reader.
@@ -556,10 +583,11 @@ local storage. Never use a failed or partial capture as a shorter drive.
   with a changed value, including earlier in-budget fields.
 - Both CTest presets run asset-free mutation, schema and producer checks.
   The `state-oracle-local-fun` test exercises the prepared cases below.
-  The other `state-oracle-local-*` tests replay each named directory in the
-  battery above, optionally rooted at `MCR_QA_ORACLE_DIR`. Each missing
-  capture or required DAT skips its own test with 77. A present invalid
-  capture fails. Ordinary CI never starts Wine or obtains media.
+  Time Trial comparisons skip with 77 if their capture or required DAT
+  is absent. `MCR_QA_ORACLE_DIR` overrides the control capture root.
+  [Comparisons that need runner logs](#keep-the-capture-and-its-runner-logs)
+  are registered only when those files are available at configure time.
+  Present invalid evidence fails. Ordinary CI never starts Wine or obtains media.
 
 ### Optional single-step and prepared comparisons
 
@@ -605,6 +633,72 @@ for every channel, including legacy files without an original digest in
 `capture_unpinned`. `--end-tick` explicitly scopes a partial comparison.
 It never repairs a missing tail. Do not infer unobserved inventory,
 effects, RNG ordering or natural multiplayer parity from this adapter.
+
+### Keep the capture and its runner logs
+
+**Back up both directories together before cleaning ignored files.**
+The MCR-03 runner writes outside the QA capture directory. A backup of
+`analysis/raw/qa-harness/` alone loses the isolation checks. Avoid sweeping
+`analysis/raw/` with `git clean -fdx` or deleting old `*.log` files by age.
+Keep both trees private. A run may contain player data or proprietary frames.
+
+| Keep | What reads it |
+| --- | --- |
+| `analysis/raw/qa-harness/readiness/<capture>/runner_stdout.log` and `qa-io/shim.log` | [Runner verification](../analysis/qa_harness/fun_capture.py) checks media hashes, the recorded evidence directory, hooks and clean exit for Fun, Keep, Versus, CPU and Championship comparisons. |
+| `analysis/raw/runtime-traces/mcr03/followup/<run-id>/smoke.log`, `game-display-check.log` and `result.txt` | The same comparisons verify display isolation, the input smoke test and Wine exit status. The exact directory is `manifest.json` → `evidence_dir` in the capture. |
+| That run's `qa-clicks.txt` and `picker-qa-1.ppm` through `picker-qa-N.ppm` | [Menu observations](../analysis/qa_harness/versus_capture.py) verify the order and a frame for every one of the N actions in `plan.json` → `qa_clicks`. |
+| `analysis/raw/qa-harness/oracle-v1/<control>/` and `readiness/<boundary-or-route>/` | [Time Trial](../analysis/qa_harness/drive_oracle.py) uses the capture's own `runner_stdout.log` and `qa-io/shim.log` with its config and telemetry. It does not reopen the three follow-up files. |
+| `analysis/raw/qa-harness/mcr13-*/` | [Prepared damage replays](../analysis/qa_harness/check_fun_damage_replays.py) use their own manifests and `qa-io/` streams. Preserve these separately. |
+| `map-call-entry.log` beside the eight `mcr07-*` files in a tile capture | The [course tile renderer test](../tests/render/course_tile_renderer_test.cpp) with `--runtime-capture DIR` reads the original target, pitch, tile pointers and clipping bounds. |
+
+Some tests need archived binaries even when they read no external log.
+Keep the [projection test's three MCR-08 files](../cmake/AssetTests.cmake)
+under `followup/20261110T223240Z-89518/`, the
+[line and sprite captures](../cmake/Tests.cmake) and
+[`cached-green-left-turn` and `verify-left-turn`](../tests/test_qa_harness_integration.py)
+under `analysis/raw/qa-harness/`.
+
+Keep the **entire** directories, including the plan, manifest, profile backups,
+runner stderr, config, all `qa-io/` channels and frames. Each repeat has its own
+capture and runner directory. Restore the exact recorded paths from a private
+backup. Without a backup, use the [isolated runner](WORKFLOW.md#3-dynamic-reference-observation-isolated-environment)
+to recapture the full scenario and its required independent repeat. A new
+smoke test cannot attest to a past run. Never substitute another run's logs.
+
+To find which tests need a particular log, configure either host preset.
+[CMake](../cmake/OracleTests.cmake) writes the test-to-capture list to
+`build/core/oracle-captures.tsv` for core. `oracle-evidence.json` next to it
+lists each capture's runner directory, required logs and missing files.
+The [inventory tool](../analysis/qa_harness/oracle_evidence.py) can include
+the extra certification cases, including local Championship, Moon and leagues.
+
+```sh
+cmake --preset core
+python3 analysis/qa_harness/oracle_evidence.py build/core/oracle-captures.tsv \
+  --with-certification --check > build/core/oracle-retention.json
+```
+
+Exit 1 reports absent inputs, including missing manifests or plans.
+Exit 2 reports unreadable or invalid metadata. Check the JSON in both
+cases. With `jq` these lookups show the two runs for a repeat and the
+consumers of one run. Replace the example run ID with the directory name
+you are checking.
+
+```sh
+report=build/core/oracle-retention.json
+jq '.tests["state-oracle-local-repeat-n1"][] as $c | .captures[$c]' "$report"
+jq -r --arg id 'RUN-ID' '.captures as $c | .tests | to_entries[] |
+  select(any(.value[]; ($c[.].runner // "") | endswith("/" + $id))) | .key' "$report"
+```
+
+The report covers comparisons that need the follow-up logs. Other evidence
+can still be in use. **Absence from the report is no permission to delete.**
+Reconfigure after restoring or moving captures or logs. CMake omits only
+comparisons with unavailable inputs. Remaining media or interpreter checks
+can still skip with 77. An omission is unverified. Empty or changed logs
+still reach the normal validators. A metadata error does not suppress a
+test. The unfiltered suite below always checks
+its full registry, independent of CTest selection.
 
 ### Run a comparison suite
 
@@ -4087,6 +4181,18 @@ game with a virtual SDL gamepad only. `--suite image --iso IMAGE` (X11) gives
 the container a copy of the disc image and no disc: setup refuses broken
 images, takes the good one through the system's file dialog (Zenity, or Wine's
 own), installs and repairs from it, and the game then plays without it.
+`--suite standalone-update` takes the folder from
+`packaging/make-upgrade-releases.sh` (A from the v0.3.0 tag, B from this
+source, both with test keys): the 0.3.0 setup installs A, the 0.3.0
+launcher refuses an altered B package and returns from a B launcher that
+cannot start, then updates to B by itself. The new launcher must restore the
+feature list, keep the Classic save byte for byte, default to separate
+Enhanced progress, open the Classic save only after *Share Classic*, reopen
+the untouched Enhanced save after *Separate*, open the signed release page of a later
+offer with *What's new* (traced, so no browser starts), and go back to 0.3.0
+offline.
+See [RELEASING.md](RELEASING.md#updates-from-the-previous-release) for the
+check with the published download.
 `--keep` leaves the resulting installation in the output folder.
 
 For the Windows packages, build the desktop image with `--build-arg WINE=1`

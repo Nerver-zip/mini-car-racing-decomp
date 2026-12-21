@@ -1,4 +1,5 @@
 #include "fixtures.hpp"
+#include "mcr/launcher/installation.hpp"
 
 #include "miniz.h"
 
@@ -75,6 +76,60 @@ int main() {
     check(get(package) == get(again), "reproducible package");
     const auto manifest = read_package({package});
     check(manifest.version == "1.0.0" && manifest.files.size() == 3, "manifest round trip");
+    check(!manifest.features_declared && manifest.features.empty(),
+          "older packages describe Classic-only compatibility");
+    Manifest enhanced = manifest;
+    enhanced.features_declared = true;
+    enhanced.features = {"gamepad", "steering", "pedals", "vibration", "future-feature"};
+    const auto enhanced_text = format_manifest(enhanced);
+    const auto enhanced_round_trip = parse_manifest(enhanced_text);
+    check(enhanced_round_trip.features_declared &&
+              enhanced_round_trip.features == enhanced.features,
+          "declared and unknown feature identifiers survive package metadata");
+    enhanced.features.clear();
+    check(parse_manifest(format_manifest(enhanced)).features_declared,
+          "an empty feature list still declares the Enhanced framework");
+    refuses(Kind::untrusted, "duplicate feature identifier", [&] {
+        auto broken = manifest;
+        broken.features_declared = true;
+        broken.features = {"gamepad", "gamepad"};
+        (void)parse_manifest(format_manifest(broken));
+    });
+
+    PackageSpec capable_spec;
+    capable_spec.version = "1.0.1";
+    capable_spec.features_declared = true;
+    capable_spec.features = {"gamepad", "steering", "future-feature"};
+    const auto capable_package = make_package(folder.path / "capable", fake_game(), capable_spec);
+    const auto install_root = folder.path / "feature-install";
+    auto installation = Installation::create(install_root);
+    const auto feature_probe = [](const fs::path &) {
+        return std::string("{\"component\":\"game\",\"version\":\"1.0.1\",\"target\":\"") +
+               std::string(mcr::build_target()) +
+               "\",\"features\":[\"gamepad\",\"steering\",\"future-feature\"],"
+               "\"lan\":{\"rules\":7,\"protocol\":3,\"arithmetic\":\"00ff\"}}";
+    };
+    installation.add({capable_package}, feature_probe, progress);
+    const auto *installed_capable = installation.record().find(Component::game, "1.0.1");
+    check(installed_capable && installed_capable->features_declared &&
+              installed_capable->features == capable_spec.features,
+          "installed feature metadata matches the probed game");
+    const auto record_round_trip = parse_record(format_record(installation.record()));
+    check(record_round_trip.find(Component::game, "1.0.1")->features == capable_spec.features,
+          "feature metadata survives install record round trip");
+
+    auto mismatch_spec = capable_spec;
+    mismatch_spec.version = "1.0.2";
+    const auto mismatch_package =
+        make_package(folder.path / "mismatch", fake_game(), mismatch_spec);
+    const auto mismatch_probe = [](const fs::path &) {
+        return std::string("{\"component\":\"game\",\"version\":\"1.0.2\",\"target\":\"") +
+               std::string(mcr::build_target()) +
+               "\",\"features\":[\"gamepad\"],\"lan\":{\"rules\":7,\"protocol\":3,"
+               "\"arithmetic\":\"00ff\"}}";
+    };
+    refuses(Kind::health, "manifest capabilities must match the executable",
+            [&] { installation.add({mismatch_package}, mismatch_probe, progress); });
     extract_package({package}, manifest, folder.path / "out", progress);
     check(damaged_files(manifest, folder.path / "out", progress).empty(), "extracted files");
 #ifndef _WIN32

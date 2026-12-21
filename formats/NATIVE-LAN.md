@@ -1,5 +1,5 @@
 ---
-title: "Native LAN protocol v1"
+title: "Native LAN protocol v3"
 summary: "Native game commands, bounded framing, peer lifetime, lockstep windows and result agreement."
 category: specification
 status: in-progress
@@ -9,7 +9,7 @@ tags:
   - multiplayer
 ---
 
-# Native LAN protocol v1
+# Native LAN protocol v3
 
 This protocol is for native ports of the game. The
 [reference pair](../analysis/evidence/MCR-16-NETWORK.md) motivated
@@ -28,12 +28,12 @@ Reject control characters, line and paragraph separators, overlong
 encodings, surrogates, directional overrides and malformed sequences.
 Counts are u8. No alignment, implicit lengths or trailing bytes.
 The [independent fixtures](../tests/lan/lan_protocol_test.cpp) include a
-UTF-8 Hello and a full input window.
+UTF-8 Hello, a full analog input window and every invalid command field.
 
 | Offset | Width | Field |
 | --- | --- | --- |
 | 0 | 4 | ASCII MCRL |
-| 4 | 2 | Discovery version 1 on UDP, session protocol version 2 on TCP (MCR-18; version 1 before) |
+| 4 | 2 | Discovery version 1 on UDP, session protocol version 3 on TCP (MCRE-01 follow-up; 2 since MCR-18, 1 before) |
 | 6 | 2 | Total frame length, 30 through 2,048 bytes inclusive |
 | 8 | 1 | Kind from the table below |
 | 9 | 1 | Reserved zero |
@@ -54,11 +54,11 @@ local seat ordinal, label, original profile slot and current grid position.
 
 | Kind | Name | Body in order |
 | --- | --- | --- |
-| 1 | Hello | Compatibility, u64 arithmetic fingerprint (protocol 2), count 1 through 4, seats |
+| 1 | Hello | Compatibility, u64 arithmetic fingerprint, game version string, count 1 through 4, seats |
 | 2 | State | u32 recipient, Room |
 | 3 | Request | u32 revision, u8 operation, u32 driver, u8 value, u8 category, text up to 49 bytes |
 | 4 | Loaded | u64 frozen setup digest |
-| 5 | Input | u32 first tick divisible by 4, eight u16 game commands |
+| 5 | Input | u32 first tick divisible by 4, eight commands of u8 flags, i16 steering, i16 throttle |
 | 6 | Bundle | Input, u8 retirement mask by participant |
 | 7 | Check | u32 first tick, four u64 shared state digests |
 | 8 | Vote | u32 end of last window, u64 settlement digest |
@@ -66,6 +66,28 @@ local seat ordinal, label, original profile slot and current grid position.
 | 10 | Ping | Empty |
 | 11 | Query | u32 nonce |
 | 12 | Listing | u32 nonce, Compatibility, host name, mode, u8 humans, u16 TCP port, u16 session protocol version |
+
+## Compatibility limits
+
+TCP sessions use protocol version 3. No earlier protocol can join or host a
+version 3 session, and version 3 has no fallback to the digital commands of
+version 2: the stream reader refuses a frame with another version as
+incompatible. UDP discovery remains version 1, so the browser still lists a
+session of another protocol and shows "Older game version (network 2)" or
+"Newer game version (network N)" instead of joining. Protocol 3 is a
+native-to-native format. It makes no claim of compatibility with earlier
+native LAN releases or with the original game's DirectPlay sessions.
+
+Players must also run the same game release. Hello carries the exact
+`game_version()` string (for example `0.4.0`): 1 through 32 bytes of ASCII
+letters, digits, `.`, `+` and `-`. The host compares it before rules,
+features, content and arithmetic, and refuses any difference with Bye
+reason `version`: "The other computer runs a different game version." The
+guest shows that reason in the joining dialog before the lobby, so no race,
+garage or results state is shared. A Listing carries no release, so two
+builds of the same protocol but different releases are listed normally and
+refused at Join. The build revision (commit) is not compared: it is
+diagnostic, and two packages of one release interoperate.
 
 Compatibility is u32 rules, u32 feature bits and u64 game content
 fingerprint. Rules version 2 adds Fun matches to the original native
@@ -78,8 +100,8 @@ simulation with the [deterministic math](../include/mcr/simulation/deterministic
 which changes rounding relative to version 5. Match data and
 rules exactly before admission. The receiver checks required feature bits.
 
-Protocol 2 Hello appends the u64 arithmetic fingerprint after the
-Compatibility block: `dmath::arithmetic_fingerprint()`, FNV-1a 64 over the
+Hello appends the u64 arithmetic fingerprint, then the game version string,
+after the Compatibility block. The fingerprint is `dmath::arithmetic_fingerprint()`, FNV-1a 64 over the
 simulation's own results for a fixed set of double, float and long double
 operations, including the x87 FSIN, FCOS, FPTAN and FPATAN results on x86.
 The host refuses a different value with `rules` ("Different simulation
@@ -164,7 +186,7 @@ the results advance independently per peer.
 
 Game tick zero begins each new race. The simulation clock runs at 120 Hz.
 One game command covers four consecutive ticks. Each peer can offer at
-most two windows ahead of consumption. A peer supplies nonzero masks
+most two windows ahead of consumption. A peer supplies non-empty commands
 only for its own live human rows. The host issues one ordered Bundle
 after all connected peers have provided the corresponding Input. A
 missing window blocks progress. The receiver checks that its own input
@@ -173,14 +195,63 @@ windows with their original retirement masks before displaying the panel.
 A finish in that prefix takes precedence over the pause. Commands for dropped and surrendered drivers are
 retired explicitly in new windows.
 
-Each live human normally supplies the keys as a mask. Bits in order
-from 0 to 8 are forward, reverse, left, right, three front channels,
-extra and rear. Zero releases all keys. The standalone value 0x200
-means retain the previously latched controls for one window. Reject
-all larger values. Reference replays use this command when a verified
-original queue group omits a human seat. This lets throttle decay, for
-example on an oil patch. The live sender always transmits a fresh key
-sample. A timeout never synthesizes a retain command.
+### Commands
+
+Each row of an Input or Bundle is five bytes: u8 flags, i16 steering and
+i16 throttle, little endian. Flags bits 0 through 4 are the three front
+channels, extra and rear actions. Bit 7 is retain. Bits 5 and 6 must be
+zero. Steering is negative left and positive right. Throttle is positive
+forward and negative brake or reverse. Both axes are integers in
+[-1024, 1024]; the receiver rejects any other value as a framing error,
+which ends the connection. An Input frame is 30 + 4 + 8 × 5 = 74 bytes and
+a Bundle 75 bytes.
+
+Retain (flags `0x80` with zero actions and zero axes) keeps the previously
+latched controls for one window. Any other combination with bit 7 is
+invalid. Reference replays use this command when a verified original queue
+group omits a human seat. This lets throttle decay, for example on an oil
+patch. The live sender always transmits a fresh sample. A timeout never
+synthesizes a retain command. An empty command (all zero) releases all
+controls. A peer supplies non-empty commands only for its own live human
+rows.
+
+**Quantization.** The sender resolves each local seat with the same code
+as offline Enhanced and Classic play (`resolve_player_vehicle_input`):
+keyboard bindings and, when that player's `gamepad` feature is on, the
+assigned controller. Per-player `steering` and `pedals` features decide
+whether that controller contributes proportional values or thresholded
+digital directions, exactly as offline. Opposing pedals and keys resolve
+before transmission, so the wire carries their net value. The resolved
+floats are then quantized by `lan::quantize`: non-finite values become 0,
+values clamp to [-1, 1], and `std::round(value × 1024)` rounds half away
+from zero. The step is 1/1024 (about 0.001); a digital key maps to exactly
+0 or ±1024, so a keyboard driver's command is bit-identical to the
+protocol 2 key mask decoded by the previous release. Controller weapon
+buttons pass as the same action bits as their keys.
+
+**Application.** Every peer, the sender included, applies the transmitted
+integers, never its local float sample: `lan::controls` divides each axis
+by 1024. The divisor is a power of two, so every value is exactly
+representable in binary32 and identical on every processor; the earlier
+arithmetic fingerprint still guards the simulation. The value of a window
+applies to all four of its ticks and changes only at the window boundary.
+A local change inside a window is seen at the next sample, never
+interpolated. The simulation receives the same `OriginalVehicleInput`
+structure as offline play, so the race rules see analog values exactly as
+the offline Enhanced experience produces them. Commands enter the
+settlement and Check digests as flags, steering and throttle.
+
+**Timing.** The local seat is sampled once per window when its Input is
+offered, at most two windows ahead of consumption, as in protocol 2. Input
+devices, bindings and Enhanced preferences stay private to each computer
+and are never negotiated: a keyboard driver, a digital controller and an
+analog controller can share a race. A disconnected controller contributes
+nothing, and lost focus clears the keyboard and controller state, as offline.
+
+**Journal.** `MCR_LAN_JOURNAL` writes `MCRJ2`: I and W lines carry three
+integers per row (flags, steering, throttle) instead of one mask. The
+[journal checker](../analysis/qa_harness/lan_journal.py) reads both MCRJ1
+recordings and MCRJ2.
 
 Digests use FNV-1a 64 over explicit little-endian fields. Floating point
 values are represented by IEEE binary32 or binary64 bits. Strings in

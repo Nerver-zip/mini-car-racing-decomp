@@ -5,6 +5,7 @@
 #include "mcr/app/frontend_compose.hpp"
 #include "mcr/app/frontend_navigation.hpp"
 #include "mcr/render/frontend_canvas.hpp"
+#include "mcr/platform/sdl_gamepads.hpp"
 
 #include <algorithm>
 #include <utility>
@@ -36,6 +37,152 @@ bool pointer_in_control(SDL_FPoint point, render::FrontendRect rect) noexcept {
 }
 
 } // namespace
+
+bool Menu::controller_move(GamepadAction action, bool repeat) {
+    if (state.binding_capture_index < state.driver_bindings.size()) return false;
+    const auto controls = frontend_controls(state);
+    const bool driver_list = state.screen == FrontendScreen::drivers ||
+                             state.screen == FrontendScreen::driver_picker;
+    const bool on_list = driver_list && focused >= 0 &&
+        static_cast<std::size_t>(focused) < controls.size() &&
+        frontend_list_row(state, controls[static_cast<std::size_t>(focused)]);
+    if (on_list && (action == GamepadAction::menu_up || action == GamepadAction::menu_down)) {
+        // The original list has a single tab stop. Use its existing row
+        // actions to move the visible highlight, keeping the list in focus.
+        const int row = state.screen == FrontendScreen::drivers ? state.drivers_row
+                                                                : state.selected_driver_slot;
+        const int next = row + (action == GamepadAction::menu_up ? -1 : 1);
+        if (next >= 0 && next < static_cast<int>(state.driver_names.size())) {
+            activate_control(controls.at(static_cast<std::size_t>(next)), std::nullopt);
+            focused = 0;
+            return true;
+        }
+    }
+
+    if (focused >= 0 && static_cast<std::size_t>(focused) < controls.size()) {
+        const auto &control = controls[static_cast<std::size_t>(focused)];
+        const bool toward_left = action == GamepadAction::menu_left;
+        const bool toward_right = action == GamepadAction::menu_right;
+        if ((toward_left || toward_right) && control.slider) {
+            step_frontend_option_slider(state, *control.slider, toward_left ? -1 : 1);
+            if (state.lan.live) (void)network.menu.options(state, network.session);
+            return true;
+        }
+        if ((toward_left || toward_right) &&
+            control.action == FrontendAction::options_volume_set) {
+            const int delta = toward_left ? -16 : 16;
+            const auto next = static_cast<std::uint8_t>(std::clamp<int>(
+                static_cast<int>(state.pending_sound_volume) + delta, 0, 255));
+            (void)set_frontend_sound_volume(state, next);
+            state.preview_sound_volume = next;
+            return true;
+        }
+    }
+
+    const auto row = focused >= 0 && static_cast<std::size_t>(focused) < controls.size()
+        ? gamepad_garage_row(state, controls[static_cast<std::size_t>(focused)].action, action)
+        : std::nullopt;
+    SDL_KeyboardEvent event{};
+    event.type = SDL_EVENT_KEY_DOWN;
+    event.repeat = repeat;
+    switch (action) {
+    case GamepadAction::menu_up: event.key = SDLK_UP; event.scancode = SDL_SCANCODE_UP; break;
+    case GamepadAction::menu_down: event.key = SDLK_DOWN; event.scancode = SDL_SCANCODE_DOWN; break;
+    case GamepadAction::menu_left: event.key = SDLK_LEFT; event.scancode = SDL_SCANCODE_LEFT; break;
+    case GamepadAction::menu_right: event.key = SDLK_RIGHT; event.scancode = SDL_SCANCODE_RIGHT; break;
+    default: return false;
+    }
+    if (row) {
+        const auto target = std::ranges::find(controls, *row, &FrontendControl::action);
+        if (target != controls.end()) {
+            focused = static_cast<int>(target - controls.begin());
+            play_sound(media.focus_sound);
+        }
+    } else {
+        key_down(event);
+    }
+    // Hit areas such as garage shelves have no focused button art. Use the
+    // existing in-game pointer and price line to show which item will act.
+    mouse.reset();
+    controller_pointer = false;
+    if (focused >= 0 && static_cast<std::size_t>(focused) < controls.size()) {
+        const auto &target = controls[static_cast<std::size_t>(focused)];
+        if (target.kind == FrontendWidgetKind::hidden || target.slider ||
+            target.action == FrontendAction::options_volume_set) {
+            const auto &r = target.bounds;
+            mouse = std::pair{r.x + r.width / 2, r.y + r.height / 2};
+            controller_pointer = true;
+        }
+        if (state.screen == FrontendScreen::championship_garage && !state.funds_dialog_open) {
+            garage_hover = focused;
+            (void)hover_frontend_garage(state, target.action);
+        }
+    }
+    return true;
+}
+
+bool Menu::controller_activate(bool cancel) {
+    if (cancel && state.binding_capture_index < state.driver_bindings.size()) {
+        state.binding_capture_index = 0xffU;
+        cancel_presses();
+        return true;
+    }
+    if (state.binding_capture_index < state.driver_bindings.size()) return false;
+    if (cancel) {
+        if (const auto action = gamepad_back_button(state)) {
+            const auto controls = frontend_controls(state);
+            const auto target = std::ranges::find(controls, *action, &FrontendControl::action);
+            if (target != controls.end()) {
+                activate_control(*target, std::nullopt);
+                return true;
+            }
+        }
+        SDL_KeyboardEvent event{};
+        event.type = SDL_EVENT_KEY_DOWN;
+        event.key = SDLK_ESCAPE;
+        event.scancode = SDL_SCANCODE_ESCAPE;
+        key_down(event);
+        return true;
+    }
+
+    const auto controls = frontend_controls(state);
+    if (focused >= 0 && static_cast<std::size_t>(focused) < controls.size()) {
+        const auto &control = controls[static_cast<std::size_t>(focused)];
+        if (frontend_list_row(state, control)) {
+            focused = state.screen == FrontendScreen::driver_picker
+                          ? frontend_default_focus(state, controls)
+                          : step_frontend_control_focus(controls, focused, 1);
+            return true;
+        }
+        // Enter sends a click at the slider minimum in the original. A
+        // controller has already set the value with left/right.
+        if (control.slider || control.action == FrontendAction::options_volume_set) {
+            focused = step_frontend_control_focus(controls, focused, 1);
+            mouse.reset();
+            return true;
+        }
+    }
+    SDL_KeyboardEvent down{};
+    down.type = SDL_EVENT_KEY_DOWN;
+    down.key = SDLK_RETURN;
+    down.scancode = SDL_SCANCODE_RETURN;
+    key_down(down);
+    (void)release_enter();
+    return true;
+}
+
+bool Menu::poll_gamepad_navigation() {
+    if (!runtime.effective[Feature::gamepad] || !gamepads || !gamepad_focused) return false;
+    const auto press = navigation.sample(runtime.players, gamepads->poll(runtime.players),
+                                         std::chrono::steady_clock::now());
+    if (!press) return false;
+    switch (press->action) {
+    case GamepadAction::confirm: return controller_activate(false);
+    case GamepadAction::cancel: return controller_activate(true);
+    case GamepadAction::pause: return false;
+    default: return controller_move(press->action, press->repeat);
+    }
+}
 
 void Menu::activate_control(const FrontendControl &control, std::optional<float> pointer_x) {
     if (!control.enabled) return;
@@ -82,6 +229,7 @@ void Menu::activate_control(const FrontendControl &control, std::optional<float>
                       transition.effect == FrontendEffect::launch_championship;
         quit_process = transition.effect == FrontendEffect::quit_application;
     }
+    if (transition.from != transition.to) navigation.reset();
     // Selector 6 constructs CPU rows on entering vehicle selection
     // (0x4191a7..2b2). They belong to the roster, across course picks.
     if (transition.from == FrontendScreen::versus_options &&
@@ -101,8 +249,9 @@ void Menu::activate_control(const FrontendControl &control, std::optional<float>
         auto &remaining = state.post_race.ending_playbacks;
         while (remaining > 0) {
             --remaining;
-            if (play_native_championship_ending(screen, audio_backend, media.dat_path,
-                                                state.sound_volume) == IntroEnd::quit) {
+            const auto ending = play_native_championship_ending(
+                screen, audio_backend, media.dat_path, state.sound_volume, &runtime, gamepads);
+            if (ending == IntroEnd::quit) {
                 quit_process = true;
                 return;
             }
@@ -157,7 +306,14 @@ bool Menu::handle_event(SDL_Event &event) {
                          event.button.button == SDL_BUTTON_LEFT;
     if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST ||
         ((enter_up || left_up) && SDL_GetKeyboardFocus() != window)) {
+        gamepad_focused = false;
+        navigation.reset();
         cancel_presses();
+        return true;
+    }
+    if (event.type == SDL_EVENT_WINDOW_FOCUS_GAINED) {
+        gamepad_focused = true;
+        navigation.reset();
         return true;
     }
     if (event.type == SDL_EVENT_WINDOW_EXPOSED || event.type == SDL_EVENT_WINDOW_RESIZED)

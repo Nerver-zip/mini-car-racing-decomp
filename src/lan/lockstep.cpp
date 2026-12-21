@@ -6,11 +6,11 @@
 
 namespace mcr::lan {
 namespace {
-bool owned(const Room &room, PeerId peer, const Buttons &buttons) noexcept {
-    for (std::size_t i = 0; i < buttons.size(); ++i) {
-        if (!buttons[i])
+bool owned(const Room &room, PeerId peer, const Commands &commands) noexcept {
+    for (std::size_t i = 0; i < commands.size(); ++i) {
+        if (commands[i].empty())
             continue;
-        if (!valid_command(buttons[i]) || i >= room.drivers.size() ||
+        if (!valid(commands[i]) || i >= room.drivers.size() ||
             room.drivers[i].peer != peer || !room.drivers[i].active)
             return false;
     }
@@ -102,10 +102,10 @@ bool Session::needs_input() const noexcept {
     return phase() == Phase::racing && stats_.offered < stats_.consumed + lead;
 }
 
-bool Session::submit(Buttons buttons) {
-    if (!needs_input() || !owned(room_, id_, buttons))
+bool Session::submit(Commands commands) {
+    if (!needs_input() || !owned(room_, id_, commands))
         return false;
-    const Input input{stats_.offered, buttons};
+    const Input input{stats_.offered, commands};
     if (hosting()) {
         if (!collect(id_, input))
             return false;
@@ -121,7 +121,7 @@ bool Session::collect(PeerId peer, const Input &input) {
     if (phase() != Phase::racing && phase() != Phase::paused && phase() != Phase::settling)
         return false;
     auto &ch = channels_.at(peer);
-    if (ch.vote || !owned(room_, peer, input.buttons) ||
+    if (ch.vote || !owned(room_, peer, input.commands) ||
         input.tick != stats_.published + ticks_per_input * ch.inputs.size() ||
         ch.inputs.size() >= lead / ticks_per_input)
         return false;
@@ -145,7 +145,7 @@ void Session::distribute() {
             if (d.surrendered || !d.active || !room_.connected(d.peer))
                 bundle.surrendered |= static_cast<std::uint8_t>(1U << i);
             else
-                bundle.input.buttons[i] = channels_.at(d.peer).inputs.front().buttons[i];
+                bundle.input.commands[i] = channels_.at(d.peer).inputs.front().commands[i];
         }
         for (auto &[peer, ch] : channels_) {
             ch.inputs.pop_front();
@@ -165,20 +165,20 @@ bool Session::deliver(const Bundle &bundle) {
         stats_.published >= stats_.offered + (hosting() ? ticks_per_input : 0) ||
         (bundle.surrendered >> room_.drivers.size()))
         return false;
-    for (std::size_t i = 0; i < bundle.input.buttons.size(); ++i) {
+    for (std::size_t i = 0; i < bundle.input.commands.size(); ++i) {
         if (i >= room_.drivers.size()) {
-            if (bundle.input.buttons[i])
+            if (!bundle.input.commands[i].empty())
                 return false;
             continue;
         }
         const auto &d = room_.drivers[i];
         const bool retired = (bundle.surrendered & (1U << i)) != 0;
         if (retired != (d.surrendered || !d.active || !room_.connected(d.peer)) ||
-            (retired && bundle.input.buttons[i]))
+            (retired && !bundle.input.commands[i].empty()))
             return false;
         if (!hosting() && d.peer == id_ && !retired) {
             const auto &queued = channels_.at(host_id).inputs;
-            if (queued.empty() || queued.front().buttons[i] != bundle.input.buttons[i]) {
+            if (queued.empty() || queued.front().commands[i] != bundle.input.commands[i]) {
                 stats_.mismatch = bundle.input.tick;
                 leave(Reason::desync);
                 return false;

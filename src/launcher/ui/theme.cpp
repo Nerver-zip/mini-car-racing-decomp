@@ -7,6 +7,8 @@
 #include "imgui_internal.h"
 #include "imgui_stdlib.h"
 
+#include <SDL3/SDL_misc.h>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -33,7 +35,7 @@ constexpr Palette contrast{IM_COL32(0, 0, 0, 255),          IM_COL32(0, 0, 0, 25
 Look current;
 std::array<ImFont *, 4> fonts{};
 std::filesystem::path trace_file;
-std::string trace_lines, trace_last;
+std::string trace_lines, trace_last, trace_opened;
 
 ImVec4 vec(ImU32 color, float alpha = 1.0F) {
     auto result = ImGui::ColorConvertU32ToFloat4(color);
@@ -137,6 +139,8 @@ void apply(const Look &wanted) {
     set(ImGuiCol_Header, c.raised);
     set(ImGuiCol_HeaderHovered, mix(c.raised, c.text, 0.12F));
     set(ImGuiCol_HeaderActive, c.line);
+    set(ImGuiCol_SliderGrab, c.accent);
+    set(ImGuiCol_SliderGrabActive, c.text);
     set(ImGuiCol_ScrollbarBg, c.ground, 0);
     set(ImGuiCol_ScrollbarGrab, c.line);
     set(ImGuiCol_ScrollbarGrabHovered, c.muted);
@@ -307,9 +311,11 @@ bool toggle(const char *label, bool *value, const char *help) {
     const auto min = ImGui::GetItemRectMin(), max = ImGui::GetItemRectMax();
     auto *draw = ImGui::GetWindowDrawList();
     const ImVec2 a{min.x, (min.y + max.y - box) / 2}, b{a.x + box, a.y + box};
-    draw->AddRectFilled(a, b, *value ? c.accent : c.panel, px(3));
+    const bool enabled = !(ImGui::GetItemFlags() & ImGuiItemFlags_Disabled);
+    const auto checked = enabled ? c.accent : c.muted;
+    draw->AddRectFilled(a, b, *value ? checked : c.panel, px(3));
     draw->AddRect(a, b,
-                  *value                   ? c.accent
+                  *value                   ? checked
                   : ImGui::IsItemHovered() ? c.text
                                            : c.muted,
                   px(3), std::max(1.0F, px(1.5F)));
@@ -319,11 +325,11 @@ bool toggle(const char *label, bool *value, const char *help) {
                                {a.x + box * 0.80F, a.y + box * 0.28F}};
         draw->AddPolyline(mark, 3, c.on_accent, px(3));
     }
-    draw->AddText({b.x + px(12), (min.y + max.y - size.y) / 2}, c.text, label);
+    draw->AddText({b.x + px(12), (min.y + max.y - size.y) / 2}, enabled ? c.text : c.muted, label);
     if (ImGui::IsItemHovered())
         ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
     focus_ring(min, max, px(3));
-    trace(*value ? "toggle-on" : "toggle-off", label, min, max, true);
+    trace(*value ? "toggle-on" : "toggle-off", label, min, max, enabled);
     if (help) {
         ImGui::Indent(box + px(12));
         paragraph(help, c.muted);
@@ -363,10 +369,41 @@ bool choices(const char *label, const char *const *names, int count, int *select
         if (ImGui::IsItemHovered())
             ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
         focus_ring(min, max, px(4));
-        trace(on ? "choice-on" : "choice", names[i], min, max, true);
+        trace(on ? "choice-on" : "choice", names[i], min, max,
+              !(ImGui::GetItemFlags() & ImGuiItemFlags_Disabled));
     }
     ImGui::PopID();
     return changed;
+}
+
+namespace {
+bool value_slider(const char *label, ImGuiDataType type, void *value, const void *low,
+                  const void *high, const char *format) {
+    const float width = std::min(px(580), ImGui::GetContentRegionAvail().x);
+    const bool inline_label = width > px(325);
+    if (inline_label) ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(label);
+    if (inline_label) ImGui::SameLine(0, std::max(px(12), px(168) - ImGui::GetItemRectSize().x));
+    ImGui::PushID(label);
+    ImGui::SetNextItemWidth(std::min(ImGui::GetContentRegionAvail().x,
+                                    inline_label ? width - px(168) : width));
+    const bool changed = ImGui::SliderScalar("##value", type, value, low, high, format,
+                                             ImGuiSliderFlags_AlwaysClamp);
+    focus_ring(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), px(4));
+    trace("slider", label, ImGui::GetItemRectMin(), ImGui::GetItemRectMax(),
+          !(ImGui::GetItemFlags() & ImGuiItemFlags_Disabled));
+    ImGui::PopID();
+    return changed;
+}
+} // namespace
+
+bool slider(const char *label, float *value, float low, float high) {
+    return value_slider(label, ImGuiDataType_Float, value, &low, &high, "%.2f");
+}
+
+bool percentage(const char *label, int *value) {
+    constexpr int low = 0, high = 100;
+    return value_slider(label, ImGuiDataType_S32, value, &low, &high, "%d%%");
 }
 
 bool path_field(const char *label, std::string *path, float width) {
@@ -388,6 +425,24 @@ void field_label(const char *text, const char *help) {
     }
     if (help)
         paragraph(help, colors().muted);
+}
+
+void fact(const char *label, const std::string &value, ImU32 color) {
+    {
+        const Text font(Font::body, 17);
+        ImGui::PushStyleColor(ImGuiCol_Text, colors().muted);
+        ImGui::TextUnformatted(label);
+        ImGui::PopStyleColor();
+    }
+    ImGui::SameLine(px(170));
+    const Text font(Font::label, 17);
+    ImGui::PushTextWrapPos(0);
+    ImGui::PushStyleColor(ImGuiCol_Text, color ? color : colors().text);
+    ImGui::TextUnformatted(value.c_str());
+    ImGui::PopStyleColor();
+    ImGui::PopTextWrapPos();
+    trace("fact", std::string(label) + ": " + value, ImGui::GetItemRectMin(),
+          ImGui::GetItemRectMax(), true);
 }
 
 void separator() {
@@ -451,9 +506,21 @@ void trace(std::string_view kind, std::string_view label, ImVec2 min, ImVec2 max
     trace_lines += line.str() + '\n';
 }
 
+bool open_url(const std::string &url) {
+    // A traced launcher is under test: it records the address, as an
+    // "opened" line in every later frame, and starts no other program.
+    if (!trace_file.empty()) {
+        trace_opened = url;
+        return true;
+    }
+    return SDL_OpenURL(url.c_str());
+}
+
 void trace_frame(std::string_view page, float pixels_per_point) {
     if (trace_file.empty())
         return;
+    if (!trace_opened.empty())
+        trace("opened", trace_opened, {}, {}, true);
     auto text = "page\t" + std::string(page) + "\t" + std::to_string(pixels_per_point) + '\n' +
                 std::exchange(trace_lines, {});
     if (text == trace_last)

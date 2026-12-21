@@ -2,6 +2,7 @@
 
 #include "mcr/app/championship_input.hpp"
 #include "mcr/app/championship_session.hpp"
+#include "mcr/app/enhancements.hpp"
 #include "mcr/app/frontend_state.hpp"
 #include "mcr/app/fun_loadout.hpp"
 #include "mcr/lan/session.hpp"
@@ -100,6 +101,7 @@ struct RaceLaunch {
     // Value-initialized launches use the frontend default, Good.
     CarGraphicsQuality car_graphics{CarGraphicsQuality::good};
     bool realistic_car_shadow{};
+    RuntimeEnhancements runtime{};
     FrontendRaceRecord record;
 
     [[nodiscard]] bool fun() const noexcept { return record.fun_session.has_value(); }

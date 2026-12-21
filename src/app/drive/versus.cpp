@@ -127,6 +127,8 @@ void DriveLoop::sample_offline_grid(simulation::OriginalVehicleInput &input) {
     const auto first_local =
         mcr::app::championship_local_race_row(owners, versus->size());
     if (!first_local) {
+        // `input` is already composed from the P1 keyboard and gamepad by
+        // read_controls. Resolving it again would double partial axes.
         race_inputs[0].input = input;
     } else if (championship_input_sample_tick(versus->tick())) {
         // All seats use the same keyboard snapshot at the same race tick.
@@ -153,6 +155,13 @@ void DriveLoop::sample_offline_grid(simulation::OriginalVehicleInput &input) {
         (void)sample_championship_local_inputs(
             versus->tick(), std::span(held).first(n), owners,
             race.options.championship_bindings, race_inputs);
+        for (const auto &owner : owners) {
+            if (owner.race_row == championship_no_driver || owner.race_row >= versus->size())
+                continue;
+            auto &request = race_inputs[owner.race_row];
+            request.input = resolve_player_vehicle_input(
+                player_input_for_row(owner.race_row, request.input));
+        }
         // The low mask belongs to keyboard zero, even if that driver has
         // been eliminated. Other survivors keep the keys sampled above.
         if (!race.script.inputs.empty()) {

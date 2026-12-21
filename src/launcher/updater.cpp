@@ -22,11 +22,15 @@ bool usable(const Release &release, const UpdateContext &context) {
     return release.target == context.target && release.revoked.empty();
 }
 
-// The newest launcher that is newer than the running one.
-std::optional<Release> newest_launcher(const Feed &feed, const UpdateContext &context) {
-    for (auto &release : releases_for(feed, Component::launcher, context.target))
-        if (usable(release, context) && older(context.launcher_version, release.version))
+// Exclude failed trials before choosing a game that depends on the launcher.
+std::optional<Release> newest_launcher(const Feed &feed, const Record &record,
+                                       const UpdateContext &context) {
+    for (auto &release : releases_for(feed, Component::launcher, context.target)) {
+        const auto *installed = record.find(Component::launcher, release.version);
+        if (usable(release, context) && older(context.launcher_version, release.version) &&
+            (!installed || installed->health != Health::failed))
             return release;
+    }
     return std::nullopt;
 }
 
@@ -129,7 +133,7 @@ std::vector<Release> releases_for(const Feed &feed, Component component, std::st
 
 UpdatePlan plan_update(const Feed &feed, const Record &record, const UpdateContext &context) {
     UpdatePlan plan;
-    plan.launcher = newest_launcher(feed, context);
+    plan.launcher = newest_launcher(feed, record, context);
     const auto manager = plan.launcher ? plan.launcher->version : context.launcher_version;
     for (const auto &release : releases_for(feed, Component::game, context.target)) {
         if (!older(record.game.active, release.version))
@@ -140,29 +144,20 @@ UpdatePlan plan_update(const Feed &feed, const Record &record, const UpdateConte
         const auto *installed = record.find(Component::game, release.version);
         if (installed && installed->health == Health::failed)
             continue;
-        if (older(manager, release.min_launcher)) {
+        if (auto problem = launcher_requirement(manager, release.version, release.min_launcher);
+            !problem.empty()) {
             if (plan.blocked.empty())
-                plan.blocked = "Version " + release.version + " needs launcher " +
-                               release.min_launcher + ", which is not available yet.";
+                plan.blocked = problem + " You can keep playing or run a newer setup program.";
             continue;
         }
         plan.game = release;
         break;
-    }
-    if (plan.launcher) {
-        const auto *installed = record.find(Component::launcher, plan.launcher->version);
-        if (installed && installed->health == Health::failed) {
-            plan.launcher.reset();
-            if (plan.game && older(context.launcher_version, plan.game->min_launcher))
-                plan.game.reset();
-        }
     }
     return plan;
 }
 
 UpdatePlan plan_version(const Feed &feed, const Record &record, const UpdateContext &context,
                         const std::string &version) {
-    (void)record;
     UpdatePlan plan;
     for (const auto &release : releases_for(feed, Component::game, context.target))
         if (release.version == version && usable(release, context))
@@ -170,11 +165,11 @@ UpdatePlan plan_version(const Feed &feed, const Record &record, const UpdateCont
     if (!plan.game)
         throw LauncherError(Kind::other, "That version is not available.", version);
     if (older(context.launcher_version, plan.game->min_launcher)) {
-        plan.launcher = newest_launcher(feed, context);
-        if (!plan.launcher || older(plan.launcher->version, plan.game->min_launcher))
-            throw LauncherError(Kind::other, "Version " + version +
-                                                 " needs a newer launcher, which is not "
-                                                 "available yet.");
+        plan.launcher = newest_launcher(feed, record, context);
+        const auto manager = plan.launcher ? plan.launcher->version : context.launcher_version;
+        if (auto problem = launcher_requirement(manager, version, plan.game->min_launcher);
+            !problem.empty())
+            throw LauncherError(Kind::other, problem);
     }
     return plan;
 }
@@ -227,8 +222,8 @@ void fetch_plan(Installation &installation, const UpdatePlan &plan, const Update
     }
 }
 
-NextStep activate_plan(Installation &installation, const UpdatePlan &plan,
-                       const fs::path &profile) {
+NextStep activate_plan(Installation &installation, const UpdatePlan &plan, const fs::path &profile,
+                       const fs::path &other_profile) {
     auto &record = installation.record();
     if (plan.launcher && record.launcher.active != plan.launcher->version) {
         // Remember the second half before the first takes effect.
@@ -239,7 +234,7 @@ NextStep activate_plan(Installation &installation, const UpdatePlan &plan,
     if (!plan.game)
         return NextStep::done;
     try {
-        switch_game(installation, plan.game->version, profile);
+        switch_game(installation, plan.game->version, profile, other_profile);
     } catch (const LauncherError &error) {
         if (error.kind != Kind::busy)
             throw;
@@ -251,11 +246,15 @@ NextStep activate_plan(Installation &installation, const UpdatePlan &plan,
 }
 
 // By value: callers pass fields of the record that this function changes.
-void switch_game(Installation &installation, std::string version, const fs::path &profile) {
+void switch_game(Installation &installation, std::string version, const fs::path &profile,
+                 const fs::path &other_profile) {
     auto &record = installation.record();
     const auto *wanted = record.find(Component::game, version);
     if (!wanted)
         throw LauncherError(Kind::other, "That version is not installed.", version);
+    if (auto problem = launcher_requirement(record.launcher.active, version, wanted->min_launcher);
+        !problem.empty())
+        throw LauncherError(Kind::other, problem);
     if (!profile_compatible(profile, wanted->profile_schema))
         throw LauncherError(Kind::profile,
                             "Your drivers and saves were written by a newer version, which "
@@ -265,7 +264,7 @@ void switch_game(Installation &installation, std::string version, const fs::path
                                 "backup under Saves and try again.");
     if (installation.game_running())
         throw LauncherError(Kind::busy, "The game is running. The change waits until it ends.");
-    (void)back_up_profile(profile, record.game.active);
+    back_up_profiles(profile, other_profile, record.game.active);
     // Cleared together with the selection, in the same record.
     record.pending_game.clear();
     if (record.game.active == version) {

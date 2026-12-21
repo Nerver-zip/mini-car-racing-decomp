@@ -23,6 +23,10 @@ playable. MCR-16 adds native Linux LAN play across Versus, Fun and
 Championship, validated by the owner on 2026-12-16. MCR-18 packages
 Windows and Linux builds that play each other over the LAN. See [release readiness](MCR-15-CHAMPIONSHIP-REPORT.md#release-readiness)
 for the remaining work and the [handoff](HANDOFF.md) for commands.
+The MCR-19 launcher now hosts [Classic and Enhanced](ENHANCED.md).
+MCRE-01 introduces gamepads, analog driving and haptics. Future extensions
+share the [feature registry](decisions/0005-ENHANCED.md) and preserve the
+Classic simulation and save namespace.
 
 ## M0 — Preserve and identify (static baseline)
 

@@ -1,5 +1,6 @@
 #include "mcr/app/build_info.hpp"
 #include "mcr/app/display_settings.hpp"
+#include "mcr/app/enhancements.hpp"
 #include "mcr/app/game_data.hpp"
 #include "mcr/app/installation.hpp"
 #include "mcr/app/original_resources.hpp"
@@ -37,8 +38,12 @@ namespace fs = std::filesystem;
 void print_usage(std::ostream &output) {
     output << "Usage: mini-car-racing [display options] [--data DIR] [--dat PATH] [--font8 PATH]\n"
            << "       [--exe PATH] [--profile PATH | --no-profile] [--ready-signal PATH]\n"
+           << "       [--experience classic|enhanced] [--progress separate|classic]\n"
            << "       mini-car-racing --version | --build-info | --check-data | --help\n"
            << "Plays the English Asphalt Duell intro, then opens the native frontend.\n\n"
+           << "Classic (default) keeps existing saves. Enhanced uses enhanced/AsphaltDuell.ini\n"
+           << "and the launcher's controller settings; with --progress classic it opens the\n"
+           << "Classic save instead. --profile is for Classic only.\n\n"
            << "Display (this run only):\n"
            << "  --monitor N|NAME          monitor number, starting at 0, or its name\n"
            << "  --display-mode MODE       windowed (default) or borderless\n"
@@ -156,8 +161,9 @@ int main(int argc, char **argv) {
     request.environment_dir = environment_data_dir();
     std::error_code cwd_error;
     request.working_dir = fs::current_path(cwd_error);
-    fs::path profile_path =
-        request.user_dir.empty() ? fs::path{} : request.user_dir / "AsphaltDuell.ini";
+    mcr::app::Experience experience = mcr::app::Experience::classic;
+    std::optional<mcr::app::EnhancedProgress> progress;
+    std::optional<fs::path> custom_profile;
     const auto installation = mcr::app::managed_installation(request.executable_dir);
     if (installation) request.installed_dir = installation->original();
     auto display = mcr::app::read_display_file(mcr::app::display_file(request.user_dir));
@@ -174,13 +180,13 @@ int main(int argc, char **argv) {
             continue;
         }
         if (argument == "--no-profile") {
-            profile_path.clear();
+            custom_profile = fs::path{};
             continue;
         }
         const bool display_option = mcr::app::is_display_option(argument);
         if (display_option || argument == "--exe" || argument == "--ready-signal" ||
             argument == "--dat" || argument == "--font8" || argument == "--profile" ||
-            argument == "--data") {
+            argument == "--data" || argument == "--experience" || argument == "--progress") {
             if (i + 1 >= args.text.size()) {
                 std::cerr << "missing value for " << argument << '\n';
                 print_usage(std::cerr);
@@ -191,6 +197,24 @@ int main(int argc, char **argv) {
                 if (const auto problem = mcr::app::apply_display_option(display.settings, argument,
                                                                         args.text[i])) {
                     std::cerr << *problem << '\n';
+                    return 2;
+                }
+            } else if (argument == "--experience") {
+                if (args.text[i] == "enhanced")
+                    experience = mcr::app::Experience::enhanced;
+                else if (args.text[i] == "classic")
+                    experience = mcr::app::Experience::classic;
+                else {
+                    std::cerr << "Choose --experience classic or enhanced.\n";
+                    return 2;
+                }
+            } else if (argument == "--progress") {
+                if (args.text[i] == "classic")
+                    progress = mcr::app::EnhancedProgress::classic;
+                else if (args.text[i] == "separate")
+                    progress = mcr::app::EnhancedProgress::separate;
+                else {
+                    std::cerr << "Choose --progress separate or classic.\n";
                     return 2;
                 }
             } else if (argument == "--exe")
@@ -204,12 +228,31 @@ int main(int argc, char **argv) {
             else if (argument == "--data")
                 request.data_dir = value;
             else
-                profile_path = value;
+                custom_profile = value;
             continue;
         }
         std::cerr << "unknown option: " << argument << '\n';
         print_usage(std::cerr);
         return 2;
+    }
+
+    // The command alone names the save. Classic always uses Classic
+    // progress, so --progress only qualifies an Enhanced session.
+    if (progress && experience != mcr::app::Experience::enhanced) {
+        std::cerr << "--progress applies to --experience enhanced only. Classic always uses "
+                     "Classic progress.\n";
+        return 2;
+    }
+    const auto enhanced_progress = progress.value_or(mcr::app::EnhancedProgress::separate);
+    if (custom_profile && !custom_profile->empty()) {
+        const auto enhanced =
+            mcr::app::game_profile(request.user_dir, mcr::app::Experience::enhanced);
+        if (experience == mcr::app::Experience::enhanced ||
+            !mcr::app::independent_profiles(request.working_dir / *custom_profile, enhanced)) {
+            std::cerr << "Enhanced has separate saves, or shares the Classic save with "
+                         "--progress classic. Use --no-profile for a disposable session.\n";
+            return 2;
+        }
     }
 
 #if MCR_HAS_NATIVE_FRONTEND
@@ -235,10 +278,30 @@ int main(int argc, char **argv) {
             std::cout << mcr::app::check_original_resources(data) << std::endl;
             return 0;
         }
+        const auto profile_path = custom_profile.value_or(
+            mcr::app::session_profile(request.user_dir, experience, enhanced_progress));
+        mcr::app::RuntimeEnhancements runtime;
+        if (experience == mcr::app::Experience::enhanced) {
+            const auto classic =
+                mcr::app::game_profile(request.user_dir, mcr::app::Experience::classic);
+            // Shared progress opens the Classic save itself, deliberately.
+            // Separate progress must not alias it through links or spelling.
+            if (enhanced_progress == mcr::app::EnhancedProgress::separate &&
+                !mcr::app::independent_profiles(classic, profile_path))
+                throw std::runtime_error("Classic and Enhanced need separate save folders. "
+                                         "Check the enhanced folder before playing.");
+            auto file = mcr::app::load_enhancements(request.user_dir);
+            if (!file.problem.empty()) std::cerr << "mini-car-racing: " << file.problem << '\n';
+            // The launch command always owns the save namespace. A missing,
+            // changed or incompatible preference file cannot redirect a save.
+            file.settings.experience = experience;
+            if (file.read_only) file.settings.requested = {};
+            runtime = mcr::app::resolve_enhancements(file.settings);
+        }
         const int code = mcr::app::run_native_frontend(
             data, profile_path, display.settings, [&](const std::string &placement) {
                 signal.report(mcr::app::StartupState::ready, placement);
-            });
+            }, runtime);
         signal.report(mcr::app::StartupState::exited, std::to_string(code));
         return code;
     } catch (const std::exception &error) {

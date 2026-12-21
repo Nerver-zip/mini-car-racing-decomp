@@ -1,6 +1,9 @@
 #include "loop.hpp"
 
 #include "mcr/app/native_original_drive_loop.hpp"
+#include "mcr/app/gamepad_drive_input.hpp"
+#include "mcr/app/lan_drive.hpp"
+#include "mcr/platform/sdl_gamepads.hpp"
 #include "mcr/simulation/original_physics.hpp"
 
 #include <SDL3/SDL.h>
@@ -54,10 +57,82 @@ namespace {
 } // namespace
 
 simulation::OriginalVehicleInput DriveLoop::read_controls() const noexcept {
-    return map_drive_keys_to_original_input(race.controls.keys[a] || race.controls.keys[left],
-                                            race.controls.keys[d] || race.controls.keys[right],
-                                            race.controls.keys[w] || race.controls.keys[up],
-                                            race.controls.keys[s] || race.controls.keys[down]);
+    const auto digital = map_drive_keys_to_original_input(
+        race.controls.keys[a] || race.controls.keys[left],
+        race.controls.keys[d] || race.controls.keys[right],
+        race.controls.keys[w] || race.controls.keys[up],
+        race.controls.keys[s] || race.controls.keys[down]);
+    return resolve_player_vehicle_input(player_input_for_row(0U, digital));
+}
+
+std::size_t DriveLoop::gamepad_seat_for_row(std::size_t row) const noexcept {
+    return championship_local_input_seat(race.options.championship_inputs, row)
+        .value_or(race.options.runtime.players.size());
+}
+
+const GamepadDeviceSnapshot *DriveLoop::gamepad_device_for_row(std::size_t row) const noexcept {
+    if (!race.options.runtime.effective[Feature::gamepad] || !race.options.gamepads) return nullptr;
+    const auto seat = gamepad_seat_for_row(row);
+    if (seat >= race.options.runtime.players.size()) return nullptr;
+    return race.options.gamepads->assigned_to(seat);
+}
+
+GamepadCommands DriveLoop::gamepad_commands_for_row(std::size_t row) const noexcept {
+    const auto seat = gamepad_seat_for_row(row);
+    return seat < race.gamepad_commands.size() ? race.gamepad_commands[seat] : GamepadCommands{};
+}
+
+PlayerVehicleInput DriveLoop::player_input_for_row(
+    std::size_t row, simulation::OriginalVehicleInput digital) const noexcept {
+    PlayerVehicleInput result;
+    result.digital = digital;
+    const auto seat = gamepad_seat_for_row(row);
+    if (seat >= race.gamepad_commands.size() || !gamepad_device_for_row(row)) return result;
+    const auto &commands = race.gamepad_commands[seat];
+    const auto &runtime = race.options.runtime;
+    // LAN protocol 3 transmits the resolved analog value, so a networked
+    // race honors the same switches as offline play.
+    return combine_gamepad_player_input(digital, commands, runtime.effective[Feature::steering],
+                                        runtime.effective[Feature::pedals]);
+}
+
+void DriveLoop::reset_gamepads() noexcept {
+    gamepad_inputs.fill({});
+    race.gamepad_commands.fill({});
+    stop_haptics();
+}
+
+void DriveLoop::poll_gamepads() {
+    const auto &runtime = race.options.runtime;
+    if (!race.options.gamepads || !runtime.effective[Feature::gamepad])
+        return;
+
+    const auto assignments = race.options.gamepads->poll(runtime.players);
+    std::array<bool, 4U> active_seats{};
+    // Championship owner arrays can compact after elimination. Resolve by
+    // original local seat so the remaining drivers retain their controllers.
+    for (std::size_t row = 0; row < 8U; ++row) {
+        const auto seat = gamepad_seat_for_row(row);
+        if (seat < active_seats.size()) active_seats[seat] = true;
+    }
+    gamepad_focused = (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0U;
+    bool pause_requested = false;
+    for (std::size_t seat = 0; seat < gamepad_inputs.size(); ++seat) {
+        const auto *device = gamepad_focused && active_seats[seat] ? assignments[seat] : nullptr;
+        race.gamepad_commands[seat] = gamepad_inputs[seat].poll(
+            device, runtime.players[seat], runtime.effective[Feature::steering],
+            runtime.effective[Feature::pedals]);
+        pause_requested |= gamepad_inputs[seat].pause_pressed();
+    }
+    if (pause_requested) {
+        if (race.options.network_race && race.options.network_race->network &&
+            race.options.network_race->network->drive) {
+            reset_gamepads();
+            (void)race.options.network_race->network->drive->session.act({lan::Op::pause});
+        } else {
+            pause();
+        }
+    }
 }
 
 bool DriveLoop::drive_key(const SDL_KeyboardEvent &key, bool pressed) {
@@ -73,8 +148,13 @@ void DriveLoop::poll_events() {
         case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
         case SDL_EVENT_QUIT: running = false; return;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
+            gamepad_focused = false;
             race.controls = {};
             race_inputs = {};
+            reset_gamepads();
+            break;
+        case SDL_EVENT_WINDOW_FOCUS_GAINED:
+            gamepad_focused = true;
             break;
         case SDL_EVENT_KEY_DOWN: key_down(event.key); break;
         case SDL_EVENT_KEY_UP: key_up(event.key); break;
@@ -84,6 +164,7 @@ void DriveLoop::poll_events() {
         default: break;
         }
     }
+    poll_gamepads();
 }
 
 void DriveLoop::key_down(const SDL_KeyboardEvent &key) {
@@ -143,6 +224,7 @@ void DriveLoop::key_up(const SDL_KeyboardEvent &key) {
 }
 
 void DriveLoop::pause() {
+    reset_gamepads();
     if (!race.callbacks.on_pause) {
         running = false;
         return;
@@ -196,6 +278,7 @@ void DriveLoop::reset_clock() {
 }
 
 void DriveLoop::reset_active_session() {
+    reset_gamepads();
     const auto session_tick = race.state.tick;
     race.state = race.context.initial_state;
     race.state.tick = session_tick;

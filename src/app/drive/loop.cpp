@@ -16,6 +16,7 @@ namespace mcr::app::drive {
 DriveLoop::DriveLoop(SDL_Window *window, Runtime &race)
     : window(window), race(race), fun(race), replay(race) {
     if (race.options.time_trial) trial.emplace(*race.options.time_trial);
+    log_gamepads = race.options.gamepads && std::getenv("MCR_QA_GAMEPAD_LOG");
     log_versus = std::getenv("MCR_QA_VERSUS_LOG") != nullptr;
     log_commands = log_versus && std::getenv("MCR_QA_VERSUS_COMMANDS");
     if (race.options.fun_session && race.options.network_race)
@@ -94,6 +95,22 @@ NativeOriginalDriveLoopExit DriveLoop::run() {
     }
     if (race.callbacks.on_reset) race.callbacks.on_reset();
     return drive_exit;
+}
+
+// QA only. Observe the actual targets after the fixed-step poll, including
+// the human seat to grid mapping. No device paths or driver names are logged.
+void DriveLoop::trace_controller_inputs() {
+    const auto *grid = fleet();
+    const auto rows = grid ? grid->size() : 1U;
+    for (std::size_t row = 0; row < rows; ++row) {
+        const auto &car = grid ? grid->car(row) : race.state;
+        if (car.tick % 6) continue;
+        const auto *device = gamepad_device_for_row(row);
+        std::cout << "pad_sample " << car.tick << ' ' << row << ' '
+                  << (device ? device->instance_id : -1) << ' ' << car.ctrl_steer_target
+                  << ' ' << car.ctrl_throttle_target << ' ' << car.ctrl_buttons_target
+                  << ' ' << car.speed_2d << ' ' << car.current_health << std::endl;
+    }
 }
 
 void DriveLoop::advance_frame(FrameTime frame_time) {
@@ -205,6 +222,8 @@ bool DriveLoop::step_once(simulation::OriginalVehicleInput input) {
         (void)race.skidmarks.take_emitted_segments();
     }
     race.scene_changed = true;
+    if (log_gamepads) trace_controller_inputs();
+    update_haptics();
     if (trial && race.callbacks.on_finish && !race.options.playback_replay &&
         trial->post_finish_elapsed()) {
         return true;

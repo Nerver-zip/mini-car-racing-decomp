@@ -5,6 +5,7 @@
 // work runs in workers that hand their result back in update().
 
 #include "mcr/app/display_settings.hpp"
+#include "mcr/app/enhancements.hpp"
 #include "mcr/launcher/profiles.hpp"
 #include "mcr/launcher/session.hpp"
 #include "mcr/launcher/settings.hpp"
@@ -15,6 +16,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -159,10 +161,37 @@ class Model {
     [[nodiscard]] const std::optional<CheckReport> &report() const noexcept { return report_; }
     [[nodiscard]] std::vector<ProfileBackup> backups() const;
     void restore(const ProfileBackup &backup);
+    // The save the next Play opens and Saves manages: Classic's for Classic
+    // and for Enhanced sharing Classic progress, else the Enhanced save.
     [[nodiscard]] std::filesystem::path profile() const {
-        return env_.user_dir / "AsphaltDuell.ini";
+        return app::session_profile(env_.user_dir, enhancements.experience,
+                                    enhancements.progress);
+    }
+    [[nodiscard]] bool shares_classic_progress() const noexcept {
+        return app::shares_classic_progress(enhancements.experience, enhancements.progress);
+    }
+    // The active game accepts --progress classic (its "classic-progress"
+    // capability). Without it, sharing is refused instead of redirected.
+    [[nodiscard]] bool supports_shared_progress() const noexcept {
+        return supports_shared_progress_;
+    }
+    // Set when enhancements.json exists but its save choice is unreadable.
+    [[nodiscard]] const std::string &save_choice_problem() const noexcept {
+        return save_choice_problem_;
     }
     [[nodiscard]] const std::filesystem::path &user_dir() const noexcept { return env_.user_dir; }
+    [[nodiscard]] app::FeatureSet supported_features() const noexcept {
+        return supported_features_;
+    }
+    [[nodiscard]] bool supports_enhanced() const noexcept { return supports_enhanced_; }
+    [[nodiscard]] const std::string &launcher_problem() const noexcept { return launcher_problem_; }
+    [[nodiscard]] bool enhancements_read_only() const noexcept { return enhancements_read_only_; }
+    [[nodiscard]] std::string capability_problem() const;
+    [[nodiscard]] std::string shared_progress_problem() const;
+    bool select_experience(app::Experience experience);
+    // Never copies, merges or migrates either save; switching back to
+    // separate progress reopens the existing Enhanced save.
+    bool select_progress(app::EnhancedProgress progress);
     void clear_caches();
 
     // ---- versions
@@ -182,6 +211,8 @@ class Model {
     // ---- preferences
     Settings settings;
     void save_settings();
+    app::EnhancementSettings enhancements;
+    bool save_enhancements();
 
     // Appends to logs/launcher.log with personal paths replaced.
     void log(std::string_view text) const;
@@ -200,11 +231,12 @@ class Model {
     void find_installation();
     void open_root(const std::filesystem::path &root);
     void assess();
-    [[nodiscard]] bool active_game_intact() const;
+    bool restore_capabilities();
     void begin(Work work, std::function<void(ProgressSink &)> run, std::function<void()> finish);
     void finish_job();
     void finish_check();
     void finish_session();
+    [[nodiscard]] std::filesystem::path other_profile() const;
     void fail(const std::exception_ptr &error);
     void tell(Notice::Kind kind, std::string text, Notice::Action action = {});
     void apply_pending();
@@ -236,6 +268,15 @@ class Model {
     UpdatePlan plan_;
     bool deferred_{};
     bool exit_{}, relaunch_{};
+    app::FeatureSet supported_features_{};
+    bool supports_enhanced_{};
+    bool supports_shared_progress_{};
+    std::set<std::string> capabilities_checked_; // version@sha256 already compared
+    std::string save_choice_problem_;
+    std::string launcher_problem_;
+    std::string capability_problem_;
+    app::EnhancementSettings persisted_enhancements_;
+    bool enhancements_read_only_{};
 };
 
 // Replaces the home folder, the installation and the user name in text for

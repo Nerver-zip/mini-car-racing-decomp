@@ -347,6 +347,11 @@ frontend_fun_world_resource(std::size_t track) noexcept {
     FrontendNavigationState& state, FrontendSlider slider, int relative_x,
     int width) noexcept;
 
+// Enhanced controller navigation uses discrete slider values. Pixel
+// increments can skip some values or leave the current value unchanged.
+void step_frontend_option_slider(FrontendNavigationState& state, FrontendSlider slider,
+                                 int direction) noexcept;
+
 // Set a preview volume while the English Options slider is being dragged.
 // Values are normalized to the UI's 0..255 internal range.
 [[nodiscard]] FrontendTransitionResult set_frontend_sound_volume(

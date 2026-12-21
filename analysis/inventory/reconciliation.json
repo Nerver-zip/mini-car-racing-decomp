@@ -966,7 +966,8 @@
      "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md",
      "analysis/evidence/MCR-15-BOUNDARIES.md",
      "analysis/evidence/MCR-15-MOON.md",
-     "analysis/evidence/MCR-16-NETWORK.md"
+     "analysis/evidence/MCR-16-NETWORK.md",
+     "analysis/evidence/MCRE-01-DRIVING.md"
     ]
    },
    {
@@ -1156,7 +1157,8 @@
     "mapping": "contained_in_recognized_function",
     "mentions": [
      "analysis/evidence/MCR-10-QA-MATRIX.md",
-     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md"
+     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
+     "analysis/evidence/MCRE-01-DRIVING.md"
     ]
    },
    {
@@ -1368,7 +1370,8 @@
      "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md",
      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
      "analysis/evidence/MCR-13-SPECIAL-ACTIVATION.md",
-     "analysis/evidence/MCR-15-LOCAL.md"
+     "analysis/evidence/MCR-15-LOCAL.md",
+     "analysis/evidence/MCRE-01-DRIVING.md"
     ]
    },
    {
@@ -5565,7 +5568,8 @@
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
      "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md",
      "analysis/evidence/MCR-13-SPECIAL-ACTIVATION.md",
-     "analysis/evidence/MCR-15-LOCAL.md"
+     "analysis/evidence/MCR-15-LOCAL.md",
+     "analysis/evidence/MCRE-01-DRIVING.md"
     ]
    },
    {

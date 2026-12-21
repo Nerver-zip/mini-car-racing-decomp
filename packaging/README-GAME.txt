@@ -9,6 +9,14 @@ disc (the second is read for its fonts and never run). Without --data the
 game looks in a "data" folder beside it, or, inside an installation, in the
 installation's own copy. "--help" lists every option.
 
+Classic and Enhanced
+--------------------
+Starting the game directly uses Classic and your existing drivers. Add
+--experience enhanced for separate drivers, records and Championship saves.
+In the launcher, open Experience to choose a mode and set up controllers.
+Enhanced uses the left stick to steer, the right trigger to accelerate and
+the left trigger to brake. Use Start to pause. LAN commands stay digital.
+
 Play
 ----
 Create a driver under Drivers > New Driver. Its keys are shown and can be

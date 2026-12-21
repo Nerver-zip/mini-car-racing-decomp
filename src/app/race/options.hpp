@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mcr/app/game_data.hpp"
+#include "mcr/app/enhancements.hpp"
 #include "mcr/render/presentation.hpp"
 #include "mcr/render/sample_grid.hpp"
 
@@ -9,6 +10,10 @@
 #include <filesystem>
 #include <optional>
 #include <vector>
+
+namespace mcr::platform {
+class SdlGamepads;
+}
 
 namespace mcr::app {
 struct RaceLaunch;
@@ -69,6 +74,8 @@ struct Options {
     int width{1280};
     int height{800};
     render::OutputPolicy output{};
+    RuntimeEnhancements runtime{};
+    platform::SdlGamepads *gamepads{}; // owned by native_frontend for the application session
 
     bool operator==(const Options &) const = default;
 };

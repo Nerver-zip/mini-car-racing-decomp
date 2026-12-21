@@ -33,6 +33,25 @@ class Notes(unittest.TestCase):
         self.assertTrue(feed.summary(version))
         self.assertNotRegex(feed.summary(version), r"[*`\[\]\n]")
 
+    def test_release_page(self):
+        self.addCleanup(setattr, feed, "notes", feed.notes)
+        feed.notes = lambda version: "Notes.\n"
+        pages = {e["notes_url"] for e in feed.entries("1.0.0", "2027-01-01")}
+        self.assertEqual(pages, {f"https://github.com/{feed.release_notes.REPOSITORY}"
+                                 "/releases/tag/v1.0.0"})
+
+    def test_summary_without_changelog(self):
+        """Without a CHANGELOG.md section the launcher gets the generated list."""
+        self.addCleanup(setattr, feed.release_notes, "summary", feed.release_notes.summary)
+        original = feed.notes
+        self.addCleanup(setattr, feed, "notes", original)
+        feed.notes = lambda version: original(version, "# Changelog\n")
+        feed.release_notes.summary = lambda version, ref: "**lan:** faster; saves."
+        self.assertEqual(feed.summary("9.0.0"), "lan: faster; saves.")
+        feed.release_notes.summary = lambda version, ref: ""
+        with self.assertRaises(SystemExit):
+            feed.summary("9.0.0")
+
     def test_channel(self):
         self.addCleanup(setattr, feed, "notes", feed.notes)
         feed.notes = lambda version: "Notes.\n"
@@ -88,13 +107,24 @@ class Site(unittest.TestCase):
         feed.make_site(types.SimpleNamespace(tool=TOOL, out=self.work / "site"))
         self.assertEqual(len(list((self.work / "site/packages").iterdir())), 4)
         self.assertEqual(feed.payload(self.work / "site/stable.json")["version"], 1)
+        page = feed.notes_url(self.version)
+        self.assertEqual({r["notes_url"] for r in feed.payload(feed.UPDATE / "stable.json")
+                          ["releases"]}, {page})
         feed.expiry(types.SimpleNamespace(days=14))
         with self.assertRaises(SystemExit):
             feed.expiry(types.SimpleNamespace(days=60))
         with self.assertRaises(SystemExit):
             self.sign(add=self.version)  # a version is listed once
+        # A version listed before release pages existed gains its address.
+        listing = feed.UPDATE / "releases.json"
+        known = json.loads(listing.read_text())
+        for entry in known["releases"]:
+            del entry["notes_url"]
+        listing.write_text(json.dumps(known))
         self.sign()
         self.assertEqual(feed.payload(feed.UPDATE / "stable.json")["version"], 2)
+        self.assertEqual({e["notes_url"] for e in json.loads(listing.read_text())["releases"]},
+                         {page})
         self.assertEqual(len(json.loads((feed.UPDATE / "releases.json").read_text())["releases"]), 4)
 
     def test_wrong_key_changes_nothing(self):

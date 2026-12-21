@@ -68,6 +68,10 @@ specific car and track, keystrokes with frame/time positions, 30–60 seconds of
 video or screenshots, save/config changes, and failures. These private assets
 belong under `analysis/raw/`, not Git.
 
+Before cleanup, [check the log inventory](QA-HARNESS.md#keep-the-capture-and-its-runner-logs).
+Preserve each QA capture with its matching `runtime-traces/mcr03/followup/`
+directory, including independent repeats. The tests read both directories.
+
 The MCR-03 runner defaults to an isolated Xvfb display. Mount the pinned ISO
 read-only, then run the smoke test or a bounded game observation:
 

@@ -48,10 +48,10 @@ A newer setup program updates an existing installation. It finds the copy in
 `data/original`, checks it and does not ask for the disc again. It asks only
 when that copy is damaged, or for another folder.
 
-Coming from the portable MCR-18 package: choose that package's folder as the
-source, since it holds both files under `data`. Drivers, records and
-Championship saves are in the per-user folder, which both use, so they appear
-at once. The old folder is left alone and can be deleted afterwards.
+If you played the portable MCR-18 package, choose that package's folder as
+the source. It holds both files under `data`. Your drivers, records and
+Championship saves appear in **Classic** because it uses the same per-user
+folder. Setup leaves the old package alone.
 
 ## Where things are
 
@@ -71,11 +71,15 @@ Per user, in `%APPDATA%\mini-car-racing` or
 
 | File | Contents |
 | --- | --- |
-| `AsphaltDuell.ini` | Drivers, bindings, records, Championship saves. Only the game writes it |
-| `AsphaltDuell.ini.schema` | Present only when a newer save layout is in use |
-| `backups/` | Copies of the profile from before each version change; the newest ten |
+| `AsphaltDuell.ini` | Classic drivers, key bindings, records and Championship saves |
+| `AsphaltDuell.ini.schema` | Optional Classic save layout marker |
+| `backups/` | The ten most recent Classic backups |
+| `enhanced/AsphaltDuell.ini` | Separate Enhanced drivers, records and Championship saves (unused while Enhanced shares Classic progress) |
+| `enhanced/AsphaltDuell.ini.schema` | Optional Enhanced save layout marker |
+| `enhanced/backups/` | The ten most recent Enhanced backups |
 | `display.cfg`, `display-last-good.cfg` | Picture settings |
 | `launcher.json` | Launcher preferences and known installations |
+| `enhancements.json` | Classic or Enhanced selection, the Enhanced save choice (`"progress"`) and enhancement choices |
 | `cache/` | Fonts taken from the imported executable; rebuilt when missing |
 | `logs/` | Local diagnostics without personal folder names |
 
@@ -102,21 +106,32 @@ When a start shows no picture, the launcher offers the last settings that did.
 
 ## Keyboard and controller
 
-Everything works without a mouse. Arrow keys or the directional pad move the
-focus, also between the tabs and the page; Tab goes through all controls. Enter,
-Space or the lower face button presses.
+Use the arrow keys or directional pad to move between the tabs and page
+controls. Tab moves through all controls. Press Enter, Space or the bottom
+face button to select an item.
+
+Launcher navigation works in either experience. For controller input in
+the game, choose **Experience > Enhanced** and turn on **Gamepad support**.
+See [controller setup](ENHANCED.md) for bindings, calibration and vibration.
 
 ## Updates
 
 The launcher asks the feed once when it opens, unless turned off, and on
-request. It shows version, date, size and notes. *Update now* downloads,
+request. It shows version, date, size and notes. *What's new* opens the
+release page that the feed names and signs (`notes_url`, `https` only; see
+[RELEASING.md](RELEASING.md#every-release) for how the notes are made) in the
+system browser; the launcher downloads nothing for it. *Update now* downloads,
 verifies, unpacks beside the running version, runs the new program once with
-`--build-info`, backs up the profile and only then switches. *Later* hides the
-offer until the next start. The stable channel is the default.
+`--build-info` and backs up both existing profiles before switching the game.
+*Later* hides the offer until the next start. The stable channel is the default.
 
-When an update has both parts, the launcher goes first: it switches, restarts
-itself, and the new launcher then switches the game. If the new launcher fails
-to open, the start program returns to the old one and the game stays as it was.
+When an update has both parts, the launcher switches and restarts first.
+The game switches after the new launcher shows its first window. Setup
+also waits for that window when the new game requires the new launcher.
+If the new launcher fails to open, the start program returns to the old
+one and the game stays as it was. **Versions** shows the minimum launcher
+needed to use a downloaded game. Keep playing the current version or
+run a newer setup program to meet that requirement.
 
 A launcher that was killed in the middle continues at the next start: the old
 version stays selected until the new one is complete, and a verified download
@@ -131,9 +146,32 @@ version is selected again and the failed one is not offered any more. Cancelling
 slow start does not count. A crash after the first picture is reported but
 keeps the version; *Versions* goes back by hand, also offline.
 
-An older game refuses to open a profile with a newer `.schema`, and the launcher
-refuses the switch first. Restoring an older backup makes the older version
-usable; the saves it replaces are backed up before.
+The launcher checks the layout of the save that Play opens before switching
+versions and before starting a game: the Classic save for Classic and for
+Enhanced sharing Classic progress, otherwise the separate Enhanced save.
+Every switch backs up both saves. If a newer save prevents a rollback,
+select the intended experience and save choice, then open **Saves** to
+restore a compatible backup. The launcher backs up the save in use first.
+Only the game edits the contents of a save. See
+[sharing Classic progress](ENHANCED.md#sharing-classic-progress).
+
+### Updating from 0.3.0
+
+The 0.3.0 launcher finds 0.4.0 in the stable feed and installs it without a
+new setup program. Game 0.4.0 needs launcher 0.4.0, so the old launcher
+switches to the new launcher first; the new launcher then switches the game
+and backs up the Classic save. If launcher 0.4.0 fails to open, the start
+program returns to 0.3.0 and the game stays as it was. The 0.3.0 installer
+stores the game's description without its feature list. Launcher 0.4.0
+restores that list once from the verified, retained package; a description
+that differs in anything else is reported as damage for **Repair**. After
+the update, Enhanced uses separate progress until you choose otherwise.
+**Versions** still offers 0.3.0 for Classic.
+
+Older games remain available for Classic. The launcher checks the installed
+game manifest against that program's `--build-info` during installation.
+If the version lacks Enhanced support, you can select **Use Classic** or
+switch back to a game that supports Enhanced. Your Enhanced choices persist.
 
 ## Racing with friends
 
@@ -142,6 +180,13 @@ game. Both computers need the same three. Select the same version on both
 first. Different processors can still give different fingerprints; the game then
 refuses the race, because the two simulations would drift apart. The launcher
 only displays this. The game's own handshake decides.
+
+Classic and Enhanced can race together. LAN games carry proportional
+steering and pedals for controller drivers whose analog switches are on, and
+exact digital values for keyboards. Each computer's own switches and bindings
+apply to its drivers. The game also compares its version at Join: a
+computer with another game version is refused with "The other computer runs
+a different game version."
 
 ## When something is wrong
 
@@ -163,8 +208,8 @@ only displays this. The game's own handshake decides.
 
 *Repair > Check everything* compares every file. Repair replaces program files
 from `packages/`, downloads a package that is itself damaged, and asks for the
-disc or its image only when the stored originals are damaged. It never writes
-the profile.
+disc or its image only when the stored originals are damaged. It leaves
+both profiles alone.
 
 To uninstall, turn off *Settings > Show in the applications menu*, then delete
 the installation folder. Delete the per-user folder too only if the saves
@@ -185,7 +230,8 @@ should go.
 
 `MCR_UI_TRACE=FILE` makes the launcher write its visible controls and their
 rectangles, which `analysis/qa_harness/launcher_desktop.py` uses to press them
-on a private display. `MCR_NO_DIALOG=1` keeps the start program from opening a
+on a private display. Under it the launcher opens no browser or file manager:
+it writes the address as an `opened` line instead. `MCR_NO_DIALOG=1` keeps the start program from opening a
 message box. `mini-car-racing --check-data` opens every resource the game takes
 from the player's files and prints where each came from.
 

@@ -136,6 +136,27 @@
       "action": "click",
       "x": 319,
       "y": 261,
+      "expect": "race_results",
+      "capture": "versus_interrupted_results"
+    },
+    {
+      "action": "click",
+      "x": 319,
+      "y": 388,
+      "expect": "overall_rating",
+      "capture": "versus_overall"
+    },
+    {
+      "action": "click",
+      "x": 319,
+      "y": 388,
+      "expect": "championship_menu",
+      "capture": "versus_post_race_menu"
+    },
+    {
+      "action": "click",
+      "x": 55,
+      "y": 440,
       "expect": "course_selector",
       "capture": "versus_return"
     },
@@ -227,6 +248,7 @@
   "expected_final_state": "main_menu",
   "cleanup": "terminate native process and private Xvfb session",
   "env": {
-    "MCR_QA_RACE_BOX_LOG": "1"
+    "MCR_QA_RACE_BOX_LOG": "1",
+    "MCR_QA_VERSUS_SEED": "10000"
   }
 }

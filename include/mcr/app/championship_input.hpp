@@ -15,18 +15,38 @@ inline constexpr std::size_t championship_local_input_limit = frontend_local_pla
 inline constexpr std::uint8_t championship_no_driver = frontend_no_player;
 inline constexpr std::int32_t championship_input_sample_period = 6;
 
-// The array index is the local participant ordinal (and view owner). These
-// fields deliberately keep the participant ID, race row, and profile binding
-// slot separate: RaceRequest is indexed by race row, while controls belong to
-// the selected driver's profile.
+// Viewports compact after elimination. Race requests still use the original
+// race row, keyboard bindings use the selected profile slot, and a surviving
+// player's controller follows their initial local seat throughout the league.
 struct ChampionshipLocalInputOwner {
     std::uint8_t race_row{championship_no_driver};
     std::uint8_t profile_slot{championship_no_driver};
+    std::uint8_t controller_seat{championship_no_driver};
 };
 
 using ChampionshipLocalInputMap =
     std::array<ChampionshipLocalInputOwner, championship_local_input_limit>;
 using ChampionshipDriverBindingSet = std::array<std::uint16_t, 9U>;
+
+// Resolve a race row to its original local seat ordinal. A populated map is
+// authoritative even when the owner is not row zero. Only sessions with no
+// mapped local seats use the ordinary solo row-zero fallback.
+[[nodiscard]] inline constexpr std::optional<std::size_t>
+championship_local_input_seat(const ChampionshipLocalInputMap &local_inputs,
+                              std::size_t race_row) noexcept {
+    bool has_local_owner = false;
+    for (std::size_t seat = 0U; seat < local_inputs.size(); ++seat) {
+        const auto &owner = local_inputs[seat];
+        if (owner.race_row == championship_no_driver) continue;
+        has_local_owner = true;
+        if (owner.race_row != race_row || owner.profile_slot == championship_no_driver) continue;
+        if (owner.controller_seat == championship_no_driver) return seat;
+        if (owner.controller_seat < local_inputs.size()) return owner.controller_seat;
+        return std::nullopt;
+    }
+    if (!has_local_owner && race_row == 0U) return 0U;
+    return std::nullopt;
+}
 
 // Use the first living local participant as the race loop's generic player
 // state. If every local participant has been eliminated, retain the first

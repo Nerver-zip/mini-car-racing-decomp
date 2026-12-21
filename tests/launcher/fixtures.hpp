@@ -18,6 +18,7 @@
 #include <iostream>
 #include <map>
 #include <string>
+#include <utility>
 
 namespace fixture {
 namespace fs = std::filesystem;
@@ -107,6 +108,18 @@ struct PackageSpec {
     std::string min_launcher{"0.1.0"};
     int profile_schema{1};
     std::string target{mcr::build_target()};
+    bool features_declared{};
+    std::vector<std::string> features;
+
+    PackageSpec(Component package_component = Component::game,
+                std::string package_version = "1.0.0", std::string package_mode = "good",
+                std::string package_min_launcher = "0.1.0", int package_schema = 1,
+                std::string package_target = std::string(mcr::build_target()),
+                bool declares_features = false, std::vector<std::string> supported_features = {})
+        : component(package_component), version(std::move(package_version)),
+          mode(std::move(package_mode)), min_launcher(std::move(package_min_launcher)),
+          profile_schema(package_schema), target(std::move(package_target)),
+          features_declared(declares_features), features(std::move(supported_features)) {}
 };
 
 // Beside the tests, so that the Windows test bundle works from any folder.
@@ -131,11 +144,19 @@ inline fs::path make_package(const fs::path &folder, const fs::path &program,
     manifest.min_launcher = spec.min_launcher;
     manifest.profile_schema = spec.profile_schema;
     manifest.lan = {7, 3, ""};
+    manifest.features_declared = spec.features_declared;
+    manifest.features = spec.features;
     fs::remove_all(files);
     fs::create_directories(files / "lib");
     fs::copy_file(program, files / manifest.program());
-    put(files / "behavior.txt",
-        std::string(name(spec.component)) + ' ' + spec.version + ' ' + spec.mode + '\n');
+    std::string features;
+    if (spec.features_declared) {
+        features = " features:";
+        for (std::size_t i = 0; i < spec.features.size(); ++i)
+            features += (i ? "," : "") + spec.features[i];
+    }
+    put(files / "behavior.txt", std::string(name(spec.component)) + ' ' + spec.version + ' ' +
+                                    spec.mode + features + '\n');
     put(files / "lib" / "note.txt", "library of " + stem);
     const auto output = folder / (stem + ".zip");
     write_package(files, manifest, output);

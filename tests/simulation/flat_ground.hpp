@@ -9,7 +9,7 @@
 namespace mcr::test {
 
 [[nodiscard]] inline simulation::CourseCollisionWorld make_ground_world(
-    float half_extent, std::uint32_t theme = 0U) {
+    float half_extent, std::uint32_t theme = 0U, std::uint8_t flags = 0U) {
     using simulation::CourseCollisionWorld;
     using simulation::CourseTriangleFace;
     // Faced flat ground at z = 0: four corners, two CW triangles sharing the
@@ -27,10 +27,12 @@ namespace mcr::test {
     };
     std::vector<CourseTriangleFace> faces;
     CourseTriangleFace tri0{};
+    tri0.flags = flags;
     tri0.vertices = {0, 3, 2};
     tri0.neighbors = {0, 0, 1};  // diagonal links to tri1; outer edges closed
     tri0.face_id = 0;
     CourseTriangleFace tri1{};
+    tri1.flags = flags;
     tri1.vertices = {0, 2, 1};
     tri1.neighbors = {0, 0, 0};  // diagonal links back to tri0
     tri1.face_id = 1;

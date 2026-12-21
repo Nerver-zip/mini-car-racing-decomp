@@ -146,6 +146,10 @@ void Menu::present_with_pointer(const std::optional<std::filesystem::path> &capt
 void Menu::update_focus() {
     const std::pair view{state.screen, frontend_box_open(state)};
     if (last_view == view) return;
+    if (controller_pointer) {
+        mouse.reset();
+        controller_pointer = false;
+    }
     cancel_presses();
     state.combo_highlight.reset();
     if (last_view && last_view->first != state.screen &&

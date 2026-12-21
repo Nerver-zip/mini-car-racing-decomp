@@ -39,7 +39,7 @@ NativeDrivePauseChoice OriginalDrive::on_pause() {
                 render::draw_fun_pause_box(canvas, viewer.dialogs->widgets.art(),
                                            viewer.dialogs->font, focused, pressed);
             },
-            viewer.dialogs->widgets.pointer);
+            viewer.dialogs->widgets.pointer, &viewer.options.runtime, viewer.options.gamepads);
         viewer.sound.resume();
         if (!choice) return app::NativeDrivePauseChoice::window_closed;
         return *choice == 0 ? app::NativeDrivePauseChoice::cancel_race
@@ -51,7 +51,7 @@ NativeDrivePauseChoice OriginalDrive::on_pause() {
             render::draw_pause_box(canvas, viewer.dialogs->widgets.art(), viewer.dialogs->font,
                                    focused, pressed);
         },
-        viewer.dialogs->widgets.pointer);
+        viewer.dialogs->widgets.pointer, &viewer.options.runtime, viewer.options.gamepads);
     viewer.sound.resume();
     if (!choice) return app::NativeDrivePauseChoice::window_closed;
     if (*choice == 0) return app::NativeDrivePauseChoice::restart;
@@ -83,7 +83,7 @@ NativeDriveFinishResult OriginalDrive::on_finish(std::int32_t total_ticks) {
                                     beaten ? "Best time! Race again?" : "Too slow! Race again?",
                                     focused, pressed);
         },
-        viewer.dialogs->widgets.pointer);
+        viewer.dialogs->widgets.pointer, &viewer.options.runtime, viewer.options.gamepads);
     // Independent of the stored record: only the runs of this
     // stay compete, and only on "Race again".
     if (drive.ghost_track && choice && *choice == 0)

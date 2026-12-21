@@ -42,6 +42,7 @@ struct Text {
 void title(const char *text);                           // one per page
 void subtitle(const char *text);                        // section heading
 void paragraph(std::string_view text, ImU32 color = 0); // wrapped to a readable width
+void fact(const char *label, const std::string &value, ImU32 color = 0);
 
 enum class Kind { secondary, primary, quiet, danger };
 bool button(const char *label, Kind kind = Kind::secondary, bool enabled = true, float width = 0);
@@ -58,6 +59,9 @@ bool nav_item(const char *label, bool selected, bool marked, ImVec2 size);
 bool toggle(const char *label, bool *value, const char *help = nullptr);
 // A row of exclusive choices; returns true when `selected` changed.
 bool choices(const char *label, const char *const *names, int count, int *selected);
+// Sliders use the same focus ring, text scaling and automation trace as buttons.
+bool slider(const char *label, float *value, float low, float high);
+bool percentage(const char *label, int *value);
 bool path_field(const char *label, std::string *path, float width);
 void field_label(const char *text, const char *help = nullptr);
 void separator();
@@ -79,5 +83,7 @@ void monitor_sketch(ImVec2 size, ImVec2 monitor, ImVec2 window, ImVec4 picture);
 void trace_to(const std::filesystem::path &file);
 void trace(std::string_view kind, std::string_view label, ImVec2 min, ImVec2 max, bool enabled);
 void trace_frame(std::string_view page, float pixels_per_point);
+// SDL_OpenURL, except under MCR_UI_TRACE, where the address is only traced.
+[[nodiscard]] bool open_url(const std::string &url);
 
 } // namespace mcr::launcher::ui

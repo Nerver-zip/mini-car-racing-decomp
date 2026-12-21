@@ -29,20 +29,71 @@ inline constexpr std::size_t max_text = 49;
 inline constexpr std::size_t max_frame = 2048;
 // Discovery stays at version 1 so builds of every protocol version list
 // each other (Listing::version reports the protocol). Protocol 2 (MCR-18)
-// carries the arithmetic fingerprint in Hello.
+// carries the arithmetic fingerprint in Hello. Protocol 3 (MCRE-01, game
+// 0.4.0) replaces the nine-bit key mask with quantized analog commands and
+// adds the exact game version to Hello.
 inline constexpr std::uint16_t discovery_version = 1;
-inline constexpr std::uint16_t protocol_version = 2;
+inline constexpr std::uint16_t protocol_version = 3;
+inline constexpr std::size_t max_game_version = 32;
 // Rules 6 (MCR-18): deterministic simulation math replaces the C library.
 inline constexpr std::uint32_t rules_version = 6;
 inline constexpr std::uint32_t lockstep = 1;
 inline constexpr std::uint32_t ticks_per_input = 4;
+// Digital key masks remain the format of recorded and scripted inputs
+// (original replays, MCR_LAN_INPUTS). Bits 0..8 are forward, reverse, left,
+// right, three front channels, extra and rear. They are converted with
+// command_from_mask before submission and never travel on the wire.
 inline constexpr std::uint16_t button_mask = 0x1ff;
-// A standalone command, mutually exclusive with the key mask. Used by
+// A standalone script value, mutually exclusive with the key mask. Used by
 // original replays where the group contained no update for this seat.
 // A missing native packet always blocks the simulation.
 inline constexpr std::uint16_t retain_controls = 0x200;
-[[nodiscard]] constexpr bool valid_command(std::uint32_t value) noexcept {
+[[nodiscard]] constexpr bool valid_mask(std::uint32_t value) noexcept {
     return value <= button_mask || value == retain_controls;
+}
+
+// Protocol 3 analog axes are integers in [-analog_scale, analog_scale].
+// Dividing by a power of two is exact in binary32, so every peer applies
+// the same value without rounding. Digital keys use the endpoints.
+inline constexpr std::int16_t analog_scale = 1024;
+inline constexpr std::uint8_t action_bits = 0x1f;
+inline constexpr std::uint8_t retain_flag = 0x80;
+
+// One driver's command for one four-tick window. `actions` keeps the
+// RaceRequest order: front 1..3, extra, rear. Steering is negative left;
+// throttle is positive forward and negative brake/reverse, after opposing
+// pedals have been balanced by the sender. `retain` is standalone.
+struct Command {
+    std::uint8_t actions{};
+    bool retain{};
+    std::int16_t steering{};
+    std::int16_t throttle{};
+    bool operator==(const Command &) const = default;
+    [[nodiscard]] constexpr bool empty() const noexcept {
+        return !actions && !retain && !steering && !throttle;
+    }
+};
+
+[[nodiscard]] constexpr bool valid(const Command &c) noexcept {
+    const auto axis = [](std::int16_t v) { return v >= -analog_scale && v <= analog_scale; };
+    if (c.retain)
+        return !c.actions && !c.steering && !c.throttle;
+    return c.actions <= action_bits && axis(c.steering) && axis(c.throttle);
+}
+
+// Exact for every valid script value: digital keys contribute full scale
+// and opposite keys cancel, as in original_input_from_drive_keys.
+[[nodiscard]] constexpr Command command_from_mask(std::uint16_t mask) noexcept {
+    if (mask == retain_controls)
+        return {0, true, 0, 0};
+    const auto key = [&](unsigned bit) { return ((mask >> bit) & 1U) ? analog_scale : 0; };
+    return {static_cast<std::uint8_t>((mask >> 4) & action_bits), false,
+            static_cast<std::int16_t>(key(3) - key(2)), static_cast<std::int16_t>(key(0) - key(1))};
+}
+
+// The wire byte that carries actions and the retain flag.
+[[nodiscard]] constexpr std::uint8_t command_flags(const Command &c) noexcept {
+    return static_cast<std::uint8_t>(c.actions | (c.retain ? retain_flag : 0));
 }
 
 enum class Mode : std::uint8_t { championship, versus, deathmatch, capture, keep };
@@ -88,7 +139,9 @@ enum class Reason : std::uint8_t {
     unavailable,
     // A host without a qualifying seat ends the league for everyone when
     // it leaves its Game Over (0x432180); peers return to Main.
-    eliminated
+    eliminated,
+    // Protocol 3: the host requires the exact same game version.
+    version
 };
 
 [[nodiscard]] std::string_view describe(Reason reason) noexcept;
@@ -100,11 +153,14 @@ enum class Reason : std::uint8_t {
 // results (simulation::arithmetic_fingerprint): peers whose builds or
 // processors would round differently are refused when they join (Hello).
 // Discovery listings omit it; the version-one Listing layout is frozen.
+// `game` is the release version (for example "0.4.0"), compared exactly in
+// Hello. Listings omit it too.
 struct Compatibility {
     std::uint32_t rules{rules_version};
     std::uint32_t features{lockstep};
     Digest content{};
     Digest arithmetic{};
+    std::string game{"unversioned"}; // the game sets its release version
 };
 
 struct Seat {
@@ -199,11 +255,11 @@ struct Loaded {
     Digest setup{};
 };
 
-// Each participant supplies a complete key mask or an explicit retain command.
-using Buttons = std::array<std::uint16_t, max_drivers>;
+// Each participant supplies a complete command or an explicit retain command.
+using Commands = std::array<Command, max_drivers>;
 struct Input {
     std::uint32_t tick{};
-    Buttons buttons{};
+    Commands commands{};
 };
 struct Bundle {
     Input input;
@@ -253,6 +309,8 @@ struct Message {
 [[nodiscard]] bool valid(const Settings &settings, std::size_t humans) noexcept;
 [[nodiscard]] bool valid(const Room &room) noexcept;
 [[nodiscard]] bool valid(const Action &action) noexcept;
+// Printable SemVer-like text without spaces, at most max_game_version bytes.
+[[nodiscard]] bool valid_game_version(std::string_view version) noexcept;
 
 // A single strict little-endian frame. Empty output indicates invalid data.
 [[nodiscard]] Bytes encode(const Message &message);

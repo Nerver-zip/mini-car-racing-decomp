@@ -4,12 +4,16 @@
 #include "replay.hpp"
 #include "runtime.hpp"
 
+#include "mcr/app/haptics.hpp"
+#include "mcr/app/player_vehicle_input.hpp"
 #include "mcr/simulation/vehicle_simulation.hpp"
 
 #include <array>
 #include <chrono>
 #include <cstdint>
 #include <optional>
+#include <string>
+#include <limits>
 
 namespace mcr::app::drive {
 
@@ -18,7 +22,14 @@ namespace mcr::app::drive {
 class DriveLoop {
   public:
     DriveLoop(SDL_Window *window, Runtime &race);
+    ~DriveLoop() { stop_haptics(); }
     NativeOriginalDriveLoopExit run();
+    [[nodiscard]] const GamepadDeviceSnapshot *gamepad_device_for_row(std::size_t row) const noexcept;
+    [[nodiscard]] GamepadCommands gamepad_commands_for_row(std::size_t row) const noexcept;
+    // Keyboard and controller combined with this player's enabled analog
+    // features, the same resolution used offline (LAN protocol 3 quantizes it).
+    [[nodiscard]] PlayerVehicleInput player_input_for_row(
+        std::size_t row, simulation::OriginalVehicleInput digital) const noexcept;
 
   private:
     using FrameTime = std::chrono::steady_clock::time_point;
@@ -35,6 +46,9 @@ class DriveLoop {
     bool running = true;
     bool context_changes_allowed{};
     bool bound_keys{};
+    bool gamepad_focused{true};
+    std::array<GamepadDriveState, 4U> gamepad_inputs{};
+    void reset_gamepads() noexcept;
 
     // Deterministic playback keeps an independent Time Trial car for the HUD.
     simulation::OriginalVehicleState hud_shadow_state = race.context.initial_state;
@@ -58,13 +72,27 @@ class DriveLoop {
     bool log_commands{};
     simulation::FunVehicleCollisionReport contacts;
 
+    struct HapticOutput {
+        RaceHaptics mixer;
+        std::string device;
+        std::int32_t instance{-1};
+        bool playing{};
+    };
+    std::array<HapticOutput, 8> haptics{};
+    bool log_gamepads{};
+    void trace_controller_inputs();
+    void update_haptics();
+    void stop_haptics() noexcept;
+
     void poll_events();
+    void poll_gamepads();
     void key_down(const SDL_KeyboardEvent &key);
     void key_up(const SDL_KeyboardEvent &key);
     void pause();
     void change_context(SDL_Keycode key);
     bool drive_key(const SDL_KeyboardEvent &key, bool pressed);
     simulation::OriginalVehicleInput read_controls() const noexcept;
+    [[nodiscard]] std::size_t gamepad_seat_for_row(std::size_t row) const noexcept;
     void reset_active_session();
     void reset_clock();
 

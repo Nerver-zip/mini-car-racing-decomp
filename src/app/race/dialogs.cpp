@@ -1,15 +1,20 @@
 #include "dialogs.hpp"
 
+#include "mcr/app/gamepad_navigation.hpp"
 #include "mcr/app/frontend_navigation.hpp"
+#include "mcr/platform/sdl_gamepads.hpp"
 
 #include <SDL3/SDL.h>
 #include <algorithm>
+#include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -96,10 +101,13 @@ void present_race_canvas(render::NativeRenderer &renderer, const render::Fronten
 run_race_dialog(render::NativeRenderer &renderer, std::span<const render::FrontendRect> buttons,
                 int focused, const render::FrontendCanvas &background,
                 const std::function<void(render::FrontendCanvas &, int, int)> &draw,
-                const render::FrontendPointer &pointer) {
+                const render::FrontendPointer &pointer, const RuntimeEnhancements *runtime,
+                platform::SdlGamepads *gamepads) {
     (void)SDL_HideCursor();
     std::optional<std::pair<int, int>> mouse;
     app::FrontendRaceBox box{static_cast<int>(buttons.size()), focused};
+    bool gamepad_focused = true;
+    GamepadNavigation navigation;
     // QA only: one line per state change, for the scripted scenario.
     const bool log = std::getenv("MCR_QA_RACE_BOX_LOG") != nullptr;
     std::pair<int, int> logged{-2, -2};
@@ -139,22 +147,47 @@ run_race_dialog(render::NativeRenderer &renderer, std::span<const render::Fronte
         }
         return -1;
     };
+    const auto poll_gamepad = [&](bool &redraw) -> std::optional<int> {
+        if (!gamepad_focused || !gamepads || !runtime || !runtime->effective[Feature::gamepad])
+            return std::nullopt;
+        const auto press = navigation.sample(runtime->players, gamepads->poll(runtime->players),
+                                             std::chrono::steady_clock::now());
+        if (!press) return std::nullopt;
+        using A = GamepadAction;
+        redraw = true;
+        switch (press->action) {
+        case A::menu_up: box.key_down(FrontendKey::up); break;
+        case A::menu_down: box.key_down(FrontendKey::down); break;
+        case A::menu_left: box.key_down(FrontendKey::left); break;
+        case A::menu_right: box.key_down(FrontendKey::right); break;
+        case A::pause:
+        case A::cancel:
+            // Last button is Resume (pause) or No (race again).
+            box.focused = box.count - 1;
+            [[fallthrough]];
+        case A::confirm:
+            box.key_down(FrontendKey::enter);
+            return box.enter_released();
+        default: break;
+        }
+        return std::nullopt;
+    };
     // Input pressed before the dialog opened must not activate a button.
     SDL_FlushEvents(SDL_EVENT_KEY_DOWN, SDL_EVENT_MOUSE_WHEEL);
+    bool initial = false;
+    (void)poll_gamepad(initial);
     present();
     // Input sent from here on reaches the box.
     if (log) std::cout << "race_box_open" << std::endl;
     while (true) {
-        SDL_Event event;
-        if (!SDL_WaitEventTimeout(&event, static_cast<Sint32>(render::frontend_pointer_frame_ms))) {
-            if (mouse) present();
-            continue;
-        }
+        SDL_Event event{};
+        const bool received =
+            SDL_WaitEventTimeout(&event, static_cast<Sint32>(render::frontend_pointer_frame_ms));
         // Drain the queue and redraw once: a present waits for the display,
         // so one per motion event falls ever further behind the mouse.
-        bool redraw = false;
+        bool redraw = !received && mouse.has_value();
         std::optional<int> activated;
-        do {
+        while (received) {
             if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
                 return std::nullopt;
             const bool enter_up = event.type == SDL_EVENT_KEY_UP &&
@@ -164,7 +197,13 @@ run_race_dialog(render::NativeRenderer &renderer, std::span<const render::Fronte
             // SDL can send a release when focus moves to another window.
             if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST ||
                 ((enter_up || left_up) && SDL_GetKeyboardFocus() != renderer.window())) {
+                gamepad_focused = false;
+                navigation.reset();
                 box.cancel_presses();
+                redraw = true;
+            } else if (event.type == SDL_EVENT_WINDOW_FOCUS_GAINED) {
+                gamepad_focused = true;
+                navigation.reset();
                 redraw = true;
             } else if (event.type == SDL_EVENT_WINDOW_EXPOSED ||
                        event.type == SDL_EVENT_WINDOW_RESIZED) {
@@ -186,7 +225,9 @@ run_race_dialog(render::NativeRenderer &renderer, std::span<const render::Fronte
                 redraw = true;
             }
             // Later events of the batch belong to the closed box.
-        } while (!activated && SDL_PollEvent(&event));
+            if (activated || !SDL_PollEvent(&event)) break;
+        }
+        if (!activated) activated = poll_gamepad(redraw);
         if (activated) {
             if (log) std::cout << "race_box activated=" << *activated << std::endl;
             return activated;

@@ -81,11 +81,13 @@ enum class NextStep : std::uint8_t {
 };
 // Select the plan's versions: the launcher first, the game after it runs.
 [[nodiscard]] NextStep activate_plan(Installation &installation, const UpdatePlan &plan,
-                                     const std::filesystem::path &profile);
+                                     const std::filesystem::path &profile,
+                                     const std::filesystem::path &other_profile = {});
 
-// Switch the game version with a profile check and backup.
-// Throws LauncherError{busy|profile}.
+// Check the launcher's version and profile compatibility before backing up
+// the saves and changing the selection.
 void switch_game(Installation &installation, std::string version,
-                 const std::filesystem::path &profile);
+                 const std::filesystem::path &profile,
+                 const std::filesystem::path &other_profile = {});
 
 } // namespace mcr::launcher

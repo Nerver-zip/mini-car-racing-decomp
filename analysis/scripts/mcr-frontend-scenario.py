@@ -20,7 +20,7 @@ spec = importlib.util.spec_from_file_location(
 smoke = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(smoke)
 
-from frontend_run_integrity import record_success
+from frontend_run_integrity import record_success, record_versus_seed
 
 
 def wait_state(path, step, previous_lines, process, timeout=10):
@@ -173,8 +173,23 @@ def main():
     parser.add_argument("--font8", type=Path, default=ROOT / "extracted/asphalt-duell/resources/GDATA_CGSYSTEMFONT8.bin")
     parser.add_argument("--profile-in", type=Path,
                         help="start from a copy of this profile instead of the scenario seed")
+    parser.add_argument("--fixed-previews", action="store_true",
+                        help="pin animated vehicle and course previews for native comparisons")
+    parser.add_argument("--idle-gamepad", type=Path, metavar="SO",
+                        help="replay the same inputs in Enhanced with an idle virtual-gamepad.so")
     args = parser.parse_args()
     scenario = json.loads(args.scenario.read_text())
+    if args.fixed_previews:
+        # Both versions receive identical diagnostic inputs. Record them in
+        # the run's scenario and preserve any existing per-scenario settings.
+        controls = scenario.setdefault("env", {})
+        controls.setdefault("MCR_FRONTEND_PREVIEW_PHASE", "0")
+        # The renderer uses the first matching model or model/paint pair.
+        # Fill in models visited between the scenario's named checkpoints.
+        angles = controls.get("MCR_FRONTEND_VEHICLE_ANGLES", "")
+        configured = {entry.partition(":")[0] for entry in angles.split(",")}
+        defaults = [f"{car}:90" for car in range(8) if str(car) not in configured]
+        controls["MCR_FRONTEND_VEHICLE_ANGLES"] = ",".join(filter(None, [angles, *defaults]))
     env = smoke.private_display_environment()
     for name, value in scenario.get("env", {}).items():
         if name not in ("MCR_FRONTEND_PREVIEW_PHASE", "MCR_QA_INPUT_SCRIPT",
@@ -183,12 +198,15 @@ def main():
                         "MCR_FRONTEND_NETWORK_PANEL", "MCR_QA_RACE_CAPTURE_TICKS",
                         "MCR_QA_INPUT_RACES", "MCR_QA_RACE_PAUSE_TICKS",
                         "MCR_QA_FUN_TELEMETRY", "MCR_QA_FUN_OBJECTIVE_FIXTURE",
-                        "MCR_QA_RACE_BOX_LOG", "MCR_FRONTEND_SLIDE_DIR"):
+                        "MCR_QA_RACE_BOX_LOG", "MCR_QA_VERSUS_SEED", "MCR_FRONTEND_SLIDE_DIR"):
             raise RuntimeError("unsupported scenario environment: " + name)
         env[name] = value
+    record_versus_seed(scenario, env)
     spans_source = scenario.get("input_spans_from")
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
-    out = ROOT / "analysis/raw/qa-harness/frontend-scenarios" / scenario["name"] / stamp
+    # Keep Enhanced runs out of the Classic capture cache.
+    folder = "frontend-idle-gamepad" if args.idle_gamepad else "frontend-scenarios"
+    out = ROOT / "analysis/raw/qa-harness" / folder / scenario["name"] / stamp
     out.mkdir(parents=True)
     if spans_source:
         # Reuse a QA race scenario's tick-indexed inputs in the live session.
@@ -224,23 +242,36 @@ def main():
                 "dat_sha256": sha256(args.dat), "font8_sha256": sha256(args.font8),
                 "capture_size": [640, 480], "backend": "isolated Xvfb",
                 "fixed_preview_phase": env.get("MCR_FRONTEND_PREVIEW_PHASE")}
+    game_env = env.copy()
+    profile_path = out / scenario["profile"] if "profile" in scenario else None
+    profile = ["--profile", str(profile_path)] if profile_path else ["--no-profile"]
+    if args.idle_gamepad:
+        metadata["enhanced_idle_gamepad_sha256"] = sha256(args.idle_gamepad)
+        os.mkfifo(out / "idle-pad")
+        game_env.update(LD_PRELOAD=str(args.idle_gamepad.resolve()),
+                        MCR_VIRTUAL_GAMEPAD_GAME=str(out / "idle-pad"),
+                        MCR_VIRTUAL_GAMEPAD_LOG=str(out / "devices.txt"),
+                        SDL_JOYSTICK_HIDAPI="0", SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT="0x1209/0x4d43",
+                        XDG_DATA_HOME=str(out / "user"))
+        profile = ["--experience", "enhanced"]
+        user = out / "user/mini-car-racing"
+        if profile_path:
+            profile_path = user / "enhanced/AsphaltDuell.ini"
+            profile_path.parent.mkdir(parents=True)
+        else:
+            profile.append("--no-profile")
     (out / "metadata.json").write_text(json.dumps(metadata, indent=2) + "\n")
     if args.profile_in:
         # A relaunch: the previous session's saved profile, copied.
         if "profile" not in scenario:
             raise RuntimeError("--profile-in needs a scenario profile file")
-        shutil.copyfile(args.profile_in, out / scenario["profile"])
+        shutil.copyfile(args.profile_in, profile_path)
     elif "seed_profile" in scenario:
-        (out / scenario["profile"]).write_bytes(
-            seeded_profile(scenario["seed_profile"]))
+        profile_path.write_bytes(seeded_profile(scenario["seed_profile"]))
     with (out / "process.log").open("wb") as log:
-        # A scenario may name a profile file inside its output directory to
-        # exercise persistence; otherwise nothing is read or written.
-        profile = (["--profile", str(out / scenario["profile"])]
-                   if "profile" in scenario else ["--no-profile"])
         process = subprocess.Popen([str(args.exe), "--dat", str(args.dat),
                                     "--font8", str(args.font8), *profile],
-                                   cwd=ROOT, env=env, stdout=log, stderr=log)
+                                   cwd=ROOT, env=game_env, stdout=log, stderr=log)
         try:
             smoke.wait_for_capture_after(out, 0, timeout_seconds=15)
             count = 0
@@ -319,7 +350,7 @@ def main():
                     raise RuntimeError(f"menu sound requests differ: {heard}")
             if "expected_players" in scenario:
                 # Local player slots and driver emblems of the written profile.
-                saved = (out / scenario["profile"]).read_bytes()
+                saved = profile_path.read_bytes()
                 found = {
                     "players": [value if value < 128 else value - 256
                                 for value in saved[0xb:0xf]],
@@ -329,28 +360,28 @@ def main():
                     raise RuntimeError(f"saved players differ: {found}")
             if "expected_championship_leagues" in scenario:
                 # Record byte +0x7e of the leading drivers.
-                saved = (out / scenario["profile"]).read_bytes()
+                saved = profile_path.read_bytes()
                 expected = scenario["expected_championship_leagues"]
                 found = [saved[0x330 + i * 0x2e4 + 0x7e] for i in range(len(expected))]
                 if found != expected:
                     raise RuntimeError(f"saved championship bytes differ: {found}")
             if "expected_settings" in scenario:
                 # Options dwords 0 (car graphics) and 1 (shadow, 1 off, 2 on).
-                saved = (out / scenario["profile"]).read_bytes()
+                saved = profile_path.read_bytes()
                 found = {"car_graphics": int.from_bytes(saved[0:4], "little"),
                          "shadow": int.from_bytes(saved[4:8], "little")}
                 if found != scenario["expected_settings"]:
                     raise RuntimeError(f"saved settings differ: {found}")
             if "expected_drivers" in scenario:
                 # Driver records of the profile the session wrote.
-                saved = (out / scenario["profile"]).read_bytes()
+                saved = profile_path.read_bytes()
                 names = [saved[0x330 + i * 0x2e4:][:0x11].split(b"\0")[0].decode("latin-1")
                          for i in range(8)]
                 if list(filter(None, names)) != scenario["expected_drivers"]:
                     raise RuntimeError(f"saved drivers differ: {names}")
             if "expected_record_courses" in scenario:
                 # Courses whose tick entry (index 160 + course) is positive.
-                saved = (out / scenario["profile"]).read_bytes()
+                saved = profile_path.read_bytes()
                 found = [course for course in range(35) if int.from_bytes(
                     saved[0x290 + 4 * course:][:4], "little", signed=True) > 0]
                 if found != scenario["expected_record_courses"]:
@@ -387,6 +418,12 @@ def main():
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait(timeout=2)
+    if args.idle_gamepad:
+        devices = (out / "devices.txt").read_text()
+        if "game connected 0 " not in devices or "disconnected" in devices:
+            raise RuntimeError("the idle gamepad did not stay connected")
+        if (user / "AsphaltDuell.ini").exists():
+            raise RuntimeError("Enhanced created a Classic profile")
     # Only after all assertions and process cleanup succeed can a cached
     # comparison consume the captures. Interrupted or failed runs have no marker.
     record_success(out, scenario)

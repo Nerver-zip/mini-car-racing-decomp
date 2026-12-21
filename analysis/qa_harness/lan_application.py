@@ -63,6 +63,8 @@ def run(args, endpoints):
                 sha256={k: ui.sha256_file(Path(v)) for k, v in spec.items() if k != "seed"})
     if args.guest_exe:
         meta["sha256"]["guest_exe"] = ui.sha256_file(args.guest_exe)
+    if args.host_gamepad:
+        meta["sha256"]["host_gamepad"] = ui.sha256_file(args.host_gamepad)
     def car_graphics(data, index):
         # MCR-17: MCR_QA_LAN_CAR_GRAPHICS="host,guest,..." sets profile dword 0
         # per peer; the setting is local and must not reach the session.
@@ -91,6 +93,8 @@ def run(args, endpoints):
                 pause_at=getattr(args, "pause_at", None) if not index else None,
                 ending=args.case == "season",
                 inputs=args.commands[index] if args.case in ("replay", "season", "promotion") else "",
+                gamepad=str(args.host_gamepad.resolve()) if args.host_gamepad and not index else "",
+                analog=args.host_analog,
                 fps=(args.fps if index else args.host_fps),
                 screen=(args.screens.split(",")[index] if args.screens else None),
                 wine=args.wine in ("both", "guest" if index else "host")),
@@ -112,6 +116,10 @@ def run(args, endpoints):
             from .lan_scenarios import incompatible
             check(args.guest_exe and args.seats == "11", "expected an incompatible guest build")
             incompatible(*peers)
+        elif args.case == "release":
+            from .lan_scenarios import release_mismatch
+            check(args.guest_exe and args.seats == "11", "expected a guest of another release")
+            release_mismatch(*peers)
         elif args.case == "admission":
             from .lan_scenarios import admission
             check(args.seats in ("441", "422"), "admission requires 441 or 422")
@@ -146,6 +154,8 @@ def run(args, endpoints):
             meta["transport"].append({key: max(row[key] for row in rows)
                                       for key in ("sent", "received", "backlog", "sockets")})
             check(rows[-1]["sockets"] == 0, "live socket at teardown")
+            if w.gamepad:
+                w.check_lan_gamepad()
             if args.offline:
                 offline(w)
         teardown = time.monotonic()
@@ -167,6 +177,10 @@ def main():
                         default=ROOT / "analysis/qa_harness/scenarios/frontend-network.json")
     parser.add_argument("--exe", type=Path, default=ROOT / "build/release/mini-car-racing")
     parser.add_argument("--guest-exe", type=Path, help="use a second build on the clients")
+    parser.add_argument("--host-gamepad", type=Path,
+                        help="grid case: use the Linux virtual-gamepad.so for Enhanced host P1")
+    parser.add_argument("--host-analog", choices=["on", "off"], default="on",
+                        help="with --host-gamepad: the host player's analog steering and pedals")
     parser.add_argument("--wine", choices=["host", "guest", "both"],
                         help="these peers are Windows builds started through a Wine wrapper")
     parser.add_argument("--offline", action="store_true", help="play Time Trial after leaving")
@@ -177,7 +191,7 @@ def main():
     parser.add_argument("--swap", action="store_true")
     parser.add_argument("--screens", help="one WxH per peer, for example 1366x768,1600x1200: "
                         "the games then run borderless on screens of these sizes")
-    parser.add_argument("--case", choices=["lobby", "admission", "incompatible", "shop", "versus", "grid", "replay", "recovery", "fun", "season", "promotion", "championship", "loss"], default="lobby")
+    parser.add_argument("--case", choices=["lobby", "admission", "incompatible", "release", "shop", "versus", "grid", "replay", "recovery", "fun", "season", "promotion", "championship", "loss"], default="lobby")
     parser.add_argument("--at", choices=["lobby", "garage", "loading", "race", "settlement"],
                         default="settlement")
     parser.add_argument("--actor", choices=["guest", "host"], default="guest")
@@ -196,6 +210,9 @@ def main():
     parser.add_argument("--host-fps", type=int, default=60, help="host frame cap")
     parser.add_argument("--fast", action="store_true")
     args = parser.parse_args()
+    if args.host_gamepad and (args.case != "grid" or args.wine in ("host", "both") or
+                              not args.host_gamepad.is_file()):
+        parser.error("--host-gamepad needs a built virtual-gamepad.so and a native Linux grid host")
     args.target = int(args.actor == "guest")
     if args.case == "recovery":
         if len(args.seats) != 2 or args.computers:

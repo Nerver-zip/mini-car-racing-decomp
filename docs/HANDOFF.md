@@ -11,6 +11,26 @@ tags:
 
 # Project handoff
 
+**MCRE-01** adds optional gamepads, analog driving and vibration for 0.4.0
+(draft PR #34). Classic is the default and uses the pre-Enhanced `v0.3.0`
+save location. Enhanced has separate progress by default and can share the
+Classic save by explicit choice. LAN [protocol 3](../formats/NATIVE-LAN.md)
+carries quantized analog commands and refuses another game version at
+Hello. The 0.3.0 launcher updates to 0.4.0 by itself; launcher 0.4.0 restores
+the feature list that the 0.3.0 installer drops. Release notes are generated
+from the history by `packaging/release-notes.py`, and the signed feed links
+each offer to its GitHub release page (*What's new*). See the
+[validation report](MCRE-01-REPORT.md), [player guide](ENHANCED.md),
+[feature architecture](decisions/0005-ENHANCED.md) and
+[driving measurements](../analysis/evidence/MCRE-01-DRIVING.md). Open items
+before the 0.4.0 tag: native Windows checks, the release-time update
+check from the real 0.3.0 download on the experimental channel
+([RELEASING.md](RELEASING.md#updates-from-the-previous-release)), and the
+original-replay LAN comparison for protocol 3, which needs a verified
+original paired capture that this checkout lacks. The capture runner also
+needs the disc image mounted read-only at `/mnt/asphalt`, which takes root
+on this host.
+
 **The first public release, 0.3.0, is published** (2026-12-19) and the
 repository is public. [RELEASING.md](RELEASING.md) is the
 procedure for the next one: a version tag makes
@@ -181,9 +201,13 @@ python3 analysis/scripts/mcr_preservation_audit.py --check
 - On a private display, run the [Fun tracks scenario](../analysis/qa_harness/scenarios/frontend-parity-fun-tracks.json)
   to check that cancelling a solo race shows results and overall rating
   before returning to the selector. The [Versus and Fun scenario](../analysis/qa_harness/scenarios/frontend-parity-versus-fun.json)
-  checks that cancelling Versus returns directly to the selector.
+  checks that cancelling Versus shows the interrupted results and overall
+  rating, then returns to the game menu where the selector can be reopened.
   Both use the [native scenario runner](../analysis/scripts/mcr-frontend-scenario.py).
-- Report skips separately. The historical `native-race-projection-local-capture`
+- Preserve [capture directories and runner logs](QA-HARNESS.md#keep-the-capture-and-its-runner-logs)
+  together. Reconfigure after restoring either. Report comparisons omitted
+  for missing logs separately from CTest passes and skips.
+  The historical `native-race-projection-local-capture`
   needs archived inputs beyond the current DAT. `msd-local-asset` runs in
   dev and is disabled in core.
 

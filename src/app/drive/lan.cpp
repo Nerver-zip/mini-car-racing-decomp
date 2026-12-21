@@ -2,6 +2,7 @@
 #include "loop.hpp"
 
 #include "mcr/app/lan_drive.hpp"
+#include "mcr/app/gamepad_drive_input.hpp"
 
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -15,27 +16,35 @@ using Exit = NativeOriginalDriveLoopExit;
 using Phase = lan::Phase;
 using Clock = std::chrono::steady_clock;
 
-lan::Buttons sample(const FrontendRaceRecord &record, std::uint32_t tick, const LanTrace &trace) {
+lan::Commands sample(DriveLoop &loop, const FrontendRaceRecord &record, std::uint32_t tick,
+                     const LanTrace &trace) {
     int count = 0;
     const auto *keys = SDL_GetKeyboardState(&count);
-    lan::Buttons buttons{};
-    // Native command order from the profile's up, left, right, down, extra,
+    lan::Commands commands{};
+    // Native key order from the profile's up, left, right, down, extra,
     // rear and three front channels. Read every seat from the same snapshot.
     constexpr std::array mapping{0, 3, 1, 2, 6, 7, 8, 4, 5};
     for (const auto &owner : record.local_inputs) {
         if (owner.race_row == championship_no_driver)
             continue;
         const auto &driver = record.network->setup.drivers.at(owner.race_row);
+        if (const auto scripted = trace.scripted(tick, driver.seat)) {
+            commands[owner.race_row] = lan::command_from_mask(*scripted);
+            continue;
+        }
         const auto &bindings = record.bindings.at(owner.profile_slot);
-        std::uint16_t value = 0;
+        std::uint16_t mask = 0;
         for (std::size_t bit = 0; bit < mapping.size(); ++bit) {
             const auto key = bindings[mapping[bit]];
             if (key && key < count && keys[key])
-                value |= static_cast<std::uint16_t>(1U << bit);
+                mask |= static_cast<std::uint16_t>(1U << bit);
         }
-        buttons[owner.race_row] = trace.sample(tick, driver.seat, value);
+        // Keyboard keys keep their digital semantics (exact endpoints).
+        // A controller adds partial steering and pedals when enabled.
+        commands[owner.race_row] = lan_player_command(
+            loop.player_input_for_row(owner.race_row, lan_keyboard_input(mask)));
     }
-    return buttons;
+    return commands;
 }
 } // namespace
 
@@ -98,7 +107,7 @@ NativeOriginalDriveLoopExit DriveLoop::run_network() {
                 }
                 return;
             }
-            auto input = sample(record, at, trace);
+            auto input = sample(*this, record, at, trace);
             if (!session.submit(input)) {
                 if (session.phase() == Phase::closed)
                     return;
@@ -113,10 +122,19 @@ NativeOriginalDriveLoopExit DriveLoop::run_network() {
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
                 return Exit::window_closed;
+            if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
+                gamepad_focused = false;
+                reset_gamepads();
+            } else if (event.type == SDL_EVENT_WINDOW_FOCUS_GAINED) {
+                gamepad_focused = true;
+            }
             if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE &&
-                !event.key.repeat && session.phase() == Phase::racing)
+                !event.key.repeat && session.phase() == Phase::racing) {
+                reset_gamepads();
                 (void)session.act({lan::Op::pause});
+            }
         }
+        poll_gamepads();
         link.pump();
         if (session.phase() == Phase::loading) {
             deadline = Clock::now();
@@ -125,6 +143,7 @@ NativeOriginalDriveLoopExit DriveLoop::run_network() {
         }
         const bool pausing = session.phase() == Phase::paused;
         if (pausing && !session.window()) {
+            reset_gamepads();
             if (race.scene_changed) {
                 publish_scene();
                 render();
@@ -166,12 +185,13 @@ NativeOriginalDriveLoopExit DriveLoop::run_network() {
                 for (std::size_t i = 0; i < record.network->setup.drivers.size(); ++i) {
                     if (!record.network->setup.drivers[i].active)
                         continue; // replacement CPU
-                    race_inputs[i] = {lan::controls(bundle->input.buttons[i]),
+                    const auto &command = bundle->input.commands[i];
+                    race_inputs[i] = {lan::controls(command),
                                       nullptr,
                                       false,
                                       true,
                                       (bundle->surrendered & (1U << i)) != 0,
-                                      bundle->input.buttons[i] == lan::retain_controls};
+                                      command.retain};
                 }
             }
             finished = step_once({});

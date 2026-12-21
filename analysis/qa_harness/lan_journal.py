@@ -1,4 +1,10 @@
-"""Independent checks for complete MCRJ1 native races. No simulation replay here."""
+"""Independent checks for complete MCRJ1/MCRJ2 native races. No simulation replay here.
+
+MCRJ1 (LAN protocol 2) records one digital key mask per participant row in I
+and W lines. MCRJ2 (protocol 3) records three integers per row: wire flags
+(actions in bits 0..4, retain in bit 7), steering and throttle in
+[-1024, 1024]. Both are read into one value per row: an int mask or a tuple.
+"""
 from dataclasses import dataclass, field
 from hashlib import sha256
 from itertools import zip_longest
@@ -22,18 +28,67 @@ def quantile(series, n):
     return sorted(series)[math.ceil(len(series)*n/100)-1]
 
 
+AXIS = 1024
+RETAIN_MASK = 0x200
+
+
+def valid_command(command):
+    """A protocol 2 mask or a protocol 3 (flags, steering, throttle) triple."""
+    if isinstance(command, int):
+        return 0 <= command <= 0x1ff or command == RETAIN_MASK
+    flags, steering, throttle = command
+    if flags & 0x80:
+        return flags == 0x80 and steering == throttle == 0
+    return 0 <= flags <= 0x1f and -AXIS <= steering <= AXIS and -AXIS <= throttle <= AXIS
+
+
+def empty(command):
+    return command == 0 if isinstance(command, int) else not any(command)
+
+
+def retained(command):
+    return command == RETAIN_MASK if isinstance(command, int) else command[0] == 0x80
+
+
+def from_mask(mask):
+    """lan::command_from_mask: digital keys at the axis endpoints."""
+    if mask == RETAIN_MASK:
+        return (0x80, 0, 0)
+    key = lambda bit: AXIS if mask >> bit & 1 else 0
+    return ((mask >> 4) & 0x1f, key(3) - key(2), key(0) - key(1))
+
+
+def window_commands(line):
+    """Commands of one journal W line (MCRJ2), one triple per row."""
+    values = tuple(map(int, line.split()[1:]))
+    return list(grouped("W", values, 2)[4:])
+
+
+def grouped(code, values, version):
+    """Fold MCRJ2 command triples so every row holds one command."""
+    if version < 2 or code not in ("I", "W"):
+        return values
+    head = 2 if code == "I" else 4
+    rows = values[head:]
+    need(len(rows) == 24, f"bad {code} command width")
+    return values[:head] + tuple(tuple(rows[i:i+3]) for i in range(0, 24, 3))
+
+
 def rounds(path):
     current = None
+    version = 1
     with path.open("rb") as stream:
         for line in stream:
             parts = line.split()
             need(line.endswith(b"\n") and parts, "truncated record")
             code = parts[0].decode("ascii")
             values = tuple(map(int, parts[1:]))
-            if code == "MCRJ1":
+            if code in ("MCRJ1", "MCRJ2"):
                 need(current is None and len(values) == 10, "missing previous receipt or bad header")
+                version = int(code[-1])
                 current = Journal(values)
             else:
+                values = grouped(code, values, version)
                 need(current is not None, "missing header or duplicate receipt")
                 current.append(code, values)
                 if code == "L":
@@ -88,8 +143,8 @@ class Journal:
         elif code == "I":
             need(tick == 4*len(self.commands) and tick <= len(self.stamps)+4,
                  "missing or excessive local input")
-            need(all(0 <= mask <= 512 and (i in self.local or not mask)
-                     for i, mask in enumerate(v[2:])), "input on unowned seat")
+            need(all(valid_command(c) and (i in self.local or empty(c))
+                     for i, c in enumerate(v[2:])), "input on unowned seat")
             self.commands[tick] = v[1:]
         elif code == "W":
             need(tick == 4*len(self.windows) == len(self.stamps) and tick in self.commands,
@@ -97,7 +152,7 @@ class Journal:
             self.windows[tick] = v[1:]
             for i in self.local:
                 supplied = self.commands[tick][i+1]
-                need(v[4+i] == (0 if v[3] & (1 << i) else supplied),
+                need(empty(v[4+i]) if v[3] & (1 << i) else v[4+i] == supplied,
                      f"crossed input at {tick} for participant {i}")
             self.shared.append((code, tick, *v[3:]))
         elif code == "P":

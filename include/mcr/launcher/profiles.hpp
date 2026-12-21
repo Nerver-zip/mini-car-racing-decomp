@@ -19,6 +19,8 @@ struct ProfileBackup {
 // Keeps the newest ten. An unchanged profile is not copied again. Returns
 // false when there is no profile yet.
 bool back_up_profile(const std::filesystem::path &profile, const std::string &version);
+void back_up_profiles(const std::filesystem::path &profile,
+                      const std::filesystem::path &other_profile, const std::string &version);
 [[nodiscard]] std::vector<ProfileBackup> list_backups(const std::filesystem::path &profile);
 // The current files are backed up first, so this can be undone.
 void restore_backup(const std::filesystem::path &profile, const ProfileBackup &backup,

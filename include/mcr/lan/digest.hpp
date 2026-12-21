@@ -31,6 +31,11 @@ class Hash {
         for (const char c : value)
             add(static_cast<std::uint8_t>(c));
     }
+    void add(const Command &c) noexcept {
+        add(command_flags(c));
+        add(c.steering);
+        add(c.throttle);
+    }
     template <typename T, std::size_t N> void add(const std::array<T, N> &values) noexcept {
         for (auto &v : values)
             add(v);

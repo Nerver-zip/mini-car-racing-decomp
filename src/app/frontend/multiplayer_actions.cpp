@@ -268,8 +268,8 @@ std::int32_t frontend_mode_money(std::uint8_t step) noexcept {
     return 10000 + (value > 50 ? 2000 * value - 50000 : 1000 * value);
 }
 
-int frontend_option_slider_position(const FrontendNavigationState &state, FrontendSlider slider,
-                                    int width) noexcept {
+namespace {
+int slider_value(const FrontendNavigationState &state, FrontendSlider slider) noexcept {
     int value = 0;
     switch (slider) {
     case FrontendSlider::versus_laps: value = state.versus_laps - 1; break;
@@ -278,27 +278,11 @@ int frontend_option_slider_position(const FrontendNavigationState &state, Fronte
     case FrontendSlider::fun_limit: value = state.fun_limit - 1; break;
     case FrontendSlider::fun_money: value = state.fun_money_step; break;
     }
-    const auto maximum = option_slider_maximum(state, slider);
-    return maximum ? (width - 48) * value / maximum : 0;
+    return value;
 }
 
-FrontendTransitionResult set_frontend_option_slider(FrontendNavigationState &state,
-                                                    FrontendSlider slider, int relative_x,
-                                                    int width) noexcept {
-    const auto from = state.screen;
-    const bool versus = slider == FrontendSlider::versus_laps ||
-                        slider == FrontendSlider::versus_computer ||
-                        slider == FrontendSlider::versus_money;
-    const int travel = width - 48;
-    if (travel <= 0 ||
-        from != (versus ? FrontendScreen::versus_options : FrontendScreen::fun_options)) {
-        return result_for(from, state, FrontendTransitionStatus::not_modelled);
-    }
-    // The upper test is one pixel loose, so the handle can reach travel + 1.
-    const int position = relative_x < 23 ? 0 : relative_x > width - 24 ? travel : relative_x - 23;
-    // x87 divide, multiply, truncate.
-    const auto value = static_cast<std::uint8_t>(static_cast<long double>(position) / travel *
-                                                 option_slider_maximum(state, slider));
+void set_slider_value(FrontendNavigationState &state, FrontendSlider slider,
+                      std::uint8_t value) noexcept {
     switch (slider) {
     case FrontendSlider::versus_laps:
         state.versus_laps = static_cast<std::uint8_t>(value + 1U);
@@ -308,6 +292,45 @@ FrontendTransitionResult set_frontend_option_slider(FrontendNavigationState &sta
     case FrontendSlider::fun_limit: state.fun_limit = static_cast<std::uint8_t>(value + 1U); break;
     case FrontendSlider::fun_money: state.fun_money_step = value; break;
     }
+}
+
+bool slider_visible(FrontendScreen screen, FrontendSlider slider) noexcept {
+    const bool versus = slider == FrontendSlider::versus_laps ||
+                        slider == FrontendSlider::versus_computer ||
+                        slider == FrontendSlider::versus_money;
+    return screen == (versus ? FrontendScreen::versus_options : FrontendScreen::fun_options);
+}
+} // namespace
+
+void step_frontend_option_slider(FrontendNavigationState &state, FrontendSlider slider,
+                                 int direction) noexcept {
+    if (!slider_visible(state.screen, slider)) return;
+    const int next = slider_value(state, slider) + std::clamp(direction, -1, 1);
+    const int value = std::clamp(next, 0, option_slider_maximum(state, slider));
+    set_slider_value(state, slider, static_cast<std::uint8_t>(value));
+}
+
+int frontend_option_slider_position(const FrontendNavigationState &state, FrontendSlider slider,
+                                    int width) noexcept {
+    const int value = slider_value(state, slider);
+    const auto maximum = option_slider_maximum(state, slider);
+    return maximum ? (width - 48) * value / maximum : 0;
+}
+
+FrontendTransitionResult set_frontend_option_slider(FrontendNavigationState &state,
+                                                    FrontendSlider slider, int relative_x,
+                                                    int width) noexcept {
+    const auto from = state.screen;
+    const int travel = width - 48;
+    if (travel <= 0 || !slider_visible(from, slider)) {
+        return result_for(from, state, FrontendTransitionStatus::not_modelled);
+    }
+    // The upper test is one pixel loose, so the handle can reach travel + 1.
+    const int position = relative_x < 23 ? 0 : relative_x > width - 24 ? travel : relative_x - 23;
+    // x87 divide, multiply, truncate.
+    const auto value = static_cast<std::uint8_t>(static_cast<long double>(position) / travel *
+                                                 option_slider_maximum(state, slider));
+    set_slider_value(state, slider, value);
     return result_for(from, state, FrontendTransitionStatus::selection_updated);
 }
 

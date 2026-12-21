@@ -2,6 +2,8 @@
 import json
 import time
 
+from .gamepad_driver import pad_samples
+from . import lan_journal
 from .lan_windows import ui, write_line
 
 
@@ -163,7 +165,24 @@ def offline(w):
     w.click(443, 449)
     message(b"slot_selection=selector3-literal-descriptor")
     message(b"original_drive_controls=")
-    w.key("Up", ms=4100)
+    if w.gamepad:
+        # Replay the host's partial right turn and trigger after disconnect.
+        # Do not count the digital LAN samples or the countdown as motion.
+        def sample(predicate):
+            with log.open("rb") as handle:
+                handle.seek(offset)
+                rows = pad_samples(handle.read().decode(errors="replace"))
+                return next((s for s in rows if s.row == 0 and s.instance > 0 and predicate(s)), None)
+
+        ready = w.until(lambda: sample(lambda s: s.tick > 480), "offline countdown", 40)
+        w.send("keys", [9])
+        moving = w.until(lambda: sample(lambda s: s.tick > ready.tick and s.speed > 0 and
+                                        0 < s.steer < 1 and 0 < s.throttle < 1),
+                         "proportional steering and throttle after LAN", 12)
+        w.send("keys", [])
+        print("Offline after LAN", moving, flush=True)
+    else:
+        w.key("Up", ms=4100)
     w.shot("offline")
     w.key("Escape")
     message(b"race_box_open")
@@ -231,6 +250,36 @@ def incompatible(host, guest):
           "incompatible guest passed browser preflight")
     guest.click(42, 366, "main_menu")
     expect(host, "network_lobby", generation=generation, drivers=1)
+    exit_prompt(host, 565, 448)
+
+
+def release_mismatch(host, guest):
+    """Same protocol, different game release: listed, then refused at Hello.
+
+    Listings carry no release, so the browser offers the session. The host
+    refuses Hello with Bye `version` before the lobby, and the guest returns
+    to the browser with the reason as its error line (see the screenshot).
+    """
+    generation = discover(host, [])
+    browse(guest)
+    expect(guest, "network_sessions", games=1)
+    click(guest, SCENARIO["client"][0])
+    before = len(observations(guest))
+    guest.click(220, 396)
+
+    def returned():
+        rows = observations(guest)[before:]
+        tried = [i for i, r in enumerate(rows) if r["phase"] == "connecting"]
+        return tried and any(r["phase"] == "browsing" and r["event"] == "present"
+                             for r in rows[tried[0]:])
+    guest.until(returned, "refused join back in the browser", 20)
+    time.sleep(0.5)
+    guest.shot("version-refused")
+    check(all(r["phase"] != "lobby" for r in observations(guest)),
+          "a different release reached the lobby")
+    expect(host, "network_lobby", generation=generation, drivers=1)
+    guest.click(65, 397, "multiplayer_entry")
+    guest.click(42, 366, "main_menu")
     exit_prompt(host, 565, 448)
 
 
@@ -385,14 +434,27 @@ def steer(players, number):
     for w in players:
         w.send("keys", [1]*w.seats)
     running(players[0], number, 510)
-    expected = []
+    expected = []  # (command, proportional) per participant row
     for peer, w in enumerate(players):
         masks = ([5, 9, 6, 10] if peer % 2 else [9, 5, 10, 6])[:w.seats]
         # Exercise the three front channels, rear and special as distinct
         # bindings. Even an empty slot has a delivered game-command bit.
         masks = [mask | (16 << ((seat+peer) % 5)) for seat, mask in enumerate(masks)]
-        expected.extend(masks)
+        # A controller on seat 1 with analog features sends partial axes
+        # (lan_windows.virtual_driver); everything else is digital.
+        expected.extend((lan_journal.from_mask(mask),
+                         seat == 0 and w.gamepad and w.analog != "off")
+                        for seat, mask in enumerate(masks))
         w.send("keys", masks)
+
+    def matches(command, want):
+        target, proportional = want
+        if not proportional:
+            return command == target
+        sign = lambda v: (v > 0) - (v < 0)
+        return (command[0] == target[0] and
+                all(sign(a) == sign(b) and 0 < abs(a) < lan_journal.AXIS
+                    for a, b in zip(command[1:], target[1:])))
 
     def applied():
         path = players[0].out / "race"
@@ -400,9 +462,9 @@ def steer(players, number):
             log.seek(max(0, path.stat().st_size - 65536))
             for line in reversed(log.read().splitlines(keepends=True)):
                 if line.startswith(b"W ") and line.endswith(b"\n"):
-                    row = list(map(int, line.split()[1:]))
-                    if row[4:4+len(expected)] == expected:
-                        return row[0]
+                    row = lan_journal.window_commands(line)
+                    if all(matches(c, e) for c, e in zip(row, expected)):
+                        return int(line.split()[1])
         return None
     start = players[0].until(applied, f"per-seat steering {expected}", 10)
     for w in players:
@@ -413,7 +475,10 @@ def steer(players, number):
 
 
 def pause(who, players, number):
-    who.key("Escape", "network_race_panel")
+    if who.gamepad:
+        who.controller_button("pause", "network_race_panel")
+    else:
+        who.key("Escape", "network_race_panel")
     for w in players:
         expect(w, "network_race_panel", round=number)
         w.shot("pause")
@@ -434,7 +499,10 @@ def resume(host, guests, retire=False):
         w.click(177, 405)
         expect(w, "network_race_panel", ready=1)
     expect(host, "network_race_panel", may_start=1)
-    host.click(177, 405)
+    if host.gamepad and not retire:
+        host.controller_button("confirm")
+    else:
+        host.click(177, 405)
 
 
 def advance(players, number, *, fun=False, timeout=150):
@@ -517,7 +585,7 @@ def circuit(host, guests, args):
         with (guest.out / "race").open("rb") as source:
             source.seek(max(0, source.seek(0, 2)-65536))
             return next((int(row.split()[1]) for row in reversed(source.read().splitlines())
-                         if row.startswith(b"W ") and len(row.split()) == 13), None)
+                         if row.startswith(b"W ") and len(row.split()) == 29), None)
     before = guest.until(progress, "race before focus loss", 10)
     guest.until(lambda: (progress() or 0) >= before+72, "background simulation", 10)
     guest.send("focus", True)

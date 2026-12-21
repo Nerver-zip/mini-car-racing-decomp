@@ -178,6 +178,17 @@ int make_package(const Options &options) {
         const auto lan = field<Json>(info, "lan");
         manifest.lan = {
             field<std::uint32_t>(lan, "rules"), field<std::uint32_t>(lan, "protocol"), {}};
+        manifest.features_declared = info.contains("features");
+        if (manifest.features_declared) {
+            const auto features = field<Json>(info, "features");
+            if (!features.is_array())
+                throw std::runtime_error("game build-info features must be an array");
+            for (const auto &feature : features) {
+                if (!feature.is_string())
+                    throw std::runtime_error("game build-info feature identifiers must be text");
+                manifest.features.push_back(feature.get<std::string>());
+            }
+        }
     }
     const auto out = platform::from_utf8(options.one("--out"));
     write_package(platform::from_utf8(options.rest[0]), manifest, out);
@@ -237,6 +248,10 @@ int make_feed(const Options &options) {
         release.lan_protocol = manifest.lan.protocol;
         release.date = field<std::string>(entry, "date");
         release.notes = field_or<std::string>(entry, "notes", "");
+        release.notes_url = field_or<std::string>(entry, "notes_url", "");
+        if (!valid_notes_url(release.notes_url))
+            throw std::runtime_error("notes_url must be an https:// address: " +
+                                     release.notes_url);
         release.revoked = field_or<std::string>(entry, "revoked", "");
         const auto file = std::string(name(manifest.component)) + '-' + manifest.version + '-' +
                           manifest.target + ".zip";

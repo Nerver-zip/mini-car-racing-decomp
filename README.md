@@ -80,6 +80,13 @@ saves, troubleshooting and uninstalling.
 
 ## How to play
 
+Starting with 0.4.0, choose **Experience** in the launcher. **Classic** keeps
+your existing drivers and records. **Enhanced** starts separate progress
+and adds optional gamepad controls, analog driving and vibration. Start with
+the left stick, right trigger to accelerate and left trigger to brake. LAN
+uses digital controls. See the [controller and save guide](docs/ENHANCED.md)
+for bindings, calibration and local multiplayer.
+
 Create a driver under **Drivers** first. The default keys of a new driver are
 below. Change them under **Drivers > Controls**, for example when several people
 share a keyboard.

@@ -1,4 +1,5 @@
 #include "mcr/app/build_info.hpp"
+#include "mcr/app/enhancements.hpp"
 
 #include "mcr/core/version.hpp"
 #include "mcr/lan/protocol.hpp"
@@ -14,10 +15,20 @@ std::string build_info() {
     std::ostringstream out;
     out << "{\"component\":\"game\",\"version\":\"" << game_version() << "\",\"revision\":\""
         << build_revision() << "\",\"target\":\"" << build_target()
-        << "\",\"profile_schema\":" << profile_schema
-        << ",\"lan\":{\"rules\":" << lan::rules_version << ",\"protocol\":" << lan::protocol_version
-        << ",\"arithmetic\":\"" << std::hex << std::setw(16) << std::setfill('0')
-        << simulation::dmath::arithmetic_fingerprint() << "\"}}";
+        << "\",\"profile_schema\":" << profile_schema << ",\"features\":[";
+    bool first = true;
+    for (const auto &feature : feature_definitions) {
+        if (!first)
+            out << ',';
+        first = false;
+        out << '"' << feature.key << '"';
+    }
+    for (const auto capability : launch_capabilities)
+        out << ",\"" << capability << '"';
+    out << ']' << ",\"lan\":{\"rules\":" << lan::rules_version
+        << ",\"protocol\":" << lan::protocol_version << ",\"arithmetic\":\"" << std::hex
+        << std::setw(16) << std::setfill('0') << simulation::dmath::arithmetic_fingerprint()
+        << "\"}}";
     return out.str();
 }
 

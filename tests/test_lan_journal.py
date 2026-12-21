@@ -33,6 +33,71 @@ def script(peer):
     return "".join(" ".join(map(str, row))+"\n" for row in records)
 
 
+def analog_script(peer):
+    """MCRJ2 (LAN protocol 3): three integers per row, analog values."""
+    host = (5, -307, 410)       # flags, steering, throttle
+    guest = (0, 1024, -1024)
+    empty = (0, 0, 0)
+    local = [*host, *empty] if peer == 1 else [*empty, *guest]
+    text = script(peer).replace("MCRJ1 ", "MCRJ2 ")
+    rows = []
+    for line in text.splitlines():
+        f = line.split()
+        if f[0] == "I":
+            line = " ".join([*f[:3], *map(str, local), *["0"]*18])
+        elif f[0] == "W":
+            line = " ".join([*f[:5], *map(str, (*host, *guest)), *["0"]*18])
+        rows.append(line)
+    return "\n".join(rows) + "\n"
+
+
+class AnalogJournalTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.paths = [Path(self.temp.name, f"{n}.txt") for n in (1, 2)]
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_masks_map_to_protocol_3_endpoints(self):
+        # lan::command_from_mask: forward 1, reverse 2, left 4, right 8, actions above.
+        self.assertEqual(native.from_mask(0), (0, 0, 0))
+        self.assertEqual(native.from_mask(1 | 8 | 16), (1, 1024, 1024))
+        self.assertEqual(native.from_mask(2 | 4 | 256), (16, -1024, -1024))
+        self.assertEqual(native.from_mask(1 | 2 | 4 | 8), (0, 0, 0))
+        self.assertEqual(native.from_mask(native.RETAIN_MASK), (0x80, 0, 0))
+        self.assertTrue(all(native.valid_command(native.from_mask(m)) for m in range(512)))
+
+    def test_window_line_rows(self):
+        rows = [(1, -512, 1024)] + [(0, 0, 0)] * 6 + [(0x80, 0, 0)]
+        line = b"W 8 1234 0 0 " + b" ".join(b"%d %d %d" % r for r in rows) + b"\n"
+        self.assertEqual(native.window_commands(line), rows)
+        with self.assertRaises(ValueError):
+            native.window_commands(b"W 8 1234 0 0 1 2 3\n")
+
+    def test_pair_with_analog_commands(self):
+        for peer, path in enumerate(self.paths, 1):
+            path.write_text(analog_script(peer))
+        result, = native.verify(self.paths, 1, timed="normal")
+        self.assertEqual(result["ticks"], 6)
+        journal, = native.rounds(self.paths[0])
+        self.assertEqual(journal.windows[0][3:5], ((5, -307, 410), (0, 1024, -1024)))
+        self.assertFalse(native.retained(journal.windows[0][3]))
+        self.assertTrue(native.retained((0x80, 0, 0)) and native.retained(native.RETAIN_MASK))
+
+    def test_reject_crossed_or_invalid_analog_input(self):
+        for before, after in (("5 -307 410 0 1024 -1024", "5 -307 411 0 1024 -1024"),
+                              ("5 -307 410 0 0 0", "5 -1025 410 0 0 0"),
+                              ("5 -307 410 0 0 0", "133 -307 410 0 0 0"),
+                              ("5 -307 410 0 0 0", "5 -307 410 0 1 0")):
+            for peer, path in enumerate(self.paths, 1):
+                path.write_text(analog_script(peer))
+            self.assertIn(before, analog_script(1))
+            self.paths[0].write_text(analog_script(1).replace(before, after, 1))
+            with self.assertRaises(ValueError):
+                native.verify(self.paths, 1)
+
+
 class JournalTest(unittest.TestCase):
     def test_championship_ledger_order(self):
         j = native.Journal((1, 1, 123, 0, 0, 4), count=8)

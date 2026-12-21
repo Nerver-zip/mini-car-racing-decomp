@@ -74,7 +74,7 @@ class Session {
 
     [[nodiscard]] bool loaded(Digest setup);
     [[nodiscard]] bool needs_input() const noexcept;
-    [[nodiscard]] bool submit(Buttons buttons);
+    [[nodiscard]] bool submit(Commands commands);
     // The front window stays immutable until one hash per tick is returned.
     [[nodiscard]] const Bundle *window() const noexcept;
     [[nodiscard]] bool commit(std::array<Digest, ticks_per_input> hashes);

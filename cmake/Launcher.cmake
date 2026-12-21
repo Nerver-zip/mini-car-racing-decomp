@@ -125,6 +125,9 @@ extern const std::size_t medium_size, semibold_size, condensed_size, display_siz
 
   add_executable(mini-car-racing-launcher
     src/launcher/ui/art.cpp
+    src/launcher/ui/controllers.cpp
+    src/launcher/ui/controller_live.cpp
+    src/launcher/ui/experience.cpp
     src/launcher/ui/main.cpp
     src/launcher/ui/pages.cpp
     src/launcher/ui/theme.cpp
@@ -132,7 +135,7 @@ extern const std::size_t medium_size, semibold_size, condensed_size, display_siz
     "${CMAKE_BINARY_DIR}/generated/mcr_fonts.cpp")
   target_include_directories(mini-car-racing-launcher PRIVATE "${CMAKE_BINARY_DIR}/generated")
   target_link_libraries(mini-car-racing-launcher
-    PRIVATE mcr_launcher_core mcr_launcher_http mcr_sdl_monitors mcr_imgui)
+    PRIVATE mcr_launcher_core mcr_launcher_http mcr_sdl_monitors mcr_sdl_gamepads mcr_imgui)
   mcr_enable_warnings(mini-car-racing-launcher)
   if(WIN32)
     set_target_properties(mini-car-racing-launcher PROPERTIES WIN32_EXECUTABLE ON)

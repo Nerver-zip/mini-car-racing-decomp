@@ -165,8 +165,16 @@ struct Player {
 
     std::uint32_t revision{};
 
-    static std::uint16_t drive(DriverId id, std::uint32_t tick) {
-        return static_cast<std::uint16_t>(1U | ((id + tick / 4) % 2 ? 4U : 8U));
+    // Even IDs drive like a keyboard (endpoints only). Odd IDs drive like an
+    // analog controller: intermediate values, both endpoints and neutral
+    // occur, with a weapon press on every third command.
+    static Command drive(DriverId id, std::uint32_t tick) {
+        const auto step = tick / 4;
+        if (id % 2)
+            return {static_cast<std::uint8_t>(step % 3 ? 0 : 1), false,
+                    static_cast<std::int16_t>((id * 97 + step * 131) % 2049 - 1024),
+                    static_cast<std::int16_t>((id * 53 + step * 71) % 2049 - 1024)};
+        return command_from_mask(static_cast<std::uint16_t>(1U | ((id + step) % 2 ? 4U : 8U)));
     }
 
     void race() {
@@ -187,7 +195,7 @@ struct Player {
             REQUIRE(session.act({Op::pause}));
         }
         while (session.needs_input()) {
-            Buttons local{};
+            Commands local{};
             for (std::size_t i = 0; i < room.drivers.size(); ++i) {
                 const auto &d = room.drivers[i];
                 if (d.peer == session.id())
@@ -202,11 +210,11 @@ struct Player {
             hash.add(b->input.tick);
             hash.add(b->surrendered);
             for (std::size_t i = 0; i < room.drivers.size(); ++i) {
-                auto wanted =
-                    (b->surrendered & (1U << i)) ? 0 : drive(room.drivers[i].id, b->input.tick);
-                REQUIRE(b->input.buttons[i] == wanted);
+                auto wanted = (b->surrendered & (1U << i)) ? Command{}
+                                                           : drive(room.drivers[i].id, b->input.tick);
+                REQUIRE(b->input.commands[i] == wanted);
             }
-            hash.add(b->input.buttons);
+            hash.add(b->input.commands);
             auto value = hash.value();
             std::array<Digest, 4> digests{value, value + 1, value + 2, value + 3};
             if (scenario == "corrupt" && !host && stats.consumed == 16)

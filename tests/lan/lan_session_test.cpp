@@ -5,6 +5,15 @@
 #include <string>
 
 namespace {
+// Digital key masks as protocol 3 commands, by participant row.
+mcr::lan::Commands keys(std::initializer_list<std::uint16_t> masks) {
+    mcr::lan::Commands result{};
+    std::size_t i = 0;
+    for (auto mask : masks)
+        result.at(i++) = mcr::lan::command_from_mask(mask);
+    return result;
+}
+
 using namespace mcr::lan;
 
 Message transfer(Session &from, Session &to, PeerId link, PeerId target, bool accept = true) {
@@ -112,14 +121,14 @@ struct Pair {
     }
 
     Message step() {
-        REQUIRE(!h.submit({0, 3}) && !g.submit({1, 0}));
-        REQUIRE(h.submit({5}));
+        REQUIRE(!h.submit(keys({0, 4})) && !g.submit(keys({1, 0})));
+        REQUIRE(h.submit(keys({5})));
         REQUIRE(!h.window());
-        REQUIRE(g.submit({0, 9}));
+        REQUIRE(g.submit(keys({0, 9})));
         auto input = request();
         response();
         for (auto *s : {&h, &g}) {
-            REQUIRE(s->window() && s->window()->input.buttons == Buttons{5, 9});
+            REQUIRE(s->window() && s->window()->input.commands == keys({5, 9}));
             REQUIRE(s->window()->input.tick == 0);
             REQUIRE(s->commit({100, 101, 102, 103}));
             REQUIRE(!s->window() && !s->commit({}));
@@ -207,7 +216,7 @@ void crossed_menu_actions() {
             REQUIRE(p.h.launch());
         }
         REQUIRE(p.h.loaded(6) && p.h.phase() == Phase::racing);
-        REQUIRE(!p.h.submit({0, 1}) && p.h.submit({1}));
+        REQUIRE(!p.h.submit(keys({0, 1})) && p.h.submit(keys({1})));
         REQUIRE(p.h.window() && p.h.window()->surrendered == 2);
     }
 }
@@ -216,7 +225,7 @@ void pause_at_boundary() {
     for (bool host_finishes_first : {false, true}) {
         Pair p;
         p.race();
-        REQUIRE(p.h.submit({1}) && p.g.submit({0, 9}));
+        REQUIRE(p.h.submit(keys({1})) && p.g.submit(keys({0, 9})));
         p.request();
         p.response();
         // One peer is still rendering when the host sends Pause.
@@ -255,10 +264,10 @@ void complete() {
     p.action({Op::ready});
     REQUIRE(p.h.resume());
     p.response();
-    REQUIRE(p.h.submit({1}) && p.g.submit({0, 9}));
+    REQUIRE(p.h.submit(keys({1})) && p.g.submit(keys({0, 9})));
     p.request();
     p.response();
-    REQUIRE(p.g.window()->surrendered == 2 && !p.h.window()->input.buttons[1]);
+    REQUIRE(p.g.window()->surrendered == 2 && p.h.window()->input.commands[1].empty());
     REQUIRE(p.g.commit({4, 5, 6, 7}));
     p.request();
     REQUIRE(p.h.commit({4, 5, 6, 7}));
@@ -318,7 +327,7 @@ void failures() {
     {
         Pair p;
         p.race();
-        REQUIRE(p.h.submit({1}) && p.g.submit({0, 4}));
+        REQUIRE(p.h.submit(keys({1})) && p.g.submit(keys({0, 4})));
         p.request();
         p.response();
         REQUIRE(p.h.commit({11, 12, 13, 14}) && p.g.commit({11, 12, 15, 14}));
@@ -341,11 +350,11 @@ void failures() {
     {
         Pair p;
         p.race();
-        REQUIRE(p.g.submit({0, 8}) && p.h.submit({1}));
+        REQUIRE(p.g.submit(keys({0, 8})) && p.h.submit(keys({1})));
         p.request();
         auto out = p.h.poll();
         REQUIRE(out);
-        std::get<Bundle>(out->message.payload).input.buttons[1] = 4;
+        std::get<Bundle>(out->message.payload).input.commands[1] = command_from_mask(4);
         REQUIRE(!p.g.receive(host_id, out->message) && p.g.reason() == Reason::desync);
     }
     {
@@ -353,7 +362,7 @@ void failures() {
         p.race();
         p.h.lost(2);
         REQUIRE(p.h.phase() == Phase::paused && p.h.room().drivers[1].surrendered);
-        REQUIRE(p.h.resume() && p.h.submit({1}) && p.h.window()->surrendered == 2);
+        REQUIRE(p.h.resume() && p.h.submit(keys({1})) && p.h.window()->surrendered == 2);
     }
     {
         Pair p;
@@ -366,7 +375,7 @@ void failures() {
         Pair p;
         p.race();
         p.h.update(532);
-        REQUIRE(p.g.submit({0, 1}));
+        REQUIRE(p.g.submit(keys({0, 1})));
         p.request();
         p.h.update(10500);
         REQUIRE(p.h.phase() == Phase::racing);
@@ -466,7 +475,7 @@ void alone() {
         REQUIRE(h.act({Op::buy_car, 1, 0}) && h.act({Op::start}));
         if (mode != Mode::championship)
             REQUIRE(h.launch());
-        REQUIRE(h.loaded(3) && h.submit({1}) && h.window() && h.commit({1, 2, 3, 4}));
+        REQUIRE(h.loaded(3) && h.submit(keys({1})) && h.window() && h.commit({1, 2, 3, 4}));
         REQUIRE(h.finish({145, {{1, 100, 101, true}}, true}));
         REQUIRE(h.act({Op::advance}) && h.act({Op::advance}) && h.phase() == Phase::ending);
     }

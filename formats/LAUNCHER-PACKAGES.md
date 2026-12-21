@@ -25,11 +25,12 @@ entry:
 {
   "format": 1,
   "component": "game",
-  "version": "0.2.0",
+  "version": "0.4.0",
   "revision": "1a2b3c4d5e6f",
   "target": "linux-x86_64",
   "min_launcher": "0.1.0",
   "profile_schema": 1,
+  "features": ["gamepad", "steering", "pedals", "vibration", "classic-progress"],
   "lan": {"rules": 6, "protocol": 2},
   "files": [
     {"path": "mini-car-racing", "size": 5174096, "sha256": "...", "executable": true}
@@ -40,7 +41,22 @@ entry:
 - `version` is SemVer and orders releases. `revision` is the commit and never
   takes part in ordering.
 - `min_launcher` is the oldest launcher that can manage this version.
+  The requirement applies to Play, offline selection and setup as well
+  as updates. A launcher that failed its trial cannot satisfy it. When
+  upgrading an existing installation, keep the old game selected until
+  a required launcher has passed its first start.
 - `profile_schema` is the newest save layout this game can open.
+- `features` is optional for old packages. Its presence means the game
+  understands the Enhanced profile and its listed stable feature identifiers.
+  An absent field means Classic-only compatibility. Unknown identifiers are
+  retained in installation metadata and ignored by this launcher's controls.
+  The package producer copies the list from `--build-info`, and installation
+  checks that the executable reports the same list. `classic-progress` is a
+  launch capability rather than a player feature: the game accepts
+  `--progress classic` with `--experience enhanced`. Launcher 0.3.0 rewrites
+  the installed manifest without this field; launcher 0.4.0 restores it from
+  the retained package after checking the recorded digest, only when the
+  manifest differs in nothing else.
 - `lan` mirrors what the program prints for `--build-info`. The arithmetic
   fingerprint is not here: it depends on the player's processor, so the
   launcher reads it from the installed program.

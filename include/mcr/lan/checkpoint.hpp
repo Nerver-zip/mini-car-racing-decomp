@@ -4,14 +4,34 @@
 #include "mcr/simulation/fun_drivers.hpp"
 #include "mcr/simulation/race_driver.hpp"
 
+#include <algorithm>
+#include <cmath>
+
 namespace mcr::lan {
 
-// Protocol bits 0..3 are forward, reverse, left, right. The five action
-// bits retain their RaceRequest order. No SDL key or profile ID goes on wire.
-[[nodiscard]] inline simulation::OriginalVehicleInput controls(std::uint16_t mask) noexcept {
-    auto input = simulation::original_input_from_drive_keys(mask & 4, mask & 8, mask & 1, mask & 2);
-    input.buttons = (mask >> 4) & 31U;
-    return input;
+// Every peer, the sender included, applies a window through this function.
+// Division by the power-of-two scale is exact, so the floats are identical
+// on every platform. The five action bits keep their RaceRequest order.
+// No SDL key, device or profile ID goes on the wire.
+[[nodiscard]] inline simulation::OriginalVehicleInput controls(const Command &command) noexcept {
+    constexpr float scale = analog_scale;
+    return {static_cast<float>(command.steering) / scale,
+            static_cast<float>(command.throttle) / scale, command.actions & 31U};
+}
+
+// The sender's quantization: round half away from zero after scaling by
+// a power of two (exact), clamp to the endpoints, and treat non-finite
+// samples as neutral. Digital inputs (-1, 0, 1) map to exact endpoints.
+[[nodiscard]] inline std::int16_t quantize_axis(float value) noexcept {
+    if (!std::isfinite(value))
+        return 0;
+    const float scaled = std::round(std::clamp(value, -1.0F, 1.0F) * analog_scale);
+    return static_cast<std::int16_t>(scaled);
+}
+
+[[nodiscard]] inline Command quantize(const simulation::OriginalVehicleInput &input) noexcept {
+    return {static_cast<std::uint8_t>(input.buttons & action_bits), false,
+            quantize_axis(input.steering), quantize_axis(input.throttle)};
 }
 
 // Each lane is logged separately for first-divergence diagnosis. The wire

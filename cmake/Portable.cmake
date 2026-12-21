@@ -16,6 +16,10 @@ add_library(mcr_core STATIC
   src/app/frontend/setup_actions.cpp
   src/app/frontend_garage.cpp
   src/app/display_settings.cpp
+  src/app/enhancements.cpp
+  src/app/gamepad.cpp
+  src/app/gamepad_navigation.cpp
+  src/app/haptics.cpp
   src/app/build_info.cpp
   src/app/game_data.cpp
   src/app/installation.cpp
@@ -55,6 +59,7 @@ if(WIN32)
 else()
   target_sources(mcr_core PRIVATE src/platform/file_reader_posix.cpp)
 endif()
+target_include_directories(mcr_core SYSTEM PRIVATE third_party)
 target_include_directories(mcr_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 # Half a gigabyte is hashed per installation; unoptimized that takes minutes.
 if(NOT MSVC)

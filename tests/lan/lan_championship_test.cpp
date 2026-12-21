@@ -129,8 +129,8 @@ struct Pair {
         REQUIRE(h.loaded(digest) && (!guest_present || g.loaded(digest)));
         sync();
         if (n >= 10)
-            REQUIRE(!h.submit({1}));
-        REQUIRE(h.submit({0, 1}) && (!guest_present || g.submit({})));
+            REQUIRE(!h.submit({command_from_mask(1)}));
+        REQUIRE(h.submit({Command{}, command_from_mask(1)}) && (!guest_present || g.submit({})));
         sync();
         REQUIRE(h.window() && (!guest_present || g.window()));
         REQUIRE(h.commit({2, 3, 4, 5}) && (!guest_present || g.commit({2, 3, 4, 5})));

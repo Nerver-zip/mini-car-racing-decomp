@@ -51,7 +51,7 @@ struct Grid {
         std::array<Digest, ticks_per_input> hashes{};
         for (std::size_t i = 0; i < inputs.size(); ++i) {
             inputs[i].network = true;
-            inputs[i].input = controls(bundle.input.buttons[i]);
+            inputs[i].input = controls(bundle.input.commands[i]);
             inputs[i].retire = bundle.surrendered & (1U << i);
         }
         for (auto &hash : hashes) {
@@ -127,7 +127,13 @@ void mixed_setup() {
     REQUIRE(h.loaded(good) && g.loaded(network_setup_digest(second.record)));
     sync();
     REQUIRE(h.phase() == Phase::racing && g.phase() == Phase::racing);
-    REQUIRE(!h.submit({1, 0, 0, 1}) && !g.submit({0, 0, 0, 0, 0, 0, 0, 1}));
+    {
+        Commands foreign{command_from_mask(1)};
+        foreign[3] = command_from_mask(1);
+        Commands outside{};
+        outside[7] = command_from_mask(1);
+        REQUIRE(!h.submit(foreign) && !g.submit(outside));
+    }
 }
 
 void replay(bool corrupt) {
@@ -161,6 +167,11 @@ void replay(bool corrupt) {
     REQUIRE(first.record.local_inputs[1].profile_slot == 2);
     REQUIRE(second.record.local_inputs[0].race_row == 2 &&
             second.record.local_inputs[0].profile_slot == 0);
+    REQUIRE(championship_local_input_seat(first.record.local_inputs, 0) == 0);
+    REQUIRE(championship_local_input_seat(first.record.local_inputs, 1) == 1);
+    REQUIRE(!championship_local_input_seat(first.record.local_inputs, 2));
+    REQUIRE(!championship_local_input_seat(second.record.local_inputs, 0));
+    REQUIRE(championship_local_input_seat(second.record.local_inputs, 2) == 0);
     REQUIRE(h.loaded(network_setup_digest(first.record)));
     REQUIRE(g.loaded(network_setup_digest(second.record)));
     sync();
@@ -177,12 +188,23 @@ void replay(bool corrupt) {
             sync();
         }
         REQUIRE(!h.window() && !g.window());
-        REQUIRE(h.submit({5, 8}) && g.submit({0, 0, 9}));
+        // Row 0 is a keyboard (digital endpoints). Rows 1 and 2 are analog
+        // controllers on different peers whose partial values change at
+        // every command boundary, crossing neutral and both endpoints.
+        const auto analog = [&](int phase, std::uint8_t actions) {
+            const int v = static_cast<int>((tick / ticks_per_input * 37 + phase) % 2049) - 1024;
+            return Command{actions, false, static_cast<std::int16_t>(v),
+                           static_cast<std::int16_t>(tick % 64 == 0 ? 0 : 700 - v / 4)};
+        };
+        Commands host_rows{command_from_mask(5), analog(300, 0)};
+        Commands guest_rows{};
+        guest_rows[2] = analog(1500, tick % 16 ? 0 : 1);
+        REQUIRE(h.submit(host_rows) && g.submit(guest_rows));
         sync();
         REQUIRE(h.window() && g.window());
         auto other = *g.window();
         if (corrupt && tick == 32)
-            other.input.buttons[0] ^= 4;
+            other.input.commands[1].steering ^= 1; // one quantization step
         auto left = ha.step(*h.window());
         auto right = gb.step(other);
         REQUIRE(h.commit(left) && g.commit(right));
