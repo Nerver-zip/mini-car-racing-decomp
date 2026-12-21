@@ -18,6 +18,18 @@ or shares your Classic progress if you choose.
   0.4.0 race, and the game says so when you try.
 - **Enhanced progress** under Experience: keep Enhanced separate (the
   default) or share the Classic save. Switching copies and deletes nothing.
+- Circuit **Lapping Bonus** now matches the original executable: skips
+  retired/disconnected opponents without latching `pair_max`, tracks the
+  180-tick timer and combo (pausing while inactive), plays positional sound
+  `422` (and corrects event-1 Attack Bonus to silent in `FUN_0040eb50`), and
+  draws the `DAT 237` (`Lapping Bonus!`) banner between False Start and Cash
+  Bonus in single-view and split-screen Championship/Versus.
+- In-race **vehicle indicator arrow** now uses the reconstructed 3D
+  projection (`VehicleIndicator`) across all modes (Time Trial, Solo Fun,
+  Versus, 1P Championship including surviving non-zero seat, split-screen,
+  and LAN) with exact `0x3fc90fda` quarter turn, subject paint color,
+  viewport-local bounds testing, 120 Hz alpha fading, and pre-HUD RGB565
+  blending (replacing the old 2D rigid-rotation approximation).
 - The 0.3.0 launcher finds this version by itself. Your original files and
   Classic progress are kept.
 - Update offers have a **What's new** button that opens the release page on

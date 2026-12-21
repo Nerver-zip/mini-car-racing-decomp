@@ -2259,7 +2259,8 @@
    "region": "game_code",
    "subsystem_tags": [
     "audio",
-    "hud"
+    "hud",
+    "race_lifecycle"
    ],
    "unresolved_indirect_sites": 1
   },
@@ -12401,6 +12402,7 @@
    "region": "game_code",
    "subsystem_tags": [
     "hud",
+    "race_lifecycle",
     "rendering"
    ],
    "unresolved_indirect_sites": 0
@@ -28207,7 +28209,7 @@
   "particles": 18,
   "persistence": 59,
   "physics": 40,
-  "race_lifecycle": 24,
+  "race_lifecycle": 26,
   "rendering": 122,
   "resources": 51,
   "startup": 64,

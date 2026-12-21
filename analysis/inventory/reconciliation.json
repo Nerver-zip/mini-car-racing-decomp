@@ -946,6 +946,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/CHAMPIONSHIP-LAPPING-BONUS.md",
      "analysis/evidence/FRONTEND-GHOST.md",
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
@@ -1265,6 +1266,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/CHAMPIONSHIP-LAPPING-BONUS.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md",
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
@@ -1402,6 +1404,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/CHAMPIONSHIP-LAPPING-BONUS.md",
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-10-QA-MATRIX.md",
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
@@ -1554,6 +1557,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/CHAMPIONSHIP-LAPPING-BONUS.md",
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
@@ -2833,6 +2837,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/CHAMPIONSHIP-LAPPING-BONUS.md",
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md",
      "analysis/evidence/MCR-14-RESULTS.md",
@@ -3101,12 +3106,23 @@
     ]
    },
    {
+    "address": "0x0041fc90",
+    "function_id": "fn_0041fbf0",
+    "function_name": "FUN_0041fbf0",
+    "gap_start": null,
+    "mapping": "contained_in_recognized_function",
+    "mentions": [
+     "analysis/evidence/CHAMPIONSHIP-LAPPING-BONUS.md"
+    ]
+   },
+   {
     "address": "0x0041fce0",
     "function_id": "fn_0041fce0",
     "function_name": "FUN_0041fce0",
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/CHAMPIONSHIP-LAPPING-BONUS.md",
      "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
      "analysis/evidence/MCR-02-STRUCTURED-RESOURCE-MAP.md",
      "analysis/evidence/MCR-03-RECORD-LINEAGE.md",
@@ -3132,6 +3148,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/CHAMPIONSHIP-LAPPING-BONUS.md",
      "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/FUN-PLASMA-EDGE.md",
@@ -4436,6 +4453,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/INDICATOR-ARROW-FIDELITY.md",
      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
@@ -4446,7 +4464,18 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/INDICATOR-ARROW-FIDELITY.md",
      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+    ]
+   },
+   {
+    "address": "0x004389b0",
+    "function_id": "fn_004389b0",
+    "function_name": "FUN_004389b0",
+    "gap_start": null,
+    "mapping": "one_to_one",
+    "mentions": [
+     "analysis/evidence/INDICATOR-ARROW-FIDELITY.md"
     ]
    },
    {
@@ -4456,6 +4485,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/INDICATOR-ARROW-FIDELITY.md",
      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
@@ -4466,7 +4496,18 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/INDICATOR-ARROW-FIDELITY.md",
      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+    ]
+   },
+   {
+    "address": "0x00439090",
+    "function_id": "fn_00439090",
+    "function_name": "FUN_00439090",
+    "gap_start": null,
+    "mapping": "one_to_one",
+    "mentions": [
+     "analysis/evidence/INDICATOR-ARROW-FIDELITY.md"
     ]
    },
    {
@@ -4720,6 +4761,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/CHAMPIONSHIP-LAPPING-BONUS.md",
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
@@ -6339,11 +6381,11 @@
    }
   ],
   "mapping_counts": {
-   "contained_in_recognized_function": 13,
-   "one_to_one": 446,
+   "contained_in_recognized_function": 14,
+   "one_to_one": 448,
    "outside_recognized_functions": 5
   },
-  "unique_addresses": 464
+  "unique_addresses": 467
  },
  "evidence_only_addresses": [
   {
@@ -8902,16 +8944,16 @@
       "analysis/evidence/MCR-16-NETWORK.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for credited Deathmatch elimination, Keep pickup/periodic scoring, and Attack Bonus banner cadence",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` via Unicorn x86 (7/7 `FUN_0040eb50` cases) plus Deathmatch elimination, Keep scoring, and pickup traces",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Prepared world-41 Laser elimination confirms event-1 timer 180 at tick 596 and 176 at tick 600; native renders the banner at the corresponding elimination offset. Original multi-kill combo and audio parity remain open. See [Laser evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#deathmatch-elimination-banner-timing). E3 compares Deathmatch points and the victim column for two eligible drivers. N4 checks the P1 event clocks on Ammo Up and Armor Up including full inventory. Versus counts, combos and clocks for events 0 and 4. Prepared money contention matches all eight count, combo and timer triples for 256 active masks. Vehicle +0xaec selects the event handler. Fun contacts update timers and combos without incrementing circuit +0x980 statistics. A paired Capture replay first exposed an erroneous repair count at tick 558. Tests also check the two flag branches' fixed combo of one.",
+     "limitations": "Event 2 (Lapping Bonus) now tracks count/combo/180-tick timer, pauses decay while inactive, emits positional sound `422`, and renders DAT 237; event 1 (`attack_bonus`) corrected to silent in `FUN_0040eb50`. See [Lapping Bonus evidence](../analysis/evidence/CHAMPIONSHIP-LAPPING-BONUS.md).",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/simulation/fun_mode_score.cpp",
-      "src/simulation/fun_mode_limit.cpp",
+      "src/simulation/race_driver.cpp",
+      "src/audio/combat_cues.cpp",
       "include/mcr/render/time_trial_hud.hpp"
      ],
-     "responsibility": "Updates per-driver event/bonus counters (`+0x980`, `+0x9a4`, `+0x9c8`) and scores (`+0xaf4`) for event 2 (queueing positional sound `0x1a6` = `422` at `0x40ebed`), event-1 Deathmatch elimination banner, and self-penalty paths.",
+     "responsibility": "Updates per-driver event/bonus counters (`+0x980`, `+0x9a4`, `+0x9c8`) and scores (`+0xaf4`) for circuit event 2 (Lapping Bonus, queueing positional sound `0x1a6` = `422` at `0x40ebed`), event-1 Deathmatch elimination banner (silent in `FUN_0040eb50`, gated by `0x40ebae cmp esi, 2`), and self-penalty paths.",
      "row_index": 263,
      "section": "Vehicle input and update (MCR-09)"
     }
@@ -13902,20 +13944,22 @@
     {
      "address": "0x004388e0",
      "evidence_codes": [
-      "T"
+      "T",
+      "CPU"
      ],
      "evidence_docs": [
-      "analysis/evidence/MCR-07-COURSE-WORLD.md"
+      "analysis/evidence/MCR-07-COURSE-WORLD.md",
+      "analysis/evidence/MCR-14-CPU.md"
      ],
-     "fidelity_status": "INDIRECT",
-     "fidelity_text": "`INDIRECT` via split-screen Hard",
-     "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "One cached marker at full opacity. Multiple simultaneous markers and viewport edges remain open. See [MCR-15 views](../analysis/evidence/MCR-15-VIEWS.md#local-labels-hidden-car-and-line-ordering).",
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` across 22 Unicorn x86 poses (0 vertex, 0 pixel, 0 bounds mismatches)",
+     "implementation_status": "IMPLEMENTED",
+     "limitations": "Covers flat yaws, pitch/roll, yawed camera, paint colors, alpha steps, 2P/4P split viewports, edge clipping, and off-screen rejection; live Wine capture skipped (`/mnt/asphalt` unmounted). See [indicator arrow evidence](../analysis/evidence/INDICATOR-ARROW-FIDELITY.md).",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/race/scene/hud_frame.cpp"
+      "include/mcr/render/vehicle_indicator.hpp"
      ],
-     "responsibility": "Compose the indicator from the three subject angles and camera basis.",
+     "responsibility": "Compose the indicator from the three subject angles (`0x3fc90fda` quarter turn) and camera basis.",
      "row_index": 196,
      "section": "MCR-07 scene submission and course-face consumers"
     }
@@ -13932,18 +13976,20 @@
     {
      "address": "0x00438970",
      "evidence_codes": [
-      "T"
+      "T",
+      "CPU"
      ],
      "evidence_docs": [
-      "analysis/evidence/MCR-07-COURSE-WORLD.md"
+      "analysis/evidence/MCR-07-COURSE-WORLD.md",
+      "analysis/evidence/MCR-14-CPU.md"
      ],
-     "fidelity_status": "INDIRECT",
-     "fidelity_text": "`INDIRECT` via split-screen Hard",
-     "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "One cached marker at full opacity. Multiple simultaneous markers and viewport edges remain open. See [MCR-15 views](../analysis/evidence/MCR-15-VIEWS.md#local-labels-hidden-car-and-line-ordering).",
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` across 22 Unicorn x86 poses (0 vertex, 0 pixel, 0 bounds mismatches)",
+     "implementation_status": "IMPLEMENTED",
+     "limitations": "Unified across Time Trial, Solo Fun, Versus, 1P Championship (including surviving non-zero seat), split-screen, and LAN before HUD pass. See [indicator arrow evidence](../analysis/evidence/INDICATOR-ARROW-FIDELITY.md).",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/race/scene/hud_frame.cpp"
+      "include/mcr/render/vehicle_indicator.hpp"
      ],
      "responsibility": "Submit the two cached indicator polygons with the current color and alpha.",
      "row_index": 197,
@@ -13962,20 +14008,22 @@
     {
      "address": "0x004389b0",
      "evidence_codes": [
-      "T"
+      "T",
+      "CPU"
      ],
      "evidence_docs": [
-      "analysis/evidence/MCR-07-COURSE-WORLD.md"
+      "analysis/evidence/MCR-07-COURSE-WORLD.md",
+      "analysis/evidence/MCR-14-CPU.md"
      ],
-     "fidelity_status": "INDIRECT",
-     "fidelity_text": "`INDIRECT` via split-screen Hard",
-     "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "One cached marker at full opacity. Multiple simultaneous markers and viewport edges remain open. See [MCR-15 views](../analysis/evidence/MCR-15-VIEWS.md#local-labels-hidden-car-and-line-ordering).",
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` across 22 Unicorn x86 poses (0 vertex, 0 pixel, 0 bounds mismatches)",
+     "implementation_status": "IMPLEMENTED",
+     "limitations": "Exact `min_x_16` floor and even-rounded width/height verified against Unicorn x86. See [indicator arrow evidence](../analysis/evidence/INDICATOR-ARROW-FIDELITY.md).",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/race/scene/hud_frame.cpp"
+      "include/mcr/render/vehicle_indicator.hpp"
      ],
-     "responsibility": "Transform local vertices into fractional X and inverted integer Y.",
+     "responsibility": "Transform local vertices into fractional X and inverted integer Y with even-rounded bounds.",
      "row_index": 198,
      "section": "MCR-07 scene submission and course-face consumers"
     }
@@ -13992,18 +14040,20 @@
     {
      "address": "0x00438b40",
      "evidence_codes": [
-      "T"
+      "T",
+      "CPU"
      ],
      "evidence_docs": [
-      "analysis/evidence/MCR-07-COURSE-WORLD.md"
+      "analysis/evidence/MCR-07-COURSE-WORLD.md",
+      "analysis/evidence/MCR-14-CPU.md"
      ],
-     "fidelity_status": "INDIRECT",
-     "fidelity_text": "`INDIRECT` via split-screen Hard",
-     "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "One cached marker at full opacity. Multiple simultaneous markers and viewport edges remain open. See [MCR-15 views](../analysis/evidence/MCR-15-VIEWS.md#local-labels-hidden-car-and-line-ordering).",
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` across 22 Unicorn x86 poses (0 vertex, 0 pixel, 0 bounds mismatches)",
+     "implementation_status": "IMPLEMENTED",
+     "limitations": "Exact integer RGB565 per-channel blend verified across paint colors and alphas. See [indicator arrow evidence](../analysis/evidence/INDICATOR-ARROW-FIDELITY.md).",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/race/scene/hud_frame.cpp",
+      "include/mcr/render/vehicle_indicator.hpp",
       "include/mcr/render/time_trial_hud.hpp"
      ],
      "responsibility": "Scan half-open polygon spans with signed fixed-point edge steps and RGB565 opacity.",
@@ -14023,18 +14073,20 @@
     {
      "address": "0x00438f70",
      "evidence_codes": [
-      "T"
+      "T",
+      "CPU"
      ],
      "evidence_docs": [
-      "analysis/evidence/MCR-07-COURSE-WORLD.md"
+      "analysis/evidence/MCR-07-COURSE-WORLD.md",
+      "analysis/evidence/MCR-14-CPU.md"
      ],
-     "fidelity_status": "INDIRECT",
-     "fidelity_text": "`INDIRECT` via split-screen Hard",
-     "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "One cached marker at full opacity. Multiple simultaneous markers and viewport edges remain open. See [MCR-15 views](../analysis/evidence/MCR-15-VIEWS.md#local-labels-hidden-car-and-line-ordering).",
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` across 22 Unicorn x86 poses (0 vertex, 0 pixel, 0 bounds mismatches)",
+     "implementation_status": "IMPLEMENTED",
+     "limitations": "Fixes split-screen bounds check to test viewport-local `[0, view.width) x [0, view.world_height)`. See [indicator arrow evidence](../analysis/evidence/INDICATOR-ARROW-FIDELITY.md).",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/race/scene/hud_frame.cpp"
+      "include/mcr/render/vehicle_indicator.hpp"
      ],
      "responsibility": "Place the projected mesh and test its bounding rectangle against the world view.",
      "row_index": 200,
@@ -14053,18 +14105,22 @@
     {
      "address": "0x00439030",
      "evidence_codes": [
-      "T"
+      "T",
+      "CPU"
      ],
      "evidence_docs": [
-      "analysis/evidence/MCR-07-COURSE-WORLD.md"
+      "analysis/evidence/MCR-07-COURSE-WORLD.md",
+      "analysis/evidence/MCR-14-CPU.md"
      ],
-     "fidelity_status": "INDIRECT",
-     "fidelity_text": "`INDIRECT` via split-screen Hard",
-     "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "One cached marker at full opacity. Multiple simultaneous markers and viewport edges remain open. See [MCR-15 views](../analysis/evidence/MCR-15-VIEWS.md#local-labels-hidden-car-and-line-ordering).",
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` across 22 Unicorn x86 poses (0 vertex, 0 pixel, 0 bounds mismatches)",
+     "implementation_status": "IMPLEMENTED",
+     "limitations": "Alpha advances at 120 Hz; color uses subject car paint/minimap RGB565. See [indicator arrow evidence](../analysis/evidence/INDICATOR-ARROW-FIDELITY.md).",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/race/scene/hud_frame.cpp"
+      "include/mcr/render/vehicle_indicator.hpp",
+      "src/app/race/scene/hud_frame.cpp",
+      "src/app/race/scene/frame.cpp"
      ],
      "responsibility": "Latch the subject orientation, color and opacity for the indicator.",
      "row_index": 201,
@@ -14083,18 +14139,20 @@
     {
      "address": "0x00439090",
      "evidence_codes": [
-      "T"
+      "T",
+      "CPU"
      ],
      "evidence_docs": [
-      "analysis/evidence/MCR-07-COURSE-WORLD.md"
+      "analysis/evidence/MCR-07-COURSE-WORLD.md",
+      "analysis/evidence/MCR-14-CPU.md"
      ],
-     "fidelity_status": "INDIRECT",
-     "fidelity_text": "`INDIRECT` via split-screen Hard",
-     "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "One cached marker at full opacity. Multiple simultaneous markers and viewport edges remain open. See [MCR-15 views](../analysis/evidence/MCR-15-VIEWS.md#local-labels-hidden-car-and-line-ordering).",
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` across 22 Unicorn x86 poses (0 vertex, 0 pixel, 0 bounds mismatches)",
+     "implementation_status": "IMPLEMENTED",
+     "limitations": "Seven local vertices verified identically against Unicorn x86. See [indicator arrow evidence](../analysis/evidence/INDICATOR-ARROW-FIDELITY.md).",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/app/race/scene/hud_frame.cpp"
+      "include/mcr/render/vehicle_indicator.hpp"
      ],
      "responsibility": "Build the hidden-vehicle body and tip from seven truncated fixed-point triples.",
      "row_index": 202,
@@ -14589,13 +14647,14 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` against x86 disassembly and world-41 repair/ammo frontend captures",
      "implementation_status": "IMPLEMENTED",
-     "limitations": "[MCR-15](../analysis/evidence/MCR-15-DIRECTION.md) traces the signed warning comparison and viewport index statically. Solo banner layout matches original captures; multiplayer split-screen banner coordinates remain open. V14 observes the last-lap banner visible at 560 and absent at 600 and 660. The split layout supplies per-view origins. Later local event stacks remain unverified.",
+     "limitations": "Full 8-banner stack order including English `DAT 237` (`Lapping Bonus!`, orange-to-white fade, no combo digit) wired for single-view and split-screen Championship/Versus. See [Lapping Bonus evidence](../analysis/evidence/CHAMPIONSHIP-LAPPING-BONUS.md).",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/time_trial_hud.hpp",
+      "src/app/race/scene/hud.cpp",
       "tests/render/time_trial_hud_test.cpp"
      ],
-     "responsibility": "Draws vertically stacked Fun event banners (`Attack Bonus!` `DAT 236` + combo `2..9` `x` `DAT 224`, `Armor up!` `DAT 239`, `Ammo up!` `DAT 234`) from `y=40` up to `y<=219` (`0xdb`).",
+     "responsibility": "Draws vertically stacked Fun and circuit event banners (`Attack Bonus!` `DAT 236` + combo `2..9` `x` `DAT 224`, `Wrong Way!` `DAT 235`, `Last Lap!` `DAT 233`, `False Start!` `DAT 240`, `Lapping Bonus!` `DAT 237`, `Cash Bonus!` `DAT 238`, `Armor up!` `DAT 239`, `Ammo up!` `DAT 234`) from `y=40` up to `y<=219` (`0xdb`).",
      "row_index": 319,
      "section": "Vehicle input and update (MCR-09)"
     }
@@ -17528,6 +17587,15 @@
    "fn_0043f760",
    "fn_0043fdd0"
   ],
+  "include/mcr/render/vehicle_indicator.hpp": [
+   "fn_004388e0",
+   "fn_00438970",
+   "fn_004389b0",
+   "fn_00438b40",
+   "fn_00438f70",
+   "fn_00439030",
+   "fn_00439090"
+  ],
   "include/mcr/simulation/course_forces.hpp": [
    "fn_0044d750",
    "fn_0044d770"
@@ -17640,21 +17708,17 @@
    "fn_004137a0",
    "fn_00416f50",
    "fn_004215c0",
-   "fn_00423a20"
+   "fn_00423a20",
+   "fn_00439030"
   ],
   "src/app/race/scene/hud.cpp": [
    "fn_0043ab10",
    "fn_0043c390",
+   "fn_0043d5a0",
    "fn_0043e4c0"
   ],
   "src/app/race/scene/hud_frame.cpp": [
-   "fn_004388e0",
-   "fn_00438970",
-   "fn_004389b0",
-   "fn_00438b40",
-   "fn_00438f70",
    "fn_00439030",
-   "fn_00439090",
    "fn_0043c390",
    "fn_0043e170"
   ],
@@ -17675,6 +17739,10 @@
    "fn_00413a10",
    "fn_004156c0",
    "fn_00417830"
+  ],
+  "src/audio/combat_cues.cpp": [
+   "fn_0040eb50",
+   "fn_00410860"
   ],
   "src/audio/race_audio_controls.cpp": [
    "fn_0040c150",
@@ -17838,7 +17906,8 @@
   "src/simulation/race_driver.cpp": [
    "fn_00409650",
    "fn_0040c9f0",
-   "fn_0040d440"
+   "fn_0040d440",
+   "fn_0040eb50"
   ],
   "src/simulation/time_trial_session.cpp": [
    "fn_0040d2b0",
@@ -18031,6 +18100,15 @@
    "fn_0043f760",
    "fn_0043fdd0"
   ],
+  "include/mcr/render/vehicle_indicator.hpp": [
+   "fn_004388e0",
+   "fn_00438970",
+   "fn_004389b0",
+   "fn_00438b40",
+   "fn_00438f70",
+   "fn_00439030",
+   "fn_00439090"
+  ],
   "include/mcr/simulation/championship_progress.hpp": [
    "fn_00419580"
   ],
@@ -18221,21 +18299,17 @@
    "fn_004137a0",
    "fn_00416f50",
    "fn_004215c0",
-   "fn_00423a20"
+   "fn_00423a20",
+   "fn_00439030"
   ],
   "src/app/race/scene/hud.cpp": [
    "fn_0043ab10",
    "fn_0043c390",
+   "fn_0043d5a0",
    "fn_0043e4c0"
   ],
   "src/app/race/scene/hud_frame.cpp": [
-   "fn_004388e0",
-   "fn_00438970",
-   "fn_004389b0",
-   "fn_00438b40",
-   "fn_00438f70",
    "fn_00439030",
-   "fn_00439090",
    "fn_0043c390",
    "fn_0043e170"
   ],
@@ -18264,6 +18338,7 @@
    "fn_00419580"
   ],
   "src/audio/combat_cues.cpp": [
+   "fn_0040eb50",
    "fn_00410860"
   ],
   "src/audio/race_audio_controls.cpp": [
@@ -18422,12 +18497,6 @@
    "fn_0040f900",
    "fn_0040fcd0"
   ],
-  "src/simulation/fun_mode_limit.cpp": [
-   "fn_0040eb50"
-  ],
-  "src/simulation/fun_mode_score.cpp": [
-   "fn_0040eb50"
-  ],
   "src/simulation/fun_mode_session.cpp": [
    "fn_004201b0"
   ],
@@ -18494,7 +18563,8 @@
   "src/simulation/race_driver.cpp": [
    "fn_00409650",
    "fn_0040c9f0",
-   "fn_0040d440"
+   "fn_0040d440",
+   "fn_0040eb50"
   ],
   "src/simulation/time_trial_session.cpp": [
    "fn_0040d2b0",
@@ -18664,6 +18734,7 @@
   "include/mcr/render/orbit_camera.hpp": 1,
   "include/mcr/render/scene_state.hpp": 1,
   "include/mcr/render/time_trial_hud.hpp": 10,
+  "include/mcr/render/vehicle_indicator.hpp": 7,
   "include/mcr/simulation/championship_progress.hpp": 1,
   "include/mcr/simulation/course_forces.hpp": 2,
   "include/mcr/simulation/fun_damage.hpp": 1,
@@ -18711,16 +18782,16 @@
   "src/app/race/scene/drive.cpp": 3,
   "src/app/race/scene/effects.cpp": 7,
   "src/app/race/scene/explosion.cpp": 3,
-  "src/app/race/scene/frame.cpp": 7,
-  "src/app/race/scene/hud.cpp": 3,
-  "src/app/race/scene/hud_frame.cpp": 9,
+  "src/app/race/scene/frame.cpp": 8,
+  "src/app/race/scene/hud.cpp": 4,
+  "src/app/race/scene/hud_frame.cpp": 3,
   "src/app/race/scene/other_cars.cpp": 2,
   "src/app/race/scene/presentation.cpp": 2,
   "src/app/race/scene/projectiles.cpp": 2,
   "src/app/race/scene/projection.cpp": 3,
   "src/app/race/viewer.cpp": 1,
   "src/app/race_session.cpp": 1,
-  "src/audio/combat_cues.cpp": 1,
+  "src/audio/combat_cues.cpp": 2,
   "src/audio/race_audio_controls.cpp": 1,
   "src/audio/race_voice.cpp": 1,
   "src/formats/asphalt_duell_bm15_sprite_bank.cpp": 1,
@@ -18751,8 +18822,6 @@
   "src/simulation/combat_cues.cpp": 1,
   "src/simulation/cpu_parameters.cpp": 2,
   "src/simulation/fun_flag_world.cpp": 2,
-  "src/simulation/fun_mode_limit.cpp": 1,
-  "src/simulation/fun_mode_score.cpp": 1,
   "src/simulation/fun_mode_session.cpp": 1,
   "src/simulation/fun_objective_candidates.cpp": 1,
   "src/simulation/ghost_track.cpp": 1,
@@ -18765,7 +18834,7 @@
   "src/simulation/physics/effects.cpp": 5,
   "src/simulation/physics/height.hpp": 2,
   "src/simulation/physics/vehicle.cpp": 8,
-  "src/simulation/race_driver.cpp": 3,
+  "src/simulation/race_driver.cpp": 4,
   "src/simulation/time_trial_session.cpp": 4,
   "src/simulation/vehicle_attributes.cpp": 2,
   "src/simulation/vehicle_collision.cpp": 2,
@@ -18829,6 +18898,7 @@
   "include/mcr/render/orbit_camera.hpp": true,
   "include/mcr/render/scene_state.hpp": true,
   "include/mcr/render/time_trial_hud.hpp": true,
+  "include/mcr/render/vehicle_indicator.hpp": true,
   "include/mcr/simulation/championship_progress.hpp": true,
   "include/mcr/simulation/course_forces.hpp": true,
   "include/mcr/simulation/fun_damage.hpp": true,
@@ -18916,8 +18986,6 @@
   "src/simulation/combat_cues.cpp": true,
   "src/simulation/cpu_parameters.cpp": true,
   "src/simulation/fun_flag_world.cpp": true,
-  "src/simulation/fun_mode_limit.cpp": true,
-  "src/simulation/fun_mode_score.cpp": true,
   "src/simulation/fun_mode_session.cpp": true,
   "src/simulation/fun_objective_candidates.cpp": true,
   "src/simulation/ghost_track.cpp": true,

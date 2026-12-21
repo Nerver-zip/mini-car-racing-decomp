@@ -12,9 +12,21 @@ tags:
 # Project handoff
 
 **MCRE-01** adds optional gamepads, analog driving and vibration for 0.4.0
-(draft PR #34). Classic is the default and uses the pre-Enhanced `v0.3.0`
-save location. Enhanced has separate progress by default and can share the
-Classic save by explicit choice. LAN [protocol 3](../formats/NATIVE-LAN.md)
+(PR #34, tagged `v0.4.0-beta.1`). Classic is the default and uses the
+pre-Enhanced `v0.3.0` save location. Enhanced has separate progress by default
+and can share the Classic save by explicit choice. For `v0.4.0-beta.2`,
+circuit **Lapping Bonus** (`FUN_004201b0`, `FUN_0040eb50`, `FUN_0043d5a0`) now
+skips retired opponents without latching `pair_max`, tracks the 180-tick timer
+and combo (pausing while inactive), plays positional sound `422` (fixing
+event-1 Attack Bonus to silent in `FUN_0040eb50`), and displays `DAT 237` in
+single-view and split-screen modes; see
+[CHAMPIONSHIP-LAPPING-BONUS.md](../analysis/evidence/CHAMPIONSHIP-LAPPING-BONUS.md).
+The in-race **3D indicator arrow** (`FUN_00438800..FUN_00439090`) is now
+unified across Time Trial, Solo Fun, Versus, 1P Championship (including
+surviving non-zero seats), split-screen, and LAN using exact `0x3fc90fda`,
+subject paint RGB565 color, viewport-local bounds, 120 Hz alpha decay, and
+pre-HUD compositing (22/22 Unicorn x86 poses, 0 mismatches); see
+[INDICATOR-ARROW-FIDELITY.md](../analysis/evidence/INDICATOR-ARROW-FIDELITY.md). LAN [protocol 3](../formats/NATIVE-LAN.md)
 carries quantized analog commands and refuses another game version at
 Hello. The 0.3.0 launcher updates to 0.4.0 by itself; launcher 0.4.0 restores
 the feature list that the 0.3.0 installer drops. Release notes are generated
