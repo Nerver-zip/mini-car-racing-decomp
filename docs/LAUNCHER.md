@@ -117,7 +117,10 @@ See [controller setup](ENHANCED.md) for bindings, calibration and vibration.
 ## Updates
 
 The launcher asks the feed once when it opens, unless turned off, and on
-request. It shows version, date, size and notes. *Update now* downloads,
+request. It shows version, date, size and notes. *What's new* opens the
+release page that the feed names and signs (`notes_url`, `https` only; see
+[RELEASING.md](RELEASING.md#every-release) for how the notes are made) in the
+system browser; the launcher downloads nothing for it. *Update now* downloads,
 verifies, unpacks beside the running version, runs the new program once with
 `--build-info` and backs up both existing profiles before switching the game.
 *Later* hides the offer until the next start. The stable channel is the default.
@@ -227,7 +230,8 @@ should go.
 
 `MCR_UI_TRACE=FILE` makes the launcher write its visible controls and their
 rectangles, which `analysis/qa_harness/launcher_desktop.py` uses to press them
-on a private display. `MCR_NO_DIALOG=1` keeps the start program from opening a
+on a private display. Under it the launcher opens no browser or file manager:
+it writes the address as an `opened` line instead. `MCR_NO_DIALOG=1` keeps the start program from opening a
 message box. `mini-car-racing --check-data` opens every resource the game takes
 from the player's files and prints where each came from.
 

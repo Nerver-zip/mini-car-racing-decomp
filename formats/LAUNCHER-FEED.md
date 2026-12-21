@@ -54,6 +54,14 @@ has `component`, `version`, `target`, `channel` (where it first appeared),
 `min_launcher`, `date`, `notes`, for a game `profile_schema`, `lan_rules` and
 `lan_protocol`, and for a withdrawn version `revoked` with the reason.
 
+`notes` is plain text shown with the offer, at most 20,000 bytes. `notes_url`
+(optional, launcher 0.4.0 and later) is the release page with the full notes.
+It is empty or an `https://` address with a host, at most 2048 printable
+ASCII characters without spaces, quotes, `<`, `>` or `\`; any other value
+rejects the whole feed. The launcher hands it to the system browser only when
+the player presses *What's new*. Launchers before 0.4.0 ignore unknown fields,
+so the field does not change what they accept.
+
 ## Threats and answers
 
 | Threat | Answer |

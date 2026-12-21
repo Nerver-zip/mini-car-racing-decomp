@@ -21,7 +21,7 @@ download. Formats: [packages](../formats/LAUNCHER-PACKAGES.md),
 
 | Step | Who | Result |
 | --- | --- | --- |
-| Merge the version and its notes | owner | [CI](CI.md) passes on `main` |
+| Merge the version (and any CHANGELOG.md words) | owner | [CI](CI.md) passes on `main` |
 | Push the tag | owner | [release.yml](../.github/workflows/release.yml) builds, checks and drafts the release |
 | Publish the draft | owner | The downloads are public |
 | Sign and merge the feed | owner | [update-feed.yml](../.github/workflows/update-feed.yml) verifies it and serves it on GitHub Pages |
@@ -50,11 +50,22 @@ repository or the account cuts installed launchers off from updates.
 
 ## Every release
 
-1. Set `project(... VERSION ...)` in `CMakeLists.txt` and add a section to
-   [CHANGELOG.md](../CHANGELOG.md). The section becomes the release notes and
-   its first paragraph the text in the launcher. The game and the launcher share
-   the version. Versions are SemVer and never reused. Merge, and wait for CI on
-   `main`.
+1. Set `project(... VERSION ...)` in `CMakeLists.txt` and, for words aimed at
+   players, add a section to [CHANGELOG.md](../CHANGELOG.md). The game and the
+   launcher share the version. Versions are SemVer and never reused. Merge, and
+   wait for CI on `main`.
+
+   The release notes are generated
+   ([release-notes.py](../packaging/release-notes.py)): the CHANGELOG.md
+   section, if any, then *What changed*, every merged pull request and direct
+   commit on `main` since the previous release, grouped by Conventional Commit
+   type (breaking changes, features, fixes, documentation, tests and tooling)
+   and linked. A stable version counts from the previous stable tag, so its
+   notes include what its prereleases had. Preview them before tagging:
+
+   ```sh
+   packaging/release-notes.py 0.4.0
+   ```
 2. Tag that commit and push the tag. `v0.4.0-beta.1` makes an experimental
    prerelease of 0.4.0.
 
@@ -76,8 +87,13 @@ repository or the account cuts installed launchers off from updates.
    ```
 
    This downloads the published packages, signs both channels for 180 days with
-   the next feed version, and checks the result. After the merge, launchers offer
-   the update.
+   the next feed version, and checks the result. Each new entry carries the
+   first CHANGELOG.md paragraph as its launcher text (without a section, the
+   generated features and fixes, cut near 400 characters) and the release page,
+   `https://github.com/Nerver-zip/mini-car-racing-decomp/releases/tag/vX.Y.Z`,
+   as `notes_url`; entries signed earlier gain their page too. After the merge,
+   launchers offer the update, and from 0.4.0 their *What's new* button opens
+   that page. Older launchers ignore the field.
 
 To withdraw a version, add `"revoked": "reason"` to its entries in
 `packaging/update/releases.json` and sign again without `--add`. It is no longer

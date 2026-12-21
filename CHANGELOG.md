@@ -20,6 +20,8 @@ or shares your Classic progress if you choose.
   default) or share the Classic save. Switching copies and deletes nothing.
 - The 0.3.0 launcher finds this version by itself. Your original files and
   Classic progress are kept.
+- Update offers have a **What's new** button that opens the release page on
+  GitHub, whose notes are now generated from the project history.
 - Vibration and trigger support depend on your controller and its driver.
 
 ## 0.3.0

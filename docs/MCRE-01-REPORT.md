@@ -673,7 +673,11 @@ to protocol 2's controls (all 512 masks, CTest). The original-replay
 comparison (`--case replay --reference`, `lan_differential`) feeds verified
 original DirectPlay captures through `command_from_mask`; no verified
 original paired capture is present in this checkout, so that comparison was
-**not run and is unverified** for protocol 3. The original game has no
+**not run and is unverified** for protocol 3. A new capture was attempted
+on 2026-12-21: `lan_original` runs `run-mcr03-wine.sh`, which requires the
+canonical image as a read-only ISO9660 mount at `/mnt/asphalt`; the mount
+point was empty, and mounting the image (`udisksctl loop-setup -r`) was
+refused without root, so no capture was made. The original game has no
 analog LAN, so analog commands have no original reference; peer agreement
 of shared state above is the check. The state oracle was not rerun because
 no covered offline state changed.
@@ -713,8 +717,8 @@ installs 0.3.0 with its own setup program and drives its own launcher:
 
 | Desktop | Result |
 | --- | --- |
-| Linux packages, X11 (`mcr-desktop:24.04`) | ALL PASSED, 33 checks |
-| Windows packages under Wine 11.23 (`mcr-desktop:wine`) | ALL PASSED, 34 checks |
+| Linux packages, X11 (`mcr-desktop:24.04`) | ALL PASSED, 34 checks |
+| Windows packages under Wine 11.23 (`mcr-desktop:wine`) | ALL PASSED, 35 checks |
 
 Checked in both: 0.3.0 refuses a correctly signed feed whose package bytes
 were altered; a 0.4.x launcher that cannot start returns to 0.3.0 and
@@ -726,18 +730,55 @@ Enhanced save or preference is created; Play shows "Progress: Classic";
 Enhanced defaults to separate progress and starts a fresh save; *Share
 Classic* persists, Saves shows "Classic progress (shared)", Play opens the
 Classic save and leaves the Enhanced save; *Separate* reopens the untouched
-Enhanced save; offline rollback to 0.3.0 plays Classic, and the return keeps
-both saves; the originals keep their canonical hashes.
+Enhanced save; launcher 0.4.0 shows *What's new* for a later offer, opens
+its signed release page and installs nothing; offline rollback to 0.3.0 plays
+Classic, and the return keeps both saves; the originals keep their canonical
+hashes. Every feed in this run carries `notes_url`, so the 0.3.0 launcher
+is also shown to accept the new field.
+
+**Reproducibility of the published 0.3.0 (2026-12-21).** Rebuilding the
+v0.3.0 tag with `packaging/package.sh` and its production settings
+(`MCR_UPDATE_URL=https://nerver-zip.github.io/mini-car-racing-decomp/`,
+`MCR_TRUST_ROOT_FILE=packaging/update/root-1.json`) gives Linux files that are
+byte-identical to the published release: setup `7602f5ae…`, launcher
+`36ee3cf1…` and game `92f8aacb…`, the SHA-256 values in the release's
+`SHA256SUMS`. The Linux 0.3.0 under test is therefore the published program
+with only its trust settings replaced. The Windows rebuild differs from the
+published files (game `e757dfcb…` against `08abe3f0…`, launcher `c0c4fd8e…`
+against `e88b2510…`), so this report makes no such claim for Windows.
 
 **Limits.** The old launcher was rebuilt from the v0.3.0 tag with test
 trust, because the published 0.3.0 trusts only the production root and the
 live feed; this checks its updater code, not the published bytes, which are
-identified by `build/mcre-01/legacy/a` and the signed feed. The
+identified by `build/mcre-01/legacy/a` and the signed feed. On Linux the
+reproducible build above narrows the difference to the trust settings. The
 [release-time check](RELEASING.md#updates-from-the-previous-release) with the
 published download on the experimental channel and on native Windows has not
 been run: no release or feed was published or changed. Unreachable and
 expired feeds are covered by the main suite for the current launcher, not
 re-run against 0.3.0 here.
+
+### Release notes and the release page
+
+`packaging/release-notes.py VERSION` writes the GitHub release notes that
+`release.yml` now uses. It follows the owner's other projects: drive-tui's
+`generate_release_notes.py` (first-parent commits grouped by Conventional
+Commit type) and the GoReleaser groups of breathe and pomo (breaking changes
+first, then features and fixes). Here, merge commits are read through their
+pull request title and link to the pull request; direct commits link to the
+commit. Any CHANGELOG.md section comes first. A stable version counts from
+the previous stable tag. `update-feed.py sign` now signs each release's page
+as `notes_url`, and the launcher's update offer has *What's new*, which opens
+it. The address must be `https`, or the whole feed is refused.
+
+Checked: `release-notes` (7 tests on throwaway Git histories: grouping,
+pull requests against direct commits, prerelease spans, tag order and
+reachability, the launcher summary limit), `update-feed` (page signed for new
+and earlier entries, generated summary without a CHANGELOG section),
+`launcher-trust` (accepted and refused addresses, altered address), and the
+end-to-end suites below. Under `MCR_UI_TRACE` the launcher records the
+address instead of starting a browser, so the standalone-update suite
+presses *What's new* without leaving the container.
 
 ## Packages and platforms
 

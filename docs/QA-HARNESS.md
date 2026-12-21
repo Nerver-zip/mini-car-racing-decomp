@@ -4188,7 +4188,9 @@ launcher refuses an altered B package and returns from a B launcher that
 cannot start, then updates to B by itself. The new launcher must restore the
 feature list, keep the Classic save byte for byte, default to separate
 Enhanced progress, open the Classic save only after *Share Classic*, reopen
-the untouched Enhanced save after *Separate*, and go back to 0.3.0 offline.
+the untouched Enhanced save after *Separate*, open the signed release page of a later
+offer with *What's new* (traced, so no browser starts), and go back to 0.3.0
+offline.
 See [RELEASING.md](RELEASING.md#updates-from-the-previous-release) for the
 check with the published download.
 `--keep` leaves the resulting installation in the output folder.
