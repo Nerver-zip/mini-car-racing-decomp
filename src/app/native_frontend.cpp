@@ -9,6 +9,7 @@
 #include "mcr/app/frontend_profile.hpp"
 #include "mcr/formats/asphalt_duell_profile.hpp"
 #include "mcr/platform/sdl_hints.hpp"
+#include "mcr/platform/sdl_gamepads.hpp"
 
 #include <SDL3/SDL.h>
 #include <iostream>
@@ -23,7 +24,8 @@ void show_startup_error(const std::string &message) {
 }
 
 int run_native_frontend(const GameFiles &files, const std::filesystem::path &profile_path,
-                        const DisplaySettings &display, const FrontendReady &ready) {
+                        const DisplaySettings &display, const FrontendReady &ready,
+                        const RuntimeEnhancements &enhancements) {
     const frontend::MenuAssets media(files);
     FrontendNavigationState state;
     RaceSession races;
@@ -70,6 +72,10 @@ int run_native_frontend(const GameFiles &files, const std::filesystem::path &pro
     struct VideoGuard {
         ~VideoGuard() { SDL_QuitSubSystem(SDL_INIT_VIDEO); }
     } video_guard;
+    std::optional<platform::SdlGamepads> gamepads;
+    if (enhancements.effective[Feature::gamepad]) gamepads.emplace();
+    auto *gamepad_service = gamepads ? &*gamepads : nullptr;
+    if (gamepad_service) gamepad_service->poll();
     frontend::WindowTrace trace;
     frontend::Screen screen(display);
     SDL_Window *window = screen.window();
@@ -79,7 +85,7 @@ int run_native_frontend(const GameFiles &files, const std::filesystem::path &pro
     trace.log(window, "renderer-created");
     const auto show_menu = [&](bool intro, FrontendPixels scene = {}) {
         return frontend::Menu(screen, media, state, races, network,
-                              capture_sequence_index, persist)
+                              capture_sequence_index, persist, enhancements, gamepad_service)
             .run(intro, scene);
     };
     const auto panel = [&](FrontendPixels scene) {
@@ -104,8 +110,9 @@ int run_native_frontend(const GameFiles &files, const std::filesystem::path &pro
         trace.log(window, "enter-race");
         const auto outcome =
             state.lan.live
-                ? frontend::play_network(state, races, network, files, screen, panel)
-                : frontend::play_race(state, races, files, screen);
+                ? frontend::play_network(state, races, network, files, screen, panel,
+                                         enhancements, gamepad_service)
+                : frontend::play_race(state, races, files, screen, enhancements, gamepad_service);
         trace.log(window, "return-from-race");
         if (outcome.save_profile) persist();
         if (!outcome.keep_running) break;

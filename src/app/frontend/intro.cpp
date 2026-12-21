@@ -1,11 +1,13 @@
 #include "intro.hpp"
 
 #include "mcr/app/frontend_navigation.hpp"
+#include "mcr/app/gamepad_navigation.hpp"
 
 #include "mcr/audio/audio_clip.hpp"
 #include "mcr/audio/audio_mixer.hpp"
 #include "mcr/audio/original_volume.hpp"
 #include "mcr/formats/asphalt_duell_msd_decoder.hpp"
+#include "mcr/platform/sdl_gamepads.hpp"
 
 #include <chrono>
 #include <cstdlib>
@@ -47,7 +49,9 @@ play_native_intro(Screen &screen, platform::SdlAudioBackend &audio_backend,
                   std::span<const std::byte> media, const formats::MsdContainer &container,
                   std::uint8_t volume, const std::optional<std::filesystem::path> &single_capture,
                   const std::optional<std::filesystem::path> &capture_sequence_directory,
-                  std::size_t &capture_sequence_index) {
+                  std::size_t &capture_sequence_index,
+                  const RuntimeEnhancements *runtime,
+                  platform::SdlGamepads *gamepads) {
     // The original streams the payloads through one looping buffer, so the
     // audio is a single gapless stream beside the video.
     std::vector<std::byte> pcm;
@@ -85,10 +89,13 @@ play_native_intro(Screen &screen, platform::SdlAudioBackend &audio_backend,
         const std::optional<std::filesystem::path> &sequence_directory;
         std::size_t &sequence_index;
         std::ofstream &trace;
+        const RuntimeEnhancements *runtime{};
+        platform::SdlGamepads *gamepads{};
         std::chrono::steady_clock::time_point start{};
         bool captured_only{};
         bool activation_armed{};
         IntroActivation activation{};
+        GamepadNavigation navigation{};
 
         std::int64_t elapsed_us() const {
             return std::chrono::duration_cast<std::chrono::microseconds>(
@@ -114,6 +121,11 @@ play_native_intro(Screen &screen, platform::SdlAudioBackend &audio_backend,
                         return IntroPoll::skip;
                 }
             }
+            if (!activation.inactive() && gamepads && runtime &&
+                runtime->effective[Feature::gamepad] &&
+                navigation.sample(runtime->players, gamepads->poll(runtime->players),
+                                  std::chrono::steady_clock::now()))
+                return IntroPoll::skip;
             return IntroPoll::none;
         }
         void drop(std::uint32_t frame) const {
@@ -156,7 +168,9 @@ play_native_intro(Screen &screen, platform::SdlAudioBackend &audio_backend,
            single_capture,
            capture_sequence_directory,
            capture_sequence_index,
-           trace};
+           trace,
+           runtime,
+           gamepads};
 
     struct ClearAudioOnExit {
         platform::SdlAudioBackend &backend;

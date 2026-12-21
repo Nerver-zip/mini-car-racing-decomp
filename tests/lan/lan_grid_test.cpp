@@ -161,6 +161,11 @@ void replay(bool corrupt) {
     REQUIRE(first.record.local_inputs[1].profile_slot == 2);
     REQUIRE(second.record.local_inputs[0].race_row == 2 &&
             second.record.local_inputs[0].profile_slot == 0);
+    REQUIRE(championship_local_input_seat(first.record.local_inputs, 0) == 0);
+    REQUIRE(championship_local_input_seat(first.record.local_inputs, 1) == 1);
+    REQUIRE(!championship_local_input_seat(first.record.local_inputs, 2));
+    REQUIRE(!championship_local_input_seat(second.record.local_inputs, 0));
+    REQUIRE(championship_local_input_seat(second.record.local_inputs, 2) == 0);
     REQUIRE(h.loaded(network_setup_digest(first.record)));
     REQUIRE(g.loaded(network_setup_digest(second.record)));
     sync();

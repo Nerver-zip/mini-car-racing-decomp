@@ -73,6 +73,9 @@ int main() {
         env.bundle = {{pack({Component::launcher, "0.1.0"})}, {pack({})}};
         Model setup(env);
         check(setup.start_state() == StartState::no_installation && setup.setup_mode(), "setup");
+        setup.play();
+        check(!setup.playing() && !setup.select_experience(mcr::app::Experience::enhanced),
+              "Play and profile selection are safe without an installation");
         setup.install();
         check(setup.work() == Work::none, "nothing chosen yet");
         setup.choose_source(folder.path / "nowhere");
@@ -172,6 +175,55 @@ int main() {
     }
 
     {
+        const auto future_user = folder.path / "future-settings-user";
+        const std::string future_settings = "{\"schema\":2,\"experience\":\"enhanced\"}\n";
+        put(future_user / "enhancements.json", future_settings);
+        auto env = environment(root, "0.1.0");
+        env.user_dir = future_user;
+        Model future(env);
+        check(future.enhancements_read_only(), "future settings schema is read-only");
+        future.enhancements.experience = mcr::app::Experience::enhanced;
+        check(!future.save_enhancements() &&
+                  future.enhancements.experience == mcr::app::Experience::classic &&
+                  get(future_user / "enhancements.json") == future_settings,
+              "a failed save restores the persisted experience selection");
+    }
+    {
+        // An old installation record may have been rewritten by a launcher
+        // that did not know the feature field. The checked package manifest
+        // remains authoritative for this active version.
+        auto stale_record = Installation::open(root);
+        auto *active = stale_record.record().find(Component::game, "1.0.0");
+        check(active != nullptr, "baseline game present");
+        active->features_declared = true;
+        active->features = {"gamepad", "steering", "pedals", "vibration"};
+        stale_record.save();
+        Model stale(environment(root, "0.1.0"));
+        check(!stale.supports_enhanced() && stale.can_play(),
+              "stale record cannot advertise unsupported Enhanced features");
+        active = stale_record.record().find(Component::game, "1.0.0");
+        active->features_declared = false;
+        active->features.clear();
+        stale_record.save();
+
+        const auto path =
+            stale_record.directory(Component::game, active->version) / "manifest.json";
+        const auto original = get(path);
+        auto altered = parse_manifest(original);
+        altered.features_declared = true;
+        altered.features = {"gamepad"};
+        put(path, format_manifest(altered));
+        Model damaged(environment(root, "0.1.0"));
+        check(!damaged.supports_enhanced() && !damaged.can_play() &&
+                  damaged.start_state() == StartState::damaged,
+              "altered manifest cannot upgrade a Classic-only executable");
+        ProgressSink progress;
+        check(damaged_files(parse_manifest(original), path.parent_path(), progress) ==
+                  std::vector<std::string>{"manifest.json"},
+              "repair identifies the changed manifest even if all binaries are intact");
+        put(path, original);
+    }
+    {
         Model model(environment({}, "0.1.0")); // finds it through the settings
         check(model.start_state() == StartState::ready && model.can_play(), "found again");
         model.settings.check_on_start = false;
@@ -267,6 +319,19 @@ int main() {
         check(idle(model) && model.should_exit() && model.relaunch(), "restart: " + said(model));
     }
     {
+        // The old executable is still on disk during a combined update.
+        // Only the selected launcher can confirm its trial and switch the game.
+        Model old(environment(root, "0.1.0"));
+        old.settings.check_on_start = false;
+        old.presented();
+        old.use_version("2.0.0");
+        const auto &record = old.installation()->record();
+        check(record.game.active == "1.2.0" && record.pending_game == "2.0.0" &&
+                  record.launcher.trial &&
+                  said(old).find("needs launcher 0.2.0") != std::string::npos,
+              "the old launcher cannot finish or bypass the update");
+    }
+    {
         Model model(environment(root, "0.2.0"));
         model.settings.check_on_start = false;
         model.presented();
@@ -274,6 +339,13 @@ int main() {
         check(record.launcher.active == "0.2.0" && !record.launcher.trial &&
                   record.game.active == "2.0.0" && record.pending_game.empty(),
               "the new launcher finished the update: " + said(model));
+    }
+    {
+        Model old(environment(root, "0.1.0"));
+        check(!old.can_play(), "a newer active game is unavailable to the old launcher");
+        old.play();
+        check(!old.playing() && said(old).find("needs launcher 0.2.0") != std::string::npos,
+              "even Classic cannot start an incompatible game");
     }
     {
         // A drive that is not plugged in.

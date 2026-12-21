@@ -178,6 +178,17 @@ int make_package(const Options &options) {
         const auto lan = field<Json>(info, "lan");
         manifest.lan = {
             field<std::uint32_t>(lan, "rules"), field<std::uint32_t>(lan, "protocol"), {}};
+        manifest.features_declared = info.contains("features");
+        if (manifest.features_declared) {
+            const auto features = field<Json>(info, "features");
+            if (!features.is_array())
+                throw std::runtime_error("game build-info features must be an array");
+            for (const auto &feature : features) {
+                if (!feature.is_string())
+                    throw std::runtime_error("game build-info feature identifiers must be text");
+                manifest.features.push_back(feature.get<std::string>());
+            }
+        }
     }
     const auto out = platform::from_utf8(options.one("--out"));
     write_package(platform::from_utf8(options.rest[0]), manifest, out);

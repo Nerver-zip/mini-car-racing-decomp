@@ -21,7 +21,9 @@ constexpr std::size_t maximum_media_size = 128U * 1024U * 1024U;
 IntroEnd play_native_championship_ending(Screen &screen,
                                          platform::SdlAudioBackend &audio_backend,
                                          const std::filesystem::path &dat_path,
-                                         std::uint8_t volume) {
+                                         std::uint8_t volume,
+                                         const RuntimeEnhancements *runtime,
+                                         platform::SdlGamepads *gamepads) {
     auto media = load_dat_resource(dat_path, championship_ending_resource_id, maximum_media_size);
     auto parsed = formats::parse_msd_container(media);
     auto *container = std::get_if<formats::MsdContainer>(&parsed);
@@ -32,7 +34,7 @@ IntroEnd play_native_championship_ending(Screen &screen,
 
     std::size_t sequence_index = 0U;
     return play_native_intro(screen, audio_backend, media, *container, volume, std::nullopt,
-                             std::nullopt, sequence_index);
+                             std::nullopt, sequence_index, runtime, gamepads);
 }
 
 } // namespace mcr::app::frontend

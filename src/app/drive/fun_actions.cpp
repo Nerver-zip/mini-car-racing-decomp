@@ -38,7 +38,9 @@ void FunRace::apply_extra() {
     if (equipment) {
         // The QA traces below use std::setprecision(17); restore std::cout at block end.
         const StreamFormatGuard format_guard(std::cout);
-        bool held = race.controls.extra;
+        bool held = race.controls.extra ||
+                    (race.gamepad_commands[0].active_actions &
+                     gamepad_action_bit(GamepadAction::extra)) != 0U;
         if (!race.script.inputs.empty() && std::getenv("MCR_QA_WEAPON_PHYSICAL") == nullptr) {
             const unsigned mask = race.script.current_mask();
             held = (mask & 0x400U) != 0U;
@@ -107,7 +109,9 @@ void FunRace::step_rear(simulation::FunRearMineWorld::Update &rear_update) {
             race.state.pos_z = mine.z;
             race.state.wheel_positions_valid = false;
         }
-        bool held = race.controls.rear;
+        bool held = race.controls.rear ||
+                    (race.gamepad_commands[0].active_actions &
+                     gamepad_action_bit(GamepadAction::rear_weapon)) != 0U;
         if (!race.script.inputs.empty() && std::getenv("MCR_QA_WEAPON_PHYSICAL") == nullptr) {
             const unsigned mask = race.script.current_mask();
             held = (mask & 0x200U) != 0U;
@@ -134,6 +138,12 @@ void FunRace::step_rear(simulation::FunRearMineWorld::Update &rear_update) {
 void FunRace::step_front() {
     if (front && equipment) {
         auto held = race.controls.front;
+        for (std::size_t i = 0U; i < held.size(); ++i) {
+            const auto action = static_cast<GamepadAction>(
+                static_cast<unsigned>(GamepadAction::front_weapon_1) + static_cast<unsigned>(i));
+            held[i] = held[i] ||
+                      (race.gamepad_commands[0].active_actions & gamepad_action_bit(action)) != 0U;
+        }
         if (!race.script.inputs.empty() && std::getenv("MCR_QA_WEAPON_PHYSICAL") == nullptr) {
             const unsigned mask = race.script.current_mask();
             for (std::size_t i = 0; i < held.size(); ++i) held[i] = (mask & (0x40U << i)) != 0U;

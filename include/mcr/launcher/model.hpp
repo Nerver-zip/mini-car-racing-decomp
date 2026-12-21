@@ -5,6 +5,7 @@
 // work runs in workers that hand their result back in update().
 
 #include "mcr/app/display_settings.hpp"
+#include "mcr/app/enhancements.hpp"
 #include "mcr/launcher/profiles.hpp"
 #include "mcr/launcher/session.hpp"
 #include "mcr/launcher/settings.hpp"
@@ -160,9 +161,17 @@ class Model {
     [[nodiscard]] std::vector<ProfileBackup> backups() const;
     void restore(const ProfileBackup &backup);
     [[nodiscard]] std::filesystem::path profile() const {
-        return env_.user_dir / "AsphaltDuell.ini";
+        return app::game_profile(env_.user_dir, enhancements.experience);
     }
     [[nodiscard]] const std::filesystem::path &user_dir() const noexcept { return env_.user_dir; }
+    [[nodiscard]] app::FeatureSet supported_features() const noexcept {
+        return supported_features_;
+    }
+    [[nodiscard]] bool supports_enhanced() const noexcept { return supports_enhanced_; }
+    [[nodiscard]] const std::string &launcher_problem() const noexcept { return launcher_problem_; }
+    [[nodiscard]] bool enhancements_read_only() const noexcept { return enhancements_read_only_; }
+    [[nodiscard]] std::string capability_problem() const;
+    bool select_experience(app::Experience experience);
     void clear_caches();
 
     // ---- versions
@@ -182,6 +191,8 @@ class Model {
     // ---- preferences
     Settings settings;
     void save_settings();
+    app::EnhancementSettings enhancements;
+    bool save_enhancements();
 
     // Appends to logs/launcher.log with personal paths replaced.
     void log(std::string_view text) const;
@@ -200,11 +211,11 @@ class Model {
     void find_installation();
     void open_root(const std::filesystem::path &root);
     void assess();
-    [[nodiscard]] bool active_game_intact() const;
     void begin(Work work, std::function<void(ProgressSink &)> run, std::function<void()> finish);
     void finish_job();
     void finish_check();
     void finish_session();
+    [[nodiscard]] std::filesystem::path other_profile() const;
     void fail(const std::exception_ptr &error);
     void tell(Notice::Kind kind, std::string text, Notice::Action action = {});
     void apply_pending();
@@ -236,6 +247,12 @@ class Model {
     UpdatePlan plan_;
     bool deferred_{};
     bool exit_{}, relaunch_{};
+    app::FeatureSet supported_features_{};
+    bool supports_enhanced_{};
+    std::string launcher_problem_;
+    std::string capability_problem_;
+    app::EnhancementSettings persisted_enhancements_;
+    bool enhancements_read_only_{};
 };
 
 // Replaces the home folder, the installation and the user name in text for

@@ -9,6 +9,10 @@ target_include_directories(mcr_gl_api PUBLIC
 target_link_libraries(mcr_gl_api PUBLIC SDL3::SDL3)
 target_compile_features(mcr_gl_api PUBLIC cxx_std_20)
 
+add_library(mcr_sdl_gamepads STATIC src/platform/sdl_gamepads.cpp)
+target_link_libraries(mcr_sdl_gamepads PUBLIC mcr_core SDL3::SDL3)
+mcr_enable_warnings(mcr_sdl_gamepads)
+
 add_library(mcr_sdl_monitors STATIC src/platform/sdl_monitors.cpp)
 target_link_libraries(mcr_sdl_monitors PUBLIC mcr_core SDL3::SDL3)
 mcr_enable_warnings(mcr_sdl_monitors)
@@ -69,6 +73,7 @@ add_library(mcr_native_race_app STATIC
 
   src/app/drive/effects.cpp
   src/app/drive/events.cpp
+  src/app/drive/haptics.cpp
   src/app/drive/fixtures.cpp
   src/app/drive/fun.cpp
   src/app/drive/fun_actions.cpp
@@ -87,7 +92,7 @@ add_library(mcr_native_race_app STATIC
   src/app/native_original_drive_loop.cpp)
 target_include_directories(mcr_native_race_app PRIVATE src/app)
 target_link_libraries(mcr_native_race_app
-  PUBLIC mcr_native_renderer mcr_race_session
+  PUBLIC mcr_native_renderer mcr_race_session mcr_sdl_gamepads
   PRIVATE mcr_race_options)
 target_compile_features(mcr_native_race_app PUBLIC cxx_std_20)
 

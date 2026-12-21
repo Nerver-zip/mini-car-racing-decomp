@@ -24,6 +24,7 @@ int main(int argc, char **argv) {
     std::string component, version, mode;
     std::ifstream(directory / "behavior.txt") >> component >> version >> mode;
     std::string signal;
+    std::string experience = "classic";
     for (int i = 1; i < argc; ++i) {
         const std::string argument = argv[i];
         if (argument == "--build-info") {
@@ -36,6 +37,13 @@ int main(int argc, char **argv) {
         }
         if (argument == "--ready-signal" && i + 1 < argc)
             signal = argv[++i];
+        else if (argument == "--experience" && i + 1 < argc)
+            experience = argv[++i];
+    }
+    if (!signal.empty()) {
+        std::ofstream record(fs::path(signal).parent_path() / "experience.txt",
+                             std::ios::binary | std::ios::trunc);
+        record << experience;
     }
     if (mode == "crash-early")
         std::_Exit(9);

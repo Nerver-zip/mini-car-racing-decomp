@@ -186,6 +186,29 @@ fs::path from_utf8(std::string_view text) {
     return fs::path(std::u8string(text.begin(), text.end()));
 }
 
+bool distinct_paths(const fs::path &a, const fs::path &b) {
+    std::error_code error;
+    if (fs::exists(a, error) && fs::exists(b, error))
+        return !fs::equivalent(a, b, error) && !error; // includes hard links
+    if (error)
+        return false;
+    // A linked user directory may have two names long before the first
+    // save creates its subdirectory. Resolve as far as the filesystem goes.
+    auto left = fs::weakly_canonical(a, error);
+    if (error)
+        return false;
+    auto right = fs::weakly_canonical(b, error);
+    if (error)
+        return false;
+#ifdef _WIN32
+    const int order = CompareStringOrdinal(left.make_preferred().c_str(), -1,
+                                           right.make_preferred().c_str(), -1, TRUE);
+    return order == CSTR_LESS_THAN || order == CSTR_GREATER_THAN;
+#else
+    return left != right;
+#endif
+}
+
 std::optional<std::vector<std::byte>> read_file(const fs::path &path, std::uint64_t limit) {
     std::error_code error;
     if (!fs::is_regular_file(path, error))

@@ -2,6 +2,7 @@
 #include "loop.hpp"
 
 #include "mcr/app/lan_drive.hpp"
+#include "mcr/app/gamepad_drive_input.hpp"
 
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -15,7 +16,8 @@ using Exit = NativeOriginalDriveLoopExit;
 using Phase = lan::Phase;
 using Clock = std::chrono::steady_clock;
 
-lan::Buttons sample(const FrontendRaceRecord &record, std::uint32_t tick, const LanTrace &trace) {
+lan::Buttons sample(DriveLoop &loop, const FrontendRaceRecord &record, std::uint32_t tick,
+                    const LanTrace &trace) {
     int count = 0;
     const auto *keys = SDL_GetKeyboardState(&count);
     lan::Buttons buttons{};
@@ -33,6 +35,8 @@ lan::Buttons sample(const FrontendRaceRecord &record, std::uint32_t tick, const 
             if (key && key < count && keys[key])
                 value |= static_cast<std::uint16_t>(1U << bit);
         }
+        const auto gamepad = loop.gamepad_commands_for_row(owner.race_row);
+        value |= gamepad_commands_to_lan_mask(gamepad);
         buttons[owner.race_row] = trace.sample(tick, driver.seat, value);
     }
     return buttons;
@@ -98,7 +102,7 @@ NativeOriginalDriveLoopExit DriveLoop::run_network() {
                 }
                 return;
             }
-            auto input = sample(record, at, trace);
+            auto input = sample(*this, record, at, trace);
             if (!session.submit(input)) {
                 if (session.phase() == Phase::closed)
                     return;
@@ -113,10 +117,19 @@ NativeOriginalDriveLoopExit DriveLoop::run_network() {
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
                 return Exit::window_closed;
+            if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
+                gamepad_focused = false;
+                reset_gamepads();
+            } else if (event.type == SDL_EVENT_WINDOW_FOCUS_GAINED) {
+                gamepad_focused = true;
+            }
             if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE &&
-                !event.key.repeat && session.phase() == Phase::racing)
+                !event.key.repeat && session.phase() == Phase::racing) {
+                reset_gamepads();
                 (void)session.act({lan::Op::pause});
+            }
         }
+        poll_gamepads();
         link.pump();
         if (session.phase() == Phase::loading) {
             deadline = Clock::now();
@@ -125,6 +138,7 @@ NativeOriginalDriveLoopExit DriveLoop::run_network() {
         }
         const bool pausing = session.phase() == Phase::paused;
         if (pausing && !session.window()) {
+            reset_gamepads();
             if (race.scene_changed) {
                 publish_scene();
                 render();

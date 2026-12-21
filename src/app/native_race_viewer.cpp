@@ -31,10 +31,11 @@ int run_native_race_viewer(int argc, char **argv, FrontendRaceRecord *record, SD
 }
 
 RaceExit run_frontend_race(const GameFiles &files, RaceLaunch &launch, SDL_Window *window,
-                           render::OutputPolicy output) {
+                           render::OutputPolicy output, platform::SdlGamepads *gamepads) {
     try {
         auto options = race::frontend_options(launch, files);
         options.output = output;
+        options.gamepads = gamepads;
         switch (run(options, &launch.record, window)) {
         case native_race_frontend_cancelled: return RaceExit::cancelled;
         case native_race_frontend_finished: return RaceExit::finished;

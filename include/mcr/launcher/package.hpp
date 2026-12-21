@@ -42,6 +42,10 @@ struct Manifest {
     std::string min_launcher; // oldest launcher that can manage it
     int profile_schema{1};    // newest save layout it can open
     LanIdentity lan;
+    // Optional runtime capabilities. Missing in older packages, which means
+    // the launcher can only promise the original Classic experience.
+    std::vector<std::string> features;
+    bool features_declared{};
     std::vector<PackageFile> files;
 
     [[nodiscard]] std::uint64_t installed_size() const noexcept;

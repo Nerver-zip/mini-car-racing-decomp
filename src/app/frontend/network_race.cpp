@@ -64,7 +64,9 @@ void receipt(const lan::Session &session, const PostRaceReport &report, lan::Dig
 RaceReturn
 play_network(FrontendNavigationState &state, RaceSession &races, NetworkGame &network,
              const GameFiles &files, const Screen &screen,
-             const std::function<NativeDrivePauseChoice(std::span<const std::uint16_t>)> &panel) {
+             const std::function<NativeDrivePauseChoice(std::span<const std::uint16_t>)> &panel,
+             const RuntimeEnhancements &runtime,
+             mcr::platform::SdlGamepads *gamepads) {
     auto &session = network.session;
     const auto abort = [&](Reason reason) {
         if (state.lan.live)
@@ -76,12 +78,13 @@ play_network(FrontendNavigationState &state, RaceSession &races, NetworkGame &ne
         // next grid or campaign changes until every peer agrees on the vote.
         RaceSession candidate = races;
         auto race = candidate.prepare_network(state, session, network.menu);
+        race.runtime = runtime;
         LanDrive link{session, [&] { (void)network.pump(state); }, panel};
         race.record.network->drive = &link;
         network.trace(state, "loading");
         if (closing(network, state, "before_load"))
             return {false, false};
-        const auto exit = run_frontend_race(files, race, screen.window(), screen.output());
+        const auto exit = run_frontend_race(files, race, screen.window(), screen.output(), gamepads);
         if (exit == RaceExit::window_closed)
             return {false, false};
         if (exit != RaceExit::finished)

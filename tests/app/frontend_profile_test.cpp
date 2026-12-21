@@ -265,6 +265,23 @@ int main() {
     const auto read = mcr::app::read_frontend_profile(path);
     ok &= check(read && read->bytes() == file.bytes());
 
+    // Every experience uses this guard before loading any driver data.
+    // Accept ordinary line endings but never a partially parsed version.
+    const auto schema = mcr::app::profile_schema_file(path);
+    ok &= check(mcr::app::read_profile_schema(path) == 1);
+    for (const auto *valid : {"2", "2\n", "2\r\n"}) {
+        std::ofstream(schema, std::ios::binary) << valid;
+        ok &= check(mcr::app::read_profile_schema(path) == 2);
+    }
+    for (const auto *invalid : {"", "-1", "0", "1.2", "1\n2", "99999999999999999"}) {
+        std::ofstream(schema, std::ios::binary) << invalid;
+        ok &= check(mcr::app::read_profile_schema(path) > 2);
+    }
+    std::filesystem::remove(schema);
+    std::filesystem::create_directory(schema);
+    ok &= check(mcr::app::read_profile_schema(path) > 2);
+    std::filesystem::remove(schema);
+
     // A previous writer's temporary paths may still be present. A save
     // must leave them alone and atomically replace the destination profile.
     const auto stale = directory / "AsphaltDuell.ini.tmp";

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mcr/app/display_settings.hpp"
+#include "mcr/app/enhancements.hpp"
 #include "mcr/app/game_data.hpp"
 
 #include <filesystem>
@@ -19,7 +20,8 @@ using FrontendReady = std::function<void(const std::string& placement)>;
     // Empty keeps everything process-local with a preset "Player" driver.
     const std::filesystem::path& profile_path = {},
     const DisplaySettings& display = {},
-    const FrontendReady& ready = {});
+    const FrontendReady& ready = {},
+    const RuntimeEnhancements& enhancements = {});
 
 // A modal message box for problems before or outside the frontend window,
 // such as missing game data. Falls back silently without a display.

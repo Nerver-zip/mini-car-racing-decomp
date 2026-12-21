@@ -40,16 +40,21 @@ TARGET = "windows-x86_64" if WINDOWS else "linux-x86_64"
 EXE = ".exe" if WINDOWS else ""
 
 
-def old_profile() -> bytes:
-    """Synthetic saves: two drivers, one with a Championship in progress."""
+def seeded_profile(values: dict) -> bytes:
+    """Use the frontend scenario runner's synthetic profile format on the host."""
     path = HERE.parent / "scripts/mcr-frontend-scenario.py"
     sys.path.insert(0, str(path.parent))
     spec = importlib.util.spec_from_file_location("scenario", path)
     scenario = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(scenario)
+    return scenario.seeded_profile(values)
+
+
+def old_profile() -> bytes:
+    """Synthetic saves: two drivers, one with a Championship in progress."""
     saved = {"league": 2, "difficulty": 1, "credits": 45200, "car": [1, 0, 0, -1, 0, 0] + [-1, 0] * 5}
-    return scenario.seeded_profile({"drivers": [["Ada", 1], ["Grace", 2]], "players": [0],
-                                    "championships": {"0": saved}})
+    return seeded_profile({"drivers": [["Ada", 1], ["Grace", 2]], "players": [0],
+                           "championships": {"0": saved}})
 
 
 def host(arguments) -> int:
@@ -74,11 +79,15 @@ def host(arguments) -> int:
         (image / "Asphalt Duell.iso").chmod(0o444)
     (out / "results").mkdir()
     (out / "results/old-profile.ini").write_bytes(old_profile())
+    if arguments.suite in ("main", "hard", "storm", "paired-setup"):
+        (out / "results/enhanced-profile.ini").write_bytes(
+            seeded_profile({"drivers": [["Ayrton", 3]], "players": [0]}))
     name = f"mcr-e2e-{os.getpid()}"
     command = [
         "docker", "run", "--rm", "--name", name, "--network", "none", "--user", "1000:1000",
         "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--shm-size", "512m",
         "-e", "HOME=/home/player", "-e", "LANG=C.UTF-8", "-e", "PYTHONDONTWRITEBYTECODE=1",
+        "-e", "LP_NUM_THREADS=2",  # bound software rendering on the private desktop
         "-v", f"{HERE}:/harness:ro", "-v", f"{Path(arguments.releases).resolve()}:/releases:ro",
         "-v", f"{disc}:/disc", "-v", f"{image}:/image", "-v", f"{out / 'results'}:/results",
         "--tmpfs", "/home/player/small:size=200m,uid=1000",
@@ -140,7 +149,8 @@ class Publisher:
                         channel, "--version", str(self.version), "--days", str(days), "--sign",
                         self.feed_key, "--out", self.folder], check=True, capture_output=True)
 
-    def variant(self, source: Path, version: str, program: str, answers: bool) -> Path:
+    def variant(self, source: Path, version: str, program: str, answers: bool,
+                min_launcher: str | None = None) -> Path:
         """A genuine, correctly signed release whose program does not work.
 
         It either cannot run at all or describes itself and then fails.
@@ -149,6 +159,8 @@ class Publisher:
         with zipfile.ZipFile(source) as old, zipfile.ZipFile(out, "w") as new:
             manifest = json.loads(old.read("manifest.json"))
             manifest["version"] = version
+            if min_launcher:
+                manifest["min_launcher"] = min_launcher
             for entry in manifest["files"]:
                 data = old.read(entry["path"])
                 if entry["path"] == program + EXE:
@@ -157,6 +169,8 @@ class Publisher:
                     if manifest["component"] == "game":
                         info |= {"profile_schema": 1,
                                  "lan": manifest["lan"] | {"arithmetic": "0123456789abcdef"}}
+                        if "features" in manifest:
+                            info["features"] = manifest["features"]
                     told = json.dumps(info)
                     if not answers:
                         data = b"not a program" if WINDOWS else b"#!/bin/sh\nexit 9\n"
@@ -425,7 +439,52 @@ def plays_offline(player: Player, publisher: Publisher) -> None:
     print("     profile present:", profile.exists())
 
 
+def saved_progress(player: Player) -> dict[Path, bytes]:
+    """Both profiles and markers must survive each launcher operation byte for byte."""
+    return {base / name: (base / name).read_bytes()
+            for base in (player.user, player.user / "enhanced")
+            for name in ("AsphaltDuell.ini", "AsphaltDuell.ini.schema")}
+
+
+def seed_progress(player: Player) -> dict[Path, bytes]:
+    """Use distinct drivers and distinguish the two valid schema 1 markers."""
+    for root, fixture, marker in ((player.user, "old-profile.ini", b"1\n"),
+                                  (player.user / "enhanced", "enhanced-profile.ini", b"1\r\n")):
+        root.mkdir(parents=True, exist_ok=True)
+        shutil.copy(player.out / fixture, root / "AsphaltDuell.ini")
+        (root / "AsphaltDuell.ini.schema").write_bytes(marker)
+    return saved_progress(player)
+
+
+def check_first_backups(player: Player, progress: dict[Path, bytes]) -> None:
+    for root in (player.user, player.user / "enhanced"):
+        backups = list((root / "backups").glob("*/backup.json"))
+        check(len(backups) == 1 and json.loads(backups[0].read_text())["version"] == "0.2.0" and
+              all((backups[0].parent / path.name).read_bytes() == data
+                  for path, data in progress.items() if path.parent == root),
+              f"the update backed up the save and marker in {root.name}")
+
+
+def select_choice(launcher: Launcher, name: str) -> None:
+    launcher.press(name)
+    launcher.trace.wait(lambda _, items: any(
+        item.label == name and item.kind == "choice-on" for item in items),
+        f"selected {name}")
+
+
+def disable_feature(launcher: Launcher, name: str) -> None:
+    # The click can return before the next frame on a software-rendered
+    # desktop. Wait for that frame, then check the file independently.
+    launcher.press(name, kind="toggle-on")
+    launcher.trace.wait(lambda _, items: any(
+        item.label == name and item.kind == "toggle-off" for item in items),
+        f"{name} switched off")
+
+
 def update(player: Player, publisher: Publisher) -> None:
+    # Both disposable releases are built from the current source. Install
+    # different saves before starting the signed update with Enhanced active.
+    progress = seed_progress(player)
     a = [publisher.package("a", "launcher"), publisher.package("a", "game")]
     b = [publisher.package("b", "launcher"), publisher.package("b", "game")]
     publisher.publish(a)
@@ -434,6 +493,13 @@ def update(player: Player, publisher: Publisher) -> None:
     trace = launcher.trace
     trace.page("play", 60)
     trace.says("Updates: Up to date")
+    launcher.press("EXPERIENCE")
+    select_choice(launcher, "Enhanced")
+    disable_feature(launcher, "Analog steering")
+    settings = player.user / "enhancements.json"
+    choices = json.loads(settings.read_text())
+    check(choices["experience"] == "enhanced" and not choices["features"]["steering"],
+          "Enhanced is selected with custom settings before updating")
 
     publisher.publish(a + b, notes="Second test release. Nothing about the races changed.")
     launcher.press("VERSIONS")
@@ -472,16 +538,23 @@ def update(player: Player, publisher: Publisher) -> None:
         check(os.access(player.root / "game/0.3.0/mini-car-racing", os.X_OK),
               "execute bits are set")
     player.shot("10-updated")
+    check(saved_progress(player) == progress and json.loads(settings.read_text()) == choices,
+          "both saves, markers and controller settings survived the update")
+    check_first_backups(player, progress)
     player.play("after-update")
+    classic = player.user / "AsphaltDuell.ini"
+    check(classic.read_bytes() == progress[classic], "playing after the update preserves Classic")
     check(originals_intact(player), "the originals are unchanged after an update")
 
 
 def roll_back(player: Player, publisher: Publisher) -> None:
     launcher, trace = player.launcher, player.launcher.trace
+    progress = saved_progress(player)
     publisher.site.stop()
     launcher.press("VERSIONS")
     launcher.press("Use 0.2.0")
     trace.says("Version 0.2.0 is selected")
+    check(saved_progress(player) == progress, "offline version rollback preserved both saves")
     player.shot("11-rolled-back")
     launcher.press("PLAY", kind="tab")
     player.play("older-version")
@@ -555,8 +628,9 @@ def bad_feeds(player: Player, publisher: Publisher) -> None:
           not (player.root / "game/0.3.9").exists(), "a program that cannot run is refused")
 
 
-def failed_starts(player: Player, publisher: Publisher) -> None:
+def failed_game(player: Player, publisher: Publisher) -> None:
     launcher, trace = player.launcher, player.launcher.trace
+    progress = saved_progress(player)
     b = [publisher.package("b", "launcher"), publisher.package("b", "game")]
     crashing = publisher.variant(b[1], "0.4.0", "mini-car-racing", answers=True)
     publisher.publish([*b, crashing])
@@ -569,27 +643,48 @@ def failed_starts(player: Player, publisher: Publisher) -> None:
     trace.says("You are back on version 0.3.0", 60)
     player.shot("15-back-on-working-version")
     check(player.record["game"]["active"] == "0.3.0", "a game that fails its first start is undone")
+    check(saved_progress(player) == progress, "recovery before the first picture preserved both saves")
     player.play("after-failed-version")
 
-    # The same for the launcher itself.
+
+def failed_launcher(player: Player, publisher: Publisher) -> None:
+    """A staged game must stay unavailable after its required launcher fails."""
+    launcher, trace = player.launcher, player.launcher.trace
+    progress = saved_progress(player)
+    b = [publisher.package("b", "launcher"), publisher.package("b", "game")]
     dead = publisher.variant(b[0], "0.5.0", "mini-car-racing-launcher", answers=True)
-    publisher.publish([*b, dead])
+    dependent = publisher.variant(b[1], "0.5.0", "mini-car-racing", answers=True,
+                                  min_launcher="0.5.0")
+    publisher.publish([*b, dead, dependent])
     launcher.press("VERSIONS")
     launcher.press("Check for updates")
     trace.says("Launcher: 0.5.0")
     launcher.press("Update now")
-    trace.wait(lambda page, _: player.record["launcher"]["active"] == "0.5.0", "the switch", 60)
-    trace.wait(lambda page, c: player.record["launcher"]["active"] == "0.2.0" and page == "play",
+    trace.wait(lambda page, _: page == "play" and any(
+        v["component"] == "launcher" and v["version"] == "0.5.0" and v["health"] == "failed"
+        for v in player.record["versions"]),
                "the start program to return to the working launcher", 60)
     trace.says("Version: 0.3.0")
-    check(True, "a launcher that does not open is undone by the start program")
+    record = player.record
+    check(record["launcher"]["active"] == "0.2.0" and record["game"]["active"] == "0.3.0"
+          and not record.get("pending_game"),
+          "the launcher returned to the previous version and cancelled the pending game")
+    launcher.press("VERSIONS")
+    launcher.press("Check for updates")
+    trace.says("You can keep playing or run a newer setup program.")
+    trace.says("Version 0.5.0 needs launcher 0.5.0 or later.")
+    controls = trace.read()[2]
+    use = [item.enabled for item in controls if item.label == "Use 0.5.0"]
+    check(use == [False] and not any(item.label == "Update now" for item in controls),
+          "the downloaded game needs its launcher, including for manual selection")
+    check(saved_progress(player) == progress, "launcher rollback preserved both saves and markers")
+    launcher.press("PLAY", kind="tab")
+    player.play("after-failed-launcher")
 
 
 def repairs(player: Player, publisher: Publisher) -> None:
     trace = player.launcher.trace
-    profile = player.user / "AsphaltDuell.ini"
-    profile.write_bytes(profile.read_bytes() if profile.exists() else b"placeholder")
-    before = sha256(profile)
+    before = saved_progress(player)
     publisher.site.stop()
     shutil.rmtree(player.user / "cache", ignore_errors=True)
     program = player.root / f"game/0.3.0/mini-car-racing{EXE}"
@@ -602,9 +697,10 @@ def repairs(player: Player, publisher: Publisher) -> None:
     player.shot("16-damaged")
     player.launcher.press("Repair now")
     trace.says("Repair finished", 120)
-    check(sha256(profile) == before, "repairing the program offline leaves the saves alone")
+    check(saved_progress(player) == before, "offline program repair preserved both saves")
     player.play("after-repair")
 
+    before = saved_progress(player)
     stored = player.root / "data/original/datfile.dat"
     stored.chmod(0o644)
     with open(stored, "r+b") as file:
@@ -622,7 +718,7 @@ def repairs(player: Player, publisher: Publisher) -> None:
     player.desktop.key("Return")
     trace.says("Repair finished", 180)
     check(originals_intact(player), "the damaged copy was replaced from the disc")
-    check(sha256(profile) == before, "the saves are untouched")
+    check(saved_progress(player) == before, "repair from the disc preserved both saves")
     player.launcher.press("PLAY", kind="tab")
     player.play("after-data-repair")
 
@@ -672,28 +768,29 @@ def kill_everything(player: Player) -> None:
     """What a power cut or the task manager does."""
     names = ("MiniCarRacing", player.setup.stem if player.setup else "", "mini-car-racing-launcher",
              "mini-car-racing")
-    for pid in [p for name in names if name for p in player.running(name)]:
-        try:
-            os.kill(pid, 9)
-        except ProcessLookupError:
-            pass
-    player.launcher.process.wait(timeout=20)
-    end = time.monotonic() + 20  # the system may still write what they had open
-    while player.running("mini-car-racing-launcher") and time.monotonic() < end:
+    # A restart or a build-info probe can spawn between listing and killing
+    # its parent. Include those children in the same simulated power cut.
+    end = time.monotonic() + 20
+    while live := [pid for name in names if name for pid in player.running(name)]:
+        if time.monotonic() >= end:
+            raise AssertionError(f"programs survived the interruption: {live}")
+        for pid in live:
+            try:
+                os.kill(pid, 9)
+            except ProcessLookupError:
+                pass
         time.sleep(0.05)
+    player.launcher.process.wait(timeout=20)
 
 
 def installs_over_kills(player: Player, publisher: Publisher) -> None:
-    """The player has the MCR-18 package and its saves; setup is killed on the way."""
+    """Stop setup while importing an older installation with both saves present."""
     old = player.drive / "mini-car-racing-0.1.0"
     (old / "data").mkdir(parents=True)
     for file in Path("/disc").iterdir():
         shutil.copy(file, old / "data" / file.name)
     (old / "notes.txt").write_text("mine")
-    player.user.mkdir(parents=True)
-    profile = player.user / "AsphaltDuell.ini"
-    shutil.copy("/results/old-profile.ini", profile)
-    before = sha256(profile)
+    before = seed_progress(player)
 
     player.unpack_setup("a")
     target = player.root.parent
@@ -719,6 +816,7 @@ def installs_over_kills(player: Player, publisher: Publisher) -> None:
         kill_everything(player)
         check(not (player.root / "installation.json").exists() or player.record is not None,
               f"killed after {delay} s: no broken record")
+        check(saved_progress(player) == before, "interrupted setup preserved both saves")
     launcher.trace.page("installed", 240)
     check(originals_intact(player), "the interrupted installation completed")
     check(not any((player.root / "staging").iterdir()), "nothing is left in staging")
@@ -728,7 +826,7 @@ def installs_over_kills(player: Player, publisher: Publisher) -> None:
     launcher.trace.page("play", 60)
     shutil.rmtree(old)
     take_disc_out()
-    check(sha256(profile) == before, "the drivers and saves of the old package are in place")
+    check(saved_progress(player) == before, "installation preserved both saves and markers")
     launcher.press("SAVES")
     player.shot("20-migrated-saves")
     launcher.press("PLAY", kind="tab")
@@ -792,9 +890,10 @@ def pictures(player: Player, publisher: Publisher) -> None:
 
     def choose(*labels: str) -> None:
         launcher.press("PICTURE")
+        # Switching to the whole monitor removes the size row. Wait for
+        # the new selection before locating the next control.
         for label in labels:
-            launcher.press(label)
-        time.sleep(0.4)
+            select_choice(launcher, label)
 
     in_game(player, "picture-standard", *standard, f"{density}:1", False)
     choose("960 x 720")
@@ -832,45 +931,71 @@ def pictures(player: Player, publisher: Publisher) -> None:
     launcher.press("PLAY", kind="tab")
 
 
+def check_interrupted_pair(record: dict) -> tuple[str, str]:
+    """The signed fixtures allow A/A, B/A while the launcher starts, then B/B."""
+    chosen = (record["launcher"]["active"], record["game"]["active"])
+    pending = record.get("pending_game")
+    valid = {("0.1.0", "0.2.0"), ("0.2.0", "0.2.0"), ("0.2.0", "0.3.0")}
+    check(chosen in valid and
+          (not pending or (chosen == ("0.2.0", "0.2.0") and pending == "0.3.0")) and
+          (chosen[1] != "0.3.0" or "trial" not in record["launcher"]),
+          f"compatible selection after interruption: {chosen}, pending {pending}")
+    return chosen
+
+
 def updates_over_kills(player: Player, publisher: Publisher) -> None:
+    before = saved_progress(player)
     b = [publisher.package("b", "launcher"), publisher.package("b", "game")]
     publisher.publish(b)
     publisher.site.start()
     game = lambda: (player.root / "game" / player.record["game"]["active"] /
                     f"mini-car-racing{EXE}")
     moments = [0.1, 0.6, 1.1, 1.4, 1.7, 2.0, 2.3, 0.1, 0.4, 0.8, 1.2]
+    launcher = player.launcher
     for delay in [*moments, None]:
         publisher.site.bytes_per_second = 4_000_000 if delay else None
-        launcher = (player.launcher if player.running("mini-car-racing-launcher")
-                    else player.start())
         # A launcher that was replaced continues with the game by itself.
         launcher.trace.wait(lambda page, _: page in ("play", "updating"), "a page", 90)
         if player.record["launcher"]["active"] != "0.2.0":
             launcher.press("VERSIONS")
             launcher.press("Check for updates")
             launcher.press("Update now")
+        else:
+            # Another stop before the new launcher's first picture can
+            # deliberately reject the trial. Exercise that case separately
+            # in failed_launcher. Here we want the game update to resume.
+            launcher.trace.wait(lambda *_: "trial" not in player.record["launcher"],
+                                "the new launcher's first picture", 90)
+            check(player.record["launcher"]["active"] == "0.2.0",
+                  "the new launcher confirmed its first picture")
         if delay is None or player.record["game"]["active"] == "0.3.0":
             break
         time.sleep(delay)
         kill_everything(player)
+        check(saved_progress(player) == before, "interrupted update preserved both saves")
         record = player.record
+        check_interrupted_pair(record)
         result = subprocess.run([*player.prefix, game(), "--check-data"], cwd="/",
                                 capture_output=True, env=launcher.env)
         check(result.returncode == 0,
               f"killed after {delay} s: launcher {record['launcher']['active']}, "
               f"game {record['game']['active']} still works" +
               (f": {result}" if result.returncode else ""))
+        # Start from the installed shortcut and a fresh trace. A process
+        # named like the launcher need not have a window.
+        launcher = player.start()
     player.launcher.trace.wait(lambda page, _: page != "updating" and
                                player.record["game"]["active"] == "0.3.0", "the update", 120)
     check(player.record["launcher"]["active"] == "0.2.0", "the interrupted update completed")
+    check(saved_progress(player) == before, "the resumed update preserved both saves and markers")
     player.launcher.press("PLAY", kind="tab")
     player.play("after-interrupted-updates")
-    check(sha256(player.user / "AsphaltDuell.ini") != "" and originals_intact(player),
-          "saves and originals survived")
+    check(originals_intact(player), "originals survived the interrupted update")
 
 
 def update_storm(player: Player, publisher: Publisher) -> None:
     """Kill the same combined update at many random moments."""
+    before = saved_progress(player)
     publisher.publish([publisher.package("b", "launcher"), publisher.package("b", "game")])
     publisher.site.start()
     player.close()
@@ -899,8 +1024,9 @@ def update_storm(player: Player, publisher: Publisher) -> None:
             span = time.monotonic() - pressed
         delay = time.monotonic() - pressed
         kill_everything(player)
+        check(saved_progress(player) == before, f"turn {turn}: both saves and markers survived")
         record = player.record
-        chosen = (record["launcher"]["active"], record["game"]["active"])
+        chosen = check_interrupted_pair(record)
         reached[chosen] += 1
         for name, version in zip(("launcher", "game"), chosen):
             program = (f"mini-car-racing{EXE}" if name == "game"
@@ -923,6 +1049,7 @@ def update_storm(player: Player, publisher: Publisher) -> None:
 def setup_again(player: Player, publisher: Publisher) -> None:
     """The setup program over an existing installation, with the disc long gone."""
     player.close()
+    before = saved_progress(player)
     launcher = player.start(player.setup)
     launcher.trace.page("setup-2", 60)
     launcher.trace.says("you do not need the disc")
@@ -931,6 +1058,7 @@ def setup_again(player: Player, publisher: Publisher) -> None:
     launcher.trace.page("installed", 240)
     launcher.trace.says("was checked and is complete")
     check(originals_intact(player), "setup without the disc kept the copy of the originals")
+    check(saved_progress(player) == before, "setup without the disc preserved both saves")
     check(player.record["game"]["active"] == "0.3.0" and
           {"0.2.0", "0.3.0"} <= {v["version"] for v in player.record["versions"]
                                  if v["component"] == "game"},
@@ -959,20 +1087,434 @@ def setup_again(player: Player, publisher: Publisher) -> None:
     launcher.press("Install")
     launcher.trace.page("installed", 240)
     check(originals_intact(player), "the damaged copy was replaced from the disc")
+    check(saved_progress(player) == before, "setup from the disc preserved both saves")
     launcher.press("Start Mini Car Racing")
     player.launcher.trace.page("play", 60)
     player.play("after-setup-again")
 
 
+def paired_setup(player: Player, publisher: Publisher) -> None:
+    """The B game needs the B launcher. Lose it before its first window, then retry."""
+    player.play("before-paired-setup")
+    player.close()
+    progress = seed_progress(player)
+    player.unpack_setup("b")
+    for interrupt in (True, False):
+        launcher = player.start(player.setup)
+        trace = launcher.trace
+        trace.page("setup-2", 60)
+        launcher.press("Install")
+        trace.page("installed", 240)
+        record = player.record
+        check(record["launcher"]["active"] == "0.2.0" and "trial" in record["launcher"]
+              and record["game"]["active"] == "0.2.0" and record.get("pending_game") == "0.3.0",
+              "setup left the working game selected until the new launcher opens")
+        check(saved_progress(player) == progress and not list(player.user.rglob("backup.json")),
+              "no save was changed or backed up before the launcher trial")
+        if interrupt:
+            # Damage only the disposable installation inside this desktop.
+            (player.root / f"launcher/0.2.0/mini-car-racing-launcher{EXE}").unlink()
+        launcher.press("Start Mini Car Racing")
+        trace.page("play", 90)
+        trace.wait(lambda *_: not player.record.get("pending_game"), "the launcher trial to finish")
+        record = player.record
+        check("trial" not in record["launcher"] and saved_progress(player) == progress,
+              "the launcher trial ended with both profiles and markers intact")
+        if interrupt:
+            check(record["launcher"]["active"] == "0.1.0" and record["game"]["active"] == "0.2.0"
+                  and not list(player.user.rglob("backup.json")),
+                  "losing the launcher cancelled the game switch without touching backups")
+            trace.says("Version: 0.2.0")
+            player.close()
+        else:
+            check(record["launcher"]["active"] == "0.2.0" and record["game"]["active"] == "0.3.0",
+                  "rerunning setup repaired the launcher and finished the game switch")
+            trace.says("Version: 0.3.0")
+            check_first_backups(player, progress)
+            player.play("after-paired-setup")
+
+    # Opening the old launcher directly must not suggest a switch to
+    # Classic when neither experience can run the selected version.
+    launcher.press("EXPERIENCE")
+    select_choice(launcher, "Enhanced")
+    player.close()
+    settings = (player.user / "enhancements.json").read_bytes()
+    progress = saved_progress(player)
+    old = player.start(player.root / f"launcher/0.1.0/mini-car-racing-launcher{EXE}")
+    old.trace.page("play", 60)
+    requirement = "Version 0.3.0 needs launcher 0.2.0 or later."
+    old.trace.says(requirement)
+    check([item.enabled for item in old.trace.read()[2]
+           if item.kind == "button" and item.label == "PLAY"] == [False],
+          "the previous launcher cannot start the new game")
+    old.press("EXPERIENCE")
+    old.trace.says(requirement)
+    check(not any(label in ("Available profile: Classic", "Use Classic")
+                  for label in old.trace.texts()),
+          "the previous launcher explains why neither profile is available")
+    check(saved_progress(player) == progress and
+          (player.user / "enhancements.json").read_bytes() == settings,
+          "opening the previous launcher preserved the experience and both saves")
+
+
+def enhanced_upgrade(player: Player, publisher: Publisher) -> None:
+    """Run setup B over a genuine pre-Enhanced installation A without the disc."""
+    legacy = publisher.package("a", "game").name.split("-")[1]
+    current = publisher.package("b", "game").name.split("-")[1]
+    player.close()
+    classic = player.user / "AsphaltDuell.ini"
+    enhanced = player.user / "enhanced/AsphaltDuell.ini"
+    original = (player.out / "old-profile.ini").read_bytes()
+    classic.write_bytes(original)
+    player.unpack_setup("b")
+    launcher = player.start(player.setup)
+    trace = launcher.trace
+    trace.page("setup-2", 60)
+    launcher.press("Install")
+    trace.page("installed", 240)
+    launcher.press("Start Mini Car Racing")
+    trace.page("play", 90)
+    trace.says(f"Version: {current}")
+    check(classic.read_bytes() == original and not enhanced.exists(),
+          "setup keeps the original drivers without creating an Enhanced copy")
+    launcher.press("EXPERIENCE")
+    select_choice(launcher, "Enhanced")
+    disable_feature(launcher, "Analog steering")
+    disable_feature(launcher, "Gamepad support")
+    settings = player.user / "enhancements.json"
+    choices = json.loads(settings.read_text())
+    check(choices["experience"] == "enhanced" and not choices["features"]["gamepad"] and
+          not choices["features"]["steering"] and choices["features"]["vibration"],
+          "the launcher saves the parent and individual child preferences independently")
+    launcher.press("PLAY", kind="tab")
+    launcher.press("PLAY", kind="button")
+    trace.page("racing", 90)
+    time.sleep(1.5)
+    for key, screen in (("Escape", "first_run_driver_prompt"), ("Return", "first_run_name_editor"),
+                        ("Return", "first_run_driver_configuration"), ("Escape", "main_menu")):
+        player.desktop.key(key)
+        trace.wait(lambda *_: states(player)[-1:] == [screen], screen)
+    player.quit_game()
+    trace.page("play", 40)
+    progress = enhanced.read_bytes()
+    check(progress != original and b"Player" in progress and classic.read_bytes() == original,
+          "Enhanced with disabled controls starts a fresh driver and preserves Classic")
+    launcher.press("VERSIONS")
+    launcher.press(f"Use {legacy}")
+    trace.says(f"Version {legacy} is selected")
+    launcher.press("EXPERIENCE")
+    trace.says("Available profile: Classic")
+    check(not any(label.startswith("LAN races use digital") for label in trace.texts()) and
+          not any(item.enabled and item.label == "Configure controllers"
+                  for item in trace.read()[2]),
+          "the old game offers Classic without advertising Enhanced controller support")
+    launcher.press("PLAY", kind="tab")
+    trace.says("Use Classic")
+    player.shot("30-classic-only")
+    launcher.press("Use Classic")
+    player.play("legacy-classic")
+    check(enhanced.read_bytes() == progress, "the old game launches with Classic only")
+    launcher.press("VERSIONS")
+    launcher.press(f"Use {current}")
+    trace.says(f"Version {current} is selected")
+    launcher.press("EXPERIENCE")
+    select_choice(launcher, "Enhanced")
+    check(json.loads(settings.read_text()) == choices, "rollback preserves controller choices")
+    launcher.press("SAVES")
+    trace.says("Selected profile: Enhanced")
+    classic_after = classic.read_bytes()
+    # Exercise the real restore dialog with a missing profile in this temporary account.
+    enhanced.unlink()
+    launcher.press("Restore backup 1")
+    launcher.press("Replace current saves")
+    trace.wait(lambda *_: enhanced.is_file() and enhanced.read_bytes() == progress, "restored save")
+    check(classic.read_bytes() == classic_after, "restoring Enhanced leaves Classic unchanged")
+    launcher.press("EXPERIENCE")
+    select_choice(launcher, "Classic")
+    launcher.press("SAVES")
+    trace.says("Selected profile: Classic")
+    classic.unlink()
+    launcher.press("Restore backup 1")
+    launcher.press("Replace current saves")
+    trace.wait(lambda *_: classic.is_file() and classic.read_bytes() == classic_after, "restored save")
+    check(enhanced.read_bytes() == progress, "restoring Classic leaves Enhanced unchanged")
+    check(originals_intact(player), "the game data remained intact throughout the upgrade")
+
+
+def enhanced_controls(player: Player, publisher: Publisher) -> None:
+    """Remap and tune two virtual controllers on a real installation (Linux X11)."""
+    player.close()
+    launcher_pipe = player.home / "launcher-pad"
+    game_pipe = player.home / "game-pad"
+    for pipe in (launcher_pipe, game_pipe):
+        os.mkfifo(pipe)
+    log = player.out / "gamepads.txt"
+    player.desktop.env.update(LD_PRELOAD="/releases/virtual-gamepad.so",
+                              MCR_VIRTUAL_GAMEPAD=str(launcher_pipe),
+                              MCR_VIRTUAL_GAMEPAD_GAME=str(game_pipe),
+                              MCR_VIRTUAL_GAMEPAD_LOG=str(log))
+    launcher = player.start()
+    trace = launcher.trace
+    trace.page("play", 60)
+    settings = player.user / "enhancements.json"
+    desktop = player.desktop
+
+    def config():
+        return json.loads(settings.read_text())
+
+    def send(*words, pipe=launcher_pipe):
+        with os.fdopen(os.open(pipe, os.O_WRONLY | os.O_NONBLOCK), "w") as dest:
+            dest.write("\n".join(words) + "\n")
+        time.sleep(0.25)
+
+    def press(label):
+        # Scroll with the real pointer. The desktop is 1280x800 and the
+        # launcher opens at its normal 1080x720 with default text size.
+        for _ in range(42):
+            control, _ = trace.wait(
+                lambda _, entries: next((c for c in entries if c.enabled and c.label == label), None),
+                label, timeout=6)
+            y = (control.box[1] + control.box[3]) / 2
+            if 38 < y < 652:
+                launcher.press(label, timeout=6)
+                expected = {"toggle-on": "toggle-off", "toggle-off": "toggle-on",
+                            "choice": "choice-on"}.get(control.kind)
+                if expected and not label.startswith("Virtual gamepad"):
+                    trace.wait(lambda _, entries: any(
+                        c.label == label and c.kind == expected for c in entries), label)
+                return
+            left, top = launcher.origin()
+            desktop._tool("mousemove", str(left+245), str(top+360),
+                          "click", "5" if y > 652 else "4")
+            time.sleep(0.15)
+        raise AssertionError(f"Could not scroll to {label!r}")
+
+    def shot(stem):
+        # Only this launcher's client area. Exclude the virtual desktop and
+        # avoid including any game media or host-specific paths.
+        desktop._tool("mousemove", "3", "3")
+        time.sleep(0.4)
+        window = desktop._window("Mini Car Racing", "mini-car-racing-launcher")
+        subprocess.run(["import", "-window", window, str(player.out / (stem + ".png"))],
+                       env=desktop.env, check=True)
+
+    def adjust(label, fraction):
+        entry, _ = trace.wait(lambda _, controls: next((
+            c for c in controls if c.kind == "slider" and c.enabled and c.label == label
+        ), None), label)
+        left, top = launcher.origin()
+        x0, y0, x1, y1 = entry.box
+        desktop.click(left + x0 + (x1 - x0) * fraction, top + (y0 + y1) / 2)
+
+    launcher.press("EXPERIENCE")
+    trace.page("experience")
+    select_choice(launcher, "Enhanced")
+    check(config()["experience"] == "enhanced", "the launcher persisted Enhanced")
+    shot("31-experience")
+    press("Gamepad support")
+    choices = config()["features"]
+    check(not choices["gamepad"] and all(choices[name] for name in ("steering", "pedals", "vibration")),
+          "disabling the parent keeps the three preferences")
+    press("Gamepad support")
+    press("Controller vibration")
+    adjust("Vibration strength", 0.6)
+    trace.wait(lambda *_: 57 <= config()["vibration_strength"] <= 63, "vibration strength")
+    press("Configure controllers")
+    trace.page("controllers")
+    trace.says("Virtual gamepad")
+    send("+ 1")
+    trace.wait(lambda _, controls: len([c for c in controls if c.kind.startswith("choice") and
+                                       "Virtual gamepad" in c.label]) == 2, "both pads")
+    pads = [c.label for c in trace.read()[2] if c.kind.startswith("choice") and
+            "Virtual gamepad" in c.label]
+    trace.says("identify a controller")
+    send("A 1 5 24000")
+    second_number = pads[1].split(" · ")[-1]
+    trace.says(f"Input from {second_number} (unassigned)")
+    send("A 1 5 -32768")
+    trace.says("identify a controller")
+    press(pads[0])
+    press("PLAYER 2")
+    press(pads[0])
+    trace.says("already assigned")
+    press(pads[1])
+    first, second = [row["device_id"] for row in config()["players"][:2]]
+    check(first and second and first != second, "two identical pads have distinct assignments")
+    send("A 1 0 16384", "A 1 5 6000", "B 1 2 1")
+    trace.says(f"Input from {second_number} (Player 2)")
+    trace.says("Steering preview: +0.43")
+    trace.says("Front weapon 2")
+    shot("32-controllers")
+    send("A 1 0 0", "A 1 5 -32768", "B 1 2 0")
+    press("Calibrate this controller")
+    adjust("Stick deadzone", 0.25)
+    trace.wait(lambda *_: 0.16 <= config()["players"][1]["calibration"]["stick_deadzone"] <= 0.22,
+               "player 2 deadzone")
+    send("A 1 0 1700")
+    press("Center sticks at rest")
+    calibration = [row["calibration"] for row in config()["players"][:2]]
+    check(0.05 < calibration[1]["stick_center"][0] < 0.06 and
+          calibration[0]["stick_center"][0] == 0 and calibration[0]["stick_deadzone"] < 0.13,
+          "centering and deadzones apply to Player 2 only")
+    trace.says("Steering preview: +0.00")
+    send("A 1 0 24576", "A 1 5 9000")
+    center = calibration[1]["stick_center"][0]
+    deadzone = calibration[1]["stick_deadzone"]
+    adjusted = ((24576 / 32767 - center) / (1 - center) - deadzone) / (1 - deadzone)
+    trace.says(f"Steering preview: +{adjusted:.2f}")
+    press("Invert steering")
+    trace.says(f"Steering preview: -{adjusted:.2f}")
+    press("Test vibration")
+    shot("33-calibration")
+    send("A 1 0 1700", "A 1 5 -32768")
+    trace.wait(lambda *_: "launcher rumble 1 0 0" in log.read_text(), "vibration stop")
+    pulses = [line.split() for line in log.read_text().splitlines() if " rumble " in line]
+    check(any(int(row[3]) == 655 * config()["vibration_strength"] and int(row[4]) for row in pulses)
+          and all(row[2] == "1" for row in pulses)
+          and not config()["features"]["vibration"],
+          "the preview only vibrates the chosen pad while gameplay vibration is off")
+    press("BINDINGS")
+    press("1 · Right trigger")
+    press("Cancel capture")
+    check(config()["players"][1]["bindings"]["accelerate"][0]["index"] == 5,
+          "cancelling capture keeps the right trigger")
+    press("1 · Right trigger")
+    send("A 1 4 32767")
+    trace.says("Move and replace all")
+    send("A 1 4 -32768")
+    press("Cancel")
+    press("1 · Right trigger")
+    send("A 1 3 -30000")
+    trace.wait(lambda *_: config()["players"][1]["bindings"]["accelerate"][0]["index"] == 3,
+               "negative axis binding")
+    send("A 1 3 0")
+    check(config()["players"][1]["bindings"]["accelerate"][0]["mode"] == "negative" and
+          config()["players"][0]["bindings"]["accelerate"][0]["index"] == 5,
+          "axis direction and player ownership survive binding capture")
+    shot("34-bindings")
+    # Open capture while holding a button. Releasing it must not count as
+    # input, and the next press of that very button must be eligible.
+    send("B 1 2 1")
+    press("1 · Right stick Y −")
+    send("B 1 2 0")
+    trace.says("Cancel capture")
+    send("B 1 2 1")
+    trace.says("Move and replace all")
+    send("B 1 2 0")
+    press("Keep both")
+    bindings = config()["players"][1]["bindings"]
+    check(bindings["accelerate"][0] == bindings["front_weapon_2"][0] and
+          bindings["accelerate"][0]["type"] == "button", "a released button can be rebound and shared")
+    press("1 · Left trigger")
+    send("B 1 2 1")
+    trace.says("Move and replace all")
+    send("B 1 2 0")
+    press("Move and replace all")
+    bindings = config()["players"][1]["bindings"]
+    check(bindings["brake"][0]["index"] == 2 and bindings["accelerate"][0] is None and
+          bindings["front_weapon_2"][0] is None, "moving a binding removes both conflicts")
+    send("- 1")
+    trace.says("disconnected")
+    send("+ 1")
+    trace.wait(lambda *_: "disconnected" not in " ".join(trace.texts()), "reconnected controller")
+    press("CALIBRATION")
+    press("Reset this controller")
+    press("Restore defaults")
+    check(config()["players"][1]["bindings"] == config()["players"][0]["bindings"] and
+          config()["players"][1]["calibration"] == config()["players"][0]["calibration"] and
+          config()["players"][1]["device_id"] == second, "defaults retain assignment")
+    launcher.press("EXPERIENCE")
+    press("Controller vibration")
+    select_choice(launcher, "Classic")
+    before = config()
+    player.close()
+    launcher = player.start()
+    trace = launcher.trace
+    trace.page("play", 60)
+    launcher.press("EXPERIENCE")
+    select_choice(launcher, "Enhanced")
+    check(config() == before | {"experience": "enhanced"}, "preferences survive a launcher restart")
+    classic = player.user / "AsphaltDuell.ini"
+    original = (player.out / "old-profile.ini").read_bytes()
+    classic.write_bytes(original)
+    launcher.press("PLAY", kind="tab")
+    launcher.press("PLAY", kind="button")
+    trace.page("racing", 90)
+    trace.wait(lambda *_: "game connected 0" in log.read_text(), "gamepad in installed game")
+    time.sleep(1)
+    for button, screen in ((1, "first_run_driver_prompt"), (0, "first_run_name_editor"),
+                           (0, "first_run_driver_configuration"), (1, "main_menu")):
+        send(f"B 0 {button} 1", pipe=game_pipe)
+        send(f"B 0 {button} 0", pipe=game_pipe)
+        trace.wait(lambda *_: states(player)[-1:] == [screen], screen, 10)
+    send("B 0 1 1", pipe=game_pipe)
+    trace.page("play", 30)
+    check(not player.game() and classic.read_bytes() == original and
+          (player.user / "enhanced/AsphaltDuell.ini").is_file(),
+          "the installed game created an Enhanced driver and returned to the launcher on gamepad")
+
+
+def large_text(player: Player, publisher: Publisher) -> None:
+    """Check the compact launcher at maximum text scale on a private X11 desktop."""
+    launcher = player.launcher
+    trace = launcher.trace
+    desktop = player.desktop
+    window = desktop._window("Mini Car Racing", "mini-car-racing-launcher")
+    launcher.press("SETTINGS")
+    launcher.press("High contrast")
+    launcher.press("Reduce motion")
+    launcher.press("200%")
+    trace.wait(lambda _, controls: sum(c.kind == "toggle-on" and
+               c.label in ("High contrast", "Reduce motion") for c in controls) == 2 and
+               any(c.label == "200%" and c.kind == "choice-on" for c in controls), "accessibility")
+    time.sleep(0.5)
+    launcher.press("EXPERIENCE")
+    trace.page("experience")
+    select_choice(launcher, "Enhanced")
+    player.shot("35-large-text")
+    desktop._tool("windowsize", "--sync", window, "560", "420")
+    time.sleep(0.8)
+    player.shot("36-compact")
+
+    def layout():
+        items = trace.read()[2]
+        controls = [c for c in items if c.kind.startswith(("toggle", "choice", "slider", "button"))]
+        clipped = [c.label for c in controls if c.box[0] < 0 or c.box[2] > 560]
+        check(controls and not clipped, f"compact controls fit horizontally (clipped {clipped})")
+
+    layout()
+    left, top = launcher.origin()
+    # Scroll all the way to the last control with a real mouse wheel.
+    desktop._tool("mousemove", str(left + 290), str(top + 380),
+                  "click", "--repeat", "16", "--delay", "80", "5")
+    time.sleep(0.6)
+    player.shot("37-compact-features")
+    launcher.press("Configure controllers")
+    trace.page("controllers", 10)
+    time.sleep(0.5)
+    player.shot("38-compact-controllers")
+    layout()
+    launcher.press("Back to experience")
+    trace.page("experience", 10)
+    check(True, "controller setup is reachable at 200% text and the minimum window size")
+
+
 def controller(player: Player, publisher: Publisher) -> None:
     """From the start page to a race and back with a (virtual) gamepad only."""
-    buttons = {"A": 0, "B": 1, "UP": 11, "DOWN": 12, "LEFT": 13, "RIGHT": 14}
+    from gamepad_driver import BUTTONS, GamepadDriver
+
     player.close()
     pipe = player.home / "gamepad"
+    game_pipe = player.home / "gamepad-race"
     os.mkfifo(pipe)
+    os.mkfifo(game_pipe)
     commands = os.open(pipe, os.O_RDWR)
+    log = player.out / "controller.txt"
     player.desktop.env |= {"LD_PRELOAD": "/releases/virtual-gamepad.so",
-                           "MCR_VIRTUAL_GAMEPAD": str(pipe)}
+                           "MCR_VIRTUAL_GAMEPAD": str(pipe),
+                           "MCR_VIRTUAL_GAMEPAD_GAME": str(game_pipe),
+                           "MCR_VIRTUAL_GAMEPAD_LOG": str(log),
+                           "MCR_QA_GAMEPAD_LOG": "1", "MCR_QA_RACE_BOX_LOG": "1"}
     trace = player.start().trace
     trace.page("play", 60)
     time.sleep(1.0)
@@ -980,11 +1522,20 @@ def controller(player: Player, publisher: Publisher) -> None:
     def press(*names: str) -> None:
         for name in names:
             for state in (1, 0):
-                os.write(commands, b"%03d%d\n" % (buttons[name], state))
+                os.write(commands, b"%03d%d\n" % (BUTTONS[name], state))
                 time.sleep(0.15)
             time.sleep(0.25)
 
     press("LEFT", "DOWN", "A")  # leave the large button, next tab
+    trace.page("experience")
+    press("RIGHT", "RIGHT", "A")
+    settings = player.user / "enhancements.json"
+    trace.wait(lambda *_: settings.is_file() and
+               json.loads(settings.read_text())["experience"] == "enhanced", "Enhanced via gamepad")
+    press("LEFT", "A")
+    check(json.loads(settings.read_text())["experience"] == "classic",
+          "a gamepad can select and leave Enhanced")
+    press("LEFT", "DOWN", "A")
     trace.page("picture")
     press("RIGHT", "RIGHT", "A")
     time.sleep(0.5)
@@ -993,13 +1544,67 @@ def controller(player: Player, publisher: Publisher) -> None:
     player.shot("25-controller")
     press("LEFT", "LEFT", "A")
     check(trace.read()[0] == "picture", "two steps to the left are the tabs again")
-    press("UP", "A")
+    press("UP", "UP", "A")
     trace.page("play")
     press("RIGHT", "A")
     trace.page("racing", 90)
     check(bool(player.game()), "the controller starts the game")
+    # A binding used to leave gameplay may be the launcher's confirm button.
+    os.write(commands, b"B 0 0 1\n")
+    time.sleep(0.5)
     player.quit_game()
     trace.page("play", 30)
+    time.sleep(1.0)
+    os.write(commands, b"B 0 0 0\n")
+    time.sleep(0.5)
+    check(not player.game() and trace.read()[0] == "play",
+          "a button held across the transition cannot start another game")
+    press("A")
+    trace.page("racing", 90)
+    # Change hardware while the launcher is hidden and its UI is asleep.
+    os.write(commands, b"- 0\n+ 0\n")
+    trace.wait(lambda *_: log.read_text().count("launcher connected 0 ") == 2,
+               "replacement controller while playing")
+    time.sleep(0.5)
+    player.quit_game()
+    trace.page("play", 30)
+    time.sleep(0.8)
+    press("LEFT", "DOWN", "A")
+    trace.page("experience", 10)
+    check(True, "the replacement controller navigates the launcher after the game exits")
+
+    # From here through the return to Play, send only virtual pad input.
+    press("RIGHT", "RIGHT", "A")
+    trace.wait(lambda *_: json.loads(settings.read_text())["experience"] == "enhanced",
+               "selected Enhanced after reconnect")
+    press("LEFT", "LEFT", "UP", "A")
+    trace.page("play")
+    classic = player.user / "AsphaltDuell.ini"
+    before = classic.read_bytes() if classic.exists() else None
+    states_file = player.home / "states.txt"
+    states_file.unlink(missing_ok=True)
+    press("RIGHT", "A")
+    trace.page("racing", 90)
+    with os.fdopen(os.open(game_pipe, os.O_RDWR), "wb", buffering=0) as game_commands:
+        # The bootstrap process exits as soon as it hands off to the launcher.
+        game = GamepadDriver(game_commands.fileno(), states_file, player.user / "logs/game.log",
+                             log, lambda: bool(player.game()))
+        game.assume_first_run()
+        game.time_trial()
+        game.send("A 0 0 16384")
+        game.send("A 0 5 0")
+        game.sample(lambda s: 0.4 < s.steer < 0.46 and 0.45 < s.throttle < 0.51 and s.speed > 0)
+        game.send("A 0 0 0")
+        game.send("A 0 5 -32768")
+        game.cancel_race()
+        game.screen("course_selector")
+        game.screen("exit_confirmation", "B")
+        game.screen("main_menu", "UP", "A")
+        game.press("B")
+    trace.page("play", 30)
+    check(not player.game() and (player.user / "enhanced/AsphaltDuell.ini").is_file() and
+          (classic.read_bytes() if classic.exists() else None) == before,
+          "gamepad-only launch, new driver, Time Trial, pause, exit and return preserve Classic")
     os.close(commands)
 
 
@@ -1133,11 +1738,15 @@ def image_install(player: Player, publisher: Publisher) -> None:
 
 
 STEPS = {
-    "main": [first_install, plays_offline, update, roll_back, bad_feeds, failed_starts,
-             shared_use, repairs],
+    "main": [first_install, plays_offline, update, roll_back, bad_feeds, failed_game,
+             shared_use, failed_launcher, repairs],
     "production": [first_install, plays_offline],  # player downloads, in RELEASES/a
     "image": [image_install, plays_offline],  # needs --iso
+    "enhanced": [first_install, enhanced_controls],  # Linux X11 with virtual-gamepad.so
+    "large-text": [first_install, large_text],  # Linux X11
     "controller": [first_install, controller],  # Linux packages only
+    "upgrade": [first_install, enhanced_upgrade],  # A is v0.3.0 and B supports Enhanced
+    "paired-setup": [first_install, paired_setup],  # B needs the launcher in B
     "storm": [installs_over_kills, update_storm],
     "hard": [installs_over_kills, pictures, updates_over_kills, setup_again],
 }

@@ -1,0 +1,149 @@
+#include "app.hpp"
+#include "theme.hpp"
+
+#include "mcr/app/enhancements.hpp"
+
+#include <array>
+#include <string>
+
+namespace mcr::launcher::ui {
+namespace {
+void feature_grid(app::EnhancementSettings &settings, app::FeatureSet supported, bool writable) {
+    auto enabled = app::compatible_features(settings.requested, supported);
+    // Let cells grow with translated descriptions, dependency messages and text size.
+    const int columns = ImGui::GetContentRegionAvail().x >= px(620) ? 2 : 1;
+    ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, {px(16), px(12)});
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {px(10), px(5)});
+    ImGui::PushStyleColor(ImGuiCol_TableBorderLight, colors().ground);
+    if (ImGui::BeginTable("features", columns,
+                          ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_PadOuterX |
+                              ImGuiTableFlags_BordersInner)) {
+        for (const auto &feature : app::feature_definitions) {
+            ImGui::TableNextColumn();
+            ImGui::TableSetBgColor(ImGuiTableBgTarget_CellBg, colors().panel);
+            const bool available = supported[feature.id];
+            ImGui::BeginDisabled(!writable || !available);
+            if (toggle(feature.name.data(), &settings.requested[feature.id]))
+                enabled = app::compatible_features(settings.requested, supported);
+            ImGui::EndDisabled();
+            paragraph(feature.description, colors().muted);
+            if (!available) {
+                paragraph("Unavailable in this game version.", colors().warn);
+            } else if (feature.dependency && settings.requested[feature.id] &&
+                       !enabled[feature.id]) {
+                const auto &parent =
+                    app::feature_definitions[static_cast<std::size_t>(*feature.dependency)];
+                paragraph("Requires " + std::string(parent.name) + ".", colors().warn);
+            }
+        }
+        ImGui::EndTable();
+    }
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar(2);
+}
+} // namespace
+
+Pages::~Pages() { stop_controller_preview(); }
+
+void Pages::close_controllers() {
+    reset_controller_interaction();
+    gamepads_.reset();
+    controllers_page_ = false;
+    reset_scroll_ = true;
+}
+
+void Pages::experience() {
+    using app::Experience;
+    using app::Feature;
+    if (controllers_page_) {
+        title("CONTROLLERS");
+        const float width = button_width("Back to experience");
+        if (ImGui::GetContentRegionAvail().x > ImGui::GetItemRectSize().x + width + px(16))
+            ImGui::SameLine(0,
+                            ImGui::GetContentRegionAvail().x - ImGui::GetItemRectSize().x - width);
+        if (button("Back to experience", Kind::quiet)) {
+            close_controllers();
+            focus_controller_link_ = true;
+            return;
+        }
+        controllers();
+        return;
+    }
+
+    auto &settings = model_.enhancements;
+    const auto before = settings;
+    const bool writable = !model_.enhancements_read_only();
+    title("YOUR EXPERIENCE");
+    if (!model_.launcher_problem().empty()) {
+        // A switch to Classic can help with an older game, but cannot
+        // satisfy a minimum launcher version shared by both experiences.
+        paragraph(model_.launcher_problem(), colors().warn);
+        paragraph("Open Mini Car Racing from the installation folder or choose a compatible "
+                  "game in Versions.",
+                  colors().muted);
+        return;
+    }
+    if (!writable)
+        paragraph("A newer launcher saved these settings. Open that version to change them.",
+                  colors().warn);
+    if (model_.supports_enhanced()) {
+        constexpr std::array profiles{"Classic", "Enhanced"};
+        int profile = settings.experience == Experience::enhanced ? 1 : 0;
+        ImGui::BeginDisabled(!writable);
+        if (choices("experience-profile", profiles.data(), static_cast<int>(profiles.size()),
+                    &profile))
+            model_.select_experience(profile == 0 ? Experience::classic : Experience::enhanced);
+        ImGui::EndDisabled();
+        if (settings.experience == Experience::classic)
+            paragraph("Classic uses the original keyboard controls and your existing saves. "
+                      "Your Enhanced settings below stay off until you switch.",
+                      colors().muted);
+        else
+            paragraph("Enhanced has its own drivers, records and Championship saves. "
+                      "Switch back to Classic to resume your original progress.",
+                      colors().muted);
+    } else {
+        fact("Available profile", "Classic");
+        if (settings.experience == Experience::enhanced &&
+            button("Use Classic", Kind::primary, writable))
+            (void)model_.select_experience(Experience::classic);
+        const auto problem = model_.capability_problem();
+        paragraph(problem.empty()
+                      ? "This version supports Classic only. Update the game to use Enhanced."
+                      : problem,
+                  colors().warn);
+    }
+
+    const auto supported =
+        app::compatible_features(app::supported_features(), model_.supported_features());
+    subtitle("Enhanced features");
+    feature_grid(settings, supported, writable);
+    // The player can test rumble at this strength with race vibration off.
+    if (supported[Feature::vibration]) {
+        ImGui::BeginDisabled(!writable);
+        (void)percentage("Vibration strength", &settings.vibration_strength);
+        ImGui::EndDisabled();
+    }
+    if (supported[Feature::gamepad]) {
+        std::string lan = "LAN races use digital steering, throttle and brake.";
+        if (supported[Feature::vibration])
+            lan += " Vibration stays local when enabled.";
+        paragraph(lan, colors().muted);
+    }
+    if (button("Configure controllers", Kind::primary, writable && supported[Feature::gamepad])) {
+        controllers_page_ = true;
+        controller_player_ = 0;
+        controller_section_ = 0;
+        reset_scroll_ = true;
+        focus_ = true;
+    }
+    if (focus_controller_link_) {
+        focus_last_item();
+        focus_controller_link_ = false;
+    }
+    if (settings.requested != before.requested ||
+        settings.vibration_strength != before.vibration_strength)
+        model_.save_enhancements();
+}
+
+} // namespace mcr::launcher::ui

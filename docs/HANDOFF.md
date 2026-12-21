@@ -11,6 +11,14 @@ tags:
 
 # Project handoff
 
+**MCRE-01** adds optional gamepads, analog driving and vibration for 0.4.0.
+Classic is the default and uses the pre-Enhanced `v0.3.0` save location.
+Enhanced has separate progress. See the [validation report](MCRE-01-REPORT.md),
+[player guide](ENHANCED.md),
+[feature architecture](decisions/0005-ENHANCED.md) and
+[driving measurements](../analysis/evidence/MCRE-01-DRIVING.md).
+Keep the LAN command digital until a negotiated protocol supports analog input.
+
 **The first public release, 0.3.0, is published** (2026-12-19) and the
 repository is public. [RELEASING.md](RELEASING.md) is the
 procedure for the next one: a version tag makes
@@ -181,7 +189,8 @@ python3 analysis/scripts/mcr_preservation_audit.py --check
 - On a private display, run the [Fun tracks scenario](../analysis/qa_harness/scenarios/frontend-parity-fun-tracks.json)
   to check that cancelling a solo race shows results and overall rating
   before returning to the selector. The [Versus and Fun scenario](../analysis/qa_harness/scenarios/frontend-parity-versus-fun.json)
-  checks that cancelling Versus returns directly to the selector.
+  checks that cancelling Versus shows the interrupted results and overall
+  rating, then returns to the game menu where the selector can be reopened.
   Both use the [native scenario runner](../analysis/scripts/mcr-frontend-scenario.py).
 - Report skips separately. The historical `native-race-projection-local-capture`
   needs archived inputs beyond the current DAT. `msd-local-asset` runs in

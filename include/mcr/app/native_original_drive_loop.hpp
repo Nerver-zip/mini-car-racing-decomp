@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mcr/app/championship_input.hpp"
+#include "mcr/app/enhancements.hpp"
 
 #include "mcr/simulation/combat_cues.hpp"
 #include "mcr/simulation/fun_drivers.hpp"
@@ -25,6 +26,10 @@
 #include <functional>
 #include <optional>
 #include <vector>
+
+namespace mcr::platform {
+class SdlGamepads;
+}
 
 namespace mcr::app {
 
@@ -126,6 +131,8 @@ struct NativeOriginalDriveLoopCallbacks {
 struct FrontendRaceRecord;
 
 struct NativeOriginalDriveLoopOptions {
+    RuntimeEnhancements runtime{};
+    platform::SdlGamepads *gamepads{};
     FrontendRaceRecord *network_race{}; // borrowed for one network match
     // The standalone viewer owns diagnostic shortcuts and a live title.
     // Menu races reserve the keyboard for driver bindings and pause.

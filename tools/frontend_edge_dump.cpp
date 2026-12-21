@@ -773,11 +773,12 @@ std::string replay_step(FrontendNavigationState& s,
                         bool unchecked) {
     g_pending_scenario_edges.clear();
     const std::string& expect = f.back();
+    const bool versus = s.local_mode_session && s.split_screen_mode == SplitScreenMode::versus;
     if (unchecked && s.screen == S::time_trial_race) {
         // Drawn by the race viewer and not checked by the scenario: no edge is
         // credited; leaving the race only moves the replay along.
         if (expect == "course_selector") s.screen = S::course_selector;
-        else if (frontend_fun_course_selector(s) && f[0] == "key" && f[1] == "Escape" &&
+        else if ((versus || frontend_fun_course_selector(s)) && f[0] == "key" && f[1] == "Escape" &&
                  expect == "time_trial_pause")
             (void)apply_frontend_action(s, A::escape_from_time_trial);
         else if (expect != "time_trial_race" && expect != "time_trial_pause")
@@ -812,12 +813,15 @@ std::string replay_step(FrontendNavigationState& s,
         for (const auto& control : controls_for(s)) {
             if (!control.enabled || !control.bounds.contains(x, y))
                 continue;
-            if (control.activation() == A::pause_cancel_race && frontend_fun_course_selector(s)) {
-                // The viewer returns solo standings on cancel. Exercise the session
-                // handoff without crediting a Time Trial return to the selector.
+            if (control.activation() == A::pause_cancel_race &&
+                (versus || frontend_fun_course_selector(s))) {
+                // Both modes publish results even on cancellation. Exercise
+                // the session handoff without crediting a Time Trial return.
                 RaceSession session;
+                if (versus) session.begin_versus(s, 0U);
                 auto launch = session.prepare(s);
-                launch.record.fun_standings.push_back({});
+                if (versus) launch.record.circuit_finish.push_back({});
+                else launch.record.fun_standings.push_back({});
                 (void)session.complete(s, std::move(launch), RaceExit::cancelled);
             } else if (control.slider) {
                 run_slider(s, *control.slider, x - control.bounds.x, control.bounds.width);

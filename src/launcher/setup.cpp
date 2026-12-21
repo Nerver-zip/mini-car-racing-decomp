@@ -1,5 +1,7 @@
 #include "mcr/launcher/setup.hpp"
 
+#include "mcr/app/enhancements.hpp"
+#include "mcr/launcher/profiles.hpp"
 #include "mcr/launcher/semver.hpp"
 #include "mcr/platform/files.hpp"
 
@@ -161,6 +163,26 @@ Installation install(const DataRules &rules, const SetupRequest &request, const 
     std::vector<Manifest> manifests;
     for (const auto &package : request.packages)
         manifests.push_back(read_package(package));
+    // Check the intended pair before importing data or installing either
+    // package. A bundle need not list the launcher first.
+    const auto &current = installation.record();
+    const auto working_launcher = current.launcher.trial && !current.launcher.previous.empty()
+                                      ? current.launcher.previous
+                                      : current.launcher.active;
+    auto next_launcher = current.launcher.active;
+    const Manifest *new_game = nullptr;
+    for (const auto &manifest : manifests) {
+        if (manifest.component == Component::launcher && older(next_launcher, manifest.version))
+            next_launcher = manifest.version;
+        if (manifest.component == Component::game && older(current.game.active, manifest.version))
+            new_game = &manifest;
+    }
+    if (new_game) {
+        if (auto problem =
+                launcher_requirement(next_launcher, new_game->version, new_game->min_launcher);
+            !problem.empty())
+            throw LauncherError(Kind::other, problem);
+    }
     if (!full_check(rules, paths, progress).good()) {
         if (!request.originals)
             throw LauncherError(Kind::missing_source,
@@ -184,14 +206,31 @@ Installation install(const DataRules &rules, const SetupRequest &request, const 
     rules.validate(paths, request.user_dir);
 
     auto &record = installation.record();
+    if (new_game && record.complete && !record.game.active.empty()) {
+        // Save the intended pair with the first activation, in either bundle
+        // order. A direct upgrade also supersedes any earlier pending switch.
+        record.pending_game =
+            older(working_launcher, new_game->min_launcher) ? new_game->version : "";
+    }
     for (const auto &manifest : manifests) {
         auto &selection = record.selection(manifest.component);
         // Installing over a newer copy repairs it and never goes back.
         if (selection.active.empty() || older(selection.active, manifest.version)) {
-            if (record.complete && !selection.active.empty())
+            if (record.complete && !selection.active.empty()) {
+                if (manifest.component == Component::game) {
+                    // Leave the previous game usable if the launcher fails
+                    // its trial. The confirmed launcher backs up both saves
+                    // and finishes the switch as it would for an online update.
+                    if (record.pending_game == manifest.version)
+                        continue;
+                    back_up_profiles(app::game_profile(request.user_dir, app::Experience::classic),
+                                     app::game_profile(request.user_dir, app::Experience::enhanced),
+                                     selection.active);
+                }
                 installation.activate(manifest.component, manifest.version);
-            else
+            } else {
                 selection = {manifest.version, {}, 0U};
+            }
         }
     }
     if (!refresh_entry_point(installation) && !fs::exists(entry_point(root)))

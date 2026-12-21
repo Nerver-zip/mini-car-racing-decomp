@@ -454,6 +454,7 @@ LOCAL_LOGS = ("MCR_QA_VERSUS_LOG", "MCR_QA_VERSUS_MOTION")
 
 def startup(executable: Path, dat: Path, font8: Path, profile: Path,
             out: Path, environment: dict[str, str], *,
+            enhanced: bool = False,
             replay: dict[str, str] | None = None) -> tuple[subprocess.Popen, X11Windows,
                                                            WindowMonitor, int]:
     environment = environment.copy()
@@ -475,9 +476,17 @@ def startup(executable: Path, dat: Path, font8: Path, profile: Path,
     environment["MCR_WINDOW_TRACE"] = "1"
     log = (out / "process.log").open("wb")
     shown = ["--display-mode", "borderless"] if "MCR_QA_SCREEN" in os.environ else []
+    progress = ["--profile", str(profile)]
+    if enhanced:
+        # Use the game's own Enhanced path selection inside this run only.
+        environment["XDG_DATA_HOME"] = str(out)
+        target = out / "mini-car-racing/enhanced/AsphaltDuell.ini"
+        target.parent.mkdir(parents=True)
+        target.write_bytes(profile.read_bytes())
+        progress = ["--experience", "enhanced"]
     process = subprocess.Popen(
         ["stdbuf", "-oL", str(executable), "--frontend", "--dat", str(dat), "--font8", str(font8),
-         "--profile", str(profile), *shown], cwd=ROOT, env=environment, stdout=log, stderr=log)
+         *progress, *shown], cwd=ROOT, env=environment, stdout=log, stderr=log)
     # Keep the process log open until the child is reaped.
     process._mcr15_log = log  # type: ignore[attr-defined]
     windows = X11Windows()

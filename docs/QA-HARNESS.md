@@ -176,6 +176,19 @@ Time Trial and returns to Main in the same window. An unsuccessful run
 retains its logs under `analysis/raw/mcr16/native` but has no PASS
 manifest. The manifest hashes the input, media, executables and journals.
 
+For a controller on the Linux host, build the
+[SDL virtual gamepad](MCRE-01-REPORT.md#reproducing-the-checks) and run
+the grid test with the same partial stick and trigger inputs online and
+offline. The first host seat uses the pad, the other seats use the keyboard.
+The test checks the digital commands on both peers and requires fractional
+steering and throttle in the host's subsequent Time Trial. The guest can
+also be a [Windows build under Wine](#windows-peers-under-wine-mcr-18).
+
+```sh
+python3 analysis/scripts/mcr-frontend-scenario.py --lan --case grid --seats 21 \
+  --computers 5 --offline --host-gamepad analysis/raw/mcre-01/virtual-gamepad.so
+```
+
 Run the complete native matrix by group. `--list` prints each command,
 `--only` selects individual diagnosis rows. A filtered run cannot cover
 the group. Inspect the printed directory's `suite.json` and per-row logs.

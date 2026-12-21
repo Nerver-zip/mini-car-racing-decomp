@@ -200,6 +200,10 @@ Manifest parse_manifest(std::string_view text) {
             result.lan.rules = field<std::uint32_t>(json["lan"], "rules");
             result.lan.protocol = field<std::uint32_t>(json["lan"], "protocol");
         }
+        if (json.contains("features")) {
+            result.features_declared = true;
+            result.features = feature_keys(json);
+        }
         const auto files = field<Json>(json, "files");
         if (!files.is_array() || files.empty() || files.size() > max_package_files)
             throw std::runtime_error("invalid file list");
@@ -247,6 +251,8 @@ std::string format_manifest(const Manifest &manifest) {
     if (manifest.component == Component::game) {
         json["profile_schema"] = manifest.profile_schema;
         json["lan"] = {{"rules", manifest.lan.rules}, {"protocol", manifest.lan.protocol}};
+        if (manifest.features_declared || !manifest.features.empty())
+            json["features"] = manifest.features;
     }
     return json.dump(2) + '\n';
 }
@@ -316,6 +322,15 @@ void extract_package(const PackageSource &source, const Manifest &manifest,
 std::vector<std::string> damaged_files(const Manifest &manifest, const fs::path &directory,
                                        ProgressSink &progress) {
     std::vector<std::string> result;
+    // manifest.json is outside its own file list. Repair must also restore
+    // lost capabilities if an older launcher rewrote the unpacked manifest.
+    try {
+        const auto saved = platform::read_text(directory / manifest_name, max_manifest_size);
+        if (!saved || format_manifest(parse_manifest(*saved)) != format_manifest(manifest))
+            result.emplace_back(manifest_name);
+    } catch (const std::exception &) {
+        result.emplace_back(manifest_name);
+    }
     std::uint64_t done = 0;
     for (const auto &file : manifest.files) {
         const auto path = directory / platform::from_utf8(file.path);

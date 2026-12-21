@@ -20,6 +20,13 @@ Afterwards you can eject the disc and move or delete the image. The
 game keeps its own copy in data/original inside the installation folder.
 Keep that folder. A newer setup program uses it and does not need the disc.
 
+Classic and Enhanced
+--------------------
+In Experience, keep Classic for your existing drivers and saves. Choose
+Enhanced for separate progress and optional controllers, analog driving
+and vibration. Open Configure controllers to assign a pad to each player,
+change bindings and check its response. LAN races use digital commands.
+
 Requirements
 ------------
 Windows 10 version 1903 or newer, or Windows 11, 64-bit; or an x86-64 Linux
@@ -33,6 +40,8 @@ the installation:
     Windows: %APPDATA%\mini-car-racing
     Linux:   ~/.local/share/mini-car-racing
 Updates, repairs and older versions do not touch them without a backup.
+Classic keeps AsphaltDuell.ini here. Enhanced has its own copy in the
+enhanced subfolder. Check the selected experience before restoring saves.
 
 If something goes wrong
 -----------------------

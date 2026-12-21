@@ -8,11 +8,93 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "analysis/scripts"))
+sys.path.insert(0, str(ROOT))
+from analysis.qa_harness.classic_regression import compare, digest  # noqa: E402
+from analysis.qa_harness.gamepad_driver import Sample, pad_samples  # noqa: E402
 from frontend_run_integrity import record_success  # noqa: E402
 from mcr_frontend_parity import find_native  # noqa: E402
 
 
 class RunIntegrityTest(unittest.TestCase):
+    def test_gamepad_samples_wait_for_the_complete_row(self):
+        log = ("race_box_open\n"
+               "pad_sample 480 0 3 -1 1 1 0.125 60\r\n"
+               "pad_sample 480 1 -1 0 0 0 0 60\n"
+               "pad_sample 486 0 3 0.61 0.71 0 0.25 5")
+        self.assertEqual(list(pad_samples(log)), [
+            Sample(480, 0, 3, -1, 1, 1, 0.125, 60),
+            Sample(480, 1, -1, 0, 0, 0, 0, 60)])
+        self.assertEqual(list(pad_samples(log + "9\n"))[-1],
+                         Sample(486, 0, 3, 0.61, 0.71, 0, 0.25, 59))
+        with self.assertRaises(ValueError):
+            list(pad_samples("pad_sample 486 0 3\n"))
+
+    def test_idle_controller_requires_explicit_fixture_and_separate_profile(self):
+        with tempfile.TemporaryDirectory() as temp:
+            before, after = (Path(temp) / name for name in ("classic", "enhanced"))
+            fixture = Path(temp) / "virtual-gamepad.so"
+            fixture.write_bytes(b"controller fixture")
+            scenario = {"name": "idle", "steps": [{"expect": "exit"}], "profile": "save.ini"}
+            for run in (before, after):
+                run.mkdir()
+                metadata = {"scenario": scenario, "native_executable_sha256": run.name}
+                if run == after:
+                    metadata["enhanced_idle_gamepad_sha256"] = digest(fixture)
+                (run / "metadata.json").write_text(json.dumps(metadata))
+                (run / "states.txt").write_text("menu\n")
+                (run / "sounds.txt").write_text("")
+                record_success(run, scenario)
+            (before / "save.ini").write_bytes(b"driver")
+            enhanced = after / "user/mini-car-racing/enhanced/AsphaltDuell.ini"
+            enhanced.parent.mkdir(parents=True)
+            enhanced.write_bytes(b"driver")
+            with self.assertRaisesRegex(ValueError, "unexpected experience"):
+                compare(before, after)
+            self.assertEqual(compare(before, after, idle_gamepad=fixture)["mismatches"], {})
+            enhanced.write_bytes(b"other")
+            self.assertIn("profile", compare(before, after, idle_gamepad=fixture)["mismatches"])
+            fixture.write_bytes(b"another fixture")
+            with self.assertRaisesRegex(ValueError, "idle controller"):
+                compare(before, after, idle_gamepad=fixture)
+
+    def test_classic_checks_progress_inputs_and_fixed_ticks(self):
+        with tempfile.TemporaryDirectory() as temp:
+            before, after = (Path(temp) / name for name in ("old", "new"))
+            scenario = {"name": "case", "steps": [{"capture": "entry"},
+                                                   {"capture": "live", "screen_capture": True}],
+                        "profile": "driver.ini", "env": {"MCR_QA_RACE_CAPTURE_TICKS": "1:30"}}
+            frame = b"P6\n640 480\n255\n" + bytes(640 * 480 * 3)
+            for run in (before, after):
+                run.mkdir()
+                (run / "metadata.json").write_text(json.dumps({
+                    "scenario": scenario, "native_executable_sha256": run.name}))
+                (run / "entry.bmp").write_bytes(run.name.encode())
+                (run / "live.bmp").write_bytes(run.name.encode())
+                (run / "driver.ini").write_bytes(b"saved")
+                (run / "input-script.txt").write_text("1 10 1\n")
+                (run / "states.txt").write_text("menu\nrace\n")
+                (run / "sounds.txt").write_text("1\n")
+                (run / "race1_30.ppm").write_bytes(frame)
+                record_success(run, scenario)
+            (after / "states.txt").write_text("menu\nmenu\nrace\n")
+            row = compare(before, after)
+            self.assertEqual(row["different_frames"], ["entry.bmp", "live.bmp"])
+            self.assertEqual(row["mismatches"], {})
+            self.assertEqual(compare(before, after, strict_menus=True)["mismatches"],
+                             {"menus": ["entry.bmp"]})
+            (after / "race1_30.ppm").write_bytes(frame[:-1] + b"x")
+            (after / "driver.ini").write_bytes(b"other")
+            (after / "states.txt").write_text("menu\n")
+            (after / "sounds.txt").write_text("1\n1\n")
+            self.assertEqual(set(compare(before, after)["mismatches"]),
+                             {"profile", "race", "states", "sounds"})
+            (after / "input-script.txt").write_text("1 9 1\n")
+            with self.assertRaisesRegex(ValueError, "different scenarios"):
+                compare(before, after)
+            (after / "entry.bmp").write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "changed capture"):
+                compare(before, after)
+
     def test_mismatched_metadata_does_not_authorize_captures(self):
         with tempfile.TemporaryDirectory() as temp:
             directory = Path(temp)

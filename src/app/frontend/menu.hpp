@@ -2,7 +2,9 @@
 
 #include "assets.hpp"
 #include "mcr/app/frontend_controls.hpp"
+#include "mcr/app/enhancements.hpp"
 #include "mcr/app/frontend_garage.hpp"
+#include "mcr/app/gamepad_navigation.hpp"
 #include "mcr/app/native_vehicle_preview.hpp"
 #include "mcr/app/race_session.hpp"
 #include "mcr/platform/sdl_audio_backend.hpp"
@@ -13,6 +15,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <array>
 #include <cstdlib>
 #include <filesystem>
 #include <functional>
@@ -23,6 +26,8 @@
 #include <utility>
 #include <vector>
 
+namespace mcr::platform { class SdlGamepads; }
+
 namespace mcr::app::frontend {
 
 // The application owns one Screen for the window's lifetime. Each Menu owns
@@ -31,7 +36,8 @@ class Menu {
   public:
     Menu(Screen &screen, const MenuAssets &media,
          FrontendNavigationState &state, RaceSession &races, NetworkGame &network,
-         std::size_t &capture_sequence_index, std::function<void()> persist);
+         std::size_t &capture_sequence_index, std::function<void()> persist,
+         const RuntimeEnhancements &runtime, mcr::platform::SdlGamepads *gamepads);
     ~Menu();
 
     enum class Result { quit, race, resume };
@@ -46,6 +52,8 @@ class Menu {
     NetworkGame &network;
     std::size_t &capture_sequence_index;
     std::function<void()> persist;
+    const RuntimeEnhancements &runtime;
+    mcr::platform::SdlGamepads *gamepads{};
     platform::SdlAudioBackend audio_backend;
 
     int play_sound(const audio::AudioClip &clip);
@@ -57,6 +65,9 @@ class Menu {
 
     void activate_control(const FrontendControl &control, std::optional<float> pointer_x);
     bool handle_event(SDL_Event &event);
+    bool poll_gamepad_navigation();
+    bool controller_move(GamepadAction action, bool repeat);
+    bool controller_activate(bool cancel);
     void cancel_presses() noexcept;
     void key_down(const SDL_KeyboardEvent &event);
     bool release_enter();
@@ -118,6 +129,9 @@ class Menu {
     // the original's counters.
     GarageAnimation garage_animation;
     std::optional<std::pair<int, int>> mouse;
+    bool controller_pointer{};
+    GamepadNavigation navigation;
+    bool gamepad_focused{true};
 
     const char *capture_env = std::getenv("MCR_FRONTEND_CAPTURE");
     bool capture_requested = capture_env != nullptr && *capture_env != '\0';

@@ -208,6 +208,7 @@ void validate_options(const Options &options) {
 
 Options frontend_options(const RaceLaunch &race, const GameFiles &files) {
     Options options;
+    options.runtime = race.runtime;
     options.dat_path = files.dat;
     options.executable_path = files.executable;
     options.system_font8_path = files.font8;

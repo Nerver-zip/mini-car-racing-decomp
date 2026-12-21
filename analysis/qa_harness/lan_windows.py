@@ -12,6 +12,7 @@ import sys
 import time
 
 from . import championship_smoke as ui
+from .gamepad_driver import pad_samples
 
 ROOT = ui.ROOT
 MODULE = "analysis.qa_harness.lan_windows"
@@ -73,6 +74,19 @@ def focus(windows, xid, active):
             raise RuntimeError("private focus transition failed")
 
 
+def virtual_driver(pipe, mask):
+    """Use partial trigger pressure and steering to exercise digital LAN conversion."""
+    steer = 22000 * (bool(mask & 8) - bool(mask & 4))
+    throttle = 14500 if mask & 1 else -32768
+    brake = 14500 if mask & 2 else -32768
+    commands = [f"A 0 0 {steer}", f"A 0 5 {throttle}", f"A 0 4 {brake}"]
+    # Three front weapons, extra, rear on the standard gamepad layout.
+    for bit, button in enumerate((0, 2, 3, 10, 1), 4):
+        commands.append(f"B 0 {button} {int(bool(mask & (1 << bit)))}")
+    with os.fdopen(os.open(pipe, os.O_WRONLY | os.O_NONBLOCK), "w") as dest:
+        dest.write("\n".join(commands) + "\n")
+
+
 def worker(out):
     if not out.is_relative_to(OUTPUT.resolve()):
         raise ValueError("expected a private native LAN run")
@@ -104,6 +118,11 @@ def worker(out):
         options["MCR_LAN_INPUTS"] = str(out / "commands.txt")
     if spec.get("fps"):
         options["MCR_LAN_FPS"] = str(spec["fps"])
+    if spec.get("gamepad"):
+        os.mkfifo(out / "gamepad")
+        options.update(LD_PRELOAD=spec["gamepad"], MCR_VIRTUAL_GAMEPAD_GAME=str(out / "gamepad"),
+                       MCR_VIRTUAL_GAMEPAD_LOG=str(out / "devices.txt"), MCR_QA_GAMEPAD_LOG="1",
+                       SDL_JOYSTICK_HIDAPI="0", SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT="0x1209/0x4d43")
     if spec.get("wine"):
         # One wineserver binds one X display, so concurrent Wine peers on
         # separate private displays need separate prefixes. The wrapper
@@ -111,7 +130,7 @@ def worker(out):
         options["MCR_WINE_PEER"] = out.name
     process, windows, monitor, xid = ui.startup(
         Path(spec["exe"]), Path(spec["dat"]), Path(spec["font8"]), out / "profile.ini",
-        out, env, replay=options)
+        out, env, enhanced=bool(spec.get("gamepad")), replay=options)
     pilot = keys = None
     try:
         ui.wait_for_startup(process, env, out / "states.txt", monitor)
@@ -146,12 +165,23 @@ def worker(out):
                 from .lan_keyboard import Keyboard, KEYS
                 if not keys:
                     keys = Keyboard(xid)
+                if spec.get("gamepad"):
+                    virtual_driver(out / "gamepad", args[1][0] if args[1] else 0)
+                    if args[1]:
+                        args[1][0] = 0  # never duplicate P1's pad input on the keyboard
                 keys.hold({key for seat, mask in enumerate(args[1])
                            for bit, key in enumerate(KEYS[seat]) if mask & (1 << bit)})
             elif command == "click":
                 ui.send_click(*args[1:], env, xid, monitor)
             elif command == "key":
                 ui.send_key(args[1], env, xid, monitor, *args[2:])
+            elif command == "pad-button" and spec.get("gamepad"):
+                button = {"confirm": 0, "pause": 6}[args[1]]
+                with os.fdopen(os.open(out / "gamepad", os.O_WRONLY | os.O_NONBLOCK), "w") as pad:
+                    pad.write(f"B 0 {button} 1\n")
+                    pad.flush()
+                    time.sleep(0.15)
+                    pad.write(f"B 0 {button} 0\n")
             elif command == "focus":
                 focus(windows, xid, args[1])
             elif command == "wm_close":
@@ -192,6 +222,7 @@ class Window:
         self.out = out
         self.states = out / "states.txt"
         self.trace = out / "session.log"
+        self.gamepad = bool(spec.get("gamepad"))
         self.process = None
         self.finished = False
         self.number = 0
@@ -304,6 +335,12 @@ class Window:
         if screen:
             return self.wait(screen, before)
 
+    def controller_button(self, action, screen=None):
+        before = len(self.rows())
+        self.send("pad-button", action)
+        if screen:
+            return self.wait(screen, before)
+
     def quit(self):
         self.screen("main_menu")
         self.send("quit")
@@ -322,9 +359,25 @@ class Window:
         self.finished = True
         self.close()
 
+    def check_lan_gamepad(self):
+        # Check before opening a subsequent offline race in the same process.
+        samples = [s for s in pad_samples((self.out / "process.log").read_text())
+                   if s.instance != -1]
+        if not any(s.steer and s.throttle for s in samples):
+            raise RuntimeError("missing gamepad steering or throttle in the host trace")
+        if any(s.row != 0 for s in samples):
+            raise RuntimeError("host controller reached another driver")
+        if any(value not in (-1, 0, 1) for s in samples for value in (s.steer, s.throttle)):
+            raise RuntimeError("an analog target reached LAN gameplay")
+
     def check_saves(self):
         before = (self.out / "initial.ini").read_bytes()
-        after = (self.out / "profile.ini").read_bytes()
+        profile = self.out / "profile.ini"
+        if self.gamepad:
+            profile = self.out / "mini-car-racing/enhanced/AsphaltDuell.ini"
+            if (self.out / "mini-car-racing/AsphaltDuell.ini").exists():
+                raise RuntimeError("Enhanced wrote Classic progress")
+        after = profile.read_bytes()
         if len(before) != len(after):
             raise RuntimeError("profile truncated")
         for i in range(8):

@@ -30,6 +30,10 @@ class FileError : public std::filesystem::filesystem_error {
 [[nodiscard]] std::string utf8(const std::filesystem::path &path);
 [[nodiscard]] std::filesystem::path from_utf8(std::string_view text);
 
+// Compare existing files by identity. For a new file, resolve links in
+// the existing part of the path. Return false if the comparison fails.
+[[nodiscard]] bool distinct_paths(const std::filesystem::path &a, const std::filesystem::path &b);
+
 // nullopt when the file is absent, unreadable or larger than `limit`.
 [[nodiscard]] std::optional<std::vector<std::byte>> read_file(const std::filesystem::path &path,
                                                               std::uint64_t limit);

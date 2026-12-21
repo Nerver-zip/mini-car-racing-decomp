@@ -276,7 +276,7 @@ RaceLaunch RaceSession::prepare_network(const FrontendNavigationState &state,
             continue;
         if (menu.slot(d) == frontend_no_player)
             throw std::logic_error("missing local binding");
-        record.local_inputs.at(local) = {static_cast<std::uint8_t>(i), menu.slot(d)};
+        record.local_inputs.at(local) = {static_cast<std::uint8_t>(i), menu.slot(d), d.seat};
         record.local_names.at(local++) = lan_caption(d.identity.name);
     }
     // A peer leaves after its last seat fails to qualify (0x419d97), so

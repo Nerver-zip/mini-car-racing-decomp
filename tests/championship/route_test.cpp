@@ -28,6 +28,9 @@ void finish(RaceSession& session, FrontendNavigationState& state, std::size_t fi
     if (state.split_championship && state.championship_league > 0) {
         CHECK(launch.record.local_inputs[0].race_row == first);
         CHECK(launch.record.local_inputs[0].profile_slot == first);
+        CHECK(championship_local_input_seat(launch.record.local_inputs, first) == first);
+        for (std::size_t i = 0; i < first; ++i)
+            CHECK(!championship_local_input_seat(launch.record.local_inputs, i));
         const auto views = championship_viewports(launch.record.local_inputs);
         CHECK(views && views->count == 1 && views->players[0].race_row == first);
         CHECK(views->players[0].target.world_height == 460);

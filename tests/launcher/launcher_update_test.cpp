@@ -2,6 +2,7 @@
 // failure in between.
 #include "fixtures.hpp"
 
+#include "mcr/app/enhancements.hpp"
 #include "mcr/launcher/profiles.hpp"
 #include "mcr/launcher/setup.hpp"
 
@@ -13,6 +14,8 @@ int main() {
     const auto user = folder.path / "user";
     const auto profile = user / "AsphaltDuell.ini";
     put(profile, "drivers");
+    const auto enhanced_profile = mcr::app::game_profile(user, mcr::app::Experience::enhanced);
+    put(enhanced_profile, "enhanced drivers");
     const auto data = rules();
     const auto media = make_originals(folder.path / "disc");
     const auto packages = folder.path / "packages";
@@ -150,28 +153,38 @@ int main() {
         const auto race = mcr::platform::FileLock::try_lock(installation.paths().game_lock(),
                                                             mcr::platform::FileLock::Mode::shared);
         check(race.has_value(), "race lock");
-        check(activate_plan(installation, plan, profile) == NextStep::wait_for_game &&
+        check(activate_plan(installation, plan, profile, enhanced_profile) ==
+                      NextStep::wait_for_game &&
                   installation.record().game.active == "1.0.0" &&
                   installation.record().pending_game == "1.1.0",
               "a race defers the switch");
     }
-    switch_game(installation, installation.record().pending_game, profile);
+    switch_game(installation, installation.record().pending_game, profile, enhanced_profile);
     check(installation.record().game.active == "1.1.0" &&
               installation.record().game.previous == "1.0.0" &&
-              installation.record().pending_game.empty() && list_backups(profile).size() == 1,
-          "B active, profile backed up");
+              installation.record().pending_game.empty() && list_backups(profile).size() == 1 &&
+              list_backups(enhanced_profile).size() == 1,
+          "B active, both profiles backed up");
     check(plan_update(look(now).feed, installation.record(), context).empty(), "nothing newer");
     installation.confirm(Component::game);
 
+    // Updates and rollback use the selected save namespace. Enhanced's
+    // backup must never collide with, replace, or count as a Classic backup.
+    switch_game(installation, "1.0.0", profile, enhanced_profile);
+    switch_game(installation, "1.1.0", profile, enhanced_profile);
+    check(list_backups(profile).size() == 1 && list_backups(enhanced_profile).size() == 1 &&
+              get(profile) == "drivers" && get(enhanced_profile) == "enhanced drivers",
+          "rollback and reactivation keep profile backups isolated");
+
     // Deliberately choosing A again is not a replayed feed.
     const auto requests = server.requests;
-    switch_game(installation, "1.0.0", profile);
+    switch_game(installation, "1.0.0", profile, enhanced_profile);
     check(installation.record().game.active == "1.0.0" && server.requests == requests,
           "A again, offline");
     auto chosen = plan_version(found.feed, installation.record(), context, "1.1.0");
     check(chosen.game && !chosen.launcher, "reselect B");
     fetch_plan(installation, chosen, context, server, probe_program, progress);
-    check(activate_plan(installation, chosen, profile) == NextStep::done &&
+    check(activate_plan(installation, chosen, profile, enhanced_profile) == NextStep::done &&
               installation.record().game.active == "1.1.0" && server.requests == requests,
           "B again without a download");
 
@@ -204,14 +217,15 @@ int main() {
     plan = plan_update(look(now).feed, installation.record(), context);
     check(plan.game && plan.launcher && plan.game->version == "2.0.0", "both are offered");
     fetch_plan(installation, plan, context, server, probe_program, progress);
-    check(activate_plan(installation, plan, profile) == NextStep::restart_launcher &&
+    check(activate_plan(installation, plan, profile, enhanced_profile) ==
+                  NextStep::restart_launcher &&
               installation.record().launcher.active == "0.2.0" &&
               installation.record().game.active == "1.1.0" &&
               installation.record().pending_game == "2.0.0",
           "launcher first");
     auto restarted = Installation::open(installation.paths().root); // the new launcher
     restarted.confirm(Component::launcher);
-    switch_game(restarted, restarted.record().pending_game, profile);
+    switch_game(restarted, restarted.record().pending_game, profile, enhanced_profile);
     check(restarted.record().game.active == "2.0.0", "then the game");
     installation.reload();
     // Had the new launcher failed, the bootstrap would have gone back.
@@ -222,8 +236,32 @@ int main() {
               installation.record().pending_game.empty() &&
               installation.record().game.active == "1.1.0",
           "a failed launcher takes its game update back");
-    const auto retry = plan_update(look(now).feed, installation.record(), context);
-    check(!retry.launcher && !retry.game, "a launcher that failed is not offered again");
+    const auto after_failure = installation.record();
+    const auto retry = plan_update(look(now).feed, after_failure, context);
+    check(!retry.launcher && !retry.game &&
+              retry.blocked.find("needs launcher 0.2.0") != std::string::npos,
+          "a failed prerequisite is explained instead of reporting the game as current");
+    refuses(Kind::other, "manual download also needs a working launcher",
+            [&] { (void)plan_version(feed, after_failure, context, "2.0.0"); });
+    put(profile, "drivers since rollback");
+    put(enhanced_profile, "enhanced drivers since rollback");
+    const auto classic_count = list_backups(profile).size();
+    const auto enhanced_count = list_backups(enhanced_profile).size();
+    refuses(Kind::other, "an already downloaded game still needs its launcher",
+            [&] { switch_game(installation, "2.0.0", profile, enhanced_profile); });
+    check(installation.record() == after_failure &&
+              Installation::open(installation.paths().root).record() == after_failure &&
+              list_backups(profile).size() == classic_count &&
+              list_backups(enhanced_profile).size() == enhanced_count,
+          "a refused version switch changes neither the selection nor the backups");
+    auto alternatives = feed;
+    auto compatible = game2;
+    compatible.version = "1.5.0";
+    compatible.min_launcher = "0.1.0";
+    alternatives.releases.push_back(compatible);
+    const auto fallback = plan_update(alternatives, after_failure, context);
+    check(!fallback.launcher && fallback.game && fallback.game->version == "1.5.0",
+          "a failed launcher does not hide an independent compatible update");
 
     // Key rotation through the published chain.
     auto successor = publisher;

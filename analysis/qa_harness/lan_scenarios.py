@@ -2,6 +2,7 @@
 import json
 import time
 
+from .gamepad_driver import pad_samples
 from .lan_windows import ui, write_line
 
 
@@ -163,7 +164,24 @@ def offline(w):
     w.click(443, 449)
     message(b"slot_selection=selector3-literal-descriptor")
     message(b"original_drive_controls=")
-    w.key("Up", ms=4100)
+    if w.gamepad:
+        # Replay the host's partial right turn and trigger after disconnect.
+        # Do not count the digital LAN samples or the countdown as motion.
+        def sample(predicate):
+            with log.open("rb") as handle:
+                handle.seek(offset)
+                rows = pad_samples(handle.read().decode(errors="replace"))
+                return next((s for s in rows if s.row == 0 and s.instance > 0 and predicate(s)), None)
+
+        ready = w.until(lambda: sample(lambda s: s.tick > 480), "offline countdown", 40)
+        w.send("keys", [9])
+        moving = w.until(lambda: sample(lambda s: s.tick > ready.tick and s.speed > 0 and
+                                        0 < s.steer < 1 and 0 < s.throttle < 1),
+                         "proportional steering and throttle after LAN", 12)
+        w.send("keys", [])
+        print("Offline after LAN", moving, flush=True)
+    else:
+        w.key("Up", ms=4100)
     w.shot("offline")
     w.key("Escape")
     message(b"race_box_open")
@@ -413,7 +431,10 @@ def steer(players, number):
 
 
 def pause(who, players, number):
-    who.key("Escape", "network_race_panel")
+    if who.gamepad:
+        who.controller_button("pause", "network_race_panel")
+    else:
+        who.key("Escape", "network_race_panel")
     for w in players:
         expect(w, "network_race_panel", round=number)
         w.shot("pause")
@@ -434,7 +455,10 @@ def resume(host, guests, retire=False):
         w.click(177, 405)
         expect(w, "network_race_panel", ready=1)
     expect(host, "network_race_panel", may_start=1)
-    host.click(177, 405)
+    if host.gamepad and not retire:
+        host.controller_button("confirm")
+    else:
+        host.click(177, 405)
 
 
 def advance(players, number, *, fun=False, timeout=150):

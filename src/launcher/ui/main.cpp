@@ -205,6 +205,21 @@ class Window {
     SDL_Renderer *renderer_{};
 };
 
+// ImGui's SDL backend still reports keys when gamepad navigation is off.
+// Wait for the active menu controls to be released before accepting input
+// after a focus change, device replacement or binding capture.
+bool navigation_held() {
+    for (const auto key : {ImGuiKey_GamepadFaceDown, ImGuiKey_GamepadFaceRight,
+                           ImGuiKey_GamepadFaceLeft, ImGuiKey_GamepadFaceUp,
+                           ImGuiKey_GamepadDpadLeft, ImGuiKey_GamepadDpadRight,
+                           ImGuiKey_GamepadDpadUp, ImGuiKey_GamepadDpadDown,
+                           ImGuiKey_GamepadLStickLeft, ImGuiKey_GamepadLStickRight,
+                           ImGuiKey_GamepadLStickUp, ImGuiKey_GamepadLStickDown})
+        if (ImGui::IsKeyDown(key))
+            return true;
+    return false;
+}
+
 int run(const Arguments &arguments) {
     const auto user_dir = app::user_data_directory();
     if (user_dir.empty())
@@ -247,6 +262,7 @@ int run(const Arguments &arguments) {
     if (const char *trace = SDL_getenv("MCR_UI_TRACE"))
         ui::trace_to(platform::from_utf8(trace));
     bool shown = false, presented = false, quit = false, hidden = false;
+    bool wait_for_release = true;
     auto next_raise_check = std::chrono::steady_clock::now();
 
     while (!quit || model.work() != Work::none) {
@@ -267,6 +283,11 @@ int run(const Arguments &arguments) {
             case SDL_EVENT_DISPLAY_DESKTOP_MODE_CHANGED:
                 pages.refresh_monitors();
                 break;
+            case SDL_EVENT_WINDOW_FOCUS_GAINED:
+            case SDL_EVENT_GAMEPAD_ADDED:
+            case SDL_EVENT_GAMEPAD_REMOVED:
+                wait_for_release = true;
+                break;
             default:
                 break;
             }
@@ -284,11 +305,16 @@ int run(const Arguments &arguments) {
         if (now_racing != hidden) {
             hidden = now_racing;
             if (hidden) {
+                ImGui_ImplSDL3_SetGamepadMode(ImGui_ImplSDL3_GamepadMode_Manual);
                 (void)SDL_HideWindow(window.get());
             } else {
                 // Keys held at the end of the race are not for this window.
                 SDL_FlushEvents(SDL_EVENT_KEY_DOWN, SDL_EVENT_GAMEPAD_SENSOR_UPDATE);
                 ImGui::GetIO().ClearInputKeys();
+                // The hidden window skipped hotplug events. Re-enumerate
+                // even when the old pad was replaced during the race.
+                ImGui_ImplSDL3_SetGamepadMode(ImGui_ImplSDL3_GamepadMode_AutoFirst);
+                wait_for_release = true;
                 window.raise();
             }
         }
@@ -300,7 +326,16 @@ int run(const Arguments &arguments) {
         pages.collect_choice();
         ui::apply({window.scale() * static_cast<float>(model.settings.text_scale) / 100.0F,
                    model.settings.high_contrast, model.settings.reduced_motion});
+        // Keep polling for releases and hotplug, but let capture own the next press.
+        auto &nav_flags = ImGui::GetIO().ConfigFlags;
+        const bool suspended = pages.capturing_binding() ||
+                               !(SDL_GetWindowFlags(window.get()) & SDL_WINDOW_INPUT_FOCUS);
+        if (suspended || wait_for_release)
+            nav_flags &= ~ImGuiConfigFlags_NavEnableGamepad;
+        else
+            nav_flags |= ImGuiConfigFlags_NavEnableGamepad;
         window.begin();
+        wait_for_release = suspended || (wait_for_release && navigation_held());
         pages.draw(ImGui::GetIO().DisplaySize);
         ui::trace_frame(pages.page_name(), SDL_GetWindowPixelDensity(window.get()));
         const bool drawn = window.end();

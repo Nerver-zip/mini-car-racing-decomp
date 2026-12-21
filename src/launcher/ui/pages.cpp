@@ -1,6 +1,7 @@
 #include "app.hpp"
 #include "theme.hpp"
 
+#include "mcr/app/enhancements.hpp"
 #include "mcr/core/version.hpp"
 #include "mcr/launcher/semver.hpp"
 #include "mcr/launcher/version.hpp"
@@ -19,6 +20,7 @@
 
 namespace mcr::launcher::ui {
 namespace fs = std::filesystem;
+
 namespace {
 
 constexpr const char *menu_key = "mini-car-racing-launcher";
@@ -53,25 +55,6 @@ ImU32 tone(Notice::Kind kind) {
     }
 }
 
-// A label and value on one line; the value wraps below when it must.
-void fact(const char *label, const std::string &value, ImU32 color = 0) {
-    {
-        const Text font(Font::body, 17);
-        ImGui::PushStyleColor(ImGuiCol_Text, colors().muted);
-        ImGui::TextUnformatted(label);
-        ImGui::PopStyleColor();
-    }
-    ImGui::SameLine(px(170));
-    const Text font(Font::label, 17);
-    ImGui::PushTextWrapPos(0);
-    ImGui::PushStyleColor(ImGuiCol_Text, color ? color : colors().text);
-    ImGui::TextUnformatted(value.c_str());
-    ImGui::PopStyleColor();
-    ImGui::PopTextWrapPos();
-    trace("fact", std::string(label) + ": " + value, ImGui::GetItemRectMin(),
-          ImGui::GetItemRectMax(), true);
-}
-
 } // namespace
 
 std::string Pages::page_name() const {
@@ -99,7 +82,10 @@ std::string Pages::page_name() const {
     default:
         break;
     }
-    constexpr std::array names{"play", "picture", "versions", "saves", "repair", "settings"};
+    constexpr std::array names{"play",  "experience", "picture", "versions",
+                               "saves", "repair",     "settings"};
+    if (page_ == Page::experience && controllers_page_)
+        return "controllers";
     std::string name = names[static_cast<std::size_t>(page_)];
     if (page_ == Page::play && model_.start_state() != StartState::ready)
         name += "-damaged";
@@ -256,14 +242,16 @@ void Pages::move_sideways() {
     const bool stuck = free && focused && focused == focused_before_;
     enter_page_ = stuck && sideways_ > 0 && (rail_focused_ || focus_gone_);
     enter_rail_ = stuck && sideways_ < 0 && !rail_focused_;
-    const auto pressed = [](std::initializer_list<ImGuiKey> keys) {
-        return std::ranges::any_of(keys, [](ImGuiKey key) { return ImGui::IsKeyPressed(key); });
+    const auto pressed = [](ImGuiKey keyboard, ImGuiKey pad, ImGuiKey stick) {
+        return ImGui::IsKeyPressed(keyboard) ||
+               ((ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_NavEnableGamepad) &&
+                (ImGui::IsKeyPressed(pad) || ImGui::IsKeyPressed(stick)));
     };
     sideways_ = 0;
-    if (free)
+    if (free && !capture_binding_)
         sideways_ =
-            pressed({ImGuiKey_RightArrow, ImGuiKey_GamepadDpadRight, ImGuiKey_GamepadLStickRight}) -
-            pressed({ImGuiKey_LeftArrow, ImGuiKey_GamepadDpadLeft, ImGuiKey_GamepadLStickLeft});
+            pressed(ImGuiKey_RightArrow, ImGuiKey_GamepadDpadRight, ImGuiKey_GamepadLStickRight) -
+            pressed(ImGuiKey_LeftArrow, ImGuiKey_GamepadDpadLeft, ImGuiKey_GamepadLStickLeft);
     focused_before_ = focused;
     rail_focused_ = false;
 }
@@ -296,6 +284,10 @@ void Pages::draw(ImVec2 size) {
         !wizard && page_ == Page::play && model_.work() == Work::none && !model_.playing();
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,
                         full_bleed ? ImVec2{0, 0} : ImVec2{px(compact ? 20 : 40), px(28)});
+    if (reset_scroll_) {
+        ImGui::SetNextWindowScroll({0, 0});
+        reset_scroll_ = false;
+    }
     ImGui::BeginChild("content", {0, 0},
                       ImGuiChildFlags_NavFlattened | ImGuiChildFlags_AlwaysUseWindowPadding);
     ImGui::PopStyleVar();
@@ -309,12 +301,18 @@ void Pages::draw(ImVec2 size) {
 
 void Pages::rail(ImVec2 size, bool compact) {
     const auto &c = colors();
-    constexpr std::array names{"PLAY", "PICTURE", "VERSIONS", "SAVES", "REPAIR", "SETTINGS"};
+    constexpr std::array names{"PLAY",  "EXPERIENCE", "PICTURE", "VERSIONS",
+                               "SAVES", "REPAIR",     "SETTINGS"};
     const bool update = model_.update_state() == UpdateState::available && !model_.deferred();
     const bool busy = model_.work() != Work::none || model_.playing();
     ImGui::PushStyleColor(ImGuiCol_ChildBg, c.rail);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {px(compact ? 12 : 16), px(16)});
     ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 0);
+    // At 200% text the tabs can wrap to four rows and consume the entire
+    // minimum-size window. Leave room for one full row plus its padding,
+    // then scroll the tabs independently of the selected page.
+    if (compact)
+        ImGui::SetNextWindowSizeConstraints({0, 0}, {size.x, std::max(px(74), size.y * 0.375F)});
     ImGui::BeginChild("rail", {compact ? size.x : px(212), compact ? 0 : size.y},
                       ImGuiChildFlags_NavFlattened | ImGuiChildFlags_AlwaysUseWindowPadding |
                           (compact ? ImGuiChildFlags_AutoResizeY : 0));
@@ -341,6 +339,10 @@ void Pages::rail(ImVec2 size, bool compact) {
             focus_last_item();
         rail_focused_ |= ImGui::IsItemFocused();
         if (chosen) {
+            if (controllers_page_)
+                close_controllers();
+            reset_scroll_ = true;
+            focus_controller_link_ = false;
             page_ = page;
             focus_ = false;
             confirm_.clear();
@@ -403,6 +405,9 @@ void Pages::content() {
             break;
         case Page::picture:
             picture();
+            break;
+        case Page::experience:
+            experience();
             break;
         case Page::versions:
             versions();
@@ -502,6 +507,8 @@ void Pages::status_line() {
     const auto &record = model_.installation()->record();
     const auto state = model_.start_state();
     fact("Version", record.game.active);
+    fact("Experience",
+         model_.enhancements.experience == app::Experience::classic ? "Classic" : "Enhanced");
     const auto &display = model_.display;
     std::string shown = display.mode == app::WindowMode::borderless ? "Whole monitor"
                         : display.resolution.empty() ? "Window, standard size"
@@ -556,18 +563,44 @@ void Pages::home() {
     const float button_width_ = std::min(px(340), area.x - 2 * left);
     ImGui::SetCursorPos({left, hero - button_height * 0.62F});
     const bool ready = state == StartState::ready;
-    const std::string detail =
-        ready ? "Version " + model_.installation()->record().game.active : "Repair it first";
+    const bool enhanced_unavailable = ready &&
+                                      model_.enhancements.experience == app::Experience::enhanced &&
+                                      !model_.supports_enhanced();
+    const bool can_play = model_.can_play();
+    std::string detail;
+    if (!ready)
+        detail = "Repair it first";
+    else if (!model_.launcher_problem().empty())
+        detail = "A newer launcher is needed";
+    else if (enhanced_unavailable)
+        detail = "Enhanced needs a newer game version";
+    else {
+        detail = model_.enhancements.experience == app::Experience::classic ? "Classic · version "
+                                                                            : "Enhanced · version ";
+        detail += model_.installation()->record().game.active;
+    }
     if (focus_ && ready) {
         ImGui::SetKeyboardFocusHere();
         focus_ = false;
     }
-    if (play_button("PLAY", detail.c_str(), ready, {button_width_, button_height}))
+    if (play_button("PLAY", detail.c_str(), can_play, {button_width_, button_height}))
         model_.play();
     ImGui::SetCursorPos({left, hero + button_height * 0.38F + px(22)});
     ImGui::BeginChild("below", {area.x - 2 * left, 0},
                       ImGuiChildFlags_NavFlattened | ImGuiChildFlags_AutoResizeY);
-    if (!ready && !model_.notice()) {
+    if (ready && !model_.launcher_problem().empty()) {
+        paragraph(model_.launcher_problem() + " Choose a compatible game in Versions or run a "
+                                              "newer setup program.",
+                  colors().warn);
+    } else if (enhanced_unavailable) {
+        paragraph(model_.capability_problem(), colors().warn);
+        if (button("Use Classic", Kind::primary))
+            (void)model_.select_experience(app::Experience::classic);
+    } else if (ready && !can_play && !model_.notice()) {
+        paragraph("This save needs a newer game version. Select a compatible version or restore a "
+                  "compatible backup.",
+                  colors().warn);
+    } else if (!ready && !model_.notice()) {
         paragraph(state == StartState::damaged_data
                       ? "The game's copy of your Asphalt Duell files is missing or incomplete. "
                         "Repair will ask for the disc or a folder with both files."
@@ -820,6 +853,12 @@ void Pages::versions() {
             row.problem = "It did not start on this computer.";
         if (!version.revoked.empty())
             row.problem = "Withdrawn: " + version.revoked;
+        if (auto requirement =
+                launcher_requirement(launcher_version(), version.version, version.min_launcher);
+            !requirement.empty()) {
+            row.usable = false;
+            row.problem = requirement;
+        }
         rows.push_back(std::move(row));
     }
     if (model_.feed())
@@ -879,9 +918,12 @@ void Pages::versions() {
 
 void Pages::saves() {
     title("SAVES");
-    paragraph("Drivers, records and Championship saves belong to you, not to a version. A copy is "
-              "kept before another version opens them for the first time.",
+    paragraph("Drivers, records and Championship progress are kept separately for Classic and "
+              "Enhanced. The backups below belong to the selected profile.",
               colors().muted);
+    fact("Selected profile",
+         model_.enhancements.experience == app::Experience::classic ? "Classic" : "Enhanced");
+    fact("Progress file", platform::utf8(model_.profile().filename()));
     notice();
     location("Your saves and settings", model_.user_dir());
     subtitle("Backups");

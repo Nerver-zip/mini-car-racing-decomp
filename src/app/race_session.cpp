@@ -213,7 +213,10 @@ RaceLaunch RaceSession::prepare(const FrontendNavigationState &state) {
             driver.car = active ? state.loadout : setup.loadout;
             game.progress.ledger[i].credits = active ? state.championship_credits : setup.credits;
             record.local_names.at(local) = state.driver_names.at(driver.driver_slot);
-            record.local_inputs.at(local++) = {static_cast<std::uint8_t>(i), driver.driver_slot};
+            // Offline humans start in consecutive participant rows. Replacing
+            // an eliminated player with a CPU never renumbers the survivors.
+            const auto participant = static_cast<std::uint8_t>(i);
+            record.local_inputs.at(local++) = {participant, driver.driver_slot, participant};
         }
         if (local != state.local_player_count) throw std::logic_error("missing Championship driver");
         const auto &first = game.participants.at(record.local_inputs[0].race_row);

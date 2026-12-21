@@ -38,7 +38,9 @@ int main() {
     check(!none.active(), "inactive");
     const auto info = build_info();
     check(info.starts_with("{\"component\":\"game\"") && info.ends_with("\"}}") &&
-              info.find("\"profile_schema\":1") != std::string::npos,
+              info.find("\"profile_schema\":1") != std::string::npos &&
+              info.find("\"features\":[\"gamepad\",\"steering\",\"pedals\",\"vibration\"]") !=
+                  std::string::npos,
           "build info");
     return failures;
 }

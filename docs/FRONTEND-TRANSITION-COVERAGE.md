@@ -66,11 +66,11 @@ Native edges: **559**.
 
 | Original \ native | scenario and unit | scenario only | unit only | neither | Total |
 | --- | --- | --- | --- | --- | --- |
-| observed | 175 | 141 | 82 | 60 | 458 |
+| observed | 176 | 141 | 81 | 60 | 458 |
 | static | 0 | 0 | 0 | 19 | 19 |
 | inferred | 0 | 0 | 0 | 14 | 14 |
 | unobserved | 2 | 2 | 9 | 55 | 68 |
-| Total | 177 | 143 | 91 | 148 | 559 |
+| Total | 178 | 143 | 90 | 148 | 559 |
 
 Outside the 559: 4 original transitions native lacks and 24 hand-listed edges the model cannot see. Both lists are
 known items, not complete denominators.
@@ -1089,7 +1089,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | key_escape | outcome=winner | (same) | ignored | static | 274 | neither |
 | key_escape | outcome=winner,notices=yes | (same) | ignored | static | 274 | neither |
 | overall_rating_ok | game=fun | course_selector | transitioned | observed | 275 | unit, 1 scen. |
-| overall_rating_ok | game=versus | championship_menu | transitioned | observed | 276 | unit |
+| overall_rating_ok | game=versus | championship_menu | transitioned | observed | 276 | unit, 1 scen. |
 | overall_rating_ok | outcome=new_league | new_league | transitioned | observed | 201 | unit |
 | overall_rating_ok | outcome=new_league,notices=yes | not_qualified | transitioned | observed | 271 | unit |
 | overall_rating_ok | outcome=none | championship_menu | transitioned | observed | 199 | unit |
@@ -1101,7 +1101,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| championship_results_ok | - | overall_rating | transitioned | observed | 198 | unit, 2 scen. |
+| championship_results_ok | - | overall_rating | transitioned | observed | 198 | unit, 3 scen. |
 | key_escape | - | (same) | ignored | static | 204 | neither |
 
 ### savegame_lost_confirmation
@@ -1160,7 +1160,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
 | escape_from_time_trial | - | time_trial_pause | transitioned | observed | 190 | unit |
-| finish_time_trial | - | course_selector | transitioned | observed | 191 | unit, 6 scen. |
+| finish_time_trial | - | course_selector | transitioned | observed | 191 | unit, 5 scen. |
 | key_escape | lan=host | network_race_panel | transitioned | observed | 293 | unit |
 | peer_update | lan=client | network_race_panel | transitioned | observed | 293 | unit |
 

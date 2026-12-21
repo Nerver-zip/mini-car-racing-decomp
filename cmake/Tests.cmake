@@ -15,6 +15,15 @@ mcr_unit_test(core/sha256 mcr_core)
 # Logical, internal and output sizes; display options, file and monitors
 mcr_unit_test(render/presentation mcr_core)
 mcr_unit_test(app/display_settings mcr_core)
+mcr_unit_test(app/enhancements mcr_core)
+mcr_unit_test(app/haptics mcr_core)
+mcr_unit_test(gamepad/gamepad mcr_core)
+mcr_unit_test(gamepad/gamepad_navigation mcr_core)
+mcr_unit_test(app/gamepad_drive_input mcr_core)
+if(MCR_BUILD_VIEWER)
+  mcr_unit_test(gamepad/sdl_gamepads mcr_sdl_gamepads)
+  set_tests_properties(sdl-gamepads PROPERTIES SKIP_RETURN_CODE 77)
+endif()
 # Durable files, process locks and the launcher's startup report
 mcr_unit_test(platform/files mcr_core)
 mcr_unit_test(app/startup_signal mcr_core)
@@ -71,6 +80,7 @@ add_test(NAME simulation-math-imports
           -DLIBRARY=$<TARGET_FILE:mcr_vehicle_simulation>
           -P "${CMAKE_SOURCE_DIR}/cmake/CheckSimulationImports.cmake")
 mcr_unit_test(simulation/vehicle_attributes mcr_vehicle_simulation)
+mcr_unit_test(simulation/enhanced_player_input mcr_race_session mcr_vehicle_render_data)
 mcr_unit_test(simulation/original_physics mcr_vehicle_simulation mcr_vehicle_render_data)
 mcr_unit_test(simulation/original_upgrade_formula mcr_vehicle_simulation)
 

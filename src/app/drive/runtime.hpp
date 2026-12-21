@@ -43,6 +43,7 @@ struct Runtime {
 
     bool scene_changed{true};
     Controls controls;
+    std::array<GamepadCommands, 4U> gamepad_commands{};
     InputScript script;
 
     Runtime(const Runtime &) = delete;

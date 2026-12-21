@@ -1,5 +1,5 @@
 ---
-title: "Native LAN protocol v1"
+title: "Native LAN protocol v2"
 summary: "Native game commands, bounded framing, peer lifetime, lockstep windows and result agreement."
 category: specification
 status: in-progress
@@ -9,7 +9,7 @@ tags:
   - multiplayer
 ---
 
-# Native LAN protocol v1
+# Native LAN protocol v2
 
 This protocol is for native ports of the game. The
 [reference pair](../analysis/evidence/MCR-16-NETWORK.md) motivated
@@ -66,6 +66,20 @@ local seat ordinal, label, original profile slot and current grid position.
 | 10 | Ping | Empty |
 | 11 | Query | u32 nonce |
 | 12 | Listing | u32 nonce, Compatibility, host name, mode, u8 humans, u16 TCP port, u16 session protocol version |
+
+## Compatibility limits
+
+TCP sessions use protocol version 2. A version 1 session cannot join or host
+a version 2 session; the handshake reports the mismatch before race loading.
+UDP discovery remains version 1, so clients can still list sessions from the
+other session version and report the version shown in the Listing before
+joining.
+
+Protocol 2 input remains the nine-bit digital mask described below. Enhanced
+gamepads send thresholded steering and pedal directions as those existing
+digital bits, along with the weapon actions. Analog steering and pedal values
+are not transmitted or negotiated, so the online simulation uses digital
+controls even when local analog features are enabled.
 
 Compatibility is u32 rules, u32 feature bits and u64 game content
 fingerprint. Rules version 2 adds Fun matches to the original native

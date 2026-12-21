@@ -17,9 +17,10 @@ Milestone MCR-19. The player-facing behavior is in
 ## Decisions
 
 **A separate program.** `mini-car-racing-launcher` links Dear ImGui, libcurl,
-miniz, Monocypher and nlohmann/json. The game and the headless simulation link
-none of them. The two share `mcr_core` for data resolution, display settings
-and files.
+miniz, Monocypher and nlohmann/json. The game and launcher share `mcr_core`
+for data resolution, display settings and files. Since
+[ADR-0005](0005-ENHANCED.md), that shared layer also uses nlohmann/json to
+read and write controller preferences. Simulation code does not use it.
 
 **Dear ImGui over SDL_Renderer, with our own controls.** One small library
 covers both systems, keyboard and controller navigation, and scalable text, and

@@ -69,6 +69,8 @@ int OriginalDrive::run() {
 NativeOriginalDriveLoopOptions
 OriginalDrive::make_options(OriginalVehicleDriveContext &original_context) {
     app::NativeOriginalDriveLoopOptions drive_options;
+    drive_options.runtime = viewer.options.runtime;
+    drive_options.gamepads = viewer.options.gamepads;
     drive_options.frontend_session = viewer.options.frontend_session;
     if (viewer.frontend_record && viewer.frontend_record->network)
         drive_options.network_race = viewer.frontend_record;

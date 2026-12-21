@@ -69,6 +69,7 @@ void DriveLoop::render() {
 bool DriveLoop::finish_race() {
     if (trial && race.callbacks.on_finish && !race.options.playback_replay &&
         trial->post_finish_elapsed()) {
+        stop_haptics();
         const auto result = race.callbacks.on_finish(trial->driver().total_ticks);
         if (result.choice != NativeDriveFinishChoice::race_again) {
             if (result.choice == NativeDriveFinishChoice::leave) {
@@ -83,6 +84,7 @@ bool DriveLoop::finish_race() {
                                       (versus && versus->results().race_finished())))
         race.options.network_race->effects_rng = race.cosmetic_rng.state_value();
     if (arena && arena->ready_for_results()) {
+        stop_haptics();
         auto &record = *race.options.network_race;
         record.arena_rng = arena->gameplay_state();
         record.fun_standings = arena->standings();
@@ -90,11 +92,13 @@ bool DriveLoop::finish_race() {
         return true;
     }
     if (versus && versus->results().race_finished()) {
+        stop_haptics();
         if (race.callbacks.on_versus_finish) race.callbacks.on_versus_finish(*versus);
         drive_exit = NativeOriginalDriveLoopExit::race_finished;
         return true;
     }
     if (fun.session && fun.session->ready_for_results()) {
+        stop_haptics();
         const auto choice = race.callbacks.on_fun_finish ? race.callbacks.on_fun_finish()
                                                          : NativeDriveFinishChoice::leave;
         if (choice == NativeDriveFinishChoice::race_again) {

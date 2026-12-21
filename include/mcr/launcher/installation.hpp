@@ -17,6 +17,11 @@
 
 namespace mcr::launcher {
 
+// Empty if the launcher can manage this game. A downloaded game can
+// outlive the trial of its required launcher.
+[[nodiscard]] std::string launcher_requirement(std::string_view launcher, const std::string &game,
+                                               const std::string &minimum);
+
 enum class Health : std::uint8_t { untested, good, failed };
 
 struct InstalledVersion {
@@ -30,6 +35,8 @@ struct InstalledVersion {
     std::string min_launcher{"0.0.0"};
     int profile_schema{1};
     LanIdentity lan;
+    std::vector<std::string> features;
+    bool features_declared{};
     Health health{};
     std::string revoked; // reason from the feed, or empty
     bool operator==(const InstalledVersion &) const = default;

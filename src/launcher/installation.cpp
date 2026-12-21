@@ -56,6 +56,13 @@ std::string random_name() {
 
 } // namespace
 
+std::string launcher_requirement(std::string_view launcher, const std::string &game,
+                                 const std::string &minimum) {
+    if (!older(launcher, minimum))
+        return {};
+    return "Version " + game + " needs launcher " + minimum + " or later.";
+}
+
 const InstalledVersion *Record::find(Component component, std::string_view version) const noexcept {
     const auto at = std::ranges::find_if(versions, [&](const InstalledVersion &v) {
         return v.component == component && v.version == version;
@@ -94,11 +101,15 @@ Record parse_record(std::string_view text) {
         version.sha256 = field<std::string>(entry, "sha256");
         version.installed_size = field<std::uint64_t>(entry, "installed_size");
         version.min_launcher = field_or<std::string>(entry, "min_launcher", "0.0.0");
+        if (!SemVer::parse(version.min_launcher))
+            throw std::runtime_error("invalid minimum launcher version");
         version.profile_schema =
             static_cast<int>(field_or<std::uint32_t>(entry, "profile_schema", 1));
         version.lan = {field_or<std::uint32_t>(entry, "lan_rules", 0),
                        field_or<std::uint32_t>(entry, "lan_protocol", 0),
                        field_or<std::string>(entry, "lan_arithmetic", "")};
+        version.features_declared = entry.contains("features");
+        version.features = feature_keys(entry);
         const auto health = field_or<std::string>(entry, "health", "untested");
         version.health = health == "good"     ? Health::good
                          : health == "failed" ? Health::failed
@@ -126,6 +137,8 @@ std::string format_record(const Record &record) {
             entry["lan_rules"] = v.lan.rules;
             entry["lan_protocol"] = v.lan.protocol;
             entry["lan_arithmetic"] = v.lan.arithmetic;
+            if (v.features_declared || !v.features.empty())
+                entry["features"] = v.features;
         }
         if (!v.revoked.empty())
             entry["revoked"] = v.revoked;
@@ -227,6 +240,7 @@ Installation Installation::rebuild(const fs::path &root) {
                 fs::file_size(it->path()), platform::hash_file(it->path()).value(),
                 manifest.installed_size(), manifest.min_launcher,
                 manifest.profile_schema,   manifest.lan,
+                manifest.features,         manifest.features_declared,
                 Health::untested,          {}};
             if (it->path().filename() != package_name(version))
                 continue;
@@ -356,6 +370,7 @@ void Installation::add(const PackageSource &source, const Probe &probe, Progress
                              fs::file_size(package),    platform::hash_file(package).value(),
                              manifest.installed_size(), manifest.min_launcher,
                              manifest.profile_schema,   manifest.lan,
+                             manifest.features,         manifest.features_declared,
                              Health::untested,          {}};
 
     const std::string label = manifest.component == Component::game ? "game " : "launcher ";
@@ -370,6 +385,10 @@ void Installation::add(const PackageSource &source, const Probe &probe, Progress
             field<std::string>(json, "version") != manifest.version ||
             field<std::string>(json, "target") != manifest.target)
             throw std::runtime_error("the program reports another version");
+        const bool probe_declares_features = json.contains("features");
+        if (manifest.features_declared != probe_declares_features ||
+            (manifest.features_declared && manifest.features != feature_keys(json)))
+            throw std::runtime_error("the package and program report different features");
         if (manifest.component == Component::game) {
             const auto lan = field<Json>(json, "lan");
             version.lan = {field<std::uint32_t>(lan, "rules"),

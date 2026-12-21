@@ -292,11 +292,18 @@ std::filesystem::path profile_schema_file(const std::filesystem::path& profile) 
 int read_profile_schema(const std::filesystem::path& profile) {
     std::error_code error;
     const auto path = profile_schema_file(profile);
-    if (!std::filesystem::exists(path, error)) return 1;
+    if (std::filesystem::symlink_status(path, error).type() ==
+        std::filesystem::file_type::not_found)
+        return 1;
+    // Only an absent marker implies schema 1. A partial number, an I/O
+    // failure or an unreadable marker must not authorize an older game.
+    constexpr int unknown = std::numeric_limits<int>::max();
+    if (!std::filesystem::is_regular_file(path, error)) return unknown;
     std::ifstream stream(path);
     int schema{};
-    // Unreadable counts as newer than any build: protect the progress.
-    return stream >> schema && schema >= 1 ? schema : std::numeric_limits<int>::max();
+    if (!(stream >> schema) || schema < 1) return unknown;
+    stream >> std::ws;
+    return stream.eof() && !stream.bad() ? schema : unknown;
 }
 
 bool write_frontend_profile(const std::filesystem::path& path,
