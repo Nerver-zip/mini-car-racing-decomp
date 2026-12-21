@@ -192,7 +192,10 @@ python3 analysis/scripts/mcr_preservation_audit.py --check
   checks that cancelling Versus shows the interrupted results and overall
   rating, then returns to the game menu where the selector can be reopened.
   Both use the [native scenario runner](../analysis/scripts/mcr-frontend-scenario.py).
-- Report skips separately. The historical `native-race-projection-local-capture`
+- Preserve [capture directories and runner logs](QA-HARNESS.md#keep-the-capture-and-its-runner-logs)
+  together. Reconfigure after restoring either. Report comparisons omitted
+  for missing logs separately from CTest passes and skips.
+  The historical `native-race-projection-local-capture`
   needs archived inputs beyond the current DAT. `msd-local-asset` runs in
   dev and is disabled in core.
 

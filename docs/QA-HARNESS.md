@@ -569,10 +569,11 @@ local storage. Never use a failed or partial capture as a shorter drive.
   with a changed value, including earlier in-budget fields.
 - Both CTest presets run asset-free mutation, schema and producer checks.
   The `state-oracle-local-fun` test exercises the prepared cases below.
-  The other `state-oracle-local-*` tests replay each named directory in the
-  battery above, optionally rooted at `MCR_QA_ORACLE_DIR`. Each missing
-  capture or required DAT skips its own test with 77. A present invalid
-  capture fails. Ordinary CI never starts Wine or obtains media.
+  Time Trial comparisons skip with 77 if their capture or required DAT
+  is absent. `MCR_QA_ORACLE_DIR` overrides the control capture root.
+  [Comparisons that need runner logs](#keep-the-capture-and-its-runner-logs)
+  are registered only when those files are available at configure time.
+  Present invalid evidence fails. Ordinary CI never starts Wine or obtains media.
 
 ### Optional single-step and prepared comparisons
 
@@ -618,6 +619,72 @@ for every channel, including legacy files without an original digest in
 `capture_unpinned`. `--end-tick` explicitly scopes a partial comparison.
 It never repairs a missing tail. Do not infer unobserved inventory,
 effects, RNG ordering or natural multiplayer parity from this adapter.
+
+### Keep the capture and its runner logs
+
+**Back up both directories together before cleaning ignored files.**
+The MCR-03 runner writes outside the QA capture directory. A backup of
+`analysis/raw/qa-harness/` alone loses the isolation checks. Avoid sweeping
+`analysis/raw/` with `git clean -fdx` or deleting old `*.log` files by age.
+Keep both trees private. A run may contain player data or proprietary frames.
+
+| Keep | What reads it |
+| --- | --- |
+| `analysis/raw/qa-harness/readiness/<capture>/runner_stdout.log` and `qa-io/shim.log` | [Runner verification](../analysis/qa_harness/fun_capture.py) checks media hashes, the recorded evidence directory, hooks and clean exit for Fun, Keep, Versus, CPU and Championship comparisons. |
+| `analysis/raw/runtime-traces/mcr03/followup/<run-id>/smoke.log`, `game-display-check.log` and `result.txt` | The same comparisons verify display isolation, the input smoke test and Wine exit status. The exact directory is `manifest.json` → `evidence_dir` in the capture. |
+| That run's `qa-clicks.txt` and `picker-qa-1.ppm` through `picker-qa-N.ppm` | [Menu observations](../analysis/qa_harness/versus_capture.py) verify the order and a frame for every one of the N actions in `plan.json` → `qa_clicks`. |
+| `analysis/raw/qa-harness/oracle-v1/<control>/` and `readiness/<boundary-or-route>/` | [Time Trial](../analysis/qa_harness/drive_oracle.py) uses the capture's own `runner_stdout.log` and `qa-io/shim.log` with its config and telemetry. It does not reopen the three follow-up files. |
+| `analysis/raw/qa-harness/mcr13-*/` | [Prepared damage replays](../analysis/qa_harness/check_fun_damage_replays.py) use their own manifests and `qa-io/` streams. Preserve these separately. |
+| `map-call-entry.log` beside the eight `mcr07-*` files in a tile capture | The [course tile renderer test](../tests/render/course_tile_renderer_test.cpp) with `--runtime-capture DIR` reads the original target, pitch, tile pointers and clipping bounds. |
+
+Some tests need archived binaries even when they read no external log.
+Keep the [projection test's three MCR-08 files](../cmake/AssetTests.cmake)
+under `followup/20261110T223240Z-89518/`, the
+[line and sprite captures](../cmake/Tests.cmake) and
+[`cached-green-left-turn` and `verify-left-turn`](../tests/test_qa_harness_integration.py)
+under `analysis/raw/qa-harness/`.
+
+Keep the **entire** directories, including the plan, manifest, profile backups,
+runner stderr, config, all `qa-io/` channels and frames. Each repeat has its own
+capture and runner directory. Restore the exact recorded paths from a private
+backup. Without a backup, use the [isolated runner](WORKFLOW.md#3-dynamic-reference-observation-isolated-environment)
+to recapture the full scenario and its required independent repeat. A new
+smoke test cannot attest to a past run. Never substitute another run's logs.
+
+To find which tests need a particular log, configure either host preset.
+[CMake](../cmake/OracleTests.cmake) writes the test-to-capture list to
+`build/core/oracle-captures.tsv` for core. `oracle-evidence.json` next to it
+lists each capture's runner directory, required logs and missing files.
+The [inventory tool](../analysis/qa_harness/oracle_evidence.py) can include
+the extra certification cases, including local Championship, Moon and leagues.
+
+```sh
+cmake --preset core
+python3 analysis/qa_harness/oracle_evidence.py build/core/oracle-captures.tsv \
+  --with-certification --check > build/core/oracle-retention.json
+```
+
+Exit 1 reports absent inputs, including missing manifests or plans.
+Exit 2 reports unreadable or invalid metadata. Check the JSON in both
+cases. With `jq` these lookups show the two runs for a repeat and the
+consumers of one run. Replace the example run ID with the directory name
+you are checking.
+
+```sh
+report=build/core/oracle-retention.json
+jq '.tests["state-oracle-local-repeat-n1"][] as $c | .captures[$c]' "$report"
+jq -r --arg id 'RUN-ID' '.captures as $c | .tests | to_entries[] |
+  select(any(.value[]; ($c[.].runner // "") | endswith("/" + $id))) | .key' "$report"
+```
+
+The report covers comparisons that need the follow-up logs. Other evidence
+can still be in use. **Absence from the report is no permission to delete.**
+Reconfigure after restoring or moving captures or logs. CMake omits only
+comparisons with unavailable inputs. Remaining media or interpreter checks
+can still skip with 77. An omission is unverified. Empty or changed logs
+still reach the normal validators. A metadata error does not suppress a
+test. The unfiltered suite below always checks
+its full registry, independent of CTest selection.
 
 ### Run a comparison suite
 

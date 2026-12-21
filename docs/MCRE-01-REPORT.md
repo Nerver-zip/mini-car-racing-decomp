@@ -268,6 +268,47 @@ This run used the ordinary live screenshot timing.
 
 ## Original evidence and its limits
 
+### Current CTest results
+
+Both presets finished with **zero failures** in all three environments.
+
+| Environment | Desktop | Core |
+| --- | --- | --- |
+| Local game data and surviving captures | 229 passed, 1 skipped | 216 passed, 1 skipped |
+| Clean checkout with game data | 205 passed, 25 skipped | 192 passed, 25 skipped |
+| Clean checkout without game data | 175 passed, 55 skipped | 165 passed, 52 skipped |
+
+Core also disables the full intro decode. It passed on desktop with the
+other 22 local asset tests, the ISO import, canonical appearance and
+projectile rendering checks. The one skip with local captures needs
+three archived MCR-08 projection files.
+
+The [log inventory](QA-HARNESS.md#keep-the-capture-and-its-runner-logs)
+identified 105 comparisons without runner evidence. Of these, 93 had
+failed and 12 had skipped on other prerequisites. CMake now omits each
+affected comparison until its files are restored and the preset is
+configured again. None counts as a pass. All 18 runnable local oracle
+comparisons still passed. Every retained test kept its previous outcome
+in each environment. The new asset-free test covers the inventory.
+
+I compared the test lists before and after using CTest's
+`--show-only=json-v1`. In a temporary project, empty files restored the
+registration of all 123 local oracle tests with unchanged commands,
+working directories, skip codes and serial settings. Five comparisons
+needed the CPU lap smoke log. Only the N1 repeat needed the second N1
+display log. One Championship ledger comparison needed the tested menu
+frame from its repeat.
+The empty files were never used as evidence. The unit test confirms
+that the strict reader rejects them.
+
+The inventory maps 133 CTest capture directories, including repeats.
+Adding the separate certification cases brings the total to 179.
+The recorded paths match the first missing log in each of the 93 CTest
+failures and 96 invalid certification cases. No historical logs were
+reconstructed or copied from other runs.
+
+### Before checking for runner logs at configure time
+
 I repeated the builds in a separate checkout containing the tracked
 candidate files and the same local game data, with no capture history.
 Desktop passed 204 tests and skipped 130. Core passed 191, skipped 130
@@ -301,6 +342,8 @@ candidate presets and the release agreed case by case, including the
 missing path for each failure. Of 123 cases, 18 passed, 12 skipped and
 93 failed on 71 distinct missing logs. This reproduces the evidence gap
 on the baseline. It does not establish a match in the affected races.
+
+### Unfiltered original-state suite
 
 The certification command groups cases differently from CTest.
 The first unfiltered `mcr.oracle-suite.v1` certification run selected 148
