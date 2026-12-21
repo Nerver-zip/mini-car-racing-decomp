@@ -1242,6 +1242,162 @@ def enhanced_upgrade(player: Player, publisher: Publisher) -> None:
     check(originals_intact(player), "the game data remained intact throughout the upgrade")
 
 
+def seed_classic(player: Player) -> dict[Path, bytes]:
+    """A 0.3.0 player: Classic drivers with a Championship, no Enhanced save."""
+    player.user.mkdir(parents=True, exist_ok=True)
+    shutil.copy(player.out / "old-profile.ini", player.user / "AsphaltDuell.ini")
+    (player.user / "AsphaltDuell.ini.schema").write_bytes(b"1\n")
+    return {path: path.read_bytes() for path in
+            (player.user / "AsphaltDuell.ini", player.user / "AsphaltDuell.ini.schema")}
+
+
+def standalone_failures(player: Player, publisher: Publisher) -> None:
+    """The released 0.3.0 updater refuses or undoes broken 0.4.0 updates by itself."""
+    legacy = publisher.package("a", "game").name.split("-")[1]
+    a = [publisher.package("a", "launcher"), publisher.package("a", "game")]
+    b = [publisher.package("b", "launcher"), publisher.package("b", "game")]
+    current = b[1].name.split("-")[1]
+    player.close()
+    progress = seed_classic(player)
+    publisher.publish(a)
+    publisher.site.start()
+    launcher = player.start()
+    trace = launcher.trace
+    trace.page("play", 60)
+    trace.says(f"Version: {legacy}")
+    launcher.press("VERSIONS")
+    launcher.press("Check for updates")
+    trace.says("You have the newest version")
+
+    # Right signature, wrong bytes: nothing is installed or switched.
+    publisher.publish(a + b)
+    published = next((publisher.folder / "packages").glob(f"game-{current}-*"))
+    good = published.read_bytes()
+    data = bytearray(good)
+    data[len(data) // 2] ^= 1
+    published.write_bytes(data)
+    launcher.press("Check for updates")
+    trace.says(f"Game: {current}")
+    launcher.press("Update now")
+    trace.says("Try again", 120)
+    record = player.record
+    check(record["game"]["active"] == legacy and record["launcher"]["active"] == legacy and
+          not (player.root / f"game/{current}").exists(),
+          "0.3.0 refuses a correctly signed feed whose package bytes differ")
+    player.shot("s1-altered-package")
+    published.write_bytes(good)
+
+    # A launcher that cannot start: the 0.3.0 start program returns to 0.3.0
+    # and the game that needed it never becomes active.
+    major, minor, patch = map(int, current.split("."))
+    broken = f"{major}.{minor}.{patch + 1}"  # newer than B, then withdrawn
+    dead = publisher.variant(b[0], broken, "mini-car-racing-launcher", answers=True)
+    dependent = publisher.variant(b[1], broken, "mini-car-racing", answers=True,
+                                  min_launcher=broken)
+    publisher.publish([*a, dead, dependent])
+    launcher.press("Check for updates")
+    trace.says(f"Launcher: {broken}")
+    launcher.press("Update now")
+    trace.wait(lambda page, _: page == "play" and any(
+        v["component"] == "launcher" and v["version"] == broken and
+        v["health"] == "failed" for v in player.record["versions"]),
+               "the 0.3.0 start program to return to its launcher", 120)
+    record = player.record
+    check(record["launcher"]["active"] == legacy and record["game"]["active"] == legacy and
+          not record.get("pending_game"),
+          "a failed 0.4.0 launcher returns to 0.3.0 and cancels the pending game")
+    check(all(path.read_bytes() == data for path, data in progress.items()) and
+          not (player.user / "enhanced").exists(), "failed updates leave the Classic save alone")
+    player.shot("s2-launcher-returned")
+
+
+def standalone_update(player: Player, publisher: Publisher) -> None:
+    """The installed 0.3.0 launcher finds and installs 0.4.0 without a setup program."""
+    legacy = publisher.package("a", "game").name.split("-")[1]
+    a = [publisher.package("a", "launcher"), publisher.package("a", "game")]
+    b = [publisher.package("b", "launcher"), publisher.package("b", "game")]
+    current = b[1].name.split("-")[1]
+    launcher, trace = player.launcher, player.launcher.trace
+    classic = player.user / "AsphaltDuell.ini"
+    enhanced = player.user / "enhanced/AsphaltDuell.ini"
+    settings = player.user / "enhancements.json"
+    progress = {path: path.read_bytes()
+                for path in (classic, player.user / "AsphaltDuell.ini.schema")}
+    check(not settings.exists() and not enhanced.exists(),
+          "a 0.3.0 player has no Enhanced save or preference")
+    publisher.publish(a + b, notes="Enhanced controls, analog LAN and shared progress.")
+    launcher.press("VERSIONS")
+    launcher.press("Check for updates")
+    trace.says("Enhanced controls, analog LAN")
+    player.shot("s3-update-offered")
+    launcher.press("Update now")
+    trace.wait(lambda page, _: page == "play" and player.record["game"]["active"] == current,
+               "both parts to switch", 240)
+    trace.says(f"Version: {current}")
+    record = player.record
+    check(record["launcher"]["active"] == current and record["launcher"]["previous"] == legacy and
+          not record.get("pending_game"), "the 0.3.0 launcher handed over to the new one")
+    game = next(v for v in record["versions"]
+                if v["component"] == "game" and v["version"] == current)
+    manifest = json.loads((player.root / f"game/{current}/manifest.json").read_text())
+    check("classic-progress" in game.get("features", []) and
+          "classic-progress" in manifest.get("features", []),
+          "the feature list dropped by the 0.3.0 installer is restored from the package")
+    check(all(path.read_bytes() == data for path, data in progress.items()),
+          "the Classic save and marker survived the update byte for byte")
+    backups = list((player.user / "backups").glob("*/backup.json"))
+    check(any(json.loads(b.read_text())["version"] == legacy for b in backups),
+          "the update backed up the Classic save")
+    check(not enhanced.exists() and not settings.exists(), "no Enhanced save was created or copied")
+    trace.says("Progress: Classic")
+    player.shot("s4-updated")
+    launcher.press("SAVES")
+    trace.says("Save in use: Classic progress")
+    launcher.press("EXPERIENCE")
+    select_choice(launcher, "Enhanced")
+    trace.wait(lambda _, items: any(item.label == "Separate" and item.kind == "choice-on"
+                                    for item in items), "separate progress by default")
+    check(json.loads(settings.read_text()).get("progress", "separate") == "separate",
+          "an updated player keeps separate Enhanced progress")
+    launcher.press("PLAY", kind="tab")
+    trace.says("Progress: Enhanced (separate)")
+    player.play("standalone-enhanced-separate")
+    check(enhanced.exists() and classic.read_bytes() == progress[classic],
+          "separate Enhanced starts its own save and leaves Classic alone")
+    separate = enhanced.read_bytes()
+
+    launcher.press("EXPERIENCE")
+    select_choice(launcher, "Share Classic")
+    check(json.loads(settings.read_text())["progress"] == "classic", "the shared choice is saved")
+    launcher.press("SAVES")
+    trace.says("Save in use: Classic progress (shared)")
+    player.shot("s5-shared-saves")
+    launcher.press("PLAY", kind="tab")
+    trace.says("Progress: Classic (shared with Enhanced)")
+    player.play("standalone-enhanced-shared")
+    check(enhanced.read_bytes() == separate, "sharing Classic progress leaves the Enhanced save")
+    launcher.press("EXPERIENCE")
+    select_choice(launcher, "Separate")
+    check(enhanced.read_bytes() == separate and
+          json.loads(settings.read_text())["progress"] == "separate",
+          "returning to separate progress reopens the untouched Enhanced save")
+
+    # Back to 0.3.0 and forward again, offline.
+    publisher.site.stop()
+    launcher.press("VERSIONS")
+    launcher.press(f"Use {legacy}")
+    trace.says(f"Version {legacy} is selected")
+    launcher.press("PLAY", kind="tab")
+    trace.says("Use Classic")
+    launcher.press("Use Classic")
+    player.play("standalone-legacy-classic")
+    launcher.press("VERSIONS")
+    launcher.press(f"Use {current}")
+    trace.says(f"Version {current} is selected")
+    check(enhanced.read_bytes() == separate, "rollback and return keep the Enhanced save")
+    check(originals_intact(player), "the original files are unchanged after the update")
+
+
 def enhanced_controls(player: Player, publisher: Publisher) -> None:
     """Remap and tune two virtual controllers on a real installation (Linux X11)."""
     player.close()
@@ -1747,6 +1903,8 @@ STEPS = {
     "large-text": [first_install, large_text],  # Linux X11
     "controller": [first_install, controller],  # Linux packages only
     "upgrade": [first_install, enhanced_upgrade],  # A is v0.3.0 and B supports Enhanced
+    # packaging/make-upgrade-releases.sh: A from the v0.3.0 tag, B this source.
+    "standalone-update": [first_install, standalone_failures, standalone_update],
     "paired-setup": [first_install, paired_setup],  # B needs the launcher in B
     "storm": [installs_over_kills, update_storm],
     "hard": [installs_over_kills, pictures, updates_over_kills, setup_again],

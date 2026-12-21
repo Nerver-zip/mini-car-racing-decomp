@@ -58,6 +58,9 @@ jobs:
           {
             echo "MCR_GAME_VERSION=$version"
             echo "MCR_LAUNCHER_VERSION=$version"
+            # A game is only started by the launcher released with it, which
+            # knows its save choice (docs/RELEASING.md, previous release).
+            echo "MCR_MIN_LAUNCHER=$version"
           } >> "$GITHUB_ENV"
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Build both setup programs

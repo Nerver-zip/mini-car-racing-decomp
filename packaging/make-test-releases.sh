@@ -3,6 +3,7 @@
 # tests (analysis/qa_harness/launcher_e2e.py).
 #
 #   packaging/make-test-releases.sh OUTPUT_DIR [linux] [windows]
+#   packaging/make-test-releases.sh OUTPUT_DIR keys
 #
 # OUTPUT_DIR gets keys/, root.json, a/ and b/ (what packaging/package.sh
 # writes) and the mcr_release tool. B needs launcher B, so updating from A
@@ -28,6 +29,10 @@ if [ ! -e "$out/root.json" ]; then
     run "$tool" root --version 2 --purpose fixture --days 400 --root-key "$out/keys/root2.pub" \
         --feed-key "$out/keys/feed2.pub" --sign "$out/keys/root" --sign "$out/keys/root2" \
         --out "$out/root-2.json"
+fi
+if [ "$systems" = keys ]; then  # the keys and tool only (make-upgrade-releases.sh)
+    cp "$tool" "$out/mcr_release"
+    exit 0
 fi
 for system in $systems; do
     MCR_FIXTURE_OUT=$out/a MCR_GAME_VERSION=0.2.0 MCR_LAUNCHER_VERSION=0.1.0 \
