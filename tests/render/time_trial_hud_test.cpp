@@ -1,8 +1,10 @@
 #include "mcr/formats/asphalt_duell_minimap.hpp"
 #include "mcr/render/time_trial_hud.hpp"
+#include "mcr/render/vehicle_indicator.hpp"
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstdlib>
 #include <iostream>
 #include <optional>
@@ -385,18 +387,6 @@ int main() {
     CHECK(!hidden_vehicle_arrow_should_draw(0U, false));
     CHECK(!hidden_vehicle_arrow_should_draw(0U, true, true));
     CHECK(!hidden_vehicle_arrow_should_draw(1U, true, true));
-    const auto arrow_reference_offset = hidden_vehicle_arrow_rotation_offset(
-        hidden_vehicle_arrow_reference_heading);
-    CHECK(std::abs(arrow_reference_offset[0]) < 1e-9);
-    CHECK(std::abs(arrow_reference_offset[1]) < 1e-9);
-    const auto arrow_bridge_offset =
-        hidden_vehicle_arrow_rotation_offset(-0.320264671);
-    CHECK(std::abs(arrow_bridge_offset[0] - 4.24) < 0.05);
-    CHECK(std::abs(arrow_bridge_offset[1] - 12.57) < 0.05);
-    const auto arrow_late_offset =
-        hidden_vehicle_arrow_rotation_offset(-2.72552815);
-    CHECK(std::abs(arrow_late_offset[0] - 0.61) < 0.05);
-    CHECK(std::abs(arrow_late_offset[1] - 0.03) < 0.05);
     CHECK(hidden_vehicle_arrow_next_alpha(-1, true) == 3);
     CHECK(hidden_vehicle_arrow_next_alpha(3, true) == 7);
     CHECK(hidden_vehicle_arrow_next_alpha(251, true) == 255);
@@ -404,75 +394,112 @@ int main() {
     CHECK(hidden_vehicle_arrow_next_alpha(3, false) == -5);
     CHECK(hidden_vehicle_arrow_next_alpha(-5, false) == -5);
     CHECK(hidden_vehicle_arrow_next_alpha(-5, true) == -1);
-    HiddenVehicleArrowPose cached_arrow_pose{};
-    hidden_vehicle_arrow_update_pose_cache(
-        cached_arrow_pose, 328.0, 220.0, -0.369333658, true, 87);
-    CHECK(cached_arrow_pose.valid);
-    hidden_vehicle_arrow_update_pose_cache(
-        cached_arrow_pose, 326.0, 219.0, -0.466160167, false, 31);
-    CHECK(cached_arrow_pose.valid);
-    CHECK(cached_arrow_pose.center_x == 328.0);
-    CHECK(cached_arrow_pose.center_y == 220.0);
-    CHECK(std::abs(cached_arrow_pose.heading + 0.369333658) < 1e-9);
-    hidden_vehicle_arrow_update_pose_cache(
-        cached_arrow_pose, 326.0, 219.0, -0.546788841, false, -1);
-    CHECK(!cached_arrow_pose.valid);
-    CHECK(hidden_vehicle_arrow_anchor_visible(0, 0, 640, 460));
-    CHECK(!hidden_vehicle_arrow_anchor_visible(-1, 0, 640, 460));
-    CHECK(!hidden_vehicle_arrow_anchor_visible(640, 0, 640, 460));
 
-    // Measured original marker polygons at their reference projected heading.
-    std::vector<std::uint16_t> arrow(640U * 460U, 0U);
-    hud_draw_hidden_vehicle_arrow(
-        arrow, 640U, 460U, 312.0, 220.0,
-        hidden_vehicle_arrow_reference_heading);
-    std::size_t arrow_pixels = 0U;
-    std::size_t arrow_min_x = 640U;
-    std::size_t arrow_min_y = 460U;
-    std::size_t arrow_max_x = 0U;
-    std::size_t arrow_max_y = 0U;
-    for (std::size_t y = 0U; y < 460U; ++y) {
-        for (std::size_t x = 0U; x < 640U; ++x) {
-            if (arrow[y * 640U + x] == 0U) continue;
-            ++arrow_pixels;
-            CHECK(arrow[y * 640U + x] == kHiddenVehicleArrowSourceColor);
-            arrow_min_x = std::min(arrow_min_x, x);
-            arrow_min_y = std::min(arrow_min_y, y);
-            arrow_max_x = std::max(arrow_max_x, x);
-            arrow_max_y = std::max(arrow_max_y, y);
+    // 3D VehicleIndicator (FUN_00438800..FUN_00439090): foreshortening,
+    // pitch/roll inclination, exact quarter-turn constant, paint color,
+    // RGB565 blend, and viewport-local FUN_004389b0/FUN_00438f70 bounds.
+    {
+        CHECK(kVehicleIndicatorQuarterTurn == std::bit_cast<float>(0x3fc90fdaU));
+        std::array<float, 16> tilted_cam{};
+        tilted_cam[0] = 256.0F;
+        tilted_cam[5] = 179.2F; // foreshortened Y axis (0.7) mimicking tilted race camera
+        tilted_cam[6] = -102.4F;
+        tilted_cam[9] = 102.4F;
+        tilted_cam[10] = 179.2F;
+        tilted_cam[15] = 1.0F;
+
+        auto extent_of = [&](std::array<float, 3> angles) {
+            VehicleIndicator ind;
+            ind.project(tilted_cam, angles, {320, 230});
+            const auto& v = *ind.candidate;
+            std::int32_t min_x = v[0].x_16_16, max_x = v[0].x_16_16;
+            std::int32_t min_y = v[0].y, max_y = v[0].y;
+            for (const auto& p : v) {
+                min_x = std::min(min_x, p.x_16_16);
+                max_x = std::max(max_x, p.x_16_16);
+                min_y = std::min(min_y, static_cast<std::int32_t>(p.y));
+                max_y = std::max(max_y, static_cast<std::int32_t>(p.y));
+            }
+            return std::array<std::int32_t, 2>{(max_x - min_x) >> 16, max_y - min_y};
+        };
+        const auto yaw_vertical = extent_of({0.0F, 0.0F, 0.0F});
+        const auto yaw_horizontal = extent_of({-kVehicleIndicatorQuarterTurn, 0.0F, 0.0F});
+        // Because FUN_004388e0 adds +pi/2, yaw=0 points vertically (Y, foreshortened)
+        // while yaw=-pi/2 points horizontally (X).
+        CHECK(yaw_horizontal[0] > yaw_vertical[0]);
+        CHECK(yaw_vertical[1] > yaw_horizontal[1]);
+
+        // Pitch and roll alter the projected 3D vertices relative to flat ground.
+        VehicleIndicator flat, pitched, rolled;
+        flat.project(tilted_cam, {0.3F, 0.0F, 0.0F}, {320, 230});
+        pitched.project(tilted_cam, {0.3F, 0.35F, 0.0F}, {320, 230});
+        rolled.project(tilted_cam, {0.3F, 0.0F, 0.35F}, {320, 230});
+        bool pitch_changed = false, roll_changed = false;
+        for (std::size_t i = 0; i < 7U; ++i) {
+            if ((*flat.candidate)[i].x_16_16 != (*pitched.candidate)[i].x_16_16 ||
+                (*flat.candidate)[i].y != (*pitched.candidate)[i].y)
+                pitch_changed = true;
+            if ((*flat.candidate)[i].x_16_16 != (*rolled.candidate)[i].x_16_16 ||
+                (*flat.candidate)[i].y != (*rolled.candidate)[i].y)
+                roll_changed = true;
         }
-    }
-    CHECK(arrow_pixels == 324U);
-    CHECK(kHiddenVehicleArrowSourceColor == 0xffe3U);
-    CHECK(arrow_min_x == 291U && arrow_max_x == 342U);
-    CHECK(arrow_min_y == 220U && arrow_max_y == 236U);
-    CHECK(arrow[220U * 640U + 291U] == kHiddenVehicleArrowSourceColor);
-    CHECK(arrow[230U * 640U + 320U] == kHiddenVehicleArrowSourceColor);
-    CHECK(arrow[210U * 640U + 20U] == 0U);
+        CHECK(pitch_changed && roll_changed);
 
-    // The captured triangle tip stays aligned with the projected vehicle
-    // heading in the course-10 transition pose. A 180-degree sign error would
-    // make this dot product negative.
-    const HiddenVehicleArrowPoint triangle_center{
-        (kHiddenVehicleArrowTip[0].x + kHiddenVehicleArrowTip[1].x +
-         kHiddenVehicleArrowTip[2].x) /
-            3.0,
-        (kHiddenVehicleArrowTip[0].y + kHiddenVehicleArrowTip[1].y +
-         kHiddenVehicleArrowTip[2].y) /
-            3.0,
-    };
-    constexpr double bridge_heading = -0.320264671;
-    const auto bridge_tip = hidden_vehicle_arrow_transform_point(
-        328.0, 220.0, bridge_heading, kHiddenVehicleArrowTip[1].x,
-        kHiddenVehicleArrowTip[1].y);
-    const auto bridge_triangle_center = hidden_vehicle_arrow_transform_point(
-        328.0, 220.0, bridge_heading, triangle_center.x,
-        triangle_center.y);
-    const double arrow_dx = bridge_tip[0] - bridge_triangle_center[0];
-    const double arrow_dy = bridge_tip[1] - bridge_triangle_center[1];
-    CHECK(arrow_dx * std::cos(bridge_heading) +
-              arrow_dy * std::sin(bridge_heading) >
-          0.0);
+        // Split-screen viewport bounds test: arrow centered at x=495 on 640-wide
+        // surface shifts to x_local=335 in a 320-wide quadrant -> outside [0, 320)!
+        // (Previously checked against 640 instead of view.width.)
+        VehicleIndicator split_ind;
+        std::array<float, 16> id_cam{};
+        id_cam[0] = id_cam[5] = id_cam[10] = 256.0F;
+        id_cam[15] = 1.0F;
+        split_ind.project(id_cam, {-kVehicleIndicatorQuarterTurn, 0.0F, 0.0F}, {530, 110});
+        const NativeRaceViewport quadrant{0, 0, 320, 220, 20, 460, 0, 4};
+        std::vector<std::uint16_t> canvas(640U * 480U, 0x1234U);
+        split_ind.composite(canvas, 640U, quadrant, 0U, 0x047fU);
+        CHECK(!split_ind.hidden);
+
+        // Full-screen single-view draw with arbitrary paint color and exact RGB565 blend.
+        VehicleIndicator full_ind;
+        const NativeRaceViewport full_view{0, 0, 640, 460, 20, 460, 0, 1};
+        full_ind.project(id_cam, {-kVehicleIndicatorQuarterTurn, 0.0F, 0.0F}, {320, 230});
+        full_ind.alpha = 255;
+        full_ind.composite(canvas, 640U, full_view, 0U, 0xf800U);
+        CHECK(full_ind.hidden);
+        // At alpha=255 over 0x1234 with pure red 0xf800:
+        // R: ((2*0 + 31*255) >> 8) = 30 -> 0xf000
+        // G: ((17*0 + 0*255) >> 8) = 0
+        // B: ((20*0 + 0*255) >> 8) = 0
+        CHECK(canvas[230U * 640U + 320U] == 0xf000U);
+        // Destroyed car (candidate reset) clears hidden and fades out last mesh.
+        full_ind.candidate.reset();
+        full_ind.advance_alpha();
+        CHECK(full_ind.alpha == 255);
+        full_ind.composite(canvas, 640U, full_view, 0U, 0xf800U);
+        CHECK(!full_ind.hidden);
+        full_ind.advance_alpha();
+        CHECK(full_ind.alpha == 247);
+        full_ind.reset();
+        CHECK(full_ind.alpha == -1 && !full_ind.hidden && !full_ind.vertices);
+
+        // Golden vertex & pixel parity check pinned against Unicorn execution of
+        // AsphaltDuell.exe (75df2508...) FUN_004388e0/004389b0/00438f70/00438970/00438b40.
+        VehicleIndicator golden;
+        golden.project(tilted_cam, {-0.85F, 0.42F, -0.28F}, {320, 230});
+        const std::array<std::pair<std::int32_t, std::int16_t>, 7> expected_verts{{
+            {19864185, 238}, {19469255, 235}, {21139399, 226}, {21534329, 229},
+            {20744469, 223}, {22954816, 219}, {21929259, 232},
+        }};
+        for (std::size_t i = 0; i < 7U; ++i) {
+            CHECK((*golden.candidate)[i].x_16_16 == expected_verts[i].first);
+            CHECK((*golden.candidate)[i].y == expected_verts[i].second);
+        }
+        std::vector<std::uint16_t> gfb(640U * 480U, 0x1234U);
+        golden.alpha = 255;
+        golden.composite(gfb, 640U, full_view, 0U, 0x047fU);
+        const auto lit = static_cast<std::size_t>(
+            std::count_if(gfb.begin(), gfb.end(), [](std::uint16_t px) { return px != 0x1234U; }));
+        CHECK(golden.hidden && lit == 319U);
+    }
 
     // Fun minimap 5x5 blue 'x' flag marker (FUN_0043c390 0x43d340..0x43d447).
     {
@@ -549,22 +576,68 @@ int main() {
         }
 
         // DAT 233 is 99 pixels across. At tick 560 its left edge is
-        // x=271. The slot still advances the cash banner at phase 60.
+        // x=271. Lapping Bonus (DAT 237, 172x26) sits between False Start
+        // and Cash Bonus with orange-to-white fade and no combo digit.
         banners.last_lap = solid(99, 26);
+        banners.lapping_bonus = solid(172, 26);
         banners.cash = solid(85, 36);
         std::vector<std::uint16_t> race_frame(640U * 300U);
         FunBannerState race_state{};
         race_state.race_tick = 560;
         race_state.last_lap_ticks = 40;
+        race_state.lapping_bonus_ticks = 180;
         race_state.cash_ticks = 180;
         hud_draw_fun_banners(race_frame, 640U, 300U, banners, race_state);
         CHECK(race_frame[40U * 640U + 270U] == 0);
         CHECK(race_frame[40U * 640U + 271U] == hud_rgb565(255, 0, 0));
-        CHECK(race_frame[68U * 640U + 278U] != 0);
+        // Lapping Bonus at y=68 (40 + 26 + 2), centered at 320 - 86 = 234.
+        CHECK(race_frame[68U * 640U + 233U] == 0);
+        CHECK(race_frame[68U * 640U + 234U] == hud_rgb565(254, 175, 0));
+        // Cash Bonus pushed down to y=96 (68 + 26 + 2), centered at 320 - 42 = 278.
+        CHECK(race_frame[96U * 640U + 278U] == hud_rgb565(254, 175, 0));
         std::fill(race_frame.begin(), race_frame.end(), 0);
         race_state.race_tick = 660;
+        race_state.lapping_bonus_ticks = 0;
         hud_draw_fun_banners(race_frame, 640U, 300U, banners, race_state);
         CHECK(race_frame[40U * 640U + 271U] == 0 && race_frame[68U * 640U + 278U] != 0);
+
+        // Full FUN_0043d5a0 stack order check: Attack -> Wrong Way -> Last Lap ->
+        // False Start -> Lapping Bonus -> Cash -> Armor Up -> Ammo Up.
+        {
+            FunBannerSprites order_banners;
+            order_banners.wrong_way = solid(20, 10);
+            order_banners.false_start = solid(20, 10);
+            order_banners.last_lap = solid(20, 10);
+            order_banners.lapping_bonus = solid(20, 10);
+            order_banners.cash = solid(20, 10);
+            order_banners.armor_up = solid(20, 10);
+            order_banners.ammo_up = solid(20, 10);
+            order_banners.attack_bonus = solid(20, 10);
+            FunBannerState full_state{};
+            full_state.race_tick = 61; // blinking red banners visible
+            full_state.attack_bonus_ticks = 180;
+            full_state.wrong_way = true;
+            full_state.last_lap_ticks = 180;
+            full_state.false_start = true;
+            full_state.lapping_bonus_ticks = 180;
+            full_state.cash_ticks = 90;
+            full_state.armor_up_ticks = 1;
+            full_state.ammo_up_ticks = 180;
+            std::vector<std::uint16_t> order_frame(640U * 300U, 0U);
+            hud_draw_fun_banners(order_frame, 640U, 300U, order_banners, full_state);
+            const auto fade180 = hud_rgb565(254, 175, 0);
+            const auto fade90 = hud_rgb565(254, 214, 127);
+            const auto fade1 = hud_rgb565(254, 253, 253);
+            const auto red = hud_rgb565(255, 0, 0);
+            CHECK(order_frame[(40 + 0 * 12) * 640U + 320U] == fade180); // Attack
+            CHECK(order_frame[(40 + 1 * 12) * 640U + 320U] == red);     // Wrong Way
+            CHECK(order_frame[(40 + 2 * 12) * 640U + 320U] == red);     // Last Lap
+            CHECK(order_frame[(40 + 3 * 12) * 640U + 320U] == red);     // False Start
+            CHECK(order_frame[(40 + 4 * 12) * 640U + 320U] == fade180); // Lapping Bonus
+            CHECK(order_frame[(40 + 5 * 12) * 640U + 320U] == fade90);  // Cash Bonus
+            CHECK(order_frame[(40 + 6 * 12) * 640U + 320U] == fade1);   // Armor Up
+            CHECK(order_frame[(40 + 7 * 12) * 640U + 320U] == fade180); // Ammo Up
+        }
 
         // Armor Up + Ammo Up stack at y=40 and y=62 (40 + 20 + 2).
         std::vector<std::uint16_t> stack_frame(640U * 300U, 0U);

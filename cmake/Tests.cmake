@@ -105,7 +105,7 @@ mcr_enable_warnings(mcr_texture_bank_tests)
 add_test(NAME texture-bank COMMAND mcr_texture_bank_tests
   WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
-mcr_unit_test(render/time_trial_hud mcr_core)
+mcr_unit_test(render/time_trial_hud mcr_vehicle_render_data)
 mcr_unit_test(render/sample_bounds mcr_vehicle_render_data)
 mcr_unit_test(render/sample_grid mcr_vehicle_render_data)
 mcr_unit_test(render/destruction_effect mcr_vehicle_render_data)

@@ -160,6 +160,7 @@ void OriginalDrive::on_versus(const simulation::RaceDrivers &race) {
     drive.hud.versus_banners.wrong_way = race.session(player_row).driver().wrong_way();
     drive.hud.versus_banners.false_start = race.session(player_row).driver().false_start;
     drive.hud.versus_banners.last_lap_ticks = race.last_lap_timer(player_row);
+    drive.hud.versus_banners.lapping_bonus_ticks = race.lapping_bonus(player_row).timer;
     drive.hud.versus_banners.cash_ticks = race.pickup_event(player_row, false).timer;
     drive.hud.versus_banners.armor_up_ticks = race.pickup_event(player_row, true).timer;
     drive.hud.versus_banners.attack_bonus_ticks = race.attack_bonus(player_row).timer;
@@ -177,6 +178,7 @@ void OriginalDrive::on_versus(const simulation::RaceDrivers &race) {
             snapshot.health = driver.hud_health;
             snapshot.max_health = driver.hud_max_health;
             snapshot.last_lap_ticks = race.last_lap_timer(i);
+            snapshot.lapping_bonus_ticks = race.lapping_bonus(i).timer;
             snapshot.cash_ticks = race.pickup_event(i, false).timer;
             snapshot.armor_ticks = race.pickup_event(i, true).timer;
             snapshot.attack_bonus_ticks = race.attack_bonus(i).timer;

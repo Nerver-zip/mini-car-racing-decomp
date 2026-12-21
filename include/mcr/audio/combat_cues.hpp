@@ -38,7 +38,8 @@ enum class CombatCue : std::uint8_t {
     shield_block,       // Protection absorbed a damage request.
     destruction,        // Driver destroyed.
     collision_barrier,  // Vehicle-to-wall or car-to-car contact.
-    attack_bonus,       // Attack Bonus event (also shares resource 422 with flag capture).
+    attack_bonus,       // Attack Bonus event (event 1; silent in FUN_0040eb50).
+    lapping_bonus,      // Lapping Bonus event (event 2; positional key 422 in FUN_0040eb50).
     keep_periodic,      // Keep periodic score sound.
     pickup_spawn,       // Pickup placed on the course.
     ammo_pickup,        // Ammo Up collected.

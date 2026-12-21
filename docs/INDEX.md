@@ -278,6 +278,8 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/MCR-16-NETWORK.md](../analysis/evidence/MCR-16-NETWORK.md) | Paired DirectPlay sessions, role-specific screens and the network input queue. |
 | [analysis/evidence/MCR-18-DETERMINISM.md](../analysis/evidence/MCR-18-DETERMINISM.md) | C library and x87 differences between Linux, Windows and ARM64, the deterministic math layer, fidelity checks and the arithmetic fingerprint. |
 | [analysis/evidence/MCRE-01-DRIVING.md](../analysis/evidence/MCRE-01-DRIVING.md) | Measured steering, throttle, braking and CPU behavior with the Enhanced player input adapter. |
+| [analysis/evidence/CHAMPIONSHIP-LAPPING-BONUS.md](../analysis/evidence/CHAMPIONSHIP-LAPPING-BONUS.md) | Exact x86 reconstruction and Unicorn verification of the circuit Lapping Bonus, retired guard, audio 422 and DAT 237 HUD banner. |
+| [analysis/evidence/INDICATOR-ARROW-FIDELITY.md](../analysis/evidence/INDICATOR-ARROW-FIDELITY.md) | Exact x86 reconstruction and 22-pose Unicorn verification of the 3D hidden-vehicle indicator arrow across all race modes. |
 
 ## Architecture decisions
 

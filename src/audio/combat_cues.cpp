@@ -11,7 +11,7 @@ namespace {
 
 // Addresses are RVAs in the pinned AsphaltDuell.exe. "push $K" means the key K
 // is the first (last-pushed) argument of the enqueue call `0x443e10`.
-constexpr std::array<CombatCueRow, 26> kCueRows{{
+constexpr std::array<CombatCueRow, 27> kCueRows{{
     {CombatCue::front_fire, 0, CombatCueStatus::static_table_proven,
      "FUN_00411390 stack table (entry k at esp+0x34+4k), read at 0x4117a3 with index = arg5 = slot word; per-row status below."},
     {CombatCue::front_impact, 0, CombatCueStatus::static_table_proven,
@@ -48,8 +48,10 @@ constexpr std::array<CombatCueRow, 26> kCueRows{{
      "FUN_0040d380 destroyed-driver handler `push $0x16c` (0x40d3d5); logged 364 at tick 577."},
     {CombatCue::collision_barrier, 368, CombatCueStatus::static_call_site,
      "FUN_00409650 `push $0x170` (0x409da7, collision spark); FUN_0040d9b0 (0x40e43e, car-to-car)."},
-    {CombatCue::attack_bonus, 422, CombatCueStatus::static_call_site,
-     "FUN_0040eb50 `push $0x1a6` (0x40ebe8) for Attack Bonus; the same key is used by flag capture (FUN_004201b0 at 0x420905 and 0x420d66; the latter passes the 0x501502f9 coordinate constant that the loop records also use, `push` at 0x420d19..0x420d26)."},
+    {CombatCue::attack_bonus, 0, CombatCueStatus::unresolved,
+     "FUN_0040eb50 event 1 skips sound enqueue (0x40ebae: cmp esi, 0x2; jne 0x40ecd1)."},
+    {CombatCue::lapping_bonus, 422, CombatCueStatus::static_call_site,
+     "FUN_0040eb50 event 2 (circuit car+0xaec == -1) `push $0x1a6` (0x40ebe8) enqueued positionally at lapper (pos_x, pos_y); gated by 0x40ebae cmp esi, 0x2."},
     {CombatCue::keep_periodic, 424, CombatCueStatus::static_call_site,
      "FUN_004201b0 `push $0x1a8` (0x420973, 0x42097e) Keep periodic score sound."},
     {CombatCue::pickup_spawn, 423, CombatCueStatus::static_call_site,

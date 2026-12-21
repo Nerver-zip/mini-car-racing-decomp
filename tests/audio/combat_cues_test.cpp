@@ -81,7 +81,10 @@ void test_fixed_wiring_matches_static_evidence() {
     check(same_sound(audio::wired_sound_for(audio::CombatCue::shield_block), 416), "shield 416");
     check(same_sound(audio::wired_sound_for(audio::CombatCue::destruction), 364), "destruction 364");
     check(same_sound(audio::wired_sound_for(audio::CombatCue::collision_barrier), 368), "barrier 368");
-    check(same_sound(audio::wired_sound_for(audio::CombatCue::attack_bonus), 422), "attack bonus 422");
+    check(!audio::wired_sound_for(audio::CombatCue::attack_bonus).has_value(),
+          "attack bonus event 1 is silent in FUN_0040eb50");
+    check(same_sound(audio::wired_sound_for(audio::CombatCue::lapping_bonus), 422),
+          "lapping bonus event 2 plays key 422");
     check(same_sound(audio::wired_sound_for(audio::CombatCue::keep_periodic), 424), "keep 424");
     check(same_sound(audio::wired_sound_for(audio::CombatCue::pickup_spawn), 423), "pickup spawn 423");
     check(same_sound(audio::wired_sound_for(audio::CombatCue::ammo_pickup), 419), "ammo pickup 419");

@@ -1,8 +1,8 @@
 #pragma once
 
 #include "hud.hpp"
-#include "mcr/render/fun_projectile_visual.hpp"
 #include "mcr/formats/asphalt_duell_system_font.hpp"
+#include "mcr/render/vehicle_indicator.hpp"
 
 #include <array>
 #include <cstddef>
@@ -13,17 +13,11 @@
 
 namespace mcr::app::race {
 
-struct VehicleIndicator {
-    int alpha{-1};
-    bool hidden{};
-    using Shape = std::array<render::OriginalWeaponVisualVertex, 7>;
-    std::optional<Shape> candidate;
-    std::optional<Shape> vertices;
-
-    void project(std::span<const float, 16> camera, std::array<float, 3> angles,
-                 std::array<std::int32_t, 2> origin);
+struct VehicleIndicator : render::VehicleIndicator {
     void composite(std::vector<std::uint16_t> &canvas, const render::NativeRaceViewport &view,
-                   std::size_t visible_spans, std::uint16_t color);
+                   std::size_t visible_spans, std::uint16_t color) noexcept {
+        render::VehicleIndicator::composite(canvas, 640U, view, visible_spans, color);
+    }
 };
 
 // Time Trial draws immediately. Versus draws after the renderer resolves the
@@ -43,7 +37,7 @@ struct HudFrame {
     };
 
     std::optional<render::NativeRaceViewport> viewport;
-    VehicleIndicator *indicator{};
+    render::VehicleIndicator *indicator{};
     const formats::SystemFont *tag_font{};
     std::string local_name;
     render::TimeTrialHudState state;

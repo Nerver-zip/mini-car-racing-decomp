@@ -110,11 +110,11 @@ void Checkpoint::circuit(const RaceDrivers &grid) {
         fields(route, d.laps_started, d.checkpoint_progress, d.route_remaining, d.lap_ticks,
                d.total_ticks, d.last_segment, d.last_segment_t, d.crossing_flag, d.start_line_flag,
                d.destroyed_count, d.false_start, d.false_start_ticks, d.wrong_way_ticks,
-               d.finish_lock, static_cast<std::uint8_t>(grid.rank(i)),
+               d.finish_lock, grid.session(i).retired(), static_cast<std::uint8_t>(grid.rank(i)),
                static_cast<std::uint8_t>(results.place(i).value_or(0xff)), results.lap_passes(i),
-               grid.last_lap_timer(i));
-        for (const auto &e :
-             {grid.pickup_event(i, false), grid.pickup_event(i, true), grid.attack_bonus(i)})
+               results.lap_leads(i), grid.last_lap_timer(i));
+        for (const auto &e : {grid.pickup_event(i, false), grid.pickup_event(i, true),
+                              grid.attack_bonus(i), grid.lapping_bonus(i)})
             fields(events, e.count, e.combo, e.timer);
         controller.add(results.computer_controlled(i));
         if (grid.has_controller(i))

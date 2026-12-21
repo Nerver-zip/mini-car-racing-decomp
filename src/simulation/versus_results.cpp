@@ -74,7 +74,11 @@ void VersusResults::update(std::span<const VersusResultDriverState> drivers) {
     if (drivers.size() != computer_controlled_.size()) {
         throw std::invalid_argument("Versus result update has a different roster size");
     }
-    if (race_finished_) return;
+    if (race_finished_) {
+        last_lap_pass_count_ = 0U;
+        return;
+    }
+    last_lap_pass_count_ = 0U;
 
     // 0x42068a..0x4206d7, 0x420a10..0x420a88. The previous rank
     // determines input order. Swapping each smaller key into the current
@@ -94,16 +98,20 @@ void VersusResults::update(std::span<const VersusResultDriverState> drivers) {
         // 0x420a88..99 writes rank[order[i]], then copies rank[i] to
         // driver i. Later writes do not retroactively update this byte.
         events_[i].sound_rank = static_cast<std::uint8_t>(ranks_[i]);
-        // 0x420aba..0x420af8. A new maximum whole-lap lead over
-        // this opponent generates one event 2, even on a larger jump.
+        // 0x420aba..0x420af8. A new maximum whole-lap lead over an active
+        // (non-retired) opponent generates one event 2, even on a larger jump.
         auto& row = events_[i];
         for (std::size_t j = 0; j < drivers.size(); ++j) {
+            if (i == j) continue;
             const auto gap = std::bit_cast<std::int32_t>(std::uint32_t(key[j]) - std::uint32_t(key[i]));
             const auto lead = gap / 1'000'000;
-            if (lead > row.lap_leads[j]) {
-                row.lap_leads[j] = lead;
-                ++row.passes;
-            }
+            if (lead <= row.lap_leads[j]) continue;
+            // 0x420ae7..0x420aee: skip retired/disconnected opponents (car[j]+0xb0a != 0)
+            // without updating pair_max[i][j] or firing event 2.
+            if (drivers[j].retired) continue;
+            row.lap_leads[j] = lead;
+            ++row.passes;
+            last_lap_passes_[last_lap_pass_count_++] = {i, j, lead};
         }
     }
 

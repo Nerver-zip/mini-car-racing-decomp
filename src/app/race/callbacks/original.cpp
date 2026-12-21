@@ -174,6 +174,8 @@ void OriginalDrive::reset() {
     drive.visuals.rear_mines.clear();
     viewer.sound.reset();
     drive.hud.fun_banners = {};
+    drive.hud.versus_banners = {};
+    drive.hud.indicator.reset();
     drive.visuals.collision_sparks.clear();
     if (drive.ghost_track) drive.ghost_track->begin_race();
     drive.ghost_race_steps = 0U;
@@ -183,6 +185,10 @@ void OriginalDrive::reset() {
 void OriginalDrive::step(const simulation::OriginalVehicleState &state,
                          simulation::SkidMarkPool &marks) {
     drive.last_stepped_state = state;
+    // FUN_004201b0 (0x420b1d..0x420b4a): advance indicator opacity at 120 Hz.
+    // Per-driver Championship/LAN seats advance their own indicators in publish_fleet().
+    if (!drive.uses_player_views())
+        drive.hud.indicator.advance_alpha();
     viewer.sound.update_listener(state);
     // The race tick counts every step since the race load,
     // countdown included (`[+0x16d4]`).

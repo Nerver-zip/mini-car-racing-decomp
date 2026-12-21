@@ -121,6 +121,7 @@ void DriveScene::render_player_view(std::size_t subject_row,
         hud.versus_banners.wrong_way = view_hud.wrong_way;
         hud.versus_banners.false_start = view_hud.false_start;
         hud.versus_banners.last_lap_ticks = view_hud.last_lap_ticks;
+        hud.versus_banners.lapping_bonus_ticks = view_hud.lapping_bonus_ticks;
         hud.versus_banners.cash_ticks = view_hud.cash_ticks;
         hud.versus_banners.armor_up_ticks = view_hud.armor_ticks;
         hud.versus_banners.attack_bonus_ticks = view_hud.attack_bonus_ticks;
@@ -175,57 +176,19 @@ void DriveScene::render_frame(std::uint64_t rendered_tick, bool present_frame) {
         update_versus_opponents();
         viewer.renderer.draw(viewer.camera, viewer.frame);
     }
-    if (!split && hud.arrow_position_valid && viewer.active_race_projection) {
+    if (!split && std::getenv("MCR_DEBUG_ARROW_DUMP") != nullptr) {
         const auto vehicle_pixels = viewer.renderer.read_geometry_coverage_pixels(
             static_cast<int>(viewer.course.raster.width),
             static_cast<int>(viewer.course.raster.height));
         const auto vehicle_spans = viewer.renderer.read_visible_geometry_span_count(
             static_cast<int>(viewer.course.raster.width),
             static_cast<int>(viewer.course.raster.height));
-        const auto anchor_x = static_cast<int>(std::lround(hud.arrow_x));
-        const auto anchor_y = static_cast<int>(std::lround(hud.arrow_y));
-        const bool anchor_visible = render::hidden_vehicle_arrow_anchor_visible(
-            anchor_x, anchor_y, static_cast<int>(viewer.course.raster.width),
-            static_cast<int>(viewer.course.raster.height));
-        const bool view_flag = render::hidden_vehicle_arrow_should_draw(
-            vehicle_spans, anchor_visible, hud.explosion_age >= 0);
-        hud.arrow_previous_view_flag = view_flag;
-        render::hidden_vehicle_arrow_update_pose_cache(hud.arrow_cached_pose, hud.arrow_x,
-                                                       hud.arrow_y, hud.arrow_angle, view_flag,
-                                                       hud.arrow_alpha);
-        const double draw_x =
-            hud.arrow_cached_pose.valid ? hud.arrow_cached_pose.center_x : hud.arrow_x;
-        const double draw_y =
-            hud.arrow_cached_pose.valid ? hud.arrow_cached_pose.center_y : hud.arrow_y;
-        const double draw_heading =
-            hud.arrow_cached_pose.valid ? hud.arrow_cached_pose.heading : hud.arrow_angle;
-        const int draw_anchor_x = static_cast<int>(std::lround(draw_x));
-        const int draw_anchor_y = static_cast<int>(std::lround(draw_y));
-        const bool draw_anchor_visible = render::hidden_vehicle_arrow_anchor_visible(
-            draw_anchor_x, draw_anchor_y, static_cast<int>(viewer.course.raster.width),
-            static_cast<int>(viewer.course.raster.height));
-        hud.arrow_visible = hud.arrow_alpha > 0 && draw_anchor_visible;
-        if (hud.arrow_visible && std::getenv("MCR_QA_CAPTURE_PRE_HUD") == nullptr) {
-            const std::size_t overlay_width = viewer.course.raster.width;
-            const std::size_t overlay_height = hud.active && viewer.course.raster.width == 640U
-                                                   ? 480U
-                                                   : viewer.course.raster.height;
-            std::vector<std::uint16_t> overlay(overlay_width * overlay_height, 0U);
-            render::hud_draw_hidden_vehicle_arrow(overlay, overlay_width, overlay_height, draw_x,
-                                                  draw_y, draw_heading);
-            viewer.renderer.draw_screen_overlay_rgb565_alpha(
-                overlay_width, overlay_height, overlay,
-                static_cast<std::uint16_t>(hud.arrow_alpha));
-        }
-        if (std::getenv("MCR_DEBUG_ARROW_DUMP") != nullptr) {
-            std::cout << "arrow tick=" << rendered_tick
-                      << " visible=" << (hud.arrow_visible ? 1 : 0)
-                      << " view_flag=" << (view_flag ? 1 : 0) << " alpha=" << hud.arrow_alpha
-                      << " vehicle_pixels=" << vehicle_pixels << " vehicle_spans=" << vehicle_spans
-                      << " anchor=" << draw_anchor_x << ',' << draw_anchor_y
-                      << " anchor_visible=" << (draw_anchor_visible ? 1 : 0)
-                      << " angle=" << draw_heading << '\n';
-        }
+        std::cout << "arrow tick=" << rendered_tick
+                  << " visible=" << ((hud.indicator.alpha > 0 && hud.indicator.vertices) ? 1 : 0)
+                  << " view_flag=" << (hud.indicator.hidden ? 1 : 0)
+                  << " alpha=" << hud.indicator.alpha
+                  << " vehicle_pixels=" << vehicle_pixels
+                  << " vehicle_spans=" << vehicle_spans << '\n';
     }
     for (auto &capture : drive_captures) {
         if (capture.captured || rendered_tick < capture.tick) {

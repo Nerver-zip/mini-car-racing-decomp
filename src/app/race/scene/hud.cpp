@@ -68,6 +68,8 @@ void RaceCompositor::load_hud_sprites() {
                 formats::decode_hud_sprite(viewer.dat.read(225U, 4096U, "Fun decimal dot"));
             hud.last_lap_banner =
                 formats::decode_hud_sprite(viewer.dat.read(233U, 4096U, "Last lap banner"));
+            hud.lapping_bonus_banner =
+                formats::decode_hud_sprite(viewer.dat.read(237U, 4096U, "Lapping bonus banner"));
             hud.cash_banner =
                 formats::decode_hud_sprite(viewer.dat.read(238U, 4096U, "Cash banner"));
             hud.wrong_way_banner =
@@ -90,6 +92,7 @@ void RaceCompositor::load_hud_sprites() {
             hud.health_frames.clear();
             hud.big_digits = {};
             hud.small_digits = {};
+            hud.lapping_bonus_banner.reset();
         }
     }
 }
@@ -186,8 +189,10 @@ void RaceCompositor::upload_with_hud() {
                 ? fleet.scenes.at(fleet.scene_for_driver.at(drive.viewport_subject_row))
                 : viewer.vehicle;
         hud_state.marker_rgb = marker_vehicle.mesh.minimap_rgb;
-        if (per_driver && draw_hud.viewport && draw_hud.viewport->count > 1)
-            draw_hud.indicator = &fleet.championship_view_states.at(drive.viewport_subject_row).indicator;
+        draw_hud.indicator =
+            drive.uses_player_views()
+                ? &fleet.championship_view_states.at(drive.viewport_subject_row).indicator
+                : &hud.indicator;
         // FUN_0043c390 skips the marker of a destroyed driver
         // (+0x795 == 0, 0x43d1bb..0x43d1c3).
         hud_state.marker_visible =
@@ -200,15 +205,16 @@ void RaceCompositor::upload_with_hud() {
         hud_state.wrong_way_banner_visible = !viewer.grid_session && hud.wrong_way_banner_visible;
         hud_state.false_start_banner_visible =
             !viewer.grid_session && hud.false_start_banner_visible;
-        if (viewer.grid_session) {
-            // FUN_0043c390 runs after the sorted scene. At V14
-            // tick 540 a rotating pickup passes behind the rank.
-            viewer.frame.race_hud = {};
-            if (!std::getenv("MCR_QA_CAPTURE_PRE_HUD")) {
+        // FUN_0043c390 and the 3D indicator arrow (0x4218b3 -> 0x421907) run
+        // after the sorted scene pass so the indicator sees exact visible body spans.
+        viewer.frame.race_hud = {};
+        if (!std::getenv("MCR_QA_CAPTURE_PRE_HUD")) {
+            if (viewer.grid_session) {
                 draw_hud.versus = render::FunBannerSprites{
                     art.fun_attack_bonus_banner, art.fun_combo_x_sprite, art.fun_armor_banner,
                     art.fun_ammo_banner,         hud.small_digits,       hud.wrong_way_banner,
-                    hud.last_lap_banner,         hud.false_start_banner, hud.cash_banner};
+                    hud.last_lap_banner,         hud.false_start_banner, hud.lapping_bonus_banner,
+                    hud.cash_banner};
                 if (hud.minimap) {
                     for (std::size_t i = 0; i < fleet.states.size(); ++i) {
                         const auto &driver = fleet.states[i];
@@ -225,118 +231,137 @@ void RaceCompositor::upload_with_hud() {
                         draw_hud.markers.push_back({marker, model.mesh.minimap_rgb});
                     }
                 }
-                viewer.frame.race_hud = std::move(draw_hud);
             }
-        } else {
-            draw_hud(full_frame_pixels);
+            viewer.frame.race_hud = std::move(draw_hud);
         }
         upload_width = full_width;
         upload_height = full_height;
         upload_pixels = &full_frame_pixels;
     }
-    // Frontend dialogs use a 640x480 canvas. Unlike Time Trial,
-    // the sandbox has no HUD yet, so pad its 460-line race view.
+    // Frontend dialogs use a 640x480 canvas. Pad the 460-line race view and
+    // defer the 3D indicator arrow + solo Fun HUD until after body rasterization.
     if (viewer.options.sandbox_course && viewer.options.frontend_session && upload_width == 640U &&
         upload_height == 460U) {
         full_frame_pixels.assign(640U * 480U, 0U);
         std::copy(composited_raster_pixels.begin(), composited_raster_pixels.end(),
                   full_frame_pixels.begin());
-        if (viewer.dialogs && std::getenv("MCR_DEBUG_FUN_HUD")) {
-            render::FrontendCanvas hud_canvas;
-            std::copy(full_frame_pixels.begin(), full_frame_pixels.end(),
-                      hud_canvas.pixels().begin());
-            auto status = hud.fun_text;
-            if (visuals.ground_flag ||
-                (visuals.flag_carried && visuals.capture_mode && visuals.capture_line)) {
-                const double target_x =
-                    visuals.ground_flag
-                        ? visuals.ground_flag->position.x
-                        : (visuals.capture_line->start.x + visuals.capture_line->end.x) * 0.5;
-                const double target_y =
-                    visuals.ground_flag
-                        ? visuals.ground_flag->position.y
-                        : (visuals.capture_line->start.y + visuals.capture_line->end.y) * 0.5;
-                const double dx = target_x - active_state.pos_x;
-                const double dy = target_y - active_state.pos_y;
-                const double forward =
-                    dx * std::cos(active_state.yaw) + dy * std::sin(active_state.yaw);
-                const double side =
-                    -dx * std::sin(active_state.yaw) + dy * std::cos(active_state.yaw);
-                const char *direction = std::abs(forward) >= std::abs(side)
-                                            ? (forward >= 0 ? "AHEAD" : "BEHIND")
-                                            : (side >= 0 ? "LEFT" : "RIGHT");
-                status +=
-                    " " + std::to_string(static_cast<int>(std::hypot(dx, dy))) + " " + direction;
-            }
-            hud_canvas.text(viewer.dialogs->font, status, 6, 462, 0xffffU);
-            std::copy(hud_canvas.pixels().begin(), hud_canvas.pixels().end(),
-                      full_frame_pixels.begin());
-        }
-        if (hud.minimap) {
-            render::hud_draw_minimap(full_frame_pixels, 640U, 480U, 0, -1, *hud.minimap);
-            if (active_state.car_active) {
-                const auto marker = formats::course_minimap_marker_pixel(
-                    active_state.pos_x, active_state.pos_y,
-                    viewer.course.payload.minimap_world_scale());
-                render::hud_draw_minimap_marker(full_frame_pixels, 640U, 480U, marker.x, marker.y,
-                                                viewer.vehicle.mesh.minimap_rgb);
-            }
-            if (visuals.ground_flag ||
-                (visuals.flag_carried && viewer.frontend_record &&
-                 viewer.frontend_record->fun_session &&
-                 viewer.frontend_record->fun_session->mode != simulation::FunMode::deathmatch)) {
-                const double fx =
-                    visuals.ground_flag ? visuals.ground_flag->position.x : active_state.pos_x;
-                const double fy =
-                    visuals.ground_flag ? visuals.ground_flag->position.y : active_state.pos_y;
-                const auto flag_marker = formats::course_minimap_marker_pixel(
-                    fx, fy, viewer.course.payload.minimap_world_scale());
-                render::hud_draw_minimap_flag_marker(full_frame_pixels, 640U, 480U, flag_marker.x,
-                                                     flag_marker.y);
-            }
-        }
-        if (viewer.frontend_record && viewer.frontend_record->fun_session &&
-            viewer.frontend_record->fun_session->participants == 1U && hud.big_digits[1] &&
-            hud.fun_first_suffix)
-            render::hud_draw_fun_solo_rank(full_frame_pixels, 640U, 480U, *hud.big_digits[1],
-                                           *hud.fun_first_suffix);
-        if (hud.status_strip)
-            render::hud_draw_status_strip(full_frame_pixels, 640U, 480U, *hud.status_strip);
-        if (hud.fun_weapon_icons)
-            render::hud_draw_fun_front_equipment(full_frame_pixels, 640U, 480U,
-                                                 *hud.fun_weapon_icons, hud.fun_ammo_frames,
-                                                 hud.fun_weapon_ids, hud.fun_ammo);
-        if (hud.fun_rear_icons)
-            render::hud_draw_fun_rear_equipment(full_frame_pixels, 640U, 480U, *hud.fun_rear_icons,
-                                                hud.fun_ammo_frames, hud.fun_rear_id,
-                                                hud.fun_rear_ammo);
-        if (hud.fun_extra_icons)
-            render::hud_draw_fun_extra_equipment(full_frame_pixels, 640U, 480U,
-                                                 *hud.fun_extra_icons, hud.fun_ammo_frames,
-                                                 hud.fun_extra_id, hud.fun_extra_ammo);
-        render::hud_draw_status_health(full_frame_pixels, 640U, 480U, hud.health_frames,
-                                       static_cast<int>(active_state.current_health),
-                                       static_cast<int>(drive.vehicle_parameters.max_health));
-        const bool keep_flag_mode =
-            viewer.frontend_record && viewer.frontend_record->fun_session &&
-            viewer.frontend_record->fun_session->mode == simulation::FunMode::keep_flag;
-        render::hud_draw_fun_score(full_frame_pixels, 640U, 480U, hud.fun_pts_label,
-                                   hud.fun_dot_sprite, hud.small_digits, hud.fun_score,
-                                   keep_flag_mode);
-        // FUN_0043be10 (0x43c0d8..0x43c0df): 1-player Fun timer at (500, 44).
-        if (hud.fun_remaining_centis)
-            render::hud_draw_timer(full_frame_pixels, 640U, 480U, 500, 44,
-                                   *hud.fun_remaining_centis, hud.small_digits, hud.colon);
-        const render::FunBannerSprites banner_sprites{art.fun_attack_bonus_banner,
-                                                      art.fun_combo_x_sprite, art.fun_armor_banner,
-                                                      art.fun_ammo_banner, hud.small_digits};
-        render::hud_draw_fun_banners(full_frame_pixels, 640U, 480U, banner_sprites,
-                                     hud.fun_banners);
-        if (std::getenv("MCR_QA_CAPTURE_PRE_HUD") != nullptr) {
-            // Restore the pre-HUD race canvas for differential capture.
-            std::fill(full_frame_pixels.begin(), full_frame_pixels.end(), 0U);
-            std::copy(composited_raster_pixels.begin(), composited_raster_pixels.end(),
-                      full_frame_pixels.begin());
+        viewer.frame.race_hud = {};
+        if (std::getenv("MCR_QA_CAPTURE_PRE_HUD") == nullptr) {
+            const bool debug_fun_hud = std::getenv("MCR_DEBUG_FUN_HUD") != nullptr;
+            const auto *dialogs = viewer.dialogs ? &*viewer.dialogs : nullptr;
+            auto *hud_ptr = &hud;
+            const auto *art_ptr = &art;
+            const auto state_copy = active_state;
+            const auto ground_flag = visuals.ground_flag;
+            const bool flag_carried = visuals.flag_carried;
+            const bool capture_mode = visuals.capture_mode;
+            const auto capture_line = visuals.capture_line;
+            const auto flag_placement_failed = visuals.flag_placement_failed;
+            const auto minimap_scale = viewer.course.payload.minimap_world_scale();
+            const auto marker_rgb = viewer.vehicle.mesh.minimap_rgb;
+            const auto max_health = static_cast<int>(drive.vehicle_parameters.max_health);
+            const bool solo_fun = viewer.frontend_record && viewer.frontend_record->fun_session &&
+                                  viewer.frontend_record->fun_session->participants == 1U;
+            const bool draw_flag_marker =
+                ground_flag || (flag_carried && viewer.frontend_record &&
+                                viewer.frontend_record->fun_session &&
+                                viewer.frontend_record->fun_session->mode !=
+                                    simulation::FunMode::deathmatch);
+            const bool keep_flag_mode =
+                viewer.frontend_record && viewer.frontend_record->fun_session &&
+                viewer.frontend_record->fun_session->mode == simulation::FunMode::keep_flag;
+            viewer.frame.race_hud = [dialogs, hud_ptr, art_ptr, state_copy, ground_flag,
+                                     flag_carried, capture_mode, capture_line,
+                                     flag_placement_failed, minimap_scale, marker_rgb, max_health,
+                                     solo_fun, draw_flag_marker, keep_flag_mode, debug_fun_hud](
+                                        std::vector<std::uint16_t> &canvas,
+                                        std::size_t visible_spans) {
+                hud_ptr->indicator.composite(
+                    canvas, 640U, render::NativeRaceViewport{0, 0, 640, 460, 20, 460, 0, 1},
+                    visible_spans,
+                    render::hud_rgb565(marker_rgb[0], marker_rgb[1], marker_rgb[2]));
+                if (dialogs && debug_fun_hud) {
+                    render::FrontendCanvas hud_canvas;
+                    std::copy(canvas.begin(), canvas.end(), hud_canvas.pixels().begin());
+                    auto status = hud_ptr->fun_text;
+                    if (ground_flag || (flag_carried && capture_mode && capture_line)) {
+                        const double target_x =
+                            ground_flag ? ground_flag->position.x
+                                        : (capture_line->start.x + capture_line->end.x) * 0.5;
+                        const double target_y =
+                            ground_flag ? ground_flag->position.y
+                                        : (capture_line->start.y + capture_line->end.y) * 0.5;
+                        const double dx = target_x - state_copy.pos_x;
+                        const double dy = target_y - state_copy.pos_y;
+                        const double forward =
+                            dx * std::cos(state_copy.yaw) + dy * std::sin(state_copy.yaw);
+                        const double side =
+                            -dx * std::sin(state_copy.yaw) + dy * std::cos(state_copy.yaw);
+                        const char *direction = std::abs(forward) >= std::abs(side)
+                                                    ? (forward >= 0 ? "AHEAD" : "BEHIND")
+                                                    : (side >= 0 ? "LEFT" : "RIGHT");
+                        status += " " + std::to_string(static_cast<int>(std::hypot(dx, dy))) + " " +
+                                  direction;
+                    }
+                    (void)flag_placement_failed;
+                    hud_canvas.text(dialogs->font, status, 6, 462, 0xffffU);
+                    std::copy(hud_canvas.pixels().begin(), hud_canvas.pixels().end(),
+                              canvas.begin());
+                }
+                if (hud_ptr->minimap) {
+                    render::hud_draw_minimap(canvas, 640U, 480U, 0, -1, *hud_ptr->minimap);
+                    if (state_copy.car_active) {
+                        const auto marker = formats::course_minimap_marker_pixel(
+                            state_copy.pos_x, state_copy.pos_y, minimap_scale);
+                        render::hud_draw_minimap_marker(canvas, 640U, 480U, marker.x, marker.y,
+                                                        marker_rgb);
+                    }
+                    if (draw_flag_marker) {
+                        const double fx =
+                            ground_flag ? ground_flag->position.x : state_copy.pos_x;
+                        const double fy =
+                            ground_flag ? ground_flag->position.y : state_copy.pos_y;
+                        const auto flag_marker =
+                            formats::course_minimap_marker_pixel(fx, fy, minimap_scale);
+                        render::hud_draw_minimap_flag_marker(canvas, 640U, 480U, flag_marker.x,
+                                                             flag_marker.y);
+                    }
+                }
+                if (solo_fun && hud_ptr->big_digits[1] && hud_ptr->fun_first_suffix)
+                    render::hud_draw_fun_solo_rank(canvas, 640U, 480U, *hud_ptr->big_digits[1],
+                                                   *hud_ptr->fun_first_suffix);
+                if (hud_ptr->status_strip)
+                    render::hud_draw_status_strip(canvas, 640U, 480U, *hud_ptr->status_strip);
+                if (hud_ptr->fun_weapon_icons)
+                    render::hud_draw_fun_front_equipment(
+                        canvas, 640U, 480U, *hud_ptr->fun_weapon_icons, hud_ptr->fun_ammo_frames,
+                        hud_ptr->fun_weapon_ids, hud_ptr->fun_ammo);
+                if (hud_ptr->fun_rear_icons)
+                    render::hud_draw_fun_rear_equipment(
+                        canvas, 640U, 480U, *hud_ptr->fun_rear_icons, hud_ptr->fun_ammo_frames,
+                        hud_ptr->fun_rear_id, hud_ptr->fun_rear_ammo);
+                if (hud_ptr->fun_extra_icons)
+                    render::hud_draw_fun_extra_equipment(
+                        canvas, 640U, 480U, *hud_ptr->fun_extra_icons, hud_ptr->fun_ammo_frames,
+                        hud_ptr->fun_extra_id, hud_ptr->fun_extra_ammo);
+                render::hud_draw_status_health(canvas, 640U, 480U, hud_ptr->health_frames,
+                                               static_cast<int>(state_copy.current_health),
+                                               max_health);
+                render::hud_draw_fun_score(canvas, 640U, 480U, hud_ptr->fun_pts_label,
+                                           hud_ptr->fun_dot_sprite, hud_ptr->small_digits,
+                                           hud_ptr->fun_score, keep_flag_mode);
+                // FUN_0043be10 (0x43c0d8..0x43c0df): 1-player Fun timer at (500, 44).
+                if (hud_ptr->fun_remaining_centis)
+                    render::hud_draw_timer(canvas, 640U, 480U, 500, 44,
+                                           *hud_ptr->fun_remaining_centis, hud_ptr->small_digits,
+                                           hud_ptr->colon);
+                const render::FunBannerSprites banner_sprites{
+                    art_ptr->fun_attack_bonus_banner, art_ptr->fun_combo_x_sprite,
+                    art_ptr->fun_armor_banner,        art_ptr->fun_ammo_banner,
+                    hud_ptr->small_digits};
+                render::hud_draw_fun_banners(canvas, 640U, 480U, banner_sprites,
+                                             hud_ptr->fun_banners);
+            };
         }
         upload_height = 480U;
         upload_pixels = &full_frame_pixels;

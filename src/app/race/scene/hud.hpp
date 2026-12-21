@@ -3,6 +3,7 @@
 #include "mcr/formats/asphalt_duell_hud_sprite.hpp"
 #include "mcr/formats/asphalt_duell_minimap.hpp"
 #include "mcr/render/time_trial_hud.hpp"
+#include "mcr/render/vehicle_indicator.hpp"
 #include "mcr/simulation/original_physics.hpp"
 
 #include <array>
@@ -38,6 +39,7 @@ struct HudState {
     bool display_destroyed{};
     simulation::OriginalVehicleState frozen_state;
     std::optional<formats::HudSprite> false_start_banner; // resource 240
+    std::optional<formats::HudSprite> lapping_bonus_banner; // resource 237
     std::optional<formats::HudSprite> last_lap_banner;
     std::optional<formats::HudSprite> cash_banner;
     std::optional<formats::HudSprite> wrong_way_banner; // resource 235
@@ -53,16 +55,10 @@ struct HudState {
     std::optional<formats::TextureBank> fun_weapon_icons; // resource 230
     std::optional<formats::TextureBank> fun_rear_icons;   // resource 231
     std::optional<formats::TextureBank> fun_extra_icons;  // resource 232
-    // Hidden-vehicle scene marker state, prepared with the current race
-    // projection and completed after the body raster pass.
-    bool arrow_position_valid{};
-    bool arrow_visible{};
-    bool arrow_previous_view_flag{};
-    int arrow_alpha{-1};
-    double arrow_x{};
-    double arrow_y{};
-    double arrow_angle{};
-    render::HiddenVehicleArrowPose arrow_cached_pose{};
+    // Hidden-vehicle 3D indicator state (FUN_00438800..FUN_00439090),
+    // projected with the current race pose and composited after the body
+    // raster pass before the HUD.
+    render::VehicleIndicator indicator;
     std::optional<formats::CourseMinimapMask> minimap;
     // Original HUD digit sprites (DAT resources 198..207 large, 208..217 small).
     std::array<std::optional<formats::HudSprite>, 10> big_digits;

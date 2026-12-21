@@ -19,6 +19,15 @@ struct VersusResultDriverState {
     std::int32_t laps_required{};
     bool finish_lock{};
     std::int32_t route_remaining{};
+    bool retired{}; // car+0xb0a: network peer disconnected/retired
+};
+
+// Whole-lap lead crossing recorded during VersusResults::update in
+// ascending (lapper, lapped) order (FUN_004201b0 at 0x420a82..0x420b1d).
+struct VersusLapPassEvent {
+    std::size_t lapper{};
+    std::size_t lapped{};
+    std::int32_t lead{};
 };
 
 // One classified row. `place` is zero-based, matching coordinator +0x41038.
@@ -86,6 +95,13 @@ public:
     [[nodiscard]] std::uint32_t lap_passes(std::size_t participant) const {
         return events_.at(participant).passes;
     }
+    [[nodiscard]] const std::array<std::int32_t, 8>& lap_leads(std::size_t participant) const {
+        return events_.at(participant).lap_leads;
+    }
+    // Events triggered during the most recent update(), in ascending (lapper, lapped) order.
+    [[nodiscard]] std::span<const VersusLapPassEvent> last_lap_passes() const noexcept {
+        return std::span(last_lap_passes_).first(last_lap_pass_count_);
+    }
     [[nodiscard]] ChampionshipRaceResultRow championship_row(
         const VersusStanding& standing, std::uint32_t money_pickups) const;
     [[nodiscard]] VersusAward award(const VersusStanding& standing,
@@ -102,6 +118,8 @@ private:
         std::array<std::int32_t, 8> lap_leads{};
     };
     std::array<Events, kChampionshipParticipantCapacity> events_{};
+    std::array<VersusLapPassEvent, kChampionshipParticipantCapacity * (kChampionshipParticipantCapacity - 1U)> last_lap_passes_{};
+    std::size_t last_lap_pass_count_{};
     ChampionshipRaceEventMatrix destructions_{};
     std::vector<bool> computer_controlled_;
     std::vector<std::optional<std::size_t>> places_;
