@@ -29,7 +29,9 @@ download. Formats: [packages](../formats/LAUNCHER-PACKAGES.md),
 ## Once: keys and hosting
 
 Do this on a computer you trust. Only the `.pub` halves and `root-1.json` may
-enter the repository.
+enter the repository. `KEYS/` in the commands here stands for the folder that
+holds the private keys, outside git: for example the ignored
+`private/update-keys/`, then `--key private/update-keys/feed`.
 
 ```sh
 mcr_release keygen KEYS/root        # offline; only signs root documents
@@ -74,7 +76,11 @@ repository or the account cuts installed launchers off from updates.
    ```
 
    The workflow refuses a tag that differs from `CMakeLists.txt`, is not on
-   `main`, or whose commit has no passing CI run. To try the build first, start
+   `main`, or whose commit has no passing CI run. If CI is still running on the
+   tagged commit, it waits up to 40 minutes. A tag pushed before this wait
+   existed, such as `v0.4.0-beta.1`, fails with "CI has not passed" instead:
+   once CI passes, rerun it with `gh run rerun <run id>` (`gh run list
+   --workflow release.yml` gives the id). To try the build first, start
    *Release* by hand: it publishes nothing.
 3. Download the draft's setup program, install it and race once. Then publish
    the draft.
@@ -86,8 +92,13 @@ repository or the account cuts installed launchers off from updates.
    git add packaging/update
    ```
 
-   This downloads the published packages, signs both channels for 180 days with
-   the next feed version, and checks the result. Each new entry carries the
+   Publish the draft first: `sign` stops with "no GitHub release" or "still a
+   draft" otherwise. This downloads the published packages, signs both
+   channels for 180 days with the next feed version, and checks the result.
+   The pull request runs only *Update feed*, which checks the signed files
+   against the published packages in about two minutes and deploys nothing; CI
+   skips feed-only changes, and a later tag counts the CI result of the last
+   commit that changed anything else. Each new entry carries the
    first CHANGELOG.md paragraph as its launcher text (without a section, the
    generated features and fixes, cut near 400 characters) and the release page,
    `https://github.com/Nerver-zip/mini-car-racing-decomp/releases/tag/vX.Y.Z`,

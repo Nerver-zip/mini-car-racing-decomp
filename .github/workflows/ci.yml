@@ -1,10 +1,20 @@
 name: CI
 
+# A change that only re-signs the update feed builds nothing: "Update feed"
+# checks it (docs/RELEASING.md). The root, which builds embed, still runs CI.
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - packaging/update/stable.json
+      - packaging/update/experimental.json
+      - packaging/update/releases.json
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - packaging/update/stable.json
+      - packaging/update/experimental.json
+      - packaging/update/releases.json
   workflow_dispatch:
 
 permissions:

@@ -8,6 +8,8 @@ on:
   push:
     branches: [main]
     paths: ["packaging/update/**", ".github/workflows/update-feed.yml"]
+  pull_request:  # checks the signed feed before the merge; deploys nothing
+    paths: ["packaging/update/**", ".github/workflows/update-feed.yml"]
   schedule:
     - cron: "17 6 * * 1"
   workflow_dispatch:
@@ -16,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: update-feed
+  group: update-feed-${{ github.event_name == 'pull_request' && github.ref || 'pages' }}
   cancel-in-progress: false
 
 jobs:
@@ -49,12 +51,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 packaging/update-feed.py site --tool build/feed-tool/mcr_release --out _site
       - uses: actions/upload-pages-artifact@v5
-        if: steps.feed.outputs.signed == 'true' && github.event_name != 'schedule'
+        if: steps.feed.outputs.signed == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
 
   deploy:
     name: deploy
     needs: site
-    if: needs.site.outputs.signed == 'true' && github.event_name != 'schedule'
+    if: needs.site.outputs.signed == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

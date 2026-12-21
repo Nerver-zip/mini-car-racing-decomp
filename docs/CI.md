@@ -23,11 +23,15 @@ run.
   on GitHub-hosted runners for pushes to `main`, for non-draft pull requests
   and on manual dispatch. Draft pull requests are skipped to save runner
   minutes, so a Draft PR still needs the local gates of
-  [AGENTS.md](../AGENTS.md).
+  [AGENTS.md](../AGENTS.md). A change to nothing but the signed feed
+  (`packaging/update/stable.json`, `experimental.json`, `releases.json`) skips
+  CI: no build reads those files, and *Update feed* checks them instead. A
+  change to the root (`root-1.json`, `root/`) still runs CI, because launcher
+  builds embed it.
 - [release.yml](../.github/workflows/release.yml) builds the player downloads
   for a version tag and drafts the GitHub release, and
   [update-feed.yml](../.github/workflows/update-feed.yml) checks the signed feed
-  and serves it on GitHub Pages. [RELEASING.md](RELEASING.md) describes both.
+  in pull requests and on `main`, and serves it on GitHub Pages from `main`. [RELEASING.md](RELEASING.md) describes both.
 - [mcr06-protected-assets.yml](../.github/workflows/mcr06-protected-assets.yml)
   is a separate, manually dispatched validation path. It needs the canonical
   original files, which must never be uploaded to GitHub, so it stays on its

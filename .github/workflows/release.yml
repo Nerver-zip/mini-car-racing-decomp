@@ -48,10 +48,25 @@ jobs:
             if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
               echo "::error::the tagged commit is not on main"; exit 1
             fi
-            passed=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --status success \
-              --json databaseId --jq length)
+            # CI skips commits that only re-sign the feed (ci.yml), which
+            # builds do not read: the result that counts is that of the last
+            # commit on main that changed anything else.
+            tested=$(git log --first-parent -1 --format=%H "$GITHUB_SHA" -- . \
+              ':(exclude)packaging/update/stable.json' \
+              ':(exclude)packaging/update/experimental.json' \
+              ':(exclude)packaging/update/releases.json')
+            # A tag pushed right after the merge finds CI still running: wait
+            # for it (at most 40 minutes) rather than fail.
+            for attempt in $(seq 80); do
+              runs=$(gh run list --workflow ci.yml --commit "$tested" --json status,conclusion)
+              passed=$(jq '[.[] | select(.conclusion == "success")] | length' <<< "$runs")
+              running=$(jq '[.[] | select(.status != "completed")] | length' <<< "$runs")
+              if [ "$passed" -gt 0 ] || [ "$running" -eq 0 ]; then break; fi
+              echo "CI is still running on $tested; checking again in 30 seconds"
+              sleep 30
+            done
             if [ "$passed" -eq 0 ]; then
-              echo "::error::CI has not passed on $GITHUB_SHA; wait for it, then run this job again"; exit 1
+              echo "::error::CI has not passed on $tested; fix it, then run this job again"; exit 1
             fi
           fi
           python3 packaging/release-notes.py "$version" --to "$GITHUB_SHA" > notes.md
