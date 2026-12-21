@@ -30,7 +30,7 @@ entry:
   "target": "linux-x86_64",
   "min_launcher": "0.1.0",
   "profile_schema": 1,
-  "features": ["gamepad", "steering", "pedals", "vibration"],
+  "features": ["gamepad", "steering", "pedals", "vibration", "classic-progress"],
   "lan": {"rules": 6, "protocol": 2},
   "files": [
     {"path": "mini-car-racing", "size": 5174096, "sha256": "...", "executable": true}
@@ -51,7 +51,12 @@ entry:
   An absent field means Classic-only compatibility. Unknown identifiers are
   retained in installation metadata and ignored by this launcher's controls.
   The package producer copies the list from `--build-info`, and installation
-  checks that the executable reports the same list.
+  checks that the executable reports the same list. `classic-progress` is a
+  launch capability rather than a player feature: the game accepts
+  `--progress classic` with `--experience enhanced`. Launcher 0.3.0 rewrites
+  the installed manifest without this field; launcher 0.4.0 restores it from
+  the retained package after checking the recorded digest, only when the
+  manifest differs in nothing else.
 - `lan` mirrors what the program prints for `--build-info`. The arithmetic
   fingerprint is not here: it depends on the player's processor, so the
   launcher reads it from the installed program.

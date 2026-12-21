@@ -74,12 +74,12 @@ Per user, in `%APPDATA%\mini-car-racing` or
 | `AsphaltDuell.ini` | Classic drivers, key bindings, records and Championship saves |
 | `AsphaltDuell.ini.schema` | Optional Classic save layout marker |
 | `backups/` | The ten most recent Classic backups |
-| `enhanced/AsphaltDuell.ini` | Independent Enhanced drivers, records and Championship saves |
+| `enhanced/AsphaltDuell.ini` | Separate Enhanced drivers, records and Championship saves (unused while Enhanced shares Classic progress) |
 | `enhanced/AsphaltDuell.ini.schema` | Optional Enhanced save layout marker |
 | `enhanced/backups/` | The ten most recent Enhanced backups |
 | `display.cfg`, `display-last-good.cfg` | Picture settings |
 | `launcher.json` | Launcher preferences and known installations |
-| `enhancements.json` | Classic or Enhanced selection and saved enhancement choices |
+| `enhancements.json` | Classic or Enhanced selection, the Enhanced save choice (`"progress"`) and enhancement choices |
 | `cache/` | Fonts taken from the imported executable; rebuilt when missing |
 | `logs/` | Local diagnostics without personal folder names |
 
@@ -143,11 +143,27 @@ version is selected again and the failed one is not offered any more. Cancelling
 slow start does not count. A crash after the first picture is reported but
 keeps the version; *Versions* goes back by hand, also offline.
 
-The launcher checks the selected profile's save layout before switching
-versions and before starting a game. If a newer save prevents a rollback,
-select the intended experience and open **Saves** to restore a compatible
-backup. The launcher backs up that experience's current save first. Only
-the game edits the contents of a save.
+The launcher checks the layout of the save that Play opens before switching
+versions and before starting a game: the Classic save for Classic and for
+Enhanced sharing Classic progress, otherwise the separate Enhanced save.
+Every switch backs up both saves. If a newer save prevents a rollback,
+select the intended experience and save choice, then open **Saves** to
+restore a compatible backup. The launcher backs up the save in use first.
+Only the game edits the contents of a save. See
+[sharing Classic progress](ENHANCED.md#sharing-classic-progress).
+
+### Updating from 0.3.0
+
+The 0.3.0 launcher finds 0.4.0 in the stable feed and installs it without a
+new setup program. Game 0.4.0 needs launcher 0.4.0, so the old launcher
+switches to the new launcher first; the new launcher then switches the game
+and backs up the Classic save. If launcher 0.4.0 fails to open, the start
+program returns to 0.3.0 and the game stays as it was. The 0.3.0 installer
+stores the game's description without its feature list. Launcher 0.4.0
+restores that list once from the verified, retained package; a description
+that differs in anything else is reported as damage for **Repair**. After
+the update, Enhanced uses separate progress until you choose otherwise.
+**Versions** still offers 0.3.0 for Classic.
 
 Older games remain available for Classic. The launcher checks the installed
 game manifest against that program's `--build-info` during installation.
@@ -162,8 +178,12 @@ first. Different processors can still give different fingerprints; the game then
 refuses the race, because the two simulations would drift apart. The launcher
 only displays this. The game's own handshake decides.
 
-Classic and Enhanced can race together. LAN games use digital driving
-commands for both experiences. The two analog settings apply offline.
+Classic and Enhanced can race together. LAN games carry proportional
+steering and pedals for controller drivers whose analog switches are on, and
+exact digital values for keyboards. Each computer's own switches and bindings
+apply to its drivers. The game also compares its version at Join: a
+computer with another game version is refused with "The other computer runs
+a different game version."
 
 ## When something is wrong
 

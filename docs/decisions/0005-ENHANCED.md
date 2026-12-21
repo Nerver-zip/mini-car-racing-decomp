@@ -27,9 +27,17 @@ same game data and run the same simulation.
 
 Resolve the experience before opening a profile. Classic retains the user
 folder's existing `AsphaltDuell.ini`. Enhanced starts with a new driver
-prompt under `enhanced/`. The experience alone selects the namespace. A
-missing or unreadable preference, a disconnected device, an all-off feature
-set or a later settings change cannot redirect progress. Enhanced rejects
+prompt under `enhanced/`, unless the command also says `--progress classic`:
+then Enhanced opens the Classic save (MCRE-01 follow-up). The command alone
+selects the save; the game never reads the preference to choose one. The
+launcher derives the command from `EnhancementSettings::progress`, which
+defaults to separate when absent. An unknown or unreadable value blocks
+Play rather than selecting either save, and a game that does not advertise
+the `classic-progress` launch capability is refused rather than started on
+the separate save. A disconnected device, an all-off feature set or a later
+settings change cannot redirect progress. Switching never copies, merges or
+deletes a save, so returning to separate progress reopens the untouched
+Enhanced save. Enhanced rejects
 an explicit Classic `--profile` override. Classic also rejects an override
 into the Enhanced save folder. The disposable `--no-profile`
 option still works. The game owns profile contents. The launcher can copy
@@ -44,12 +52,12 @@ checks at game entry, launch and version switching.
 
 | Question | Authority | Lifetime |
 | --- | --- | --- |
-| Which progress is open? | Launch command and `Experience` | Session |
+| Which progress is open? | Launch command: `Experience` and `--progress` | Session |
 | What can this build implement? | Registry compiled into the game and advertised through `--build-info` and the package | Selected version |
 | What does the player want? | `EnhancementSettings` in the user folder | Until edited |
 | What is enabled? | `resolve_enhancements` producing `RuntimeEnhancements` | Session |
 | Can the current device perform it? | SDL gamepad snapshot and success of output calls | Connection and poll |
-| Is the action valid here? | Mode-specific input boundary, including the LAN digital protocol | Race |
+| Is the action valid here? | Mode-specific input boundary, including LAN quantization | Race |
 
 The launcher discovers support from the selected game's
 [package metadata](../../formats/LAUNCHER-PACKAGES.md). A missing feature
@@ -112,13 +120,23 @@ pressures as neutral. Keep CPU decisions, 120 Hz integration, RNG and
 vehicle parameters unchanged. See the
 [driving measurements](../../analysis/evidence/MCRE-01-DRIVING.md).
 
-LAN sends a nine-bit command per driver, held for four ticks. Quantize
-controller input with the same hysteresis as digital driving *before*
-submission. Replaying fractional values privately on one participant
-would change the next deterministic state. A future analog wire format
-would need a new negotiated protocol, specified quantization and rounding,
-new trace and replay coverage, and paired state checks across supported
-platforms. See the [protocol specification](../../formats/NATIVE-LAN.md).
+LAN protocol 3 sends each driver's flags and two axes, quantized to
+1/1024 by the sender and held for four ticks. Quantization happens *before*
+submission, and every participant, the sender included, applies the
+transmitted integers: replaying a local float privately would change the
+next deterministic state. Each computer resolves its own drivers with the
+offline rules and its own switches, so the steering and pedal features
+decide what is sent, not what others apply. Keyboard commands are the exact
+endpoints of protocol 2's digital mask. The handshake compares the exact
+game version first, so peers never negotiate features or fall back to the
+digital protocol. See the [protocol specification](../../formats/NATIVE-LAN.md).
+
+The `classic-progress` key in a package's feature list is a launch
+capability, not a player feature: it has no switch and only says that the
+game accepts `--progress`. The 0.3.0 installer rewrites the installed
+manifest without the feature list. Launcher 0.4.0 restores it once, under
+the installation lock, from the retained package after checking the
+recorded digest, and only when the manifest differs in nothing else.
 
 [Haptics](../../src/app/haptics.cpp) read completed states and accepted
 equipment changes. Each local car has its own observer, outside the

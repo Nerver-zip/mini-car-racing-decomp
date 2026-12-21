@@ -88,6 +88,62 @@ Sign again before the feed expires, even without a new version. A weekly run
 fails two weeks before that, and two weeks before the root document expires.
 An expired feed stops updates and nothing else.
 
+## Updates from the previous release
+
+Installed launchers update themselves, so every release must also install
+through the previous release's updater. The released programs trust only the
+production root and the feed URL compiled into them, so the full check with
+the real previous download can only run against the live feed. Do it on the
+experimental channel before the stable release:
+
+1. **Locally, before tagging.** Build the previous tag and this source with
+   disposable keys and run the update suite. It installs the old release
+   with its own setup program, lets the old launcher refuse an altered
+   package and recover from a new launcher that cannot start, then updates to
+   the candidate and checks saves, the restored feature list, the default
+   save choice and offline rollback.
+
+   ```sh
+   git worktree add build/mcre-01/v030 v0.3.0
+   packaging/make-upgrade-releases.sh build/mcre-01/standalone build/mcre-01/v030 linux windows
+   python3 analysis/qa_harness/launcher_e2e.py build/mcre-01/standalone \
+     --dat DATFILE.DAT --exe AsphaltDuell.exe --image mcr-desktop:24.04 --display x11 \
+     --suite standalone-update --out build/mcre-01/standalone-linux
+   python3 analysis/qa_harness/launcher_e2e.py build/mcre-01/standalone \
+     --dat DATFILE.DAT --exe AsphaltDuell.exe --image mcr-desktop:wine --windows --display x11 \
+     --suite standalone-update --out build/mcre-01/standalone-windows
+   ```
+
+   The old launcher here is rebuilt from the tag with test trust, so this
+   checks its updater code, not the published bytes. Wine is not Windows.
+2. **Experimental channel, with the real download.** Tag `vX.Y.Z-beta.1`,
+   publish that prerelease and sign it with `--add X.Y.Z-beta.1`; a version
+   with a suffix goes only to the experimental channel. On a test computer or
+   account with nothing to lose, install the **published** previous setup
+   program, keep a copy of the user folder, choose *Experimental* under
+   **Versions** and update. Check that the new version is selected after one
+   restart, Classic progress and the original files are unchanged, Enhanced
+   opens a fresh separate save until *Share Classic* is chosen, and
+   *Versions* can return to the previous release. Do this on native Windows
+   and on Linux.
+3. **Stable.** Tag `vX.Y.Z` and continue with *Every release*.
+
+Failure cases and what the player keeps:
+
+| Case | Result |
+| --- | --- |
+| Feed unreachable, expired, altered, older or signed by an unknown key | Nothing is downloaded or switched; the status explains it |
+| Package bytes differ from the signed digest | Refused before unpacking; the old version stays active |
+| New launcher fails to open | The start program returns to the old launcher and cancels the pending game |
+| New game fails before its first picture | The previous game is selected again and the new one is not offered |
+| New game needs a newer launcher than the one selected | It stays unavailable, also by hand, until that launcher is active |
+| Interrupted download or switch | The old version stays selected; the next start continues |
+
+Release packaging sets each game's minimum launcher to its own version
+(release.yml), so a 0.4.0 game is never started by the 0.3.0 launcher,
+which would ignore the save choice. To withdraw a broken version, revoke it
+(see above); launchers that already switched keep *Versions* to go back.
+
 ## Building the downloads locally
 
 ```sh

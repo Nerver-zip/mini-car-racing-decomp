@@ -22,8 +22,10 @@ Classic matched the released game on all 269 exported menu images,
 24 fixed-tick race frames, 198 screen states, 175 sound requests and four
 saves. The [CPU traces](#controls-and-simulation) matched across 24 pairs
 of races. [Launcher checks](#launcher-and-progression) covered separate
-saves, upgrades and rollback. [LAN](#multiplayer-and-devices) keeps the
-existing digital protocol. Proportional driving resumes offline. See
+saves, upgrades and rollback. [LAN protocol 3](#follow-up-analog-lan-save-choice-and-the-030-update)
+carries quantized analog commands and refuses other game versions. Enhanced
+can share the Classic save by explicit choice, and the 0.3.0 launcher
+updates to 0.4.0 by itself. See
 [the packaged build](#checks-on-the-packaged-build) for a repeat after
 the launcher recovery changes.
 
@@ -561,12 +563,11 @@ slot, grid row or surviving Championship roster changes. An unassigned
 player can use the keyboard. Offline Versus and Fun retain the released
 one-human limit. Local Championship and LAN allow multiple people.
 
-[LAN protocol 2](../formats/NATIVE-LAN.md) carries nine digital bits per
-driver. The game uses the digital press and release thresholds online.
-Only the submitted masks reach simulation. Both the launcher and player
-guide explain the restriction. A negotiated wire format, deterministic
-quantization and replay checks would be required for online analog play.
-Vibration stays local.
+*Historical (protocol 2).* The runs in the rest of this section used LAN
+protocol 2, which carried nine digital bits per driver and thresholded the
+controller online. They include a released v0.3.0 guest, which protocol 3
+now refuses. [Protocol 3](#follow-up-analog-lan-save-choice-and-the-030-update)
+replaces them for the current build. Vibration stays local in both.
 
 In an early two-peer run under heavy compilation load the state journals
 agreed for 2,180 ticks. The host missed the normal opening timing limits
@@ -613,6 +614,129 @@ Time Trial with every network socket closed. The virtual stick and trigger
 that had produced 1 and 1 in LAN produced 0.626599 steering and 0.709629
 throttle at tick 498 while the car was moving. Neither peer needed a
 preference change or a restart.
+
+## Follow-up: analog LAN, save choice and the 0.3.0 update
+
+Three increments on the same draft PR. Statements below are observed in the
+named runs unless marked otherwise.
+
+### Analog LAN (protocol 3)
+
+[Protocol 3](../formats/NATIVE-LAN.md#commands) sends u8 flags and two
+i16 axes in [-1024, 1024] per row. The sender resolves each local driver
+with the offline code and that player's switches, quantizes with
+`std::round(clamp(v) * 1024)` (non-finite becomes 0) and every peer applies
+`value / 1024`, exact in binary32. Hello carries the game version, compared
+before everything else. There is no fallback to protocol 2.
+
+Asset-free coverage in CTest: the protocol fixtures (a 74-byte analog Input,
+Hello with the version, every invalid flag, axis and retain combination, a
+protocol 2 frame refused, Bye `version`), quantization (neutral, both
+endpoints, 1/2048 rounding, NaN and infinities, all 2,049 levels round trip,
+all 512 keyboard masks equal to protocol 2's controls), opposing pedals and
+mixed keyboard and pad resolution, session and grid tests with analog rows
+changing per window and a corrupted steering bit detected, championship and
+Fun sessions, real-process peers with analog and keyboard drivers, and the
+MCRJ1/MCRJ2 journal reader.
+
+Real game, Linux loopback peers, release build SHA-256
+`5a88885ebb4818089d8c212ba22e6b5b8742f2def86c3f4585425b8d0f11c31b`, virtual
+SDL pad on host seat 1 with partial stick and trigger:
+
+| Run | Result |
+| --- | --- |
+| Grid 2+1, host analog on | PASS, 1,400 ticks agreed, journal `3f260dfcff9b4a1b`; pad seat sent partial values in 1/1024 steps, keyboard seats exact endpoints |
+| Grid 2+1, host analog off | PASS, 1,392 ticks agreed, journal `92823004820e3fb2`; pad seat sent exact endpoints |
+| Join from game 0.4.1 (protocol 3) | Refused at Hello, guest back in the browser with "The other computer runs a different game version." |
+| 0.3.0 guest browsing a 0.4.0 host | Listed, Join disabled, "Incompatible network version." (0.3.0 wording) |
+| 0.4.0 guest browsing a 0.3.0 host | Listed, Join disabled, "Older game version (network 2)" |
+
+| Grid 4+4 humans, host pad analog | PASS, 1,424 ticks agreed, journal `265658664b4248df` |
+| Grid 2+1 with five CPUs, then offline Time Trial | PASS, 1,412 ticks agreed, journal `e4370dbe8ec67671`; offline after LAN: steering 0.626599, throttle 0.709629 at tick 498, identical to the protocol 2 build |
+| Packaged Linux host with pad, packaged Windows guest under Wine 11.23 | PASS, 1,396 ticks agreed, journal `c035942dc972b730` |
+
+Journal prefixes are SHA-256 over the shared journal records, which every
+peer must match record for record. Every PASS run met the normal opening
+timing policy. The Wine run used the packaged Linux game
+`07d715e7…` and Windows game `6a1c5c33…` from
+`make-upgrade-releases.sh`, in a private namespace with no network, a
+private Xvfb with an enforced cookie and no host audio. An earlier 4+4 run
+under concurrent package compilation failed the timing limit (63.7 Hz, p95
+200.6 ms) and is not counted. Wine is not native Windows; no native Windows
+LAN run was made for protocol 3.
+
+**Differential policy.** The offline input path, the simulation and the
+CPU code did not change. The offline Time Trial after LAN reproduced the
+protocol 2 build's values exactly, and keyboard commands are bit-identical
+to protocol 2's controls (all 512 masks, CTest). The original-replay
+comparison (`--case replay --reference`, `lan_differential`) feeds verified
+original DirectPlay captures through `command_from_mask`; no verified
+original paired capture is present in this checkout, so that comparison was
+**not run and is unverified** for protocol 3. The original game has no
+analog LAN, so analog commands have no original reference; peer agreement
+of shared state above is the check. The state oracle was not rerun because
+no covered offline state changed.
+
+### Classic saves in Enhanced
+
+`--progress classic` (only with `--experience enhanced`) opens the Classic
+save; the launcher passes it only when *Share Classic* is chosen and the
+selected game advertises `classic-progress`. Separate remains the default for
+missing, older and new settings; an unknown or malformed value blocks Play.
+Covered in CTest: settings parse, format, round trip, unknown and malformed
+values, refusal to overwrite an unknown choice, session and unused save paths,
+the build-info capability, and in the launcher model: default after an update,
+Play arguments for both choices, persistence, no copying when switching,
+backups of both saves on a version switch, refusal on a game without the
+capability, restore of the shared save leaving the Enhanced save alone,
+and return to the untouched Enhanced save. The real game (`enhanced_gamepad.py
+--case shared`) wrote Classic progress from Enhanced with sharing, read it
+back in Classic, and reopened the untouched Enhanced save with separate
+progress; `--progress` without Enhanced, with an Enhanced `--profile`, or
+with an unknown value exits with status 2 before any window.
+
+### Standalone update from 0.3.0
+
+The released 0.3.0 updater already supports a paired launcher and game
+update. Investigation found one defect: the 0.3.0 installer re-serializes the
+game manifest with a formatter that predates the feature list, and records
+the version without features, so 0.4.0 would have looked Classic-only and
+*Check everything* would have reported damage. Launcher 0.4.0 now restores
+the list once from the verified retained package (model test, with a mutant
+check that fails without the fix). Release packaging now sets each game's
+minimum launcher to its own version.
+
+`packaging/make-upgrade-releases.sh` builds the v0.3.0 tag and this source
+with disposable keys; `launcher_e2e.py --suite standalone-update` then
+installs 0.3.0 with its own setup program and drives its own launcher:
+
+| Desktop | Result |
+| --- | --- |
+| Linux packages, X11 (`mcr-desktop:24.04`) | ALL PASSED, 33 checks |
+| Windows packages under Wine 11.23 (`mcr-desktop:wine`) | ALL PASSED, 34 checks |
+
+Checked in both: 0.3.0 refuses a correctly signed feed whose package bytes
+were altered; a 0.4.x launcher that cannot start returns to 0.3.0 and
+cancels the pending game; the Classic save is untouched by both failures; the
+0.3.0 launcher then finds 0.4.0, hands over to launcher 0.4.0, which switches
+the game; the feature list is restored in the record and the manifest;
+the Classic save and marker are byte-identical and backed up from 0.3.0; no
+Enhanced save or preference is created; Play shows "Progress: Classic";
+Enhanced defaults to separate progress and starts a fresh save; *Share
+Classic* persists, Saves shows "Classic progress (shared)", Play opens the
+Classic save and leaves the Enhanced save; *Separate* reopens the untouched
+Enhanced save; offline rollback to 0.3.0 plays Classic, and the return keeps
+both saves; the originals keep their canonical hashes.
+
+**Limits.** The old launcher was rebuilt from the v0.3.0 tag with test
+trust, because the published 0.3.0 trusts only the production root and the
+live feed; this checks its updater code, not the published bytes, which are
+identified by `build/mcre-01/legacy/a` and the signed feed. The
+[release-time check](RELEASING.md#updates-from-the-previous-release) with the
+published download on the experimental channel and on native Windows has not
+been run: no release or feed was published or changed. Unreachable and
+expired feeds are covered by the main suite for the current launcher, not
+re-run against 0.3.0 here.
 
 ## Packages and platforms
 
@@ -774,7 +898,11 @@ python3 -m analysis.qa_harness.lan_application --case grid --seats 21 \
 ```
 
 Add `--computers 5 --offline` to fill the grid and check that proportional
-driving resumes in Time Trial. To use a different client, add
+driving resumes in Time Trial. Add `--host-analog off` to check that a pad
+with analog switches off sends digital commands. `enhanced_gamepad.py --case
+shared` runs the save-choice launches. For the LAN version checks, build a
+second game with `-DMCR_GAME_VERSION=0.4.1` and run `--case release
+--guest-exe` with it, and `--case incompatible --guest-exe` with a 0.3.0 game. To use a different client, add
 `--guest-exe "$CLIENT"`. For a Windows
 client, pass the [Wine wrapper](QA-HARNESS.md#windows-peers-under-wine-mcr-18)
 as the client and add `--wine guest`. Only the Linux host loads the virtual

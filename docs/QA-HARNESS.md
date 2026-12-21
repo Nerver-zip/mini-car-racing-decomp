@@ -180,14 +180,27 @@ For a controller on the Linux host, build the
 [SDL virtual gamepad](MCRE-01-REPORT.md#reproducing-the-checks) and run
 the grid test with the same partial stick and trigger inputs online and
 offline. The first host seat uses the pad, the other seats use the keyboard.
-The test checks the digital commands on both peers and requires fractional
-steering and throttle in the host's subsequent Time Trial. The guest can
+With `--host-analog on` (the default) the test requires partial protocol 3
+commands in 1/1024 steps for the pad seat, with the same values in both
+peers' consumed windows, and exact digital commands for keyboard seats. With
+`--host-analog off` the host's analog switches are off and the pad seat must
+send exact endpoints. The host's subsequent Time Trial must again show
+fractional steering and throttle (or digital ones when off). The guest can
 also be a [Windows build under Wine](#windows-peers-under-wine-mcr-18).
 
 ```sh
 python3 analysis/scripts/mcr-frontend-scenario.py --lan --case grid --seats 21 \
   --computers 5 --offline --host-gamepad analysis/raw/mcre-01/virtual-gamepad.so
+python3 -m analysis.qa_harness.lan_application --case grid --seats 21 \
+  --host-gamepad analysis/raw/mcre-01/virtual-gamepad.so --host-analog off
 ```
+
+`--case release --guest-exe OTHER` joins a session from a build of the same
+protocol but another game version (for example
+`cmake --preset release -B build/v041 -DMCR_GAME_VERSION=0.4.1`). The guest
+must return to the browser with "The other computer runs a different game
+version." and never reach the lobby. `--case incompatible` does the same with
+a build of another protocol, which the browser refuses before Join.
 
 Run the complete native matrix by group. `--list` prints each command,
 `--only` selects individual diagnosis rows. A filtered run cannot cover
@@ -269,7 +282,7 @@ notice on the guest. The guest's own OK must bring it to Main with no
 notice while the host stays on Game Over; the host's OK must then bring
 it to Main with no notice, and neither peer may keep a socket. `season` plays all 80 races to the ending
 on both machines. Every race compares the classified journal round
-with the peers' MCRJ1 journals: course, roster, accounts, ticks,
+with the peers' MCRJ2 journals: course, roster, accounts, ticks,
 awards and cumulative rating.
 
 For a **separate** strict comparison use one completed, verified original
@@ -286,8 +299,9 @@ Set `native` to the printed native application directory. See the
 The comparison reports per-field mismatches, first unequal bits and
 maximum absolute errors. Results and rating masks check bright pixels in
 the row areas. They cannot establish full-screen equivalence. A matching
-MCRJ1 journal requires the same ordered state and awards on all native
-peers. MCRJ1 records local input offers, consumed windows, shared state,
+MCRJ2 journal (MCRJ1 before protocol 3) requires the same ordered state
+and awards on all native peers. It records local input offers, consumed
+windows with each row's flags, steering and throttle, shared state,
 contacts, per-tick checkpoints and final receipts. Input times and
 render counts remain local. Truncated rows, missing windows, unowned
 commands and duplicate awards fail the reader.
@@ -4167,6 +4181,16 @@ game with a virtual SDL gamepad only. `--suite image --iso IMAGE` (X11) gives
 the container a copy of the disc image and no disc: setup refuses broken
 images, takes the good one through the system's file dialog (Zenity, or Wine's
 own), installs and repairs from it, and the game then plays without it.
+`--suite standalone-update` takes the folder from
+`packaging/make-upgrade-releases.sh` (A from the v0.3.0 tag, B from this
+source, both with test keys): the 0.3.0 setup installs A, the 0.3.0
+launcher refuses an altered B package and returns from a B launcher that
+cannot start, then updates to B by itself. The new launcher must restore the
+feature list, keep the Classic save byte for byte, default to separate
+Enhanced progress, open the Classic save only after *Share Classic*, reopen
+the untouched Enhanced save after *Separate*, and go back to 0.3.0 offline.
+See [RELEASING.md](RELEASING.md#updates-from-the-previous-release) for the
+check with the published download.
 `--keep` leaves the resulting installation in the output folder.
 
 For the Windows packages, build the desktop image with `--build-arg WINE=1`

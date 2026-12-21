@@ -125,11 +125,18 @@ devices produce no input. Keyboard controls remain available. Any assigned
 player can navigate the shared menus. After reconnecting or switching back
 to the game, release any held controls before using them again.
 
-**LAN races use digital commands** even if you enable both analog switches.
-Controller navigation, weapons and local vibration still work. Classic and
-Enhanced use the same [LAN compatibility checks](../formats/NATIVE-LAN.md).
-Both computers need matching rules, protocol and arithmetic. Your analog
-settings resume for offline driving.
+**LAN races carry proportional controls.** Each computer sends its drivers'
+steering and throttle as values in 1/1024 steps, and every computer,
+including the sender, drives with the transmitted value. Your own switches
+still decide what you send: with **Analog steering** or **Analog throttle
+and brake** off, your controller sends full-scale directions, as offline.
+Keyboard drivers always send exact digital values, so keyboards, digital
+controllers and analog controllers can share one race. Weapons, controller
+navigation and local vibration work as offline. Classic and Enhanced use the
+same [LAN compatibility checks](../formats/NATIVE-LAN.md): every computer
+needs the same game version, rules and arithmetic. A different version is
+listed but refused when you join, with "The other computer runs a different
+game version." Version 0.3.0 and earlier cannot join a 0.4.0 race.
 
 ## Saves and older versions
 
@@ -143,6 +150,39 @@ assignments. Your drivers stay where they are. If you edit settings after
 a read error, the launcher keeps a copy of malformed JSON under
 `enhancements.json.invalid` with a numeric suffix if needed. Settings from
 a newer, incompatible launcher stay read-only.
+
+### Sharing Classic progress
+
+Under **Experience**, **Enhanced progress** chooses which save Enhanced
+opens. **Separate** is the default, also for players who updated from an
+earlier version and for settings without this choice. **Share Classic**
+makes Enhanced open the Classic `AsphaltDuell.ini`: drivers, records and
+Championships made in either experience then appear in both. The choice is
+stored as `"progress": "classic"` or `"separate"` in `enhancements.json`.
+
+- Switching copies, merges, migrates and deletes nothing. Your separate
+  Enhanced save stays as you left it. Choose **Separate** to open it again.
+- **Play** names the save before you start ("Enhanced · Classic progress"),
+  and **Saves** shows "Save in use". Backups and restore act on the save in
+  use: while sharing, restoring a backup replaces the Classic save and leaves
+  the Enhanced save alone.
+- Every version change backs up both saves, whichever one Enhanced uses.
+- The game checks the schema marker of the save it actually opens, and it
+  refuses to open the Classic save under the Enhanced folder's name (or the
+  reverse) through a custom path or link.
+- If the choice cannot be read (an unknown value or a malformed file), Play
+  stays off until you choose an experience again. The launcher never falls
+  back to another save by itself.
+- An older game version cannot share. The launcher then explains why Play is
+  unavailable instead of opening the separate save. Choose **Separate** or
+  select a version that supports sharing.
+
+Starting the game directly follows the same contract. `--experience
+enhanced` opens the separate save, and `--experience enhanced --progress
+classic` opens the Classic save. The game never reads the preference file
+to choose a save. `--progress` without `--experience enhanced`, an unknown
+value, or a custom `--profile` with Enhanced is refused before any window
+opens.
 
 Select the intended experience before opening **Saves**. When moving to
 another computer, keep both folders and their markers together. An older

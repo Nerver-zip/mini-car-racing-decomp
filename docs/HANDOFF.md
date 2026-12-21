@@ -11,13 +11,21 @@ tags:
 
 # Project handoff
 
-**MCRE-01** adds optional gamepads, analog driving and vibration for 0.4.0.
-Classic is the default and uses the pre-Enhanced `v0.3.0` save location.
-Enhanced has separate progress. See the [validation report](MCRE-01-REPORT.md),
-[player guide](ENHANCED.md),
+**MCRE-01** adds optional gamepads, analog driving and vibration for 0.4.0
+(draft PR #34). Classic is the default and uses the pre-Enhanced `v0.3.0`
+save location. Enhanced has separate progress by default and can share the
+Classic save by explicit choice. LAN [protocol 3](../formats/NATIVE-LAN.md)
+carries quantized analog commands and refuses another game version at
+Hello. The 0.3.0 launcher updates to 0.4.0 by itself; launcher 0.4.0 restores
+the feature list that the 0.3.0 installer drops. See the
+[validation report](MCRE-01-REPORT.md), [player guide](ENHANCED.md),
 [feature architecture](decisions/0005-ENHANCED.md) and
-[driving measurements](../analysis/evidence/MCRE-01-DRIVING.md).
-Keep the LAN command digital until a negotiated protocol supports analog input.
+[driving measurements](../analysis/evidence/MCRE-01-DRIVING.md). Open items
+before the 0.4.0 tag: native Windows checks, the release-time update
+check from the real 0.3.0 download on the experimental channel
+([RELEASING.md](RELEASING.md#updates-from-the-previous-release)), and the
+original-replay LAN comparison for protocol 3, which needs a verified
+original paired capture that this checkout lacks.
 
 **The first public release, 0.3.0, is published** (2026-12-19) and the
 repository is public. [RELEASING.md](RELEASING.md) is the

@@ -7,12 +7,19 @@ launcher are released together under one number.
 
 Choose Classic or Enhanced in the launcher. Enhanced adds optional controller
 support, analog steering, analog throttle and brake, and vibration. Classic
-keeps your existing drivers and records. Enhanced starts with its own saves.
+keeps your existing drivers and records. Enhanced starts with its own saves,
+or shares your Classic progress if you choose.
 
 - Assign up to four controllers, remap controls, adjust deadzones and test
   vibration in the launcher.
-- LAN races use digital commands for all players. Proportional controls are
-  available in local races.
+- LAN races carry proportional steering, throttle and brake. Keyboard and
+  controller players can race together.
+- All LAN players need the same game version. Version 0.3.0 cannot join a
+  0.4.0 race, and the game says so when you try.
+- **Enhanced progress** under Experience: keep Enhanced separate (the
+  default) or share the Classic save. Switching copies and deletes nothing.
+- The 0.3.0 launcher finds this version by itself. Your original files and
+  Classic progress are kept.
 - Vibration and trigger support depend on your controller and its driver.
 
 ## 0.3.0
