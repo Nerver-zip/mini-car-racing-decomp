@@ -41,6 +41,8 @@ RaceWorld::RaceWorld(DriveScene &drive, hd::ArtStore &art)
                               render::kNativeSmokeNoiseRows, 1,
                               std::as_bytes(std::span(viewer_.smoke_noise_table)), true});
     noise_.smooth = true;
+    // All effects are one entry. Loading it at the first lamp or smoke would hold up that frame.
+    (void)art_.effect_bank(0U);
     const auto &sprites = viewer_.sprites;
     if (sprites.homing_mesh) projectiles_[1] = part_mesh(*sprites.homing_mesh);
     if (sprites.missile_mesh) projectiles_[3] = part_mesh(*sprites.missile_mesh);

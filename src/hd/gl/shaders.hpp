@@ -55,11 +55,28 @@ vec4 cubic(sampler2D t, vec2 uv, float b, float c) {
     return sum;
 }
 
+// Catmull-Rom from nine filtered reads: neighbours of one sign share a read.
+vec4 enlarged(vec2 uv) {
+    if (uMode == 9) return clamp(cubic(uTex, uv, 0.0, 0.5), 0.0, 1.0); // may not read beyond bounds
+    vec2 size = vec2(textureSize(uTex, 0));
+    vec2 p = uv * size, at = floor(p - 0.5) + 0.5, f = p - at;
+    vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
+    vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f)), middle = 1.0 - w0 - w3;
+    vec2 a = (at - 1.0) / size, b = (at + w2 / middle) / size, c = (at + 2.0) / size;
+    vec4 sum = (textureLod(uTex, vec2(a.x, a.y), 0.0) * w0.x + textureLod(uTex, vec2(b.x, a.y), 0.0) * middle.x +
+                textureLod(uTex, vec2(c.x, a.y), 0.0) * w3.x) * w0.y;
+    sum += (textureLod(uTex, vec2(a.x, b.y), 0.0) * w0.x + textureLod(uTex, vec2(b.x, b.y), 0.0) * middle.x +
+            textureLod(uTex, vec2(c.x, b.y), 0.0) * w3.x) * middle.y;
+    sum += (textureLod(uTex, vec2(a.x, c.y), 0.0) * w0.x + textureLod(uTex, vec2(b.x, c.y), 0.0) * middle.x +
+            textureLod(uTex, vec2(c.x, c.y), 0.0) * w3.x) * w3.y;
+    return clamp(sum, 0.0, 1.0);
+}
+
 vec4 sampleArt(vec2 uv) {
     vec2 size = vec2(textureSize(uTex, 0));
     if (uFilter == 0) return textureLod(uTex, (floor(uv * size) + 0.5) / size, 0.0);
     if (uFilter == 1) return textureLod(uTex, uv, 0.0);
-    if (uFilter == 2) return clamp(cubic(uTex, uv, 0.0, 0.5), 0.0, 1.0);
+    if (uFilter == 2) return enlarged(uv);
     if (uFilter == 4) {        // square original pixels with one smooth output pixel between them
         vec2 p = uv * size, w = clamp(fwidth(p), 1e-4, 1.0);
         vec2 at = floor(p) + clamp((fract(p) - 0.5) / w + 0.5, 0.0, 1.0);
@@ -71,7 +88,7 @@ vec4 sampleArt(vec2 uv) {
     if (uFilter == 5) return texture(uTex, uv);
     vec2 dx = dFdx(uv), dy = dFdy(uv);
     // Samples of an enlarged picture would only blur it. Cubic keeps its detail.
-    if (max(length(dx * size), length(dy * size)) < 1.0) return clamp(cubic(uTex, uv, 0.0, 0.5), 0.0, 1.0);
+    if (max(length(dx * size), length(dy * size)) < 1.0) return enlarged(uv);
     return 0.25 * (texture(uTex, uv + 0.125*dx + 0.375*dy, -1.0) +
                    texture(uTex, uv - 0.375*dx + 0.125*dy, -1.0) +
                    texture(uTex, uv - 0.125*dx - 0.375*dy, -1.0) +
