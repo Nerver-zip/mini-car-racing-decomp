@@ -584,30 +584,23 @@ void Pages::home() {
                                       model_.enhancements.experience == app::Experience::enhanced &&
                                       !model_.supports_enhanced();
     const bool can_play = model_.can_play();
-    std::string detail;
+    // Only a reason why Play is off. The list below names version, experience and save.
+    const char *blocked = nullptr;
     if (!ready)
-        detail = "Repair it first";
+        blocked = "Repair it first";
     else if (!model_.launcher_problem().empty())
-        detail = "A newer launcher is needed";
+        blocked = "A newer launcher is needed";
     else if (enhanced_unavailable)
-        detail = "Enhanced needs a newer game version";
+        blocked = "Needs a newer game version";
     else if (!model_.save_choice_problem().empty())
-        detail = "Choose an experience first";
+        blocked = "Choose an experience first";
     else if (model_.shares_classic_progress() && !model_.supports_shared_progress())
-        detail = "This version cannot share Classic progress";
-    else {
-        // Name the save before launch, not only the experience.
-        detail = model_.enhancements.experience == app::Experience::classic
-                     ? "Classic · version "
-                     : (model_.shares_classic_progress() ? "Enhanced · Classic progress · version "
-                                                         : "Enhanced · version ");
-        detail += model_.installation()->record().game.active;
-    }
+        blocked = "Needs a newer game version";
     if (focus_ && ready) {
         ImGui::SetKeyboardFocusHere();
         focus_ = false;
     }
-    if (play_button("PLAY", detail.c_str(), can_play, {button_width_, button_height}))
+    if (play_button("PLAY", blocked, can_play, {button_width_, button_height}))
         model_.play();
     ImGui::SetCursorPos({left, hero + button_height * 0.38F + px(22)});
     ImGui::BeginChild("below", {area.x - 2 * left, 0},
