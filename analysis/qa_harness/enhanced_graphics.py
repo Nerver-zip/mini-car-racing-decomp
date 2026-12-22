@@ -139,6 +139,18 @@ def run_scenario(name: str, exe: Path) -> Path:
     return out
 
 
+def pictures(name: str, first: Path, second: Path) -> list[tuple[float, str]]:
+    """Difference of every picture of a scenario, the largest first."""
+    steps = json.loads((ROOT / f"analysis/qa_harness/scenarios/frontend-{name}.json").read_text())
+    frames = {f.name for out in (first, second) for f in out.glob("race*_*.ppm")}
+    # A live screen shot of a race is taken by the clock, so its race tick varies.
+    # Where frames are saved at exact ticks, those are compared instead.
+    live = {f"{step['capture']}.bmp" for step in steps["steps"]
+            if step.get("screen_capture")} if frames else set()
+    names = frames | {f.name for f in second.glob("*.bmp")} - live
+    return sorted(((difference(first / n, second / n), n) for n in names), reverse=True)
+
+
 def menus(args: argparse.Namespace) -> bool:
     from analysis.qa_harness.classic_regression import compare
     good = True
@@ -151,8 +163,8 @@ def menus(args: argparse.Namespace) -> bool:
             try:
                 first, second = run_scenario(name, args.exe), run_scenario(name, enhanced)
                 mismatches = compare(first, second)["mismatches"]
-                worst = max((difference(first / picture.name, picture), picture.name)
-                            for picture in second.glob("*.bmp"))
+                mismatches.pop("race", None)  # race frames are pictures too
+                worst = pictures(name, first, second)[0]
             except (RuntimeError, ValueError, OSError) as error:
                 print(f"{name}: FAILED {error}", flush=True)
                 good = False

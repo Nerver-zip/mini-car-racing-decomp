@@ -1780,7 +1780,8 @@ three. The first two pictures may differ in at most `--limit` percent of
 pixels, which covers rounding along car edges and in smoke. `menus` runs a
 frontend scenario from `analysis/qa_harness/scenarios` in Classic and on whole
 pixels, on a private Xvfb display. Its screen states, sounds and save must be
-equal. Without local game data the tool prints `SKIP` and exits with 77.
+equal. If the scenario saves race frames at exact ticks, those are compared and
+its race screen shots are not, because the clock decides their tick. Without local game data the tool prints `SKIP` and exits with 77.
 Pictures go to `analysis/raw/enhanced-graphics` and to the scenario runner's
 folder.
 
