@@ -19,8 +19,10 @@ frames are byte-identical to the build before it. Start with the
 [plan and coverage matrix](MCRE-02-PLAN.md), then the
 [validation report](MCRE-02-REPORT.md) and the [player guide](GRAPHICS.md).
 **Compare with the original in Classic at 640x480 only** (`AGENTS.md`). Open
-items: native Windows, graphics cards other than an Intel Iris Xe, and a LAN
-race between two computers with Enhanced graphics. The game's `src/hd` builds
+items: Enhanced pictures on native Windows, graphics cards other than an Intel
+Iris Xe, and a LAN race between two physical computers. The state oracle is
+certified (148 of 148) with `--root analysis/raw/qa-harness/recapture-mcre02`,
+the recordings made on 2026-12-22. The older ones lack their runner logs. The game's `src/hd` builds
 without a display; its race and menu parts are in `src/app/race/hd` and
 `src/app/frontend/hd`.
 

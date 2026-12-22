@@ -101,7 +101,7 @@ Measured or read from this repository on 2026-12-22.
 | 4 | Generator and cache | All categories, cancel, resume, invalidation and damage are tested | Done: 299 files, all current |
 | 5 | Quality per category | Every course, car and skin is reviewed in the game | Done |
 | 6 | Features, launcher, settings | Generation and choices work from the launcher | Done on Linux |
-| 7 | Packaging and licences | Linux and Windows packages build; every shipped part has a licence | Done; native Windows not run |
+| 7 | Packaging and licences | Linux and Windows packages build; every shipped part has a licence | Done; tests also pass on native Windows |
 | 8 | Performance and full validation | Measurements, Classic regression and evidence are complete | See the [report](MCRE-02-REPORT.md) |
 
 ## Coverage matrix

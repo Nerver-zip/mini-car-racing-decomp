@@ -30,11 +30,11 @@ Classic: same scene, same positions, same moment.
 | Question | Answer | Evidence |
 | --- | --- | --- |
 | Is Classic unchanged? | Yes. 109 race frames and nine state traces are byte-identical to the build before this work. | [Classic](#classic-is-unchanged) |
-| Does Enhanced change the simulation? | No difference found in any compared race, screen state, sound request or save. No simulation source file changed. | [Simulation](#enhanced-does-not-change-the-race) |
+| Does Enhanced change the simulation? | No. The state oracle is certified against the original, and no compared race, screen state, sound request or save differs. No simulation source file changed. | [Simulation](#enhanced-does-not-change-the-race) |
 | Is everything covered? | Every archive entry has a treatment. 35 league courses, 5 Moon courses, 11 Fun worlds, 104 cars and every menu state were looked at in Full HD. | [Coverage](#coverage) |
 | Is it at least as good as the proof of concept? | Same detail at the same moments (8.39 against 8.44), less shimmer (0.89 against 1.17), a third of the storage. | [Quality](#quality-against-the-proof-of-concept) |
 | What does it cost? | A median of 2.3 ms per frame in Full HD on an integrated graphics card, and 5.8 GB for all artwork. | [Cost](#cost) |
-| Does it ship? | Linux and Windows packages build with the generator and all licence texts. | [Packages](#packages-and-platforms) |
+| Does it ship? | Linux and Windows packages build with the generator and all licence texts, and the tests pass on native Windows. | [Packages](#packages-and-platforms) |
 
 ## Classic is unchanged
 
@@ -59,14 +59,14 @@ Observed on the final code against the commit before MCRE-02 (`01f1fd8`):
 
 - No file under `src/simulation` or `include/mcr/simulation` changed. Drawing
   reads the state.
-- **State oracle** on `3e26216`, against recordings of the original game: no
-  divergence, but **not certified**. The certification profile completed and
-  passed 52 of 148 cases. The other 96 were refused because the runner logs that
-  prove the display isolation of the recordings are gone from this computer
-  (removed on 2026-12-21, before this work). A diagnosis outside the harness that
-  skipped only that check compared 65 of them, also without divergence. The
-  last 31, Championship ledgers and leagues, lack their click logs as well.
-  Certifying again needs new recordings of the original.
+- **State oracle**, against recordings of the original game: **certified**. On
+  `1c1f252` the unfiltered certification profile passed all 148 cases, strict
+  repeats included, with 0 invalid and 0 diverged (`certified=true`).
+  The runner logs of the older recordings had been removed from this computer on
+  2026-12-21, so the 149 recordings that need them were made again on 2026-12-22
+  with the canonical game, each in its own isolated run. The four observer
+  builds have the same SHA-256 as those of the older recordings. Three runs missed
+  a timed menu click, never reached a race, and were repeated.
 - **League courses.** Laps with the autopilot on all 35 courses gave 2,401 equal
   simulation rows each in Classic, on whole original pixels and in Full HD.
 - **Other modes.** An eight-car Versus race, split screen with two, three and four
@@ -74,11 +74,19 @@ Observed on the final code against the commit before MCRE-02 (`01f1fd8`):
 - **Widescreen.** The visible width is not an input of the simulation. The
   eight-car race is identical with and without it.
 - **LAN.** A Classic host and an Enhanced guest raced twice (3,943 and 1,460
-  ticks, 195 contacts between cars). Both computers agreed on every tick. This ran
-  as two processes on one computer with software OpenGL. There, Enhanced
-  held 118 of 120 ticks per second but missed one of the four timing limits of the
-  test: the 99th percentile of waiting was 103 to 115 ms, and 100 ms is allowed.
-  Classic passes. With a graphics card, the timing of a LAN race was not measured.
+  ticks, 195 contacts between cars). Both computers agreed on every tick. With both
+  peers drawing on the Iris Xe in Full HD, in two network namespaces joined by a
+  virtual cable, all four timing limits of the test hold:
+
+  | Host and guest | Ticks per second | 99th percentile of waiting (limit 100 ms) |
+  | --- | --- | --- |
+  | Classic and Classic | 120.1 and 120.0 | 0 and 0 ms |
+  | Classic and Enhanced | 120.2 and 120.0 | 36 and 0 ms |
+  | Enhanced and Enhanced | 120.0 and 120.0 | 0 and 0 ms |
+
+  With software OpenGL instead, Enhanced held 118 ticks per second and waited 103
+  to 115 ms, over that limit. A computer without a graphics card should host or
+  join LAN races in Classic.
 
 ### Same picture on whole pixels
 
@@ -236,21 +244,24 @@ licence of the network weights. The packages contain no original or generated ar
   container, on the processor. 49 of 57 files equal those of the graphics
   card, 8 differ by rounding.
 - **Windows, under Wine:** the packaged game named its device, made, listed and
-  removed the race group (48 equal, 9 by rounding). The Windows and Linux builds
-  of `65c7aff` drew identical Enhanced frames at three moments; later commits
-  changed only what happens when drawing fails. All 136 headless tests pass. Two
-  new ones failed at first because the tests deleted a file they still had open.
+  removed the race group (48 equal, 9 by rounding). The Windows and Linux viewers
+  of `1c1f252` drew identical Enhanced frames at three moments of a race.
+- **Native Windows** (Windows Server 2025, [CI run 51108724588](https://github.com/Nerver-zip/mini-car-racing-decomp/actions/runs/51108724588)
+  on `e5159b1`): the native build passed its 225 tests, where those that need the
+  original game skip themselves. All 136 tests of the cross-built bundle passed
+  under PowerShell 5.1 and 7, and the packaged game and launcher start. Two new
+  tests had failed on Windows before, because they deleted a file they still
+  had open. Ubuntu 26.04 and Fedora 43 passed in the same run.
 - **Settings of older versions** keep working; the four features are new keys.
 
 ## Not checked
 
-- **Native Windows, and any graphics card other than the Iris Xe** (Mesa) and
-  Mesa's software renderer. Windows programs ran under Wine.
+- **Enhanced pictures on native Windows, and any graphics card other than the Iris
+  Xe.** The Windows machines of the CI have neither the original game nor a
+  graphics card.
 - A visible window on a real desktop, a physical second monitor and hand-driven
   play. Runs used private displays.
-- LAN between two computers with Enhanced on one of them.
-- 31 Championship cases of the state oracle, and its certification, as explained
-  [above](#enhanced-does-not-change-the-race).
+- LAN with Enhanced between two physical computers.
 - The German version of the game, which is outside the project's scope. Its
   banners are made, but no player sees them.
 
