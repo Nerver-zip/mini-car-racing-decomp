@@ -246,8 +246,8 @@ licence of the network weights. The packages contain no original or generated ar
 - **Windows, under Wine:** the packaged game named its device, made, listed and
   removed the race group (48 equal, 9 by rounding). The Windows and Linux viewers
   of `1c1f252` drew identical Enhanced frames at three moments of a race.
-- **Native Windows** (Windows Server 2025, [CI run 51108724588](https://github.com/Nerver-zip/mini-car-racing-decomp/actions/runs/51108724588)
-  on `e5159b1`): the native build passed its 225 tests, where those that need the
+- **Native Windows** (Windows Server 2025, [CI run 51187832743](https://github.com/Nerver-zip/mini-car-racing-decomp/actions/runs/51187832743)
+  on `4316766`): the native build passed its 225 tests, where those that need the
   original game skip themselves. All 136 tests of the cross-built bundle passed
   under PowerShell 5.1 and 7, and the packaged game and launcher start. Two new
   tests had failed on Windows before, because they deleted a file they still
