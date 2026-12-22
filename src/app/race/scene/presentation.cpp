@@ -169,8 +169,10 @@ void DriveScene::render_player_view(std::size_t subject_row,
 }
 
 void DriveScene::render_frame(std::uint64_t rendered_tick, bool present_frame) {
+    frame_times.begin();
     if (picture) {
         picture->render(rendered_tick);
+        frame_times.drawn();
         for (auto &capture : drive_captures) {
             if (capture.captured || rendered_tick < capture.tick) continue;
             int width{}, height{};
@@ -182,6 +184,7 @@ void DriveScene::render_frame(std::uint64_t rendered_tick, bool present_frame) {
                       << '\n';
         }
         if (present_frame) picture->present();
+        frame_times.shown();
         return;
     }
     viewer.fit_frame_to_window();
@@ -196,6 +199,7 @@ void DriveScene::render_frame(std::uint64_t rendered_tick, bool present_frame) {
         update_versus_opponents();
         viewer.renderer.draw(viewer.camera, viewer.frame);
     }
+    frame_times.drawn();
     if (!split && std::getenv("MCR_DEBUG_ARROW_DUMP") != nullptr) {
         const auto vehicle_pixels = viewer.renderer.read_geometry_coverage_pixels(
             static_cast<int>(viewer.course.raster.width),
@@ -223,6 +227,7 @@ void DriveScene::render_frame(std::uint64_t rendered_tick, bool present_frame) {
                   << " actual_tick=" << rendered_tick << " path=" << capture.path.string() << '\n';
     }
     if (present_frame) viewer.renderer.present();
+    frame_times.shown();
 }
 
 void DriveScene::report_captures_and_timings() const {

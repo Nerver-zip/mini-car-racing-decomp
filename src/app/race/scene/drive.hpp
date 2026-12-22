@@ -2,6 +2,7 @@
 
 #include "effects.hpp"
 #include "fleet.hpp"
+#include "frame_times.hpp"
 #include "hud.hpp"
 #include "race/viewer.hpp"
 
@@ -97,6 +98,7 @@ struct DriveScene {
     std::vector<DriveCaptureRequest> drive_captures;
     // Draws the race in Enhanced graphics. Null in Classic.
     std::unique_ptr<RacePicture> picture;
+    FrameTimes frame_times;
 
     // QA targets use the same mesh as the local car. This is a controlled
     // fixture, not original multiplayer rendering or destruction effects.

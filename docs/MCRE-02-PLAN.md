@@ -100,36 +100,41 @@ Measured or read from this repository on 2026-12-22.
 
 ## Coverage matrix
 
-This table decides whether the work is complete. *Treatment* is a plan until the
-status says otherwise. **None of the rows is complete.** "PoC" means shown in one
-race of the proof of concept only.
+This table decides whether the work is complete. Every archive entry and both
+pictures of the program file have a row; `hd-art-catalog-local-asset` fails if
+an entry is missing from the catalogue in `src/hd/art_catalog.cpp`.
 
-| Resource | What it is | Drawn by | Planned treatment | Status |
-| --- | --- | --- | --- | --- |
-| 0-34 | League courses | Tile raster | Networks per ground type, grain restored | PoC: course 0 |
-| 35-39 | Moon courses | Tile raster | As above, mask to be tuned for lunar ground | Open |
-| 40 | Valid course, 13520x5328 with its border, that no known selector names | Direct launch only | As league courses | Open |
-| 41-51 | Fun worlds | Tile raster | As league courses | Open |
-| 52-102 | Course preview routes | Menu | Redrawn from their point data | Open |
-| 103-108 | Preview landscapes | Menu | Network | Open |
-| 110-124, 179-181 | Windows, buttons, fields, tabs, icons, garage slot and level | Menu | Edge-aware enlargement; network where it is better | Open |
-| 125-138 | Emblems and rating emblems | Menu, results | Network, alpha kept | Open |
-| 139 | Pointer animation | Menu, pause | Edge-aware enlargement | Open |
-| 140-152, 154, 157, 182-189 | Full screens and garage blueprints | Menu | Network, wide layout per screen | Open |
-| 153 | 126x79 picture | Not known | Find a consumer | Open |
-| 155, 156 | New league title, English and German | Results | Coverage enlargement | Open |
-| 158-178 | Garage items, animated | Garage | Network, same treatment for all frames | Open |
-| 198-226, 229-242 | HUD digits, labels, strips, icons, banners | Race HUD | Coverage enlargement; icons by network | PoC: part |
-| 227, 228 | Status strip and health | Race HUD | Network | PoC |
-| 243-252 | German HUD text | Not used in English play | Same treatment, decision needed | Open |
-| 253-356 | 8 car models with 13 skins | Race, menus, results | Network, grain restored, same recipe for all skins | PoC: one car |
-| 357 | Effect sprites and four projectile meshes | Race | Drawn at output size; networks only if they help | PoC: 4 banks |
-| 358, 359 | Intro and ending movies, 320x168 | Movie player | To be compared: filter only, or generated frames | Open |
-| Program file | Wheel texture, smoke noise, weapon tables, wreck meshes | Race | Wheel as car art; the rest is drawn by rule | PoC: part |
-| FONT6, FONT8 | Menu and name-tag fonts | Menu, split screen | Sharp text at output size | Open |
+*Drawn*: native at the output size. *Made*: enhanced art comes from the
+generator. *Same picture*: on whole pixels with original art, against Classic at
+640x480 (see [Validation](#validation)). *Seen*: looked at in the game at
+1920x1080 with every feature on.
 
-Resources without pictures: 109 (a table of nine triples, no picture), 190-197 and 360-424
-(audio, to be confirmed entry by entry).
+| Resource | What it is | Treatment | Drawn | Made | Same picture | Seen |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0-34 | League courses | Network for built surfaces, another for grass, rock and foliage, grain and mean colour of the original kept, mirrored past the edge | Yes | In progress | All 35 | In progress |
+| 35-39 | Moon courses | As above | Yes | In progress | All 5 | In progress |
+| 40 | Valid course that no known selector names | As above, made with the Moon group | No way to reach it | In progress | - | As a picture |
+| 41-51 | Fun worlds | As above | Yes | In progress | All 11 | In progress |
+| 52-102 | Course preview routes | Lines from their point data at the output size | Yes | Not needed | Menus | Yes |
+| 103-108 | Preview landscapes | Network | Yes | Yes | Menus | Yes |
+| 109 | Table of nine triples | No picture | - | - | - | - |
+| 110-124, 179-181 | Windows, buttons, fields, slider, checkbox, tabs, icons, garage slot and level | Network; placeholder cells cleared | Yes | Yes | Menus | Yes |
+| 125-138 | Emblems and rating emblems | Network, transparency kept | Yes | Yes | Menus | Yes |
+| 139 | Pointer animation | Network, transparency kept | Yes | Yes | Menus | Yes |
+| 140-152, 154, 157, 182-189 | Full screens and garage blueprints | Network, centred, sides filled with a soft copy | Yes | Yes | Menus | Yes |
+| 153 | 126x79 picture that no known code uses | Network, so that nothing is missing if a use is found | No use known | Yes | - | As a picture |
+| 155, 156 | New league title, English and German | Sharp edges from the stored coverage | English | Yes | Menus | English |
+| 158-178 | Garage items, animated | Network, the same recipe for every frame | Yes | Yes | Menus | Yes |
+| 198-225, 233-242 | HUD digits, labels and banners | Sharp edges from the stored coverage | Yes | Yes | Races | Yes |
+| 226-232 | Status strips, health, ammunition and equipment icons | Network | Yes | Yes | Races | Yes |
+| 243-252 | German race banners | As the English ones. Only the English game is in scope, so no player sees them | Not used | Yes | - | As a picture |
+| 253-356 | 8 car models with 13 skins | Network, grain kept, one recipe for all skins; drawn as meshes | Yes | Yes | Races, garage | All 104 |
+| 357 | 26 effect sprite banks and four projectile meshes | Soft enlargement: smoke, fire and sparks have no detail to restore | 24 banks; no use of the other two is known in the native game | Yes | Races | Yes |
+| 358, 359 | Intro and ending movies, 320x168 | Smooth scaling while they play; generated frames of these heavily compressed movies would flicker | Yes | Not needed | - | Open |
+| 190-197, 360-424 | Sounds | No picture | - | - | - | - |
+| Program file: wheel texture | One wheel for all cars | As car art | Yes | Yes | Races | Yes |
+| Program file: smoke noise, weapon tables, wreck meshes | Data the race draws from | Drawn by rule at the output size | Yes | Not needed | Races | Yes |
+| FONT6, FONT8 | Menu and name-tag fonts | Sharp edges from the stored coverage | Yes | Not needed | Menus | Yes |
 
 ## Validation
 
