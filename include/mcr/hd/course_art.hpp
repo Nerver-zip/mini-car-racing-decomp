@@ -33,7 +33,7 @@ struct CourseMask {
 
 enum class CourseColors {
     game,  // exactly the RGB565 values that the original raster shows
-    smooth // the codec's full precision, without the RGB565 rounding
+    smooth // the codec's full precision, with the local mean of `game`
 };
 
 // The ground picture of one course, cut into square pages that are decoded on
@@ -61,6 +61,7 @@ class CourseArt {
     [[nodiscard]] bool tile_covered(int column, int row) const noexcept;
     [[nodiscard]] Rgb8Image decode_game(Rect wanted);
     [[nodiscard]] Rgb8Image decode_smooth(Rect wanted);
+    [[nodiscard]] std::vector<float> decode_precise(Rect wanted);
     struct Source {
         int x, y;
         bool soft;

@@ -4,6 +4,7 @@
 #include "mcr/formats/datfile_index.hpp"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdlib>
 #include <fstream>
@@ -69,16 +70,23 @@ int main(int argc, char **argv) try {
         std::size_t covered = 0, in_pages = 0;
         for (int y = area.y + 8; y < area.y + area.height; y += 16)
             for (int x = area.x + 8; x < area.x + area.width; x += 16) covered += art.covers(x, y);
-        for (const auto &page : pages)
+        std::size_t fullest = 0, most = 0;
+        for (std::size_t i = 0; i < pages.size(); ++i) {
+            const auto &page = pages[i];
+            const auto before = in_pages;
             for (int y = page.y + 8; y < page.y + page.height; y += 16)
                 for (int x = page.x + 8; x < page.x + page.width; x += 16)
                     in_pages += art.covers(x, y);
+            if (in_pages - before > most) most = in_pages - before, fullest = i;
+        }
         check(covered == in_pages && covered > 0, name + "pages miss covered ground");
 
-        // One page stands for the rest. Naming a course checks all of them.
+        // The page with the most ground stands for the rest. Naming a course
+        // checks all of them.
         double worst_ms = 0.0, difference = 0.0;
+        std::array<double, 3> drift{};
         std::size_t compared = 0;
-        for (auto at = argc > 2 ? 0U : pages.size() / 2U; at < pages.size();
+        for (auto at = argc > 2 ? 0U : fullest; at < pages.size();
              at += argc > 2 ? 1U : pages.size()) {
             constexpr int m = hd::CourseArt::page_margin;
             const auto &page = pages[at];
@@ -106,13 +114,22 @@ int main(int argc, char **argv) try {
                       name + "mask coverage");
                 if (!art.covers(x, y)) continue;
                 check(as_565(&game.rgb[i * 3U]) == pixels[i], name + "original colours differ");
-                for (std::size_t c = 0; c < 3U; ++c)
-                    difference += std::abs(game.rgb[i * 3U + c] - smooth.rgb[i * 3U + c]);
+                for (std::size_t c = 0; c < 3U; ++c) {
+                    const int change = smooth.rgb[i * 3U + c] - game.rgb[i * 3U + c];
+                    difference += std::abs(change), drift[c] += change;
+                }
                 compared += 3U;
             }
         }
         const double mean = compared ? difference / static_cast<double>(compared) : 0.0;
         check(mean < 6.0, name + "precise colours drift from the original: " + std::to_string(mean));
+        check(compared > 0U, name + "no ground was compared");
+        // Less than half a step of 8-bit colour. It cannot be zero: colours
+        // that would fall below black or above white are cut off.
+        for (const auto sum : drift)
+            check(std::abs(sum * 3.0 / static_cast<double>(compared)) < 0.5,
+                  name + "the mean colour changed by " +
+                      std::to_string(sum * 3.0 / static_cast<double>(compared)));
         std::cout << name << area.width << 'x' << area.height << " pages=" << pages.size()
                   << " open_ms=" << open_ms << " mask_ms=" << mask_ms
                   << " worst_page_ms=" << worst_ms << " smooth_difference=" << mean << '\n';

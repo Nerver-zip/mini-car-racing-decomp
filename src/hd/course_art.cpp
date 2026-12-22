@@ -16,6 +16,7 @@ constexpr int tile = 16;
 constexpr int visibility_cell = 32;
 constexpr int page_reach = 14;             // tiles around covered ground that get a page
 constexpr int soften = 9;                  // three standard deviations of the edge blur
+constexpr int color_reach = 6;             // of each of two passes that level the colour
 constexpr std::size_t cached_tiles = 16384; // about 12 MB of decoded coefficients
 
 constexpr std::size_t offset(int width, int x, int y) noexcept {
@@ -133,8 +134,64 @@ Rgb8Image CourseArt::decode_game(Rect wanted) {
 }
 
 // The tile codec stores YIQ samples with 8 fractional bits and half-resolution
-// chroma. The original drops both on the way to RGB565; this keeps them.
+// chroma. The original drops both on the way to RGB565; this keeps them. What
+// the rounding adds or removes on average is part of the colour that players
+// see, so the local mean stays that of the original.
 Rgb8Image CourseArt::decode_smooth(Rect wanted) {
+    constexpr int room = 2 * color_reach;
+    const Rect area{wanted.x - room, wanted.y - room, wanted.width + 2 * room,
+                    wanted.height + 2 * room};
+    const auto precise = decode_precise(area);
+    const auto game = decode_game(area);
+    const int width = area.width, height = area.height;
+    // The difference in three channels, and how much ground it stands for.
+    std::vector<std::array<float, 4>> change(offset(width, 0, height)), sums(change.size());
+    for (int y = 0; y < height; ++y)
+        for (int x = 0; x < width; ++x) {
+            if (!covers(area.x + x, area.y + y)) continue;
+            const auto at = offset(width, x, y);
+            for (std::size_t c = 0; c < 3U; ++c)
+                change[at][c] = static_cast<float>(game.rgb[at * 3U + c]) - precise[at * 3U + c];
+            change[at][3] = 1.0F;
+        }
+    const auto pass = [&](int count, int length, int along, int next) {
+        for (int line = 0; line < count; ++line) {
+            std::array<float, 4> sum{};
+            const auto value = [&](int i) -> std::array<float, 4> & {
+                return change[static_cast<std::size_t>(line * next + i * along)];
+            };
+            const auto add = [&](int i, float sign) {
+                if (i < 0 || i >= length) return;
+                for (std::size_t c = 0; c < 4U; ++c) sum[c] += sign * value(i)[c];
+            };
+            for (int i = 0; i < color_reach; ++i) add(i, 1.0F);
+            for (int i = 0; i < length; ++i) {
+                add(i + color_reach, 1.0F);
+                add(i - color_reach - 1, -1.0F);
+                sums[static_cast<std::size_t>(line * next + i * along)] = sum;
+            }
+        }
+        change.swap(sums);
+    };
+    for (int i = 0; i < 2; ++i) pass(height, width, 1, width), pass(width, height, width, 1);
+
+    Rgb8Image image{wanted.width, wanted.height, {}};
+    image.rgb.reserve(offset(wanted.width, 0, wanted.height) * 3U);
+    for (int y = room; y < room + wanted.height; ++y)
+        for (int x = room; x < room + wanted.width; ++x) {
+            const auto at = offset(width, x, y);
+            const float weight = change[at][3];
+            for (std::size_t c = 0; c < 3U; ++c)
+                image.rgb.push_back(static_cast<std::uint8_t>(
+                    std::clamp(precise[at * 3U + c] + (weight > 0.5F ? change[at][c] / weight : 0.0F),
+                               0.0F, 255.0F) +
+                    0.5F));
+        }
+    return image;
+}
+
+// From 0 to 255 per channel, but not rounded.
+std::vector<float> CourseArt::decode_precise(Rect wanted) {
     // Whole tiles with one spare tile around them, for the chroma filter.
     const int first_column = divide_down(wanted.x, tile) - 1;
     const int first_row = divide_down(wanted.y, tile) - 1;
@@ -197,8 +254,8 @@ Rgb8Image CourseArt::decode_smooth(Rect wanted) {
         return sum;
     };
 
-    Rgb8Image image{wanted.width, wanted.height, {}};
-    image.rgb.reserve(offset(wanted.width, 0, wanted.height) * 3U);
+    std::vector<float> rgb;
+    rgb.reserve(offset(wanted.width, 0, wanted.height) * 3U);
     // Fixed-point factors of the original colour conversion.
     constexpr float one = 536870912.0F, base = 271243232.0F;
     for (int row = 0; row < wanted.height; ++row)
@@ -210,10 +267,9 @@ Rgb8Image CourseArt::decode_smooth(Rect wanted) {
             for (const float value : {l - 755933216.0F + i * 9652687.0F + q * 5493875.0F,
                                       l - i * 2743032.0F - q * 5733319.0F,
                                       l - 396661664.0F - i * 11192835.0F + q * 15112161.0F})
-                image.rgb.push_back(static_cast<std::uint8_t>(
-                    std::clamp(value / one, 0.0F, 1.0F) * 255.0F + 0.5F));
+                rgb.push_back(std::clamp(value / one, 0.0F, 1.0F) * 255.0F);
         }
-    return image;
+    return rgb;
 }
 
 // Where each pixel of `area` takes its colour from. Uncovered pixels take the
