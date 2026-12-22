@@ -52,7 +52,8 @@ Measured or read from this repository on 2026-12-22.
 4. **Layout** (`hd::place_screen`): 480 lines and 640 to 1140 columns. The
    original 640 columns stay in the middle; the race display moves to the edges.
 5. **Filtering:** original art is drawn with nearest or crisp sampling, or bicubic
-   with the filtering feature. Enhanced art uses trilinear, or the finer filter.
+   with the filtering feature. Enhanced art uses trilinear, or with that feature
+   four samples when it is reduced and bicubic when it is enlarged.
 6. **Art identity:** `formats::ArtId`, archive entry and frame. Pictures in the
    program file count as entry 1000.
 7. **Menus:** `FrontendCanvas` records its operations next to the pixels it already

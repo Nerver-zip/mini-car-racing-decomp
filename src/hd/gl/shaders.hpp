@@ -70,6 +70,8 @@ vec4 sampleArt(vec2 uv) {
     }
     if (uFilter == 5) return texture(uTex, uv);
     vec2 dx = dFdx(uv), dy = dFdy(uv);
+    // Samples of an enlarged picture would only blur it. Cubic keeps its detail.
+    if (max(length(dx * size), length(dy * size)) < 1.0) return clamp(cubic(uTex, uv, 0.0, 0.5), 0.0, 1.0);
     return 0.25 * (texture(uTex, uv + 0.125*dx + 0.375*dy, -1.0) +
                    texture(uTex, uv - 0.375*dx + 0.125*dy, -1.0) +
                    texture(uTex, uv - 0.125*dx - 0.375*dy, -1.0) +
