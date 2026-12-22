@@ -150,7 +150,11 @@ Image Painter::upload(const ImageData &data) {
                     data.levels > 1 ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     // An unknown anisotropy name only means the older sampling.
-    while (glGetError() == GL_INVALID_ENUM) {}
+    for (auto error = glGetError(); error != GL_NO_ERROR; error = glGetError())
+        if (error == GL_OUT_OF_MEMORY) {
+            release(image);
+            throw std::runtime_error("the graphics card has no memory left");
+        }
     return image;
 }
 

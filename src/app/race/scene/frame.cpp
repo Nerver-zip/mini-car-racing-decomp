@@ -50,13 +50,18 @@ void DriveScene::update_original_scene(const simulation::OriginalVehicleState &s
         skids.trails.begin_frame();
         return;
     }
+    skids.synchronize(active_skid_marks);
+    skids.trails.begin_frame();
+    update_classic_scene(stepped_state, active_state);
+}
+
+void DriveScene::update_classic_scene(const simulation::OriginalVehicleState &stepped_state,
+                                      const simulation::OriginalVehicleState &active_state) {
     viewer.renderer.replace_race_tracers({});
     viewer.renderer.replace_race_weapon_quads({});
     viewer.renderer.replace_race_weapon_meshes({});
     viewer.renderer.replace_race_debris({});
     viewer.renderer.replace_race_effect_sprites({});
-    skids.synchronize(active_skid_marks);
-    skids.trails.begin_frame();
     auto next_camera = camera_origin_for_state(active_state);
     if (const auto subject = camera_subject_origins(active_state)) {
         next_camera = subject->first;
@@ -93,7 +98,7 @@ void DriveScene::update_original_scene(const simulation::OriginalVehicleState &s
     }
 
     project_vehicle(active_state);
-    project_smoke(active_state, active_smoke_pool);
+    project_smoke(active_state, *render_smoke_pool);
     update_ghost_car();
     // Standalone non-HUD drive modes still composite the 3D hidden-vehicle indicator
     // directly inside scanline_pass.cpp after body rasterization.

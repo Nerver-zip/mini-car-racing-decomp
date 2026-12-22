@@ -170,8 +170,16 @@ void DriveScene::render_player_view(std::size_t subject_row,
 
 void DriveScene::render_frame(std::uint64_t rendered_tick, bool present_frame) {
     frame_times.begin();
+    if (picture) try {
+            picture->render(rendered_tick);
+        } catch (const std::exception &error) {
+            // The race goes on in the Classic picture.
+            std::cerr << "enhanced_graphics=off reason=" << error.what() << '\n';
+            const auto stepped = picture->stepped(), active = picture->active();
+            picture.reset();
+            if (!uses_player_views()) update_classic_scene(stepped, active);
+        }
     if (picture) {
-        picture->render(rendered_tick);
         frame_times.drawn();
         for (auto &capture : drive_captures) {
             if (capture.captured || rendered_tick < capture.tick) continue;

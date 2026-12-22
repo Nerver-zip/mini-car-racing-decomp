@@ -24,6 +24,8 @@ class RacePicture {
 
     void update(const simulation::OriginalVehicleState &stepped,
                 const simulation::OriginalVehicleState &active);
+    [[nodiscard]] const simulation::OriginalVehicleState &stepped() const { return stepped_; }
+    [[nodiscard]] const simulation::OriginalVehicleState &active() const { return active_; }
     void add_skid(const simulation::SkidMarkSegment &segment) { world_.add_skid(segment); }
     void clear() { world_.clear(); }
     void render(std::uint64_t tick);

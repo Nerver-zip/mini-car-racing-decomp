@@ -208,7 +208,7 @@ void Pages::artwork_groups(Artwork &artwork, bool enabled) {
                 state = std::to_string(group.current) + " of " + std::to_string(group.entries) +
                         " ready, " + megabytes(group.bytes) + ". ";
             else if (group.outdated)
-                state = "Made by an older version. ";
+                state = "Has to be made again. ";
             state += "Needs " + megabytes(group.bytes_left) + ".";
         }
         fact(group.title.c_str(), state, group.complete() ? colors().good : 0);

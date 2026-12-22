@@ -72,7 +72,7 @@ Network::Network(std::span<const std::byte> file) {
     const int inner = in.number();
     scale = in.number();
     if (channels < 16 || channels > 256 || channels % 16 != 0 || inner < 1 || inner > 256 ||
-        scale < 1 || scale > 8)
+        scale < 1 || scale > 8 || 3 * scale * scale % 16 != 0) // rows of 16 values
         throw std::runtime_error("a network of an unknown shape");
     for (int i = 0; i < inner + 2; ++i) {
         const bool last = i == inner + 1;

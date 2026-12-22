@@ -206,7 +206,7 @@ std::uint64_t ArtLibrary::remove(const fs::path &cache, std::optional<ArtGroup> 
     }
     for (const auto &file : files) {
         const auto size = fs::file_size(file, error);
-        if (fs::remove(file)) freed += size;
+        if (!error && fs::remove(file, error)) freed += size;
     }
     return freed;
 }

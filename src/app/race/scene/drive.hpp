@@ -142,6 +142,8 @@ struct DriveScene {
     void report_captures_and_timings() const;
 
   private:
+    void update_classic_scene(const simulation::OriginalVehicleState &stepped_state,
+                              const simulation::OriginalVehicleState &active_state);
     void project_vehicle(const simulation::OriginalVehicleState &active_state);
     void project_smoke(const simulation::OriginalVehicleState &active_state,
                        const simulation::OriginalSmokePool &active_smoke_pool);

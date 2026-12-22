@@ -363,8 +363,8 @@ Options frontend_options(const RaceLaunch &race, const GameFiles &files) {
             const auto slash = art.find('/');
             std::size_t scale{};
             if (slash == 0 || slash == art.npos || !parse_size(art.substr(slash + 1U), scale) ||
-                scale < 2U || scale > 4U)
-                throw std::runtime_error("--art must be RECIPE/2, RECIPE/3 or RECIPE/4");
+                (scale != 2U && scale != 4U))
+                throw std::runtime_error("--art must be RECIPE/2 or RECIPE/4");
             options.runtime.graphics.recipe = art.substr(0, slash);
             options.runtime.graphics.scale = static_cast<std::uint32_t>(scale);
         } else if (arg == "--size") {

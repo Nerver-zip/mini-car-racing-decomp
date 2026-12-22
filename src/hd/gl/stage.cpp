@@ -10,6 +10,15 @@ Box all(int width, int height) {
     return {0, 0, static_cast<double>(width), static_cast<double>(height)};
 }
 
+// Leaves the graphics state as it was found, also when drawing fails.
+struct Drawing {
+    explicit Drawing(Painter &painter) : painter(painter) { painter.begin(); }
+    Drawing(const Drawing &) = delete;
+    Drawing &operator=(const Drawing &) = delete;
+    ~Drawing() { painter.end(); }
+    Painter &painter;
+};
+
 } // namespace
 
 Stage::~Stage() {
@@ -28,7 +37,7 @@ void Stage::show(render::Extent output, const Screen &screen, const Draw &draw,
     };
     const auto &at = screen.at;
     const Box game{0, 0, screen.width, screen.height};
-    painter_.begin();
+    const Drawing drawing(painter_);
     if (look_.native) {
         prepare();
         const Painter::View view{window.target, at.x, at.y, at.width, at.height, game, false,
@@ -55,7 +64,6 @@ void Stage::show(render::Extent output, const Screen &screen, const Draw &draw,
                             static_cast<double>(at.width), static_cast<double>(at.height)},
                            {1, 1, 1, 1}, Layer::open, {0, 1, 1, -1});
     }
-    painter_.end();
 }
 
 void Stage::freeze() {
@@ -63,7 +71,7 @@ void Stage::freeze() {
     if (output_.empty() || at.empty()) return;
     const int width = look_.native ? at.width : small_.image.width;
     const int height = look_.native ? at.height : small_.image.height;
-    painter_.begin();
+    const Drawing drawing(painter_);
     painter_.resize(frozen_, width, height, 1);
     glDisable(GL_SCISSOR_TEST);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, look_.native ? 0U : small_.framebuffer);
@@ -72,7 +80,6 @@ void Stage::freeze() {
     const int y = look_.native ? output_.height - at.y - at.height : 0;
     glBlitFramebuffer(x, y, x + width, y + height, 0, 0, width, height, GL_COLOR_BUFFER_BIT,
                       GL_NEAREST);
-    painter_.end();
 }
 
 void Stage::draw_frozen() {

@@ -57,7 +57,7 @@ void Artwork::start(Task task, std::vector<std::string> arguments) {
 
 void Artwork::end() {
     if (process_) {
-        if (!process_->poll()) process_->stop();
+        if (!process_->poll()) process_->kill(); // finished pictures are safe on disk
         process_.reset();
     }
     if (!output_.empty()) {
@@ -138,7 +138,9 @@ void Artwork::update() {
     if (!code) return;
     const auto task = task_;
     if (!ended_ && problem_.empty() && task != Task::looking && task != Task::removing)
-        problem_ = "Making artwork ended unexpectedly. What is finished is kept.";
+        problem_ = task == Task::sampling
+                       ? "The game could not make the comparison pictures."
+                       : "Making artwork ended unexpectedly. What is finished is kept.";
     if (task == Task::looking && !known_ && problem_.empty())
         problem_ = "The game could not say which artwork exists.";
     process_.reset();
