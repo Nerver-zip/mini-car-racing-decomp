@@ -188,7 +188,8 @@ OpenGL, where artwork counts as process memory: Classic stays between 305 and
 | Moon courses | 6 | 0.9 GB | about 35 minutes |
 | **Everything** | **299** | **5.8 GB** | **about 3.5 hours** |
 
-The first three were timed whole. For the courses, the speed of the first four
+The launcher counts in units of 1024 and shows 5.4 GB for the total. The first
+three groups were timed whole. For the courses, the speed of the first four
 minutes on an idle machine was scaled to the known amount of work. A course is usable as soon as it is
 ready, and the rest can wait.
 
@@ -221,7 +222,19 @@ four-player split screen.
 
 ## Packages and platforms
 
-Results of the final build are recorded with the final commit.
+Both packages were built from commit `08b348b` in the pinned images, without
+network. All six checksums are right, and the notices contain the BSD-3-Clause
+licence of the network weights. The packages contain no original or generated art.
+
+- **Linux:** the packaged game made the race group in a plain `ubuntu:24.04`
+  container, on the processor. 49 of 57 files equal those of the graphics
+  card, 8 differ by rounding.
+- **Windows, under Wine:** the packaged game named its device, made, listed and
+  removed the race group (48 equal, 9 by rounding). The Windows and Linux builds
+  of `65c7aff` drew identical Enhanced frames at three moments; later commits
+  changed only what happens when drawing fails. All 136 headless tests pass. Two
+  new ones failed at first because the tests deleted a file they still had open.
+- **Settings of older versions** keep working; the four features are new keys.
 
 ## Not checked
 
