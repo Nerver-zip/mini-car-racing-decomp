@@ -115,7 +115,7 @@ The test `hd-art-catalog-local-asset` fails when an entry has no treatment.
 | What | How it was checked |
 | --- | --- |
 | 35 league courses, 5 Moon courses, 11 Fun worlds | The whole enhanced map was looked at beside its measurements, and two or more moments in the game in Full HD |
-| Course page borders | Colour steps across page borders are 3% to 9% above those beside them, on every course. None is visible |
+| Course page borders | Colour steps across page borders are 3% to 9% above those beside them, and 11% to 17% on the Fun worlds 41, 45 and 49. None is visible |
 | 8 cars with 13 skins | All 104 in the game |
 | Menus, garage, shop, league screens, boxes, pointer | 118 scenarios with every menu state, in Full HD and on whole pixels |
 | HUD | Time Trial, Versus, Fun and split screen variants |
