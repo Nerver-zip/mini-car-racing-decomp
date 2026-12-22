@@ -45,19 +45,28 @@ Observed on the final code against the commit before MCRE-02 (`01f1fd8`):
   and all nine state traces have the same bytes.
 - **Against the original itself.** Ten frames of five of those recordings were
   compared with the original's own frames in RGB565. Between 99.72% and 100% of
-  the pixels are equal. The rest are digits of the best and running time, which
-  the replay does not carry, and the arrow over the car on course 10. The build
-  before MCRE-02 has the same differences.
-- **Menus.** 100 menu and race scenarios ran in both builds. In 89, every menu
-  picture, screen state, sound request and saved file is equal. Ten stop at the
-  same step in both builds, before there is anything to compare: older scenario
-  files that wait for screens the game no longer shows. One records a live
-  animation by the clock; the older build does not repeat it either.
+  the pixels are equal. The rest are digits of the best time,
+  which the replay does not carry, and of the last hundredth of the running time.
+  In one frame of course 10, the arrow that marks the car under the bridge is also
+  at another point of its fade. The build before MCRE-02 has the same differences.
+- **Menus.** 100 menu and race scenarios ran in both builds. In 93, every menu
+  picture, screen state, sound request and saved file is equal. Six wait for a
+  "mode not supported" notice that both builds no longer show, so they stop at
+  the same step. One records a live animation by the clock, which the older build
+  does not repeat either.
 
 ## Enhanced does not change the race
 
 - No file under `src/simulation` or `include/mcr/simulation` changed. Drawing
   reads the state.
+- **State oracle** on `3e26216`, against recordings of the original game: no
+  divergence, but **not certified**. The certification profile completed and
+  passed 52 of 148 cases. The other 96 were refused because the runner logs that
+  prove the display isolation of the recordings are gone from this computer
+  (removed on 2026-12-21, before this work). A diagnosis outside the harness that
+  skipped only that check compared 65 of them, also without divergence. The
+  last 31, Championship ledgers and leagues, lack their click logs as well.
+  Certifying again needs new recordings of the original.
 - **League courses.** Laps with the autopilot on all 35 courses gave 2,401 equal
   simulation rows each in Classic, on whole original pixels and in Full HD.
 - **Other modes.** An eight-car Versus race, split screen with two, three and four
@@ -221,6 +230,8 @@ Results of the final build are recorded with the final commit.
 - A visible window on a real desktop, a physical second monitor and hand-driven
   play. Runs used private displays.
 - LAN between two computers with Enhanced on one of them.
+- 31 Championship cases of the state oracle, and its certification, as explained
+  [above](#enhanced-does-not-change-the-race).
 - The German version of the game, which is outside the project's scope. Its
   banners are made, but no player sees them.
 
