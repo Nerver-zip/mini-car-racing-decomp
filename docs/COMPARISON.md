@@ -29,6 +29,14 @@ were not captured, so the replay prepares approximate anchors. It does not
 establish full-vehicle or other-world parity. See [Keep carrier loss and
 respawn](../analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md#natural-respawn-position-sample).
 
+## Classic is the side that is compared
+
+Compare the original with the Classic experience only: 640x480, every
+Enhanced graphics feature off. The Enhanced features redraw the game at the
+output resolution, with a wider view and enhanced art, so their pictures
+differ from the original by design. Compare them with Classic instead, and
+do not count that as evidence of fidelity.
+
 ## Verification levels
 
 Claim the highest level actually reached, name the cases compared, and say

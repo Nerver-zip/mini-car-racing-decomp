@@ -49,6 +49,22 @@ including strict repeats. A case filter is for diagnosis only.
 If media, capture or authorization
 is missing, record the differential check as unverified. A skip proves nothing.
 
+## Comparing with the original
+
+The Enhanced graphics features (native resolution, widescreen, enhanced
+textures and filtering) change the picture on purpose, so an Enhanced
+picture differs from the original by design.
+
+- Make every comparison with the original in the Classic experience, at the
+  original's own resolution (640x480) and with every Enhanced graphics
+  feature off. Existing comparisons were made this way and keep their meaning.
+- Never report an Enhanced picture as matching the original, and never
+  record its intended differences as a deviation or a regression.
+- Judge Enhanced graphics against Classic: the same scene, positions, order
+  and timing, with better quality. Those checks support no fidelity claim.
+- Enhanced graphics must not change simulation state. The state oracle and
+  the Classic comparisons apply to them unchanged.
+
 ## Reading order
 
 1. This file, then `docs/HANDOFF.md` (current state and next step).
