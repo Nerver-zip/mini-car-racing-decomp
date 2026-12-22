@@ -41,7 +41,7 @@ Or switch the four features one by one. They work in every combination.
 - **Enhanced texture filtering** keeps artwork smooth when it is enlarged and
   steady when it is seen at an angle.
 
-On the **Picture** page, choose **Borderless** for the whole screen, or a
+On the **Picture** page, choose **On the whole monitor**, or a
 window size. Wide sizes such as 1920x1080 fill the window with **Widescreen**
 on; otherwise there are bars at the sides.
 

@@ -13,9 +13,11 @@
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <csignal>
+#include <future>
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -136,7 +138,7 @@ class Graphics {
 };
 
 std::string processor_name(unsigned threads) {
-    return std::to_string(threads) + (threads == 1U ? " thread" : " threads");
+    return "Processor, " + std::to_string(threads) + (threads == 1U ? " thread" : " threads");
 }
 
 struct Device {
@@ -371,20 +373,42 @@ int show_samples(const ArtCommand &command, const hd::ArtLibrary::ReadEntry &rea
 }
 
 int status(const ArtCommand &command, const hd::ArtLibrary &library) {
+    struct Entry {
+        std::size_t resource;
+        hd::ArtLibrary::State state{};
+        hd::ArtLibrary::Work left;
+    };
+    std::vector<Entry> entries;
+    const auto chosen = chosen_groups(command);
+    for (const auto &group : chosen)
+        for (const auto resource : hd::art_entries(group.group)) entries.push_back({resource, {}, {}});
+    // Finished art is checked against the whole original entry, which takes seconds in one thread.
+    std::atomic<std::size_t> next{0U};
+    std::vector<std::future<void>> threads(std::clamp(std::thread::hardware_concurrency(), 1U, 8U));
+    for (auto &thread : threads)
+        thread = std::async(std::launch::async, [&] {
+            for (std::size_t i = 0; (i = next++) < entries.size();) {
+                auto &entry = entries[i];
+                entry.state = library.state(entry.resource);
+                if (entry.state != hd::ArtLibrary::State::current)
+                    entry.left = library.work(entry.resource);
+            }
+        });
+    for (auto &thread : threads) thread.get();
+
     Json groups = Json::array();
-    for (const auto &group : chosen_groups(command)) {
-        std::size_t current = 0, outdated = 0, all = 0;
+    auto entry = entries.cbegin();
+    for (const auto &group : chosen) {
+        std::size_t current = 0, outdated = 0;
         std::uint64_t bytes = 0;
         hd::ArtLibrary::Work left;
-        for (const auto entry : hd::art_entries(group.group)) {
-            const auto state = library.state(entry);
-            ++all;
-            current += state == hd::ArtLibrary::State::current;
-            outdated += state == hd::ArtLibrary::State::outdated;
-            bytes += library.bytes(entry);
-            if (state == hd::ArtLibrary::State::current) continue;
-            const auto work = library.work(entry);
-            left.pictures += work.pictures, left.pixels += work.pixels, left.bytes += work.bytes;
+        const auto all = hd::art_entries(group.group).size();
+        for (std::size_t i = 0; i < all; ++i, ++entry) {
+            current += entry->state == hd::ArtLibrary::State::current;
+            outdated += entry->state == hd::ArtLibrary::State::outdated;
+            bytes += library.bytes(entry->resource);
+            left.pictures += entry->left.pictures, left.pixels += entry->left.pixels;
+            left.bytes += entry->left.bytes;
         }
         groups.push_back({{"key", group.key}, {"title", group.title}, {"entries", all},
                           {"current", current}, {"outdated", outdated}, {"bytes", bytes},

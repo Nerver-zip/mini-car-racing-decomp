@@ -114,8 +114,13 @@ std::uint64_t ArtLibrary::bytes(std::size_t resource) const {
 
 ArtLibrary::Work ArtLibrary::work(std::size_t resource) const {
     const auto source = read_(resource);
-    const auto description = stamp(resource, source);
-    const auto kept = ArtWriter::kept(art_file_path(cache_, description), description);
+    // The stamp reads all of the source, so make it only for a started file.
+    auto unfinished = art_file_path(cache_, stamp(resource, {}));
+    const auto path = unfinished;
+    unfinished += unfinished_art;
+    std::error_code error;
+    const auto kept =
+        fs::exists(unfinished, error) ? ArtWriter::kept(path, stamp(resource, source)) : 0U;
     if (is_course(resource)) {
         const auto parsed = formats::decode_asphalt_duell_course_payload(source);
         const CourseArt art(valid<formats::AsphaltDuellCoursePayloadView>(parsed, resource), source);

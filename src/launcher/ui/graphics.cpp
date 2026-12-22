@@ -279,6 +279,20 @@ void Pages::graphics() {
         (void)toggle(feature.name.data(), &settings.requested[id], feature.description.data());
         ImGui::EndDisabled();
         if (!supported[id]) paragraph("Unavailable in this game version.", colors().warn);
+        const auto window = model_.display.resolution; // empty: the original 640x480
+        if (id == Feature::widescreen && supported[id] && settings.requested[id] &&
+            model_.display.mode == app::WindowMode::windowed &&
+            (window.empty() || window.width * 3 <= window.height * 4)) {
+            paragraph("Your window has the original shape, so there is nothing more to show. "
+                      "Choose a wide window or the whole monitor.",
+                      colors().warn);
+            if (button("Choose a window")) {
+                graphics_page_ = false;
+                reset_scroll_ = true;
+                page_ = Page::picture;
+                refresh_monitors();
+            }
+        }
     }
 
     auto &artwork = model_.artwork();
