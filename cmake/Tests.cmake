@@ -273,6 +273,13 @@ target_link_libraries(mcr_destruction_mesh_tests PRIVATE mcr_core)
 add_test(NAME asphalt-duell-destruction-mesh
   COMMAND mcr_destruction_mesh_tests)
 
+add_executable(mcr_hd_catalog_tests tests/hd/art_catalog_test.cpp)
+target_link_libraries(mcr_hd_catalog_tests PRIVATE mcr_hd_art)
+mcr_enable_warnings(mcr_hd_catalog_tests)
+add_test(NAME hd-art-catalog COMMAND mcr_hd_catalog_tests)
+add_executable(mcr_hd_course_asset_tests tests/hd/course_art_asset_test.cpp)
+target_link_libraries(mcr_hd_course_asset_tests PRIVATE mcr_hd_art)
+mcr_enable_warnings(mcr_hd_course_asset_tests)
 add_executable(mcr_bm15_tests tests/formats/asphalt_duell_bm15_test.cpp)
 target_link_libraries(mcr_bm15_tests PRIVATE mcr_core)
 add_test(NAME asphalt-duell-bm15 COMMAND mcr_bm15_tests)

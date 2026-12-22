@@ -170,6 +170,15 @@ target_include_directories(mcr_vehicle_render_data
 target_link_libraries(mcr_vehicle_render_data PUBLIC mcr_core)
 target_compile_features(mcr_vehicle_render_data PUBLIC cxx_std_20)
 
+# Original art as plain pictures, for the high-definition renderer and for the
+# program that prepares enhanced art. No window, graphics API or files.
+add_library(mcr_hd_art STATIC
+  src/hd/art_catalog.cpp
+  src/hd/course_art.cpp
+)
+target_link_libraries(mcr_hd_art PUBLIC mcr_vehicle_render_data)
+mcr_enable_warnings(mcr_hd_art)
+
 # Opens everything the game takes from the player's own files. Shared by
 # `mini-car-racing --check-data` and the launcher's installer.
 add_library(mcr_original_resources STATIC src/app/original_resources.cpp)
