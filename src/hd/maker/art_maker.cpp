@@ -55,6 +55,22 @@ Raster with_grain(const Raster &big, const Raster &small, int scale) {
     return result;
 }
 
+// Mostly a plain enlargement where ground is only noise. Grown ground keeps its
+// own network, which draws such detail well.
+void calm_noise(Raster &result, const Raster &small, const Raster &grown) {
+    constexpr float plain_share = 0.7F;
+    auto noise = noisy_ground(small);
+    bool any = false;
+    for (std::size_t i = 0; i < noise.data.size(); ++i)
+        any |= (noise.data[i] *= plain_share * (1.0F - grown.data[i])) > 0;
+    if (!any) return;
+    const auto plain = resample(small, result.width, result.height, Resample::bicubic);
+    const auto weight = resample(noise, result.width, result.height, Resample::bilinear);
+    for (std::size_t i = 0; i < result.data.size(); ++i)
+        result.data[i] = std::clamp(
+            result.data[i] + (plain.data[i] - result.data[i]) * weight.data[i / 3U], 0.0F, 1.0F);
+}
+
 ArtPicture packed(Raster picture, bool compress, std::uint32_t levels) {
     ArtPicture result{compress ? PixelFormat::bc7 : PixelFormat::rgba8,
                       static_cast<std::uint32_t>(picture.width),
@@ -169,6 +185,7 @@ ArtMaker::Finish ArtMaker::page(CourseArt &art, Rect area) const {
             for (std::size_t i = 0; i < result.data.size(); ++i)
                 result.data[i] += (other.data[i] - result.data[i]) * weight.data[i / 3U];
         }
+        calm_noise(result, small, mask);
         constexpr int cut = course_context - CourseArt::page_margin;
         return packed(cropped(result, cut * scale, cut * scale, result.width - 2 * cut * scale,
                               result.height - 2 * cut * scale),

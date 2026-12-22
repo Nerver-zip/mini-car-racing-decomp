@@ -83,19 +83,23 @@ Measured or read from this repository on 2026-12-22.
 18. **Placeholders** in the original art, which the game always covers, are cleared
     when decoding (grey cells in 182-189, the inside of 181, a corner of 110).
 19. **Software OpenGL** gets unpacked textures, because it decodes BC7 per pixel.
-20. **Simulation:** drawing only reads state.
+20. **Noise:** where a wide grey surface is noise as fine as its pixels (coarse
+    snow, moon dust, water), both networks draw strokes that the original does not
+    have. 70% of the result there is a plain bicubic enlargement. Lines, rails and
+    earthy ground keep their network.
+21. **Simulation:** drawing only reads state.
 
 ## Milestones
 
 | # | Content | Done when | Status |
 | --- | --- | --- | --- |
 | 1 | Checkpoint, inventory, plan, decoders for all original art | Every graphical resource has a row and a decision, and is decoded | Done |
-| 2 | Production race renderer | All modes and split screen draw natively; whole-pixel output matches Classic at 640x480 | In progress: Time Trial compared |
-| 3 | Menu renderer | Every screen and box draws natively, wide and with a correct pointer | In progress: main menus, garage and Time Trial flow pass |
-| 4 | Generator and cache | All categories, cancel, resume, invalidation and damage are tested | In progress: race, menus and cars made |
+| 2 | Production race renderer | All modes and split screen draw natively; whole-pixel output matches Classic at 640x480 | Done, except a LAN race in Enhanced |
+| 3 | Menu renderer | Every screen and box draws natively, wide and with a correct pointer | Done: every menu state seen at 1920x1080 and compared on whole pixels |
+| 4 | Generator and cache | All categories, cancel, resume, invalidation and damage are tested | In progress: courses are being made |
 | 5 | Quality per category | Every course, car and skin is reviewed in the game | In progress |
 | 6 | Features, launcher, settings | Generation and choices work from the launcher | Done on Linux |
-| 7 | Packaging and licences | Linux and Windows packages build; every shipped part has a licence | In progress |
+| 7 | Packaging and licences | Linux and Windows packages build; every shipped part has a licence | Packages build with notices; final build open |
 | 8 | Performance and full validation | Measurements, Classic regression and evidence are complete | Not started |
 
 ## Coverage matrix
@@ -130,7 +134,7 @@ generator. *Same picture*: on whole pixels with original art, against Classic at
 | 243-252 | German race banners | As the English ones. Only the English game is in scope, so no player sees them | Not used | Yes | - | As a picture |
 | 253-356 | 8 car models with 13 skins | Network, grain kept, one recipe for all skins; drawn as meshes | Yes | Yes | Races, garage | All 104 |
 | 357 | 26 effect sprite banks and four projectile meshes | Soft enlargement: smoke, fire and sparks have no detail to restore | 24 banks; no use of the other two is known in the native game | Yes | Races | Yes |
-| 358, 359 | Intro and ending movies, 320x168 | Smooth scaling while they play; generated frames of these heavily compressed movies would flicker | Yes | Not needed | - | Open |
+| 358, 359 | Intro and ending movies, 320x168 | Smooth scaling while they play; generated frames of these heavily compressed movies would flicker | Yes | Not needed | - | Yes |
 | 190-197, 360-424 | Sounds | No picture | - | - | - | - |
 | Program file: wheel texture | One wheel for all cars | As car art | Yes | Yes | Races | Yes |
 | Program file: smoke noise, weapon tables, wreck meshes | Data the race draws from | Drawn by rule at the output size | Yes | Not needed | Races | Yes |

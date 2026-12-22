@@ -130,4 +130,38 @@ Raster grown_ground(const Raster &rgb) {
     return result;
 }
 
+Raster noisy_ground(const Raster &rgb) {
+    const int width = rgb.width, height = rgb.height;
+    const auto ramp = [](float x) { return std::clamp(x, 0.0F, 1.0F); };
+    Raster light(width, height, 1);
+    for (std::size_t i = 0; i < light.data.size(); ++i)
+        light.data[i] = (rgb.data[3U * i] + rgb.data[3U * i + 1U] + rgb.data[3U * i + 2U]) / 3.0F;
+    const auto soft = blurred(light, 0.8F);
+    // The finest detail as squares and sizes, and which way the light changes.
+    Raster sums(width, height, 5);
+    for (int y = 0; y < height; ++y)
+        for (int x = 0; x < width; ++x) {
+            const float fine = *light.at(x, y) - *soft.at(x, y);
+            const float across = *soft.at(std::min(x + 1, width - 1), y) - *soft.at(std::max(x - 1, 0), y);
+            const float down = *soft.at(x, std::min(y + 1, height - 1)) - *soft.at(x, std::max(y - 1, 0));
+            float *out = sums.at(x, y);
+            out[0] = fine * fine, out[1] = std::abs(fine);
+            out[2] = across * across, out[3] = down * down, out[4] = across * down;
+        }
+    sums = blurred(sums, 4);
+    Raster vote(width, height, 1);
+    for (std::size_t i = 0; i < vote.data.size(); ++i) {
+        const float *in = &sums.data[5U * i];
+        const float strength = std::sqrt(std::max(0.0F, in[0]));
+        const float spread = in[1] / (strength + 1.0F / 255.0F); // low where edges are rare
+        const float turn = in[2] - in[3];
+        const float direction = std::sqrt(turn * turn + 4 * in[4] * in[4]) / (in[2] + in[3] + 1e-5F);
+        vote.data[i] = ramp((strength * 255.0F - 7) / 5) * ramp((spread - 0.60F) / 0.10F) *
+                       ramp((0.88F - direction) / 0.10F);
+    }
+    auto result = blurred(vote, 6);
+    for (auto &v : result.data) v = ramp((v - 0.65F) / 0.25F);
+    return result;
+}
+
 } // namespace mcr::hd

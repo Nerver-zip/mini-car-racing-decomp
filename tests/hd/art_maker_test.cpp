@@ -62,6 +62,24 @@ void filters() {
     };
     check(level(0.25F, 0.4F, 0.15F) == 1 && level(0.4F, 0.4F, 0.4F) == 0 && level(0.7F, 0.1F, 0.1F) == 0,
           "grass grows, asphalt and kerbs do not");
+
+    // Coarse snow is noise; a slope of light, faint grain and road lines are not.
+    const auto noisy = [](auto &&shade) {
+        Raster ground(96, 96, 3);
+        std::uint32_t seed = 1;
+        for (int y = 0; y < 96; ++y)
+            for (int x = 0; x < 96; ++x) {
+                seed = seed * 1664525U + 1013904223U;
+                const auto grain = static_cast<float>(seed >> 24U) / 255.0F - 0.5F;
+                std::fill_n(ground.at(x, y), 3, shade(x, y, grain));
+            }
+        return hd::noisy_ground(ground).at(48, 48)[0];
+    };
+    check(noisy([](int, int, float grain) { return 0.7F + 0.4F * grain; }) == 1, "coarse snow");
+    check(noisy([](int x, int, float) { return static_cast<float>(x) / 96.0F; }) == 0, "a slope");
+    check(noisy([](int, int, float grain) { return 0.3F + 0.05F * grain; }) == 0, "asphalt");
+    check(noisy([](int x, int y, float) { return (x + 2 * y) % 24 < 6 ? 0.9F : 0.3F; }) == 0,
+          "road lines");
 }
 
 void compression() {

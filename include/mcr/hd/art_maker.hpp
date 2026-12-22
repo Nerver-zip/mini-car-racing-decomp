@@ -24,6 +24,10 @@ enum class Resample { box, bilinear, bicubic, lanczos };
 [[nodiscard]] Raster blurred(const Raster &from, float radius);
 // 1 where ground looks grown (grass, soil, leaves), 0 on built surfaces.
 [[nodiscard]] Raster grown_ground(const Raster &rgb);
+// 1 where wide ground is noise as fine as its pixels (coarse snow, moon dust),
+// 0 on smooth surfaces and along lines, rails and other edges. A network sees
+// strokes in such noise that the original does not have.
+[[nodiscard]] Raster noisy_ground(const Raster &rgb);
 
 // BC7 blocks of an opaque picture, sides rounded up to 4 pixels.
 void compress_bc7(const Raster &rgb, std::vector<std::byte> &to);
