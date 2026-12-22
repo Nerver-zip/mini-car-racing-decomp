@@ -303,6 +303,7 @@ fs::path Model::other_profile() const {
 template <typename F> bool Model::change(F action) {
     if (!installation_)
         return false;
+    artwork_.hold(true); // until the next update()
     try {
         const auto lock = installation_->lock_for_changes();
         installation_->reload();
@@ -321,6 +322,7 @@ void Model::begin(Work work, std::function<void(ProgressSink &)> run,
     if (work_ != Work::none || playing())
         return;
     notice_.reset();
+    artwork_.hold(true);
     work_ = work;
     job_ = std::make_unique<Job>();
     job_->finish = std::move(finish);
@@ -350,6 +352,18 @@ void Model::update() {
         finish_look();
     if (session_)
         finish_session();
+    follow_artwork();
+}
+
+void Model::follow_artwork() {
+    const bool able = installation_ && start_ == StartState::ready &&
+                      supported_features_[app::Feature::enhanced_textures];
+    // The program runs under the lock of a running game, so making artwork
+    // makes way for everything that changes or starts one.
+    artwork_.hold(work_ != Work::none || playing());
+    artwork_.use(able ? installation_->program(Component::game) : fs::path{},
+                 env_.user_dir / "logs", enhancements.texture_scale);
+    artwork_.update();
 }
 
 void Model::finish_job() {
@@ -670,6 +684,7 @@ void Model::play() {
         return;
     notice_.reset();
     retry_ = [this] { play(); };
+    artwork_.hold(true);
     try {
         session_ =
             GameSession::start(*installation_, display, env_.user_dir, enhancements.experience,

@@ -6,6 +6,7 @@
 
 #include "mcr/app/display_settings.hpp"
 #include "mcr/app/enhancements.hpp"
+#include "mcr/launcher/artwork.hpp"
 #include "mcr/launcher/profiles.hpp"
 #include "mcr/launcher/session.hpp"
 #include "mcr/launcher/settings.hpp"
@@ -194,6 +195,9 @@ class Model {
     bool select_progress(app::EnhancedProgress progress);
     void clear_caches();
 
+    // ---- enhanced artwork of the active game
+    [[nodiscard]] Artwork &artwork() noexcept { return artwork_; }
+
     // ---- versions
     [[nodiscard]] UpdateState update_state() const noexcept { return update_; }
     [[nodiscard]] const std::string &update_detail() const noexcept { return update_detail_; }
@@ -241,12 +245,14 @@ class Model {
     void tell(Notice::Kind kind, std::string text, Notice::Action action = {});
     void apply_pending();
     void replan();
+    void follow_artwork();
     void install_plan(const UpdatePlan &plan);
     // A short change on this thread, under the installation lock.
     template <typename F> bool change(F action);
     [[nodiscard]] std::filesystem::path good_display_file() const;
 
     Environment env_;
+    Artwork artwork_;
     StartState start_{};
     std::optional<Installation> installation_;
     std::filesystem::path root_; // also while its record is unreadable

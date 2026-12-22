@@ -19,6 +19,8 @@
 
 namespace mcr::launcher::ui {
 
+[[nodiscard]] std::string megabytes(std::uint64_t bytes);
+
 enum class Page { play, experience, picture, versions, saves, repair, settings };
 
 // What a system dialog was opened for.
@@ -44,6 +46,12 @@ class Pages {
     void picture();
     void experience();
     void controllers();
+    void graphics();
+    void compare_samples(Artwork &artwork);
+    void artwork_groups(Artwork &artwork, bool enabled);
+    void release_samples() noexcept;
+    // Asks once more in place before it returns true.
+    bool confirmed_button(const char *label, const std::string &key, bool enabled);
     void stop_controller_preview() noexcept;
     void reset_controller_interaction();
     void close_controllers();
@@ -107,6 +115,16 @@ class Pages {
     std::string dialog_problem_;
     bool reset_scroll_{};
     bool controllers_page_{};
+    bool graphics_page_{};
+    bool focus_graphics_link_{};
+    struct SampleImages {
+        std::string title;
+        SDL_Texture *before{}, *after{};
+    };
+    std::vector<SampleImages> samples_;
+    unsigned sample_version_{};
+    int sample_{};
+    float compare_{0.5F}; // where the divider is
     bool focus_controller_link_{};
     std::uint32_t preview_actions_{};
     std::int32_t preview_instance_{-1};

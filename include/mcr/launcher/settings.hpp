@@ -16,6 +16,7 @@ struct Settings {
     bool reduced_motion{};
     bool keep_open{true};      // come back after the game
     bool check_on_start{true}; // one request to the feed, nothing else
+    int artwork_device{};      // 0 chooses, 1 graphics card, 2 processor
     Channel channel{Channel::stable};
     std::vector<std::string> installations; // most recent first
     bool operator==(const Settings &) const = default;
