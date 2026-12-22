@@ -158,8 +158,7 @@ void library(const fs::path &cache) {
     check(art.state(111) == State::current && runs == 1 && work.pictures == 1 &&
               pixels == work.pixels && art.bytes(111) > 224U * 46U * 4U,
           "a finished entry");
-    hd::ArtFile file(cache / hd::art_recipe / "2x" / "111.art");
-    const auto picture = file.read(0);
+    const auto picture = hd::ArtFile(cache / hd::art_recipe / "2x" / "111.art").read(0);
     check(picture.width == 224 && picture.height == 46 && picture.bytes[0] == std::byte{90},
           "twice as large and the same colour");
 

@@ -16,6 +16,11 @@ or shares your Classic progress if you choose.
   controller players can race together.
 - All LAN players need the same game version. Version 0.3.0 cannot join a
   0.4.0 race, and the game says so when you try.
+- **Sharper and wider pictures** in Enhanced: draw races and menus at the full
+  size of your screen and fill a wide screen. Your computer can also make
+  sharper artwork from your own game files; start it on the launcher's
+  *Graphics* page. Each choice can be switched off. Classic keeps the original
+  picture.
 - **Enhanced progress** under Experience: keep Enhanced separate (the
   default) or share the Classic save. Switching copies and deletes nothing.
 - Circuit **Lapping Bonus** now matches the original executable: skips

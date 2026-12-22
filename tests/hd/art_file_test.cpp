@@ -130,9 +130,11 @@ void continued(const fs::path &dir) {
             for (std::size_t i = kept; i < 4U; ++i) file.add(pictures[i]);
             file.finish();
         }
-        hd::ArtFile file(path);
-        for (std::size_t i = 0; i < 4U; ++i)
-            check(file.read(i).bytes == pictures[i].bytes, what + ": another picture");
+        {
+            hd::ArtFile file(path); // Windows does not delete an open file
+            for (std::size_t i = 0; i < 4U; ++i)
+                check(file.read(i).bytes == pictures[i].bytes, what + ": another picture");
+        }
         check(!fs::exists(unfinished), what + ": left something");
         fs::remove(path);
     };

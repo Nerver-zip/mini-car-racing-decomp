@@ -11,6 +11,19 @@ tags:
 
 # Project handoff
 
+**MCRE-02** (draft [PR #39](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/39))
+adds high resolution rendering, widescreen, enhanced artwork and texture
+filtering to Enhanced, for races and menus. The player's computer makes the
+artwork from the player's own files (`--art`, launcher page *Graphics*). Classic
+frames are byte-identical to the build before it. Start with the
+[plan and coverage matrix](MCRE-02-PLAN.md), then the
+[validation report](MCRE-02-REPORT.md) and the [player guide](GRAPHICS.md).
+**Compare with the original in Classic at 640x480 only** (`AGENTS.md`). Open
+items: native Windows, graphics cards other than an Intel Iris Xe, and a LAN
+race between two computers with Enhanced graphics. The game's `src/hd` builds
+without a display; its race and menu parts are in `src/app/race/hd` and
+`src/app/frontend/hd`.
+
 **MCRE-01** adds optional gamepads, analog driving and vibration for 0.4.0
 (PR #34, tagged `v0.4.0-beta.1`). Classic is the default and uses the
 pre-Enhanced `v0.3.0` save location. Enhanced has separate progress by default

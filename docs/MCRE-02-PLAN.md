@@ -1,8 +1,8 @@
 ---
 title: "MCRE-02 production plan"
-summary: "Working plan for High Definition and Texture Enhancement: checkpoint, findings, architecture decisions, milestones and the graphics coverage matrix."
+summary: "High Definition and Texture Enhancement: checkpoint, findings, architecture decisions, milestones and the graphics coverage matrix."
 category: plan
-status: in-progress
+status: current
 tags:
   - enhanced
   - rendering
@@ -15,7 +15,8 @@ tags:
 The [proof of concept](MCRE-02-POC-REPORT.md) drew one Time Trial race in native
 Full HD with locally enhanced art. The owner validated it. This plan turns it
 into an Enhanced feature for the whole game. The proof of concept is the
-**minimum visual quality**; Classic must not change.
+**minimum visual quality**; Classic must not change. The
+[validation report](MCRE-02-REPORT.md) has the results.
 
 ## Checkpoint
 
@@ -33,15 +34,15 @@ Measured or read from this repository on 2026-12-22.
 | The proof of concept covers one local car in Time Trial. Opponents, weapons, pickups, Fun, Versus, Championship, split screen and pause boxes are not drawn by it. | The race renderer needs the full draw order of `RaceCompositor` and `NativeRenderer`. |
 | Menus are composed in software on a 640x480 RGB565 canvas. | They need their own native path. |
 | `RaceCompositor::compose` loads HUD art while drawing, but destruction, effects and opacity advance in the step callbacks. | The second renderer can read the state without running the Classic pass. |
-| The 35 league courses cover 369 megapixels; course 0 has 5.9. Scaled by area from course 0: 5.9 GB of 2x packs, 18.4 GB at 4x, 5.2 hours on an Iris Xe. **Estimate.** Fun and Moon courses come on top. | Generate per course, resumable, most wanted first. 2x is the likely default. |
+| The 35 league courses cover 369 megapixels; course 0 has 5.9. Scaled by area from course 0: 5.9 GB of 2x packs, 18.4 GB at 4x, 5.2 hours on an Iris Xe. **Estimate** made before the work; the report has measured values. | Generate per course, resumable, most wanted first. 2x is the likely default. |
 | Resource 357 holds 26 `BM15` sprite banks. The race code names 24. | The other two (slot 0, effect 20 and slot 21, effect 120) belong to visuals that the native game does not draw yet; see [the laser note](../analysis/evidence/MCR-13-LASER-PRESENTATION.md). They are decoded and prepared like the others. |
 | Two networks of the proof of concept came from different places; the converted `general-wdn` weights had no licence file at their source. | Both are now converted from the official release. |
 
 ## Architecture
 
 1. **Classic path untouched.** HD code runs only when an Enhanced graphics
-   feature is effective. If it cannot start or fails, the reason is logged and the
-   Classic renderer draws.
+   feature is effective. If it cannot start, or fails in the middle of a race, the
+   reason is logged and the Classic renderer draws.
 2. **Race** (`src/app/race/hd/`): built from the same `DriveScene` as the Classic
    picture, in the same order, by a GL 3.3 renderer at the output size. Split
    screen draws one view per seat.
@@ -95,13 +96,13 @@ Measured or read from this repository on 2026-12-22.
 | # | Content | Done when | Status |
 | --- | --- | --- | --- |
 | 1 | Checkpoint, inventory, plan, decoders for all original art | Every graphical resource has a row and a decision, and is decoded | Done |
-| 2 | Production race renderer | All modes and split screen draw natively; whole-pixel output matches Classic at 640x480 | Done, except a LAN race in Enhanced |
+| 2 | Production race renderer | All modes and split screen draw natively; whole-pixel output matches Classic at 640x480 | Done |
 | 3 | Menu renderer | Every screen and box draws natively, wide and with a correct pointer | Done: every menu state seen at 1920x1080 and compared on whole pixels |
-| 4 | Generator and cache | All categories, cancel, resume, invalidation and damage are tested | In progress: courses are being made |
-| 5 | Quality per category | Every course, car and skin is reviewed in the game | In progress |
+| 4 | Generator and cache | All categories, cancel, resume, invalidation and damage are tested | Done: 299 files, all current |
+| 5 | Quality per category | Every course, car and skin is reviewed in the game | Done |
 | 6 | Features, launcher, settings | Generation and choices work from the launcher | Done on Linux |
-| 7 | Packaging and licences | Linux and Windows packages build; every shipped part has a licence | Packages build with notices; final build open |
-| 8 | Performance and full validation | Measurements, Classic regression and evidence are complete | Not started |
+| 7 | Packaging and licences | Linux and Windows packages build; every shipped part has a licence | Done; native Windows not run |
+| 8 | Performance and full validation | Measurements, Classic regression and evidence are complete | See the [report](MCRE-02-REPORT.md) |
 
 ## Coverage matrix
 
@@ -116,10 +117,10 @@ generator. *Same picture*: on whole pixels with original art, against Classic at
 
 | Resource | What it is | Treatment | Drawn | Made | Same picture | Seen |
 | --- | --- | --- | --- | --- | --- | --- |
-| 0-34 | League courses | Network for built surfaces, another for grass, rock and foliage, grain and mean colour of the original kept, mirrored past the edge | Yes | In progress | All 35 | In progress |
-| 35-39 | Moon courses | As above | Yes | In progress | All 5 | In progress |
-| 40 | Valid course that no known selector names | As above, made with the Moon group | No way to reach it | In progress | - | As a picture |
-| 41-51 | Fun worlds | As above | Yes | In progress | All 11 | In progress |
+| 0-34 | League courses | Network for built surfaces, another for grass, rock and foliage, grain and mean colour of the original kept, mirrored past the edge | Yes | Yes | All 35 | Yes |
+| 35-39 | Moon courses | As above | Yes | Yes | All 5 | Yes |
+| 40 | Valid course that no known selector names | As above, made with the Moon group | No way to reach it | Yes | - | As a picture |
+| 41-51 | Fun worlds | As above | Yes | Yes | All 11 | Yes |
 | 52-102 | Course preview routes | Lines from their point data at the output size | Yes | Not needed | Menus | Yes |
 | 103-108 | Preview landscapes | Network | Yes | Yes | Menus | Yes |
 | 109 | Table of nine triples | No picture | - | - | - | - |
