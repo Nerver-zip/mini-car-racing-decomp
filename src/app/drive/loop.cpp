@@ -144,6 +144,9 @@ void DriveLoop::advance_frame(FrameTime frame_time) {
                          : simulation::FixedStepClock::maximum_steps_per_frame;
     }
 
+    if (race.callbacks.steps_per_frame)
+        if (const auto steps = race.callbacks.steps_per_frame()) step_count = steps;
+
     for (std::uint32_t step = 0; step < step_count; ++step) {
         if (step_once(input_now)) break;
     }
@@ -153,6 +156,8 @@ void DriveLoop::advance_frame(FrameTime frame_time) {
 // consumes this tick. Sampling live controls happens once per frame.
 bool DriveLoop::step_once(simulation::OriginalVehicleInput input) {
     race.script.advance(input);
+    if (race.callbacks.on_input)
+        race.callbacks.on_input(input, race.state, trial ? &*trial : nullptr);
     replay.apply_input(input);
     fun.apply_fixtures();
     bool run_physics = true;

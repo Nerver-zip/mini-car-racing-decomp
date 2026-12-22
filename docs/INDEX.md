@@ -27,6 +27,7 @@ tracked `.md` file is listed here, has valid frontmatter, and has working links.
 | [MCR-18-DESKTOP-REPORT.md](MCR-18-DESKTOP-REPORT.md) | Windows and Linux packages, Windows–Linux LAN cross-play, Android headless build, verification and gaps. |
 | [MCR-19-LAUNCHER-REPORT.md](MCR-19-LAUNCHER-REPORT.md) | Launcher milestone: acceptance results by platform, how to repeat them, clean-machine checklist and owner steps. |
 | [MCRE-01-REPORT.md](MCRE-01-REPORT.md) | Classic release comparisons, gamepad and haptics tests, launcher and profile checks, platform evidence and limitations. |
+| [MCRE-02-POC-REPORT.md](MCRE-02-POC-REPORT.md) | Experiment, not a feature: native Full HD and enhanced textures in one race, with measurements, failures and a recommendation. |
 | [MCR-16-LAN-REPORT.md](MCR-16-LAN-REPORT.md) | Linux play instructions, validation and platform coverage. |
 | [MCR-15-CHAMPIONSHIP-REPORT.md](MCR-15-CHAMPIONSHIP-REPORT.md) | Campaign coverage, validation and remaining checks. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Find the source files and tests for a change. Follow a race from menu selection through simulation and rendering to results. |

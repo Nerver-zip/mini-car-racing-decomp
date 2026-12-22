@@ -43,6 +43,15 @@ void DriveScene::update_original_scene(const simulation::OriginalVehicleState &s
     // integrates past death must not move the presentation camera.
     const auto &active_state = hud.display_destroyed ? hud.frozen_state : stepped_state;
     ++scene_profile.scene_updates;
+    if (hd) {
+        hd->begin_frame();
+        hd->update(stepped_state, active_state, active_smoke_pool);
+        if (!hd->needs_baseline()) {
+            skids.synchronize(active_skid_marks);
+            skids.trails.begin_frame();
+            return;
+        }
+    }
     viewer.renderer.replace_race_tracers({});
     viewer.renderer.replace_race_weapon_quads({});
     viewer.renderer.replace_race_weapon_meshes({});

@@ -172,9 +172,13 @@ void DriveScene::render_frame(std::uint64_t rendered_tick, bool present_frame) {
             throw std::runtime_error("Championship split-screen has no active viewports");
         for (std::size_t i = 0; i < views->count; ++i)
             render_player_view(views->players[i].race_row, views->players[i].target, rendered_tick);
-    } else {
+    } else if (!hd || hd->needs_baseline()) {
         update_versus_opponents();
         viewer.renderer.draw(viewer.camera, viewer.frame);
+    }
+    if (hd) {
+        hd->render(rendered_tick);
+        return;
     }
     if (!split && std::getenv("MCR_DEBUG_ARROW_DUMP") != nullptr) {
         const auto vehicle_pixels = viewer.renderer.read_geometry_coverage_pixels(

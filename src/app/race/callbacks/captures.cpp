@@ -48,9 +48,18 @@ void OriginalDrive::wire_presentation() {
             capture(directory, state, race, tick);
         };
     }
+    if (drive.hd) {
+        callbacks.steps_per_frame = [this] { return drive.hd->steps_per_frame(); };
+        callbacks.on_input = [this](simulation::OriginalVehicleInput &input,
+                                    const simulation::OriginalVehicleState &state,
+                                    const simulation::TimeTrialSession *trial) {
+            drive.hd->drive_input(input, state, trial);
+        };
+    }
     callbacks.on_key_down =
         [this](SDL_Keycode key,
                bool context_change_allowed) -> std::optional<app::OriginalVehicleDriveContext> {
+        if (drive.hd && drive.hd->key(key)) return std::nullopt;
         if (!drive.handle_context_key(key, context_change_allowed)) {
             return std::nullopt;
         }

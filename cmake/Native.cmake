@@ -40,6 +40,7 @@ add_library(mcr_native_race_app STATIC
   src/app/race/diagnostics.cpp
   src/app/race/dialogs.cpp
   src/app/race/inspection.cpp
+  src/app/race/hd/hd_scene.cpp
   src/app/race/loop.cpp
   src/app/race/random.cpp
   src/app/race/viewer.cpp
@@ -98,6 +99,11 @@ target_compile_features(mcr_native_race_app PUBLIC cxx_std_20)
 
 add_executable(mcr_race_viewer src/app/native_race_viewer_entry.cpp)
 target_link_libraries(mcr_race_viewer PRIVATE mcr_native_race_app)
+
+# MCRE-02 PoC: exports the original art for the local enhancement experiments.
+add_executable(mcr_hd_export tools/hd_poc/export_assets.cpp)
+target_include_directories(mcr_hd_export PRIVATE src/app)
+target_link_libraries(mcr_hd_export PRIVATE mcr_native_race_app mcr_race_options)
 
 if(MCR_BUILD_TESTS)
   add_executable(mcr_sdl_audio_backend_tests tests/audio/sdl_audio_backend_test.cpp

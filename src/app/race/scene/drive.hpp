@@ -3,6 +3,7 @@
 #include "effects.hpp"
 #include "fleet.hpp"
 #include "hud.hpp"
+#include "race/hd/hd_scene.hpp"
 #include "race/viewer.hpp"
 
 #include "mcr/app/native_drive_loop.hpp"
@@ -19,6 +20,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <fstream>
+#include <memory>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -92,6 +94,7 @@ struct DriveScene {
     NativeDriveSceneProfile scene_profile;
 
     std::vector<DriveCaptureRequest> drive_captures;
+    std::unique_ptr<HdScene> hd; // MCRE-02 experiment, null by default
 
     // QA targets use the same mesh as the local car. This is a controlled
     // fixture, not original multiplayer rendering or destruction effects.

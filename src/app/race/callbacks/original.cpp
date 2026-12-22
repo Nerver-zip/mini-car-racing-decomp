@@ -167,6 +167,7 @@ OriginalDrive::make_options(OriginalVehicleDriveContext &original_context) {
 }
 
 void OriginalDrive::reset() {
+    if (drive.hd) drive.hd->clear();
     drive.visuals.laser_impact_visuals.clear();
     drive.visuals.emp_impact_visuals.clear();
     drive.visuals.versus_pickup_visuals.clear();
