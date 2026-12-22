@@ -73,6 +73,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [LEGAL.md](LEGAL.md) | Copyright and distribution boundary. |
 | [assets/README.md](../assets/README.md) | Rules for redistributable assets. |
 | [LAUNCHER.md](LAUNCHER.md) | Launcher, installation, updates, recovery, file ownership, troubleshooting and uninstall. |
+| [GRAPHICS.md](GRAPHICS.md) | Choose sharper and wider Enhanced pictures, make the enhanced artwork on your computer, and find help with both. |
 | [ENHANCED.md](ENHANCED.md) | Choose Classic or Enhanced, set up a controller, tune analog driving and vibration, and assign local players. |
 | [RELEASING.md](RELEASING.md) | Version tags, the release and update-feed workflows, signing keys and withdrawal, for the owner. |
 | [third_party/README.md](../third_party/README.md) | Vendored sources with versions, hashes and licenses. |

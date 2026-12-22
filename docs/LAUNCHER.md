@@ -80,6 +80,7 @@ Per user, in `%APPDATA%\mini-car-racing` or
 | `display.cfg`, `display-last-good.cfg` | Picture settings |
 | `launcher.json` | Launcher preferences and known installations |
 | `enhancements.json` | Classic or Enhanced selection, the Enhanced save choice (`"progress"`) and enhancement choices |
+| `enhanced-art/` | [Artwork made on this computer](GRAPHICS.md#files); can be removed and made again |
 | `cache/` | Fonts taken from the imported executable; rebuilt when missing |
 | `logs/` | Local diagnostics without personal folder names |
 
@@ -93,12 +94,13 @@ run and wins over the file; the file wins over the defaults.
 | --- | --- | --- |
 | `--monitor` | position from 0, or name | main monitor |
 | `--display-mode` | `windowed`, `borderless` | `windowed` |
-| `--resolution` | `WIDTHxHEIGHT` in pixels, 4:3 | 640x480 desktop points |
+| `--resolution` | `WIDTHxHEIGHT` in pixels | 640x480 desktop points |
 | `--scaling` | `fit`, `integer` | `fit` |
 | `--filter` | `nearest`, `linear` | `nearest` |
 
-The game always composes 640x480 and scales that once. Borderless keeps the
-desktop's resolution. On 1920x1080, `fit` shows 1440x1080 at (240, 0) and
+Classic always composes 640x480 and scales that once. Enhanced can draw at the
+size of the output and fill a wide one; see [the graphics guide](GRAPHICS.md). Borderless keeps the
+desktop's resolution. On 1920x1080, Classic's `fit` shows 1440x1080 at (240, 0) and
 `integer` shows 1280x960 at (320, 60). Clicks in the bars are ignored. A
 monitor that is gone, a window that does not fit and a mode that fails each
 fall back to something visible and say so. A damaged `display.cfg` is reset.
