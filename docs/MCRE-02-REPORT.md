@@ -124,6 +124,9 @@ All 16 combinations of the four features draw a coherent picture. These sizes we
 checked: 640x480, 800x600, 1024x768, 1280x720, 1280x800, 1900x1000, 1920x1080,
 2560x1440, 3440x1440, 3840x1080, and the narrow 640x900 and 900x1200. Clicks reach
 the right control after resizing, and on a second monitor scaled to 150%.
+All twelve cases
+of the gamepad harness pass in borderless full screen with every feature on:
+menus, garage, Championship, Versus, Fun, four players, reconnecting and results.
 Widescreen ends at 1140 original columns, a little wider than 21:9. A 32:9 monitor
 shows bars, because further ground was never drawn for the original.
 
