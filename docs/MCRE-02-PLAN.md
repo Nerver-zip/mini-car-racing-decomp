@@ -35,46 +35,67 @@ Measured or read from this repository on 2026-12-22.
 | `RaceCompositor::compose` loads HUD art while drawing, but destruction, effects and opacity advance in the step callbacks. | The second renderer can read the state without running the Classic pass. |
 | The 35 league courses cover 369 megapixels; course 0 has 5.9. Scaled by area from course 0: 5.9 GB of 2x packs, 18.4 GB at 4x, 5.2 hours on an Iris Xe. **Estimate.** Fun and Moon courses come on top. | Generate per course, resumable, most wanted first. 2x is the likely default. |
 | Resource 357 holds 26 `BM15` sprite banks. The race code names 24. | The other two (slot 0, effect 20 and slot 21, effect 120) belong to visuals that the native game does not draw yet; see [the laser note](../analysis/evidence/MCR-13-LASER-PRESENTATION.md). They are decoded and prepared like the others. |
-| Two chosen networks come from different places; the converted `general-wdn` weights have no licence file at their source. | Convert again from the official release before shipping. |
+| Two networks of the proof of concept came from different places; the converted `general-wdn` weights had no licence file at their source. | Both are now converted from the official release. |
 
 ## Architecture
 
 1. **Classic path untouched.** HD code runs only when an Enhanced graphics
-   feature is effective. The existing renderer stays as the reference and as the
-   fallback without a capable GPU.
-2. **Race:** a second scene drawn from the same state that the Classic producers
-   read (cars, effects, projectiles, smoke, HUD), in the same order, by a GL
-   renderer at the output size. The Classic producers stay untouched. Split screen
-   draws one view per seat.
-3. **Menus:** `FrontendCanvas` records its operations (picture, frame, text, tint,
-   fill) next to the pixels it already produces. The HD renderer replays that list
-   at the output size with enhanced art and sharp text. The original pixels stay
-   bit-identical, and every screen is covered by one mechanism.
-4. **Assets:** every picture has an identity: resource, part, and hash of its
-   source bytes. A resolver returns enhanced art or the original, and counts each
-   fallback so that missing coverage is visible.
-5. **Generation:** a separate local program, so the game gains no dependency. It
-   writes to a per-user cache keyed by source hash, recipe version and scale, under
-   a temporary name that is renamed when complete.
-6. **Simulation:** drawing only reads state. The wider view must not alter
-   activation, AI or random numbers; this needs a test, not an assumption.
-
-Planned feature keys, each off in Classic: `hd-rendering`, `widescreen`,
-`enhanced-textures` and `texture-filtering`. They do not depend on each other: the
-renderer also draws on the original pixel grid, at the original or a wider width. Final names follow
-the [feature registry](decisions/0005-ENHANCED.md).
+   feature is effective. If it cannot start or fails, the reason is logged and the
+   Classic renderer draws.
+2. **Race** (`src/app/race/hd/`): built from the same `DriveScene` as the Classic
+   picture, in the same order, by a GL 3.3 renderer at the output size. Split
+   screen draws one view per seat.
+3. **Four independent features:** `hd-rendering`, `widescreen`,
+   `enhanced-textures`, `texture-filtering`. Without native rendering the scene is
+   drawn on whole original pixels in a surface 480 lines high and enlarged like
+   the Classic picture.
+4. **Layout** (`hd::place_screen`): 480 lines and 640 to 1140 columns. The
+   original 640 columns stay in the middle; the race display moves to the edges.
+5. **Filtering:** original art is drawn with nearest or crisp sampling, or bicubic
+   with the filtering feature. Enhanced art uses trilinear, or the finer filter.
+6. **Art identity:** `formats::ArtId`, archive entry and frame. Pictures in the
+   program file count as entry 1000.
+7. **Menus:** `FrontendCanvas` records its operations next to the pixels it already
+   makes. The HD renderer replays that list, so one mechanism covers every screen
+   and the Classic pixels stay bit-identical.
+8. **Wide menus:** the 4:3 screen stays centred. The sides show a soft, dark copy
+   of it, so no menu is stretched or cropped.
+9. **Course pages** are loaded by worker threads as the view moves, with a limit on
+   the pages that stay in graphics memory.
+10. **Cache:** one file per archive entry, scale and recipe version, written as
+    `.part` and renamed when complete. Its stamp holds the SHA-256 of the source
+    entry, the recipe and the scale; every picture has a CRC-32. A missing, damaged
+    or outdated picture is replaced by the original and counted.
+11. **Cache place:** `enhanced-art` in the user folder, not the launcher's `cache`,
+    which the launcher may clear.
+12. **Generation** is a command of the game program (`--art`) that reports JSON
+    lines. The launcher runs it as a process of its own, so stopping and crashing
+    are safe. It goes on where it stopped, entry by entry. It holds the lock of a
+    running game; the launcher pauses it while the game runs.
+13. **Networks** run in our own code: OpenGL 3.3 shaders, or the processor (AVX2
+    where present). There is no other runtime, service or download.
+14. **Weights** are converted by `third_party/real-esrgan/convert.py` from the
+    official BSD-3-Clause release and are part of the program.
+15. **Sizes:** 2x is the default and shows nearly all of the gain. 4x is optional.
+16. **Movies** (entries 358 and 359) are scaled smoothly while they play. They are
+    320x168 with heavy compression; generated frames would flicker.
+17. **Course routes** are drawn as lines at the output size, without generated art.
+18. **Placeholders** in the original art, which the game always covers, are cleared
+    when decoding (grey cells in 182-189, the inside of 181, a corner of 110).
+19. **Software OpenGL** gets unpacked textures, because it decodes BC7 per pixel.
+20. **Simulation:** drawing only reads state.
 
 ## Milestones
 
 | # | Content | Done when | Status |
 | --- | --- | --- | --- |
 | 1 | Checkpoint, inventory, plan, decoders for all original art | Every graphical resource has a row and a decision, and is decoded | Done |
-| 2 | Production race renderer | All modes and split screen draw natively; 640x480 output matches the existing renderer | In progress |
-| 3 | Menu renderer | Every screen and box draws natively, wide and with a correct pointer | Not started |
-| 4 | Generator and cache | All categories, cancel, resume, invalidation and damage are tested | Not started |
-| 5 | Quality per category | Every course, car and skin is reviewed in the game | Not started |
-| 6 | Features, launcher, settings | Generation and choices work from the launcher | Not started |
-| 7 | Packaging and licences | Linux and Windows packages build; every shipped part has a licence | Not started |
+| 2 | Production race renderer | All modes and split screen draw natively; whole-pixel output matches Classic at 640x480 | In progress: Time Trial compared |
+| 3 | Menu renderer | Every screen and box draws natively, wide and with a correct pointer | In progress: main menus, garage and Time Trial flow pass |
+| 4 | Generator and cache | All categories, cancel, resume, invalidation and damage are tested | In progress: race, menus and cars made |
+| 5 | Quality per category | Every course, car and skin is reviewed in the game | In progress |
+| 6 | Features, launcher, settings | Generation and choices work from the launcher | Done on Linux |
+| 7 | Packaging and licences | Linux and Windows packages build; every shipped part has a licence | In progress |
 | 8 | Performance and full validation | Measurements, Classic regression and evidence are complete | Not started |
 
 ## Coverage matrix

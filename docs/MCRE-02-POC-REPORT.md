@@ -24,6 +24,11 @@ two steps: native rendering first, enhanced textures as an optional pack.
 Linux x86-64, a GPU with OpenGL 3.3 and BC7 textures, and Vulkan for the
 generation step. The original game data must already be set up as for any race.
 
+This report describes the experiment as the owner validated it. Its tools and
+viewer keys are not on the branch any more: the game's own generator and features
+replaced them, see the [production plan](MCRE-02-PLAN.md). To run them again,
+check out the commit of the experiment, `5df64a8` (local tag `mcre-02-poc`).
+
 ```sh
 tools/hd_poc/run.sh setup       # build, fetch the upscaler (checksums pinned), Python venv
 tools/hd_poc/run.sh generate    # make the texture packs, about 5 minutes for `original mix`
