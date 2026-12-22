@@ -4,7 +4,17 @@
 // exports only OpenGL 1.1, so every function the renderers use is resolved
 // through SDL_GL_GetProcAddress after a context is current (SDL falls back to
 // the DLL export for 1.1 names). Call gl::load() after every context creation.
+
+// Without a calling convention the header would include windows.h, whose macros
+// (near, far, min, max) break ordinary code.
+#if defined(_WIN32) && !defined(APIENTRY)
+#define APIENTRY __stdcall
 #include <GL/glcorearb.h>
+#undef APIENTRY
+#undef APIENTRYP
+#else
+#include <GL/glcorearb.h>
+#endif
 
 #include <string>
 
