@@ -2,6 +2,7 @@
 
 #include "hud.hpp"
 #include "mcr/formats/asphalt_duell_system_font.hpp"
+#include "mcr/hd/tape.hpp"
 #include "mcr/render/vehicle_indicator.hpp"
 
 #include <array>
@@ -47,10 +48,39 @@ struct HudFrame {
     bool keep_flag{};
 
     void operator()(std::vector<std::uint16_t> &canvas, std::size_t visible_spans = 0) const;
+    // The same HUD for a native-resolution picture, without the car arrow.
+    void operator()(mcr::hd::HudTape &tape) const { compose(tape); }
 
   private:
+    template <class Canvas> void compose(Canvas &canvas) const;
     const HudState &hud;
     render::TimeTrialHudSprites sprites;
 };
+
+// The HUD of a Fun practice alone, which the original lays out by itself.
+struct SoloFunHudFrame {
+    const HudState &hud;
+    render::FunBannerSprites banners;
+    const formats::SystemFont *debug_font{};
+    std::string debug_text{};
+    std::array<std::uint8_t, 3> marker_rgb{};
+    std::optional<formats::MinimapPixel> marker{}, flag{};
+    int health{}, max_health{};
+    bool ranked{}, keep_flag{};
+
+    void operator()(std::vector<std::uint16_t> &canvas, std::size_t visible_spans = 0) const;
+    void operator()(mcr::hd::HudTape &tape) const { compose(tape); }
+    // Changes the arrow state while drawing, like the frame above.
+    render::VehicleIndicator *indicator{};
+
+  private:
+    template <class Canvas> void compose(Canvas &canvas) const;
+};
+
+struct DriveScene;
+[[nodiscard]] HudFrame make_hud_frame(DriveScene &drive,
+                                      const simulation::OriginalVehicleState &active);
+[[nodiscard]] SoloFunHudFrame make_solo_fun_hud_frame(DriveScene &drive,
+                                                      const simulation::OriginalVehicleState &active);
 
 } // namespace mcr::app::race

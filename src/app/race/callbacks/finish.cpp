@@ -1,10 +1,15 @@
 #include "mcr/app/lan_drive.hpp"
 #include "original.hpp"
 
+#include "race/hd/picture.hpp"
+
 #include "mcr/render/frontend_canvas.hpp"
 
 #include <SDL3/SDL.h>
 #include <array>
+#include <cstdint>
+#include <utility>
+#include <vector>
 
 namespace mcr::app::race {
 
@@ -19,6 +24,15 @@ void OriginalDrive::wire_dialogs() {
     callbacks.on_finish = [this](std::int32_t ticks) { return on_finish(ticks); };
 }
 
+// The race picture that render_frame() just made, below a box.
+RaceBoxView OriginalDrive::box_view() {
+    if (!drive.picture) return classic_box_view(viewer.renderer);
+    drive.picture->freeze();
+    return {viewer.renderer.window(), drive.picture->box_canvas(),
+            [this](const render::FrontendCanvas &canvas) { drive.picture->show_box(canvas); },
+            [this](float x, float y) { return drive.picture->box_point(x, y); }};
+}
+
 NativeDrivePauseChoice OriginalDrive::on_pause() {
     drive.render_frame(rendered_tick, false);
     // Template 0x8F: initial focus on the default "Ok". Race
@@ -26,15 +40,24 @@ NativeDrivePauseChoice OriginalDrive::on_pause() {
     // unlike this one, leaves it playing.
     viewer.sound.suspend();
     if (viewer.frontend_record && viewer.frontend_record->network) {
-        const auto frozen = capture_race_canvas(viewer.renderer);
-        const auto choice = viewer.frontend_record->network->drive->panel(frozen.pixels());
+        render::FrontendBackdrop backdrop;
+        std::vector<std::uint8_t> rgba;
+        render::FrontendCanvas frozen;
+        if (drive.picture) {
+            rgba = drive.picture->read(backdrop.width, backdrop.height);
+            backdrop.window = rgba;
+        } else {
+            frozen = capture_race_canvas(viewer.renderer);
+        }
+        backdrop.pixels = std::as_const(frozen).pixels();
+        const auto choice = viewer.frontend_record->network->drive->panel(backdrop);
         viewer.sound.resume();
         return choice;
     }
     if (viewer.grid_session || (viewer.options.sandbox_course && viewer.frontend_record &&
                                 viewer.frontend_record->fun_session)) {
         const auto choice = run_race_dialog(
-            viewer.renderer, render::fun_pause_box_buttons, 1, capture_race_canvas(viewer.renderer),
+            box_view(), render::fun_pause_box_buttons, 1,
             [&](render::FrontendCanvas &canvas, int focused, int pressed) {
                 render::draw_fun_pause_box(canvas, viewer.dialogs->widgets.art(),
                                            viewer.dialogs->font, focused, pressed);
@@ -46,7 +69,7 @@ NativeDrivePauseChoice OriginalDrive::on_pause() {
                             : app::NativeDrivePauseChoice::resume;
     }
     const auto choice = run_race_dialog(
-        viewer.renderer, render::pause_box_buttons, 2, capture_race_canvas(viewer.renderer),
+        box_view(), render::pause_box_buttons, 2,
         [&](render::FrontendCanvas &canvas, int focused, int pressed) {
             render::draw_pause_box(canvas, viewer.dialogs->widgets.art(), viewer.dialogs->font,
                                    focused, pressed);
@@ -63,7 +86,7 @@ NativeDriveFinishResult OriginalDrive::on_finish(std::int32_t total_ticks) {
     // Compose under the dialog first: the original's HUD still
     // shows the previous record there.
     drive.render_frame(rendered_tick, false);
-    const auto frozen = capture_race_canvas(viewer.renderer);
+    const auto frozen = box_view();
     const auto previous = viewer.record_ticks.value_or(0);
     const bool beaten = simulation::time_trial_record_beaten(previous, total_ticks);
     if (beaten) {
@@ -77,7 +100,7 @@ NativeDriveFinishResult OriginalDrive::on_finish(std::int32_t total_ticks) {
     const std::array buttons{render::yes_no_box_yes, render::yes_no_box_no};
     // The original opens this box with "No" focused.
     const auto choice = run_race_dialog(
-        viewer.renderer, buttons, 1, frozen,
+        frozen, buttons, 1,
         [&](render::FrontendCanvas &canvas, int focused, int pressed) {
             render::draw_yes_no_box(canvas, viewer.dialogs->widgets.art(), viewer.dialogs->font,
                                     beaten ? "Best time! Race again?" : "Too slow! Race again?",

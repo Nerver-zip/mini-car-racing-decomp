@@ -5,6 +5,7 @@
 #include "mcr/formats/asphalt_duell_profile.hpp"
 #include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
 
+#include <algorithm>
 #include <charconv>
 #include <cstdlib>
 #include <fstream>
@@ -77,6 +78,7 @@ void print_usage(std::ostream &out, const char *executable) {
         << " [--time-trial] [--time-trial-laps N] [--time-trial-start-stage 0..3]"
         << " [--drive-diagnostics] [--drive-diagnostic-trace PATH.csv]"
         << " [--drive-capture-at TICK PATH.ppm]... [--no-audio] [--master-volume 0..100]\n"
+        << " [--graphics native,wide,textures,filter] [--art-cache DIR --art RECIPE/SCALE]\n"
         << "Displays the decoded original course raster with an original DAT vehicle.\n"
         << "Default reference: A1 resource 0, vehicle row 2 variant 8 (DAT 261).\n"
         << "Mode-1 vehicles default to the captured A1 matrix projection; exact vertex replay is "
@@ -201,6 +203,20 @@ void validate_options(const Options &options) {
         if (capture.path.empty()) {
             throw std::runtime_error("--drive-capture-at requires a non-empty path");
         }
+    }
+}
+
+// Words of --graphics, for tests and comparisons. The game itself takes its
+// choices from the Enhanced settings.
+void read_graphics(std::string_view text, EnhancedGraphics &graphics) {
+    while (!text.empty()) {
+        const auto word = text.substr(0, text.find(','));
+        if (word == "native") graphics.native = true;
+        else if (word == "wide") graphics.wide = true;
+        else if (word == "textures") graphics.art = true;
+        else if (word == "filter") graphics.filtered = true;
+        else throw std::runtime_error("--graphics takes native, wide, textures and filter");
+        text.remove_prefix(std::min(text.size(), word.size() + 1U));
     }
 }
 
@@ -337,6 +353,20 @@ Options frontend_options(const RaceLaunch &race, const GameFiles &files) {
                 options.projected_culling_mode = 2;
             else
                 throw std::runtime_error("--projected-culling must be off, normal, or reversed");
+        } else if (arg == "--graphics") {
+            read_graphics(take("--graphics"), options.runtime.graphics);
+        } else if (arg == "--art-cache") {
+            options.runtime.graphics.cache = take("--art-cache");
+        } else if (arg == "--art") {
+            // RECIPE/SCALE, the folders below the cache
+            const std::string_view art = take("--art");
+            const auto slash = art.find('/');
+            std::size_t scale{};
+            if (slash == 0 || slash == art.npos || !parse_size(art.substr(slash + 1U), scale) ||
+                scale < 2U || scale > 4U)
+                throw std::runtime_error("--art must be RECIPE/2, RECIPE/3 or RECIPE/4");
+            options.runtime.graphics.recipe = art.substr(0, slash);
+            options.runtime.graphics.scale = static_cast<std::uint32_t>(scale);
         } else if (arg == "--size") {
             const auto width = take("--size");
             const auto height = take("--size");

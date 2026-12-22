@@ -20,11 +20,14 @@ FeatureSet mask(unsigned bits) {
     return result;
 }
 
+// The controller features need the first one. Graphics stand alone.
+unsigned possible(unsigned bits) { return bits & 1U ? bits : bits & ~15U; }
+
 void matrix() {
     // Exercise imported subsets, including impossible requests (a child
     // without its parent), for both experiences and every installed subset.
     for (const auto mode : {Experience::classic, Experience::enhanced}) {
-        for (unsigned choices = 0; choices < 16; ++choices) {
+        for (unsigned choices = 0; choices < 256; ++choices) {
             EnhancementSettings settings;
             settings.experience = mode;
             settings.requested = mask(choices);
@@ -32,19 +35,26 @@ void matrix() {
             settings.players[1].calibration.stick_deadzone = 0.21F;
             const auto file = parse_enhancements(format_enhancements(settings));
             assert(file.problem.empty() && !file.read_only && file.settings == settings);
-            for (unsigned support = 0; support < 16; ++support) {
+            for (unsigned support = 0; support < 256; ++support) {
                 const auto runtime = resolve_enhancements(file.settings, mask(support));
                 const unsigned common = choices & support;
-                const bool enabled = mode == Experience::enhanced && (common & 1);
+                const bool enhanced = mode == Experience::enhanced;
+                const bool enabled = enhanced && (common & 1);
                 const auto available = compatible_features(supported_features(), mask(support));
-                assert(available == mask(support & 1 ? support : 0));
+                assert(available == mask(possible(support)));
                 assert(compatible_features(mask(choices), available) ==
-                       mask(common & 1 ? common : 0));
+                       mask(possible(common)));
                 assert(runtime.experience == mode);
-                assert(runtime.effective == mask(enabled ? common : 0));
+                assert(runtime.effective == mask(enhanced ? possible(common) : 0));
                 assert(runtime.vibration_strength == (enabled && (common & 8) ? 80 : 0));
                 if (enabled)
                     assert(runtime.players == settings.players);
+                const auto &graphics = runtime.graphics;
+                assert(graphics.native == (enhanced && (common & 16)));
+                assert(graphics.wide == (enhanced && (common & 32)));
+                assert(graphics.art == (enhanced && (common & 64)));
+                assert(graphics.filtered == (enhanced && (common & 128)));
+                assert(graphics.any() == (enhanced && (common & 0xf0)));
                 assert(file.settings == settings);
             }
         }
@@ -53,7 +63,7 @@ void matrix() {
     assert(resolve_enhancements(settings).effective == FeatureSet{});
     settings.experience = Experience::enhanced;
     settings.requested[Feature::gamepad] = false;
-    assert(resolve_enhancements(settings).effective == FeatureSet{});
+    assert(resolve_enhancements(settings).effective == mask(0xf0));
     settings.requested[Feature::gamepad] = true;
     const auto frozen = resolve_enhancements(settings);
     settings.requested = {};
@@ -189,7 +199,8 @@ void progress(const fs::path &dir) {
         preferences.requested[Feature::gamepad] = false;
         save_enhancements(dir, preferences);
         const auto current = resolve_enhancements(load_enhancements(dir).settings);
-        assert(current.experience == experience && current.effective == FeatureSet{});
+        assert(current.experience == experience &&
+               current.effective == mask(experience == Experience::enhanced ? 0xf0 : 0));
         const bool first = experience == Experience::classic;
         const auto file = read_frontend_profile(game_profile(dir, current.experience));
         assert(file && file->bytes() == (first ? before : second));
@@ -234,6 +245,7 @@ void save_choice(const fs::path &dir) {
     settings.experience = Experience::enhanced;
     settings.progress = EnhancedProgress::classic;
     settings.vibration_strength = 35;
+    settings.texture_scale = 4;
     fs::remove(user / "enhancements.json");
     save_enhancements(user, settings);
     assert(load_enhancements(user).settings == settings);

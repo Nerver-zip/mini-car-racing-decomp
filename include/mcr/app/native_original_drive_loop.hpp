@@ -81,11 +81,9 @@ struct NativeOriginalDriveLoopCallbacks {
     // Time Trial only: called with the session before the first frame and after
     // every completed step so renderers can mirror lamp/HUD state.
     std::function<void(const simulation::TimeTrialSession&)> on_session;
-    // MCRE-02 experiment: replace the driver's input before a tick, and advance
-    // a fixed number of ticks per drawn frame (0 keeps real time).
+    // QA only: replaces the driver's input before a tick.
     std::function<void(simulation::OriginalVehicleInput&, const simulation::OriginalVehicleState&,
                        const simulation::TimeTrialSession*)> on_input;
-    std::function<std::uint32_t()> steps_per_frame;
     std::function<void(const simulation::FunModeSession&)> on_fun_session;
     std::function<void(const simulation::RaceDrivers&)> on_versus;
     std::function<void(const simulation::FunDrivers &)> on_arena;

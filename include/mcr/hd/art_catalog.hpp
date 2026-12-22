@@ -43,6 +43,10 @@ struct ArtRange {
 [[nodiscard]] std::string_view art_class_name(ArtClass kind) noexcept;
 [[nodiscard]] bool is_picture(ArtClass kind) noexcept;
 
+// Pictures inside the program file instead of the archive: the textures of
+// wreck parts and of the wreck sphere.
+inline constexpr std::size_t program_art = 1000;
+
 // One original picture with premultiplied colour. Its placement is the offset
 // from its anchor in game pixels.
 struct Picture {

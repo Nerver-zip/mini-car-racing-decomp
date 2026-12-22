@@ -1,4 +1,5 @@
 #include "diagnostics.hpp"
+#include "hd/menu_picture.hpp"
 #include "menu.hpp"
 
 #include "mcr/app/frontend_compose.hpp"
@@ -220,9 +221,6 @@ void Menu::update_focus() {
 }
 
 void Menu::update_vehicle(const FrontendNavigationState &visible) {
-    if (!vehicle_preview) {
-        vehicle_preview = std::make_unique<NativeVehiclePreview>(media.dat_path, media.executable_path);
-    }
     const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
                              std::chrono::steady_clock::now() - preview_epoch)
                              .count();
@@ -231,6 +229,13 @@ void Menu::update_vehicle(const FrontendNavigationState &visible) {
     if (const char *fixed = std::getenv("MCR_FRONTEND_VEHICLE_ANGLES")) {
         angle = fixed_vehicle_angle(fixed, visible.selected_vehicle,
                                     visible.player_emblems[visible.local_turn], angle);
+    }
+    if (auto *picture = screen.enhanced()) {
+        picture->car = {visible.selected_vehicle, visible.player_emblems[visible.local_turn], angle};
+        return;
+    }
+    if (!vehicle_preview) {
+        vehicle_preview = std::make_unique<NativeVehiclePreview>(media.dat_path, media.executable_path);
     }
     vehicle_pixels = vehicle_preview->frame(visible.selected_vehicle,
                                             visible.player_emblems[visible.local_turn], angle);
@@ -275,6 +280,13 @@ void Menu::update_course(const FrontendNavigationState &visible) {
         render::overlay_frontend_course_sprite(pixels, media.course_sprites[shown_preview], phase,
                                                reverse);
         course_preview_pixels.assign(pixels.begin(), pixels.end());
+        if (auto *picture = screen.enhanced())
+            picture->art.preview = {
+                course_preview_pixels.data(),
+                {static_cast<std::uint16_t>(render::frontend_course_background_id(shown_preview)), 0},
+                {static_cast<std::uint16_t>(render::frontend_course_sprite_id(shown_preview)), 0},
+                (static_cast<float>(phase) + 0.5F) / 255.0F,
+                reverse};
     }
 }
 
@@ -284,6 +296,8 @@ void Menu::draw_slide(const FrontendComposeAssets &assets,
     if (const int width = frontend_panel_width(state.screen)) {
         render::FrontendCanvas frame;
         render::FrontendCanvas panel;
+        frame.record(screen.records());
+        panel.record(screen.records());
         compose_frontend_slide_panel(panel, assets, state,
                                      frontend_widgets(state, controls, focused));
         for (int step = 0; step <= 10; ++step) {
@@ -303,6 +317,7 @@ void Menu::draw_slide(const FrontendComposeAssets &assets,
 }
 
 void Menu::draw() {
+    canvas.record(screen.records());
     update_focus();
     update_stinger();
     auto visible = is_modal(state) ? underlying_state(state) : state;

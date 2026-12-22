@@ -5,6 +5,7 @@
 #include "mcr/formats/datfile_index.hpp"
 
 #include <algorithm>
+#include <array>
 #include <fstream>
 #include <iostream>
 #include <map>
@@ -80,6 +81,17 @@ int check_archive(const char *archive, const char *program) {
         file.seekg(static_cast<std::streamoff>(extent->offset));
         file.read(reinterpret_cast<char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
         const auto pictures = hd::decode_pictures(id, bytes, wheel);
+        // Placeholders must not spread into the art around them.
+        const auto at = [&](int x, int y) {
+            const auto &picture = pictures.front();
+            const auto i = static_cast<std::size_t>(y * picture.width + x) * 4U;
+            return std::array{picture.rgba[i], picture.rgba[i + 1U], picture.rgba[i + 2U]};
+        };
+        constexpr std::array<std::uint8_t, 3> black{};
+        if (id == 110U) check(at(425, 28) == at(424, 28) && at(603, 41) == at(424, 41), "window art");
+        if (id == 181U) check(at(2, 2) == black && at(65, 49) == black, "slot art");
+        if (id >= 182U && id <= 189U)
+            check(at(22, 378) == black && at(550 + 63, 425) == black, "garage scene");
         check(!pictures.empty(), "entry " + std::to_string(id) + " has no picture");
         for (const auto &picture : pictures) {
             check(ids.insert(picture.id).second, "picture " + picture.id + " exists twice");

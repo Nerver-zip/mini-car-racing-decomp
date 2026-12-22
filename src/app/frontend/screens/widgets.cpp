@@ -35,17 +35,6 @@ namespace mcr::app::frontend::screens {
     return assets.small_font != nullptr ? *assets.small_font : *assets.font;
 }
 
-// Blend with `coverage` of 8 parts of `color`, per RGB565 channel.
-[[nodiscard]] std::uint16_t mix_rgb565(std::uint16_t under, std::uint16_t color,
-                                       unsigned coverage) noexcept {
-    const auto channel = [&](unsigned shift, unsigned mask) {
-        const unsigned a = (under >> shift) & mask;
-        const unsigned b = (color >> shift) & mask;
-        return ((a * (8U - coverage) + b * coverage) / 8U) << shift;
-    };
-    return static_cast<std::uint16_t>(channel(11U, 31U) | channel(5U, 63U) | channel(0U, 31U));
-}
-
 // A caption on a darkened plate (static controls with SS_NOTIFY).
 void plate_label(Canvas &canvas, const formats::SystemFont &font, std::string_view text,
                  Rect area) {
@@ -66,13 +55,10 @@ namespace {
 void check_indicator(Canvas &canvas, const FrontendComposeAssets &assets, int x, int y,
                      bool selected) {
     if (assets.checkbox.size() < 288U) return;
-    for (int row = 0; row < 12; ++row)
-        for (int column = 0; column < 12; ++column)
-            canvas.put(x + column, y + row,
-                       render::frontend_checkbox_tint_rgb565(
-                           assets.checkbox[static_cast<std::size_t>((selected ? 144 : 0) +
-                                                                    row * 12 + column)],
-                           selected));
+    canvas.blit(assets.checkbox.subspan(selected ? 144U : 0U, 144U), 12, 12, x, y);
+    // The shifts of render::frontend_checkbox_tint_rgb565.
+    if (selected) canvas.darken({x, y, 12, 12}, 1U, 0U, 1U);
+    else canvas.plate({x, y, 12, 12});
 }
 
 // Text on 57x31 and tab art moves one pixel down-right while focused.

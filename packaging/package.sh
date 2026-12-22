@@ -130,6 +130,7 @@ packaging/in-container.sh "$image" bash -euo pipefail -c '
     {
         echo "Notices for Mini Car Racing, the game"
         section "JSON for Modern C++ (MIT)"; cat third_party/nlohmann/LICENSE.MIT
+        section "Real-ESRGAN network weights (BSD-3-Clause)"; cat third_party/real-esrgan/LICENSE
         section "Mini Car Racing (MIT); the original game is not covered"; cat LICENSE
         section "Khronos OpenGL headers (MIT), used at build time"
         sed -n "1,/\*\//p" third_party/khronos/include/GL/glcorearb.h | head -40

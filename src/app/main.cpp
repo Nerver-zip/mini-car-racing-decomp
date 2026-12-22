@@ -11,9 +11,13 @@
 #include "mcr/simulation/deterministic_math.hpp"
 
 #if MCR_HAS_NATIVE_FRONTEND
+#include "mcr/app/art_command.hpp"
 #include "mcr/app/native_frontend.hpp"
+#include "mcr/hd/art_maker.hpp"
 #endif
 
+#include <charconv>
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -22,6 +26,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #ifdef _WIN32
@@ -40,6 +45,8 @@ void print_usage(std::ostream &output) {
            << "       [--exe PATH] [--profile PATH | --no-profile] [--ready-signal PATH]\n"
            << "       [--experience classic|enhanced] [--progress separate|classic]\n"
            << "       mini-car-racing --version | --build-info | --check-data | --help\n"
+           << "       mini-car-racing --art make|status|remove|device [--art-groups LIST]\n"
+           << "       [--art-scale 2|4] [--art-backend auto|graphics|processor]\n"
            << "Plays the English Asphalt Duell intro, then opens the native frontend.\n\n"
            << "Classic (default) keeps existing saves. Enhanced uses enhanced/AsphaltDuell.ini\n"
            << "and the launcher's controller settings; with --progress classic it opens the\n"
@@ -59,6 +66,9 @@ void print_usage(std::ostream &output) {
            << "extracted/asphalt-duell. AsphaltDuell.exe is only read, never started.\n"
            << "--check-data opens every resource the game takes from those files and prints\n"
            << "where each one came from.\n"
+           << "--art make prepares sharper pictures for Enhanced from those files, on this\n"
+           << "computer. It can be stopped and continued. Groups: race, menus, cars, courses,\n"
+           << "fun, moon; without a list all of them.\n"
            << "--ready-signal appends starting, ready, failed and exited lines to a file.\n"
            << "Drivers, options and records are kept in an AsphaltDuell.ini-compatible\n"
 #ifdef _WIN32
@@ -67,6 +77,36 @@ void print_usage(std::ostream &output) {
            << "file, by default under $XDG_DATA_HOME/mini-car-racing.\n";
 #endif
 }
+
+#if MCR_HAS_NATIVE_FRONTEND
+// Returns false for a value that the option does not have.
+bool apply_art_option(mcr::app::ArtCommand &art, std::string_view option, std::string_view value) {
+    using mcr::app::ArtBackend;
+    using Task = mcr::app::ArtCommand::Task;
+    const auto choose = [&](auto &to, auto... choices) {
+        return ((value == choices.first && (to = choices.second, true)) || ...);
+    };
+    if (option == "--art")
+        return choose(art.task, std::pair{"make", Task::make}, std::pair{"status", Task::status},
+                      std::pair{"remove", Task::remove}, std::pair{"device", Task::device},
+                      std::pair{"samples", Task::samples});
+    if (option == "--art-scale") return choose(art.scale, std::pair{"2", 2}, std::pair{"4", 4});
+    if (option == "--art-backend")
+        return choose(art.backend, std::pair{"auto", ArtBackend::automatic},
+                      std::pair{"graphics", ArtBackend::graphics},
+                      std::pair{"processor", ArtBackend::processor});
+    if (option == "--art-parent") {
+        const auto end = value.data() + value.size();
+        return std::from_chars(value.data(), end, art.parent).ptr == end && art.parent != 0;
+    }
+    while (!value.empty()) { // --art-groups
+        const auto end = std::min(value.find(','), value.size());
+        art.groups.emplace_back(value.substr(0, end));
+        value.remove_prefix(std::min(end + 1U, value.size()));
+    }
+    return !art.groups.empty();
+}
+#endif
 
 struct Arguments {
     std::vector<fs::path> paths;  // native encoding, for file names
@@ -171,6 +211,9 @@ int main(int argc, char **argv) {
         std::cerr << "mini-car-racing: " << *display.problem << "; using the default display.\n";
     mcr::app::StartupSignal signal;
     bool check_data = false;
+#if MCR_HAS_NATIVE_FRONTEND
+    mcr::app::ArtCommand art;
+#endif
     for (std::size_t i = 1; i < args.text.size(); ++i) {
         const std::string_view argument(args.text[i]);
         if (argument == "--frontend")
@@ -183,6 +226,16 @@ int main(int argc, char **argv) {
             custom_profile = fs::path{};
             continue;
         }
+#if MCR_HAS_NATIVE_FRONTEND
+        if (argument == "--art" || argument.starts_with("--art-")) {
+            if (i + 1 >= args.text.size() || !apply_art_option(art, argument, args.text[i + 1])) {
+                std::cerr << "missing or unknown value for " << argument << '\n';
+                return 2;
+            }
+            ++i;
+            continue;
+        }
+#endif
         const bool display_option = mcr::app::is_display_option(argument);
         if (display_option || argument == "--exe" || argument == "--ready-signal" ||
             argument == "--dat" || argument == "--font8" || argument == "--profile" ||
@@ -278,6 +331,10 @@ int main(int argc, char **argv) {
             std::cout << mcr::app::check_original_resources(data) << std::endl;
             return 0;
         }
+        if (art.task != mcr::app::ArtCommand::Task::none) {
+            art.cache = mcr::app::art_cache(request.user_dir);
+            return mcr::app::run_art_command(art, data);
+        }
         const auto profile_path = custom_profile.value_or(
             mcr::app::session_profile(request.user_dir, experience, enhanced_progress));
         mcr::app::RuntimeEnhancements runtime;
@@ -297,6 +354,10 @@ int main(int argc, char **argv) {
             file.settings.experience = experience;
             if (file.read_only) file.settings.requested = {};
             runtime = mcr::app::resolve_enhancements(file.settings);
+            if (runtime.graphics.art) {
+                runtime.graphics.cache = mcr::app::art_cache(request.user_dir);
+                runtime.graphics.recipe = mcr::hd::art_recipe;
+            }
         }
         const int code = mcr::app::run_native_frontend(
             data, profile_path, display.settings, [&](const std::string &placement) {
@@ -305,7 +366,8 @@ int main(int argc, char **argv) {
         signal.report(mcr::app::StartupState::exited, std::to_string(code));
         return code;
     } catch (const std::exception &error) {
-        report(error.what(), signal, check_data);
+        report(error.what(), signal,
+               check_data || art.task != mcr::app::ArtCommand::Task::none);
         return 1;
     }
 #else

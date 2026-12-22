@@ -36,6 +36,9 @@ struct FrontendArt {
     [[nodiscard]] FrontendComposeAssets assets() const;
 };
 
+// The archive entry of MenuAssets::scenes[index].
+[[nodiscard]] std::size_t scene_resource(std::size_t index) noexcept;
+
 // Loaded once before SDL starts. Menu instances borrow this storage across
 // race launches, including the samples used by outstanding audio voices.
 struct MenuAssets {

@@ -34,13 +34,28 @@ target_compile_features(mcr_native_renderer PUBLIC cxx_std_20)
 add_executable(mcr_vehicle_viewer src/app/native_vehicle_viewer.cpp)
 target_link_libraries(mcr_vehicle_viewer PRIVATE mcr_native_renderer)
 
+# Draws every scene of the Enhanced graphics features at the output size.
+add_library(mcr_hd_renderer STATIC
+  src/hd/gl/art_store.cpp
+  src/hd/gl/gpu_network.cpp
+  src/hd/gl/painter.cpp
+  src/hd/gl/programs.cpp
+  src/hd/gl/stage.cpp
+  src/hd/gl/tape_player.cpp
+)
+target_link_libraries(mcr_hd_renderer PUBLIC mcr_hd_maker mcr_gl_api)
+mcr_enable_warnings(mcr_hd_renderer)
+
 add_library(mcr_native_race_app STATIC
   src/app/native_race_viewer.cpp
   src/app/race/audio.cpp
   src/app/race/diagnostics.cpp
   src/app/race/dialogs.cpp
   src/app/race/inspection.cpp
-  src/app/race/hd/hd_scene.cpp
+  src/app/race/hd/models.cpp
+  src/app/race/hd/picture.cpp
+  src/app/race/hd/preview.cpp
+  src/app/race/hd/world.cpp
   src/app/race/loop.cpp
   src/app/race/random.cpp
   src/app/race/viewer.cpp
@@ -51,6 +66,7 @@ add_library(mcr_native_race_app STATIC
   src/app/race/assets/sprites.cpp
   src/app/race/assets/vehicle.cpp
 
+  src/app/race/callbacks/autopilot.cpp
   src/app/race/callbacks/captures.cpp
   src/app/race/callbacks/finish.cpp
   src/app/race/callbacks/fun.cpp
@@ -93,17 +109,12 @@ add_library(mcr_native_race_app STATIC
   src/app/native_original_drive_loop.cpp)
 target_include_directories(mcr_native_race_app PRIVATE src/app)
 target_link_libraries(mcr_native_race_app
-  PUBLIC mcr_native_renderer mcr_race_session mcr_sdl_gamepads
+  PUBLIC mcr_native_renderer mcr_hd_renderer mcr_race_session mcr_sdl_gamepads
   PRIVATE mcr_race_options)
 target_compile_features(mcr_native_race_app PUBLIC cxx_std_20)
 
 add_executable(mcr_race_viewer src/app/native_race_viewer_entry.cpp)
 target_link_libraries(mcr_race_viewer PRIVATE mcr_native_race_app)
-
-# MCRE-02 PoC: exports the original art for the local enhancement experiments.
-add_executable(mcr_hd_export tools/hd_poc/export_assets.cpp)
-target_include_directories(mcr_hd_export PRIVATE src/app)
-target_link_libraries(mcr_hd_export PRIVATE mcr_native_race_app mcr_race_options)
 
 if(MCR_BUILD_TESTS)
   add_executable(mcr_sdl_audio_backend_tests tests/audio/sdl_audio_backend_test.cpp
@@ -129,9 +140,11 @@ mcr_enable_warnings(mcr_native_renderer mcr_native_track_renderer mcr_vehicle_vi
   mcr_race_viewer mcr_track_viewer mcr_native_race_app)
 
 target_sources(mini-car-racing PRIVATE
+  src/app/art_command.cpp
   src/app/native_frontend.cpp
   src/app/frontend/assets.cpp
   src/app/frontend/diagnostics.cpp
+  src/app/frontend/hd/menu_picture.cpp
   src/app/frontend/drawing.cpp
   src/app/frontend/events.cpp
   src/app/frontend/network.cpp
@@ -145,6 +158,7 @@ target_sources(mini-car-racing PRIVATE
 )
 target_link_libraries(mini-car-racing
   PRIVATE mcr_frontend_compose mcr_native_race_app mcr_lan_transport mcr_sdl_monitors SDL3::SDL3)
+target_include_directories(mini-car-racing SYSTEM PRIVATE third_party)
 target_compile_definitions(mini-car-racing PRIVATE MCR_HAS_NATIVE_FRONTEND=1)
 add_executable(mcr_frontend_preview_states
   tools/frontend_preview_states.cpp src/app/native_vehicle_preview.cpp)

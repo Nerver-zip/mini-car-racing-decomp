@@ -39,7 +39,8 @@ int main() {
     const auto info = build_info();
     check(info.starts_with("{\"component\":\"game\"") && info.ends_with("\"}}") &&
               info.find("\"profile_schema\":1") != std::string::npos &&
-              info.find("\"features\":[\"gamepad\",\"steering\",\"pedals\",\"vibration\","
+              info.find("\"features\":[\"gamepad\",\"steering\",\"pedals\",\"vibration\",\"hd-rendering\","
+                        "\"widescreen\",\"enhanced-textures\",\"texture-filtering\","
                         "\"classic-progress\"]") != std::string::npos &&
               info.find("\"protocol\":3") != std::string::npos,
           "build info");

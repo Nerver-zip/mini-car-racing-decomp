@@ -1,5 +1,6 @@
 #include "drive.hpp"
 #include "projection.hpp"
+#include "race/hd/picture.hpp"
 
 #include "mcr/app/course_viewer_navigation.hpp"
 #include "mcr/app/championship_viewports.hpp"
@@ -69,7 +70,7 @@ DriveScene::DriveScene(Viewer &viewer)
     drive_captures = viewer.options.drive_captures;
     std::stable_sort(drive_captures.begin(), drive_captures.end(),
                      [](const auto &left, const auto &right) { return left.tick < right.tick; });
-    hd = HdScene::create(*this);
+    picture = RacePicture::create(*this);
 }
 
 DriveScene::~DriveScene() {
@@ -275,7 +276,7 @@ void SkidState::synchronize(const simulation::SkidMarkPool &active_skid_marks) {
 }
 
 void DriveScene::emit_skid(const simulation::SkidMarkSegment &seg, std::uint32_t *rng) {
-    if (hd) hd->add_skid(seg);
+    if (picture) picture->add_skid(seg);
     const auto walk =
         skids.trails.emit(seg, viewer.course.visibility ? &*viewer.course.visibility : nullptr,
                           course_camera_offsets(), rng);

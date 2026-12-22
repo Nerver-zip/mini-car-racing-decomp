@@ -86,6 +86,8 @@ inline void draw_frontend_pointer(FrontendCanvas& canvas,
                                   const FrontendPointer& pointer, int mouse_x,
                                   int mouse_y, unsigned frame) noexcept {
     if (pointer.frames.empty()) return;
+    canvas.note({.kind = FrontendStep::Kind::pointer, .to = {mouse_x, mouse_y, 0, 0},
+                 .frame = static_cast<unsigned>(frame % pointer.frames.size())});
     const int left = mouse_x - pointer.hot_x;
     // VA 0x43f438..44b selects a separate path even for an exact fit.
     // That path reads the row origin at 0x43f601 and writes at the

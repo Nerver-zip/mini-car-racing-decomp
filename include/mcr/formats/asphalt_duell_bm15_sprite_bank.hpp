@@ -39,6 +39,8 @@ struct Bm15SpriteBank {
     std::uint16_t frame_count{};
     std::vector<std::uint16_t> palette;
     std::vector<Bm15SpriteFrame> frames;
+    // Where the bank starts in its resource, set by whoever looked it up.
+    std::size_t offset{};
 };
 
 enum class Bm15SpriteBankErrorCode {

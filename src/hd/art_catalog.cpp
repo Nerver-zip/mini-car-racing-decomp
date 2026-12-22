@@ -1,6 +1,7 @@
 #include "mcr/hd/art_catalog.hpp"
 
 #include "mcr/formats/asphalt_duell_bm15_sprite_bank.hpp"
+#include "mcr/formats/asphalt_duell_destruction_mesh.hpp"
 #include "mcr/formats/asphalt_duell_frontend_image.hpp"
 #include "mcr/formats/asphalt_duell_hud_sprite.hpp"
 #include "mcr/render/frontend_course_preview.hpp"
@@ -234,6 +235,27 @@ std::vector<Picture> car(std::size_t resource, Bytes bytes,
     return result;
 }
 
+std::vector<Picture> wreck_parts(Bytes program) {
+    std::vector<Picture> result;
+    for (const auto &parsed :
+         {formats::parse_asphalt_duell_destruction_texture(program),
+          formats::parse_asphalt_duell_destruction_sphere_texture(program)}) {
+        const auto *texture = std::get_if<formats::AsphaltDuellDestructionTexture>(&parsed);
+        if (!texture) damaged(program_art, "wreck texture");
+        auto &picture = result.emplace_back(
+            blank(std::to_string(program_art) + '/' + std::to_string(result.size()),
+                  ArtClass::car, texture->width, texture->height));
+        picture.repeats = true;
+        for (const auto sample : texture->sample_bytes) {
+            const auto color = sample < texture->palette_words.size()
+                                   ? texture->palette_words[sample]
+                                   : 0U;
+            push(picture, color >> 16U & 255U, color >> 8U & 255U, color & 255U, 255U);
+        }
+    }
+    return result;
+}
+
 std::vector<Picture> effects(std::size_t resource, Bytes bytes) {
     std::vector<Picture> result;
     for (std::size_t at = 0U; at + 4U <= bytes.size(); ++at) {
@@ -295,11 +317,40 @@ bool is_picture(ArtClass kind) noexcept {
     return kind != ArtClass::data && kind != ArtClass::sound;
 }
 
+namespace {
+
+// Some art has bright placeholders that the game always covers or never
+// shows. Enlarging would spread them into the pixels next to them.
+void clear_placeholders(std::size_t resource, Picture &picture) {
+    const auto pixel = [&](int x, int y) {
+        return picture.rgba.begin() + (static_cast<std::ptrdiff_t>(y) * picture.width + x) * 4;
+    };
+    const auto blacken = [&](int left, int top) {
+        constexpr std::array<std::uint8_t, 4> black{0U, 0U, 0U, 255U};
+        for (int y = top; y < top + 48; ++y)
+            for (int x = left; x < left + 64; ++x) std::ranges::copy(black, pixel(x, y));
+    };
+    if (resource == 181U && picture.width == 68 && picture.height == 52) blacken(2, 2);
+    if (resource >= 182U && resource <= 189U && picture.width == 640 && picture.height == 480)
+        for (int cell = 0; cell < 9; ++cell) blacken(22 + 66 * cell, 378);
+    // The last strip of the window art ends early: its last column goes on.
+    if (resource == 110U)
+        for (int y = 28; y < picture.height; ++y)
+            for (int x = 425; x < picture.width; ++x) std::copy_n(pixel(424, y), 4, pixel(x, y));
+}
+
+} // namespace
+
 std::vector<Picture> decode_pictures(std::size_t resource, Bytes bytes,
                                      const std::optional<render::PinnedWheelTexture> &wheel) {
+    if (resource == program_art) return wreck_parts(bytes);
     const auto *range = art_range(resource);
     if (!range) throw std::out_of_range("no such archive entry");
     const auto name = std::to_string(resource);
+    const auto single = [&](Picture picture) {
+        clear_placeholders(resource, picture);
+        return std::vector{std::move(picture)};
+    };
     switch (range->kind) {
     case ArtClass::route: return {route(resource, bytes)};
     case ArtClass::letters: return {letters(resource, bytes)};
@@ -307,15 +358,16 @@ std::vector<Picture> decode_pictures(std::size_t resource, Bytes bytes,
     case ArtClass::car: return car(resource, bytes, wheel);
     case ArtClass::effects: return effects(resource, bytes);
     case ArtClass::landscape:
-    case ArtClass::scene: return {image_record(resource, name, range->kind, bytes, false)};
+    case ArtClass::scene:
+        return single(image_record(resource, name, range->kind, bytes, false));
     case ArtClass::widget:
     case ArtClass::emblem:
     case ArtClass::item:
     case ArtClass::icon:
-        if (resource >= 110U && resource <= 119U) return {plain_rgb(resource, bytes)};
+        if (resource >= 110U && resource <= 119U) return single(plain_rgb(resource, bytes));
         if (bytes.size() > 8U && bytes[0] == std::byte{'A'})
             return image_bank(resource, range->kind, bytes, true);
-        return {image_record(resource, name, range->kind, bytes, true)};
+        return single(image_record(resource, name, range->kind, bytes, true));
     case ArtClass::course:
     case ArtClass::movie:
     case ArtClass::data:

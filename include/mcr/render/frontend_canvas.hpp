@@ -2,13 +2,16 @@
 
 #include "mcr/formats/asphalt_duell_system_font.hpp"
 #include "mcr/render/frontend_skin.hpp"
+#include "mcr/render/frontend_steps.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace mcr::render {
@@ -27,17 +30,6 @@ struct FrontendWidgetArt {
     std::span<const std::uint16_t> button_focused;
     std::span<const std::uint16_t> list_frame;
     std::span<const std::uint16_t> button_pressed{};
-};
-
-struct FrontendRect {
-    int x{};
-    int y{};
-    int width{};
-    int height{};
-
-    [[nodiscard]] constexpr bool contains(int px, int py) const noexcept {
-        return px >= x && py >= y && px < x + width && py < y + height;
-    }
 };
 
 // The reference display expands 5/6/5 channels to the nearest 8-bit
@@ -65,7 +57,8 @@ struct FrontendRect {
 }
 
 // Software RGB565 composition at the original 640x480 logical resolution.
-// Every primitive clips to the canvas.
+// Every primitive clips to the canvas. A recording canvas also keeps its
+// steps, except single pixels.
 class FrontendCanvas {
 public:
     FrontendCanvas()
@@ -76,6 +69,21 @@ public:
     }
     [[nodiscard]] std::span<std::uint16_t> pixels() noexcept { return pixels_; }
 
+    void record(bool wanted) {
+        records_ = wanted;
+        steps_.clear();
+    }
+    [[nodiscard]] bool recording() const noexcept { return records_; }
+    [[nodiscard]] std::span<const FrontendStep> steps() const noexcept { return steps_; }
+    void note(FrontendStep step) {
+        if (!records_) return;
+        // A full picture hides everything before it.
+        if (step.kind == FrontendStep::Kind::picture && !step.keyed && step.to.x <= 0 &&
+            step.to.y <= 0 && step.to.width >= frontend_width && step.to.height >= frontend_height)
+            steps_.clear();
+        steps_.push_back(std::move(step));
+    }
+
     [[nodiscard]] std::uint16_t at(int x, int y) const noexcept {
         return inside(x, y) ? pixels_[offset(x, y)] : std::uint16_t{0U};
     }
@@ -84,11 +92,13 @@ public:
     }
 
     void fill(FrontendRect area, std::uint16_t color) noexcept {
+        note({.kind = FrontendStep::Kind::fill, .to = area, .color = color});
         for (int y = area.y; y < area.y + area.height; ++y)
             for (int x = area.x; x < area.x + area.width; ++x) put(x, y, color);
     }
 
     void tint(FrontendRect area) noexcept {
+        note({.kind = FrontendStep::Kind::shade, .to = area, .shifts = {2U, 3U, 1U}});
         for (int y = area.y; y < area.y + area.height; ++y)
             for (int x = area.x; x < area.x + area.width; ++x)
                 if (inside(x, y))
@@ -100,6 +110,7 @@ public:
     // pixels are left untouched.
     void frame(const FrontendWidgetArt& art, FrontendRect area) noexcept {
         if (art.list_frame.size() < frontend_list_frame_pixels) return;
+        note_frame(art.list_frame, area);
         for (int y = 0; y < area.height; ++y) {
             for (int x = 0; x < area.width; ++x) {
                 const int source = frontend_list_frame_source_index(
@@ -113,6 +124,9 @@ public:
 
     void text(const formats::SystemFont& font, std::string_view value, int x,
               int y, std::uint16_t color) noexcept {
+        if (records_)
+            note({.kind = FrontendStep::Kind::text, .to = {x, y, 0, 0}, .color = color,
+                  .font = &font, .text = std::string(value)});
         text_on(pixels_, font, value, x, y, color);
     }
 
@@ -174,6 +188,8 @@ public:
 
     void darken(FrontendRect area, unsigned red_shift, unsigned green_shift,
                 unsigned blue_shift) noexcept {
+        note({.kind = FrontendStep::Kind::shade, .to = area,
+              .shifts = {red_shift, green_shift, blue_shift}});
         darken_on(pixels_, area, red_shift, green_shift, blue_shift);
     }
 
@@ -198,6 +214,7 @@ public:
             source.size() < static_cast<std::size_t>(width) *
                                 static_cast<std::size_t>(height))
             return;
+        note_art(source, width, {0, 0, width, height}, {x, y, width, height}, true);
         for (int row = 0; row < height; ++row)
             for (int column = 0; column < width; ++column) {
                 const auto color =
@@ -214,6 +231,12 @@ public:
             width < 14 || width > art_width)
             return;
         tint({0, 86, width - 14, 347});
+        note_art(art, art_width, {0, 28, 441, 14}, {width - 14, 86, 14, 361}, false, true);
+        for (const auto &[row, top] : {std::array{0, 72}, std::array{14, 433}}) {
+            note_art(art, art_width, {art_width + 1 - width, row, width - 1, 14},
+                     {0, top, width - 1, 14});
+            note_art(art, art_width, {art_width - 1, row, 1, 14}, {width - 1, top, 1, 14});
+        }
         for (int y = 0; y < 361; ++y)
             for (int x = 0; x < 14; ++x)
                 put(width - 14 + x, 86 + y,
@@ -233,6 +256,7 @@ public:
     // 189x25 slider track / text field artwork stretched to `area.width`.
     void strip(std::span<const std::uint16_t> art, FrontendRect area) noexcept {
         if (art.size() < 189U * 25U) return;
+        note_row(art, 189, 25, 24, area.x, area.y, area.width);
         for (int column = 0; column < area.width; ++column) {
             const int source_x = frontend_slider_source_x(column, area.width);
             if (source_x < 0) continue;
@@ -249,10 +273,69 @@ public:
             source.size() < static_cast<std::size_t>(width) *
                                 static_cast<std::size_t>(height))
             return;
+        note_art(source, width, {0, 0, width, height}, {x, y, width, height});
         for (int row = 0; row < height; ++row)
             for (int column = 0; column < width; ++column)
                 put(x + column, y + row,
                     source[static_cast<std::size_t>(row * width + column)]);
+    }
+
+    // As blit, with every source pixel drawn twice in both directions.
+    void blit_doubled(std::span<const std::uint16_t> source, int width, int height, int x,
+                      int y) noexcept {
+        if (width <= 0 || height <= 0 ||
+            source.size() < static_cast<std::size_t>(width) * static_cast<std::size_t>(height))
+            return;
+        note_art(source, width, {0, 0, width, height}, {x, y, 2 * width, 2 * height});
+        for (int row = 0; row < 2 * height; ++row)
+            for (int column = 0; column < 2 * width; ++column)
+                put(x + column, y + row,
+                    source[static_cast<std::size_t>(row / 2 * width + column / 2)]);
+    }
+
+    // RGBA pixels of a rendered object, `area` at most. The original writes
+    // only rasterized pixels, so its cleared black background must not cover
+    // what is below.
+    void cutout(std::span<const std::uint8_t> rgba, int width, int height,
+                FrontendRect area) noexcept {
+        note({.kind = FrontendStep::Kind::cutout, .to = area});
+        if (width <= 0 || height <= 0 ||
+            rgba.size() < static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4U)
+            return;
+        for (int y = 0; y < std::min(height, area.height); ++y)
+            for (int x = 0; x < std::min(width, area.width); ++x) {
+                const auto i = static_cast<std::size_t>(y * width + x) * 4U;
+                if (rgba[i + 3U] < 128U || (rgba[i] | rgba[i + 1U] | rgba[i + 2U]) == 0U) continue;
+                put(area.x + x, area.y + y,
+                    static_cast<std::uint16_t>(((rgba[i] >> 3U) << 11U) |
+                                               ((rgba[i + 1U] >> 2U) << 5U) | (rgba[i + 2U] >> 3U)));
+            }
+    }
+
+    // A picture of eighths, in one colour. As in the HUD blitter (RVA
+    // 0x3f760), a partial run has source weight 8 - coverage; coverage 8 is
+    // solid.
+    void letters(std::span<const std::uint8_t> eighths, int width, int height, int x, int y,
+                 std::uint16_t color) noexcept {
+        if (eighths.size() < static_cast<std::size_t>(width) * static_cast<std::size_t>(height))
+            return;
+        note({.kind = FrontendStep::Kind::letters, .to = {x, y, width, height},
+              .source_width = width, .coverage = eighths.data(), .color = color});
+        for (int row = 0; row < height; ++row)
+            for (int column = 0; column < width; ++column) {
+                unsigned weight = eighths[static_cast<std::size_t>(row * width + column)];
+                if (weight == 0U) continue;
+                if (weight < 8U) weight = 8U - weight;
+                const auto under = at(x + column, y + row);
+                const auto channel = [&](unsigned shift, unsigned mask) {
+                    const unsigned a = (under >> shift) & mask;
+                    const unsigned b = (color >> shift) & mask;
+                    return ((a * (8U - weight) + b * weight) / 8U) << shift;
+                };
+                put(x + column, y + row,
+                    static_cast<std::uint16_t>(channel(11U, 31U) | channel(5U, 63U) |
+                                               channel(0U, 31U)));
+            }
     }
 
     // Ordinary push button: fixed 23-pixel-high artwork at the top of the
@@ -264,6 +347,7 @@ public:
                             : focused ? art.button_focused
                                       : art.button;
         if (source.size() < frontend_button_art_pixels) return;
+        note_row(source, frontend_button_art_width, frontend_button_art_height, 5, x, y, width);
         for (int column = 0; column < width; ++column) {
             const int source_x = frontend_button_source_x(column, width);
             if (source_x < 0) continue;
@@ -280,6 +364,33 @@ public:
     }
 
 private:
+    void note_art(std::span<const std::uint16_t> art, int art_width, FrontendRect from,
+                  FrontendRect to, bool keyed = false, bool turned = false) {
+        note({.kind = FrontendStep::Kind::picture, .to = to, .from = from,
+              .source_width = art_width, .pixels = art.data(), .keyed = keyed, .turned = turned});
+    }
+    // Both ends keep their size; the middle is stretched.
+    void note_row(std::span<const std::uint16_t> art, int art_width, int height, int end, int x,
+                  int y, int width) {
+        if (width < 2 * end) return;
+        note_art(art, art_width, {0, 0, end, height}, {x, y, end, height});
+        note_art(art, art_width, {end, 0, art_width - 2 * end, height},
+                 {x + end, y, width - 2 * end, height});
+        note_art(art, art_width, {art_width - end, 0, end, height},
+                 {x + width - end, y, end, height});
+    }
+    void note_frame(std::span<const std::uint16_t> art, FrontendRect area) {
+        if (area.width <= 10 || area.height <= 10) return;
+        const int right = area.x + area.width - 5, bottom = area.y + area.height - 5;
+        for (const auto &[row, y] : {std::array{0, area.y}, std::array{5, bottom}}) {
+            note_art(art, 200, {0, row, 5, 5}, {area.x, y, 5, 5});
+            note_art(art, 200, {5, row, 190, 5}, {area.x + 5, y, area.width - 10, 5});
+            note_art(art, 200, {195, row, 5, 5}, {right, y, 5, 5});
+        }
+        for (const auto &[row, x] : {std::array{10, area.x}, std::array{15, right}})
+            note_art(art, 200, {0, row, 200, 5}, {x, area.y + 5, 5, area.height - 10}, false, true);
+    }
+
     [[nodiscard]] static constexpr bool inside(int x, int y) noexcept {
         return x >= 0 && y >= 0 && x < frontend_width && y < frontend_height;
     }
@@ -288,6 +399,8 @@ private:
     }
 
     std::vector<std::uint16_t> pixels_;
+    std::vector<FrontendStep> steps_;
+    bool records_{};
 };
 
 // Dialog template 0xD1 ("Yes no Box", 370x204), centred on the screen. Control

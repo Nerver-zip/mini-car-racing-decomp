@@ -27,8 +27,6 @@ inline constexpr std::uint16_t black = 0x0000U;
 [[nodiscard]] std::string league_name(const FrontendNavigationState &state);
 [[nodiscard]] std::string championship_league_name(std::uint8_t league);
 [[nodiscard]] const formats::SystemFont &small(const FrontendComposeAssets &assets) noexcept;
-[[nodiscard]] std::uint16_t mix_rgb565(std::uint16_t under, std::uint16_t color,
-                                       unsigned coverage) noexcept;
 void plate_label(Canvas &canvas, const formats::SystemFont &font, std::string_view text, Rect area);
 void draw_widget(Canvas &canvas, const FrontendComposeAssets &assets, const FrontendWidget &widget);
 void text_field(Canvas &canvas, const FrontendComposeAssets &assets, std::string_view value,

@@ -115,6 +115,9 @@ void monitors() {
     check(window_fits({1280, 960}, two[0], {2, 40}) && !window_fits({1440, 1080}, two[0], {2, 40}),
           "usable bounds and decorations");
     check(largest_fitting_window(two[0], {2, 40}) == Extent{1280, 960}, "largest window");
+    check(largest_fitting_window({"hd", {1920, 1040}, {1920, 1080}, true}, {}, {2560, 1440}) ==
+              Extent{1600, 900},
+          "largest wide window");
     check(largest_fitting_window({"tiny", {300, 200}, {300, 200}, true}, {}) == Extent{640, 480},
           "at least the smallest size");
 }

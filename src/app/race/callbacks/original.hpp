@@ -45,6 +45,7 @@ class OriginalDrive {
     void capture(const std::filesystem::path &directory,
                  const simulation::OriginalVehicleState &state, std::uint64_t race,
                  std::uint64_t race_tick);
+    [[nodiscard]] RaceBoxView box_view();
     NativeDrivePauseChoice on_pause();
     NativeDriveFinishResult on_finish(std::int32_t total_ticks);
 };

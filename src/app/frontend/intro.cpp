@@ -144,13 +144,9 @@ play_native_intro(Screen &screen, platform::SdlAudioBackend &audio_backend,
             constexpr int top = (render::frontend_height - 2 * formats::msd_intro_height) / 2;
             static_assert(left == 0 && top == 72);
             render::FrontendCanvas canvas;
-            for (int y = 0; y < 2 * formats::msd_intro_height; ++y) {
-                const auto *row = image->rgb565.data() +
-                                  static_cast<std::size_t>(y / 2) * formats::msd_intro_width;
-                auto *out = canvas.pixels().data() +
-                            static_cast<std::size_t>(top + y) * render::frontend_width;
-                for (int x = 0; x < 2 * formats::msd_intro_width; ++x) out[x] = row[x / 2];
-            }
+            canvas.record(screen.records());
+            canvas.blit_doubled(image->rgb565, formats::msd_intro_width, formats::msd_intro_height,
+                                left, top);
             std::optional<std::filesystem::path> capture;
             if (frame == 0U && sequence_directory) {
                 capture = *sequence_directory /

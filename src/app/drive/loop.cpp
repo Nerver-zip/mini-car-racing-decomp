@@ -144,9 +144,6 @@ void DriveLoop::advance_frame(FrameTime frame_time) {
                          : simulation::FixedStepClock::maximum_steps_per_frame;
     }
 
-    if (race.callbacks.steps_per_frame)
-        if (const auto steps = race.callbacks.steps_per_frame()) step_count = steps;
-
     for (std::uint32_t step = 0; step < step_count; ++step) {
         if (step_once(input_now)) break;
     }

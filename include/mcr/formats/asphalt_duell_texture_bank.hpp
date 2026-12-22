@@ -1,5 +1,7 @@
 #pragma once
 
+#include "mcr/formats/art_id.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -40,6 +42,7 @@ struct TextureBankFrame {
     // Empty for unsupported frame types; width * height RGB565 values for
     // type 0.
     std::vector<std::uint16_t> pixels;
+    ArtId art{};
 };
 
 struct TextureBank {

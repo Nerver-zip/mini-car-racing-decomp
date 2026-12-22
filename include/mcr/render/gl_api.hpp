@@ -13,6 +13,7 @@
     X(PFNGLATTACHSHADERPROC, glAttachShader) \
     X(PFNGLBEGINQUERYPROC, glBeginQuery) \
     X(PFNGLBINDBUFFERPROC, glBindBuffer) \
+    X(PFNGLBINDBUFFERBASEPROC, glBindBufferBase) \
     X(PFNGLBINDFRAMEBUFFERPROC, glBindFramebuffer) \
     X(PFNGLBINDRENDERBUFFERPROC, glBindRenderbuffer) \
     X(PFNGLBINDTEXTUREPROC, glBindTexture) \
@@ -42,13 +43,16 @@
     X(PFNGLDETACHSHADERPROC, glDetachShader) \
     X(PFNGLDISABLEPROC, glDisable) \
     X(PFNGLDRAWARRAYSPROC, glDrawArrays) \
+    X(PFNGLDRAWBUFFERSPROC, glDrawBuffers) \
     X(PFNGLDRAWELEMENTSPROC, glDrawElements) \
     X(PFNGLENABLEPROC, glEnable) \
     X(PFNGLENABLEVERTEXATTRIBARRAYPROC, glEnableVertexAttribArray) \
     X(PFNGLENDQUERYPROC, glEndQuery) \
     X(PFNGLFINISHPROC, glFinish) \
+    X(PFNGLFLUSHPROC, glFlush) \
     X(PFNGLFRAMEBUFFERRENDERBUFFERPROC, glFramebufferRenderbuffer) \
     X(PFNGLFRAMEBUFFERTEXTURE2DPROC, glFramebufferTexture2D) \
+    X(PFNGLFRAMEBUFFERTEXTURELAYERPROC, glFramebufferTextureLayer) \
     X(PFNGLGENBUFFERSPROC, glGenBuffers) \
     X(PFNGLGENFRAMEBUFFERSPROC, glGenFramebuffers) \
     X(PFNGLGENQUERIESPROC, glGenQueries) \
@@ -66,6 +70,7 @@
     X(PFNGLGETSHADERIVPROC, glGetShaderiv) \
     X(PFNGLGETSTRINGPROC, glGetString) \
     X(PFNGLGETSTRINGIPROC, glGetStringi) \
+    X(PFNGLGETUNIFORMBLOCKINDEXPROC, glGetUniformBlockIndex) \
     X(PFNGLGETUNIFORMLOCATIONPROC, glGetUniformLocation) \
     X(PFNGLLINKPROGRAMPROC, glLinkProgram) \
     X(PFNGLPIXELSTOREIPROC, glPixelStorei) \
@@ -87,8 +92,10 @@
     X(PFNGLUNIFORM1IPROC, glUniform1i) \
     X(PFNGLUNIFORM1IVPROC, glUniform1iv) \
     X(PFNGLUNIFORM2FPROC, glUniform2f) \
+    X(PFNGLUNIFORM2IPROC, glUniform2i) \
     X(PFNGLUNIFORM3FPROC, glUniform3f) \
     X(PFNGLUNIFORM4FPROC, glUniform4f) \
+    X(PFNGLUNIFORMBLOCKBINDINGPROC, glUniformBlockBinding) \
     X(PFNGLUNIFORMMATRIX4FVPROC, glUniformMatrix4fv) \
     X(PFNGLUSEPROGRAMPROC, glUseProgram) \
     X(PFNGLVERTEXATTRIBIPOINTERPROC, glVertexAttribIPointer) \
@@ -109,6 +116,11 @@ MCR_GL_FUNCTIONS(MCR_GL_DECLARE)
 #define glActiveTexture ::mcr::render::gl::glActiveTexture
 #define glAttachShader ::mcr::render::gl::glAttachShader
 #define glBeginQuery ::mcr::render::gl::glBeginQuery
+#define glBindBufferBase ::mcr::render::gl::glBindBufferBase
+#define glDrawBuffers ::mcr::render::gl::glDrawBuffers
+#define glFramebufferTextureLayer ::mcr::render::gl::glFramebufferTextureLayer
+#define glGetUniformBlockIndex ::mcr::render::gl::glGetUniformBlockIndex
+#define glUniformBlockBinding ::mcr::render::gl::glUniformBlockBinding
 #define glBindBuffer ::mcr::render::gl::glBindBuffer
 #define glBindFramebuffer ::mcr::render::gl::glBindFramebuffer
 #define glBindRenderbuffer ::mcr::render::gl::glBindRenderbuffer
@@ -143,6 +155,7 @@ MCR_GL_FUNCTIONS(MCR_GL_DECLARE)
 #define glEnable ::mcr::render::gl::glEnable
 #define glEnableVertexAttribArray ::mcr::render::gl::glEnableVertexAttribArray
 #define glEndQuery ::mcr::render::gl::glEndQuery
+#define glFlush ::mcr::render::gl::glFlush
 #define glFinish ::mcr::render::gl::glFinish
 #define glFramebufferRenderbuffer ::mcr::render::gl::glFramebufferRenderbuffer
 #define glFramebufferTexture2D ::mcr::render::gl::glFramebufferTexture2D
@@ -183,6 +196,7 @@ MCR_GL_FUNCTIONS(MCR_GL_DECLARE)
 #define glUniform1f ::mcr::render::gl::glUniform1f
 #define glUniform1i ::mcr::render::gl::glUniform1i
 #define glUniform1iv ::mcr::render::gl::glUniform1iv
+#define glUniform2i ::mcr::render::gl::glUniform2i
 #define glUniform2f ::mcr::render::gl::glUniform2f
 #define glUniform3f ::mcr::render::gl::glUniform3f
 #define glUniform4f ::mcr::render::gl::glUniform4f

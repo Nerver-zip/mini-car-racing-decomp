@@ -233,6 +233,7 @@ Json encode(const EnhancementSettings &settings) {
             {"experience", settings.experience == Experience::enhanced ? "enhanced" : "classic"},
             {"features", requested},
             {"vibration_strength", std::clamp(settings.vibration_strength, 0, 100)},
+            {"texture_scale", settings.texture_scale == 4 ? 4 : 2},
             {"progress", settings.progress == EnhancedProgress::classic ? "classic" : "separate"},
             {"players", players}};
 }
@@ -258,6 +259,12 @@ RuntimeEnhancements resolve_enhancements(const EnhancementSettings &settings,
         result.players = settings.players;
     if (result.effective[Feature::vibration])
         result.vibration_strength = std::clamp(settings.vibration_strength, 0, 100);
+    const auto &on = result.effective;
+    result.graphics.native = on[Feature::native_rendering];
+    result.graphics.wide = on[Feature::widescreen];
+    result.graphics.art = on[Feature::enhanced_textures];
+    result.graphics.filtered = on[Feature::texture_filtering];
+    if (result.graphics.art) result.graphics.scale = settings.texture_scale == 4 ? 4U : 2U;
     return result;
 }
 
@@ -312,6 +319,8 @@ EnhancementFile parse_enhancements(std::string_view text) {
                 result.problem = "Invalid vibration strength. Vibration is muted.";
             }
         }
+        // Any other size means the standard one.
+        if (doc.contains("texture_scale") && doc["texture_scale"] == 4) settings.texture_scale = 4;
         if (doc.contains("players")) {
             const auto &players = doc["players"];
             if (!players.is_array()) {

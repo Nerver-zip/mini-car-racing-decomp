@@ -166,6 +166,8 @@ MenuAssets::Scenes load_scenes(const std::filesystem::path &dat_path,
 
 } // namespace
 
+std::size_t scene_resource(std::size_t index) noexcept { return scene_resource_ids[index]; }
+
 FrontendArt::FrontendArt(const std::filesystem::path &dat)
     : button(load_rgb24_art(dat, 111U, 112U, 23U)),
       button_pressed(load_rgb24_art(dat, 112U, 112U, 23U)),
