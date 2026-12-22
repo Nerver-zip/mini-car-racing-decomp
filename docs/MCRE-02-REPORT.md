@@ -75,7 +75,10 @@ Observed on the final code against the commit before MCRE-02 (`01f1fd8`):
   eight-car race is identical with and without it.
 - **LAN.** A Classic host and an Enhanced guest raced twice (3,943 and 1,460
   ticks, 195 contacts between cars). Both computers agreed on every tick. This ran
-  as two processes on one computer.
+  as two processes on one computer with software OpenGL. There, Enhanced
+  held 118 of 120 ticks per second but missed one of the four timing limits of the
+  test: the 99th percentile of waiting was 103 to 115 ms, and 100 ms is allowed.
+  Classic passes. With a graphics card, the timing of a LAN race was not measured.
 
 ### Same picture on whole pixels
 
