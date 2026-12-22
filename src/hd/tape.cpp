@@ -40,6 +40,13 @@ void tile(HudTape &tape, const Image &image, std::size_t left, std::size_t top, 
         part(to + wider, w + wider, to, w);
         return;
     }
+    // An opaque tile covers what is below it with its black pixels, too.
+    if (!keyed) {
+        Tape::Step below{.kind = Tape::Kind::fill};
+        below.x = step.x, below.y = step.y, below.width = step.width, below.height = step.height;
+        below.color = {0, 0, 0, 1};
+        tape.steps.push_back(std::move(below));
+    }
     tape.steps.push_back(std::move(step));
 }
 

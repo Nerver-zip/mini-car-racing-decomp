@@ -444,8 +444,8 @@ void RaceWorld::draw_projectile_shadows() {
         }
         const auto &p = shot.motion.position;
         const auto at = place({p.x, p.y, p.z});
-        // The sun moves the shadow of a flying projectile.
-        const double shift = -std::max(0.0, static_cast<double>(p.z - shot.ground_height)) * 10.0;
+        // The sun moves the shadow of a flying projectile by 100 pixels per unit.
+        const double shift = -std::max(0.0, static_cast<double>(p.z - shot.ground_height)) * 100.0;
         const auto point = [&](double x, double y) {
             return hd::Point{at[0] + (m[0] * x + m[1] * y) * 0.5 / 256.0 + shift,
                              at[1] - (m[4] * x + m[5] * y) / 256.0 - shift};
@@ -543,7 +543,10 @@ void RaceWorld::draw_shots() {
             meshes.push_back({key, phase, [this, &shot, mesh, at, angles] {
                                   const auto basis = render::original_weapon_mesh_view_basis(
                                       captured_a1_main_matrix(), shot.weapon_id == 5 ? 0.9F : 1.4F);
-                                  models_.draw(part_model(*mesh, basis, *angles, at,
+                                  // Classic rounds the corners to samples; this is the
+                                  // offset that comes closest to it.
+                                  const hd::Point middle{at[0] + 0.25, at[1] - 0.25};
+                                  models_.draw(part_model(*mesh, basis, *angles, middle,
                                                           layer_of(shot.layer), {}));
                               }});
         } else if (shot.weapon_id == 2 && art.plasma_sprite_bank) {

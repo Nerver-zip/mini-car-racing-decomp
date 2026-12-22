@@ -212,6 +212,17 @@ void hud() {
     check(shift(HudPlace::center) == 150 && shift(HudPlace::strip) == 100 &&
               shift(HudPlace::map) == 100,
           "the HUD of the last of four players");
+    tape.steps.clear();
+    formats::HudImage tile;
+    tile.width = 50, tile.height = 7;
+    tile.art = {228, 3};
+    hd::hud_copy_tile(tape, 640, 480, tile, 161, 462);
+    check(tape.steps.size() == 2U && tape.steps[0].kind == hd::Tape::Kind::fill &&
+              tape.steps[0].width == 50 && tape.steps[0].x == tape.steps[1].x &&
+              tape.steps[1].art == tile.art,
+          "black pixels of an opaque tile cover what is below");
+    hd::hud_copy_tile(tape, 640, 480, tile, 161, 462, true);
+    check(tape.steps.size() == 3U, "black pixels of a keyed tile are clear");
 }
 
 } // namespace
