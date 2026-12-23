@@ -70,6 +70,13 @@ add_test(NAME mcr09-drive-coherence-replay-fixture
     ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/mcr09-drive-coherence.mcrtrace)
 
 mcr_unit_test(simulation/deterministic_math mcr_vehicle_simulation)
+# Package builds compare this line between processors, so it keeps all 16 digits.
+# A Windows build is a GUI program without a console to read from.
+if(NOT WIN32)
+  add_test(NAME version-line COMMAND mini-car-racing --version)
+  set_tests_properties(version-line PROPERTIES
+    PASS_REGULAR_EXPRESSION "arithmetic 038a607b89472361\n")
+endif()
 mcr_unit_test(simulation/extended mcr_vehicle_simulation)
 add_test(NAME simulation-math-imports
   COMMAND "${CMAKE_COMMAND}" -DNM=${CMAKE_NM}

@@ -22,6 +22,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <iomanip>
 #include <iostream>
 #include <optional>
 #include <string>
@@ -183,6 +184,7 @@ int main(int argc, char **argv) {
         std::cout << "Mini Car Racing reconstruction " << mcr::project_version() << '\n'
                   << "LAN rules " << mcr::lan::rules_version << ", protocol "
                   << mcr::lan::protocol_version << ", arithmetic " << std::hex
+                  << std::setw(16) << std::setfill('0')
                   << mcr::simulation::dmath::arithmetic_fingerprint() << std::dec << '\n';
         return 0;
     }
