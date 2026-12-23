@@ -56,6 +56,11 @@ void Pages::close_controllers() {
     reset_scroll_ = true;
 }
 
+void Pages::release_controllers() {
+    if (controllers_page_ || gamepads_)
+        close_controllers();
+}
+
 void Pages::experience() {
     using app::Experience;
     using app::Feature;
