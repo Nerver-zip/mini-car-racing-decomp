@@ -219,14 +219,17 @@ public:
 
     // FUN_00408590 prologue (`0x4084a7..0x4084d2`): while destroyed, counts the
     // respawn timer down and re-places the car at zero. Returns true when the
-    // physics step should run for this tick.
+    // physics step should run for this tick. The course is needed for a car
+    // lost off the road before it crossed any line. Without it that car
+    // recovers where it was lost.
     [[nodiscard]] bool pre_step(OriginalVehicleState &car, OriginalVehicleInput input = {},
-                                bool reapply_each_tick = false) {
+                                bool reapply_each_tick = false,
+                                const CourseCollisionWorld *course = nullptr) {
         return pre_step(car, input,
-                        reapply_each_tick ? ControlPoll::every_tick : ControlPoll::local);
+                        reapply_each_tick ? ControlPoll::every_tick : ControlPoll::local, course);
     }
     [[nodiscard]] bool pre_step(OriginalVehicleState &car, OriginalVehicleInput input,
-                                ControlPoll poll);
+                                ControlPoll poll, const CourseCollisionWorld *course = nullptr);
     void retire() noexcept { retired_ = driver_.finish_lock = true; }
     [[nodiscard]] bool retired() const noexcept { return retired_; }
 
@@ -269,7 +272,7 @@ private:
     void update_countdown(OriginalVehicleState& car);
     void apply_damage(OriginalVehicleState& car, std::int32_t amount);
     void on_destroyed(OriginalVehicleState& car);
-    void respawn(OriginalVehicleState& car);
+    void respawn(OriginalVehicleState& car, const CourseCollisionWorld* course);
     void emit_sound(audio::SoundId id) noexcept;
 
     TimeTrialConfig config_;
@@ -292,5 +295,15 @@ private:
 // for the whole roster together. Fun mode bypasses this step at 0x420b82.
 void update_race_movement_scales(std::span<const TimeTrialSession> drivers,
                                  std::span<OriginalVehicleParameters> parameters);
+
+// The vehicle update of a race with a single car. `driving` is what `pre_step`
+// returned. A destroyed car skips motion and ground contact, but the coordinator
+// calls the wall pass at 0x420344 without looking at +0x795: a wreck that lies
+// against a wall is still pushed, slowed and damaged until its recovery.
+// False when the state is not finite.
+[[nodiscard]] bool step_time_trial_vehicle(
+    bool driving, OriginalVehicleState& car, OriginalVehicleInput input,
+    const OriginalVehicleParameters& params, const CourseCollisionWorld& course,
+    SkidMarkPool* skid_marks, OriginalSmokePool* smoke, std::uint8_t* protection = nullptr);
 
 } // namespace mcr::simulation

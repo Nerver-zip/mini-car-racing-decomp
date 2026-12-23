@@ -904,7 +904,7 @@
   },
   "fn_00409650": {
    "fidelity": "runtime_observational",
-   "scope": "Barrier wall_hit on course 0 MATCH; bridge and ramp captures exercise the ellipse response. A prepared canonical world-41 replay matches 119 natural inactive Keep XY/velocity samples within 1e-6 and health exactly, using approximate wheel anchors; one stock Fun Nitro run also matches a post-barrier sample after correcting upgrade setup; original edge identity and other cases remain unverified. Clock and source match the world-41 control through reactivation. A barrier impact at the 40-tick cutoff remains unobserved. ORC1 confirms the rounded collision response on wall_hit and the course-4 jump route. The N1 grid export matches the shared spark draw at 628. Arbitrary impacts remain unverified. E3 isolates the signed source selection with a controlled amount after 39, 40 or 41 updates. Contact duration and longitudinal response reach the CPU observation. Positive recovery branches are unverified. V14 observes the spark cooldown and shared cosmetic state. V16 observes the retained longitudinal response on the next start. MCR-15 observes seven wall enqueues at 0x409da7 on Medium. The first desktop comparison missed these requests. Eleven zero-normal intervals on course 38 are represented by tagged poses with finite rendering coordinates. The first two recordings were diagnostic failures and do not establish complete consumer behavior. Two solo Championship captures agree with the native motion and damage ledger at race 13 tick 7659. Only the native impact emits a spark and draws from the cosmetic stream. The original eligibility inputs remain unverified (D-13). The native row was reversing at race 13 tick 7659. The spark guard now checks the stored sign as well as the speed magnitude. Twenty-seven prepared x86 branch controls and an asset-free reverse-impact regression verify the eligibility rule. The isolated corrected 80-race replay matches 240 cosmetic checkpoints against each original recording and reproduces the input/result journal byte for byte. Production presentation checks remain pending. The FCHS order at 0x409e18..54 preserves the sign of stationary velocity in two network Deathmatch replays. Full collision equivalence remains open.",
+   "scope": "Barrier wall_hit on course 0 MATCH; bridge and ramp captures exercise the ellipse response. A prepared canonical world-41 replay matches 119 natural inactive Keep XY/velocity samples within 1e-6 and health exactly, using approximate wheel anchors; one stock Fun Nitro run also matches a post-barrier sample after correcting upgrade setup; original edge identity and other cases remain unverified. Clock and source match the world-41 control through reactivation. A barrier impact at the 40-tick cutoff remains unobserved. ORC1 confirms the rounded collision response on wall_hit and the course-4 jump route. The N1 grid export matches the shared spark draw at 628. Arbitrary impacts remain unverified. E3 isolates the signed source selection with a controlled amount after 39, 40 or 41 updates. Contact duration and longitudinal response reach the CPU observation. Positive recovery branches are unverified. V14 observes the spark cooldown and shared cosmetic state. V16 observes the retained longitudinal response on the next start. MCR-15 observes seven wall enqueues at 0x409da7 on Medium. The first desktop comparison missed these requests. Eleven zero-normal intervals on course 38 are represented by tagged poses with finite rendering coordinates. The first two recordings were diagnostic failures and do not establish complete consumer behavior. Two solo Championship captures agree with the native motion and damage ledger at race 13 tick 7659. Only the native impact emits a spark and draws from the cosmetic stream. The original eligibility inputs remain unverified (D-13). The native row was reversing at race 13 tick 7659. The spark guard now checks the stored sign as well as the speed magnitude. Twenty-seven prepared x86 branch controls and an asset-free reverse-impact regression verify the eligibility rule. The isolated corrected 80-race replay matches 240 cosmetic checkpoints against each original recording and reproduces the input/result journal byte for byte. Production presentation checks remain pending. The FCHS order at 0x409e18..54 preserves the sign of stationary velocity in two network Deathmatch replays. Full collision equivalence remains open. ROUTE-PROGRESS compares a natural wreck against a wall in a live Time Trial on course 30 through recovery, 5,160 ticks.",
    "evidence": [
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
@@ -914,7 +914,8 @@
     "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/MCR-15-VIEWS.md",
     "analysis/evidence/MCR-15-BOUNDARIES.md",
-    "analysis/evidence/MCR-16-NETWORK.md"
+    "analysis/evidence/MCR-16-NETWORK.md",
+    "analysis/evidence/ROUTE-PROGRESS.md"
    ]
   },
   "fn_0040f630": {
@@ -1159,7 +1160,7 @@
   },
   "fn_0040c9f0": {
    "fidelity": "verified_bounded",
-   "scope": "Lap/finish behavior is exercised by the 3,468-tick one-lap course-0 MATCH; other lap combinations remain open. RTE1 compares the current segment index and kind on courses 0 and 10. The Versus lap checks the signed remaining-distance update. Versus finish keys 362 and 363 use static rank and crossing evidence only. Original audio parity remains unverified. V11 matches the rear crossing fraction after contact. V16 verifies the prior fraction survives into the next grid. V17 checks ordered segment selection and the exact fraction in a prepared double crossing on course 30. MCR-15 isolates the crossing flag and signed warning counter on a prepared forward return. The Easy two-driver direction protocol matches the original signed warning counter and crossing flag through the first eligible tick. MCR-15 observes 24 nonfinish positional requests for 419 via 0x40cd21..58 on Medium.",
+   "scope": "Lap/finish behavior is exercised by the 3,468-tick one-lap course-0 MATCH; other lap combinations remain open. RTE1 compares the current segment index and kind on courses 0 and 10. The Versus lap checks the signed remaining-distance update. Versus finish keys 362 and 363 use static rank and crossing evidence only. Original audio parity remains unverified. V11 matches the rear crossing fraction after contact. V16 verifies the prior fraction survives into the next grid. V17 checks ordered segment selection and the exact fraction in a prepared double crossing on course 30. MCR-15 isolates the crossing flag and signed warning counter on a prepared forward return. The Easy two-driver direction protocol matches the original signed warning counter and crossing flag through the first eligible tick. MCR-15 observes 24 nonfinish positional requests for 419 via 0x40cd21..58 on Medium. ROUTE-PROGRESS compares every route field with the isolated instructions on all 45 courses, over random drives and 19 named situations.",
    "evidence": [
     "analysis/evidence/MCR-15-DIRECTION.md",
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
@@ -1167,7 +1168,8 @@
     "analysis/evidence/QA-STATE-ORACLE.md",
     "analysis/evidence/MCR-14-RESULTS.md",
     "analysis/evidence/MCR-14-CPU.md",
-    "analysis/evidence/MCR-15-VIEWS.md"
+    "analysis/evidence/MCR-15-VIEWS.md",
+    "analysis/evidence/ROUTE-PROGRESS.md"
    ]
   },
   "fn_00408110": {
@@ -1368,13 +1370,14 @@
   },
   "fn_0040ab00": {
    "fidelity": "verified_indirect",
-   "scope": "A prepared native replay of one natural world-41 Keep destruction follows 119 inactive ticks and matches XY/Z/yaw/pitch within 1e-6 plus health at the first post-activation physics sample. Original anchors, the +0xaf8 activation branch and full vehicle state are not observed. The world-41 control, R219 and R228 also match the cause reset to -1. The two special traces show +0xb0c = -80 on reactivation. In Time Trial C4 the segment-height path agrees from reactivation at driving tick 2921 through 3239. The input to the interpolation is inferred from the preceding segment. N2 preserves the current throttle and clears the low-health latch on the first active tick. Hard Versus P0 health and source match on reactivation at 3067. V11 observes the exact post-contact recovery fraction and P0 respawn at 676. Broader Fun placement remains open. The common reactivation path clears +0x7a4 at 0x40ab78. In the course-38 diagnostic, the following turn of row 3 distinguishes this store at tick 16001.",
+   "scope": "A prepared native replay of one natural world-41 Keep destruction follows 119 inactive ticks and matches XY/Z/yaw/pitch within 1e-6 plus health at the first post-activation physics sample. Original anchors, the +0xaf8 activation branch and full vehicle state are not observed. The world-41 control, R219 and R228 also match the cause reset to -1. The two special traces show +0xb0c = -80 on reactivation. In Time Trial C4 the segment-height path agrees from reactivation at driving tick 2921 through 3239. The input to the interpolation is inferred from the preceding segment. N2 preserves the current throttle and clears the low-health latch on the first active tick. Hard Versus P0 health and source match on reactivation at 3067. V11 observes the exact post-contact recovery fraction and P0 respawn at 676. Broader Fun placement remains open. The common reactivation path clears +0x7a4 at 0x40ab78. In the course-38 diagnostic, the following turn of row 3 distinguishes this store at tick 16001. ROUTE-PROGRESS compares the placement on the last line and on the last road face (0x40acd1..0x40ada2, all 36,706 faces) with the isolated instructions.",
    "evidence": [
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
     "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
     "analysis/evidence/MCR-14-CPU.md",
-    "analysis/evidence/MCR-15-BOUNDARIES.md"
+    "analysis/evidence/MCR-15-BOUNDARIES.md",
+    "analysis/evidence/ROUTE-PROGRESS.md"
    ]
   },
   "fn_0043dc50": {
@@ -1447,9 +1450,10 @@
   },
   "fn_00421250": {
    "fidelity": "verified_bounded",
-   "scope": "Per-driver scales match the signed mean progress calculation on the two-driver Easy Versus course-0 replay.",
+   "scope": "Per-driver scales match the signed mean progress calculation on the two-driver Easy Versus course-0 replay. ROUTE-PROGRESS compares isolated passes with one to five drivers on all 45 courses.",
    "evidence": [
-    "analysis/evidence/QA-STATE-ORACLE.md"
+    "analysis/evidence/QA-STATE-ORACLE.md",
+    "analysis/evidence/ROUTE-PROGRESS.md"
    ]
   },
   "fn_0040eb50": {
@@ -1677,9 +1681,10 @@
   },
   "fn_0040c8a0": {
    "fidelity": "verified_bounded",
-   "scope": "V14 compares both current and previous probes for every participant at 4,001 updates. The signed extents can differ in magnitude.",
+   "scope": "V14 compares both current and previous probes for every participant at 4,001 updates. The signed extents can differ in magnitude. ROUTE-PROGRESS compares isolated updates on all 45 courses.",
    "evidence": [
-    "analysis/evidence/MCR-14-CPU.md"
+    "analysis/evidence/MCR-14-CPU.md",
+    "analysis/evidence/ROUTE-PROGRESS.md"
    ]
   },
   "fn_0040edc0": {
@@ -1848,10 +1853,11 @@
   },
   "fn_0044ce00": {
    "fidelity": "verified_bounded",
-   "scope": "V17 checks 851 isolated x86 queries from course 30, 2,158 references, row order, negative cell coordinates, duplicate suppression, 32 candidates and the persistent marks on overflow.",
+   "scope": "V17 checks 851 isolated x86 queries from course 30, 2,158 references, row order, negative cell coordinates, duplicate suppression, 32 candidates and the persistent marks on overflow. ROUTE-PROGRESS compares the candidate count and marks on all 45 courses.",
    "evidence": [
     "analysis/evidence/MCR-14-CPU.md",
-    "analysis/evidence/MCR-14-ROUTE.md"
+    "analysis/evidence/MCR-14-ROUTE.md",
+    "analysis/evidence/ROUTE-PROGRESS.md"
    ]
   },
   "fn_0044f7c0": {

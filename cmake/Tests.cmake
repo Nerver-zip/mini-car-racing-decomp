@@ -50,6 +50,7 @@ mcr_unit_test(lan/lan_session mcr_core)
 mcr_unit_test(lan/lan_navigation mcr_frontend_compose)
 mcr_unit_test(lan/lan_fun mcr_race_session)
 mcr_unit_test(lan/lan_rollback mcr_race_session)
+mcr_unit_test(lan/lan_route mcr_race_session)
 mcr_unit_test(lan/lan_grid mcr_race_session mcr_frontend_compose)
 mcr_unit_test(lan/lan_championship mcr_race_session mcr_frontend_compose)
 
@@ -78,6 +79,7 @@ if(NOT WIN32)
     PASS_REGULAR_EXPRESSION "arithmetic 038a607b89472361\n")
 endif()
 mcr_unit_test(simulation/extended mcr_vehicle_simulation)
+mcr_unit_test(simulation/route_progress mcr_vehicle_simulation)
 add_test(NAME simulation-math-imports
   COMMAND "${CMAKE_COMMAND}" -DNM=${CMAKE_NM}
           -DLIBRARY=$<TARGET_FILE:mcr_vehicle_simulation>
@@ -432,6 +434,8 @@ endforeach()
 
 add_executable(mcr_course_graph analysis/qa_harness/course_graph_dump.cpp)
 target_link_libraries(mcr_course_graph PRIVATE mcr_vehicle_simulation)
+add_executable(mcr_route_replay analysis/qa_harness/route_replay.cpp)
+target_link_libraries(mcr_route_replay PRIVATE mcr_vehicle_simulation)
 add_executable(mcr_fun_grid analysis/qa_harness/fun_grid.cpp)
 target_link_libraries(mcr_fun_grid PRIVATE mcr_vehicle_simulation mcr_vehicle_render_data)
 add_executable(mcr_fun_pair_replay analysis/qa_harness/fun_pair_replay.cpp)

@@ -12,7 +12,7 @@ import time
 
 from . import drive_oracle as drive, fun_cases, fun_capture, fun_grid, fun_repeat
 from . import championship_league, championship_ledger, championship_local
-from . import damage_oracle, keep_oracle, pool_oracle, upgrade_oracle, versus_capture, versus_replay
+from . import damage_oracle, keep_oracle, pool_oracle, route_oracle, upgrade_oracle, versus_capture, versus_replay
 from .build_shim import REPO_ROOT
 from .drive_events import BOUNDARIES, ROUTES
 from .scenario import PRESETS, resolve_scenario, summary_dict
@@ -50,7 +50,8 @@ REPEATS = ("repeat", ROUTE_REPEAT, "repeat-n1", "repeat-n1-control", "repeat-r22
 CACHED = (*CONTROLS, *BOUNDARIES, *ROUTES, *fun_cases.PREPARED, *GRID, *VERSUS, KEEP[0], "e2", "e3-branches", "e4-pool",
           *CHAMPIONSHIP, CHAMPIONSHIP_DRIVE, CHAMPIONSHIP_FINISH, *LUNAR, *CHAMPIONSHIP_LOCAL,
           *CHAMPIONSHIP_LEDGER, *CHAMPIONSHIP_LEAGUE, "championship-flags", "championship-awards",
-          "championship-pickups", "championship-flight", "championship-shopping", "championship-profiles")
+          "championship-pickups", "championship-flight", "championship-shopping", "championship-profiles",
+          *route_oracle.CHECKS)
 PROFILES = {"synthetic": SYNTHETIC, "cached": CACHED,
             "certification": (*SYNTHETIC, *CACHED, *REPEATS)}
 
@@ -71,6 +72,7 @@ MATRIX = {
     "E2": ("e2",),
     "E3": ("e3-branches", "n2-recovery", "r13-parked", "r13-moving", "r20", "r225", "r227", "r228"),
     "E4": ("e4-pool", "n3-busy", "e1-fragments", "r225"),
+    "Route progress": (*route_oracle.CHECKS, *ROUTES, ROUTE_REPEAT),
     "Championship launch": tuple(name for name, (_, league) in CHAMPIONSHIP.items() if not league),
     "Championship restore": tuple(name for name, (_, league) in CHAMPIONSHIP.items() if league),
     "Championship Moon": ("championship-easy-league7", *LUNAR, "championship-flight"),
@@ -188,6 +190,8 @@ def evaluate(name, args):
         root = args.root / "readiness"
         return keep_oracle.check(root / "keep-a", args.build / "mcr_fun_grid", drive.DEFAULT_DAT,
                                  root / "keep-b" if name in REPEATS else None)
+    if name in route_oracle.CHECKS:
+        return route_oracle.check(name, args.build / "mcr_route_replay")
     if name == "e4-pool":
         return pool_oracle.check(args.build / "mcr_pool_oracle")
     if name == "e3-branches":

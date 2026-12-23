@@ -806,8 +806,12 @@ inputs include a controlled collision amount and elapsed updates.
 A missing emulator or unrecognized executable invalidates that case.
 The normal builds and synthetic tests have no emulator dependency.
 `certification` adds strict repeats and all mandatory readiness checks.
-The registry currently has 27 synthetic checks, 110 cached cases
-and 11 independent repeats. Only a complete 148-case run with
+The three `route-*` cases of [route_oracle.py](../analysis/qa_harness/route_oracle.py)
+run the original's lap, checkpoint, direction and recovery code on the real
+courses ([rules and case matrix](../analysis/evidence/ROUTE-PROGRESS.md)).
+Build `mcr_route_replay` for them.
+The registry currently has 27 synthetic checks, 119 cached cases
+and 11 independent repeats. Only a complete 157-case run with
 `certified=true` closes the [readiness checklist](QA-OPPONENT-READINESS.md).
 Read `coverage` by work package and scenario row. A shared case contributes
 once to the total. Exit 2 denotes invalid or missing evidence. Exit 1 denotes a valid comparison with a divergence. A
@@ -1382,6 +1386,11 @@ remain readable. New route cases require the tag. Capture
 `c0_start_return.json`, `lap_c0_finish_full.json` and
 `bridge_c10_round_trip.json` at stride 20 under
 `readiness/route-NAME` and repeat the first with suffix `_repeat`.
+Do the same, without a repeat, for the six
+[shortcut drives](../analysis/evidence/ROUTE-PROGRESS.md#how-it-was-checked)
+(`c6_checkpoint_skip.json`, `c34_checkpoint_skip.json`,
+`c15_jump_over_road.json`, `c18_neighbour_lines.json`,
+`c5_reverse_neighbour.json` and `c30_wrong_way_recovery.json`).
 The [maneuver checks](../analysis/qa_harness/drive_events.py) reject a
 missing return, checkpoint, finish or bridge transition.
 

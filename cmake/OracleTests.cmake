@@ -67,6 +67,13 @@ add_test(NAME state-oracle-local-cpu-versus-max
 set_tests_properties(state-oracle-local-cpu-versus-max PROPERTIES
   WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" SKIP_RETURN_CODE 77)
 
+# Shortcuts, laps and "Wrong Way" against the original's own instructions.
+add_test(NAME state-oracle-local-route-rules
+  COMMAND "${Python3_EXECUTABLE}" -m analysis.qa_harness.route_oracle
+          --native "$<TARGET_FILE:mcr_route_replay>" --cases --courses 0 6 15 34 --local)
+set_tests_properties(state-oracle-local-route-rules PROPERTIES
+  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" SKIP_RETURN_CODE 77)
+
 function(mcr_cpu_test scenario captures module)
   mcr_capture_test("cpu-${scenario}" "${captures}"
     "${Python3_EXECUTABLE}" -m "analysis.qa_harness.${module}" ${ARGN} --local)
@@ -157,7 +164,10 @@ foreach(scenario IN ITEMS left_turn repeat brake_reverse wall_hit c4_ramp_booste
                           bridge_c10_round_trip_s20 c27_volcanic_ground_s20 lap_c0_finish_full_s20
                           c24_reverse c4_bounce_recovery c3_drift_recovery c21_ice_slide
                           route-c0_start_return repeat-route-c0_start_return
-                          route-lap_c0_finish_full route-bridge_c10_round_trip)
+                          route-lap_c0_finish_full route-bridge_c10_round_trip
+                          route-c6_checkpoint_skip route-c34_checkpoint_skip
+                          route-c15_jump_over_road route-c18_neighbour_lines
+                          route-c5_reverse_neighbour route-c30_wrong_way_recovery)
   add_test(NAME state-oracle-local-${scenario}
     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_state_oracle.py"
             --local "$<TARGET_FILE:mcr_state_oracle>" "${scenario}")

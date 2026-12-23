@@ -140,7 +140,8 @@ Bundles. Change who waits:
 | Emulate one vendor's x87 bits | No formula reproduces them ([MCR-18](../../analysis/evidence/MCR-18-DETERMINISM.md#observed-intel-x87-transcendentals-are-not-correctly-rounded)). |
 | Portable arithmetic offline too | Offline play follows the original's instructions. The 148 comparisons with the original depend on them. |
 
-**Consequences.** Protocol 4 and rules 7 do not mix with earlier builds.
+**Consequences.** Protocol 4 and rules 7 (now 8, for a
+[recovery fix](../../analysis/evidence/ROUTE-PROGRESS.md#what-changed)) do not mix with earlier builds.
 Commands reach the car about 18 ms later than in protocol 3, because they
 must arrive before the host's deadline instead of holding the race. A host
 that is gone for longer than two seconds still stops its guests until it

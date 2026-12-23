@@ -164,5 +164,7 @@ int main() {
     for (const auto mode : {FunMode::deathmatch, FunMode::capture_flag, FunMode::keep_flag})
         all.add(arena(mode));
     std::printf("shared race digest %016" PRIx64 "\n", all.value());
-    REQUIRE(all.value() == 0x1dcbb93fb9b6cfe4ULL);
+    // Was 0x1dcbb93fb9b6cfe4 with rules 7. The flat ground has no course lines, so
+    // its wrecks recover on their last road face (rules 8).
+    REQUIRE(all.value() == 0xc8b48a7dfbbbffdeULL);
 }

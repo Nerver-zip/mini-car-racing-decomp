@@ -271,8 +271,9 @@ FunVehicleCollisionReport RaceDrivers::step(std::span<const RaceRequest> request
         if (tick_ >= 0) {
             (void)session.begin_tick();
             const bool was_active = car.car_active;
-            update.motion = session.pre_step(car, update.input, update.poll) ? FunMotion::drive
-                                                                             : FunMotion::inactive;
+            update.motion = session.pre_step(car, update.input, update.poll, &world_)
+                                ? FunMotion::drive
+                                : FunMotion::inactive;
             if (!was_active && car.car_active) attribution_.clear(update.member.id);
         }
     }

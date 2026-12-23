@@ -166,7 +166,7 @@ bool DriveLoop::step_once(simulation::OriginalVehicleInput input) {
         (void)trial->begin_tick();
     } else if (trial) {
         if (trial->begin_tick()) input = {};
-        run_physics = trial->pre_step(race.state, input);
+        run_physics = trial->pre_step(race.state, input, false, &race.context.collision_world);
         // Keep latched targets after finishing. The vehicle step
         // zeros applied controls after the latch (0x40850d..21).
     }
@@ -187,24 +187,20 @@ bool DriveLoop::step_once(simulation::OriginalVehicleInput input) {
         publish_arena();
     } else if (versus) {
         step_versus(input);
-    } else if (run_physics) {
-        if (!fun.session &&
-            !simulation::step_original_vehicle(
-                race.state, input, race.context.parameters, race.context.collision_world,
-                &race.skidmarks, &race.smoke_pool, true,
+    } else if (!fun.session) {
+        if (!simulation::step_time_trial_vehicle(
+                run_physics, race.state, input, race.context.parameters,
+                race.context.collision_world, &race.skidmarks, &race.smoke_pool,
                 fun.equipment ? &fun.equipment->special_remaining : nullptr)) {
             throw std::runtime_error("original physics rejected a fixed step");
         }
-    } else {
-        // Destroyed driver (+0x795 == 0): dynamics and ground contact
-        // are skipped; the coordinator still checks road barriers.
+    } else if (!run_physics) {
+        // Fun: the barrier pass and the tick follow the car-to-car pass.
         // Global FUN_00413220 also ages already-emitted trails.
         race.smoke_pool.step_lifetimes(1);
         race.state.collision_spark_this_tick = false;
         race.state.barrier_sound_this_tick = false;
         race.state.hazard_sound_count = 0U;
-        // Fun: the barrier pass and the tick follow the car-to-car pass.
-        if (!fun.session) ++race.state.tick;
     }
     if (trial) update_trial(input);
     if (fun.session) fun.step(input, run_physics);

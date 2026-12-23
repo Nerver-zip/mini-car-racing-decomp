@@ -99,7 +99,9 @@ that fails to qualify. Rules version 5 moves every peer to phase
 simulation with the [deterministic math](../include/mcr/simulation/deterministic_math.hpp),
 which changes rounding relative to version 5. Rules version 7 computes the
 remaining extended-precision steps with the [shared 64-bit-significand
-arithmetic](../include/mcr/simulation/extended.hpp) on every processor. Match data and
+arithmetic](../include/mcr/simulation/extended.hpp) on every processor. Rules version 8
+puts a car that is lost off the road before its first line back on the
+[last road face](../analysis/evidence/ROUTE-PROGRESS.md#what-changed). Match data and
 rules exactly before admission. The receiver checks required feature bits.
 
 Hello appends the u64 arithmetic fingerprint, then the game version string,

@@ -4,7 +4,41 @@ from __future__ import annotations
 from .telemetry import ROUTE_MAGIC
 
 BOUNDARIES = ("c24_reverse", "c4_bounce_recovery", "c3_drift_recovery", "c21_ice_slide")
-ROUTES = ("route-c0_start_return", "route-lap_c0_finish_full", "route-bridge_c10_round_trip")
+# Shortcuts, refused laps and driving against the course (ROUTE-PROGRESS.md).
+SHORTCUTS = ("route-c6_checkpoint_skip", "route-c34_checkpoint_skip", "route-c15_jump_over_road",
+             "route-c18_neighbour_lines", "route-c5_reverse_neighbour", "route-c30_wrong_way_recovery")
+ROUTES = ("route-c0_start_return", "route-lap_c0_finish_full", "route-bridge_c10_round_trip", *SHORTCUTS)
+
+
+def observe_shortcut(case, rows, start, find):
+    """What each drive is for, by what the original itself recorded."""
+    away = find("away", start + 1, lambda r: r.segment_kind != 2)
+    if case in ("route-c6_checkpoint_skip", "route-c34_checkpoint_skip"):
+        refused = find("refused_finish", away, lambda r: r.segment_kind == 2)
+        row = rows[refused]
+        if not row.crossing_flag or row.signed_lap or row.checkpoint >= row.required:
+            raise ValueError(f"{case} did not reach the finish with a checkpoint missing")
+        if case == "route-c6_checkpoint_skip":
+            find("late_checkpoint", refused + 1, lambda r: r.checkpoint == row.checkpoint + 1)
+        if any(r.signed_lap > 0 for r in rows):
+            raise ValueError(f"{case} completed a lap")
+    elif case in ("route-c15_jump_over_road", "route-c18_neighbour_lines"):
+        if case == "route-c15_jump_over_road":
+            find("airborne", away, lambda r: not r.is_on_ground)
+        lap = find("lap", away, lambda r: r.signed_lap == 1)
+        if rows[lap - 1].checkpoint != rows[lap].required:
+            raise ValueError(f"{case} completed a lap with a checkpoint missing")
+    elif case == "route-c5_reverse_neighbour":
+        wrong = find("backwards", away, lambda r: not r.crossing_flag)
+        find("forwards", wrong + 1, lambda r: r.crossing_flag)
+    else:
+        wrong = find("backwards", away, lambda r: not r.crossing_flag)
+        lost = find("destroyed", wrong + 1, lambda r: not r.is_active_car)
+        back = find("recovered", lost + 1, lambda r: r.is_active_car)
+        before, after = rows[lost], rows[back]
+        if back != lost + 120 or (before.signed_lap, before.checkpoint, before.crossing_flag) != (
+                after.signed_lap, after.checkpoint, after.crossing_flag):
+            raise ValueError(f"{case} changed the route state while the car was away")
 
 
 def observe(case, rows):
@@ -67,6 +101,8 @@ def observe(case, rows):
                             lambda r: r.required == 4 and r.checkpoint == index and r.signed_lap == 0)
             lap = find("lap", tick + 1, lambda r: r.signed_lap == 1 and r.checkpoint == 0)
             find("finish_lock", lap + 1, lambda r: r.finish_lock)
+        elif case in SHORTCUTS:
+            observe_shortcut(case, rows, start, find)
         else:
             upper = find("bridge", start + 1, lambda r: r.surface_layer == 1)
             lower = find("underpass", upper + 1, lambda r: r.surface_layer == 0)

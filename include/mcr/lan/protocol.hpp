@@ -40,7 +40,9 @@ inline constexpr std::size_t max_game_version = 32;
 // Rules 6 (MCR-18): deterministic simulation math replaces the C library.
 // Rules 7: network races use portable trigonometry for every precision, so
 // Intel, AMD and ARM64 processors compute the same race.
-inline constexpr std::uint32_t rules_version = 7;
+// Rules 8: a car lost off the road before its first line recovers on the last
+// road face, to the last bit of the original (FUN_0040ab00).
+inline constexpr std::uint32_t rules_version = 8;
 inline constexpr std::uint32_t lockstep = 1;
 inline constexpr std::uint32_t ticks_per_input = 4;
 // Digital key masks remain the format of recorded and scripted inputs

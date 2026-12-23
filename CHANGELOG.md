@@ -44,6 +44,10 @@ or shares your Classic progress if you choose.
   and LAN) with exact `0x3fc90fda` quarter turn, subject paint color,
   viewport-local bounds testing, 120 Hz alpha fading, and pre-HUD RGB565
   blending (replacing the old 2D rigid-rotation approximation).
+- Shortcuts, laps and *Wrong Way* were checked against the original on every
+  course and needed no change. Two rare cases around a destroyed car now match it
+  too: in Time Trial a wreck still hits the wall it lies against, and a car
+  lost off the road before its first line returns to the last piece of road.
 - **Pressed buttons** look right in Enhanced: the bright border of the resting
   button no longer shows around a held `Ok`, `Quit` or arrow, or around the
   selected `Buy` or `Sell`. Existing sharper artwork stays valid.
