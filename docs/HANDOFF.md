@@ -49,7 +49,9 @@ Hello. Its races use one arithmetic on Intel, AMD and ARM64, the host's clock
 runs on its own thread and fills in missing commands, and a guest that is cut
 off predicts for up to two seconds
 ([measurements](../analysis/evidence/LAN-PORTABILITY.md)). Races between an
-Intel and an AMD computer agree tick by tick with either one hosting. The 0.3.0 launcher updates to 0.4.0 by itself; launcher 0.4.0 restores
+Intel and an AMD computer agree tick by tick with either one hosting. Shortcuts,
+checkpoints, laps and "Wrong Way" follow the original's instructions on all courses
+([rules and case matrix](../analysis/evidence/ROUTE-PROGRESS.md)). The 0.3.0 launcher updates to 0.4.0 by itself; launcher 0.4.0 restores
 the feature list that the 0.3.0 installer drops. Release notes are generated
 from the history by `packaging/release-notes.py`, and the signed feed links
 each offer to its GitHub release page (*What's new*). See the

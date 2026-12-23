@@ -255,6 +255,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/MCR-10-START-GRID-COMPARISON.md](../analysis/evidence/MCR-10-START-GRID-COMPARISON.md) | Automated original-vs-native start-grid pixel comparison across all 35 courses, 8 models, and 7 start directions (44 retained in-race pairs). |
 | [analysis/evidence/MCR-10-ORIGINAL-CAMERA.md](../analysis/evidence/MCR-10-ORIGINAL-CAMERA.md) | Pinned-binary camera path, C2 numeric transform, bounded static-background pixel comparison, native helper integration, and unresolved full camera parity. |
 | [analysis/evidence/MCR-07-TRACK-INVENTORY.md](../analysis/evidence/MCR-07-TRACK-INVENTORY.md) | Static selector-table candidate matrix and per-resource evidence coverage; full UI inventory remains open. |
+| [analysis/evidence/ROUTE-PROGRESS.md](../analysis/evidence/ROUTE-PROGRESS.md) | What counts as a lap after jumps and shortcuts, what raises "Wrong Way", the case matrix and the instruction differential on all courses. |
 | [analysis/evidence/MCR-15-DIRECTION.md](../analysis/evidence/MCR-15-DIRECTION.md) | Versus warning history, prepared turn and three-lap coverage. |
 | [analysis/evidence/MCR-15-SETUP.md](../analysis/evidence/MCR-15-SETUP.md) | Championship entry, roster and course schedule evidence. |
 | [analysis/evidence/MCR-15-ACCOUNTING.md](../analysis/evidence/MCR-15-ACCOUNTING.md) | Championship award and qualification investigation. |

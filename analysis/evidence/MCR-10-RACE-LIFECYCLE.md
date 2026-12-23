@@ -109,8 +109,8 @@ throttle for ticks 0..119, ignored output
   Synthetic routes without the index test their explicit list.
 - Time Trial lap count `[+0x41420]` is unknown; `--time-trial-laps` defaults
   to 3. `+0xb0a` is assumed 0 (respawn). The no-segment respawn branch
-  (face centroid from `+0xb60/+0xb64`) is not reconstructed: the car keeps its
-  position and only receives the `+0.2` Z lift.
+  (last road face, `+0xb60/+0xb64`) followed later, see
+  [ROUTE-PROGRESS](ROUTE-PROGRESS.md).
 - Not reconstructed: explosion animation and particles (`FUN_0040eb50`
   tail, `FUN_0040c840` neighbours), sounds, HUD event rendering (message
   ticks are tracked as `hud_event_ticks = 180`), starting-light rendering

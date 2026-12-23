@@ -3180,7 +3180,8 @@
      "analysis/evidence/MCR-14-RESULTS.md",
      "analysis/evidence/MCR-14-SETUP.md",
      "analysis/evidence/MCR-14-TACTICS.md",
-     "analysis/evidence/MCR-15-LOCAL.md"
+     "analysis/evidence/MCR-15-LOCAL.md",
+     "analysis/evidence/ROUTE-PROGRESS.md"
     ]
    },
    {
@@ -8136,7 +8137,7 @@
      "fidelity_status": "NONE",
      "fidelity_text": "Bounded Fun reactivation in the world-41 control, R219 and R228. Health and cause match at ticks 772, 652 and 741 respectively. Both runs with a signed clock trace show -80 on reactivation. In Time Trial C4 the segment-height path agrees from reactivation at driving tick 2921 through 3239. The input to the interpolation is inferred from the preceding segment. Hard Versus P0 health and cause restored on reactivation at tick 3067.",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Reset row 0 reaches this helper before its first `FUN_00408590` call on the inspected standard path. It rewrites XYZ only when its branch conditions hold; pre-update `+0xb64` and setup alias effects remain unknown. Native raises the car after 120 inactive ticks and uses the last valid face or initial-pose fallback; exact Fun-mode +0xb60, +0xaf8 and contact-state initialization are unknown; the single post-update comparison includes physics; full pose and other respawn branches remain open. N2 preserves the current throttle and clears the low-health latch on the first active tick. V11 observes the exact post-contact recovery fraction and P0 respawn at 676. Broader Fun placement remains open. The common reactivation path clears +0x7a4 at 0x40ab78. In the course-38 diagnostic, the following turn of row 3 distinguishes this store at tick 16001.",
+     "limitations": "Reset row 0 reaches this helper before its first `FUN_00408590` call on the inspected standard path. It rewrites XYZ only when its branch conditions hold; pre-update `+0xb64` and setup alias effects remain unknown. Native raises the car after 120 inactive ticks and uses the last valid face or initial-pose fallback; exact Fun-mode +0xb60, +0xaf8 and contact-state initialization are unknown; the single post-update comparison includes physics; full pose and other respawn branches remain open. N2 preserves the current throttle and clears the low-health latch on the first active tick. V11 observes the exact post-contact recovery fraction and P0 respawn at 676. The placement on the last line and, with no line crossed and no road below, on the last face (`0x40acd1..0x40ada2`, `last_face_place`) matches the original instructions, the latter on all 36,706 faces ([ROUTE-PROGRESS](../analysis/evidence/ROUTE-PROGRESS.md)). The common reactivation path clears +0x7a4 at 0x40ab78. In the course-38 diagnostic, the following turn of row 3 distinguishes this store at tick 16001.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "First-update activation helper reached from `FUN_00408470` when driver `+0x795` is zero and its activation timer expires. Sets `+0x795=1`, clears planar velocity and transient counters, then refreshes wheel/transform state; its XYZ face-average rewrite is conditional on `+0xaf8/+0xb64`. Static recovery: Also clears the low-health latch `+0xa14` at `0x40ab56`. The store at 0x40ab62 clears the +0xa0c cause to -1 and preserves +0xb0c.",
@@ -8437,7 +8438,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for V14 probe coordinates",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The movement matrix is retained through contact. Other matrix writers remain open. V14 compares both current and previous probes for every participant at 4,001 updates. The signed extents can differ in magnitude.",
+     "limitations": "The movement matrix is retained through contact. Other matrix writers remain open. V14 compares both current and previous probes for every participant at 4,001 updates, and [ROUTE-PROGRESS](../analysis/evidence/ROUTE-PROGRESS.md) compares isolated updates on all courses. The signed extents can differ in magnitude.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Builds two probe points from local `(+0x80c,0,0)` and `(+0x808,0,0)` using the movement matrix at `+0x56c`; keeps previous and current XY.",
@@ -8471,9 +8472,9 @@
       "analysis/evidence/MCR-15-SETUP.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded Time Trial and Versus progress, NONE against original Capture crossing",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for progress, laps, direction and warning; NONE against original Capture crossing",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "[MCR-15](../analysis/evidence/MCR-15-DIRECTION.md) exercises +0xad0 and +0xa18 through a prepared forward return. V17 verifies spatial-grid order for a prepared double crossing on course 30. Per-lap statistics, best lap and nonfinish sound coverage remain open. `RaceDrivers::step` emits [positional Versus finish cues](../analysis/evidence/MCR-14-RESULTS.md#hard-course-0-shadow-and-audio-regression) from static evidence. The native helper is reused for the first kind-2 capture line. Fixture tests exercise a real swept crossing; original direction and probe semantics remain unverified. RTE1 verifies route identity on courses 0 and 10. The signed minimum at +0xacc also includes ordinary segments. V11 matches the rear crossing fraction after contact. V16 verifies the prior fraction survives into the next grid. MCR-15 observes 24 nonfinish positional requests for 419 via 0x40cd21..58 on Medium.",
+     "limitations": "[MCR-15](../analysis/evidence/MCR-15-DIRECTION.md) exercises +0xad0 and +0xa18 through a prepared forward return. V17 verifies spatial-grid order for a prepared double crossing on course 30. Every route field matches the original instructions on all 45 courses, over random drives and 19 named situations ([ROUTE-PROGRESS](../analysis/evidence/ROUTE-PROGRESS.md)). The lap statistics `+0xae0/+0xae4` have no reader. Nonfinish sound coverage remains open. `RaceDrivers::step` emits [positional Versus finish cues](../analysis/evidence/MCR-14-RESULTS.md#hard-course-0-shadow-and-audio-regression) from static evidence. The native helper is reused for the first kind-2 capture line. Fixture tests exercise a real swept crossing; original direction and probe semantics remain unverified. RTE1 verifies route identity on courses 0 and 10. The signed minimum at +0xacc also includes ordinary segments. V11 matches the rear crossing fraction after contact. V16 verifies the prior fraction survives into the next grid. MCR-15 observes 24 nonfinish positional requests for 419 via 0x40cd21..58 on Medium.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/race_driver.cpp"
@@ -11803,9 +11804,9 @@
       "analysis/evidence/QA-STATE-ORACLE.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for one course-0 Easy Versus lap",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for one course-0 Easy Versus lap and isolated instructions",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Other rosters, modes, exceptional progress values and course configurations remain unverified.",
+     "limitations": "Matches the original instructions for one, three, four and five drivers on all 45 courses ([ROUTE-PROGRESS](../analysis/evidence/ROUTE-PROGRESS.md)). Other callers and the modes that skip it remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/time_trial_session.cpp"

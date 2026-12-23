@@ -41,16 +41,16 @@ void DriveLoop::update_trial(const simulation::OriginalVehicleInput &input) {
         hud_shadow_state.collision_spark_this_tick = false;
         hud_shadow_state.barrier_sound_this_tick = false;
         hud_shadow_state.hazard_sound_count = 0U;
-        (void)trial->pre_step(hud_shadow_state, input);
-        if (hud_shadow_authoritative && hud_shadow_state.car_active) {
-            // Step the respawned car with the trace input; the
-            // pools are intentionally null so the replay digest
-            // validation remains untouched.
-            if (!simulation::step_original_vehicle(hud_shadow_state, input, race.context.parameters,
-                                                   race.context.collision_world, nullptr, nullptr,
-                                                   true)) {
-                throw std::runtime_error("respawned HUD shadow physics rejected a fixed step");
-            }
+        const bool driving =
+            trial->pre_step(hud_shadow_state, input, false, &race.context.collision_world);
+        // Step the destroyed or respawned car with the trace input; the
+        // pools are intentionally null so the replay digest
+        // validation remains untouched.
+        if (hud_shadow_authoritative &&
+            !simulation::step_time_trial_vehicle(driving, hud_shadow_state, input,
+                                                 race.context.parameters,
+                                                 race.context.collision_world, nullptr, nullptr)) {
+            throw std::runtime_error("respawned HUD shadow physics rejected a fixed step");
         }
         trial->post_step(hud_shadow_state);
         hud_shadow_authoritative = trial->driver().destroyed_count > 0;

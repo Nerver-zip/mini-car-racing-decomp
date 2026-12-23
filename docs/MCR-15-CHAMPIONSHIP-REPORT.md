@@ -379,7 +379,8 @@ from the readiness matrix.
 The first draft at `6bbbe49` passed the 94-case unfiltered
 `mcr.oracle-suite.v1` registry with `certified=true`. At `e12f0a4` all 99 cases passed,
 including the Easy two-player opening and four prepared resource probes
-for DAT 36–39. The current registry requires 148 cases. It includes
+for DAT 36–39. The registry then required 148 cases
+(see [QA-HARNESS](QA-HARNESS.md) for the current number). It includes
 six new restoration pairs, the other eleven local openings, eighteen
 ledger pairs, seven full league pairs, synthetic ledger, shopping and
 flight checks, and prepared pickup, profile, shopping and flight comparisons.

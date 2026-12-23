@@ -4,6 +4,7 @@
 #include "mcr/simulation/fun_combat_attribution.hpp"
 #include "mcr/simulation/fun_vehicle_lifecycle.hpp"
 #include "mcr/simulation/original_physics.hpp"
+#include "mcr/simulation/time_trial_session.hpp"
 
 #include <algorithm>
 #include <array>
@@ -1533,6 +1534,21 @@ void test_offroad_themes_and_fatal_abyss() {
         assert(inactive_car.barrier_collided_this_tick && inactive_car.pos_x != 0.05);
         assert(!inactive_car.car_active && inactive_car.tick == inactive_tick);
         assert(inactive_car.current_health <= -5);
+
+        // Time Trial runs the same wall pass while the car waits for its
+        // recovery (0x420344), and counts the tick.
+        auto wreck = wall_car;
+        wreck.car_active = false;
+        wreck.pos_x = 0.05;
+        wreck.pos_y = wreck.pos_z = wreck.ground_z = wreck.vel_y = 0.0;
+        wreck.vel_x = -2.0;
+        wreck.speed = 2.0;
+        wreck.current_health = -5;
+        for (auto& anchor : wreck.wheel_positions) anchor = {0.05, 0.0, 0.0};
+        assert(step_time_trial_vehicle(false, wreck, {1.0F, 1.0F}, params, wall_world, nullptr, nullptr));
+        assert(!wreck.car_active && wreck.tick == inactive_tick + 1);
+        assert(wreck.pos_x == inactive_car.pos_x && wreck.vel_x == inactive_car.vel_x);
+        assert(wreck.current_health == inactive_car.current_health && wreck.vel_x > -2.0);
 
         // Two coincident boundary edges with opposite winding cancel
         // exactly. Exercise the course-38 failure without any course data.

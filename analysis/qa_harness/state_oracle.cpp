@@ -161,15 +161,11 @@ void drive(const char* path, bool route) {
         if (!(std::cin >> input.steering >> input.throttle))
             throw std::runtime_error("truncated controls");
         if (session.begin_tick()) input = {};
-        if (session.pre_step(state, input)) {
-            // Keep latched targets after finishing. The vehicle step
-            // zeros applied controls after the latch (0x40850d..21).
-            if (!simulation::step_original_vehicle(state, input, p, world, &skids, &smoke, true))
-                throw std::runtime_error("simulation step rejected");
-        } else {
-            smoke.step_lifetimes();
-            ++state.tick;
-        }
+        // Keep latched targets after finishing. The vehicle step
+        // zeros applied controls after the latch (0x40850d..21).
+        const bool driving = session.pre_step(state, input, false, &world);
+        if (!simulation::step_time_trial_vehicle(driving, state, input, p, world, &skids, &smoke))
+            throw std::runtime_error("simulation step rejected");
         session.post_step(state);
         skids.step_lifetimes();
         (void)skids.take_emitted_segments();

@@ -3,6 +3,7 @@
 #include "mcr/simulation/time_trial_session.hpp"
 #include "mcr/simulation/course_segment_crossing.hpp"
 #include "mcr/simulation/fun_damage.hpp"
+#include "mcr/simulation/recovery_place.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -87,7 +88,7 @@ bool TimeTrialSession::begin_tick() noexcept {
 }
 
 bool TimeTrialSession::pre_step(OriginalVehicleState &car, OriginalVehicleInput input,
-                                ControlPoll poll) {
+                                ControlPoll poll, const CourseCollisionWorld *course) {
     if (driver_.hud_event_ticks > 0) --driver_.hud_event_ticks;
     if (driver_.false_start) ++driver_.false_start_ticks;
     if (!car.car_active && car.respawn_timer > 0) {
@@ -97,7 +98,7 @@ bool TimeTrialSession::pre_step(OriginalVehicleState &car, OriginalVehicleInput 
             if (retired_)
                 car.respawn_timer = 1000;
             else
-                respawn(car);
+                respawn(car, course);
         }
     }
     if (car.car_active && driver_.laps_started >= config_.laps &&
@@ -294,7 +295,7 @@ void TimeTrialSession::on_destroyed(OriginalVehicleState& car) {
     driver_.hud_event_ticks = kRespawnDelayTicks * 3 / 2;
 }
 
-void TimeTrialSession::respawn(OriginalVehicleState& car) {
+void TimeTrialSession::respawn(OriginalVehicleState& car, const CourseCollisionWorld* course) {
     car.reactivate(config_.max_health);
     driver_.explosion_age = -1;
     driver_.false_start = false;
@@ -323,9 +324,15 @@ void TimeTrialSession::respawn(OriginalVehicleState& car) {
         const double h = static_cast<double>(config_.probe_half_extent);
         car.pos_x = x - h * car.forward_x;
         car.pos_y = y - h * car.forward_y;
+    } else if (course && car.face_id < 0) {
+        // 0x40acd1..0x40ada2: no line crossed and no road below. The heading stays.
+        if (const auto place = last_face_place(*course, car.published_face_id())) {
+            car.pos_x = (*place)[0];
+            car.pos_y = (*place)[1];
+            car.pos_z = (*place)[2];
+        }
     }
-    // 0x40ada4: Z += double(0.2f). The fallback when no segment was crossed
-    // (face-centroid placement from +0xb60) is not reconstructed.
+    // 0x40ada4: Z += double(0.2f).
     car.pos_z += static_cast<double>(kRespawnLift);
     // 0x40add0..0x40aed8 rebuilds the matrix and both probe slots
     // before this tick's motion, including any immediate contact.
@@ -409,6 +416,19 @@ void update_race_movement_scales(std::span<const TimeTrialSession> drivers,
         const double gap = std::clamp(delta * per_unit, -1.0, 1.0);
         parameters[i].dt_scale = static_cast<float>(1.0 - gap * 0.05F);
     }
+}
+
+bool step_time_trial_vehicle(bool driving, OriginalVehicleState& car, OriginalVehicleInput input,
+                             const OriginalVehicleParameters& params,
+                             const CourseCollisionWorld& course, SkidMarkPool* skid_marks,
+                             OriginalSmokePool* smoke, std::uint8_t* protection) {
+    if (driving)
+        return step_original_vehicle(car, input, params, course, skid_marks, smoke, true, protection);
+    if (smoke) smoke->step_lifetimes(1); // FUN_00413220 ages emitted trails for every car
+    car.hazard_sound_count = 0U;
+    if (!step_inactive_original_barriers(car, params, course, protection)) return false;
+    ++car.tick;
+    return true;
 }
 
 } // namespace mcr::simulation
