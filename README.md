@@ -45,6 +45,10 @@ an ISO image of it, or a folder with its files.
 - **Time Trial** with saved course records.
 - **LAN play** for Versus, the Fun modes and Championship. Windows and Linux
   computers can race each other.
+- **Optional Enhanced mode** (starting with 0.4.0): high-resolution rendering,
+  widescreen, locally generated [enhanced textures](#enhanced), texture
+  filtering and gamepad support, without changing the simulation. Classic
+  keeps the original 640x480 picture and saves.
 - **A launcher** that installs from your disc or ISO image, updates, repairs,
   and goes back to the previous version when a new one does not start.
 
@@ -80,15 +84,6 @@ saves, troubleshooting and uninstalling.
 
 ## How to play
 
-Starting with 0.4.0, choose **Experience** in the launcher. **Classic** keeps
-your existing drivers and records. **Enhanced** starts separate progress
-and adds optional gamepad controls, analog driving and vibration. Start with
-the left stick, right trigger to accelerate and left trigger to brake. LAN
-uses digital controls. See the [controller and save guide](docs/ENHANCED.md)
-for bindings, calibration and local multiplayer.
-Enhanced can also show [sharper and wider pictures](docs/GRAPHICS.md), with artwork
-that your computer makes from your own copy of the game.
-
 Create a driver under **Drivers** first. The default keys of a new driver are
 below. Change them under **Drivers > Controls**, for example when several people
 share a keyboard.
@@ -111,6 +106,36 @@ Both computers in a LAN race must compute exactly the same simulation. The game
 checks this first and refuses a pair that differs. At the moment **an Intel and
 an AMD processor cannot race each other**, because they round some
 trigonometry differently ([why](analysis/evidence/MCR-18-DETERMINISM.md)).
+
+## Enhanced
+
+Starting with 0.4.0, choose **Experience** in the launcher. **Classic** is the
+default and keeps the original 640x480 picture with your existing drivers and
+records. **Enhanced** runs the same simulation and adds optional features that
+can be toggled individually or via the **Original look**, **Sharp** and **Full**
+presets:
+
+- **High resolution rendering:** draws cars, menus and text at your window or
+  monitor size instead of enlarging 640x480 pixels.
+- **Widescreen:** shows more of the course left and right (up to 1140x480
+  original pixels, slightly wider than 21:9), moves the race display to the
+  edges and keeps menus centered over a soft, dark side fill.
+- **Enhanced textures:** upscaled locally and offline from your own game files
+  using bundled Real-ESRGAN weights (run in this project's own OpenGL 3.3
+  shaders, or on the processor as fallback), so nothing derived from the game
+  is shipped in the download. Choose *Standard (2x)* or *Large (4x)* per group
+  in the launcher; generation pauses while you play and resumes where it
+  stopped.
+- **Enhanced texture filtering:** keeps artwork smooth when enlarged and steady
+  at an angle.
+- **Gamepads and saves:** optional support for up to four controllers with
+  analog steering, throttle and brake, vibration, remapping and calibration.
+  LAN races carry proportional controls and mix keyboards, digital pads and
+  analog pads. Enhanced uses separate saves by default, or can share your
+  Classic progress.
+
+See the [graphics guide](docs/GRAPHICS.md) and the
+[controller and save guide](docs/ENHANCED.md) for details.
 
 ## How faithful is it?
 
