@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 
+from .lan_arena import UNSCORED
 from .lan_windows import OUTPUT, ROOT
 
 
@@ -88,13 +89,21 @@ def main():
         cmd = [sys.executable, "-m", "analysis.qa_harness.lan_application", *options.split(), *extra]
         log = dest / (name + ".log")
         print("Running", name, flush=True)
-        with log.open("w") as output:
-            # All display and network operations have bounded waits. Let the
-            # supervisor reap its isolated workers on an assertion failure.
-            result = subprocess.run(cmd, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT)
-        lines = log.read_text().splitlines()
+        attempts = []
+        while True:
+            with log.open("w") as output:
+                # All display and network operations have bounded waits. Let the
+                # supervisor reap its isolated workers on an assertion failure.
+                result = subprocess.run(cmd, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT)
+            lines = log.read_text().splitlines()
+            # The scripted drivers steer in real time. One may not bring the
+            # flag home within the minute, and then there is no score to check.
+            if len(attempts) == 2 or not lines or lines[-1] != f"RuntimeError: {UNSCORED}":
+                break
+            print(name, "nobody scored, playing again", flush=True)
+            attempts.append(next((Path(s).name for s in lines if s.startswith(str(OUTPUT) + "/")), None))
         folder = next((Path(s) for s in lines if s.startswith(str(OUTPUT) + "/")), None)
-        row = dict(command=cmd, exit=result.returncode, passed=False)
+        row = dict(command=cmd, exit=result.returncode, passed=False, unscored=attempts)
         if folder and folder.parent == OUTPUT:
             row["run"] = folder.name
             manifest = folder / "manifest.json"

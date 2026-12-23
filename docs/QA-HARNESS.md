@@ -243,7 +243,9 @@ gameplay RNG, remaining time, limit, carrier (255 if absent), Keep
 counter, ground presence and three position words. The referee checks
 each participant's place, eliminations, self-destructions, score,
 cumulative points and balance. Journal samples include initialization
-and runout, including the last step before Results.
+and runout, including the last step before Results. The scripted drivers
+steer in real time, so a match can end without a point. The suite plays
+such a match again, at most twice, and lists it under `unscored`.
 
 The Championship group plays A1 and A2 with live keys on one, two
 and three machines, including four seats on each of two machines, and
@@ -328,7 +330,21 @@ limit in `lan_faults.py`, or when the two journals differ in any confirmed
 tick, award or account. `--observe` prints the exceeded limits without
 failing, for example to measure an older build given with `--exe`.
 
-On two physical computers, start the game on each with
+The harness can run one peer on a second Linux computer over SSH, on a private
+display there. It copies itself, the game and the local game data to
+`~/.cache/mcr-lan-peer` on that computer. `--remote-peer` chooses who hosts.
+`--cable` links the two through a [private LAN](../analysis/qa_harness/lan_cable.py)
+between two addresses. Leave it out to use the real LAN when no firewall is in
+the way.
+
+```sh
+python3 -m analysis.qa_harness.lan_application --case versus \
+  --remote SSH_HOST --remote-peer host --cable MY_ADDRESS ITS_ADDRESS
+python3 -m analysis.qa_harness.lan_application --case faults --host-faults all --fps 60 \
+  --remote SSH_HOST --remote-peer host --cable MY_ADDRESS ITS_ADDRESS
+```
+
+By hand on two physical computers, start the game on each with
 `MCR_LAN_JOURNAL=race.txt MCR_LAN_TIMING=timing.txt`, optionally with
 `MCR_LAN_FAULTS` on one of them, and race. Copy both journals to one computer
 and compare them. The first difference is reported with its tick:

@@ -17,8 +17,8 @@ or shares your Classic progress if you choose.
 - All LAN players need the same game version. Version 0.3.0 cannot join a
   0.4.0 race, and the game says so when you try.
 - **Intel and AMD computers** are no longer refused by each other in LAN races:
-  both now compute the race with the same arithmetic. Tested by comparing
-  results, not yet with two such computers at one race.
+  both now compute the race with the same arithmetic. Tested with one computer of
+  each kind, with either one hosting.
 - **One slow computer no longer stops everyone** in a LAN race. If a player's
   game stalls, or the connection drops for up to two seconds, the others keep
   driving and the race corrects itself afterwards. Controls answer about

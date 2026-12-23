@@ -20,8 +20,8 @@ frames are byte-identical to the build before it. Start with the
 [plan and coverage matrix](MCRE-02-PLAN.md), then the
 [validation report](MCRE-02-REPORT.md) and the [player guide](GRAPHICS.md).
 **Compare with the original in Classic at 640x480 only** (`AGENTS.md`). Open
-items: Enhanced pictures on native Windows, drawing them on graphics cards other
-than an Intel Iris Xe, and a LAN race between two physical computers. The state oracle is
+items: Enhanced pictures on native Windows, and drawing them on graphics cards other
+than an Intel Iris Xe. The state oracle is
 certified (148 of 148) with the recordings made on 2026-12-22 in
 `analysis/raw/qa-harness/recapture-mcre02`, which the default root now uses.
 The game's `src/hd` builds
@@ -48,8 +48,8 @@ carries quantized analog commands and refuses another game version at
 Hello. Its races use one arithmetic on Intel, AMD and ARM64, the host's clock
 runs on its own thread and fills in missing commands, and a guest that is cut
 off predicts for up to two seconds
-([measurements](../analysis/evidence/LAN-PORTABILITY.md)). Not yet tried: a race
-between Intel and AMD hardware. The 0.3.0 launcher updates to 0.4.0 by itself; launcher 0.4.0 restores
+([measurements](../analysis/evidence/LAN-PORTABILITY.md)). Races between an
+Intel and an AMD computer agree tick by tick with either one hosting. The 0.3.0 launcher updates to 0.4.0 by itself; launcher 0.4.0 restores
 the feature list that the 0.3.0 installer drops. Release notes are generated
 from the history by `packaging/release-notes.py`, and the signed feed links
 each offer to its GitHub release page (*What's new*). See the

@@ -83,6 +83,10 @@ def pulse(age):
     return 16 if 0 <= age < 160 and age % 32 < 16 else 0
 
 
+# A key pressed now moves the car three windows later (protocol 4).
+REACTION = 12
+
+
 class Driver:
     def __init__(self, config, row, delay):
         self.row = row
@@ -92,6 +96,16 @@ class Driver:
         self.nav = Navigator(load_course_graph(Path(config["graph"]))) if self.mode != "death" else None
         self.start = self.release = None
         self.index = 0
+        self.seen = None
+
+    def anticipate(self, tick, pos, yaw):
+        """Where the car will be when the next key takes effect."""
+        before, self.seen = self.seen, (tick, pos, yaw)
+        if before is None or not 0 < tick - before[0] <= 8 or math.dist(pos, before[1]) > .5:
+            return pos, yaw  # the first look, or a recovery
+        ahead = REACTION / (tick - before[0])
+        turn = math.remainder(yaw - before[2], math.tau)
+        return tuple(p + (p-q)*ahead for p, q in zip(pos, before[1])), yaw + turn*ahead
 
     def next(self, tick, pos, yaw, carrier, flag):
         if tick < self.delay:
@@ -106,6 +120,6 @@ class Driver:
             return pulse(tick - self.release - 48)
         if carrier != 255:
             flag = self.nav.home if carrier == self.row and self.mode == "capture" else None
-        mask = self.nav.drive(tick, pos, yaw, flag)
+        mask = self.nav.drive(tick, *self.anticipate(tick, pos, yaw), flag)
         self.index = self.nav.route.seg_idx
         return mask

@@ -797,7 +797,7 @@ In Draft PR #30. See the [MCR-18 report](MCR-18-DESKTOP-REPORT.md).
 - [ ] Run on an Android device.
 - [x] Let Intel and AMD machines play together: LAN races use one portable
   arithmetic ([evidence](../analysis/evidence/LAN-PORTABILITY.md)).
-- [ ] Race an Intel against an AMD computer, with either one hosting.
+- [x] Race an Intel against an AMD computer, with either one hosting.
 
 ## MCR-19 — Launcher, installation and updates
 

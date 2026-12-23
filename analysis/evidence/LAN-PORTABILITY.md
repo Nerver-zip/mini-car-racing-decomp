@@ -49,7 +49,9 @@ tick of all 35 courses, 8 cars, 201,221 ticks.
 | x86-64, `long double` | `faf160144ae3e854ca13664e730d53dacdfb292da1e0cc21592edfd169907c86` | 102 s |
 | x86-64, software type | the same | 136 s |
 | ARM64, software type, qemu | the same | 20.5 min |
-| x86-64, x87 trigonometry (offline rules), for comparison | `86269e8b…` | 69 s |
+| x86-64, `long double`, on an AMD Ryzen 5 1400 | the same | |
+| x87 trigonometry (offline rules) on the Intel i5, for comparison | `86269e8b…` | 69 s |
+| x87 trigonometry on the AMD Ryzen | `21509b67…` | |
 
 The admission fingerprint is `038a607b89472361` in all three shared builds.
 The CTests `deterministic-math`, `extended` and `lan-rollback` pin it, the
@@ -66,9 +68,9 @@ per tick of eight cars.
 
 **Limits.** Equality of the arithmetic on real Intel and AMD processors is
 checked by CI on whichever hosted runners it gets
-([CI.md](../../docs/CI.md)). A race between an Intel and an AMD computer has
-**not** been run. ARM64 is emulation only, and the LAN menu stays disabled
-there.
+([CI.md](../../docs/CI.md)). One Intel and one AMD computer have
+[raced each other](#intel-against-amd-observed-2026-12-23). ARM64 is emulation
+only, and the LAN menu stays disabled there.
 
 ## Interruptions
 
@@ -117,6 +119,13 @@ Further results after the change:
 - **Controls.** The delay from a sampled command to the picture that shows it
   rose from 67 to 86 ms (95th percentile, undisturbed). This is the cost of
   the change: a command must now arrive before the host's deadline.
+  In race time that is one window of four ticks: 13 ticks instead of 9 from what
+  a scripted driver sees to the car that obeys. Under protocol 3 these drivers
+  repeated nearly the same race every time, since the race waited for them; now
+  each run differs a little. The simple arena driver, which did not look
+  ahead, lost its way with the flag in about half of its one-minute matches. It
+  now anticipates its own delay, and the suite repeats a match in which nobody
+  scored.
 
 The limits enforced by `--case faults` are a longest standstill of 250 ms,
 control delay of 200 ms and recovery of 2.5 s for the healthy computer. A
@@ -135,6 +144,35 @@ Pictures of a prediction now use a callback of their own that only moves
 sounds, and the same run agrees to the end. It stays in the suite as
 `lan_suite faults`, row `marks`.
 
+## Intel against AMD (observed, 2026-12-23)
+
+Two computers in one home: the Intel laptop on Wi-Fi and an AMD Ryzen 5 1400 on
+a cable, both Arch Linux, the same binary. The frames of a private two-computer
+LAN travelled between them over a VPN, because the laptop's firewall drops
+broadcast replies.
+
+| Race | AMD as host | Intel as host |
+| --- | --- | --- |
+| Two Versus races, live keys, second one surrendered | 3,938 and 1,632 ticks | 3,896 and 1,720 ticks |
+| One race, all interruptions on the host | 13,688 ticks | 12,419 ticks |
+
+In every race both journals hold the same digest for each tick, and the same
+places, awards and accounts. Longest standstill seen by the guest while its host
+was interrupted, clocks aligned to about 1 ms (Intel host: 13 ms):
+
+| Interruption of the host | AMD host, Intel guest | Intel host, AMD guest |
+| --- | ---: | ---: |
+| None | 19 ms | 18 ms |
+| Window thread stops for 1 s | 18 ms | 19 ms |
+| Every picture 120 ms longer, 3 s | 20 ms | 24 ms |
+| No input for 1.5 s | 19 ms | 19 ms |
+| Network thread stops for 1 s | 18 ms | 19 ms |
+| Link cut for 1 s | 28 ms | 27 ms |
+| Program stops for 1 s | 27 ms | 21 ms |
+| Program stops for 3 s | 997 ms | 965 ms |
+
+The control delay was 84 to 86 ms (95th percentile), as on one computer.
+
 **Relation to the original.** In the original's network play one command record
 can advance a whole group, and a seat without a record keeps its previous
 controls ([observed](MCR-16-NETWORK.md#per-seat-delivery)). Holding the last
@@ -149,7 +187,7 @@ the commands, including those for two physical computers.
 
 ## Unverified
 
-- A race between Intel and AMD hardware, in either host assignment.
+- More than one Intel and one AMD model, and a mixed race with Windows hardware.
 - Any ARM64 device, and LAN on ARM64.
 - Interruptions on native Windows.
 - Links with more than about 25 ms one-way delay. The deadline leaves a

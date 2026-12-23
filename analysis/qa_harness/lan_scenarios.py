@@ -547,7 +547,12 @@ def interrupted(host, guest, args):
     rows = verify([w.out / "race" for w in (host, guest)], 1)
     if not args.computers:
         check_versus(rows, ledgers, natural=True)
-    sections = report([w.out / "timing" for w in (host, guest)],
+    timing = [w.out / "timing" for w in (host, guest)]
+    if args.remote:
+        from .lan_remote import aligned
+        there = 0 if args.remote_peer == "host" else 1
+        timing[there] = aligned(timing[there], args.remote)
+    sections = report(timing,
                       [args.host_faults, args.guest_faults])
     problems = judge(sections)
     print(table(sections))
