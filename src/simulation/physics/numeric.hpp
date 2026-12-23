@@ -1,5 +1,7 @@
 #pragma once
 
+#include "mcr/simulation/extended.hpp"
+
 #include <bit>
 #include <cstdint>
 
@@ -21,7 +23,7 @@ inline constexpr std::uint32_t kOriginalRandomMaximum = 0x7fffU;
     return std::bit_cast<std::int32_t>(bits);
 }
 
-[[nodiscard]] inline float store_x87_float(long double value) noexcept {
+[[nodiscard]] inline float store_x87_float(Extended value) noexcept {
     return static_cast<float>(value);
 }
 

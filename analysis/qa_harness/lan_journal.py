@@ -1,15 +1,19 @@
-"""Independent checks for complete MCRJ1/MCRJ2 native races. No simulation replay here.
+"""Independent checks for complete MCRJ1..MCRJ3 native races. No simulation replay here.
 
 MCRJ1 (LAN protocol 2) records one digital key mask per participant row in I
 and W lines. MCRJ2 (protocol 3) records three integers per row: wire flags
 (actions in bits 0..4, retain in bit 7), steering and throttle in
 [-1024, 1024]. Both are read into one value per row: an int mask or a tuple.
+MCRJ3 (protocol 4) adds the mask of rows whose own command missed the window to
+W. A peer may then offer commands ahead of a guess, or none for some windows.
 """
 from dataclasses import dataclass, field
 from hashlib import sha256
 from itertools import zip_longest
 import math
+from pathlib import Path
 import struct
+import sys
 
 from .lan_ticks import CAR
 
@@ -30,6 +34,14 @@ def quantile(series, n):
 
 AXIS = 1024
 RETAIN_MASK = 0x200
+GUESS_TICKS = 240  # Session::horizon
+
+
+def delivered(offered, used):
+    """The command itself, plus shots from an earlier one that came late."""
+    if isinstance(offered, int):
+        return offered == used
+    return used[1:] == offered[1:] and used[0] & offered[0] == offered[0]
 
 
 def valid_command(command):
@@ -59,16 +71,17 @@ def from_mask(mask):
 
 
 def window_commands(line):
-    """Commands of one journal W line (MCRJ2), one triple per row."""
+    """Commands of one journal W line (MCRJ2 or MCRJ3), one triple per row."""
     values = tuple(map(int, line.split()[1:]))
-    return list(grouped("W", values, 2)[4:])
+    version = 2 if len(values) == 28 else 3
+    return list(grouped("W", values, version)[-8:])
 
 
 def grouped(code, values, version):
     """Fold MCRJ2 command triples so every row holds one command."""
     if version < 2 or code not in ("I", "W"):
         return values
-    head = 2 if code == "I" else 4
+    head = 2 if code == "I" else 4 if version < 3 else 5
     rows = values[head:]
     need(len(rows) == 24, f"bad {code} command width")
     return values[:head] + tuple(tuple(rows[i:i+3]) for i in range(0, 24, 3))
@@ -83,10 +96,10 @@ def rounds(path):
             need(line.endswith(b"\n") and parts, "truncated record")
             code = parts[0].decode("ascii")
             values = tuple(map(int, parts[1:]))
-            if code in ("MCRJ1", "MCRJ2"):
+            if code in ("MCRJ1", "MCRJ2", "MCRJ3"):
                 need(current is None and len(values) == 10, "missing previous receipt or bad header")
                 version = int(code[-1])
-                current = Journal(values)
+                current = Journal(values, version)
             else:
                 values = grouped(code, values, version)
                 need(current is not None, "missing header or duplicate receipt")
@@ -100,6 +113,8 @@ def rounds(path):
 @dataclass
 class Journal:
     header: tuple
+    version: int = 1
+    substituted: dict = field(default_factory=dict)
     shared: list = field(default_factory=list)
     commands: dict = field(default_factory=dict)
     windows: dict = field(default_factory=dict)
@@ -129,7 +144,7 @@ class Journal:
         return [x for x in self.header[6:] if x != 255]
 
     def append(self, code, v):
-        shape = dict(S=8, B=5, E=2, R=1, I=10, W=12, T=8, G=7, U=10, C=2+len(CAR), D=7, H=5, O=3, P=2, F=3, A=9, L=5, Y=29, Z=11)
+        shape = dict(S=8, B=5, E=2, R=1, I=10, W=12 + (self.version >= 3), T=8, G=7, U=10, C=2+len(CAR), D=7, H=5, O=3, P=2, F=3, A=9, L=5, Y=29, Z=11)
         need(code in shape and len(v) == shape[code], f"bad {code} shape {len(v)}")
         tick = v[0]
         if code in ("Y", "Z"):
@@ -141,20 +156,31 @@ class Journal:
             rows.append(v)
             self.shared.append((code, *v))
         elif code == "I":
-            need(tick == 4*len(self.commands) and tick <= len(self.stamps)+4,
-                 "missing or excessive local input")
+            if self.version < 3:
+                need(tick == 4*len(self.commands) and tick <= len(self.stamps)+4,
+                     "missing or excessive local input")
+            need(tick % 4 == 0 and len(self.stamps) <= tick <= len(self.stamps)+GUESS_TICKS+4,
+                 "input for a played or distant window")
             need(all(valid_command(c) and (i in self.local or empty(c))
                      for i, c in enumerate(v[2:])), "input on unowned seat")
             self.commands[tick] = v[1:]
         elif code == "W":
-            need(tick == 4*len(self.windows) == len(self.stamps) and tick in self.commands,
-                 "nonconsecutive or unoffered window")
+            filled = 0
+            if self.version >= 3:
+                filled = v[4]
+                v = v[:4]+v[5:]
+            self.substituted[tick] = filled
+            need(tick == 4*len(self.windows) == len(self.stamps) and not filled & v[3],
+                 "nonconsecutive window")
             self.windows[tick] = v[1:]
             for i in self.local:
-                supplied = self.commands[tick][i+1]
-                need(empty(v[4+i]) if v[3] & (1 << i) else v[4+i] == supplied,
-                     f"crossed input at {tick} for participant {i}")
-            self.shared.append((code, tick, *v[3:]))
+                if v[3] & (1 << i):
+                    need(empty(v[4+i]), f"retired input at {tick} for participant {i}")
+                elif not filled & (1 << i):
+                    need(tick in self.commands, "unoffered window")
+                    need(delivered(self.commands[tick][i+1], v[4+i]),
+                         f"crossed input at {tick} for participant {i}")
+            self.shared.append((code, tick, *v[3:], *([filled] if self.version >= 3 else [])))
         elif code == "P":
             need(tick == len(self.stamps) and tick % 4 == 0, "pause outside command boundary")
             self.pauses.append(v)
@@ -251,12 +277,16 @@ class Journal:
             need(self.pauses and self.pauses[0][0] >= 580, "short live grid sample")
             stop = self.pauses[0][0]
         latency, waiting = [], []
+        own = sum(1 << i for i in self.local)
         for tick, (used, wait, *_) in self.windows.items():
             if tick >= stop: break
-            delay = used-self.commands[tick][0]
-            need(delay >= 0 and wait >= 0, "nonmonotonic input time")
-            latency.append(delay/1000)
+            need(wait >= 0, "nonmonotonic wait")
             waiting.append(wait/1000)
+            if self.substituted[tick] & own or tick not in self.commands:
+                continue
+            delay = used-self.commands[tick][0]
+            need(delay >= 0, "nonmonotonic input time")
+            latency.append(delay/1000)
         elapsed = self.stamps[stop-1]-self.stamps[0]
         need(elapsed > 0, "empty time sample")
         stats = dict(peer=self.header[1], seats=self.local, frames=self.frames,
@@ -265,6 +295,7 @@ class Journal:
                      max_ms=max(latency), p99_wait_ms=quantile(waiting, 99),
                      max_wait_ms=max(waiting), blocked_ms=round(sum(waiting), 3),
                      queue_windows=self.peaks[0], queue_messages=self.peaks[1],
+                     filled_windows=sum(1 for t, m in self.substituted.items() if t < stop and m),
                      pauses=self.pauses)
         if bounds:
             need(opening or not self.pauses, "cannot time a paused replay")
@@ -364,3 +395,58 @@ def check_circuit(rows, ledgers, *, natural, budget):
             balances[driver] += extras + prize
             need((d[3], d[6], d[7]) == (emblem, balances[driver], points[driver]),
                  f"wrong human account for driver {driver}")
+
+
+def shared_records(path):
+    """What every peer must record alike, also from a race that broke off."""
+    race = 0
+    with Path(path).open("rb") as stream:
+        for line in stream:
+            code, *v = line.decode("ascii").split()
+            if not line.endswith(b"\n"):
+                return  # the process ended while writing
+            if code.startswith("MCRJ"):
+                race = int(v[0])
+                yield race, code, (*v[:1], *v[2:6])
+            elif code == "W":
+                yield race, code, (v[0], *v[3:])  # without time and wait
+            elif code == "T":
+                yield race, code, tuple(v[:-1])
+            elif code not in ("I", "P", "F", "L"):
+                yield race, code, tuple(v)
+
+
+LANES = ("state", "cars", "route", "controllers", "objects", "contacts")
+
+
+def first_difference(first, second):
+    """None, or a description. Journals of unequal length agree so far."""
+    ticks = 0
+    for a, b in zip(shared_records(first), shared_records(second)):
+        if a == b:
+            ticks += a[1] == "T"
+            continue
+        (race, code, x), (_, other, y) = a, b
+        where = f"race {race}, record {code} {x[0] if x else ''}, {ticks} equal ticks before"
+        if code != other or len(x) != len(y):
+            return f"{where}: {code} {' '.join(x)} != {other} {' '.join(y)}"
+        fields = [i for i, (m, n) in enumerate(zip(x, y)) if m != n]
+        names = {"C": ("tick", "row", *CAR), "T": ("tick", *LANES)}.get(code)
+        return where + ": " + ", ".join(
+            f"{names[i] if names and i < len(names) else f'field {i}'} {x[i]} != {y[i]}"
+            for i in fields)
+    return None
+
+
+def main():
+    if len(sys.argv) != 3:
+        sys.exit("usage: python3 -m analysis.qa_harness.lan_journal HOST_JOURNAL GUEST_JOURNAL")
+    difference = first_difference(*sys.argv[1:])
+    if difference:
+        sys.exit("first difference: " + difference)
+    counts = [sum(code == "T" for _, code, _ in shared_records(p)) for p in sys.argv[1:]]
+    print(f"no difference in {min(counts)} common ticks (recorded: {counts[0]} and {counts[1]})")
+
+
+if __name__ == "__main__":
+    main()

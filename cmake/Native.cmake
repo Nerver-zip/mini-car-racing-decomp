@@ -97,6 +97,8 @@ add_library(mcr_native_race_app STATIC
   src/app/drive/fun_step.cpp
   src/app/drive/loop.cpp
   src/app/drive/lan.cpp
+  src/app/drive/lan_forecast.cpp
+  src/app/drive/lan_probe.cpp
   src/app/drive/lan_trace.cpp
   src/app/drive/presentation.cpp
   src/app/drive/replay.cpp

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mcr/simulation/extended.hpp"
 #include "mcr/simulation/fun_cosmetic_rng.hpp"
 #include "mcr/simulation/original_physics.hpp"
 
@@ -23,7 +24,7 @@ namespace mcr::simulation {
 // The original stores the records as pointers into car +0x604..+0x6f4; this
 // port returns the sample values and the frame byte directly.
 //
-// x87 arithmetic is kept in long double (64-bit significand, the x87 default
+// x87 arithmetic is kept in Extended (64-bit significand, the x87 default
 // extended precision). Values are rounded to float at each explicit fstps. The
 // operation order follows the instructions.
 
@@ -72,7 +73,7 @@ struct FunNitroFlameRecord {
 namespace detail {
 
 // Rounds an extended-precision intermediate to float32 at an fstps.
-[[nodiscard]] inline float nitro_store(long double value) noexcept {
+[[nodiscard]] inline float nitro_store(Extended value) noexcept {
     return static_cast<float>(value);
 }
 
@@ -80,11 +81,11 @@ namespace detail {
 // then + M3, then + T. Evaluated in that order, then stored as float.
 [[nodiscard]] inline float nitro_row_point(const std::array<float, 4>& row, float bx, float by,
                                            float bz, float origin) noexcept {
-    long double sum = static_cast<long double>(row[1]) * static_cast<long double>(by);
-    sum = sum + static_cast<long double>(row[2]) * static_cast<long double>(bz);
-    sum = sum + static_cast<long double>(row[0]) * static_cast<long double>(bx);
-    sum = sum + static_cast<long double>(row[3]);
-    sum = sum + static_cast<long double>(origin);
+    Extended sum = static_cast<Extended>(row[1]) * static_cast<Extended>(by);
+    sum = sum + static_cast<Extended>(row[2]) * static_cast<Extended>(bz);
+    sum = sum + static_cast<Extended>(row[0]) * static_cast<Extended>(bx);
+    sum = sum + static_cast<Extended>(row[3]);
+    sum = sum + static_cast<Extended>(origin);
     return nitro_store(sum);
 }
 
@@ -112,15 +113,15 @@ template <typename NextRandom15>
         // B: base with y += lateral / 4. A: base with x -= 0.1f, y += lateral / 3,
         // z += 0.0125f. out1 uses B and out2 uses A.
         const float bx = in.nozzle_base[0];
-        const float by = detail::nitro_store(static_cast<long double>(lateral) / 4.0L +
-                                             static_cast<long double>(in.nozzle_base[1]));
+        const float by = detail::nitro_store(static_cast<Extended>(lateral) / Extended{4.0} +
+                                             static_cast<Extended>(in.nozzle_base[1]));
         const float bz = in.nozzle_base[2];
-        const float ax = detail::nitro_store(static_cast<long double>(in.nozzle_base[0]) -
-                                             static_cast<long double>(0.1F));
-        const float ay = detail::nitro_store(static_cast<long double>(lateral) / 3.0L +
-                                             static_cast<long double>(in.nozzle_base[1]));
-        const float az = detail::nitro_store(static_cast<long double>(in.nozzle_base[2]) +
-                                             static_cast<long double>(0.0125F));
+        const float ax = detail::nitro_store(static_cast<Extended>(in.nozzle_base[0]) -
+                                             static_cast<Extended>(0.1F));
+        const float ay = detail::nitro_store(static_cast<Extended>(lateral) / Extended{3.0} +
+                                             static_cast<Extended>(in.nozzle_base[1]));
+        const float az = detail::nitro_store(static_cast<Extended>(in.nozzle_base[2]) +
+                                             static_cast<Extended>(0.0125F));
 
         std::array<float, 3> out1{};
         std::array<float, 3> out2{};
@@ -131,11 +132,11 @@ template <typename NextRandom15>
 
         for (std::int32_t j = 0; j < count; ++j) {
             // u = float(j / count); w = float(u + 0.2f); v = float(1 - u).
-            const float u = detail::nitro_store(static_cast<long double>(static_cast<float>(j)) /
-                                                static_cast<long double>(count_f));
-            const float w = detail::nitro_store(static_cast<long double>(u) +
-                                                static_cast<long double>(0.2F));
-            const float v = detail::nitro_store(1.0L - static_cast<long double>(u));
+            const float u = detail::nitro_store(static_cast<Extended>(static_cast<float>(j)) /
+                                                static_cast<Extended>(count_f));
+            const float w = detail::nitro_store(static_cast<Extended>(u) +
+                                                static_cast<Extended>(0.2F));
+            const float v = detail::nitro_store(Extended{1.0} - static_cast<Extended>(u));
 
             std::array<float, 3> sample{};
             for (std::size_t i = 0U; i < 3U; ++i) {
@@ -143,21 +144,21 @@ template <typename NextRandom15>
                 const auto draw = static_cast<std::int32_t>(next_random15());
                 const float r = static_cast<float>(draw - 0x3fff);
                 // n = ((r * w) / 32767 * 0.1f) / 8, stored as float.
-                long double noise = static_cast<long double>(r) * static_cast<long double>(w);
-                noise = noise / 32767.0L;
-                noise = noise * static_cast<long double>(0.1F);
-                noise = noise / 8.0L;
+                Extended noise = static_cast<Extended>(r) * static_cast<Extended>(w);
+                noise = noise / Extended{32767.0};
+                noise = noise * static_cast<Extended>(0.1F);
+                noise = noise / Extended{8.0};
                 const float n = detail::nitro_store(noise);
                 // sample_i = float((v * out1_i + u * out2_i) + n).
-                long double value = static_cast<long double>(v) * static_cast<long double>(out1[i]);
-                value = value + static_cast<long double>(u) * static_cast<long double>(out2[i]);
-                value = value + static_cast<long double>(n);
+                Extended value = static_cast<Extended>(v) * static_cast<Extended>(out1[i]);
+                value = value + static_cast<Extended>(u) * static_cast<Extended>(out2[i]);
+                value = value + static_cast<Extended>(n);
                 sample[i] = detail::nitro_store(value);
             }
 
             // Frame: low byte of the truncation of float(count) * u (fistpll with RC=truncate).
-            const long double frame_value = static_cast<long double>(count_f) *
-                                            static_cast<long double>(u);
+            const Extended frame_value = static_cast<Extended>(count_f) *
+                                            static_cast<Extended>(u);
             FunNitroFlameRecord record;
             record.position = sample;
             record.frame = static_cast<std::uint8_t>(static_cast<std::int64_t>(frame_value));

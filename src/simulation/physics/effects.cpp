@@ -1,4 +1,5 @@
 #include "numeric.hpp"
+#include "mcr/simulation/extended.hpp"
 #include "mcr/simulation/deterministic_math.hpp"
 
 #include "mcr/simulation/original_physics.hpp"
@@ -222,10 +223,10 @@ std::array<float, 3U> original_low_health_emitter_source(
         static_cast<float>(state.pos_y), static_cast<float>(state.pos_z)};
     std::array<float, 3U> source{};
     for (std::size_t axis = 0; axis < 3U; ++axis) {
-        long double value = static_cast<long double>(matrix[axis][2U]) * local[2U] +
-                            static_cast<long double>(matrix[axis][1U]) * local[1U];
-        value += static_cast<long double>(matrix[axis][0U]) * local[0U];
-        value += static_cast<long double>(matrix[axis][3U]);
+        Extended value = static_cast<Extended>(matrix[axis][2U]) * local[2U] +
+                            static_cast<Extended>(matrix[axis][1U]) * local[1U];
+        value += static_cast<Extended>(matrix[axis][0U]) * local[0U];
+        value += static_cast<Extended>(matrix[axis][3U]);
         source[axis] = store_x87_float(value + origin[axis]);
     }
     return source;
@@ -244,12 +245,12 @@ std::array<float, 3U> original_attached_effect_position(
         // overwrites the local origin later, after the effect records exist.
         const float origin = !state.car_active && previous_render_anchor
             ? static_cast<float>((*previous_render_anchor)[axis])
-            : store_x87_float(static_cast<long double>(static_cast<float>(pos[axis])) -
-                  static_cast<long double>(static_cast<float>(forward[axis])) * center_offset);
-        const float rotated = store_x87_float(static_cast<long double>(matrix[axis][2]) * local[2] +
-            static_cast<long double>(matrix[axis][1]) * local[1] +
-            static_cast<long double>(matrix[axis][0]) * local[0] + matrix[axis][3]);
-        out[axis] = store_x87_float(static_cast<long double>(origin) + rotated);
+            : store_x87_float(static_cast<Extended>(static_cast<float>(pos[axis])) -
+                  static_cast<Extended>(static_cast<float>(forward[axis])) * center_offset);
+        const float rotated = store_x87_float(static_cast<Extended>(matrix[axis][2]) * local[2] +
+            static_cast<Extended>(matrix[axis][1]) * local[1] +
+            static_cast<Extended>(matrix[axis][0]) * local[0] + matrix[axis][3]);
+        out[axis] = store_x87_float(static_cast<Extended>(origin) + rotated);
     }
     return out;
 }

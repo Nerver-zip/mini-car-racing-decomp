@@ -11,7 +11,7 @@ namespace mcr::simulation {
 // which would change every `long double` expression. Each step entry point
 // pins the environment for its duration and restores the caller's on exit,
 // so rendering, audio and the host process keep their own settings.
-class SimulationFloatEnvironment {
+class [[maybe_unused]] SimulationFloatEnvironment {
   public:
 #if (defined(__GNUC__) || defined(__clang__)) && (defined(__i386__) || defined(__x86_64__))
     SimulationFloatEnvironment() noexcept {

@@ -37,6 +37,7 @@ class OriginalDrive {
 
     void reset();
     void step(const simulation::OriginalVehicleState &state, simulation::SkidMarkPool &marks);
+    void update_sounds(const simulation::OriginalVehicleState &state);
     void update_session(const simulation::TimeTrialSession &session);
     void update_explosion(const simulation::TimeTrialSession &session);
     void update_debris(const simulation::TimeTrialSession &session);

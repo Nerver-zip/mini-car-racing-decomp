@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mcr/simulation/extended.hpp"
 #include "mcr/simulation/fun_refill_placement.hpp"
 
 #include <algorithm>
@@ -33,7 +34,7 @@ struct FunInitialPickup {
     const float area = versus ? pickup_surface_area(world) : 0.0F;
     const auto count = [area](float density) {
         if (!std::isfinite(area) || area <= 0) return std::size_t{};
-        return static_cast<std::size_t>(std::min(600.0L, static_cast<long double>(area) * density));
+        return static_cast<std::size_t>(std::min(Extended{600.0}, static_cast<Extended>(area) * density));
     };
     const auto near = [](const auto& a, const auto& b) {
         const float dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;

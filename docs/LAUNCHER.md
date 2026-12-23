@@ -179,8 +179,9 @@ switch back to a game that supports Enhanced. Your Enhanced choices persist.
 
 *Versions* shows the rules, protocol and arithmetic fingerprint of the selected
 game. Both computers need the same three. Select the same version on both
-first. Different processors can still give different fingerprints; the game then
-refuses the race, because the two simulations would drift apart. The launcher
+first. Intel and AMD processors give the same fingerprint since protocol 4. If two
+computers still differ, the game refuses the race, because the two simulations
+would drift apart. The launcher
 only displays this. The game's own handshake decides.
 
 Classic and Enhanced can race together. LAN games carry proportional

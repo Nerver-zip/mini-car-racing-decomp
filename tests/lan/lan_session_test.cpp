@@ -3,6 +3,7 @@
 
 #include <array>
 #include <string>
+#include <vector>
 
 namespace {
 // Digital key masks as protocol 3 commands, by participant row.
@@ -15,6 +16,12 @@ mcr::lan::Commands keys(std::initializer_list<std::uint16_t> masks) {
 }
 
 using namespace mcr::lan;
+
+Commands command_row(std::size_t row, Command command) {
+    Commands result{};
+    result.at(row) = command;
+    return result;
+}
 
 Message transfer(Session &from, Session &to, PeerId link, PeerId target, bool accept = true) {
     const auto out = from.poll();
@@ -482,6 +489,228 @@ void alone() {
 }
 } // namespace
 
+// The rest runs on the host's clock. Sockets, sleeps and threads stay out:
+// `now` is the only time there is.
+struct Clocked : Pair {
+    std::uint64_t now{1000000};
+    std::uint32_t tick{};
+    Clocked() {
+        race();
+        h.advance(now);
+    }
+    void deliver() {
+        const auto carry = [](Session &from, Session &to, PeerId link) {
+            while (const auto out = from.poll())
+                if (to.phase() != Phase::closed)
+                    REQUIRE(to.receive(link, out->message));
+        };
+        carry(g, h, 2);
+        carry(h, g, 1);
+    }
+    // Both peers play every window they have.
+    void play(Session &s, std::vector<Bundle> *seen = nullptr) {
+        while (const auto *w = s.window()) {
+            if (seen)
+                seen->push_back(*w);
+            const auto t = w->input.tick;
+            REQUIRE(s.commit({t, t + 1, t + 2, t + 3}));
+        }
+    }
+    void pass(std::uint64_t us) {
+        now += us;
+        h.advance(now);
+    }
+    // One undisturbed window from both.
+    void window(Commands host, Commands guest) {
+        REQUIRE(h.submit(host) && g.submit(guest));
+        deliver();
+        pass(33333);
+        deliver();
+        play(h);
+        play(g);
+        deliver();
+    }
+};
+
+void host_stall() {
+    Clocked p;
+    for (int i = 0; i < 4; ++i)
+        p.window(command_row(0, {1, false, 100, 1024}), command_row(1, {0, false, 0, 1024}));
+    REQUIRE(!p.h.stats().substituted);
+    // The host's picture and controls stop for a second. Its clock runs on.
+    std::vector<Bundle> seen;
+    const auto start = p.h.stats().published;
+    for (int i = 0; i < 30; ++i) {
+        while (p.g.needs_input())
+            REQUIRE(p.g.submit(command_row(1, {0, false, 200, 1024})));
+        p.deliver();
+        p.pass(33333);
+        p.deliver();
+        p.play(p.g, &seen);
+    }
+    p.both(Phase::racing);
+    const auto gained = p.g.stats().published - start;
+    REQUIRE(gained >= 112 && gained <= 128);
+    std::size_t held = 0, released = 0;
+    for (const auto &w : seen) {
+        REQUIRE(!(w.substituted & 2) && w.input.commands[1].throttle == 1024);
+        if (!(w.substituted & 1))
+            continue;
+        // Steering and pedals are held for a moment, shots never repeat.
+        REQUIRE(!w.input.commands[0].actions);
+        if (w.input.commands[0].throttle) {
+            REQUIRE(w.input.commands[0].steering == 100 && !released);
+            ++held;
+        } else
+            ++released;
+    }
+    REQUIRE(held == Session::hold && released >= 18);
+    // It returns, plays every missed window once and drives on.
+    std::uint32_t next = p.h.stats().consumed;
+    p.play(p.h, &(seen = {}));
+    for (const auto &w : seen) {
+        REQUIRE(w.input.tick == next);
+        next += ticks_per_input;
+    }
+    REQUIRE(next == p.h.stats().published);
+    p.deliver();
+    REQUIRE(p.h.stats().verified == next && p.h.input_tick() == next);
+    const auto before = p.h.stats().substituted;
+    for (int i = 0; i < 4; ++i)
+        p.window(command_row(0, {0, false, 0, 1024}), command_row(1, {0, false, 0, 1024}));
+    REQUIRE(p.h.stats().substituted <= before + 1);
+}
+
+void late_command() {
+    Clocked p;
+    for (int i = 0; i < 3; ++i)
+        p.window(command_row(0, {0, false, 0, 1024}), command_row(1, {0, false, 0, 1024}));
+    // The guest's shot leaves in time but reaches the host 60 ms late.
+    const auto wanted = p.g.input_tick();
+    while (p.h.needs_input())
+        REQUIRE(p.h.submit(command_row(0, {0, false, 0, 1024})));
+    REQUIRE(p.g.submit(command_row(1, {2, false, -300, 1024})));
+    std::vector<Bundle> seen;
+    while (p.h.stats().published <= wanted) {
+        p.pass(33333);
+        p.play(p.h, &seen);
+        while (p.h.needs_input())
+            REQUIRE(p.h.submit(command_row(0, {0, false, 0, 1024})));
+    }
+    REQUIRE(seen.back().input.tick == wanted && seen.back().substituted == 2 &&
+            !seen.back().input.commands[1].actions);
+    p.deliver();
+    p.pass(33333);
+    p.play(p.h, &(seen = {}));
+    REQUIRE(seen.size() == 1 && seen[0].input.commands[1] == (Command{2, false, -300, 1024}) &&
+            seen[0].substituted == 2);
+    // The guest cannot steer the windows that went out without it.
+    p.deliver();
+    REQUIRE(p.g.input_tick() == p.h.stats().published);
+}
+
+void lost_time() {
+    Clocked p;
+    for (int i = 0; i < 3; ++i)
+        p.window(command_row(0, {0, false, 0, 1024}), command_row(1, {0, false, 0, 1024}));
+    // The whole host freezes. The guest plays ahead, at most two seconds,
+    // and keeps sending what its player does.
+    const auto last = p.g.stats().published;
+    for (std::uint32_t shown = last; shown < last + 600; shown += ticks_per_input)
+        while (p.g.needs_input(shown))
+            REQUIRE(p.g.submit(command_row(1, {0, false, static_cast<std::int16_t>(shown), 0})));
+    REQUIRE(p.g.input_tick() == last + Session::horizon + Session::lead);
+    REQUIRE(!p.g.submit({}));
+    // Half a second later everything is made up with the real commands.
+    p.now += 500000;
+    p.deliver();
+    p.pass(0);
+    p.deliver();
+    std::vector<Bundle> seen;
+    p.play(p.g, &seen);
+    REQUIRE(seen.size() >= 14 && seen.size() <= 17);
+    for (const auto &w : seen)
+        REQUIRE(!(w.substituted & 2) &&
+                (w.input.tick < last + Session::lead ||
+                 w.input.commands[1].steering + int(Session::lead) >= int(w.input.tick)));
+    // After a longer freeze only the time a guest can have played counts.
+    p.play(p.h);
+    while (p.g.needs_input(p.g.stats().published + Session::horizon))
+        REQUIRE(p.g.submit({}));
+    p.deliver();
+    const auto before = p.h.stats().published;
+    p.pass(7000000);
+    const auto made_up = p.h.stats().published - before;
+    REQUIRE(made_up >= Session::horizon - 8 && made_up <= Session::horizon + 8);
+}
+
+void nobody_plays() {
+    Clocked p;
+    p.window(command_row(0, {0, false, 0, 1024}), command_row(1, {0, false, 0, 1024}));
+    for (int i = 0; i < 90; ++i)
+        p.pass(33333);
+    const auto stopped = p.h.stats().published;
+    REQUIRE(stopped <= p.h.stats().consumed + Session::lead + (Session::hold + 1) * ticks_per_input);
+    p.deliver();
+    p.play(p.g);
+    REQUIRE(p.g.needs_input() && p.g.submit(command_row(1, {0, false, 0, 1024})));
+    p.deliver();
+    p.pass(1000);
+    REQUIRE(p.h.stats().published == stopped + ticks_per_input);
+}
+
+void forgotten_guesses() {
+    Clocked p;
+    p.window(command_row(0, {0, false, 0, 1024}), command_row(1, {0, false, 0, 1024}));
+    const auto shown = p.g.stats().published + 100;
+    while (p.g.needs_input(shown))
+        REQUIRE(p.g.submit(command_row(1, {0, false, 999, 0})));
+    p.deliver();
+    REQUIRE(p.h.act({Op::pause}));
+    p.response();
+    p.play(p.h);
+    p.play(p.g);
+    p.deliver();
+    p.action({Op::ready});
+    REQUIRE(p.h.resume());
+    p.response();
+    REQUIRE(p.g.input_tick() == p.g.stats().published + Session::lead);
+    std::vector<Bundle> seen;
+    for (int i = 0; i < 6; ++i) {
+        while (p.h.needs_input())
+            REQUIRE(p.h.submit({}));
+        while (p.g.needs_input())
+            REQUIRE(p.g.submit(command_row(1, {0, false, 5, 0})));
+        p.deliver();
+        p.pass(33333);
+        p.deliver();
+        p.play(p.g);
+        p.play(p.h, &seen);
+        p.deliver();
+    }
+    REQUIRE(seen.size() >= 6);
+    for (std::size_t i = Session::lead / ticks_per_input; i < seen.size(); ++i)
+        REQUIRE(seen[i].input.commands[1].steering == 5);
+}
+
+void cannot_keep_up() {
+    Clocked p;
+    // The guest answers pings but never plays a window.
+    for (std::uint64_t ms = 1000; p.h.phase() == Phase::racing; ms += 33) {
+        REQUIRE(ms < 13000);
+        while (p.h.needs_input())
+            REQUIRE(p.h.submit({}));
+        REQUIRE(p.g.submit({}));
+        p.deliver();
+        p.pass(33333);
+        p.play(p.h);
+        p.g.update(1000); // its own patience is not under test
+        p.h.update(ms);
+    }
+    REQUIRE(p.h.phase() == Phase::paused && !p.h.room().connected(2) &&
+            p.h.stats().published >= Session::backlog);
+}
+
 int main() {
     menu();
     crossed_menu_actions();
@@ -491,4 +720,10 @@ int main() {
     admission();
     fun_rematch();
     alone();
+    host_stall();
+    late_command();
+    lost_time();
+    nobody_plays();
+    forgotten_guesses();
+    cannot_keep_up();
 }

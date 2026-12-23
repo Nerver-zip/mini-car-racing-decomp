@@ -44,11 +44,14 @@ void Session::begin_round() {
     ++round_;
     progress_ = now_;
     stats_ = {};
+    epoch_us_.reset();
     windows_.clear();
     proposal_.reset();
     terminal_ = false;
     for (auto &[id, ch] : channels_) {
         ch.inputs.clear();
+        ch.held = {};
+        ch.silent = 0;
         ch.checks.clear();
         ch.vote.reset();
         ch.setup.reset();
@@ -98,14 +101,27 @@ bool Session::collect(PeerId peer, Loaded ready) {
     return true;
 }
 
-bool Session::needs_input() const noexcept {
-    return phase() == Phase::racing && stats_.offered < stats_.consumed + lead;
+bool Session::needs_input(std::uint32_t shown) const noexcept {
+    // Nobody can steer a window that is already published.
+    return phase() == Phase::racing &&
+           input_tick() < std::max(stats_.consumed, std::min(shown, stats_.published + horizon)) + lead;
+}
+
+std::uint32_t Session::input_tick() const noexcept {
+    return std::max(stats_.offered, stats_.published);
+}
+
+const Commands *Session::offered(std::uint32_t tick) const noexcept {
+    const auto &sent = channels_.at(host_id).inputs; // the host's own is there too
+    const auto it = std::ranges::find(sent, tick, &Input::tick);
+    return it == sent.end() ? nullptr : &it->commands;
 }
 
 bool Session::submit(Commands commands) {
-    if (!needs_input() || !owned(room_, id_, commands))
+    if (phase() != Phase::racing || input_tick() >= stats_.published + horizon + lead ||
+        !owned(room_, id_, commands))
         return false;
-    const Input input{stats_.offered, commands};
+    const Input input{input_tick(), commands};
     if (hosting()) {
         if (!collect(id_, input))
             return false;
@@ -113,7 +129,7 @@ bool Session::submit(Commands commands) {
         channels_.at(host_id).inputs.push_back(input);
         send(host_id, input);
     }
-    stats_.offered += ticks_per_input;
+    stats_.offered = input.tick + ticks_per_input;
     return true;
 }
 
@@ -122,73 +138,173 @@ bool Session::collect(PeerId peer, const Input &input) {
         return false;
     auto &ch = channels_.at(peer);
     if (ch.vote || !owned(room_, peer, input.commands) ||
-        input.tick != stats_.published + ticks_per_input * ch.inputs.size() ||
-        ch.inputs.size() >= lead / ticks_per_input)
+        input.tick % ticks_per_input || input.tick >= stats_.published + horizon + lead)
         return false;
+    // The newest command for a window replaces one sent ahead of a pause.
+    while (!ch.inputs.empty() && ch.inputs.back().tick >= input.tick)
+        ch.inputs.pop_back();
     ch.inputs.push_back(input);
     distribute();
     return true;
 }
 
+bool Session::complete() const {
+    return std::ranges::all_of(channels_, [&](const auto &kv) {
+        const auto &inputs = kv.second.inputs;
+        return !inputs.empty() && inputs.back().tick >= stats_.published;
+    });
+}
+
 void Session::distribute() {
     // No clocks in this decision. Every connected peer remains a verifier.
     // A disconnected seat has an explicit retirement bit.
-    while (phase() == Phase::racing && stats_.published < stats_.verified + 2 * lead) {
-        if (std::ranges::any_of(channels_, [](const auto &kv) {
-                return kv.second.vote || kv.second.inputs.empty();
-            }))
+    while (phase() == Phase::racing && stats_.published < stats_.verified + backlog &&
+           std::ranges::none_of(channels_, [](const auto &kv) { return kv.second.vote.has_value(); }) &&
+           complete())
+        publish_window();
+}
+
+void Session::advance(std::uint64_t us) {
+    if (!hosting() || phase() != Phase::racing ||
+        std::ranges::any_of(channels_, [](const auto &kv) { return kv.second.vote.has_value(); })) {
+        epoch_us_.reset();
+        return;
+    }
+    // Everyone starts, and resumes from a pause, together. The clock starts
+    // with the first window that has every command, after a second at most.
+    constexpr std::uint64_t start_us = 1000000;
+    const auto at = [](std::uint32_t tick) { return std::uint64_t{tick} * 25000 / 3; };
+    if (!epoch_us_) {
+        epoch_us_ = us + start_us - at(stats_.published);
+        epoch_tick_ = stats_.published;
+    } else if (epoch_tick_ && stats_.published != *epoch_tick_) {
+        epoch_us_ = us - at(*epoch_tick_);
+        epoch_tick_.reset();
+    }
+    // A few milliseconds past the tick itself, a peer that draws 60 pictures
+    // a second still has about 25 ms for its command to arrive.
+    constexpr std::uint64_t grace_us = 4000;
+    const auto due = [&] { return *epoch_us_ + at(stats_.published) + grace_us; };
+    const auto limit = at(horizon);
+    if (us > due() + limit)
+        *epoch_us_ += us - due() - limit;
+    while (phase() == Phase::racing && us >= due() &&
+           stats_.published < stats_.verified + backlog) {
+        // A window in which nobody did anything would only move the race
+        // without its players. Wait for the first of them instead.
+        if (std::ranges::all_of(channels_, [&](const auto &kv) {
+                return kv.second.inputs.empty() && kv.second.silent >= hold;
+            })) {
+            *epoch_us_ += us - due();
             return;
-        Bundle bundle;
-        bundle.input.tick = stats_.published;
+        }
+        publish_window();
+        epoch_tick_.reset();
+    }
+}
+
+// Commands sent far ahead on a guess belong to the race before the pause.
+// Every peer forgets the same ones, and players steer those windows again.
+void Session::forget_guesses() {
+    const auto last = stats_.published + lead;
+    stats_.offered = std::min(stats_.offered, last);
+    for (auto &[peer, ch] : channels_)
+        while (!ch.inputs.empty() && ch.inputs.back().tick >= last)
+            ch.inputs.pop_back();
+}
+
+void Session::publish_window() {
+    Bundle bundle;
+    bundle.input.tick = stats_.published;
+    for (auto &[peer, ch] : channels_) {
+        Commands next{};
+        bool exact = false, fresh = false;
+        // A command that arrived too late for its own window still counts:
+        // its newest steering applies now and no shot is lost.
+        while (!ch.inputs.empty() && ch.inputs.front().tick <= stats_.published) {
+            const auto &input = ch.inputs.front();
+            for (std::size_t i = 0; i < next.size(); ++i) {
+                const auto actions = next[i].actions;
+                next[i] = input.commands[i];
+                if (!next[i].retain)
+                    next[i].actions |= actions;
+            }
+            fresh = true;
+            exact = input.tick == stats_.published;
+            ch.inputs.pop_front();
+        }
+        if (fresh) {
+            ch.held = next;
+            ch.silent = 0;
+        } else {
+            next = ch.silent++ < hold ? ch.held : Commands{};
+            for (auto &command : next)
+                command.actions = 0;
+        }
         for (std::size_t i = 0; i < room_.drivers.size(); ++i) {
             const auto &d = room_.drivers[i];
-            if (d.surrendered || !d.active || !room_.connected(d.peer))
-                bundle.surrendered |= static_cast<std::uint8_t>(1U << i);
-            else
-                bundle.input.commands[i] = channels_.at(d.peer).inputs.front().commands[i];
-        }
-        for (auto &[peer, ch] : channels_) {
-            ch.inputs.pop_front();
-            if (peer != id_)
-                send(peer, bundle);
-        }
-        if (!deliver(bundle)) {
-            leave(Reason::desync);
-            return;
+            if (d.peer != peer || d.surrendered || !d.active)
+                continue;
+            bundle.input.commands[i] = next[i];
+            if (!exact)
+                bundle.substituted |= static_cast<std::uint8_t>(1U << i);
         }
     }
+    for (std::size_t i = 0; i < room_.drivers.size(); ++i) {
+        const auto &d = room_.drivers[i];
+        if (d.surrendered || !d.active || !room_.connected(d.peer))
+            bundle.surrendered |= static_cast<std::uint8_t>(1U << i);
+    }
+    for (const auto &[peer, ch] : channels_)
+        if (peer != id_)
+            send(peer, bundle);
+    if (!deliver(bundle))
+        leave(Reason::desync);
 }
 
 bool Session::deliver(const Bundle &bundle) {
     if ((phase() != Phase::racing && phase() != Phase::settling) ||
-        bundle.input.tick != stats_.published ||
-        stats_.published >= stats_.offered + (hosting() ? ticks_per_input : 0) ||
-        (bundle.surrendered >> room_.drivers.size()))
+        bundle.input.tick != stats_.published || windows_.size() > backlog / ticks_per_input ||
+        ((bundle.surrendered | bundle.substituted) >> room_.drivers.size()) ||
+        (bundle.surrendered & bundle.substituted))
         return false;
     for (std::size_t i = 0; i < bundle.input.commands.size(); ++i) {
+        const auto &command = bundle.input.commands[i];
         if (i >= room_.drivers.size()) {
-            if (!bundle.input.commands[i].empty())
+            if (!command.empty())
                 return false;
             continue;
         }
         const auto &d = room_.drivers[i];
         const bool retired = (bundle.surrendered & (1U << i)) != 0;
-        if (retired != (d.surrendered || !d.active || !room_.connected(d.peer)) ||
-            (retired && !bundle.input.commands[i].empty()))
-            return false;
-        if (!hosting() && d.peer == id_ && !retired) {
-            const auto &queued = channels_.at(host_id).inputs;
-            if (queued.empty() || queued.front().commands[i] != bundle.input.commands[i]) {
+        // Our own command, which the host says arrived in time. Shots from
+        // an earlier, late command may have been added to it.
+        const auto *sent = !hosting() && d.peer == id_ && !retired &&
+                                   !(bundle.substituted & (1U << i))
+                               ? offered(bundle.input.tick)
+                               : nullptr;
+        if (sent) {
+            auto expected = (*sent)[i];
+            expected.actions |= command.actions;
+            if (expected != command) {
                 stats_.mismatch = bundle.input.tick;
                 leave(Reason::desync);
                 return false;
             }
         }
+        if (!valid(command) ||
+            retired != (d.surrendered || !d.active || !room_.connected(d.peer)) ||
+            (retired && !command.empty()))
+            return false;
     }
-    if (!hosting())
-        channels_.at(host_id).inputs.pop_front();
     windows_.push_back(bundle);
     stats_.published += ticks_per_input;
+    if (!hosting()) {
+        auto &sent = channels_.at(host_id).inputs;
+        while (!sent.empty() && sent.front().tick < stats_.published)
+            sent.pop_front();
+    }
+    stats_.substituted += bundle.substituted != 0;
     stats_.peak_windows = std::max(stats_.peak_windows, windows_.size());
     return true;
 }
@@ -275,6 +391,7 @@ bool Session::collect(PeerId peer, Vote vote) {
     // window just as a pause arrives. Let the others consume that
     // window instead of waiting for Ready from a finished peer.
     if (phase() == Phase::paused) {
+        forget_guesses();
         all(Phase::racing);
         publish();
     }

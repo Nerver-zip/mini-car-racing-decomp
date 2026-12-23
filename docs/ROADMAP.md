@@ -795,8 +795,9 @@ In Draft PR #30. See the [MCR-18 report](MCR-18-DESKTOP-REPORT.md).
   CPUs in GitHub-hosted CI; Intel and AMD fingerprints differ.
 - [x] Play on native Windows and race Linux over the LAN (owner, 2026-12-19).
 - [ ] Run on an Android device.
-- [ ] Decide whether Intel and AMD machines should play together (needs a
-  software model of one vendor's x87 results).
+- [x] Let Intel and AMD machines play together: LAN races use one portable
+  arithmetic ([evidence](../analysis/evidence/LAN-PORTABILITY.md)).
+- [x] Race an Intel against an AMD computer, with either one hosting.
 
 ## MCR-19 — Launcher, installation and updates
 

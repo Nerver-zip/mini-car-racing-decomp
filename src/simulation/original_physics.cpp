@@ -1,3 +1,4 @@
+#include "mcr/simulation/extended.hpp"
 #include "mcr/simulation/deterministic_math.hpp"
 #include "physics/damage.hpp"
 #include "mcr/simulation/float_environment.hpp"
@@ -35,13 +36,13 @@ constexpr double kSlideYawMultiplier = 1.3;
 // 0x409003..08: FCOS (0x452832) produces an extended result before
 // FSTP QWORD. Near one, even one bit changes the centre subtraction.
 // Round the small decrement on the binary80 grid (spacing 2^-64)
-// explicitly so this case also works with binary64 long double.
+// explicitly so this case also works with a binary64 long double.
 [[nodiscard]] double arc_cosine(double angle) noexcept {
     if (std::abs(angle) < 0x1p-12) {
         const double half_sine = dmath::sin(angle * 0.5);
         return 1.0 - std::nearbyint(half_sine * half_sine * 0x1p65) * 0x1p-64;
     }
-    return static_cast<double>(dmath::cos(static_cast<long double>(angle)));
+    return static_cast<double>(dmath::cos(static_cast<Extended>(angle)));
 }
 
 // FCOS / FSIN (0x452832 and 0x452782) return an extended result.
@@ -50,11 +51,11 @@ constexpr double kSlideYawMultiplier = 1.3;
 // rounds once to 64 bits; Intel FSIN/FCOS agree with it except in rare
 // last-bit cases (MCR-18 evidence), and every build agrees with it.
 struct Heading {
-    long double x, y;
+    Extended x, y;
 };
 
 [[nodiscard]] Heading original_heading(double yaw) noexcept {
-    const long double angle = yaw;
+    const Extended angle = yaw;
     return {dmath::cos(angle), dmath::sin(angle)};
 }
 
@@ -63,8 +64,8 @@ struct Heading {
 // the heading on banked roads and can change a later CPU aim decision.
 void refresh_pitched_forward(OriginalVehicleState& state) noexcept {
     const auto heading = original_heading(state.yaw);
-    const long double pitch = state.pitch;
-    const long double scale = dmath::cos(pitch);
+    const Extended pitch = state.pitch;
+    const Extended scale = dmath::cos(pitch);
     state.forward_x = static_cast<double>(heading.x * scale);
     state.forward_y = static_cast<double>(heading.y * scale);
     state.forward_z = static_cast<double>(dmath::sin(pitch));
@@ -411,7 +412,7 @@ bool step_original_vehicle_motion(OriginalVehicleState &state, OriginalVehicleIn
     // 0x408b39..0x408b51: FSUB and FDIV precede the single DWORD
     // store. Both turning branches reload this rounded radius.
     const double radius = delta == 0.0 ? 0.0 : store_x87_float(
-        static_cast<long double>(wheelbase) / delta);
+        static_cast<Extended>(wheelbase) / delta);
 
     // Exact [esp+0x40] slope drive-force (0x408b55..0x408c28).
     double slope_force = 0.0;
@@ -466,8 +467,8 @@ bool step_original_vehicle_motion(OriginalVehicleState &state, OriginalVehicleIn
     // 0.36 at tick 216. The flag is kept for state-digest compatibility only.
     if (state.contact_state != GroundContactState::airborne && delta != 0.0) {
         // 0x408d26..3d consumes FSIN directly in the speed product.
-        const auto sine = dmath::sin(static_cast<long double>(delta));
-        dv_loss += static_cast<double>(std::abs(sine) * v) / kOriginalIntegrationDivisor;
+        const auto sine = dmath::sin(static_cast<Extended>(delta));
+        dv_loss += static_cast<double>(absolute(sine) * v) / kOriginalIntegrationDivisor;
     }
     dv_loss = std::min(v, dv_loss);
     if (v > 0.0) {
@@ -533,7 +534,7 @@ bool step_original_vehicle_motion(OriginalVehicleState &state, OriginalVehicleIn
             const double dx = state.pos_x - cx;
             const double dy = state.pos_y - cy;
             const double c = arc_cosine(-d_theta);
-            const double s = static_cast<double>(dmath::sin(-static_cast<long double>(d_theta)));
+            const double s = static_cast<double>(dmath::sin(-static_cast<Extended>(d_theta)));
             // 0x40905d..0x40909c stores both rotated offsets as QWORDs
             // before adding the centre. Cancellation on nearly straight
             // arcs is observable in the next computer steering request.

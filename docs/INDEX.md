@@ -67,7 +67,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | Document | Purpose |
 | --- | --- |
 | [Code map](ARCHITECTURE.md#where-to-change-something) | Source ownership, [build targets](ARCHITECTURE.md#build-boundaries) and [focused checks](ARCHITECTURE.md#focused-tests). |
-| [CI.md](CI.md) | GitHub-hosted CI: Linux distribution matrix, native Windows build and packaged tests, desktop packages, cross-platform fingerprint check, release workflows. |
+| [CI.md](CI.md) | GitHub-hosted CI: Linux distribution matrix, native Windows build and packaged tests, desktop packages, cross-platform race digest check, release workflows. |
 | [ROADMAP.md](ROADMAP.md) | Milestones and exit gates. |
 | [MCR-05-NATIVE-VEHICLE-VIEWER.md](MCR-05-NATIVE-VEHICLE-VIEWER.md) | Viewer usage, controls and catalog-validation command. |
 | [MCR-07-TRACK-WORLD-VIEWER.md](MCR-07-TRACK-WORLD-VIEWER.md) | Source-derived course raster, textured free-camera surface, controls, and headless capture. |
@@ -281,6 +281,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md](../analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md) | Provenance and validation record for the pinned Ghidra function inventory: analysis configuration, deterministic export hashes, reconciliation findings, representative checks and discovery gaps. |
 | [analysis/evidence/MCR-16-NETWORK.md](../analysis/evidence/MCR-16-NETWORK.md) | Paired DirectPlay sessions, role-specific screens and the network input queue. |
 | [analysis/evidence/MCR-18-DETERMINISM.md](../analysis/evidence/MCR-18-DETERMINISM.md) | C library and x87 differences between Linux, Windows and ARM64, the deterministic math layer, fidelity checks and the arithmetic fingerprint. |
+| [analysis/evidence/LAN-PORTABILITY.md](../analysis/evidence/LAN-PORTABILITY.md) | One arithmetic for Intel, AMD and ARM64 LAN races, and races that go on while a computer or the link is interrupted: measurements before and after. |
 | [analysis/evidence/MCRE-01-DRIVING.md](../analysis/evidence/MCRE-01-DRIVING.md) | Measured steering, throttle, braking and CPU behavior with the Enhanced player input adapter. |
 | [analysis/evidence/CHAMPIONSHIP-LAPPING-BONUS.md](../analysis/evidence/CHAMPIONSHIP-LAPPING-BONUS.md) | Exact x86 reconstruction and Unicorn verification of the circuit Lapping Bonus, retired guard, audio 422 and DAT 237 HUD banner. |
 | [analysis/evidence/INDICATOR-ARROW-FIDELITY.md](../analysis/evidence/INDICATOR-ARROW-FIDELITY.md) | Exact x86 reconstruction and 22-pose Unicorn verification of the 3D hidden-vehicle indicator arrow across all race modes. |

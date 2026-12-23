@@ -3,6 +3,7 @@
 
 #include "mcr/app/lan_drive.hpp"
 #include "mcr/app/native_race_viewer.hpp"
+#include "mcr/simulation/deterministic_math.hpp"
 #include "network.hpp"
 
 #include <SDL3/SDL.h>
@@ -73,13 +74,16 @@ play_network(FrontendNavigationState &state, RaceSession &races, NetworkGame &ne
             network.stop(state, session.phase() == Phase::closed ? session.reason() : reason);
         return RaceReturn{true, false};
     };
+    // Loading, racing and settling compute the same on every processor.
+    const simulation::dmath::PortableTrigonometry shared;
     try {
         // Prepare and settle on a copy. No participant, currency, CPU queue,
         // next grid or campaign changes until every peer agrees on the vote.
         RaceSession candidate = races;
         auto race = candidate.prepare_network(state, session, network.menu);
         race.runtime = runtime;
-        LanDrive link{session, [&] { (void)network.pump(state); }, panel};
+        LanDrive link{session, [&] { (void)network.pump(state); },
+                      [&] { network.endpoint.pump(); }, panel};
         race.record.network->drive = &link;
         network.trace(state, "loading");
         if (closing(network, state, "before_load"))

@@ -1,6 +1,6 @@
 ---
-title: "Native LAN protocol v3"
-summary: "Native game commands, bounded framing, peer lifetime, lockstep windows and result agreement."
+title: "Native LAN protocol v4"
+summary: "Native game commands, bounded framing, peer lifetime, the host race clock, late and missing commands, guest prediction and result agreement."
 category: specification
 status: in-progress
 tags:
@@ -9,7 +9,7 @@ tags:
   - multiplayer
 ---
 
-# Native LAN protocol v3
+# Native LAN protocol v4
 
 This protocol is for native ports of the game. The
 [reference pair](../analysis/evidence/MCR-16-NETWORK.md) motivated
@@ -33,7 +33,7 @@ UTF-8 Hello, a full analog input window and every invalid command field.
 | Offset | Width | Field |
 | --- | --- | --- |
 | 0 | 4 | ASCII MCRL |
-| 4 | 2 | Discovery version 1 on UDP, session protocol version 3 on TCP (MCRE-01 follow-up; 2 since MCR-18, 1 before) |
+| 4 | 2 | Discovery version 1 on UDP, session protocol version 4 on TCP (3 before the host race clock, 2 since MCR-18, 1 before) |
 | 6 | 2 | Total frame length, 30 through 2,048 bytes inclusive |
 | 8 | 1 | Kind from the table below |
 | 9 | 1 | Reserved zero |
@@ -59,7 +59,7 @@ local seat ordinal, label, original profile slot and current grid position.
 | 3 | Request | u32 revision, u8 operation, u32 driver, u8 value, u8 category, text up to 49 bytes |
 | 4 | Loaded | u64 frozen setup digest |
 | 5 | Input | u32 first tick divisible by 4, eight commands of u8 flags, i16 steering, i16 throttle |
-| 6 | Bundle | Input, u8 retirement mask by participant |
+| 6 | Bundle | Input, u8 retirement mask by participant, u8 substitution mask by participant |
 | 7 | Check | u32 first tick, four u64 shared state digests |
 | 8 | Vote | u32 end of last window, u64 settlement digest |
 | 9 | Bye | Nonzero reason |
@@ -69,12 +69,12 @@ local seat ordinal, label, original profile slot and current grid position.
 
 ## Compatibility limits
 
-TCP sessions use protocol version 3. No earlier protocol can join or host a
-version 3 session, and version 3 has no fallback to the digital commands of
-version 2: the stream reader refuses a frame with another version as
+TCP sessions use protocol version 4. No earlier protocol can join or host a
+version 4 session and there is no fallback: a version 3 peer would wait for
+every command and could not play a substituted one. The stream reader refuses a frame with another version as
 incompatible. UDP discovery remains version 1, so the browser still lists a
 session of another protocol and shows "Older game version (network 2)" or
-"Newer game version (network N)" instead of joining. Protocol 3 is a
+"Newer game version (network N)" instead of joining. Protocol 4 is a
 native-to-native format. It makes no claim of compatibility with earlier
 native LAN releases or with the original game's DirectPlay sessions.
 
@@ -91,24 +91,26 @@ diagnostic, and two packages of one release interoperate.
 
 Compatibility is u32 rules, u32 feature bits and u64 game content
 fingerprint. Rules version 2 adds Fun matches to the original native
-Versus rules and requires lockstep (bit 0). Rules version 3 adds the
+Versus rules and requires synchronized windows (bit 0, named lockstep). Rules version 3 adds the
 network Championship. Rules version 4 adds Bye `eliminated` for a host
 that fails to qualify. Rules version 5 moves every peer to phase
 `ending` at that host's Rating OK, before the Bye. Rules version 6
 (MCR-18) replaces the C library's elementary functions in the shared
 simulation with the [deterministic math](../include/mcr/simulation/deterministic_math.hpp),
-which changes rounding relative to version 5. Match data and
+which changes rounding relative to version 5. Rules version 7 computes the
+remaining extended-precision steps with the [shared 64-bit-significand
+arithmetic](../include/mcr/simulation/extended.hpp) on every processor. Match data and
 rules exactly before admission. The receiver checks required feature bits.
 
 Hello appends the u64 arithmetic fingerprint, then the game version string,
 after the Compatibility block. The fingerprint is `dmath::arithmetic_fingerprint()`, FNV-1a 64 over the
 simulation's own results for a fixed set of double, float and long double
-operations, including the x87 FSIN, FCOS, FPTAN and FPATAN results on x86.
+operations, as a LAN race computes them. It has one value,
+`038a607b89472361`, on Intel, AMD and ARM64
+([evidence](../analysis/evidence/LAN-PORTABILITY.md)).
 The host refuses a different value with `rules` ("Different simulation
-versions."). Builds that would round any simulated operation differently,
-such as an ARM64 build with binary128 long double, or a processor whose x87
-transcendental results differ in the probed bits, are refused before the
-race. The Listing keeps the version-one layout without the fingerprint,
+versions."), so a build that would round any simulated operation
+differently is still refused before the race. The Listing keeps the version-one layout without the fingerprint,
 so builds of either protocol still list each other and report a different
 protocol version. The fingerprint identifies arithmetic only: OS,
 processor model, executable, file locations and input bindings stay private.
@@ -185,15 +187,65 @@ the results advance independently per peer.
 ## Race and cancellation
 
 Game tick zero begins each new race. The simulation clock runs at 120 Hz.
-One game command covers four consecutive ticks. Each peer can offer at
-most two windows ahead of consumption. A peer supplies non-empty commands
-only for its own live human rows. The host issues one ordered Bundle
-after all connected peers have provided the corresponding Input. A
-missing window blocks progress. The receiver checks that its own input
-was preserved. A pause follows the last published window on each stream. Drain those
+One game command covers four consecutive ticks. Each peer offers its
+commands two windows ahead of the tick on its screen. A peer supplies
+non-empty commands only for its own live human rows. The host issues one
+ordered Bundle per window, when the window is due (next section). A pause follows the last published window on each stream. Drain those
 windows with their original retirement masks before displaying the panel.
 A finish in that prefix takes precedence over the pause. Commands for dropped and surrendered drivers are
 retired explicitly in new windows.
+
+### Host clock
+
+The host's session owns the race clock. A network thread runs it, so
+neither the host's window nor its picture rate can delay a window. The
+clock starts with the first window for which every peer sent an Input, or
+one second after the countdown at the latest, and stops during a pause.
+Window *t* is due 4 ms after its first tick. After an interruption of the
+host the clock makes up at most 240 ticks (two seconds); the rest is lost
+time for everyone.
+
+At the due time the host publishes the window with what it has:
+
+| Input of a peer | Command in the Bundle |
+| --- | --- |
+| Arrived for this window | Unchanged. |
+| Arrived late, after its own window | Merged into the next Bundle: the newest axes, and every action of the late windows, so that no shot is lost. The peer's rows are marked in the substitution mask. |
+| Missing for up to 8 windows (267 ms) | The last axes with no action, marked. |
+| Missing for longer | Neutral, marked. The car rolls out, and drives on when commands return. |
+
+The host never publishes while every peer, itself included, has been silent
+for eight windows. A peer checks each unmarked row of its own against what
+it sent and ends the session on a difference. The race that counts is the
+sequence of Bundles: every peer plays it completely and its four digests
+per window are compared as before, so a substitution cannot cause a
+divergence.
+
+A peer that lags plays queued windows at once: it is never skipped ahead.
+The host drops a guest that is 1,200 confirmed ticks (ten seconds) behind,
+with the existing timeout reason.
+
+### Guest prediction
+
+A guest that has no window 16 ms after it was needed goes on without it. It
+copies the confirmed race into a second one and drives that with its own
+commands and the last known axes of the others, for at most 240 ticks.
+Input keeps being sampled and sent for the ticks on the screen. The
+confirmed race waits; nothing predicted is committed, digested, scored or
+saved. Drawing a guess leaves everything the confirmed race reads alone, the
+skid marks included, because a full list draws from its random stream. When
+windows arrive the confirmed race plays them. If a guess was
+wrong, the second race is worked out again from there. The cars then glide
+to their corrected places within 250 ms in the picture only; a car more than
+1.5 units away was put back on the course and is shown there at once. After
+240 ticks the picture stands still until the host answers or times out. The
+host needs no prediction, since its own clock publishes every window.
+
+A pause discards commands more than two windows past the last published one
+on both sides, so that no guess from before the pause steers after it.
+
+A session driven without the clock (the scripted replays and the portable
+session tests) waits for every command, as protocol 3 did.
 
 ### Commands
 
@@ -204,14 +256,14 @@ zero. Steering is negative left and positive right. Throttle is positive
 forward and negative brake or reverse. Both axes are integers in
 [-1024, 1024]; the receiver rejects any other value as a framing error,
 which ends the connection. An Input frame is 30 + 4 + 8 × 5 = 74 bytes and
-a Bundle 75 bytes.
+a Bundle 76 bytes.
 
 Retain (flags `0x80` with zero actions and zero axes) keeps the previously
 latched controls for one window. Any other combination with bit 7 is
 invalid. Reference replays use this command when a verified original queue
 group omits a human seat. This lets throttle decay, for example on an oil
-patch. The live sender always transmits a fresh sample. A timeout never
-synthesizes a retain command. An empty command (all zero) releases all
+patch. The live sender always transmits a fresh sample. The host never
+synthesizes a retain command for a missing one. An empty command (all zero) releases all
 controls. A peer supplies non-empty commands only for its own live human
 rows.
 
@@ -242,16 +294,17 @@ the offline Enhanced experience produces them. Commands enter the
 settlement and Check digests as flags, steering and throttle.
 
 **Timing.** The local seat is sampled once per window when its Input is
-offered, at most two windows ahead of consumption, as in protocol 2. Input
+offered, at most two windows ahead of the tick on the screen. Input
 devices, bindings and Enhanced preferences stay private to each computer
 and are never negotiated: a keyboard driver, a digital controller and an
 analog controller can share a race. A disconnected controller contributes
 nothing, and lost focus clears the keyboard and controller state, as offline.
 
 **Journal.** `MCR_LAN_JOURNAL` writes `MCRJ2`: I and W lines carry three
-integers per row (flags, steering, throttle) instead of one mask. The
-[journal checker](../analysis/qa_harness/lan_journal.py) reads both MCRJ1
-recordings and MCRJ2.
+integers per row (flags, steering, throttle) instead of one mask. `MCRJ3`
+(protocol 4) adds the substitution mask after the retirement mask of a W
+line. The [journal checker](../analysis/qa_harness/lan_journal.py) reads all
+three.
 
 Digests use FNV-1a 64 over explicit little-endian fields. Floating point
 values are represented by IEEE binary32 or binary64 bits. Strings in

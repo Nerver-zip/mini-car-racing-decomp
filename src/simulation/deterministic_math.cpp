@@ -7,8 +7,8 @@
 #include <initializer_list>
 #include <limits>
 
-#if (defined(__GNUC__) || defined(__clang__)) && (defined(__i386__) || defined(__x86_64__)) &&     \
-    defined(__LDBL_MANT_DIG__) && __LDBL_MANT_DIG__ == 64
+#if MCR_NATIVE_EXTENDED && (defined(__GNUC__) || defined(__clang__)) &&                            \
+    (defined(__i386__) || defined(__x86_64__))
 #define MCR_DMATH_X87 1
 #else
 #define MCR_DMATH_X87 0
@@ -489,77 +489,115 @@ DoubleDouble round_to_extended(DoubleDouble v) noexcept {
     return result;
 }
 
-long double to_long_double(DoubleDouble v) noexcept {
+Extended to_extended(DoubleDouble v) noexcept {
     const auto e = round_to_extended(v);
-    // Exact on x86 at 64-bit x87 precision; the guard pins it.
+    // Exact at 64-bit x87 precision; the guard pins it.
     if (e.lo == 0.0)
-        return static_cast<long double>(e.hi);  // keeps the sign of zero
+        return static_cast<Extended>(e.hi);  // keeps the sign of zero
     const SimulationFloatEnvironment environment;
-    return static_cast<long double>(e.hi) + static_cast<long double>(e.lo);
+    return static_cast<Extended>(e.hi) + static_cast<Extended>(e.lo);
 }
 
-DoubleDouble from_long_double(long double v) noexcept {
+DoubleDouble from_extended(Extended v) noexcept {
     const SimulationFloatEnvironment environment;
     const double hi = static_cast<double>(v);
     if (is_nan(hi) || is_inf(hi))
         return {hi, 0.0};
-    return {hi, static_cast<double>(v - static_cast<long double>(hi))};
+    return {hi, static_cast<double>(v - static_cast<Extended>(hi))};
 }
 
 float sin(float x) noexcept { return round_to_float(sin_dd({x, 0.0})); }
 double sin(double x) noexcept { return round_to_double(sin_dd({x, 0.0})); }
 float cos(float x) noexcept { return round_to_float(cos_dd({x, 0.0})); }
 double cos(double x) noexcept { return round_to_double(cos_dd({x, 0.0})); }
+namespace {
+// The scope is per thread: a race owns the thread that steps it.
+thread_local bool portable_trigonometry = !MCR_DMATH_X87;
+
 #if MCR_DMATH_X87
 // The x87 instructions themselves, as the original executes them. Their
 // last bit is not correctly rounded (MCR-18 evidence), and captures of
 // the original resolve binary64 ties with it.
-namespace {
 bool x87_in_range(long double x) noexcept {
     const long double limit = 0x1p63L;
     return x < limit && x > -limit;
 }
-} // namespace
-long double sin(long double x) noexcept {
+long double out_of_range(long double x) noexcept {
+    return x != x || x == x + x ? std::numeric_limits<long double>::quiet_NaN() : x;
+}
+long double fsin(long double x) noexcept {
     if (!x87_in_range(x))
-        return x != x || x == x + x ? std::numeric_limits<long double>::quiet_NaN() : x;
+        return out_of_range(x);
     const SimulationFloatEnvironment environment;
     long double r;
     __asm__("fsin" : "=t"(r) : "0"(x));
     return r;
 }
-long double cos(long double x) noexcept {
+long double fcos(long double x) noexcept {
     if (!x87_in_range(x))
-        return x != x || x == x + x ? std::numeric_limits<long double>::quiet_NaN() : x;
+        return out_of_range(x);
     const SimulationFloatEnvironment environment;
     long double r;
     __asm__("fcos" : "=t"(r) : "0"(x));
     return r;
 }
-long double tan(long double x) noexcept {
+long double fptan(long double x) noexcept {
     if (!x87_in_range(x))
-        return x != x || x == x + x ? std::numeric_limits<long double>::quiet_NaN() : x;
+        return out_of_range(x);
     const SimulationFloatEnvironment environment;
     long double r;
     __asm__("fptan\n\tfstp %%st(0)" : "=t"(r) : "0"(x));
     return r;
 }
-long double atan2(long double y, long double x) noexcept {
+long double fpatan(long double y, long double x) noexcept {
     const SimulationFloatEnvironment environment;
     long double r;
     __asm__("fpatan" : "=t"(r) : "0"(x), "u"(y) : "st(1)");
     return r;
 }
-long double atan(long double x) noexcept { return atan2(x, 1.0L); }
-#else
-long double sin(long double x) noexcept { return to_long_double(sin_x87_dd(from_long_double(x))); }
-long double cos(long double x) noexcept { return to_long_double(cos_x87_dd(from_long_double(x))); }
-long double tan(long double x) noexcept { return to_long_double(tan_x87_dd(from_long_double(x))); }
-long double atan(long double x) noexcept { return to_long_double(atan_dd(from_long_double(x))); }
-long double atan2(long double y, long double x) noexcept {
-    return to_long_double(atan2_dd(from_long_double(y), from_long_double(x)));
-}
 #endif
+} // namespace
+
+PortableTrigonometry::PortableTrigonometry() noexcept : previous_(portable_trigonometry) {
+    portable_trigonometry = true;
+}
+PortableTrigonometry::~PortableTrigonometry() { portable_trigonometry = previous_; }
+
+Extended sin(Extended x) noexcept {
+#if MCR_DMATH_X87
+    if (!portable_trigonometry)
+        return fsin(x);
+#endif
+    return to_extended(sin_x87_dd(from_extended(x)));
+}
+Extended cos(Extended x) noexcept {
+#if MCR_DMATH_X87
+    if (!portable_trigonometry)
+        return fcos(x);
+#endif
+    return to_extended(cos_x87_dd(from_extended(x)));
+}
+Extended tan(Extended x) noexcept {
+#if MCR_DMATH_X87
+    if (!portable_trigonometry)
+        return fptan(x);
+#endif
+    return to_extended(tan_x87_dd(from_extended(x)));
+}
+Extended atan(Extended x) noexcept {
+#if MCR_DMATH_X87
+    if (!portable_trigonometry)
+        return fpatan(x, 1.0L);
+#endif
+    return to_extended(atan_dd(from_extended(x)));
+}
+Extended atan2(Extended y, Extended x) noexcept {
+#if MCR_DMATH_X87
+    if (!portable_trigonometry)
+        return fpatan(y, x);
+#endif
+    return to_extended(atan2_dd(from_extended(y), from_extended(x)));
+}
 float tan(float x) noexcept { return round_to_float(tan_dd({x, 0.0})); }
 double tan(double x) noexcept { return round_to_double(tan_dd({x, 0.0})); }
 float atan(float x) noexcept { return round_to_float(atan_dd({x, 0.0})); }
@@ -623,42 +661,46 @@ std::uint64_t arithmetic_fingerprint() noexcept {
     };
     const auto add_double = [&](double d) { add_bits(std::bit_cast<std::uint64_t>(d)); };
     const SimulationFloatEnvironment environment;
-    add_bits(static_cast<std::uint64_t>(std::numeric_limits<long double>::digits));
+    const PortableTrigonometry shared;
     // Mirrors the simulation's mixed-precision patterns: extended chains
     // stored to double and float, float products widened, and division.
     // volatile keeps the compiler from folding them at build time.
-    volatile long double a = 0x1.6a09e667f3bcc908p+0L;
+    // Plain variables hide the Extended operands behind these stores.
+    volatile double a_hi = 0x1.6a09e667f3bccp+0;
+    volatile double a_lo = 0x1.21p-53;
+    Extended a = static_cast<Extended>(a_hi) + a_lo;
     volatile double b = 0x1.3c0ca428c59fbp-3;
     volatile float c = 0x1.99999ap-4F;
     for (int i = 0; i < 64; ++i) {
-        const long double x = a * b - static_cast<long double>(c) / 3.0L;
-        const long double y = x * x + a / (b + 1.0);
+        const Extended x = a * b - static_cast<Extended>(c) / 3.0;
+        const Extended y = x * x + a / (b + 1.0);
         add_double(static_cast<double>(x));
         add_double(static_cast<double>(static_cast<float>(y)));
-        const auto parts = from_long_double(y);
+        const auto parts = from_extended(y);
         add_double(parts.hi);
         add_double(parts.lo);
-        a = y - static_cast<long double>(static_cast<double>(y)) + 1.25L + x * 0.5L;
-        b = static_cast<double>(x) * 0.75 + b * b;
-        c = static_cast<float>(c * c + 0.0625F * c);
+        a = y - static_cast<Extended>(static_cast<double>(y)) + 1.25 + x * 0.5;
+        // Bounded chaotic sequences: no infinities, whose NaNs carry a sign
+        // that depends on the target.
+        b = b * (1.0 - b) * 3.9;
+        c = static_cast<float>(c * (1.0F - c) * 3.7F);
         add_double(static_cast<double>(c));
         add_double(b);
     }
-    // The long double transcendentals (x87 instructions on x86, whose last
-    // bit is processor-specific) over headings, slopes and the MCR-16
-    // slide yaw, whose FCOS last bit decides a binary64 tie.
+    // The Extended transcendentals of a shared race over headings, slopes
+    // and the MCR-16 slide yaw, whose FCOS last bit decides a binary64 tie.
     std::uint64_t state = 0xD1B54A32D192ED03ULL;
     for (int i = 0; i < 512; ++i) {
         state = state * 6364136223846793005ULL + 1442695040888963407ULL;
-        const long double x =
-            (static_cast<long double>(state >> 11) * 0x1p-53L - 0.5L) * 13.0L;
-        for (const long double v : {sin(x), cos(x), tan(x * 0.1L), atan2(x, 1.5L - x)}) {
-            const auto parts = from_long_double(v);
+        const Extended x =
+            (static_cast<Extended>(state >> 11) * 0x1p-53 - 0.5) * 13.0;
+        for (const Extended v : {sin(x), cos(x), tan(x * 0.1), atan2(x, 1.5 - x)}) {
+            const auto parts = from_extended(v);
             add_double(parts.hi);
             add_double(parts.lo);
         }
     }
-    const auto slide = from_long_double(cos(static_cast<long double>(0x1.128f08c1eca5cp+1)));
+    const auto slide = from_extended(cos(static_cast<Extended>(0x1.128f08c1eca5cp+1)));
     add_double(slide.hi);
     add_double(slide.lo);
     return h;

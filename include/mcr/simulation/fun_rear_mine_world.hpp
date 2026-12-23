@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mcr/simulation/binding.hpp"
 #include "mcr/simulation/fun_damage.hpp"
 #include "mcr/simulation/fun_flag_world.hpp"
 #include "mcr/simulation/fun_gameplay_rng.hpp"
@@ -539,11 +540,11 @@ private:
     }
     mutable std::vector<Mine> mines_;  // creation order; slots are shared with pickups
     float world_half_extent_;
-    std::uint32_t* cosmetic_rng_{};
+    Binding<std::uint32_t> cosmetic_rng_{};
     FunCosmeticObserver cosmetic_observer_{};
     std::uint32_t local_cosmetic_rng_{};
     FunObjectClock local_clock_{};
-    FunObjectClock* clock_;
+    Binding<FunObjectClock> clock_;
 };
 
 } // namespace mcr::simulation

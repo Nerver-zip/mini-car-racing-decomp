@@ -1,3 +1,4 @@
+#include "mcr/simulation/extended.hpp"
 #include "mcr/simulation/deterministic_math.hpp"
 #include "mcr/simulation/original_object_contact.hpp"
 #include "mcr/simulation/original_physics.hpp"
@@ -44,11 +45,11 @@ bool original_object_contact_impl(const OriginalVehicleState& car,
         // FUN_0040cf60 rounds the QWORD vehicle position to DWORD, then stores
         // each x87 difference and accumulated dot product at a DWORD local.
         const float difference = static_cast<float>(
-            static_cast<long double>(object_position[axis]) -
-            static_cast<long double>(car_position[axis]));
+            static_cast<Extended>(object_position[axis]) -
+            static_cast<Extended>(car_position[axis]));
         vertical = static_cast<float>(
-            static_cast<long double>(difference) * static_cast<long double>(up[axis]) +
-            static_cast<long double>(vertical));
+            static_cast<Extended>(difference) * static_cast<Extended>(up[axis]) +
+            static_cast<Extended>(vertical));
     }
     if (vertical < -0.02F || vertical > 0.02F) return false;
     const double along = (fy * dy + fx * dx) * static_cast<double>(params.aspect_scale);
@@ -73,41 +74,41 @@ bool original_object_contact_impl(const OriginalVehicleState& car,
         // then stores each sum to float. Long double carries those products
         // through the sum before the same binary32 store.
         const float fdx = static_cast<float>(
-            static_cast<long double>(object_x) -
-            static_cast<long double>(static_cast<float>(car.pos_x)));
+            static_cast<Extended>(object_x) -
+            static_cast<Extended>(static_cast<float>(car.pos_x)));
         const float fdy = static_cast<float>(
-            static_cast<long double>(object_y) -
-            static_cast<long double>(static_cast<float>(car.pos_y)));
+            static_cast<Extended>(object_y) -
+            static_cast<Extended>(static_cast<float>(car.pos_y)));
         const float ffx = static_cast<float>(fx);
         const float ffy = static_cast<float>(fy);
         const auto& anchors = *params.model_contact_anchors;
         const float contact_along = static_cast<float>(
-            (static_cast<long double>(ffy) * fdy +
-             static_cast<long double>(ffx) * fdx) *
-            static_cast<long double>(params.aspect_scale));
+            (static_cast<Extended>(ffy) * fdy +
+             static_cast<Extended>(ffx) * fdx) *
+            static_cast<Extended>(params.aspect_scale));
         const float contact_side = static_cast<float>(
-            -static_cast<long double>(ffx) * fdy +
-             static_cast<long double>(ffy) * fdx);
-        const long double longitudinal_limit =
-            static_cast<long double>(anchors.longitudinal_field_7d0) *
-            static_cast<long double>(5.0F);
-        const long double side_limit =
-            static_cast<long double>(anchors.lateral_field_7d8) * 2.0L;
+            -static_cast<Extended>(ffx) * fdy +
+             static_cast<Extended>(ffy) * fdx);
+        const Extended longitudinal_limit =
+            static_cast<Extended>(anchors.longitudinal_field_7d0) *
+            static_cast<Extended>(5.0F);
+        const Extended side_limit =
+            static_cast<Extended>(anchors.lateral_field_7d8) * Extended{2.0};
         // The old +a40 is normalized, but x86 compares it directly to the new
         // raw forward offset at 0x40d0f7..0x40d106 before deciding to replace.
         if (contact_along > 0.0F &&
-            static_cast<long double>(contact_along) < longitudinal_limit &&
-            static_cast<long double>(std::abs(contact_side)) < side_limit &&
+            static_cast<Extended>(contact_along) < longitudinal_limit &&
+            static_cast<Extended>(std::abs(contact_side)) < side_limit &&
             (!mutable_car->original_contact_latched ||
              mutable_car->original_contact_along > contact_along)) {
             mutable_car->original_contact_latched = true;
             mutable_car->original_contact_mode = mode;
             mutable_car->original_contact_side = static_cast<float>(
-                static_cast<long double>(contact_side) /
-                static_cast<long double>(anchors.lateral_field_7d8));
+                static_cast<Extended>(contact_side) /
+                static_cast<Extended>(anchors.lateral_field_7d8));
             mutable_car->original_contact_along = static_cast<float>(
-                static_cast<long double>(contact_along) /
-                static_cast<long double>(anchors.longitudinal_field_7d0));
+                static_cast<Extended>(contact_along) /
+                static_cast<Extended>(anchors.longitudinal_field_7d0));
         }
     }
     const double reach = static_cast<double>(params.bounding_radius) + object_radius;

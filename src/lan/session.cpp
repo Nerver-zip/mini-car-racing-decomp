@@ -241,6 +241,8 @@ bool Session::install(std::uint32_t round, const State &state) {
     }
     if (phase() != p->phase)
         progress_ = now_;
+    if (phase() == Phase::paused && p->phase == Phase::racing)
+        forget_guesses();
     room_ = r;
     ++updates_;
     return true;
@@ -380,6 +382,19 @@ void Session::update(std::uint64_t ms) {
     }
     if (now_ - last_ping_ >= heartbeat_ms)
         last_ping_ = now_;
+    // A guest that answers but cannot play any more must not hold the
+    // others: the host stops at the same backlog.
+    if (hosting() && phase() == Phase::racing) {
+        for (auto it = channels_.begin(); it != channels_.end();) {
+            const auto &[peer, ch] = *it++;
+            const auto played = stats_.verified + ticks_per_input * ch.checks.size();
+            if (peer != id_ && !ch.vote && stats_.published >= played + backlog) {
+                lost(peer, Reason::timeout);
+                if (status_ == Phase::closed)
+                    return;
+            }
+        }
+    }
     if (!watching(phase()) || now_ - progress_ < limit)
         return;
     // A final check or ping can trail the last committed tick. Give the

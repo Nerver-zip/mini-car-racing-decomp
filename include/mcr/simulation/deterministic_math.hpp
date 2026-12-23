@@ -16,15 +16,18 @@
 // * float and double: correctly rounded to the argument type (the nearest
 //   portable equivalent of the glibc results the reconstruction was
 //   certified with; glibc itself is not always correctly rounded).
-// * long double: the original x87 instruction model. FSIN, FCOS and FPTAN
-//   reduce by the 66-bit pi/2 the instruction uses; FPATAN and the rest do
-//   not reduce. The result is rounded once to a 64-bit significand. On x86
-//   that is exactly the long double value; elsewhere it is converted.
+// * Extended: the original x87 instruction on x86, whose last bit depends on
+//   the processor vendor. Inside a PortableTrigonometry scope, and always on
+//   other targets, a model that is the same everywhere: FSIN, FCOS and FPTAN
+//   reduce by the 66-bit pi/2 the instruction uses, FPATAN does not reduce,
+//   and the result is rounded once, correctly, to a 64-bit significand.
 // Results are accurate to about 2^-100 before the final rounding, so a
 // wrong rounding needs an input within that distance of a rounding
 // boundary. Trigonometric arguments beyond 2^28 in magnitude (far outside
 // any simulated angle) are folded by the binary64 2*pi: deterministic, but
 // not accurate.
+
+#include "mcr/simulation/extended.hpp"
 
 #include <cstdint>
 #include <type_traits>
@@ -56,8 +59,8 @@ struct DoubleDouble {
 [[nodiscard]] float round_to_float(DoubleDouble v) noexcept;
 [[nodiscard]] double round_to_double(DoubleDouble v) noexcept;
 [[nodiscard]] DoubleDouble round_to_extended(DoubleDouble v) noexcept;
-[[nodiscard]] long double to_long_double(DoubleDouble v) noexcept;
-[[nodiscard]] DoubleDouble from_long_double(long double v) noexcept;
+[[nodiscard]] Extended to_extended(DoubleDouble v) noexcept;
+[[nodiscard]] DoubleDouble from_extended(Extended v) noexcept;
 
 // Square root is exact in IEEE-754, but a C library may compute it with
 // x87 FSQRT at the pinned 64-bit precision and round twice (MinGW-w64
@@ -66,25 +69,40 @@ struct DoubleDouble {
 // which the build does for every GCC/Clang target.
 [[nodiscard]] inline float sqrt(float x) noexcept { return __builtin_sqrtf(x); }
 [[nodiscard]] inline double sqrt(double x) noexcept { return __builtin_sqrt(x); }
-[[nodiscard]] inline long double sqrt(long double x) noexcept { return __builtin_sqrtl(x); }
+[[nodiscard]] inline Extended sqrt(Extended x) noexcept { return square_root(x); }
+
+// While one of these lives, the Extended overloads of this thread use the
+// portable model instead of the x87 instructions. Intel and AMD disagree in
+// their last bit (MCR-18 evidence), so every race shared over the LAN runs
+// inside a scope. Races on one computer keep the original's instructions.
+class PortableTrigonometry {
+  public:
+    PortableTrigonometry() noexcept;
+    ~PortableTrigonometry();
+    PortableTrigonometry(const PortableTrigonometry &) = delete;
+    PortableTrigonometry &operator=(const PortableTrigonometry &) = delete;
+
+  private:
+    bool previous_;
+};
 
 // std::-compatible overloads. Special values (NaN, infinities, signed
 // zeros) follow C Annex F for the cases the simulation can produce.
 [[nodiscard]] float sin(float x) noexcept;
 [[nodiscard]] double sin(double x) noexcept;
-[[nodiscard]] long double sin(long double x) noexcept;
+[[nodiscard]] Extended sin(Extended x) noexcept;
 [[nodiscard]] float cos(float x) noexcept;
 [[nodiscard]] double cos(double x) noexcept;
-[[nodiscard]] long double cos(long double x) noexcept;
+[[nodiscard]] Extended cos(Extended x) noexcept;
 [[nodiscard]] float tan(float x) noexcept;
 [[nodiscard]] double tan(double x) noexcept;
-[[nodiscard]] long double tan(long double x) noexcept;
+[[nodiscard]] Extended tan(Extended x) noexcept;
 [[nodiscard]] float atan(float x) noexcept;
 [[nodiscard]] double atan(double x) noexcept;
-[[nodiscard]] long double atan(long double x) noexcept;
+[[nodiscard]] Extended atan(Extended x) noexcept;
 [[nodiscard]] float atan2(float y, float x) noexcept;
 [[nodiscard]] double atan2(double y, double x) noexcept;
-[[nodiscard]] long double atan2(long double y, long double x) noexcept;
+[[nodiscard]] Extended atan2(Extended y, Extended x) noexcept;
 [[nodiscard]] float hypot(float x, float y) noexcept;
 [[nodiscard]] double hypot(double x, double y) noexcept;
 [[nodiscard]] double pow(double x, double y) noexcept;
@@ -108,10 +126,10 @@ template <typename A, typename B>
 // value; it goes into the LAN compatibility check.
 [[nodiscard]] std::uint64_t self_test_digest() noexcept;
 
-// self_test_digest combined with a probe of the build's own long double,
-// float and double arithmetic in the simulation float environment (x87
-// precision and rounding on x86). Builds whose simulation would round any
-// of these differently report different values. Carried by the LAN
+// self_test_digest combined with a probe of the Extended, float and double
+// arithmetic of a LAN race: the simulation float environment (x87 precision
+// and rounding on x86) with PortableTrigonometry. Builds whose shared races
+// would round any of these differently report different values. Carried by the LAN
 // compatibility check (lan::Compatibility::arithmetic).
 [[nodiscard]] std::uint64_t arithmetic_fingerprint() noexcept;
 

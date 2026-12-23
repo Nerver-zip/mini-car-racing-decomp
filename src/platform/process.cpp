@@ -104,6 +104,10 @@ Process Process::start(const ProcessOptions &options) {
     CloseHandle(process.hThread);
     result.handle_ = reinterpret_cast<std::intptr_t>(process.hProcess);
     result.id_ = process.dwProcessId;
+#elif defined(__ANDROID__)
+    // No launcher there, and the headless build's API level has no posix_spawn.
+    throw FileError("could not start", options.program,
+                    std::make_error_code(std::errc::function_not_supported));
 #else
     std::vector<std::string> text{options.program.string()};
     text.insert(text.end(), options.arguments.begin(), options.arguments.end());

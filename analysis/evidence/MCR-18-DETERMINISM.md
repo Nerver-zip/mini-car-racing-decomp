@@ -116,8 +116,8 @@ replaces every C library call in the shared simulation:
   entry points (Windows x64 threads may start at 53-bit precision).
 - The CTest `simulation-math-imports` fails if the simulation library
   references any non-exact C math function. It exempts the audio gain
-  conversion in `combat_cues.cpp`, which never feeds state, and allows
-  `sqrtl` on AArch64 only.
+  conversion in `combat_cues.cpp`, which never feeds state. (It also allowed
+  `sqrtl` on AArch64 until the software extended type replaced binary128.)
 - Replay and trace files are written in binary mode.
 
 ### Fidelity checks of this decision
@@ -132,6 +132,9 @@ therefore not visible in any of those replays. The full certification
 result is recorded in [the MCR-18 report](../../docs/MCR-18-DESKTOP-REPORT.md#verification).
 
 ## Admission
+
+Historical values of protocols 2 and 3. Protocol 4 has a different probe and
+[one value on every processor](LAN-PORTABILITY.md#processors).
 
 `dmath::arithmetic_fingerprint()` hashes the portable self-test, a
 mixed-precision long double/double/float probe in the simulation float
@@ -172,7 +175,9 @@ Intel-observed binary64 tie one extended bit away (see above). Inferred,
 not observed: the original game executes the same FCOS, so on an AMD CPU
 it would round this tie the AMD way too.
 
-Consequences: an Intel and an AMD machine refuse each other at LAN
+Consequences at the time (LAN races have used
+[shared arithmetic](LAN-PORTABILITY.md#processors) since protocol 4, which
+removes the refusal): an Intel and an AMD machine refuse each other at LAN
 admission, before any race. Two machines of the same vendor admit each
 other across Linux and Windows. On AMD, single-player results follow the
 original as run on AMD, not the Intel captures, at such ties. The

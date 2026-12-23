@@ -71,6 +71,10 @@ struct NativeOriginalDriveLoopCallbacks {
     // depending on display-frame cadence.
     std::function<void(const simulation::OriginalVehicleState&,
                        simulation::SkidMarkPool&)> on_step;
+    // A LAN guest is about to draw a guess. Move what follows the picture,
+    // such as the sound listener. Nothing the race reads may change here:
+    // the skid marks draw from its random stream and age in on_step.
+    std::function<void(const simulation::OriginalVehicleState&)> on_guess;
     std::function<void(const simulation::OriginalVehicleState&,
                        const simulation::SkidMarkPool&,
                        const simulation::OriginalSmokePool&)> update_scene;

@@ -17,6 +17,9 @@ class FunDrivers final : public VehicleFleet {
                                    OriginalSmokePool *smoke = nullptr,
                                    const SkidEmitter &emit_skid = {});
 
+    // Continue from another match over the same grid and arena.
+    void resume_from(const FunDrivers &other);
+
     [[nodiscard]] const FunModeSession &session() const noexcept { return session_; }
     [[nodiscard]] const auto &flags() const noexcept { return flags_; }
     [[nodiscard]] const auto &flag_position() const noexcept { return flag_position_; }
@@ -38,6 +41,7 @@ class FunDrivers final : public VehicleFleet {
     }
 
   private:
+    FunDrivers &operator=(const FunDrivers &) = default;
     void begin(std::size_t i, const RaceRequest &request);
     void end(std::size_t i);
     void publish_ranks();
@@ -46,7 +50,7 @@ class FunDrivers final : public VehicleFleet {
     std::optional<FunFlagWorld> flags_;
     formats::AsphaltDuellCoursePoint flag_position_{};
     std::vector<FunVehicleLifecycle> lifecycle_;
-    std::vector<FunFlagVehicle> probes_;
+    Wired<std::vector<FunFlagVehicle>> probes_;
     std::vector<FunScoreEvent> score_events_;
     std::array<bool, 8> retired_{};
     std::array<std::uint8_t, 8> ranks_{}, places_{};

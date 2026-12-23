@@ -1,5 +1,7 @@
 #pragma once
 
+#include "mcr/simulation/extended.hpp"
+
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -12,15 +14,15 @@ namespace mcr::simulation {
 // inputs rather than inventing a result for x87 integer-indefinite cases.
 [[nodiscard]] inline std::optional<unsigned> fun_emp_effect_index(
     double forward_x, double velocity_y) noexcept {
-    const long double scaled = (static_cast<long double>(forward_x) * 687.0L +
-                                static_cast<long double>(velocity_y)) * 65536.0L;
-    if (!std::isfinite(scaled) ||
-        scaled <= static_cast<long double>(std::numeric_limits<std::int64_t>::min()) ||
-        scaled >= static_cast<long double>(std::numeric_limits<std::int64_t>::max()))
+    const Extended scaled = (static_cast<Extended>(forward_x) * Extended{687.0} +
+                                static_cast<Extended>(velocity_y)) * Extended{65536.0};
+    if (!is_finite(scaled) ||
+        scaled <= static_cast<Extended>(std::numeric_limits<std::int64_t>::min()) ||
+        scaled >= static_cast<Extended>(std::numeric_limits<std::int64_t>::max()))
         return std::nullopt;
     const auto low = static_cast<std::uint16_t>(static_cast<std::int64_t>(scaled));
     const float fraction = static_cast<float>(low) / 65536.0F;
-    return static_cast<unsigned>(static_cast<long double>(fraction) * 3.9999001026153564L);
+    return static_cast<unsigned>(static_cast<Extended>(fraction) * Extended{3.9999001026153564});
 }
 
 // Bounded transcription of the six counter slots at vehicle +0xa1c/+0xa20.

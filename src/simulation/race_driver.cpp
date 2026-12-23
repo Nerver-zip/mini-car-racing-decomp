@@ -109,6 +109,13 @@ RaceDrivers::RaceDrivers(const CourseCollisionWorld &world, std::span<const Race
     }
 }
 
+void RaceDrivers::resume_from(const RaceDrivers& other) {
+    if (other.size() != size())
+        throw std::invalid_argument("mismatched race to resume");
+    *this = other;
+    adopt_streams(other);
+}
+
 void RaceDrivers::carry_grid(const VersusStanding& standing, VersusGridState& next) const {
     const auto id = standing.participant;
     next.slots[id] = standing.place;
@@ -281,7 +288,7 @@ FunVehicleCollisionReport RaceDrivers::step(std::span<const RaceRequest> request
             // 0x420548..59d consumes the shared cosmetic stream and adds
             // one world sprite at the previous +0xb68, also for CPUs.
             if (active && !cars_[i].car_active) {
-                emit_fun_destruction(cars_[i], render_anchors_[i], tick_, cosmetics_.state(),
+                emit_fun_destruction(cars_[i], render_anchors_[i], tick_, cosmetics_->state(),
                                      impacts_, debris_[i]);
                 inventory_[i].special_remaining = 0; // 0x40d406
                 // 0x4205a2..ef runs before the checkpoint update.

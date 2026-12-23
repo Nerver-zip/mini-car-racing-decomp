@@ -57,7 +57,8 @@ Championship round. Keep read-only views, pause and chat responsive.
 
 Use input lockstep on validated simulation targets. Use an ordered
 stream per client and one canonical group of game commands for a future
-window of four 120 Hz updates. An incomplete window blocks simulation.
+window of four 120 Hz updates. (Amended on 2026-12-23: an incomplete window
+no longer blocks, see [below](#amendment-the-host-clock-and-portable-arithmetic).)
 Check the frozen launch before green, then compare shared state and
 ordered events separately from rendering, audio, camera and input
 devices. Gate settlement on agreement. Increment the round on
@@ -107,3 +108,40 @@ system services behind adapters. Open endpoints on entry into LAN play
 and close them on exit. Keep DirectPlay confined to authorized local
 reference captures. No host migration, public directory, external relay
 or dedicated server is planned.
+
+## Amendment: the host clock and portable arithmetic
+
+Decided on 2026-12-23. Measurements are in
+[LAN-PORTABILITY.md](../../analysis/evidence/LAN-PORTABILITY.md).
+
+**Problem.** In pure lockstep every computer waited for the slowest one. A
+one-second stall of the host's window stopped every guest for a second, and
+the reverse. Separately, an Intel and an AMD computer refused each other,
+because the last bit of x87 `FSIN` and `FCOS` depends on the vendor.
+
+**Decision.** Keep the shared deterministic simulation and the ordered
+Bundles. Change who waits:
+
+- The host's session runs the race clock on its own thread and publishes
+  each window when it is due, filling in what is missing by a fixed rule.
+- A guest that is cut off predicts on a copy of the race, within limits,
+  and corrects itself from the confirmed Bundles.
+- During a LAN race only, every processor uses the correctly rounded
+  trigonometry and a 64-bit-significand extended type.
+
+**Alternatives.**
+
+| Alternative | Why not |
+| --- | --- |
+| Interpolate pictures over a stall | Hides the wait. Controls stay dead and the race still stops. |
+| Host sends car states, guests display them | Needs a new state format for cars, pickups, mines, projectiles, flags and scores, drops the per-tick agreement check, and makes the host's arithmetic the only correct one. |
+| Rollback on every peer, host included | Every late command would replay the race everywhere. With the host's clock deciding, only a guest that was actually cut off corrects anything. |
+| Longer input delay in lockstep | A one-second stall would need a one-second delay. |
+| Emulate one vendor's x87 bits | No formula reproduces them ([MCR-18](../../analysis/evidence/MCR-18-DETERMINISM.md#observed-intel-x87-transcendentals-are-not-correctly-rounded)). |
+| Portable arithmetic offline too | Offline play follows the original's instructions. The 148 comparisons with the original depend on them. |
+
+**Consequences.** Protocol 4 and rules 7 do not mix with earlier builds.
+Commands reach the car about 18 ms later than in protocol 3, because they
+must arrive before the host's deadline instead of holding the race. A host
+that is gone for longer than two seconds still stops its guests until it
+returns or times out.

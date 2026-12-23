@@ -98,6 +98,95 @@ class AnalogJournalTest(unittest.TestCase):
                 native.verify(self.paths, 1)
 
 
+def filled_script(peer, filled, command):
+    """MCRJ3 (LAN protocol 4): the guest's row in window 4 was filled in."""
+    lines = []
+    for line in analog_script(peer).replace("MCRJ2 ", "MCRJ3 ").splitlines():
+        f = line.split()
+        if f[0] == "W":
+            late = f[1] == "4"
+            line = " ".join([*f[:5], str(filled if late else 0), *f[5:8],
+                             *(map(str, command) if late else f[8:11]), *f[11:]])
+        lines.append(line)
+    return "\n".join(lines) + "\n"
+
+
+class SubstitutedJournalTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.paths = [Path(temp.name, f"{n}.txt") for n in (1, 2)]
+
+    def write(self, filled, command):
+        for peer, path in enumerate(self.paths, 1):
+            path.write_text(filled_script(peer, filled, command))
+
+    def test_filled_window(self):
+        self.write(2, (0, 1000, 0))
+        result, = native.verify(self.paths, 1)
+        self.assertEqual([p["filled_windows"] for p in result["peers"]], [1, 1])
+
+    def test_own_command_changes_only_when_filled(self):
+        self.write(0, (0, 1000, 0))
+        with self.assertRaisesRegex(ValueError, "crossed input"):
+            native.verify(self.paths, 1)
+
+    def test_late_shot_joins_the_next_command(self):
+        self.write(0, (4, 1024, -1024))
+        native.verify(self.paths, 1)
+
+    def test_missing_offer_needs_a_filled_row(self):
+        for filled in (2, 0):
+            self.write(filled, (0, 1024, -1024))
+            text = self.paths[1].read_text()
+            offer = next(x for x in text.splitlines() if x.startswith("I 4 "))
+            self.paths[1].write_text(text.replace(offer + "\n", ""))
+            if filled:
+                native.verify(self.paths, 1)
+            else:
+                with self.assertRaisesRegex(ValueError, "unoffered"):
+                    native.verify(self.paths, 1)
+
+    def test_first_difference(self):
+        self.write(2, (0, 1000, 0))
+        self.assertIsNone(native.first_difference(*self.paths))
+        text = self.paths[1].read_text()
+        # A race that broke off agrees as far as it goes.
+        self.paths[1].write_text(text[:text.index("G 4 ")] + "G 4")
+        self.assertIsNone(native.first_difference(*self.paths))
+        self.paths[1].write_text(text.replace("T 3 42 1 ", "T 3 41 9 "))
+        report = native.first_difference(*self.paths)
+        self.assertIn("race 1, record T 3, 3 equal ticks before", report)
+        self.assertIn("state 42 != 41, cars 1 != 9", report)
+
+
+class FaultReportTest(unittest.TestCase):
+    def test_sections_and_limits(self):
+        from analysis.qa_harness import lan_faults
+        rows = [[], []]
+        for ms in range(0, 8000, 10):
+            tick = 400 + ms*120//1000
+            for peer in range(2):
+                # Peer 1 stops for a second. Peer 2 guesses meanwhile.
+                if peer == 0 and 2000 < ms < 3000:
+                    continue
+                known = 400 + 240 if peer and 2000 < ms < 3000 else tick
+                rows[peer].append(f"F {ms*1000} {tick} {known} {known+4}")
+        rows[0].insert(201, "Q 2000000 5")
+        with tempfile.TemporaryDirectory() as folder:
+            paths = [Path(folder, str(n)) for n in (1, 2)]
+            for path, lines in zip(paths, rows):
+                path.write_text("\n".join(lines) + "\n")
+            quiet, freeze = lan_faults.report(paths, ["freeze@640:1000", ""])
+        self.assertEqual((quiet["fault"], freeze["fault"], freeze["owner"]), ("none", "freeze", 1))
+        self.assertGreaterEqual(freeze["peers"][0]["still_ms"], 990)
+        self.assertLess(freeze["peers"][1]["still_ms"], 30)
+        self.assertGreater(freeze["peers"][1]["guess_ticks"], 100)
+        self.assertEqual(lan_faults.judge([quiet, freeze]), [])
+        freeze["peers"][1]["still_ms"] = 900
+        self.assertEqual(len(lan_faults.judge([quiet, freeze])), 1)
+
+
 class JournalTest(unittest.TestCase):
     def test_championship_ledger_order(self):
         j = native.Journal((1, 1, 123, 0, 0, 4), count=8)

@@ -34,6 +34,7 @@ struct Statistics {
     std::uint32_t published{};
     std::uint32_t consumed{};
     std::uint32_t verified{};
+    std::uint32_t substituted{}; // windows with at least one filled-in row
     std::optional<std::uint32_t> mismatch;
     std::size_t peak_output{};
     std::size_t peak_windows{};
@@ -44,7 +45,15 @@ class Session {
     static constexpr std::uint64_t timeout_ms = 10000;
     static constexpr std::uint64_t loading_timeout_ms = 45000;
     static constexpr std::uint32_t lead = 2 * ticks_per_input;
-    static constexpr std::size_t max_output = 256;
+    static constexpr std::size_t max_output = 1024;
+    // How far a peer may play ahead of the host's windows on a guess, and
+    // how much lost time the host makes up after an interruption.
+    static constexpr std::uint32_t horizon = 240;
+    // Windows a peer may still have to play: as much as the timeout allows.
+    static constexpr std::uint32_t backlog = timeout_ms * 120 / 1000;
+    // A silent player holds the wheel and pedals for this many windows
+    // (0.27 s), then lets go of them.
+    static constexpr std::uint32_t hold = 8;
 
     explicit Session(Compatibility compatibility = {}) : compatibility_(compatibility) {}
 
@@ -73,8 +82,18 @@ class Session {
     [[nodiscard]] bool resume();
 
     [[nodiscard]] bool loaded(Digest setup);
-    [[nodiscard]] bool needs_input() const noexcept;
+    // `shown` is the next tick on this peer's screen, which can be ahead of
+    // the last confirmed window.
+    [[nodiscard]] bool needs_input(std::uint32_t shown = 0) const noexcept;
+    // The window the next submitted command is meant for.
+    [[nodiscard]] std::uint32_t input_tick() const noexcept;
     [[nodiscard]] bool submit(Commands commands);
+    // A command sent for a window that has not come back yet.
+    [[nodiscard]] const Commands *offered(std::uint32_t tick) const noexcept;
+    // The host's race clock, in monotonic microseconds. Windows go out as
+    // soon as every command is in; one that is due goes out regardless.
+    // A pause stops it. Without these calls the session waits for every command (lockstep).
+    void advance(std::uint64_t us);
     // The front window stays immutable until one hash per tick is returned.
     [[nodiscard]] const Bundle *window() const noexcept;
     [[nodiscard]] bool commit(std::array<Digest, ticks_per_input> hashes);
@@ -103,6 +122,8 @@ class Session {
         std::uint64_t last_rx{};
         std::optional<Digest> setup;
         std::deque<Input> inputs;
+        Commands held{};          // the last commands used in a window
+        std::uint32_t silent{};   // consecutive windows without a new one
         std::deque<Check> checks;
         std::optional<Vote> vote;
     };
@@ -125,6 +146,9 @@ class Session {
     bool terminal_{};
     std::vector<std::size_t> disqualified_;
     Statistics stats_{};
+    // Time of the first window's tick, while the host's clock runs.
+    std::optional<std::uint64_t> epoch_us_;
+    std::optional<std::uint32_t> epoch_tick_; // set until that window is out
 
     void close(Reason reason);
     void send(PeerId to, Payload payload);
@@ -147,6 +171,9 @@ class Session {
     [[nodiscard]] bool collect(PeerId sender, Vote vote);
     [[nodiscard]] bool deliver(const Bundle &window);
     void distribute();
+    void publish_window();
+    void forget_guesses();
+    [[nodiscard]] bool complete() const;
     void verify();
     void settle();
 };

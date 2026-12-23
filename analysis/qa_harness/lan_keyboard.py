@@ -102,7 +102,7 @@ class Pilot:
                 pending = lines.pop()
                 for line in lines:
                     f = line.split()
-                    if f[0] in (b"MCRJ1", b"MCRJ2") and int(f[1]) == self.number:
+                    if f[0] in (b"MCRJ1", b"MCRJ2", b"MCRJ3") and int(f[1]) == self.number:
                         for seat, row in enumerate(map(int, f[7:])):
                             if row != 255:
                                 if arena:

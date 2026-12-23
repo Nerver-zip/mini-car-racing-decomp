@@ -49,6 +49,7 @@ endif()
 mcr_unit_test(lan/lan_session mcr_core)
 mcr_unit_test(lan/lan_navigation mcr_frontend_compose)
 mcr_unit_test(lan/lan_fun mcr_race_session)
+mcr_unit_test(lan/lan_rollback mcr_race_session)
 mcr_unit_test(lan/lan_grid mcr_race_session mcr_frontend_compose)
 mcr_unit_test(lan/lan_championship mcr_race_session mcr_frontend_compose)
 
@@ -69,14 +70,16 @@ add_test(NAME mcr09-drive-coherence-replay-fixture
     ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/mcr09-drive-coherence.mcrtrace)
 
 mcr_unit_test(simulation/deterministic_math mcr_vehicle_simulation)
-# AArch64 long double is software binary128: sqrtl is a library call
-# there, and the IEEE 754 square root it implements is correctly rounded.
-set(mcr_allowed_math_imports "")
-if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
-  set(mcr_allowed_math_imports sqrtl)
+# Package builds compare this line between processors, so it keeps all 16 digits.
+# A Windows build is a GUI program without a console to read from.
+if(NOT WIN32)
+  add_test(NAME version-line COMMAND mini-car-racing --version)
+  set_tests_properties(version-line PROPERTIES
+    PASS_REGULAR_EXPRESSION "arithmetic 038a607b89472361\n")
 endif()
+mcr_unit_test(simulation/extended mcr_vehicle_simulation)
 add_test(NAME simulation-math-imports
-  COMMAND "${CMAKE_COMMAND}" -DNM=${CMAKE_NM} "-DALLOWED=${mcr_allowed_math_imports}"
+  COMMAND "${CMAKE_COMMAND}" -DNM=${CMAKE_NM}
           -DLIBRARY=$<TARGET_FILE:mcr_vehicle_simulation>
           -P "${CMAKE_SOURCE_DIR}/cmake/CheckSimulationImports.cmake")
 mcr_unit_test(simulation/vehicle_attributes mcr_vehicle_simulation)

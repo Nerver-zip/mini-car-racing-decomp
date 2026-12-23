@@ -5,9 +5,11 @@ import json
 from .lan_journal import verify
 from .lan_scenarios import (advance, buy, check, discover, exit_prompt, expect, launch, notice,
                             observations, pause, ready, resume, start, steer)
+from .lan_ticks import CAR
 
 
 MODES = {"death": 2, "capture": 3, "keep": 4}
+UNSCORED = "unscored live arena"
 
 
 def equip_first(w, turn):
@@ -161,7 +163,7 @@ def scoring(rows, ledgers, args):
                   f"wrong human arena account {i}")
         if race["round"] == 1:
             if args.case != "replay":
-                check(max(scores) > 0, "unscored live arena")
+                check(max(scores) > 0, UNSCORED)
             if args.limit == "minutes":
                 check(race["ticks"] == 8159, "minute ended on wrong tick")
             else:
@@ -195,6 +197,17 @@ def retire_carrier(players):
     return index
 
 
+def scoreless(journal, minimum=12000):
+    """Whether a match has run at full speed for long without any point."""
+    tick, points = 0, {}
+    for line in journal.read_bytes().split(b"\n")[:-1]:
+        row = line.split()
+        if row[0] == b"C":
+            tick = int(row[1])
+            points[row[2]] = int(row[3+CAR.index("score")])
+    return tick >= minimum and not any(points.values())
+
+
 def play(players, args):
     host, *guests = players
     replay = args.case == "replay"
@@ -216,7 +229,13 @@ def play(players, args):
             w.send("drive", 1)
     launch(host, guests, 1)
     retired = retire_carrier(players) if args.handoff else None
-    ledgers = [advance(players, 1, fun=True)]
+    try:
+        ledgers = [advance(players, 1, fun=True)]
+    except TimeoutError:
+        # A match for a score goes on until somebody has it.
+        if args.limit == "score" and scoreless(host.out / "race"):
+            raise RuntimeError(UNSCORED) from None
+        raise
     if not replay:
         for w in players:
             w.send("release")

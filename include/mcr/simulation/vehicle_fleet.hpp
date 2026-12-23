@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mcr/simulation/binding.hpp"
 #include "mcr/simulation/combat_cues.hpp"
 #include "mcr/simulation/cpu_driver.hpp"
 #include "mcr/simulation/fun_destruction_effects.hpp"
@@ -88,7 +89,6 @@ struct RaceRequest {
 class VehicleFleet {
   public:
     VehicleFleet(const VehicleFleet &) = delete;
-    VehicleFleet &operator=(const VehicleFleet &) = delete;
 
     [[nodiscard]] const FunRefillWorld &pickups() const noexcept { return pickups_; }
     [[nodiscard]] const FunRefillWorld::Collected &collected() const noexcept { return collected_; }
@@ -105,7 +105,7 @@ class VehicleFleet {
     // The course raster determines which skid samples use a random lifetime.
     // Run that consumer in driver order before the low-health particle draws.
     using SkidEmitter = std::function<void(const SkidMarkSegment &, std::uint32_t &)>;
-    [[nodiscard]] std::uint32_t cosmetic_state() const noexcept { return cosmetics_.state_value(); }
+    [[nodiscard]] std::uint32_t cosmetic_state() const noexcept { return cosmetics_->state_value(); }
     // Offline publication follows rendering. Network peers publish at tick boundaries.
     void publish_render_anchors() noexcept;
     [[nodiscard]] const auto &render_anchor(std::size_t i) const { return render_anchors_.at(i); }
@@ -133,6 +133,16 @@ class VehicleFleet {
         return rear_update_;
     }
     [[nodiscard]] std::int32_t tick() const noexcept { return tick_; }
+    // Drop this tick's one-shot sounds and sparks. A tick shown on a guess
+    // stays silent: the real one plays them.
+    void silence() noexcept;
+    // Where a car stands. A guess that turned out wrong is shown gliding to
+    // the right place: move the cars, draw, and put them back exactly.
+    struct Pose {
+        double x{}, y{}, z{}, yaw{}, forward_x{}, forward_y{};
+    };
+    [[nodiscard]] Pose pose(std::size_t i) const;
+    void place(std::size_t i, const Pose &pose);
     [[nodiscard]] const OriginalVehicleState &car(std::size_t i) const { return cars_.at(i); }
     [[nodiscard]] const OriginalVehicleParameters &parameters(std::size_t i) const {
         return parameters_.at(i);
@@ -143,6 +153,10 @@ class VehicleFleet {
     VehicleFleet(const CourseCollisionWorld &world, std::span<const RaceDriverSetup> grid,
                  FunCosmeticRng *cosmetics);
     ~VehicleFleet() = default;
+    // Both fleets were built from the same grid. Every value is copied;
+    // pointers keep addressing this fleet's own course, streams and cars.
+    VehicleFleet &operator=(const VehicleFleet &) = default;
+    void adopt_streams(const VehicleFleet &other);
     void place_course_objects();
     [[nodiscard]] std::array<formats::AsphaltDuellCoursePoint, 8> positions() const;
     [[nodiscard]] FunVehicleCollisionReport move_and_interact(OriginalSmokePool *smoke,
@@ -169,7 +183,7 @@ class VehicleFleet {
     };
     std::array<Actions, 8> actions_{};
     FunCosmeticRng local_cosmetics_;
-    FunCosmeticRng &cosmetics_;
+    Binding<FunCosmeticRng> cosmetics_;
     FunProjectileImpactEffects impacts_;
     std::vector<std::vector<render::DestructionParticle>> debris_;
     std::array<std::array<double, 3>, 8> render_anchors_{};
@@ -180,13 +194,13 @@ class VehicleFleet {
     FunCourseObjectRegistry course_objects_;
     bool objects_initialized_{};
     FunRearMineWorld::Update rear_update_;
-    std::vector<RearContactTarget> rear_targets_;
+    Wired<std::vector<RearContactTarget>> rear_targets_;
     std::int32_t tick_{-1};
     FunCombatAttribution attribution_;
     std::vector<OriginalVehicleState> cars_;
     std::vector<OriginalVehicleParameters> parameters_;
     std::vector<FunRefillState> inventory_;
-    std::vector<FunVehicleUpdate> updates_;
+    Wired<std::vector<FunVehicleUpdate>> updates_;
 };
 
 } // namespace mcr::simulation

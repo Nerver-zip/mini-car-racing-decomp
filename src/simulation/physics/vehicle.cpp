@@ -1,3 +1,4 @@
+#include "mcr/simulation/extended.hpp"
 #include "mcr/simulation/deterministic_math.hpp"
 #include "numeric.hpp"
 
@@ -35,20 +36,20 @@ constexpr double kPi = std::numbers::pi;
     constexpr float round_bias = 0.5F;
     if (!std::isfinite(header_value)) return false;
 
-    const long double scaled =
-        static_cast<long double>(header_value) *
-            static_cast<long double>(tenth) *
-            static_cast<long double>(coordinate_scale) +
-        static_cast<long double>(round_bias);
-    if (!std::isfinite(scaled)) return false;
-    const auto truncated = std::trunc(scaled);
-    if (truncated < static_cast<long double>(
+    const Extended scaled =
+        static_cast<Extended>(header_value) *
+            static_cast<Extended>(tenth) *
+            static_cast<Extended>(coordinate_scale) +
+        static_cast<Extended>(round_bias);
+    if (!is_finite(scaled)) return false;
+    const auto whole = truncated(scaled);
+    if (whole < static_cast<Extended>(
                         std::numeric_limits<std::int32_t>::min()) ||
-        truncated > static_cast<long double>(
+        whole > static_cast<Extended>(
                         std::numeric_limits<std::int32_t>::max())) {
         return false;
     }
-    result = static_cast<std::int32_t>(truncated);
+    result = static_cast<std::int32_t>(whole);
     return true;
 }
 
@@ -114,8 +115,8 @@ struct OriginalModelScaledBounds {
     constexpr float coordinate_scale = 0.000390625F;
     const auto convert_bound = [](std::int32_t value) noexcept {
         return static_cast<float>(
-            static_cast<long double>(value) *
-            static_cast<long double>(coordinate_scale));
+            static_cast<Extended>(value) *
+            static_cast<Extended>(coordinate_scale));
     };
     result = {convert_bound(minimum_first), convert_bound(maximum_first),
               convert_bound(minimum_second), convert_bound(maximum_second)};
@@ -130,9 +131,9 @@ struct OriginalModelScaledBounds {
     constexpr float reference_size = 25.6F;
     constexpr float model_scale = 0.88F;
     return static_cast<float>(
-        static_cast<long double>(nominal_size) /
-        static_cast<long double>(reference_size) *
-        static_cast<long double>(model_scale));
+        static_cast<Extended>(nominal_size) /
+        static_cast<Extended>(reference_size) *
+        static_cast<Extended>(model_scale));
 }
 
 [[nodiscard]] double compute_setup_speed(
@@ -180,17 +181,17 @@ struct OriginalModelStartMetrics {
     constexpr float two = 2.0F;
     const float scale = original_model_update_scale();
     const float midpoint = static_cast<float>(
-        (static_cast<long double>(bounds.maximum_second) +
-         static_cast<long double>(bounds.minimum_second)) /
-        static_cast<long double>(two) * static_cast<long double>(scale));
+        (static_cast<Extended>(bounds.maximum_second) +
+         static_cast<Extended>(bounds.minimum_second)) /
+        static_cast<Extended>(two) * static_cast<Extended>(scale));
     const float half_extent = static_cast<float>(
-        static_cast<long double>(scale) *
-            static_cast<long double>(bounds.maximum_second) -
-        static_cast<long double>(midpoint));
+        static_cast<Extended>(scale) *
+            static_cast<Extended>(bounds.maximum_second) -
+        static_cast<Extended>(midpoint));
     // 0x4081bd..ca uses the rounded +0x7dc again. Negating the front
     // extent loses one float step on model 1.
     const float rear = static_cast<float>(
-        static_cast<long double>(scale) * bounds.minimum_second - midpoint);
+        static_cast<Extended>(scale) * bounds.minimum_second - midpoint);
     if (!std::isfinite(midpoint) || !std::isfinite(half_extent) || !std::isfinite(rear)) return false;
     result = {midpoint, half_extent, rear};
     return true;
@@ -282,17 +283,17 @@ bool apply_original_model_collision_ellipse(
     // as the barrier radius and +0x7e4 as the longitudinal stretch.
     OriginalModelScaledBounds bounds;
     if (!original_model_scaled_bounds(model, bounds)) return false;
-    constexpr long double two = 2.0L;
-    const long double scale = original_model_update_scale();
+    constexpr Extended two = Extended{2.0};
+    const Extended scale = original_model_update_scale();
     const float radius = store_x87_float(
-        (static_cast<long double>(bounds.maximum_first) -
-         static_cast<long double>(bounds.minimum_first)) / two * scale);
-    const long double half_length =
-        (static_cast<long double>(bounds.maximum_second) -
-         static_cast<long double>(bounds.minimum_second)) / two * scale;
-    if (!(radius > 0.0F) || !(half_length > 0.0L)) return false;
+        (static_cast<Extended>(bounds.maximum_first) -
+         static_cast<Extended>(bounds.minimum_first)) / two * scale);
+    const Extended half_length =
+        (static_cast<Extended>(bounds.maximum_second) -
+         static_cast<Extended>(bounds.minimum_second)) / two * scale;
+    if (!(radius > 0.0F) || !(half_length > Extended{0.0})) return false;
     const float aspect = store_x87_float(
-        static_cast<long double>(radius) / half_length);
+        static_cast<Extended>(radius) / half_length);
     if (!std::isfinite(radius) || !std::isfinite(aspect)) return false;
     // FUN_00417950 0x4179a7..0x4179bd: (+0x2c8 + +0x2c4) * 0.05f; FUN_00408110
     // 0x408193..0x40819b stores +0x7e8 = scale * that. FUN_00417ae0
@@ -301,11 +302,11 @@ bool apply_original_model_collision_ellipse(
     const float field_2c4 = std::bit_cast<float>(model.header_words[6U]);
     const float field_2c8 = std::bit_cast<float>(model.header_words[7U]);
     const float size = store_x87_float(
-        (static_cast<long double>(field_2c8) +
-         static_cast<long double>(field_2c4)) *
-        static_cast<long double>(0.05F));
+        (static_cast<Extended>(field_2c8) +
+         static_cast<Extended>(field_2c4)) *
+        static_cast<Extended>(0.05F));
     const float wheel_radius =
-        store_x87_float(scale * static_cast<long double>(size));
+        store_x87_float(scale * static_cast<Extended>(size));
     if (!std::isfinite(wheel_radius) || !(wheel_radius > 0.0F)) return false;
     params.bounding_radius = radius;
     params.aspect_scale = aspect;
@@ -313,7 +314,7 @@ bool apply_original_model_collision_ellipse(
     const auto extents = original_vehicle_collision_extents(model);
     params.low_health_emitter_local = extents
         ? std::optional<std::array<float, 3U>>{{
-            store_x87_float(static_cast<long double>((*extents)[2U]) * 0.7F), 0.0F, 0.05F}}
+            store_x87_float(static_cast<Extended>((*extents)[2U]) * 0.7F), 0.0F, 0.05F}}
         : std::nullopt;
     if (extents) {
         // Nitro flame (FUN_0040b9c0 0x40be41..): base x is +0x808, base y 0, base z 0.03f
@@ -332,21 +333,21 @@ std::optional<std::array<float, 4U>> original_collision_extents_from_bounds(
     // +0x800 = float(s * minX), +0x804 = float(s * maxX),
     // +0x808 = float(s * minY - mid) (0x4081bd..0x4081ca) and
     // +0x80c = float(s * maxY - mid) (0x4081d0..0x4081e3). Each store is a
-    // float, the products are kept in long double as the x87 stack does.
+    // float, the products are kept in Extended as the x87 stack does.
     const float scale = original_model_update_scale();
     const float midpoint = store_x87_float(
-        (static_cast<long double>(max_y) + static_cast<long double>(min_y)) /
-        static_cast<long double>(2.0F) * static_cast<long double>(scale));
-    const float lateral_min = store_x87_float(static_cast<long double>(scale) *
-                                              static_cast<long double>(min_x));
-    const float lateral_max = store_x87_float(static_cast<long double>(scale) *
-                                              static_cast<long double>(max_x));
+        (static_cast<Extended>(max_y) + static_cast<Extended>(min_y)) /
+        static_cast<Extended>(2.0F) * static_cast<Extended>(scale));
+    const float lateral_min = store_x87_float(static_cast<Extended>(scale) *
+                                              static_cast<Extended>(min_x));
+    const float lateral_max = store_x87_float(static_cast<Extended>(scale) *
+                                              static_cast<Extended>(max_x));
     const float longitudinal_min = store_x87_float(
-        static_cast<long double>(scale) * static_cast<long double>(min_y) -
-        static_cast<long double>(midpoint));
+        static_cast<Extended>(scale) * static_cast<Extended>(min_y) -
+        static_cast<Extended>(midpoint));
     const float longitudinal_max = store_x87_float(
-        static_cast<long double>(scale) * static_cast<long double>(max_y) -
-        static_cast<long double>(midpoint));
+        static_cast<Extended>(scale) * static_cast<Extended>(max_y) -
+        static_cast<Extended>(midpoint));
     const std::array<float, 4U> extents{lateral_min, lateral_max, longitudinal_min,
                                         longitudinal_max};
     for (const float value : extents) {
@@ -395,33 +396,33 @@ std::optional<OriginalVehicleContactAnchors> original_model_contact_anchors(
     const auto adjusted_header = [y_recenter](std::uint32_t word) noexcept {
         const float header = std::bit_cast<float>(word);
         return static_cast<float>(
-            static_cast<long double>(header) -
-            static_cast<long double>(y_recenter) *
-                static_cast<long double>(coordinate_scale));
+            static_cast<Extended>(header) -
+            static_cast<Extended>(y_recenter) *
+                static_cast<Extended>(coordinate_scale));
     };
     const float header_2b4 = adjusted_header(model.header_words[2U]);
     const float header_2b8 = adjusted_header(model.header_words[3U]);
     const float param_2b4 = store_x87_float(
-        static_cast<long double>(header_2b4) * static_cast<long double>(tenth));
+        static_cast<Extended>(header_2b4) * static_cast<Extended>(tenth));
     const float param_2b8 = store_x87_float(
-        static_cast<long double>(header_2b8) * static_cast<long double>(tenth));
+        static_cast<Extended>(header_2b8) * static_cast<Extended>(tenth));
     const float scale = original_model_update_scale();
 
     // FUN_00408110 stores +0x7cc..+0x7dc at these float boundaries.
     const float field_7cc = store_x87_float(
-        static_cast<long double>(param_2b8) * static_cast<long double>(scale));
+        static_cast<Extended>(param_2b8) * static_cast<Extended>(scale));
     const float field_7d0 = store_x87_float(
-        static_cast<long double>(param_2b4) * static_cast<long double>(scale));
+        static_cast<Extended>(param_2b4) * static_cast<Extended>(scale));
     const float field_7d4 = store_x87_float(
-        static_cast<long double>(bounds.minimum_first) *
-        static_cast<long double>(scale));
+        static_cast<Extended>(bounds.minimum_first) *
+        static_cast<Extended>(scale));
     const float field_7d8 = store_x87_float(
-        static_cast<long double>(bounds.maximum_first) *
-        static_cast<long double>(scale));
+        static_cast<Extended>(bounds.maximum_first) *
+        static_cast<Extended>(scale));
     const float field_7dc = store_x87_float(
-        (static_cast<long double>(bounds.maximum_second) +
-         static_cast<long double>(bounds.minimum_second)) /
-        static_cast<long double>(two) * static_cast<long double>(scale));
+        (static_cast<Extended>(bounds.maximum_second) +
+         static_cast<Extended>(bounds.minimum_second)) /
+        static_cast<Extended>(two) * static_cast<Extended>(scale));
 
     OriginalVehicleContactAnchors result;
     result.field_7cc = field_7cc;
@@ -470,8 +471,8 @@ OriginalVehicleRotation original_vehicle_rotation_matrix(
         {{0.0F, 0.0F, 1.0F, 0.0F}},
     }};
     const auto rotate = [&](std::size_t axis, float angle) noexcept {
-        const long double cosine = dmath::cos(static_cast<long double>(angle));
-        const long double sine = dmath::sin(static_cast<long double>(angle));
+        const Extended cosine = dmath::cos(static_cast<Extended>(angle));
+        const Extended sine = dmath::sin(static_cast<Extended>(angle));
         const auto old = matrix;
         for (std::size_t column = 0; column < 4U; ++column) {
             if (axis == 0U) {
@@ -509,8 +510,8 @@ transform_original_vehicle_contact_anchors(
     for (auto& row : matrix) {
         for (auto& value : row) {
             value = store_x87_float(
-                static_cast<long double>(value) *
-                static_cast<long double>(uniform_scale));
+                static_cast<Extended>(value) *
+                static_cast<Extended>(uniform_scale));
         }
     }
 
@@ -524,16 +525,16 @@ transform_original_vehicle_contact_anchors(
         for (std::size_t axis = 0; axis < 3U; ++axis) {
             // Preserve the x87 instruction order in FUN_00408230: M1*p1,
             // then M2*p2, M0*p0, and the row translation.
-            long double transformed =
-                static_cast<long double>(matrix[axis][1U]) * point[1U] +
-                static_cast<long double>(matrix[axis][2U]) * point[2U];
-            transformed += static_cast<long double>(matrix[axis][0U]) *
+            Extended transformed =
+                static_cast<Extended>(matrix[axis][1U]) * point[1U] +
+                static_cast<Extended>(matrix[axis][2U]) * point[2U];
+            transformed += static_cast<Extended>(matrix[axis][0U]) *
                            point[0U];
-            transformed += static_cast<long double>(matrix[axis][3U]);
+            transformed += static_cast<Extended>(matrix[axis][3U]);
             const float local = store_x87_float(transformed);
             result[point_index][axis] = static_cast<double>(store_x87_float(
-                static_cast<long double>(origin[axis]) +
-                static_cast<long double>(local)));
+                static_cast<Extended>(origin[axis]) +
+                static_cast<Extended>(local)));
         }
     }
     return result;

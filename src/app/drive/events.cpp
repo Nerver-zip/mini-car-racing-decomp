@@ -128,7 +128,9 @@ void DriveLoop::poll_gamepads() {
         if (race.options.network_race && race.options.network_race->network &&
             race.options.network_race->network->drive) {
             reset_gamepads();
-            (void)race.options.network_race->network->drive->session.act({lan::Op::pause});
+            auto &link = *race.options.network_race->network->drive;
+            const std::scoped_lock lock(link.access);
+            (void)link.session.act({lan::Op::pause});
         } else {
             pause();
         }

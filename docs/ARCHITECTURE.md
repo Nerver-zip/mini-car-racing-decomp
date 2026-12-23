@@ -32,7 +32,7 @@ For fidelity and open work see the [handoff](HANDOFF.md),
 | Locate a sprite, layer or draw order | [Frame preparation](../src/app/race/scene/frame.cpp), [compositor](../src/app/race/scene/compositor.cpp), [scanline pass](../src/render/native/scanline_pass.cpp) | [Rendering tests](../tests/render/), [comparison rules](COMPARISON.md) |
 | Change the race HUD | [Preparation](../src/app/race/scene/hud.cpp), [drawing](../src/app/race/scene/hud_frame.cpp) | [Deferred Versus drawing](../tests/app/native_race_hud_test.cpp), [layout](../tests/render/time_trial_hud_test.cpp) |
 | Trace a LAN update or a stalled peer | [Session](../include/mcr/lan/session.hpp), [endpoint](../src/platform/lan_endpoint.cpp), [race loop](../src/app/drive/lan.cpp) | [Protocol and process tests](../tests/lan/), [application matrix](QA-HARNESS.md#native-lan-checks) |
-| Change simulation arithmetic (sin, atan2, sqrt, long double) | [Deterministic math](../include/mcr/simulation/deterministic_math.hpp), [float environment](../include/mcr/simulation/float_environment.hpp) | `deterministic-math`, `simulation-math-imports`, [cross-build equality](QA-HARNESS.md#windows-peers-under-wine-mcr-18) |
+| Change simulation arithmetic (sin, atan2, sqrt, extended precision) | [Deterministic math](../include/mcr/simulation/deterministic_math.hpp), [extended type](../include/mcr/simulation/extended.hpp), [float environment](../include/mcr/simulation/float_environment.hpp) | `deterministic-math`, `extended`, `lan-rollback`, `simulation-math-imports`, [cross-build equality](QA-HARNESS.md#windows-peers-under-wine-mcr-18) |
 | Build a player package or publish a release | [packaging/package.sh](../packaging/package.sh), [mcr_release](../tools/release.cpp) | [Release guide](RELEASING.md) |
 | Change installation, repair or updates | [Model](../src/launcher/model.cpp) and the part it calls in [src/launcher](../src/launcher/) | [Launcher tests](../tests/launcher/), [packaged end-to-end check](QA-HARNESS.md#packaged-launcher-checks) |
 | Change the launcher's look or a page | [Pages](../src/launcher/ui/pages.cpp), [controls and colors](../src/launcher/ui/theme.cpp) | `launcher-window`, `MCR_UI_TRACE` |
@@ -169,7 +169,16 @@ before the countdown, [four-tick command groups](../src/lan/lockstep.cpp)
 while racing and a settlement receipt before publishing a new account
 or grid. [Checkpoints](../src/lan/checkpoint.cpp) name the shared fields
 in order. The camera, audio output and profile slots remain private.
-A cancelled race discards the provisional copy. See the
+A cancelled race discards the provisional copy.
+
+During a race a [second thread](../src/app/drive/lan.cpp) carries messages and,
+on the host, advances the session's race clock, so a stalled window cannot stop
+the other players. The session is shared under `LanDrive::access`; the race
+itself belongs to the window thread. A guest without windows continues on a
+[copy of the race](../src/app/drive/lan_forecast.hpp). `resume_from` adopts the
+confirmed state; members that point into their own race use
+[Binding and Wired](../include/mcr/simulation/binding.hpp) so that the copy
+keeps its own wiring. See the
 [wire contract](../formats/NATIVE-LAN.md) for timeouts and phase changes.
 
 ### Picture and window

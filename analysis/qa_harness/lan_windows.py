@@ -118,6 +118,10 @@ def worker(out):
         options["MCR_LAN_PAUSE_AT"] = ",".join(map(str, spec["pause_at"]))
     if spec.get("inputs"):
         options["MCR_LAN_INPUTS"] = str(out / "commands.txt")
+    if spec.get("timing"):
+        options["MCR_LAN_TIMING"] = str(out / "timing")
+    if spec.get("faults"):
+        options["MCR_LAN_FAULTS"] = spec["faults"]
     if spec.get("fps"):
         options["MCR_LAN_FPS"] = str(spec["fps"])
     if spec.get("gamepad"):

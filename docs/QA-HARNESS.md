@@ -180,7 +180,7 @@ For a controller on the Linux host, build the
 [SDL virtual gamepad](MCRE-01-REPORT.md#reproducing-the-checks) and run
 the grid test with the same partial stick and trigger inputs online and
 offline. The first host seat uses the pad, the other seats use the keyboard.
-With `--host-analog on` (the default) the test requires partial protocol 3
+With `--host-analog on` (the default) the test requires partial analog
 commands in 1/1024 steps for the pad seat, with the same values in both
 peers' consumed windows, and exact digital commands for keyboard seats. With
 `--host-analog off` the host's analog switches are off and the pad seat must
@@ -213,6 +213,7 @@ python3 -m analysis.qa_harness.lan_suite admission
 python3 -m analysis.qa_harness.lan_suite recovery
 cmake --build --preset release --target mcr_course_graph
 python3 -m analysis.qa_harness.lan_suite fun
+python3 -m analysis.qa_harness.lan_suite faults
 ```
 
 For Versus the supervisor additionally recomputes the earnings from
@@ -242,7 +243,9 @@ gameplay RNG, remaining time, limit, carrier (255 if absent), Keep
 counter, ground presence and three position words. The referee checks
 each participant's place, eliminations, self-destructions, score,
 cumulative points and balance. Journal samples include initialization
-and runout, including the last step before Results.
+and runout, including the last step before Results. The scripted drivers
+steer in real time, so a match can end without a point. The suite plays
+such a match again, at most twice, and lists it under `unscored`.
 
 The Championship group plays A1 and A2 with live keys on one, two
 and three machines, including four seats on each of two machines, and
@@ -282,7 +285,7 @@ notice on the guest. The guest's own OK must bring it to Main with no
 notice while the host stays on Game Over; the host's OK must then bring
 it to Main with no notice, and neither peer may keep a socket. `season` plays all 80 races to the ending
 on both machines. Every race compares the classified journal round
-with the peers' MCRJ2 journals: course, roster, accounts, ticks,
+with the peers' journals: course, roster, accounts, ticks,
 awards and cumulative rating.
 
 For a **separate** strict comparison use one completed, verified original
@@ -299,12 +302,80 @@ Set `native` to the printed native application directory. See the
 The comparison reports per-field mismatches, first unequal bits and
 maximum absolute errors. Results and rating masks check bright pixels in
 the row areas. They cannot establish full-screen equivalence. A matching
-MCRJ2 journal (MCRJ1 before protocol 3) requires the same ordered state
+MCRJ3 journal (MCRJ2 with protocol 3, MCRJ1 before) requires the same ordered state
 and awards on all native peers. It records local input offers, consumed
 windows with each row's flags, steering and throttle, shared state,
 contacts, per-tick checkpoints and final receipts. Input times and
 render counts remain local. Truncated rows, missing windows, unowned
 commands and duplicate awards fail the reader.
+
+### Interrupted computers and links
+
+`--case faults` plays one live race on A1 while one computer misbehaves:
+
+```sh
+python3 analysis/scripts/mcr-frontend-scenario.py --lan --case faults --host-faults all --fps 60
+python3 analysis/scripts/mcr-frontend-scenario.py --lan --case faults --guest-faults all --fps 60 \
+  --network lan --degraded
+python3 -m analysis.qa_harness.lan_faults RUN_DIRECTORY    # print a run again
+```
+
+`all` is the schedule in [lan_faults.py](../analysis/qa_harness/lan_faults.py):
+a stopped window, slow pictures, no input, a stopped network thread, a cut
+link, and the whole program stopped for one and for three seconds. A list
+such as `window@700:1000,slow@1100:3000:120` selects others; the syntax is in
+[lan_probe.hpp](../src/app/drive/lan_probe.hpp). The report has one row per
+interruption and player. The run fails when the healthy computer exceeds a
+limit in `lan_faults.py`, or when the two journals differ in any confirmed
+tick, award or account. `--observe` prints the exceeded limits without
+failing, for example to measure an older build given with `--exe`.
+
+The harness can run one peer on a second Linux computer over SSH, on a private
+display there. It copies itself, the game and the local game data to
+`~/.cache/mcr-lan-peer` on that computer. `--remote-peer` chooses who hosts.
+`--cable` links the two through a [private LAN](../analysis/qa_harness/lan_cable.py)
+between two addresses. Leave it out to use the real LAN when no firewall is in
+the way.
+
+```sh
+python3 -m analysis.qa_harness.lan_application --case versus \
+  --remote SSH_HOST --remote-peer host --cable MY_ADDRESS ITS_ADDRESS
+python3 -m analysis.qa_harness.lan_application --case faults --host-faults all --fps 60 \
+  --remote SSH_HOST --remote-peer host --cable MY_ADDRESS ITS_ADDRESS
+```
+
+By hand on two physical computers, start the game on each with
+`MCR_LAN_JOURNAL=race.txt MCR_LAN_TIMING=timing.txt`, optionally with
+`MCR_LAN_FAULTS` on one of them, and race. Copy both journals to one computer
+and compare them. The first difference is reported with its tick:
+
+```sh
+python3 -m analysis.qa_harness.lan_journal host/race.txt guest/race.txt
+```
+
+Do this with the Intel computer as host and again with the AMD one. Times in
+the two timing files cannot be compared, since each has its own clock.
+
+`MCR_LAN_STRICT=1` keeps a live race in strict lockstep: no host clock,
+substitution or prediction. Scripted and `--fast` races always run that way.
+
+### One race on every processor
+
+`mcr_versus_tracks --shared-math --digests FILE` writes the LAN state digest
+and all car positions of every tick. Equal files mean that two builds or
+processors compute the same races. `--resume-check N` runs a second race that
+adopts the first every N ticks, as a guest does after a wrong guess, and stops
+at the first difference.
+
+```sh
+build/core/mcr_versus_tracks extracted/asphalt-duell/datfile.dat --all-tracks \
+  --computers 7 --shared-math --digests build/shared.txt && sha256sum build/shared.txt
+build/core/mcr_versus_tracks extracted/asphalt-duell/datfile.dat --all-tracks \
+  --computers 7 --shared-math --resume-check 240
+```
+
+The first difference between two files is found with `cmp` or `diff`. A line
+is a tick, the digest and the x and y of each car.
 
 ### Native timing limits
 

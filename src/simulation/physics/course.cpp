@@ -1,3 +1,4 @@
+#include "mcr/simulation/extended.hpp"
 #include "mcr/simulation/deterministic_math.hpp"
 #include "height.hpp"
 #include "numeric.hpp"
@@ -39,16 +40,16 @@ void compute_missing_face_slopes(
             // FUN_0044c6f0 (0x44cb1c..0x44cbda) stores both edge
             // vectors. Keep the directed differences and FCHS signs
             // even on horizontal faces, where FPATAN sees signed zero.
-            const long double ax = v1.x - v2.x, bx = v0.x - v1.x;
-            const long double ay = v1.y - v2.y, by = v0.y - v1.y;
-            const long double az = v1.z - v2.z, bz = v0.z - v1.z;
+            const Extended ax = v1.x - v2.x, bx = v0.x - v1.x;
+            const Extended ay = v1.y - v2.y, by = v0.y - v1.y;
+            const Extended az = v1.z - v2.z, bz = v0.z - v1.z;
             const auto nx = -(az * by - ay * bz);
-            const long double ny = store_x87_float(-(ax * bz - bx * az));
+            const Extended ny = store_x87_float(-(ax * bz - bx * az));
             const auto z = -(bx * ay - ax * by);
             // FST (0x44cb8b) keeps the extended value in ST(0).
             // Its first multiply reads back the rounded copy.
-            const long double nz = store_x87_float(z);
-            const long double length = store_x87_float(dmath::sqrt(z * nz + ny * ny + nx * nx));
+            const Extended nz = store_x87_float(z);
+            const Extended length = store_x87_float(dmath::sqrt(z * nz + ny * ny + nx * nx));
             if (length == 0 || nz == 0) continue;
             const auto x_unit = nx / length;
             const auto y_unit = ny / length;

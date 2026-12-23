@@ -1,6 +1,7 @@
 #pragma once
 
 #include "fun.hpp"
+#include "lan_forecast.hpp"
 #include "replay.hpp"
 #include "runtime.hpp"
 
@@ -65,6 +66,11 @@ class DriveLoop {
     }
     void start_arena();
     void publish_arena();
+    void show(const simulation::RaceDrivers &grid);
+    void show(const simulation::FunDrivers &grid);
+    // Playing windows that were missed long ago: their sounds are stale.
+    bool catching_up{};
+    std::optional<LanForecast> forecast;
     void publish_objects(const simulation::VehicleFleet &grid, std::size_t local_row);
     void grid_effects(const simulation::VehicleFleet &grid);
     std::array<simulation::RaceRequest, 8> race_inputs{};

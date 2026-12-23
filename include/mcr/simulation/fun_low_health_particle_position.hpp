@@ -1,5 +1,7 @@
 #pragma once
 
+#include "mcr/simulation/extended.hpp"
+
 #include <array>
 #include <cstdint>
 #include <cstddef>
@@ -25,19 +27,19 @@ original_low_health_particle_position(
         static_cast<std::int32_t>(age) / divisor >= frame_count || age > 255) return std::nullopt;
     // x87 keeps arithmetic extended until the explicit float stores at
     // 0x40bce1, 0x40bd1b, 0x40bd29, 0x40bd48 and 0x40bd87.
-    const float phase = static_cast<float>(static_cast<long double>(age) * 23.0L /
-                                            (static_cast<long double>(divisor) * frame_count));
+    const float phase = static_cast<float>(static_cast<Extended>(age) * Extended{23.0} /
+                                            (static_cast<Extended>(divisor) * frame_count));
     const auto index = static_cast<std::int32_t>(phase); // x87 truncation helper
     if (index < 0 || index >= 23) return std::nullopt;
-    const float fraction = static_cast<float>(static_cast<long double>(phase) - index);
-    const float inverse = static_cast<float>(1.0L - fraction);
+    const float fraction = static_cast<float>(static_cast<Extended>(phase) - index);
+    const float inverse = static_cast<float>(Extended{1.0} - fraction);
     FunLowHealthParticlePosition out;
     out.frame = static_cast<std::uint8_t>(static_cast<std::uint8_t>(age) / divisor);
     for (std::size_t axis = 0; axis < 3; ++axis) {
-        const float base = static_cast<float>(static_cast<long double>(inverse) * history[index][axis] +
-                                              static_cast<long double>(fraction) * history[index + 1][axis]);
-        out.position[axis] = static_cast<float>(static_cast<long double>(base) +
-            (static_cast<long double>(age) / tick_rate) * velocity[axis] + offset[axis]);
+        const float base = static_cast<float>(static_cast<Extended>(inverse) * history[index][axis] +
+                                              static_cast<Extended>(fraction) * history[index + 1][axis]);
+        out.position[axis] = static_cast<float>(static_cast<Extended>(base) +
+            (static_cast<Extended>(age) / tick_rate) * velocity[axis] + offset[axis]);
     }
     return out;
 }

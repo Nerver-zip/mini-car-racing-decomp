@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mcr/simulation/extended.hpp"
 #include "mcr/simulation/fun_cosmetic_rng.hpp"
 
 #include <array>
@@ -62,7 +63,7 @@ public:
                         observer.observe(FunCosmeticDraw::low_health, before, *cosmetic_rng);
                         // x87: float(draw) / float(32767) - float(0.5), then / float(5.8).
                         particle.velocity[axis] = static_cast<float>(
-                            (static_cast<long double>(static_cast<float>(draw)) / 32767.0F - 0.5F) / 5.8F);
+                            (static_cast<Extended>(static_cast<float>(draw)) / 32767.0F - 0.5F) / 5.8F);
                     }
                     particle.velocity_known = true;
                 }

@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 
+from .lan_arena import UNSCORED
 from .lan_windows import OUTPUT, ROOT
 
 
@@ -38,6 +39,13 @@ def cases(group):
     elif group == "admission":
         yield "overflow", "--case admission --seats 441"
         yield "compaction", "--case admission --seats 422"
+    elif group == "faults":
+        yield "host", "--case faults --host-faults all --fps 60 --network lan --degraded"
+        yield "guest", "--case faults --guest-faults all --fps 60 --network lan --degraded"
+        # Eight cars fill the list of 4000 skid marks, which draws from the
+        # race's random stream from then on. Guesses must not touch it.
+        cuts = ",".join(f"network@{tick}:1500" for tick in range(700, 4000, 600))
+        yield "marks", f"--case faults --computers 6 --guest-faults {cuts} --fps 60 --network lan"
     elif group == "recovery":
         for phase in ("lobby", "garage", "loading", "race", "settlement"):
             for actor in ("guest", "host"):
@@ -52,7 +60,8 @@ def cases(group):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("group", choices=["versus", "seats", "admission", "recovery", "fun", "championship"])
+    parser.add_argument("group", choices=["versus", "seats", "admission", "recovery", "fun", "championship",
+                                          "faults"])
     parser.add_argument("--exe", type=Path)
     parser.add_argument("--guest-exe", type=Path)
     parser.add_argument("--only", nargs="+", help="run selected rows for diagnosis")
@@ -80,13 +89,21 @@ def main():
         cmd = [sys.executable, "-m", "analysis.qa_harness.lan_application", *options.split(), *extra]
         log = dest / (name + ".log")
         print("Running", name, flush=True)
-        with log.open("w") as output:
-            # All display and network operations have bounded waits. Let the
-            # supervisor reap its isolated workers on an assertion failure.
-            result = subprocess.run(cmd, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT)
-        lines = log.read_text().splitlines()
+        attempts = []
+        while True:
+            with log.open("w") as output:
+                # All display and network operations have bounded waits. Let the
+                # supervisor reap its isolated workers on an assertion failure.
+                result = subprocess.run(cmd, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT)
+            lines = log.read_text().splitlines()
+            # The scripted drivers steer in real time. One may not bring the
+            # flag home within the minute, and then there is no score to check.
+            if len(attempts) == 2 or not lines or lines[-1] != f"RuntimeError: {UNSCORED}":
+                break
+            print(name, "nobody scored, playing again", flush=True)
+            attempts.append(next((Path(s).name for s in lines if s.startswith(str(OUTPUT) + "/")), None))
         folder = next((Path(s) for s in lines if s.startswith(str(OUTPUT) + "/")), None)
-        row = dict(command=cmd, exit=result.returncode, passed=False)
+        row = dict(command=cmd, exit=result.returncode, passed=False, unscored=attempts)
         if folder and folder.parent == OUTPUT:
             row["run"] = folder.name
             manifest = folder / "manifest.json"

@@ -33,10 +33,14 @@ inline constexpr std::size_t max_frame = 2048;
 // 0.4.0) replaces the nine-bit key mask with quantized analog commands and
 // adds the exact game version to Hello.
 inline constexpr std::uint16_t discovery_version = 1;
-inline constexpr std::uint16_t protocol_version = 3;
+// Protocol 4 lets the host publish a window without waiting for a late
+// command: Bundle marks the rows it had to fill in.
+inline constexpr std::uint16_t protocol_version = 4;
 inline constexpr std::size_t max_game_version = 32;
 // Rules 6 (MCR-18): deterministic simulation math replaces the C library.
-inline constexpr std::uint32_t rules_version = 6;
+// Rules 7: network races use portable trigonometry for every precision, so
+// Intel, AMD and ARM64 processors compute the same race.
+inline constexpr std::uint32_t rules_version = 7;
 inline constexpr std::uint32_t lockstep = 1;
 inline constexpr std::uint32_t ticks_per_input = 4;
 // Digital key masks remain the format of recorded and scripted inputs
@@ -264,6 +268,8 @@ struct Input {
 struct Bundle {
     Input input;
     std::uint8_t surrendered{}; // absolute mask for this window
+    // Rows whose command for exactly this tick had not reached the host.
+    std::uint8_t substituted{};
 };
 struct Check {
     std::uint32_t tick{};
