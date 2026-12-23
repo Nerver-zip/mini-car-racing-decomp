@@ -54,7 +54,7 @@ and says nothing about pixels, timing or sound.
 A `unit` edge runs in `tests/app/navigation/`. Assertions can cover
 a subset of its fields. A `scenario` edge counts when the portable
 model replays a step from `analysis/qa_harness/scenarios/` and reaches the expected
-screen. 79 of 100 scripts replay completely. The others
+screen. 79 of 101 scripts replay completely. The others
 stop at the first mismatch, which receives no credit. The replay
 does not run SDL, enter names or simulate keyboard focus.
 24 unit-test calls match no enumerated edge (states the test
@@ -950,7 +950,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | key_escape | - | (same) | transitioned, quit_application | observed | 11 | unit |
 | open_about | - | about | transitioned | observed | 9 | unit, 2 scen. |
 | open_drivers | - | drivers | transitioned | observed | 7 | unit, 15 scen. |
-| open_multiplayer | - | multiplayer_entry | transitioned | observed | 6 | unit, 31 scen. |
+| open_multiplayer | - | multiplayer_entry | transitioned | observed | 6 | unit, 32 scen. |
 | open_options | - | options | transitioned | observed | 8 | unit, 7 scen. |
 | open_single_player | - | driver_picker | transitioned | observed | 5 | unit, 34 scen. |
 | quit_main_menu | - | (same) | transitioned, quit_application | observed | 10 | unit |

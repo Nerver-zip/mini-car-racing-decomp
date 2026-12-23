@@ -84,8 +84,9 @@ void TapePlayer::picture(const Tape::Step &step) {
     const bool whole = step.source == std::array<double, 4>{0, 0, 1, 1};
     Box to{step.x + image->x, step.y + image->y, step.width, step.height};
     if (whole && step.art) to.width = image->w, to.height = image->h;
-    // Unkeyed art is opaque: black below it keeps its black pixels black.
-    if (!step.keyed && step.pixels) painter_.rectangle(Paint::plain, nullptr, to, {0, 0, 0, 1});
+    // Art files keep black as clear, for keyed drawing. The same picture may be
+    // drawn opaque, such as the frame of a held button (DAT 121).
+    if (step.opaque) painter_.rectangle(Paint::plain, nullptr, to, {0, 0, 0, 1});
     if (!step.part && !step.turned) {
         painter_.rectangle(Paint::sprite, image, to, color, Layer::open, source);
         return;

@@ -80,13 +80,18 @@ void draw_widget(Canvas &canvas, const FrontendComposeAssets &assets,
     const Rect face{rect.x, rect.y, rect.width, render::frontend_button_art_height};
     switch (widget.kind) {
     case FrontendWidgetKind::button:
-    case FrontendWidgetKind::radio:
-        canvas.button(assets.widgets, font, widget.label, rect.x, rect.y, rect.width,
-                      widget.focused, widget.pressed);
+    case FrontendWidgetKind::radio: {
+        // A held radio button only pushes its caption. The original chooses the
+        // art from the focus alone (0x4463c0, caption at 0x446637).
+        auto art = assets.widgets;
+        if (widget.kind == FrontendWidgetKind::radio) art.button_pressed = art.button_focused;
+        canvas.button(art, font, widget.label, rect.x, rect.y, rect.width, widget.focused,
+                      widget.pressed);
         if (!widget.enabled) canvas.plate(face);
         if (widget.kind == FrontendWidgetKind::radio)
             check_indicator(canvas, assets, rect.x + 6, rect.y + 6, widget.selected);
         break;
+    }
     case FrontendWidgetKind::arrow:
         // A held arrow shows the recessed DAT 121 art (observed).
         canvas.blit(widget.pressed ? assets.special_selected : assets.special,

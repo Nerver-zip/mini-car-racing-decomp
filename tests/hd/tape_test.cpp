@@ -141,6 +141,9 @@ void sources() {
     using Tag = hd::MenuArt::Tag;
     check(steps.size() == 10U, "a step for every picture, two for a preview");
     check(steps[0].art == formats::ArtId{140, 0} && !steps[0].part, "a whole scene");
+    check(steps[0].opaque && steps[1].opaque && steps[2].opaque && steps[3].opaque &&
+              !steps[4].opaque,
+          "copied pictures cover what is below, letters do not");
     check(steps[1].art == formats::ArtId{158, 2} && !steps[1].part && steps[1].x == 10,
           "the third frame of a bank");
     check(steps[2].art == formats::ArtId{158, 1} && steps[2].part && steps[2].source[1] == 0.5 &&
@@ -217,12 +220,10 @@ void hud() {
     tile.width = 50, tile.height = 7;
     tile.art = {228, 3};
     hd::hud_copy_tile(tape, 640, 480, tile, 161, 462);
-    check(tape.steps.size() == 2U && tape.steps[0].kind == hd::Tape::Kind::fill &&
-              tape.steps[0].width == 50 && tape.steps[0].x == tape.steps[1].x &&
-              tape.steps[1].art == tile.art,
+    check(tape.steps.size() == 1U && tape.steps[0].opaque && tape.steps[0].art == tile.art,
           "black pixels of an opaque tile cover what is below");
     hd::hud_copy_tile(tape, 640, 480, tile, 161, 462, true);
-    check(tape.steps.size() == 3U, "black pixels of a keyed tile are clear");
+    check(tape.steps.size() == 2U && !tape.steps[1].opaque, "black pixels of a keyed tile are clear");
 }
 
 } // namespace

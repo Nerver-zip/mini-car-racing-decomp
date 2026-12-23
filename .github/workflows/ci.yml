@@ -24,13 +24,53 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# GitHub-hosted runners only. Draft pull requests are skipped to save
-# runner minutes; docs/CI.md describes every job and how to reproduce it.
+# GitHub-hosted runners only. Draft pull requests, and pull requests that a
+# stacked one already covers, are skipped to save runner minutes; docs/CI.md
+# describes every job and how to reproduce it.
 
 jobs:
+  scope:
+    name: scope
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - name: Leave the run to a pull request stacked on this one
+        id: decide
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Any failed request leaves run=true: never skip by mistake.
+          run=true
+          if [ "$HEAD_REPO" = "$REPO" ]; then
+            stacked=$(gh api -X GET "repos/$REPO/pulls" -f state=open -f base="$HEAD_REF" \
+              --jq '.[] | select(.draft | not) | "\(.number) \(.head.sha)"') || stacked=
+            while read -r number sha; do
+              [ -n "$sha" ] || continue
+              # It must contain this exact commit, not an older one.
+              missing=$(gh api "repos/$REPO/compare/$HEAD_SHA...$sha" --jq .behind_by) || continue
+              if [ "$missing" = 0 ]; then
+                echo "Covered by #$number" | tee -a "$GITHUB_STEP_SUMMARY"
+                run=false
+              fi
+            done <<< "$stacked"
+          fi
+          echo "run=$run" | tee -a "$GITHUB_OUTPUT"
+
   repository:
     name: repository checks
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: scope
+    if: needs.scope.outputs.run != 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -42,7 +82,8 @@ jobs:
 
   linux:
     name: linux (${{ matrix.distro }})
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: scope
+    if: needs.scope.outputs.run != 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     strategy:
@@ -128,7 +169,8 @@ jobs:
 
   windows:
     name: windows (MSYS2 MinGW-w64, native)
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: scope
+    if: needs.scope.outputs.run != 'false'
     runs-on: windows-2025
     timeout-minutes: 90
     defaults:
@@ -146,22 +188,22 @@ jobs:
       - uses: actions/checkout@v7
       - uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
+          msystem: UCRT64
           update: true
           install: >-
             git
-            mingw-w64-x86_64-gcc
-            mingw-w64-x86_64-cmake
-            mingw-w64-x86_64-ninja
-            mingw-w64-x86_64-ccache
-            mingw-w64-x86_64-sdl3
-            mingw-w64-x86_64-curl
-            mingw-w64-x86_64-python
-            mingw-w64-x86_64-python-numpy
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-ccache
+            mingw-w64-ucrt-x86_64-sdl3
+            mingw-w64-ucrt-x86_64-curl
+            mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-python-numpy
       - name: Record toolchain versions
         run: |
-          pacman -Q mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-sdl3 \
-            mingw-w64-x86_64-python
+          pacman -Q mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-sdl3 \
+            mingw-w64-ucrt-x86_64-python
           echo "CCACHE_DIR=$(cygpath -m "$GITHUB_WORKSPACE")/.ccache" >> "$GITHUB_ENV"
           echo "CCACHE_BASEDIR=$(cygpath -m "$GITHUB_WORKSPACE")" >> "$GITHUB_ENV"
       - uses: actions/cache@v6
@@ -198,7 +240,8 @@ jobs:
 
   packages:
     name: packages (Windows and Linux setup programs)
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: scope
+    if: needs.scope.outputs.run != 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
@@ -318,11 +361,10 @@ jobs:
 
   cross-platform:
     name: cross-platform arithmetic fingerprint
-    needs: [linux, windows, packages, windows-package]
-    # Also after a failed test job: the table helps diagnose it. Skipped only
-    # when every input was skipped, as on draft pull requests; with some of
-    # them missing it runs and fails.
-    if: ${{ !cancelled() && (contains(needs.*.result, 'success') || contains(needs.*.result, 'failure')) }}
+    needs: [scope, linux, windows, packages, windows-package]
+    # Also after a failed test job: the table helps diagnose it. With some of
+    # the inputs missing it runs and fails. Skipped only with the whole run.
+    if: ${{ !cancelled() && needs.scope.result == 'success' && needs.scope.outputs.run != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
