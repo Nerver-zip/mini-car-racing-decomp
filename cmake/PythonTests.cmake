@@ -8,6 +8,7 @@ add_test(NAME inventory-tool
           -s "${CMAKE_CURRENT_SOURCE_DIR}/tests" -p "test_inventory.py")
 mcr_python_test(fun-smoke-controlled-input test_fun_smoke_controlled_input.py)
 mcr_python_test(frontend-run-integrity test_frontend_run_integrity.py)
+mcr_python_test(gamepad-compare-unit test_gamepad_compare.py)
 mcr_python_test(vehicle-resource-map-verifier test_vehicle_resource_verifier.py)
 mcr_python_test(mcr06-visibility-resource-decoder test_mcr06_visibility_decoder.py)
 mcr_python_test(mcr03-dat-read-trace test_mcr03_dat_read_trace.py)

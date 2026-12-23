@@ -1,4 +1,5 @@
 #include "mcr/platform/sdl_gamepads.hpp"
+#include "mcr/platform/gamepad_diag.hpp"
 
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_joystick.h>
@@ -9,7 +10,10 @@
 #include <bit>
 #include <cassert>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <sstream>
 #include <string>
 #include <string_view>
 
@@ -141,6 +145,40 @@ int main(int argc, char **argv) {
         assert(service.stop_rumble(device_key));
         assert(probe.calls == 2U && probe.low == 0U && probe.high == 0U);
 
+        // Opt-in diagnostic JSONL logging is gated at compile time by MCR_ENABLE_GAMEPAD_DIAG.
+        const auto diag_path =
+            std::filesystem::temp_directory_path() / "mcr_sdl_gamepads_diag_test.jsonl";
+        std::filesystem::remove(diag_path);
+        const std::string diag_str = diag_path.string();
+#if MCR_ENABLE_GAMEPAD_DIAG
+        mcr::platform::gamepad_diag_reopen(diag_str.c_str());
+        assert(mcr::platform::gamepad_diag_enabled());
+        assigned = service.poll(players);
+        assert(assigned[0] != nullptr);
+        assert(service.rumble(device_key, 0x2222U, 0x3333U, 70U));
+        assert(service.stop_rumble(device_key));
+        mcr::platform::gamepad_diag_reopen(nullptr);
+        assert(!mcr::platform::gamepad_diag_enabled());
+        {
+            std::ifstream in(diag_path);
+            std::ostringstream buf;
+            buf << in.rdbuf();
+            const std::string text = buf.str();
+            assert(text.find("\"kind\":\"session\"") != std::string::npos);
+            assert(text.find("\"kind\":\"sdl_poll\"") != std::string::npos);
+            assert(text.find("\"kind\":\"rumble\",\"action\":\"start\"") != std::string::npos);
+            assert(text.find("\"kind\":\"rumble\",\"action\":\"stop\"") != std::string::npos);
+            assert(text.find("\"ok\":true") != std::string::npos);
+            assert(text.find("\"t_ns\":") != std::string::npos);
+        }
+        std::filesystem::remove(diag_path);
+#else
+        assert(!mcr::platform::gamepad_diag_enabled());
+        mcr::platform::gamepad_diag_reopen(diag_str.c_str());
+        assert(!mcr::platform::gamepad_diag_enabled());
+        assert(!std::filesystem::exists(diag_path));
+#endif
+
         // Two identical units get distinct keys. Adding or removing a lower
         // instance must leave the survivor's assigned key unchanged.
         RumbleProbe second_probe;
@@ -241,5 +279,9 @@ int main(int argc, char **argv) {
         assert(SDL_DetachVirtualJoystick(raw));
     }
     SDL_CloseJoystick(joystick);
+    // Releasing and reacquiring SDL_INIT_GAMEPAD (used by the launcher while
+    // the game runs) must leave SDL3 able to enumerate controllers again.
+    SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
+    assert(SDL_InitSubSystem(SDL_INIT_GAMEPAD));
     SDL_Quit();
 }

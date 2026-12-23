@@ -3,6 +3,7 @@
 #include "mcr/app/native_original_drive_loop.hpp"
 #include "mcr/app/gamepad_drive_input.hpp"
 #include "mcr/app/lan_drive.hpp"
+#include "mcr/platform/gamepad_diag.hpp"
 #include "mcr/platform/sdl_gamepads.hpp"
 #include "mcr/simulation/original_physics.hpp"
 
@@ -115,7 +116,8 @@ void DriveLoop::poll_gamepads() {
         const auto seat = gamepad_seat_for_row(row);
         if (seat < active_seats.size()) active_seats[seat] = true;
     }
-    gamepad_focused = (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0U;
+    const bool sdl_focus = (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0U;
+    gamepad_focused = sdl_focus;
     bool pause_requested = false;
     for (std::size_t seat = 0; seat < gamepad_inputs.size(); ++seat) {
         const auto *device = gamepad_focused && active_seats[seat] ? assignments[seat] : nullptr;
@@ -123,6 +125,23 @@ void DriveLoop::poll_gamepads() {
             device, runtime.players[seat], runtime.effective[Feature::steering],
             runtime.effective[Feature::pedals]);
         pause_requested |= gamepad_inputs[seat].pause_pressed();
+        if (platform::gamepad_diag_enabled() && active_seats[seat]) {
+            std::size_t matched_row = 0U;
+            for (std::size_t row = 0U; row < 8U; ++row) {
+                if (gamepad_seat_for_row(row) == seat) {
+                    matched_row = row;
+                    break;
+                }
+            }
+            const auto *grid = fleet();
+            const auto &car =
+                (grid && matched_row < grid->size()) ? grid->car(matched_row) : race.state;
+            platform::gamepad_diag_drive(
+                car.tick, matched_row, seat, device ? device->instance_id : -1, gamepad_focused,
+                sdl_focus, gamepad_inputs[seat].held_buttons(), gamepad_inputs[seat].held_axes(),
+                race.gamepad_commands[seat], car.ctrl_steer_target, car.ctrl_throttle_target,
+                car.ctrl_buttons_target);
+        }
     }
     if (pause_requested) {
         if (race.options.network_race && race.options.network_race->network &&
@@ -148,12 +167,14 @@ void DriveLoop::poll_events() {
         case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
         case SDL_EVENT_QUIT: running = false; return;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
+            platform::gamepad_diag_event("focus_lost", "drive_loop");
             gamepad_focused = false;
             race.controls = {};
             race_inputs = {};
             reset_gamepads();
             break;
         case SDL_EVENT_WINDOW_FOCUS_GAINED:
+            platform::gamepad_diag_event("focus_gained", "drive_loop");
             gamepad_focused = true;
             break;
         case SDL_EVENT_KEY_DOWN: key_down(event.key); break;
@@ -229,7 +250,16 @@ void DriveLoop::pause() {
         running = false;
         return;
     }
+    platform::gamepad_diag_event("pause_enter", "drive_loop");
     const auto choice = race.callbacks.on_pause();
+    const char *choice_name = "unknown";
+    switch (choice) {
+    case NativeDrivePauseChoice::resume: choice_name = "resume"; break;
+    case NativeDrivePauseChoice::restart: choice_name = "restart"; break;
+    case NativeDrivePauseChoice::cancel_race: choice_name = "cancel_race"; break;
+    case NativeDrivePauseChoice::window_closed: choice_name = "window_closed"; break;
+    }
+    platform::gamepad_diag_event("pause_exit", choice_name);
     switch (choice) {
     case NativeDrivePauseChoice::resume:
         race.controls = {};

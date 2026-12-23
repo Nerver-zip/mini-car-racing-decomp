@@ -1,19 +1,27 @@
 #include "loop.hpp"
 
+#include "mcr/platform/gamepad_diag.hpp"
 #include "mcr/platform/sdl_gamepads.hpp"
 
 #include <iostream>
+#include <string>
 
 namespace mcr::app::drive {
 
 void DriveLoop::stop_haptics() noexcept {
+    bool any_playing = false;
     for (auto &output : haptics) {
         if (output.instance < 0)
             continue;
-        if (output.playing && race.options.gamepads)
-            (void)race.options.gamepads->stop_rumble(output.device);
+        if (output.playing) {
+            any_playing = true;
+            if (race.options.gamepads)
+                (void)race.options.gamepads->stop_rumble(output.device);
+        }
         output = {};
     }
+    if (platform::gamepad_diag_enabled())
+        platform::gamepad_diag_event("stop_haptics", any_playing ? "had_playing" : "idle");
 }
 
 void DriveLoop::update_haptics() {
@@ -22,6 +30,14 @@ void DriveLoop::update_haptics() {
     if (!config.effective[Feature::vibration] || !pads || !config.vibration_strength)
         return;
     if (!gamepad_focused || !(SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS)) {
+        if (platform::gamepad_diag_enabled()) {
+            for (const auto &output : haptics) {
+                if (output.playing) {
+                    platform::gamepad_diag_event("haptics_unfocused");
+                    break;
+                }
+            }
+        }
         stop_haptics();
         return;
     }
@@ -58,6 +74,11 @@ void DriveLoop::update_haptics() {
             // A short lease also bounds a pulse when ticks stall at a LAN barrier.
             output.playing = pads->rumble(output.device, levels->low, levels->high, 70);
         }
+        if (platform::gamepad_diag_enabled())
+            platform::gamepad_diag_event("haptics_step",
+                                         "tick=" + std::to_string(car.tick) +
+                                             " low=" + std::to_string(levels->low) +
+                                             " high=" + std::to_string(levels->high));
         if (log_gamepads)
             std::cout << "pad_feedback " << car.tick << ' ' << row << ' ' << output.instance << ' '
                       << levels->low << ' ' << levels->high << std::endl;

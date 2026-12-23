@@ -1,5 +1,7 @@
 #include "mcr/platform/sdl_gamepads.hpp"
+#include "mcr/platform/gamepad_diag.hpp"
 
+#include <SDL3/SDL_error.h>
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_joystick.h>
@@ -80,8 +82,15 @@ void SdlGamepads::close_all() noexcept {
         (void)id;
         if (!opened.handle)
             continue;
-        if (opened.rumbling)
-            (void)SDL_RumbleGamepad(opened.handle, 0U, 0U, 0U);
+        if (opened.rumbling) {
+            const bool ok = SDL_RumbleGamepad(opened.handle, 0U, 0U, 0U);
+            if (gamepad_diag_enabled())
+                gamepad_diag_rumble("close_stop", id, opened.device_id, 0U, 0U, 0U, ok,
+                                    ok ? "" : SDL_GetError());
+            (void)ok;
+        }
+        if (gamepad_diag_enabled())
+            gamepad_diag_device("closed", id, opened.device_id, "", false, "close_all");
         SDL_CloseGamepad(opened.handle);
     }
     open_.clear();
@@ -111,8 +120,15 @@ void SdlGamepads::poll() {
         if (std::find(ids.begin(), ids.end(), it->first) == ids.end() || !opened.handle ||
             !SDL_GamepadConnected(opened.handle)) {
             if (opened.handle) {
-                if (opened.rumbling)
-                    (void)SDL_RumbleGamepad(opened.handle, 0U, 0U, 0U);
+                if (opened.rumbling) {
+                    const bool ok = SDL_RumbleGamepad(opened.handle, 0U, 0U, 0U);
+                    if (gamepad_diag_enabled())
+                        gamepad_diag_rumble("close_stop", it->first, opened.device_id, 0U, 0U, 0U,
+                                            ok, ok ? "" : SDL_GetError());
+                    (void)ok;
+                }
+                if (gamepad_diag_enabled())
+                    gamepad_diag_device("disconnected", it->first, opened.device_id, "", false, "");
                 SDL_CloseGamepad(opened.handle);
             }
             it = open_.erase(it);
@@ -125,8 +141,11 @@ void SdlGamepads::poll() {
         if (open_.contains(id))
             continue;
         SDL_Gamepad *gamepad = SDL_OpenGamepad(id);
-        if (!gamepad)
+        if (!gamepad) {
+            if (gamepad_diag_enabled())
+                gamepad_diag_device("open_failed", id, "", "", false, SDL_GetError());
             continue;
+        }
 
         const std::string base = base_id(gamepad, id);
         bool direct_id_is_live = false;
@@ -149,6 +168,14 @@ void SdlGamepads::poll() {
                     break;
                 }
             }
+        }
+        if (gamepad_diag_enabled()) {
+            const char *name = SDL_GetGamepadName(gamepad);
+            const auto props = SDL_GetGamepadProperties(gamepad);
+            const bool has_rumble =
+                props != 0U &&
+                SDL_GetBooleanProperty(props, SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN, false);
+            gamepad_diag_device("opened", id, device_id, name ? name : "", has_rumble, "");
         }
         open_.emplace(id, OpenGamepad{gamepad, std::move(device_id), false});
     }
@@ -182,6 +209,8 @@ void SdlGamepads::poll() {
         snapshot.has_rumble =
             properties != 0U &&
             SDL_GetBooleanProperty(properties, SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN, false);
+        if (gamepad_diag_enabled())
+            gamepad_diag_poll(snapshot);
         devices_.push_back(std::move(snapshot));
     }
     std::sort(devices_.begin(), devices_.end(),
@@ -224,17 +253,30 @@ SdlGamepads::find_instance(std::string_view device_id) const noexcept {
 bool SdlGamepads::rumble(std::string_view device_id, std::uint16_t low, std::uint16_t high,
                          std::uint32_t duration_ms) noexcept {
     const auto instance = find_instance(device_id);
-    if (!instance)
+    if (!instance) {
+        gamepad_diag_rumble("start", 0, device_id, low, high, duration_ms, false,
+                            "instance_not_found");
         return false;
+    }
     const auto it = open_.find(*instance);
-    if (it == open_.end() || !it->second.handle)
+    if (it == open_.end() || !it->second.handle) {
+        gamepad_diag_rumble("start", *instance, device_id, low, high, duration_ms, false,
+                            "no_handle");
         return false;
+    }
     SDL_Gamepad *gamepad = it->second.handle;
     const auto properties = SDL_GetGamepadProperties(gamepad);
     if (properties == 0U ||
-        !SDL_GetBooleanProperty(properties, SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN, false))
+        !SDL_GetBooleanProperty(properties, SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN, false)) {
+        gamepad_diag_rumble("start", *instance, device_id, low, high, duration_ms, false,
+                            "no_rumble_cap");
         return false;
-    if (!SDL_RumbleGamepad(gamepad, low, high, duration_ms))
+    }
+    const bool ok = SDL_RumbleGamepad(gamepad, low, high, duration_ms);
+    if (gamepad_diag_enabled())
+        gamepad_diag_rumble("start", *instance, device_id, low, high, duration_ms, ok,
+                            ok ? "" : SDL_GetError());
+    if (!ok)
         return false;
     it->second.rumbling = low != 0U || high != 0U;
     return true;
@@ -242,12 +284,19 @@ bool SdlGamepads::rumble(std::string_view device_id, std::uint16_t low, std::uin
 
 bool SdlGamepads::stop_rumble(std::string_view device_id) noexcept {
     const auto instance = find_instance(device_id);
-    if (!instance)
+    if (!instance) {
+        gamepad_diag_rumble("stop", 0, device_id, 0U, 0U, 0U, false, "instance_not_found");
         return false;
+    }
     const auto it = open_.find(*instance);
-    if (it == open_.end() || !it->second.handle)
+    if (it == open_.end() || !it->second.handle) {
+        gamepad_diag_rumble("stop", *instance, device_id, 0U, 0U, 0U, false, "no_handle");
         return false;
+    }
     const bool stopped = SDL_RumbleGamepad(it->second.handle, 0U, 0U, 0U);
+    if (gamepad_diag_enabled())
+        gamepad_diag_rumble("stop", *instance, device_id, 0U, 0U, 0U, stopped,
+                            stopped ? "" : SDL_GetError());
     if (stopped)
         it->second.rumbling = false;
     return stopped;
