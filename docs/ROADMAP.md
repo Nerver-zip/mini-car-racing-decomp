@@ -811,6 +811,16 @@ In Draft PR #30. See the [MCR-18 report](MCR-18-DESKTOP-REPORT.md).
 - [x] Release workflow, GitHub Pages feed and signing procedure
       ([release guide](RELEASING.md)).
 - [ ] A Windows code-signing certificate, if wanted.
+- [ ] Controller handoff and external DS4 USB follow-ups (see
+      [known controller issues](ENHANCED.md#known-controller-issues-and-backlog)):
+      the launcher fix releases `SDL_INIT_GAMEPAD` / `/dev/hidraw*` while the
+      game runs, preventing launcher/game HID contention, **but does not fix**
+      the external `~61.4 s` USB packet-counter freeze observed on a tested
+      DualShock 4 (`054c:09cc`, `hw_version=0x00006404`,
+      `fw_version=0x00007008`) under Linux `hid-playstation` + `xhci_hcd`.
+      Remaining backlog: confirm the freeze with no SDL3/game process open,
+      compare against a USB 2.0 hub or Bluetooth, and validate launcher
+      gamepad re-acquisition on native Windows.
 
 Later work, outside this milestone: higher internal resolution, alternate
 artwork and mods. [ARCHITECTURE.md](ARCHITECTURE.md#picture-and-window)

@@ -211,3 +211,34 @@ as off by default on both systems and has a
 The game leaves those choices to SDL and your system. Working buttons alone
 do not guarantee independent trigger axes or vibration. Check both trigger
 readings and try the vibration test.
+
+### Known controller issues and backlog
+
+- **Launcher `/dev/hidraw*` release while racing (fixed in this branch):**
+  Previously, the launcher kept `SDL_INIT_GAMEPAD` initialized while hidden
+  during a race, which kept SDL3's HIDAPI `/dev/hidraw*` handle open alongside
+  the game even after closing the ImGui gamepad handle. The launcher now
+  releases `SDL_INIT_GAMEPAD` and any controller-page handles while hidden and
+  re-initializes them on return. This eliminates launcher/game HID contention
+  when launching through the launcher, **not** hardware or firmware freezes on
+  the controller itself.
+- **Periodic USB packet-counter freezes on certain DS4 hardware (external, not
+  fixed by game/launcher changes):** On a tested DualShock 4 (`054c:09cc`,
+  `hw_version=0x00006404`, `fw_version=0x00007008`) under Linux
+  `hid-playstation` + `xhci_hcd`, the controller's internal USB report counter
+  froze for `0.6–1.35 s` every `~61.4 s` even while idle in menus with zero
+  rumble, zero USB disconnects, and only the game holding `/dev/hidraw*`.
+  Rumble stops sent during such a freeze can appear delayed or extended and
+  steering/input can briefly lag behind reality. Releasing the launcher's
+  handle is **not** expected to fix that freeze; testing an external USB 2.0
+  hub or Bluetooth is recommended. Switching between motherboard ports on the
+  same `xhci_hcd` root hub has not yet been measured for a full multi-minute
+  capture with `tools/gamepad_compare.py`.
+- **Follow-up backlog items:**
+  - Verify `tools/gamepad_compare.py` on Windows and document Windows usage if
+    needed (currently Linux `evdev`/`hidraw` only for live physical capture).
+  - Run a multi-minute `hidraw`-only capture (without SDL3/game open) on a
+    controller exhibiting the `~61.4 s` counter freeze to separate
+    controller-firmware vs. `hid-playstation` vs. `xhci_hcd` behavior.
+  - Validate the launcher gamepad release/re-acquire cycle across hotplug,
+    calibration, and rumble preview on Linux and native Windows.
