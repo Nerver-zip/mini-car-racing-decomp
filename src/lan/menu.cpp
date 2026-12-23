@@ -139,6 +139,7 @@ bool Session::launch() {
 bool Session::resume() {
     if (!hosting() || phase() != Phase::paused || !room_.ready())
         return false;
+    forget_guesses();
     all(Phase::racing);
     publish();
     distribute();

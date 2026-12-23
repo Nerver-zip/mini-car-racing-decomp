@@ -526,6 +526,35 @@ def advance(players, number, *, fun=False, timeout=150):
     return rows[0]
 
 
+def interrupted(host, guest, args):
+    """One live race on A1 with interruptions on either computer."""
+    from .lan_faults import judge, report, table
+    from .lan_journal import check_versus, verify
+    from .lan_pilot import a1_reference
+    versus(host, [guest], args.computers)
+    path = a1_reference()
+    for w in (host, guest):
+        buy(w, w.profile_id)
+        (w.out / "path.json").write_text(json.dumps(path))
+    start(host, [guest])
+    for w in (host, guest):
+        w.send("drive", 1)
+    launch(host, [guest], 1, 10)
+    ledgers = [advance([host, guest], 1)]
+    exit_prompt(host, 604, 441)
+    notice(guest, 3)
+    # Every confirmed tick, contact, award and account agrees.
+    rows = verify([w.out / "race" for w in (host, guest)], 1)
+    if not args.computers:
+        check_versus(rows, ledgers, natural=True)
+    sections = report([w.out / "timing" for w in (host, guest)],
+                      [args.host_faults, args.guest_faults])
+    problems = judge(sections)
+    print(table(sections))
+    check(args.observe or not problems, "; ".join(problems))
+    return rows, sections, problems
+
+
 def circuit(host, guests, args):
     from .lan_journal import check_rematch, check_versus, verify
     from .lan_pilot import a1_reference
@@ -585,7 +614,7 @@ def circuit(host, guests, args):
         with (guest.out / "race").open("rb") as source:
             source.seek(max(0, source.seek(0, 2)-65536))
             return next((int(row.split()[1]) for row in reversed(source.read().splitlines())
-                         if row.startswith(b"W ") and len(row.split()) == 29), None)
+                         if row.startswith(b"W ") and len(row.split()) == 30), None)
     before = guest.until(progress, "race before focus loss", 10)
     guest.until(lambda: (progress() or 0) >= before+72, "background simulation", 10)
     guest.send("focus", True)

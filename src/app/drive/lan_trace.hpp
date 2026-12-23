@@ -30,6 +30,9 @@ class LanTrace {
     [[nodiscard]] std::int64_t elapsed() const;
     std::chrono::nanoseconds frame_interval{};
     bool fast{};
+    // Wait for every command of every window, as a replay needs. Recorded
+    // inputs and fast runs do; MCR_LAN_STRICT=0 or 1 decides otherwise.
+    bool strict{};
     std::optional<std::uint32_t> pause_at;
 
   private:

@@ -1,3 +1,4 @@
+#include "mcr/simulation/extended.hpp"
 #include "mcr/simulation/deterministic_math.hpp"
 #include "mcr/simulation/time_trial_session.hpp"
 #include "mcr/simulation/course_segment_crossing.hpp"
@@ -173,9 +174,9 @@ void TimeTrialSession::post_step(OriginalVehicleState& car, CheckpointQuery& que
         // 0x40ce35..91 uses the most recent crossing side and the 3D
         // forward velocity, evaluated in z, y, x order. Inactive cars
         // return at 0x40ca22 without advancing or clearing the counter.
-        const auto forward_speed = static_cast<long double>(car.forward_z) * car.vel_z +
-                                   static_cast<long double>(car.forward_y) * car.vel_y +
-                                   static_cast<long double>(car.forward_x) * car.vel_x;
+        const auto forward_speed = static_cast<Extended>(car.forward_z) * car.vel_z +
+                                   static_cast<Extended>(car.forward_y) * car.vel_y +
+                                   static_cast<Extended>(car.forward_x) * car.vel_x;
         if (!driver_.crossing_flag && forward_speed > 0)
             ++driver_.wrong_way_ticks;
         else

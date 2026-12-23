@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mcr/simulation/binding.hpp"
 #include "mcr/simulation/deterministic_math.hpp"
 #include "mcr/simulation/fun_projectile.hpp"
 #include "mcr/simulation/fun_damage.hpp"
@@ -118,7 +119,7 @@ public:
         bool destroyed_after_hit{};
     };
 
-    explicit FunFrontProjectileWorld(const CourseCollisionWorld& course) : course_(course) {}
+    explicit FunFrontProjectileWorld(const CourseCollisionWorld& course) : course_(&course) {}
 
     // `owner` is the participant index of the vehicle later passed as `car`
     // to update(). Trigger-fired shots are owned by it, and that vehicle is
@@ -330,8 +331,8 @@ public:
             // below is gated on the value before that decrement.
             std::optional<FunProjectileExpiry> cause;
             const auto& p = shot.motion.position;
-            const bool outside = std::abs(p.x) > course_.world_half_extent() ||
-                                 std::abs(p.y) > course_.world_half_extent();
+            const bool outside = std::abs(p.x) > course_->world_half_extent() ||
+                                 std::abs(p.y) > course_->world_half_extent();
             if (outside) shot.lifetime = -1;
             if (record_motion_) motion_steps_.push_back({selected, shot});
             if (outside) {
@@ -342,7 +343,7 @@ public:
             // The edge routine takes the segment from the advanced point along the
             // stored float step and the pre-reflection direction (FUN_00412ad0).
             const float edge_step = fun_projectile_step(shot.motion.speed);
-            const auto hit = find_fun_projectile_edge_contact(course_, previous, p,
+            const auto hit = find_fun_projectile_edge_contact(*course_, previous, p,
                 shot.motion.direction, edge_step, shot.layer);
             if (record_motion_ && hit) {
                 motion_steps_.back().boundary_face = hit->face_index;
@@ -352,16 +353,16 @@ public:
             // 0x412cd2..0x412cf1: z - stored ground in double against the double 0.05.
             if (hit && ((hit->face_flags & 2U) != 0U ||
                         fun_projectile_height_gate_open(p.z, shot.ground_height))) {
-                if (shot.reflects_from_edges && hit->face_index < course_.faces().size() &&
+                if (shot.reflects_from_edges && hit->face_index < course_->faces().size() &&
                     hit->edge_index < 3U) {
-                    const auto& face = course_.faces()[hit->face_index];
+                    const auto& face = course_->faces()[hit->face_index];
                     const auto first = face.vertices[hit->edge_index];
                     const auto second = face.vertices[(hit->edge_index + 1U) % 3U];
                     if (first >= 0 && second >= 0 &&
-                        static_cast<std::size_t>(first) < course_.vertices().size() &&
-                        static_cast<std::size_t>(second) < course_.vertices().size()) {
-                        const auto& a = course_.vertices()[static_cast<std::size_t>(first)];
-                        const auto& b = course_.vertices()[static_cast<std::size_t>(second)];
+                        static_cast<std::size_t>(first) < course_->vertices().size() &&
+                        static_cast<std::size_t>(second) < course_->vertices().size()) {
+                        const auto& a = course_->vertices()[static_cast<std::size_t>(first)];
+                        const auto& b = course_->vertices()[static_cast<std::size_t>(second)];
                         // 0x412ba0..0x412bb5: e is stored as float.
                         const float edge_x = static_cast<float>(
                             static_cast<double>(b.x) - static_cast<double>(a.x));
@@ -400,7 +401,7 @@ public:
             if (shot.lifetime >= 0 && (!hit || reflected ||
                 ((hit->face_flags & 2U) == 0U &&
                  !fun_projectile_height_gate_open(p.z, shot.ground_height)))) {
-                const auto ground = original_projectile_ground(course_, previous, p);
+                const auto ground = original_projectile_ground(*course_, previous, p);
                 if (record_motion_) motion_steps_.back().ground_face = ground.face_index;
                 shot.ground_height = ground.height;
                 slot_memory_ground_[slot] = ground.height;
@@ -625,7 +626,7 @@ public:
     }
 
 private:
-    const CourseCollisionWorld& course_;
+    Binding<const CourseCollisionWorld> course_;
     std::array<FunWeaponTrigger, 3U> triggers_{};
     std::uint8_t car_participant_{0U};
     bool record_motion_{};

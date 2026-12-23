@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mcr/simulation/extended.hpp"
 #include "mcr/simulation/fun_refill.hpp"
 #include "mcr/simulation/deterministic_math.hpp"
 #include "mcr/simulation/original_physics.hpp"
@@ -123,8 +124,8 @@ inline void apply_fun_impact_impulse(
     const float dy = hit.y - static_cast<float>(car.pos_y);
     const float dz = hit.z - static_cast<float>(car.pos_z);
     float length = static_cast<float>(dmath::sqrt(
-        static_cast<long double>(dx) * dx + static_cast<long double>(dy) * dy +
-        static_cast<long double>(dz) * dz));
+        static_cast<Extended>(dx) * dx + static_cast<Extended>(dy) * dy +
+        static_cast<Extended>(dz) * dz));
     if (length == 0.0F) length = 1.0F;
     car.vel_x -= static_cast<double>(dx) / length * magnitude;
     car.vel_y -= static_cast<double>(dy) / length * magnitude;

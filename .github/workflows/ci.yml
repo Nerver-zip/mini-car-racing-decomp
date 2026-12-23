@@ -373,11 +373,11 @@ jobs:
           pattern: fingerprint-*
           path: fingerprint
           merge-multiple: true
-      - name: Require one fingerprint per CPU vendor
+      - name: Require one fingerprint on every processor
         run: |
           # Each file holds the fingerprint, then the CPU model of the runner.
-          # Hosted runners are Intel or AMD at random, and the last bit of
-          # x87 FSIN/FCOS is vendor-specific, so equality is per vendor.
+          # Hosted runners are Intel or AMD at random. LAN races use the same
+          # arithmetic on both, so all values must be equal.
           table=$(for f in fingerprint/*.txt; do
             printf '%-36s %-17s %s\n' "$(basename "$f" .txt)" \
               "$(sed -n 1p "$f" | tr -d '\r')" "$(sed -n 2p "$f" | tr -d '\r' | sed 's/ *$//')"
@@ -385,14 +385,7 @@ jobs:
           echo "$table"
           { echo '```'; echo "$table"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           test "$(ls fingerprint/*.txt | wc -l)" -eq 8
-          status=0
           for vendor in intel amd; do
-            distinct=$(echo "$table" | grep -i " $vendor" | awk '{print $2}' | sort -u)
-            echo "$vendor: ${distinct:-none}" | tee -a "$GITHUB_STEP_SUMMARY"
-            if [ "$(echo "$distinct" | sed '/^$/d' | wc -l)" -gt 1 ]; then status=1; fi
+            echo "$vendor runners: $(echo "$table" | grep -ic " $vendor")" | tee -a "$GITHUB_STEP_SUMMARY"
           done
-          if echo "$table" | grep -viE ' (intel|amd)' | grep -q .; then
-            echo "unknown CPU vendor" >&2
-            status=1
-          fi
-          exit "$status"
+          test "$(echo "$table" | awk '{print $2}' | sort -u | wc -l)" -eq 1

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mcr/simulation/extended.hpp"
 #include "mcr/simulation/fun_objective_candidates.hpp"
 #include "mcr/simulation/deterministic_math.hpp"
 
@@ -65,10 +66,10 @@ struct FunRefillPlacement {
 // Rounding follows the x87 code exactly: a and b are stored as float32, c stays in an
 // 80-bit register, the edge interpolants P = v1*a + v0*(1-a) and Q = v2*b + v1*(1-b)
 // are stored as float32, and each output coordinate is stored as float32 after
-// (1-c)*P + c*Q. `long double` is the 80-bit x87 format on GCC and Clang for x86-64;
-// MSVC's long double is double, so the last bit can differ there (DEVIATIONS.md).
+// (1-c)*P + c*Q. `Extended` has the 64-bit significand of
+// the x87 stack on every supported target (extended.hpp).
 // Evidence: analysis/evidence/MCR-13-PICKUP-REPLACEMENT.md (static x86 and captured replacements).
-using FunRefillExtended = long double;
+using FunRefillExtended = Extended;
 
 // 0x45cf98 (1.8311106e-5) and 0x45c4ec (0.2f) in AsphaltDuell.exe, bit-exact.
 inline constexpr float kFunRefillWeightScale = std::bit_cast<float>(0x37999acdU);
@@ -84,7 +85,7 @@ inline constexpr float kFunRefillWeightOffset = std::bit_cast<float>(0x3e4ccccdU
     // fld first; fmul w; fld (1-w); fmul second; faddp; fstp DWORD
     const auto w = static_cast<FunRefillExtended>(weight);
     return static_cast<float>(static_cast<FunRefillExtended>(first) * w +
-                              static_cast<FunRefillExtended>(second) * (1.0L - w));
+                              static_cast<FunRefillExtended>(second) * (Extended{1.0} - w));
 }
 
 // FUN_00422e00 retries up to ten times when a participant is close (FUN_0040d7c0).
@@ -113,7 +114,7 @@ inline constexpr float kFunRefillWeightOffset = std::bit_cast<float>(0x3e4ccccdU
         const auto point = [&](float x0, float x1, float x2) {
             const float p = fun_refill_edge(x1, x0, a);  // P: v1*a + v0*(1-a)
             const float q = fun_refill_edge(x2, x1, b);  // Q: v2*b + v1*(1-b)
-            return static_cast<float>((1.0L - c) * static_cast<FunRefillExtended>(p) +
+            return static_cast<float>((Extended{1.0} - c) * static_cast<FunRefillExtended>(p) +
                                       c * static_cast<FunRefillExtended>(q));
         };
         const formats::AsphaltDuellCoursePoint p{point(v0.x, v1.x, v2.x), point(v0.y, v1.y, v2.y),

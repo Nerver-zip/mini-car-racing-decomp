@@ -34,6 +34,13 @@ FunDrivers::FunDrivers(const CourseCollisionWorld &world, std::span<const RaceDr
     place_course_objects();
 }
 
+void FunDrivers::resume_from(const FunDrivers &other) {
+    if (other.size() != size())
+        throw std::invalid_argument("mismatched race to resume");
+    *this = other;
+    adopt_streams(other);
+}
+
 void FunDrivers::begin(std::size_t i, const RaceRequest &request) {
     auto &update = updates_[i];
     auto &car = cars_[i];
@@ -76,7 +83,7 @@ void FunDrivers::end(std::size_t i) {
     const bool active = car.car_active;
     lifecycle_[i].post_step(car, &inventory_[i].special_remaining);
     if (active && !car.car_active) {
-        emit_fun_destruction(car, render_anchors_[i], tick_, cosmetics_.state(), impacts_,
+        emit_fun_destruction(car, render_anchors_[i], tick_, cosmetics_->state(), impacts_,
                              debris_[i]);
         // +0xa0c after the object pass includes the last accepted hit and
         // barrier attribution. A blocked hit cannot take the credit.

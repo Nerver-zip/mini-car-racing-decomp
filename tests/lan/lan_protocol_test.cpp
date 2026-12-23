@@ -14,7 +14,7 @@ void fixtures() {
     // for each port, without a display, profile or game data.
     // Protocol 3 (MCRE-01): u8 flags, i16 steering, i16 throttle per row.
     const Bytes input = {
-        0x4d, 0x43, 0x52, 0x4c, 3, 0, 74, 0, 5, 0, 8, 7, 6, 5, 4, 3, 2, 1, 4, 3, 2, 1, 9, 0, 0, 0,
+        0x4d, 0x43, 0x52, 0x4c, 4, 0, 74, 0, 5, 0, 8, 7, 6, 5, 4, 3, 2, 1, 4, 3, 2, 1, 9, 0, 0, 0,
         3, 0, 0, 0, 0x80, 1, 0, 0,          // tick 384
         0x1f, 0x00, 0xfc, 0x00, 0x04,       // all actions, full left, full throttle
         0x80, 0, 0, 0, 0,                   // retain
@@ -50,8 +50,8 @@ void fixtures() {
         REQUIRE(encode({1, 1, 1, 1, Input{0, {Command{0, false, -1025, 0}}}}).empty());
         REQUIRE(encode({1, 1, 1, 1, Input{0, {Command{0, true, 1, 0}}}}).empty());
     }
-    // Protocol 3 Hello: Compatibility, arithmetic fingerprint, game version.
-    const Bytes hello = {0x4d, 0x43, 0x52, 0x4c, 3,    0,    66,   0,    1,    0,    1,   0,
+    // Protocol 4 Hello: Compatibility, arithmetic fingerprint, game version.
+    const Bytes hello = {0x4d, 0x43, 0x52, 0x4c, 4,    0,    66,   0,    1,    0,    1,   0,
                          0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,   0,
                          0,    0,    1,    0,    0,    0,    1,    0,    0,    0,    1,   0,
                          0,    0,    1,    2,    3,    4,    5,    6,    7,    8,    0x18, 0x17,
@@ -146,7 +146,7 @@ void envelope() {
     REQUIRE(valid(room));
     auto snapshot = State{8, room};
     for (auto p : std::vector<Payload>{snapshot, Request{1, {Op::chat, 1, 0, 0, "Bé!"}}, Loaded{6},
-                                       Input{}, Bundle{{8, {Command{1, false, 3, -7}, Command{4}}}, 0x34}, Check{0, {7, 8, 9, 10}},
+                                       Input{}, Bundle{{8, {Command{1, false, 3, -7}, Command{4}}}, 0x34, 0x02}, Check{0, {7, 8, 9, 10}},
                                        Vote{4, 8}, Bye{Reason::kicked}, Ping{}, Query{33},
                                        Listing{42, {}, "Test", Mode::capture, 8, 51234}}) {
         const auto bytes = encode({34, 2, 1, 4, p});

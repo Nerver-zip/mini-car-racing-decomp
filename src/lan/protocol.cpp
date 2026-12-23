@@ -217,6 +217,7 @@ template <class IO, class T> void body(IO &io, T &p) {
     else if constexpr (std::is_same_v<T, Bundle>) {
         input(io, p.input);
         io.number(p.surrendered);
+        io.number(p.substituted);
     } else if constexpr (std::is_same_v<T, Check>) {
         io.number(p.tick);
         for (auto &h : p.hashes)

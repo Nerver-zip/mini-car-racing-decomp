@@ -42,7 +42,7 @@ int main() {
               info.find("\"features\":[\"gamepad\",\"steering\",\"pedals\",\"vibration\",\"hd-rendering\","
                         "\"widescreen\",\"enhanced-textures\",\"texture-filtering\","
                         "\"classic-progress\"]") != std::string::npos &&
-              info.find("\"protocol\":3") != std::string::npos,
+              info.find("\"protocol\":4") != std::string::npos,
           "build info");
     return failures;
 }

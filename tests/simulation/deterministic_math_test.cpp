@@ -9,8 +9,10 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <thread>
 
 namespace dmath = mcr::simulation::dmath;
+using mcr::simulation::Extended;
 
 namespace {
 
@@ -85,10 +87,22 @@ void test_vectors() {
         expect_bits(c.lo, v[15], "x87 cos lo", row);
         expect_bits(a.hi, v[16], "atan2l hi", row);
         expect_bits(a.lo, v[17], "atan2l lo", row);
-        // long double overloads: the model itself, or on x86 the FSIN
-        // instruction, which is within one 64-bit unit of the model.
-        const auto sl = dmath::from_long_double(dmath::sin(static_cast<long double>(x)));
-#if defined(__x86_64__) || defined(__i386__)
+        // Extended overloads in a LAN race: the model itself on every CPU.
+        {
+            const dmath::PortableTrigonometry shared;
+            const auto s80 = dmath::from_extended(dmath::sin(Extended{x}));
+            const auto c80 = dmath::from_extended(dmath::cos(Extended{x}));
+            const auto a80 = dmath::from_extended(dmath::atan2(Extended{y}, Extended{x}));
+            expect_bits(s80.hi, v[12], "shared sin hi", row);
+            expect_bits(s80.lo, v[13], "shared sin lo", row);
+            expect_bits(c80.hi, v[14], "shared cos hi", row);
+            expect_bits(c80.lo, v[15], "shared cos lo", row);
+            expect_bits(a80.hi, v[16], "shared atan2 hi", row);
+            expect_bits(a80.lo, v[17], "shared atan2 lo", row);
+        }
+        // Elsewhere x86 executes FSIN, within one 64-bit unit of the model.
+        const auto sl = dmath::from_extended(dmath::sin(Extended{x}));
+#if MCR_NATIVE_EXTENDED
         const long double model = static_cast<long double>(v[12]) + v[13];
         const long double unit = std::ldexp(1.0L, std::ilogb(model) - 63);
         const long double gap = std::fabs((static_cast<long double>(sl.hi) + sl.lo) - model) / unit;
@@ -97,8 +111,8 @@ void test_vectors() {
             ++failures;
         }
 #else
-        expect_bits(sl.hi, v[12], "sinl hi", row);
-        expect_bits(sl.lo, v[13], "sinl lo", row);
+        expect_bits(sl.hi, v[12], "extended sin hi", row);
+        expect_bits(sl.lo, v[13], "extended sin lo", row);
 #endif
         ++row;
     }
@@ -111,8 +125,8 @@ void test_special_values() {
     expect_bits(dmath::atan2(0.0, -1.0), 0x1.921fb54442d18p+1, "atan2(0, -1)", 0);
     expect_bits(dmath::atan2(-1.0, 0.0), -0x1.921fb54442d18p0, "atan2(-1, 0)", 0);
     expect_bits(dmath::atan2(-0.0F, 1.0F), -0.0, "atan2f(-0, 1)", 0);
-    expect_bits(static_cast<double>(dmath::atan2(-0.0L, 1.0L)), -0.0, "atan2l(-0, 1)", 0);
-    expect_bits(static_cast<double>(dmath::sin(-0.0L)), -0.0, "sinl(-0)", 0);
+    expect_bits(static_cast<double>(dmath::atan2(Extended{-0.0}, Extended{1.0})), -0.0, "atan2l(-0, 1)", 0);
+    expect_bits(static_cast<double>(dmath::sin(Extended{-0.0})), -0.0, "sinl(-0)", 0);
     expect_bits(dmath::sin(-0.0F), -0.0, "sinf(-0)", 0);
     expect_bits(dmath::hypot(3.0, 4.0), 5.0, "hypot(3, 4)", 0);
     expect_bits(dmath::pow(2.0, 10.0), 1024.0, "pow(2, 10)", 0);
@@ -121,6 +135,25 @@ void test_special_values() {
         std::fprintf(stderr, "large or infinite argument handling\n");
         ++failures;
     }
+}
+
+void test_scope() {
+    // The MCR-16 slide yaw: Intel's FCOS is one unit from the nearest value.
+    const Extended yaw{0x1.128f08c1eca5cp+1};
+    const auto outside = dmath::from_extended(dmath::cos(yaw));
+    {
+        const dmath::PortableTrigonometry outer;
+        const auto shared = dmath::from_extended(dmath::cos(yaw));
+        expect_bits(shared.hi, -0x1.1618ce25a8101p-1, "shared slide cos hi", 0);
+        expect_bits(shared.lo, -0x1.ff8p-55, "shared slide cos lo", 0);
+        { const dmath::PortableTrigonometry inner; }
+        expect_bits(dmath::from_extended(dmath::cos(yaw)).lo, shared.lo, "nested scope", 0);
+        // Other threads, such as a race on this computer, are not affected.
+        std::thread([&] {
+            expect_bits(dmath::from_extended(dmath::cos(yaw)).lo, outside.lo, "other thread", 0);
+        }).join();
+    }
+    expect_bits(dmath::from_extended(dmath::cos(yaw)).lo, outside.lo, "scope end", 0);
 }
 
 // The same digest on every supported build is the cross-platform claim;
@@ -134,6 +167,15 @@ void test_digest() {
                      static_cast<unsigned long long>(expected));
         ++failures;
     }
+    // The LAN admission value: one for Intel, AMD and ARM64.
+    constexpr std::uint64_t admission = 0x038a607b89472361ULL;
+    const auto fingerprint = dmath::arithmetic_fingerprint();
+    if (fingerprint != admission) {
+        std::fprintf(stderr, "arithmetic fingerprint %016llx, expected %016llx\n",
+                     static_cast<unsigned long long>(fingerprint),
+                     static_cast<unsigned long long>(admission));
+        ++failures;
+    }
 }
 
 } // namespace
@@ -141,9 +183,8 @@ void test_digest() {
 int main() {
     test_vectors();
     test_special_values();
+    test_scope();
     test_digest();
-    // Informational: the LAN admission value of this build. It differs
-    // between x87 and binary128 long double, so it is not pinned here.
     std::printf("arithmetic fingerprint %016llx\n",
                 static_cast<unsigned long long>(dmath::arithmetic_fingerprint()));
     if (failures)

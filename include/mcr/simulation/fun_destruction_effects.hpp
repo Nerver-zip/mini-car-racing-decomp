@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mcr/render/destruction_effect.hpp"
+#include "mcr/simulation/extended.hpp"
 #include "mcr/simulation/fun_gameplay_rng.hpp"
 #include "mcr/simulation/fun_projectile_impact_effects.hpp"
 #include "mcr/simulation/original_physics.hpp"
@@ -50,8 +51,8 @@ struct FunDestructionPose {
         ? params.model_contact_anchors->center_offset : 0.0F;
     const auto axis = [centre](double pos, double forward) noexcept {
         return static_cast<double>(static_cast<float>(
-            static_cast<long double>(static_cast<float>(pos)) -
-            static_cast<long double>(static_cast<float>(forward)) * static_cast<long double>(centre)));
+            static_cast<Extended>(static_cast<float>(pos)) -
+            static_cast<Extended>(static_cast<float>(forward)) * static_cast<Extended>(centre)));
     };
     return {axis(car.pos_x, car.forward_x), axis(car.pos_y, car.forward_y),
             axis(car.pos_z, car.forward_z)};

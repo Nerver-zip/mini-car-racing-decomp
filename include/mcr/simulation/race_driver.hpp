@@ -31,7 +31,9 @@ class RaceDrivers : public VehicleFleet {
     RaceDrivers(const CourseCollisionWorld& world, std::span<const RaceDriverSetup> grid,
                 OpponentCourseNavigation navigation = {}, FunCosmeticRng* cosmetics = nullptr);
     RaceDrivers(const RaceDrivers&) = delete;
-    RaceDrivers& operator=(const RaceDrivers&) = delete;
+
+    // Continue from another race over the same grid, course and models.
+    void resume_from(const RaceDrivers& other);
 
     // The setup RNG is the word after all profile and equipment selections.
     void initialize_objects(std::uint32_t& rng, PickupObserver observer = {});
@@ -55,6 +57,7 @@ class RaceDrivers : public VehicleFleet {
     [[nodiscard]] const TimeTrialSession& session(std::size_t i) const { return sessions_.at(i); }
 
 private:
+    RaceDrivers& operator=(const RaceDrivers&) = default;
     void carry_grid(const VersusStanding& standing, VersusGridState& next) const;
     VersusResults results_;
     std::vector<TimeTrialSession> sessions_;

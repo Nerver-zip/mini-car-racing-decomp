@@ -49,6 +49,9 @@ int OriginalDrive::run() {
     callbacks.on_reset = [this] { reset(); };
     callbacks.on_step = [this](const simulation::OriginalVehicleState &state,
                                simulation::SkidMarkPool &marks) { step(state, marks); };
+    callbacks.on_guess = [this](const simulation::OriginalVehicleState &state) {
+        update_sounds(state);
+    };
     callbacks.on_session = [this](const simulation::TimeTrialSession &session) {
         update_session(session);
     };
@@ -192,7 +195,6 @@ void OriginalDrive::step(const simulation::OriginalVehicleState &state,
     // Per-driver Championship/LAN seats advance their own indicators in publish_fleet().
     if (!drive.uses_player_views())
         drive.hud.indicator.advance_alpha();
-    viewer.sound.update_listener(state);
     // The race tick counts every step since the race load,
     // countdown included (`[+0x16d4]`).
     if (drive.ghost_track) {
@@ -201,7 +203,12 @@ void OriginalDrive::step(const simulation::OriginalVehicleState &state,
     }
     if (!viewer.grid_session)
         drive.visuals.update_collision_sparks(state);
+    update_sounds(state);
+    drive.ingest_skid_emissions(marks);
+}
 
+void OriginalDrive::update_sounds(const simulation::OriginalVehicleState &state) {
+    viewer.sound.update_listener(state);
     std::array<RaceAudio::Vehicle, 7> remote{};
     std::size_t count{};
     if (viewer.sound.available()) {
@@ -214,7 +221,6 @@ void OriginalDrive::step(const simulation::OriginalVehicleState &state,
     viewer.sound.update_vehicles(
         {&state, viewer.vehicle.model, drive.vehicle_parameters.nominal_speed},
         std::span(remote).first(count));
-    drive.ingest_skid_emissions(marks);
 }
 
 } // namespace mcr::app::race

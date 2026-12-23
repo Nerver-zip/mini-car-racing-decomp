@@ -1,5 +1,7 @@
 #pragma once
 
+#include "mcr/simulation/extended.hpp"
+
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -21,10 +23,10 @@ namespace mcr::simulation {
             !std::isfinite(source_vector[axis])) {
             return std::nullopt;
         }
-        const long double value =
-            static_cast<long double>(position[axis]) -
-            static_cast<long double>(source_vector[axis]) *
-                static_cast<long double>(camera_center);
+        const Extended value =
+            static_cast<Extended>(position[axis]) -
+            static_cast<Extended>(source_vector[axis]) *
+                static_cast<Extended>(camera_center);
         anchor[axis] = static_cast<float>(value);
         if (!std::isfinite(anchor[axis])) return std::nullopt;
     }

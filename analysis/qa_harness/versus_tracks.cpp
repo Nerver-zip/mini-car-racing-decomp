@@ -11,6 +11,8 @@
 #include "versus_setup.hpp"
 #include "mcr/simulation/championship_restore.hpp"
 #include "mcr/app/championship_session.hpp"
+#include "mcr/lan/checkpoint.hpp"
+#include "mcr/simulation/deterministic_math.hpp"
 #include "mcr/app/frontend_profile.hpp"
 #include "mcr/app/frontend_navigation.hpp"
 #include "mcr/app/race_session.hpp"
@@ -22,6 +24,7 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -85,6 +88,9 @@ struct Options {
     std::filesystem::path league_record;
     bool whole_season{};
     bool lan_pilot{};
+    bool shared_math{};
+    std::uint32_t resume_check{};
+    std::filesystem::path digests;
     std::optional<std::size_t> retire_slot;
     bool stock{};
     bool trace_direction{};
@@ -137,6 +143,12 @@ struct Options {
             options.whole_season = arg == "--record-season";
         } else if (arg == "--lan-pilot") {
             options.lan_pilot = true;
+        } else if (arg == "--shared-math") {
+            options.shared_math = true;
+        } else if (arg == "--resume-check") {
+            options.resume_check = parse_u32(value("--resume-check"), "resume interval");
+        } else if (arg == "--digests") {
+            options.digests = value("--digests");
         } else if (arg == "--retire-slot") {
             options.retire_slot = parse_size(value("--retire-slot"), "profile slot");
         } else if (arg == "--cancel-after") {
@@ -223,7 +235,7 @@ struct Options {
                          "[--lan-pilot [--retire-slot N]] [--record-promotions NEW_DIR] "
                          "[--load-promotion PROFILE] "
                          "[--record-league PATH | --record-season PATH] [--cancel-after UPDATES] "
-                         "[--stock] [--ledger PATH] "
+                         "[--stock] [--ledger PATH] [--shared-math] [--digests PATH] [--resume-check TICKS] "
                          "[--championship | --season | --local-season 1..4] [--trade-at-moon 1..7] "
                          "[--computers 0..7] [--max-ticks N] [--difficulty easy|medium|hard] "
                          "[--seed N] [--pilot-profile 0..63] [--pilot-start TICK] "
@@ -526,6 +538,20 @@ void read_cpu_command(std::istream& stream, int tick, std::size_t row, RaceReque
     if (const auto control = options.profile_control)
         grid[control->row].controller = original_cpu_parameters(control->profile, difficulty).value();
     RaceDrivers race(world, std::span(grid).first(participants), navigation);
+    // A second race over the same grid takes over the first one's state every
+    // few ticks and must then reach every following state on its own.
+    std::optional<RaceDrivers> twin;
+    std::chrono::nanoseconds adopting{};
+    std::uint32_t adoptions{};
+    if (options.resume_check) twin.emplace(world, std::span(grid).first(participants), navigation);
+    // One line per update: tick, the LAN peers' digest of the whole state, then
+    // the position of every car. Two processors must write the same file.
+    std::ofstream digests;
+    if (!options.digests.empty()) {
+        digests.open(options.digests, std::ios::out | std::ios::app | std::ios::binary);
+        if (!digests) throw std::runtime_error("cannot open digest file");
+        digests << "course " << course_id << '\n' << std::hexfloat;
+    }
     if (trace_setup) std::cout << std::setprecision(17);
     if (trace_setup) {
         for (const auto& draw : provisional) qa::emit_setup_draw(draw);
@@ -619,9 +645,34 @@ void read_cpu_command(std::istream& stream, int tick, std::size_t row, RaceReque
                 if (pilots[i]) summary.input_masks.at(seat_for_row[i]).push_back(held_keys[i]);
         if (options.trace_finish) qa::emit_versus_finish(tick, race);
         const auto places = ledger ? qa::circuit_places(race) : qa::CircuitGrid{};
+        if (twin && tick >= 0 && tick % static_cast<int>(options.resume_check) == 0) {
+            const auto begin = std::chrono::steady_clock::now();
+            twin->resume_from(race);
+            adopting += std::chrono::steady_clock::now() - begin;
+            ++adoptions;
+        }
         const auto collisions = race.step(std::span(requests).first(participants));
-        if (options.lan_pilot)
+        if (twin && tick >= 0) {
+            const auto repeated = twin->step(std::span(requests).first(participants));
+            lan::Checkpoint expected, actual;
+            expected.circuit(race);
+            expected.contacts(collisions);
+            actual.circuit(*twin);
+            actual.contacts(repeated);
+            if (expected.digest() != actual.digest())
+                throw std::runtime_error("resumed race diverged at tick " + std::to_string(tick));
+        }
+        if (options.lan_pilot || digests.is_open())
             race.publish_render_anchors();
+        if (digests.is_open()) {
+            lan::Checkpoint check;
+            check.circuit(race);
+            check.contacts(collisions);
+            digests << tick << ' ' << std::hex << check.digest() << std::dec;
+            for (std::size_t i = 0; i < participants; ++i)
+                digests << ' ' << race.car(i).pos_x << ' ' << race.car(i).pos_y;
+            digests << '\n';
+        }
         if (options.profile_control && !control_finish && race.results().place(options.profile_control->row))
             control_finish = tick;
         if (ledger && tick >= 0) {
@@ -707,6 +758,9 @@ void read_cpu_command(std::istream& stream, int tick, std::size_t row, RaceReque
         for (const auto& [standing, award] : race.circuit_results(campaign->starts))
             launch->record.circuit_finish.push_back({standing.participant, award, "CPU"});
     }
+    if (adoptions)
+        std::cerr << "resumed " << adoptions << " times, "
+                  << adopting.count() / adoptions / 1000 << " us each\n";
     summary.human_finished = race.results().place(first_human).has_value();
     summary.human_place = race.results().place(first_human).value_or(0U);
     for (std::size_t i = 0; i < participants; ++i) {
@@ -1036,6 +1090,9 @@ int main(int argc, char** argv) try {
     }
     const auto options = parse_options(argc, argv);
     DatReader dat(options.dat_path);
+    std::optional<dmath::PortableTrigonometry> shared;
+    if (options.shared_math) shared.emplace();
+    if (!options.digests.empty()) std::ofstream(options.digests, std::ios::trunc);
     if (options.season) {
         const bool passed = run_season(dat, options);
         if (!options.emit_input && !options.sample_direction &&

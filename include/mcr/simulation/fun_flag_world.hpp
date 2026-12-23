@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mcr/simulation/binding.hpp"
 #include "mcr/simulation/course_segment_crossing.hpp"
 #include "mcr/simulation/fun_mode_session.hpp"
 #include "mcr/simulation/fun_refill_placement.hpp"
@@ -82,9 +83,9 @@ private:
     std::optional<FunCaptureLine> capture_line_;
     std::uint32_t initial_seed_{};
     std::uint32_t rng_state_{};
-    std::uint32_t* shared_rng_{};
+    Binding<std::uint32_t> shared_rng_{};
     PickupObserver observer_{};
-    FunObjectClock* object_clock_{};
+    Binding<FunObjectClock> object_clock_{};
     std::optional<FunObjectClock::Handle> flag_slot_;
     bool allocation_evicted_{};
     std::optional<FunObjectiveCandidate> ground_flag_;

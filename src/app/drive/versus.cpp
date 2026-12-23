@@ -27,10 +27,6 @@ std::size_t active_local_row(const simulation::VehicleFleet &race,
 } // namespace
 
 void DriveLoop::publish_versus() {
-    const auto local_row = active_local_row(*versus, race.options.championship_inputs);
-    race.state = versus->car(local_row);
-    // RaceDrivers already submitted this driver's barrier cue with the fleet.
-    race.state.barrier_sound_this_tick = false;
     // The just-completed coordinator step is -1 on initialization. Preserve
     // command bits so a frontend replay can be compared without rounding.
     if (log_versus && std::getenv("MCR_QA_VERSUS_COSMETICS")) {
@@ -89,9 +85,17 @@ void DriveLoop::publish_versus() {
             }
         }
     }
-    if (race.callbacks.on_session) race.callbacks.on_session(versus->session(local_row));
-    if (race.callbacks.on_versus) race.callbacks.on_versus(*versus);
-    publish_objects(*versus, local_row);
+    show(*versus);
+}
+
+void DriveLoop::show(const simulation::RaceDrivers &grid) {
+    const auto local_row = active_local_row(grid, race.options.championship_inputs);
+    race.state = grid.car(local_row);
+    // RaceDrivers already submitted this driver's barrier cue with the fleet.
+    race.state.barrier_sound_this_tick = false;
+    if (race.callbacks.on_session) race.callbacks.on_session(grid.session(local_row));
+    if (race.callbacks.on_versus) race.callbacks.on_versus(grid);
+    publish_objects(grid, local_row);
 }
 
 void DriveLoop::publish_objects(const simulation::VehicleFleet &grid, std::size_t local_row) {
@@ -189,14 +193,14 @@ void DriveLoop::grid_effects(const simulation::VehicleFleet &grid) {
         race.emp_impacts.add_mine_start(attachment.victim, attachment.layer);
     race.laser_impacts.step();
     race.emp_impacts.step();
-    if (race.callbacks.on_fun_combat_cues && !grid.cues().empty())
+    if (race.callbacks.on_fun_combat_cues && !catching_up && !grid.cues().empty())
         race.callbacks.on_fun_combat_cues(grid.cues());
 }
 
 void DriveLoop::start_arena() {
     auto &record = *race.options.network_race;
     arena.emplace(race.context.collision_world, race.options.versus_grid, *record.fun_session,
-                  std::move(race.options.fun_world), record.arena_rng, &race.cosmetic_rng);
+                  race.options.fun_world, record.arena_rng, &race.cosmetic_rng);
     for (auto &request : race_inputs)
         request.network = true;
     contacts = arena->step(std::span(race_inputs).first(arena->size()));
@@ -207,19 +211,23 @@ void DriveLoop::start_arena() {
 }
 
 void DriveLoop::publish_arena() {
-    const auto local = active_local_row(*arena, race.options.championship_inputs);
-    race.state = arena->car(local);
-    race.state.barrier_sound_this_tick = false;
-    publish_objects(*arena, local);
-    if (race.callbacks.on_fun_world && arena->flags())
-        race.callbacks.on_fun_world(*arena->flags());
-    if (race.callbacks.on_fun_session)
-        race.callbacks.on_fun_session(arena->session());
+    show(*arena);
     if (race.callbacks.on_fun_score_event)
         for (auto event : arena->score_events())
             race.callbacks.on_fun_score_event(event, arena->tick() - 1);
+}
+
+void DriveLoop::show(const simulation::FunDrivers &grid) {
+    const auto local = active_local_row(grid, race.options.championship_inputs);
+    race.state = grid.car(local);
+    race.state.barrier_sound_this_tick = false;
+    publish_objects(grid, local);
+    if (race.callbacks.on_fun_world && grid.flags())
+        race.callbacks.on_fun_world(*grid.flags());
+    if (race.callbacks.on_fun_session)
+        race.callbacks.on_fun_session(grid.session());
     if (race.callbacks.on_arena)
-        race.callbacks.on_arena(*arena);
+        race.callbacks.on_arena(grid);
 }
 
 } // namespace mcr::app::drive

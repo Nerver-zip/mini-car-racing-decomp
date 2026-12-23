@@ -56,8 +56,8 @@ RaceDriverSetup make_fleet_vehicle(const formats::AsphaltDuellCoursePayloadView 
 
 VehicleFleet::VehicleFleet(const CourseCollisionWorld &world, std::span<const RaceDriverSetup> grid,
                            FunCosmeticRng *cosmetics)
-    : world_(world), cosmetics_(cosmetics ? *cosmetics : local_cosmetics_),
-      rear_(world.world_half_extent(), &cosmetics_.state()),
+    : world_(world), cosmetics_(cosmetics ? cosmetics : &local_cosmetics_),
+      rear_(world.world_half_extent(), &cosmetics_->state()),
       pickups_(world_, &rear_.object_clock()), attribution_(grid.size()) {
     if (grid.empty() || grid.size() > 8)
         throw std::invalid_argument("invalid race roster");
@@ -97,6 +97,38 @@ VehicleFleet::VehicleFleet(const CourseCollisionWorld &world, std::span<const Ra
     }
 }
 
+void VehicleFleet::silence() noexcept {
+    for (auto &car : cars_) {
+        car.barrier_sound_this_tick = false;
+        car.collision_spark_this_tick = false;
+        car.hazard_sound_count = 0;
+    }
+}
+
+VehicleFleet::Pose VehicleFleet::pose(std::size_t i) const {
+    const auto &car = cars_.at(i);
+    return {car.pos_x, car.pos_y, car.pos_z, car.yaw, car.forward_x, car.forward_y};
+}
+
+void VehicleFleet::place(std::size_t i, const Pose &pose) {
+    auto &car = cars_.at(i);
+    car.pos_x = pose.x;
+    car.pos_y = pose.y;
+    car.pos_z = pose.z;
+    car.yaw = pose.yaw;
+    car.forward_x = pose.forward_x;
+    car.forward_y = pose.forward_y;
+}
+
+void VehicleFleet::adopt_streams(const VehicleFleet &other) {
+    cosmetics_->state() = other.cosmetics_->state_value();
+    for (std::size_t i = 0; i < updates_.size(); ++i) {
+        updates_[i].input = other.updates_[i].input;
+        updates_[i].motion = other.updates_[i].motion;
+        updates_[i].poll = other.updates_[i].poll;
+    }
+}
+
 std::array<formats::AsphaltDuellCoursePoint, 8> VehicleFleet::positions() const {
     std::array<formats::AsphaltDuellCoursePoint, 8> positions{};
     for (std::size_t i = 0; i < size(); ++i)
@@ -105,7 +137,7 @@ std::array<formats::AsphaltDuellCoursePoint, 8> VehicleFleet::positions() const 
 }
 
 void VehicleFleet::place_course_objects() {
-    if (!course_objects_.allocate(world_.hazards(), rear_.object_clock(), cosmetics_.state()))
+    if (!course_objects_.allocate(world_.hazards(), rear_.object_clock(), cosmetics_->state()))
         throw std::runtime_error("Race static object allocation refused");
     course_objects_.apply(world_, rear_.object_clock());
     objects_initialized_ = true;
@@ -172,7 +204,7 @@ void VehicleFleet::update_equipment(OriginalSmokePool *smoke, FunModeSession *fu
     impacts_.add(manager.hits());
     impacts_.add_terrain(manager.expired());
     emit_ordered_projectile_cues(&cues_, manager.cue_requests(), tick_);
-    resolve_projectile_cue_sounds(cues_, cosmetics_.state());
+    resolve_projectile_cue_sounds(cues_, cosmetics_->state());
     collected_ = {};
     if (objects_initialized_ || !rear_.mines().empty()) {
         const auto entries =
@@ -220,7 +252,7 @@ FunVehicleCollisionReport VehicleFleet::move_and_interact(OriginalSmokePool *smo
     if (smoke && tick_ == 0)
         smoke->start_versus(size());
     auto report = step_fun_vehicles(world_, updates_, true, attribution_, nullptr, nullptr,
-                                    &cosmetics_.state());
+                                    &cosmetics_->state());
     cues_.clear();
     // FUN_004201b0, 0x420344..72. Barrier sparks are world records
     // with the depth flag clear, before the equipment and burst passes.
@@ -298,9 +330,9 @@ void VehicleFleet::advance_effects(SkidMarkPool *marks, OriginalSmokePool *smoke
             if (car.car_active) {
                 for (const auto &segment : segments)
                     if (segment.participant_index == car.fun_self_index)
-                        emit_skid(segment, cosmetics_.state());
+                        emit_skid(segment, cosmetics_->state());
             }
-            car.step_damage_smoke(&cosmetics_.state());
+            car.step_damage_smoke(&cosmetics_->state());
         }
         impacts_.step();
     }

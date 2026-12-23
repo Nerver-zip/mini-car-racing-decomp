@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mcr/simulation/binding.hpp"
 #include "mcr/simulation/fun_refill.hpp"
 #include "mcr/simulation/fun_initial_pickups.hpp"
 #include "mcr/simulation/fun_low_health_latch.hpp"
@@ -42,7 +43,7 @@ public:
         FunRefillState& equipment;
     };
     explicit FunRefillWorld(const CourseCollisionWorld& course, FunObjectClock* clock = nullptr)
-        : course_(course), clock_(clock ? clock : &local_clock_) {}
+        : course_(&course), clock_(clock ? clock : &local_clock_) {}
 
     void reset() {
         for (const auto& item : objects_) clock_->release(item.pool_slot, item.creation_order);
@@ -60,7 +61,7 @@ public:
         reset();
         if (count > 600U) count = 600U;
         for (std::size_t i = 0; i < count; ++i) {
-            if (auto item = place_fun_refill(course_, cars, rng))
+            if (auto item = place_fun_refill(*course_, cars, rng))
                 add_item({*item, 10U});
         }
     }
@@ -68,7 +69,7 @@ public:
     void initialize_original(std::span<const formats::AsphaltDuellCoursePoint> cars,
                              std::uint32_t& rng, bool keep_flag, PickupObserver observer = {}) {
         reset();
-        auto initial = initial_fun_pickups(course_, cars, rng, keep_flag, observer);
+        auto initial = initial_fun_pickups(*course_, cars, rng, keep_flag, observer);
         for (auto& item : initial) add_item(std::move(item));
     }
 
@@ -77,7 +78,7 @@ public:
     void initialize_versus(std::span<const formats::AsphaltDuellCoursePoint> cars,
                            std::uint32_t& rng, PickupObserver observer = {}) {
         reset();
-        auto initial = initial_fun_pickups(course_, cars, rng, false, observer, true);
+        auto initial = initial_fun_pickups(*course_, cars, rng, false, observer, true);
         for (auto& item : initial) add_item(std::move(item));
     }
 
@@ -130,7 +131,7 @@ public:
         std::vector<std::size_t> ordered;
         ordered.reserve(objects_.size());
         for (std::size_t i = objects_.size(); i > 0; --i) ordered.push_back(i - 1U);
-        const float half_extent = course_.world_half_extent();
+        const float half_extent = course_->world_half_extent();
         std::stable_sort(ordered.begin(), ordered.end(), [&](std::size_t a, std::size_t b) {
             return fun_object_bucket_index(objects_[a].placement.position.x, half_extent) <
                    fun_object_bucket_index(objects_[b].placement.position.x, half_extent);
@@ -164,7 +165,7 @@ public:
              {std::pair{std::uint8_t{9}, collected.armor},
               std::pair{std::uint8_t{10}, collected.ammo}}) {
             for (std::size_t i = 0; i < count; ++i) {
-                if (auto item = place_fun_refill(course_, cars, rng, observer)) {
+                if (auto item = place_fun_refill(*course_, cars, rng, observer)) {
                     if (add_item({*item, definition})) spawned.push_back(*item);
                 }
             }
@@ -208,9 +209,9 @@ private:
         objects_.push_back(std::move(item));
         return true;
     }
-    const CourseCollisionWorld& course_;
+    Binding<const CourseCollisionWorld> course_;
     FunObjectClock local_clock_{};
-    FunObjectClock* clock_;
+    Binding<FunObjectClock> clock_;
     mutable std::vector<FunInitialPickup> objects_;
     std::size_t armor_collected_{};
 };

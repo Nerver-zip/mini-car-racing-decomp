@@ -103,9 +103,11 @@ share a keyboard.
   because the connection is neither encrypted nor authenticated.
 
 Both computers in a LAN race must compute exactly the same simulation. The game
-checks this first and refuses a pair that differs. At the moment **an Intel and
-an AMD processor cannot race each other**, because they round some
-trigonometry differently ([why](analysis/evidence/MCR-18-DETERMINISM.md)).
+checks this first and refuses a pair that differs. Intel and AMD processors use
+the same arithmetic in LAN races and can join each other; automated tests
+compare it, but a race between two such computers has not been tried yet
+([details](analysis/evidence/LAN-PORTABILITY.md)). If one computer stalls or
+loses its connection for a moment, the others keep racing.
 
 ## Enhanced
 

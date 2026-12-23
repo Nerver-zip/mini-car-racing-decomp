@@ -1,6 +1,7 @@
 #include "lan_trace.hpp"
 #include "mcr/app/frontend_profile.hpp"
 
+#include <algorithm>
 #include <bit>
 #include <charconv>
 #include <cstdlib>
@@ -12,7 +13,7 @@ namespace {
 std::uint32_t bits(float v) { return std::bit_cast<std::uint32_t>(v); }
 std::uint64_t bits(double v) { return std::bit_cast<std::uint64_t>(v); }
 
-// MCRJ2: three integers per participant row: wire flags (actions, retain
+// MCRJ2 and 3: three integers per participant row: wire flags (actions, retain
 // in bit 7), steering and throttle in [-1024, 1024].
 void commands(std::ostream &out, const lan::Commands &rows) {
     for (const auto &c : rows)
@@ -27,7 +28,7 @@ LanTrace::LanTrace(const FrontendRaceRecord &record) {
         log_.open(path, std::ios::app | std::ios::binary);
         if (!log_)
             throw std::runtime_error("cannot create LAN journal");
-        log_ << "MCRJ2 " << r.round << ' ' << r.peer << ' ' << r.setup.seed << ' '
+        log_ << "MCRJ3 " << r.round << ' ' << r.peer << ' ' << r.setup.seed << ' '
              << +r.setup.course << ' ' << static_cast<int>(r.setup.settings.mode) << ' '
              << network_setup_digest(record);
         for (auto owner : record.local_inputs)
@@ -111,6 +112,9 @@ LanTrace::LanTrace(const FrontendRaceRecord &record) {
         frame_interval = std::chrono::nanoseconds(1000000000 / rate);
     }
     fast = std::getenv("MCR_LAN_FAST") != nullptr;
+    strict = fast || std::ranges::any_of(scripts_, [](const auto &s) { return !s.empty(); });
+    if (const char *text = std::getenv("MCR_LAN_STRICT"))
+        strict = std::string_view(text) != "0";
 }
 
 std::int64_t LanTrace::elapsed() const {
@@ -227,7 +231,7 @@ void LanTrace::offered(std::uint32_t tick, const lan::Commands &rows) {
 void LanTrace::consumed(const lan::Bundle &bundle, std::int64_t blocked_us) {
     if (log_.is_open()) {
         commands(log_ << "W " << bundle.input.tick << ' ' << elapsed() << ' ' << blocked_us << ' '
-                      << +bundle.surrendered,
+                      << +bundle.surrendered << ' ' << +bundle.substituted,
                  bundle.input.commands);
         log_.flush();
     }

@@ -43,9 +43,13 @@ unified across Time Trial, Solo Fun, Versus, 1P Championship (including
 surviving non-zero seats), split-screen, and LAN using exact `0x3fc90fda`,
 subject paint RGB565 color, viewport-local bounds, 120 Hz alpha decay, and
 pre-HUD compositing (22/22 Unicorn x86 poses, 0 mismatches); see
-[INDICATOR-ARROW-FIDELITY.md](../analysis/evidence/INDICATOR-ARROW-FIDELITY.md). LAN [protocol 3](../formats/NATIVE-LAN.md)
+[INDICATOR-ARROW-FIDELITY.md](../analysis/evidence/INDICATOR-ARROW-FIDELITY.md). LAN [protocol 4](../formats/NATIVE-LAN.md)
 carries quantized analog commands and refuses another game version at
-Hello. The 0.3.0 launcher updates to 0.4.0 by itself; launcher 0.4.0 restores
+Hello. Its races use one arithmetic on Intel, AMD and ARM64, the host's clock
+runs on its own thread and fills in missing commands, and a guest that is cut
+off predicts for up to two seconds
+([measurements](../analysis/evidence/LAN-PORTABILITY.md)). Not yet tried: a race
+between Intel and AMD hardware. The 0.3.0 launcher updates to 0.4.0 by itself; launcher 0.4.0 restores
 the feature list that the 0.3.0 installer drops. Release notes are generated
 from the history by `packaging/release-notes.py`, and the signed feed links
 each offer to its GitHub release page (*What's new*). See the
@@ -55,7 +59,7 @@ each offer to its GitHub release page (*What's new*). See the
 before the 0.4.0 tag: native Windows checks, the release-time update
 check from the real 0.3.0 download on the experimental channel
 ([RELEASING.md](RELEASING.md#updates-from-the-previous-release)), and the
-original-replay LAN comparison for protocol 3, which needs a verified
+original-replay LAN comparison since protocol 3, which needs a verified
 original paired capture that this checkout lacks. The capture runner also
 needs the disc image mounted read-only at `/mnt/asphalt`, which takes root
 on this host.
@@ -88,15 +92,10 @@ The simulation no longer calls the C library for transcendental functions:
 [deterministic math](../include/mcr/simulation/deterministic_math.hpp) makes
 Linux and Windows builds agree bit for bit
 ([determinism note](../analysis/evidence/MCR-18-DETERMINISM.md), deviation
-D-54). Long double still runs the original's x87 instructions on x86. LAN
-protocol 2 admits only builds with the same arithmetic fingerprint, so ARM64
-cannot join an x86 session, and Intel and AMD CPUs, whose x87 `FCOS` differs
-in the last extended bit, cannot join each other (measured in CI). The
+D-54). Offline play still runs the original's x87 instructions on x86. The
 certification suite passed 148 of 148 cases with `certified=true`. The
 [MCR-18 report](MCR-18-DESKTOP-REPORT.md) lists what ran where; its portable
-packages are replaced by the MCR-19 downloads. Open items: Intel–AMD
-cross-play, an Android device, and x87 emulation if ARM64 is to join x86
-sessions. Test runs must never reach the host's sound server. Two Wine peers
+packages are replaced by the MCR-19 downloads. Open item: an Android device. Test runs must never reach the host's sound server. Two Wine peers
 need separate prefixes (`docs/QA-HARNESS.md`, Windows peers under Wine).
 
 **MCR-17 (car graphics parity) is merged (PR #29).** All three
@@ -221,7 +220,7 @@ python3 analysis/scripts/mcr_preservation_audit.py --check
 
 - [CI](CI.md) runs on GitHub-hosted Linux (Ubuntu 26.04, Fedora 43) and
   Windows runners, builds both desktop packages and requires one arithmetic
-  fingerprint on every x86-64 build. Draft PRs skip remote CI.
+  fingerprint and one race digest on every build, whatever the CPU vendor. Draft PRs skip remote CI.
 - For covered simulation state, follow the [oracle procedure](QA-HARNESS.md#differential-state-oracle).
   Use verified local originals when only C++ changes. Recapture when the
   protocol, inputs or shim change. The [opponent handoff](QA-OPPONENT-READINESS.md)

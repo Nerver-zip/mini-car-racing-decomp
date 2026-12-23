@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mcr/simulation/binding.hpp"
 #include "mcr/simulation/fun_damage.hpp"
 
 #include <algorithm>
@@ -81,7 +82,7 @@ private:
         car.pos_z += static_cast<double>(0.2F);
     }
     OriginalVehicleState initial_;
-    const CourseCollisionWorld* world_;
+    Binding<const CourseCollisionWorld> world_;
     std::optional<std::size_t> last_face_;
     std::int32_t last_face_id_{-1};
 };

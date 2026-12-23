@@ -276,6 +276,7 @@ Intel fingerprint.
   `cmd` (expect the fingerprint of your CPU vendor above), play a
   Versus race, change Options, restart. Then host and join a LAN race
   with a Linux machine of the same CPU vendor in both directions.
-- **Intel with AMD**: the two vendors' fingerprints differ, so such
-  machines cannot play each other over the LAN. Same-vendor pairs can.
+- **Intel with AMD**: at the time of this report the two vendors'
+  fingerprints differed and such machines could not play each other.
+  Protocol 4 [changed this](../analysis/evidence/LAN-PORTABILITY.md).
 - **Android devices**: only qemu.

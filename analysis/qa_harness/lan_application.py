@@ -92,6 +92,8 @@ def run(args, endpoints):
                 spec, delay=delay, exe=str(executable.resolve()), index=index, interface=interface, fast=args.fast,
                 pause_at=getattr(args, "pause_at", None) if not index else None,
                 ending=args.case == "season",
+                timing=args.case == "faults",
+                faults=(args.guest_faults if index else args.host_faults),
                 inputs=args.commands[index] if args.case in ("replay", "season", "promotion") else "",
                 gamepad=str(args.host_gamepad.resolve()) if args.host_gamepad and not index else "",
                 analog=args.host_analog,
@@ -146,6 +148,10 @@ def run(args, endpoints):
             meta["races"] = play(peers, args)
         elif args.case == "shop":
             shop(peers[0], peers[1:], args.computers)
+        elif args.case == "faults":
+            from .lan_scenarios import interrupted
+            meta["faults"] = [args.host_faults, args.guest_faults]
+            meta["races"], meta["sections"], meta["violations"] = interrupted(peers[0], peers[1], args)
         else:
             meta["races"] = circuit(peers[0], peers[1:], args)
         meta["transport"] = []
@@ -191,10 +197,14 @@ def main():
     parser.add_argument("--swap", action="store_true")
     parser.add_argument("--screens", help="one WxH per peer, for example 1366x768,1600x1200: "
                         "the games then run borderless on screens of these sizes")
-    parser.add_argument("--case", choices=["lobby", "admission", "incompatible", "release", "shop", "versus", "grid", "replay", "recovery", "fun", "season", "promotion", "championship", "loss"], default="lobby")
+    parser.add_argument("--case", choices=["lobby", "admission", "incompatible", "release", "shop", "versus", "grid", "replay", "recovery", "fun", "season", "promotion", "championship", "loss", "faults"], default="lobby")
     parser.add_argument("--at", choices=["lobby", "garage", "loading", "race", "settlement"],
                         default="settlement")
     parser.add_argument("--actor", choices=["guest", "host"], default="guest")
+    parser.add_argument("--host-faults", default="", help="faults case: see lan_probe.hpp, or 'all'")
+    parser.add_argument("--guest-faults", default="", help="faults case: the same on the guest")
+    parser.add_argument("--observe", action="store_true",
+                        help="faults case: report limits that were exceeded without failing")
     parser.add_argument("--fault", choices=["leave", "kill", "hang", "kick"], default="leave")
     parser.add_argument("--route", choices=["death", "capture", "keep"], default="death")
     parser.add_argument("--handoff", action="store_true", help="retire the first Keep carrier")
@@ -213,6 +223,11 @@ def main():
     if args.host_gamepad and (args.case != "grid" or args.wine in ("host", "both") or
                               not args.host_gamepad.is_file()):
         parser.error("--host-gamepad needs a built virtual-gamepad.so and a native Linux grid host")
+    from .lan_faults import SCHEDULE
+    args.host_faults = args.host_faults.replace("all", SCHEDULE)
+    args.guest_faults = args.guest_faults.replace("all", SCHEDULE)
+    if args.case == "faults" and (args.seats != "11" or args.fast):
+        parser.error("faults needs two live drivers")
     args.target = int(args.actor == "guest")
     if args.case == "recovery":
         if len(args.seats) != 2 or args.computers:

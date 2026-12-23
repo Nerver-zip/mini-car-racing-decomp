@@ -113,9 +113,10 @@ void NetworkGame::choose(State &state) {
 
 void NetworkGame::browse(State &state) {
     menu.enter(state);
-    // A port can run the codec, replay and transport tests before enabling
-    // lockstep in the frontend. Enabled: Linux and Windows x86-64 (MCR-16,
-    // MCR-18). The arithmetic fingerprint still refuses mismatched peers.
+    // A port runs the arithmetic, replay and transport tests before it offers
+    // LAN here. Enabled: Linux and Windows on x86-64. ARM64 passes those tests
+    // under emulation only (LAN-PORTABILITY.md). The arithmetic fingerprint
+    // still refuses a peer that would compute another race.
 #if !(defined(__linux__) || defined(_WIN32)) || !defined(__x86_64__) || defined(__FAST_MATH__)
     stop(state, Reason::capabilities);
     state.lan.error = "LAN simulation unverified for this build.";

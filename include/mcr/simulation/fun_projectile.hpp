@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mcr/simulation/extended.hpp"
 #include "mcr/simulation/deterministic_math.hpp"
 #include "mcr/simulation/original_physics.hpp"
 
@@ -27,7 +28,7 @@ struct FunProjectileMotion {
 // 0x4533ad; MCR-13-PROJECTILE-SLOT-STATE.md section 8.1), so every x87
 // intermediate of the projectile routines is an IEEE double. Only DWORD stores
 // round to float. The native code therefore uses `double` for intermediates and
-// `float` at the same stores; `long double` (80-bit on x86 GCC/Clang) is wider
+// `float` at the same stores; `Extended` (64-bit significand) is wider
 // than the original and is not used here.
 //
 // FUN_00412ad0 0x412aea..0x412b17: the step stored by the edge routine. The
