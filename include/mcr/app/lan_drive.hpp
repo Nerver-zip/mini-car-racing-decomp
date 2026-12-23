@@ -3,9 +3,9 @@
 #include "mcr/app/native_original_drive_loop.hpp"
 #include "mcr/app/race_session.hpp"
 #include "mcr/lan/session.hpp"
+#include "mcr/render/frontend_steps.hpp"
 
 #include <functional>
-#include <span>
 
 namespace mcr::app {
 
@@ -14,7 +14,7 @@ namespace mcr::app {
 struct LanDrive {
     lan::Session &session;
     std::function<void()> pump;
-    std::function<NativeDrivePauseChoice(std::span<const std::uint16_t>)> panel;
+    std::function<NativeDrivePauseChoice(const render::FrontendBackdrop &)> panel;
 };
 
 // Service the same endpoint between synchronous DAT and GL operations.

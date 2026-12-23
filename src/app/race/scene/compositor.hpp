@@ -9,6 +9,10 @@
 
 namespace mcr::app::race {
 
+// Decode the HUD art of a race once, when it first needs any.
+void load_race_hud(DriveScene &drive);
+void load_race_minimap(DriveScene &drive);
+
 // One raster pass. The player can be frozen at the destruction pose
 // while the last stepped state still drives effects. Nothing here escapes
 // the call to compose().

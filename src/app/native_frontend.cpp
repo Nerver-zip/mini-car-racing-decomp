@@ -80,15 +80,16 @@ int run_native_frontend(const GameFiles &files, const std::filesystem::path &pro
     frontend::Screen screen(display);
     SDL_Window *window = screen.window();
     if (!screen.note().empty()) std::cerr << "mini-car-racing: " << screen.note() << '\n';
+    screen.enhance(enhancements.graphics, media);
     screen.show();
     if (ready) screen.on_first_picture([&] { ready(screen.placement()); });
     trace.log(window, "renderer-created");
-    const auto show_menu = [&](bool intro, FrontendPixels scene = {}) {
+    const auto show_menu = [&](bool intro, const render::FrontendBackdrop &scene = {}) {
         return frontend::Menu(screen, media, state, races, network,
                               capture_sequence_index, persist, enhancements, gamepad_service)
             .run(intro, scene);
     };
-    const auto panel = [&](FrontendPixels scene) {
+    const auto panel = [&](const render::FrontendBackdrop &scene) {
         // Reuse the real panel, text editing and keyboard/mouse navigation.
         // Restore the existing GL race context after the menu renderer yields.
         const auto context = SDL_GL_GetCurrentContext();

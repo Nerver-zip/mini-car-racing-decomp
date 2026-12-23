@@ -96,10 +96,20 @@ void present_race_canvas(render::NativeRenderer &renderer, const render::Fronten
     return canvas;
 }
 
-// Opaque upload: the RGB565 overlay path treats black as transparent.
+RaceBoxView classic_box_view(render::NativeRenderer &renderer) {
+    return {renderer.window(), capture_race_canvas(renderer),
+            // Opaque upload: the RGB565 overlay path treats black as transparent.
+            [&renderer](const render::FrontendCanvas &canvas) {
+                present_race_canvas(renderer, canvas);
+            },
+            [&renderer](float x, float y) {
+                const auto shown = renderer.presentation();
+                return render::to_logical(shown.output, shown.logical, x, y);
+            }};
+}
+
 [[nodiscard]] std::optional<int>
-run_race_dialog(render::NativeRenderer &renderer, std::span<const render::FrontendRect> buttons,
-                int focused, const render::FrontendCanvas &background,
+run_race_dialog(const RaceBoxView &view, std::span<const render::FrontendRect> buttons, int focused,
                 const std::function<void(render::FrontendCanvas &, int, int)> &draw,
                 const render::FrontendPointer &pointer, const RuntimeEnhancements *runtime,
                 platform::SdlGamepads *gamepads) {
@@ -120,21 +130,19 @@ run_race_dialog(render::NativeRenderer &renderer, std::span<const render::Fronte
         logged = state;
     };
     const auto present = [&] {
-        render::FrontendCanvas canvas = background;
+        render::FrontendCanvas canvas = view.background;
         log_state();
         draw(canvas, box.focused, box.pressed_look());
         if (mouse)
             render::draw_frontend_pointer(
                 canvas, pointer, mouse->first, mouse->second,
                 static_cast<unsigned>(SDL_GetTicks() / render::frontend_pointer_frame_ms));
-        present_race_canvas(renderer, canvas);
+        view.present(canvas);
     };
     // Window coordinates count points; the picture is placed in pixels.
     const auto hit_test = [&](float x, float y) -> int {
-        const auto shown = renderer.presentation();
-        const float density = SDL_GetWindowPixelDensity(renderer.window());
-        const auto point =
-            render::to_logical(shown.output, shown.logical, x * density, y * density);
+        const float density = SDL_GetWindowPixelDensity(view.window);
+        const auto point = view.locate(x * density, y * density);
         // The game's own pointer lives in the picture; the bars show the system's.
         (void)(point.inside ? SDL_HideCursor() : SDL_ShowCursor());
         if (!point.inside) {
@@ -196,7 +204,7 @@ run_race_dialog(render::NativeRenderer &renderer, std::span<const render::Fronte
                                  event.button.button == SDL_BUTTON_LEFT;
             // SDL can send a release when focus moves to another window.
             if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST ||
-                ((enter_up || left_up) && SDL_GetKeyboardFocus() != renderer.window())) {
+                ((enter_up || left_up) && SDL_GetKeyboardFocus() != view.window)) {
                 gamepad_focused = false;
                 navigation.reset();
                 box.cancel_presses();

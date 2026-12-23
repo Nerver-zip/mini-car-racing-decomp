@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -54,6 +55,9 @@ struct MinimapPoint {
 struct MinimapPixel {
     long x{};
     long y{};
+    // What the whole pixel leaves out, for renderers with smaller pixels.
+    double rest_x{};
+    double rest_y{};
 };
 
 [[nodiscard]] inline MinimapPixel course_minimap_marker_pixel(
@@ -62,12 +66,17 @@ struct MinimapPixel {
     const double c = std::cos(angle);
     const double s = std::sin(angle);
     constexpr long offset = 155 / 2 - 2;
-    long x = static_cast<long>((world_x * c - world_y * s) * world_scale + 0.5) + offset;
-    long y = static_cast<long>(-(world_x * s + world_y * c) * world_scale + 0.5) + offset;
+    const double exact_x = (world_x * c - world_y * s) * world_scale;
+    const double exact_y = -(world_x * s + world_y * c) * world_scale;
+    long x = static_cast<long>(exact_x + 0.5) + offset;
+    long y = static_cast<long>(exact_y + 0.5) + offset;
     if (x < 0) x = 0;
     if (y < 0) y = 0;
     else if (y > 480) y = 474;
-    return {x, y};
+    const auto rest = [](double exact, long whole) {
+        return std::clamp(exact + offset - static_cast<double>(whole), -0.5, 0.5);
+    };
+    return {x, y, rest(exact_x, x), rest(exact_y, y)};
 }
 
 } // namespace mcr::formats

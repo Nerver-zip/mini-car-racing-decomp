@@ -104,9 +104,8 @@ struct VehicleIndicator {
                 kVehicleIndicatorLocalVertices[i], fixed, origin);
     }
 
-    void composite(std::vector<std::uint16_t>& canvas, std::size_t canvas_width,
-                   const NativeRaceViewport& view, std::size_t visible_spans,
-                   std::uint16_t color) noexcept {
+    // Decide from what was just drawn whether the car needs its arrow.
+    void observe(const NativeRaceViewport& view, std::size_t visible_spans) noexcept {
         const std::int32_t view_offset_x_16 = ((640 - view.width) / 2) * 65536;
         // 0x42433e updates the mesh only when the subject drew no body spans.
         // 0x4218a1 can still draw the last mesh while its opacity decays.
@@ -117,6 +116,13 @@ struct VehicleIndicator {
             hidden = vehicle_indicator_bounds_visible(local, view.width, view.world_height);
             vertices = candidate;
         }
+    }
+
+    void composite(std::vector<std::uint16_t>& canvas, std::size_t canvas_width,
+                   const NativeRaceViewport& view, std::size_t visible_spans,
+                   std::uint16_t color) noexcept {
+        observe(view, visible_spans);
+        const std::int32_t view_offset_x_16 = ((640 - view.width) / 2) * 65536;
         if (alpha <= 0 || !vertices) return;
         const auto polygon = [&]<std::size_t N>(std::size_t start) {
             std::array<std::int32_t, N> x{}, y{};

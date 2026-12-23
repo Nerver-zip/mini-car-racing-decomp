@@ -135,28 +135,10 @@ void compose_vehicle_selector(Canvas &canvas, const FrontendComposeAssets &asset
         "Stallion. A little bit to fast..."};
     plate_label(canvas, font, descriptions[model], {7, 450, 626, 17});
 
-    const int width = assets.vehicle_preview_width;
-    const int height = assets.vehicle_preview_height;
-    if (width <= 0 || height <= 0 ||
-        assets.vehicle_preview.size() <
-            static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4U)
-        return;
     // Template control 0x51F (412,238,171,93); the original draws it 10
     // pixels lower (0x4022b2..0x4022df).
-    for (int y = 0; y < std::min(height, 93); ++y)
-        for (int x = 0; x < std::min(width, 171); ++x) {
-            const auto i = static_cast<std::size_t>(y * width + x) * 4U;
-            if (assets.vehicle_preview[i + 3U] < 128U) continue;
-            // The original writes only rasterized pixels, so the cleared
-            // black background must not cover the price plate below.
-            if ((assets.vehicle_preview[i] | assets.vehicle_preview[i + 1U] |
-                 assets.vehicle_preview[i + 2U]) == 0U)
-                continue;
-            canvas.put(412 + x, 248 + y,
-                       static_cast<std::uint16_t>(((assets.vehicle_preview[i] >> 3U) << 11U) |
-                                                  ((assets.vehicle_preview[i + 1U] >> 2U) << 5U) |
-                                                  (assets.vehicle_preview[i + 2U] >> 3U)));
-        }
+    canvas.cutout(assets.vehicle_preview, assets.vehicle_preview_width,
+                  assets.vehicle_preview_height, {412, 248, 171, 93});
 }
 
 } // namespace mcr::app::frontend::screens

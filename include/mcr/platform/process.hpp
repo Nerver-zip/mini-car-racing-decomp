@@ -33,6 +33,8 @@ class Process {
     [[nodiscard]] std::optional<int> wait_for(std::chrono::milliseconds limit);
     // Ask the program to stop, then end it if it does not within a second.
     void stop();
+    // End it at once, for programs that may be interrupted at any point.
+    void kill();
     [[nodiscard]] unsigned long id() const noexcept { return id_; }
 
   private:

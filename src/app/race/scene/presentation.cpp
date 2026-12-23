@@ -1,6 +1,7 @@
 #include "drive.hpp"
 #include "compositor.hpp"
 #include "projection.hpp"
+#include "race/hd/picture.hpp"
 
 #include "mcr/app/championship_viewports.hpp"
 #include "mcr/render/time_trial_hud.hpp"
@@ -12,6 +13,44 @@
 #include <iostream>
 
 namespace mcr::app::race {
+
+void DriveScene::adopt_view_hud(std::size_t subject_row, std::uint64_t rendered_tick) {
+    auto &view_hud = fleet.championship_view_states.at(subject_row);
+    hud.active = true;
+    hud.lamps = view_hud.lamps;
+    hud.lap = view_hud.lap;
+    hud.time_centis = view_hud.time_centis;
+    hud.health = view_hud.health;
+    hud.max_health = view_hud.max_health;
+    hud.explosion_age = view_hud.explosion_age;
+    hud.display_destroyed = view_hud.display_destroyed;
+    hud.fun_weapon_ids = view_hud.front_ids;
+    hud.fun_ammo = view_hud.front_ammo;
+    hud.fun_rear_id = view_hud.rear_id;
+    hud.fun_rear_ammo = view_hud.rear_ammo;
+    hud.fun_extra_id = view_hud.extra_id;
+    hud.fun_extra_ammo = view_hud.extra_ammo;
+    if (viewer.options.sandbox_course) {
+        hud.fun_score = view_hud.score;
+        hud.fun_banners = {};
+        hud.fun_banners.attack_bonus_ticks = view_hud.attack_bonus_ticks;
+        hud.fun_banners.attack_bonus_combo = view_hud.attack_bonus_combo;
+        hud.fun_banners.ammo_up_ticks = view_hud.ammo_ticks;
+        hud.fun_banners.armor_up_ticks = view_hud.armor_ticks;
+        hud.fun_banners.race_tick = static_cast<int>(rendered_tick);
+    }
+    hud.versus_banners = {};
+    hud.versus_banners.race_tick = static_cast<int>(rendered_tick);
+    hud.versus_banners.wrong_way = view_hud.wrong_way;
+    hud.versus_banners.false_start = view_hud.false_start;
+    hud.versus_banners.last_lap_ticks = view_hud.last_lap_ticks;
+    hud.versus_banners.lapping_bonus_ticks = view_hud.lapping_bonus_ticks;
+    hud.versus_banners.cash_ticks = view_hud.cash_ticks;
+    hud.versus_banners.armor_up_ticks = view_hud.armor_ticks;
+    hud.versus_banners.attack_bonus_ticks = view_hud.attack_bonus_ticks;
+    hud.versus_banners.attack_bonus_combo = view_hud.attack_bonus_combo;
+    fleet.player_rank = view_hud.rank;
+}
 
 void DriveScene::render_player_view(std::size_t subject_row,
                                     const app::ChampionshipViewportTarget &viewport,
@@ -92,41 +131,7 @@ void DriveScene::render_player_view(std::size_t subject_row,
             viewer.course.raster.pixels);
         viewport_subject_row = subject_row;
 
-        auto &view_hud = fleet.championship_view_states.at(subject_row);
-        hud.active = true;
-        hud.lamps = view_hud.lamps;
-        hud.lap = view_hud.lap;
-        hud.time_centis = view_hud.time_centis;
-        hud.health = view_hud.health;
-        hud.max_health = view_hud.max_health;
-        hud.explosion_age = view_hud.explosion_age;
-        hud.display_destroyed = view_hud.display_destroyed;
-        hud.fun_weapon_ids = view_hud.front_ids;
-        hud.fun_ammo = view_hud.front_ammo;
-        hud.fun_rear_id = view_hud.rear_id;
-        hud.fun_rear_ammo = view_hud.rear_ammo;
-        hud.fun_extra_id = view_hud.extra_id;
-        hud.fun_extra_ammo = view_hud.extra_ammo;
-        if (viewer.options.sandbox_course) {
-            hud.fun_score = view_hud.score;
-            hud.fun_banners = {};
-            hud.fun_banners.attack_bonus_ticks = view_hud.attack_bonus_ticks;
-            hud.fun_banners.attack_bonus_combo = view_hud.attack_bonus_combo;
-            hud.fun_banners.ammo_up_ticks = view_hud.ammo_ticks;
-            hud.fun_banners.armor_up_ticks = view_hud.armor_ticks;
-            hud.fun_banners.race_tick = static_cast<int>(rendered_tick);
-        }
-        hud.versus_banners = {};
-        hud.versus_banners.race_tick = static_cast<int>(rendered_tick);
-        hud.versus_banners.wrong_way = view_hud.wrong_way;
-        hud.versus_banners.false_start = view_hud.false_start;
-        hud.versus_banners.last_lap_ticks = view_hud.last_lap_ticks;
-        hud.versus_banners.lapping_bonus_ticks = view_hud.lapping_bonus_ticks;
-        hud.versus_banners.cash_ticks = view_hud.cash_ticks;
-        hud.versus_banners.armor_up_ticks = view_hud.armor_ticks;
-        hud.versus_banners.attack_bonus_ticks = view_hud.attack_bonus_ticks;
-        hud.versus_banners.attack_bonus_combo = view_hud.attack_bonus_combo;
-        fleet.player_rank = view_hud.rank;
+        adopt_view_hud(subject_row, rendered_tick);
 
         viewer.frame.race_viewport_height = viewport.world_height;
         viewer.frame.race_viewport = viewport;
@@ -164,6 +169,32 @@ void DriveScene::render_player_view(std::size_t subject_row,
 }
 
 void DriveScene::render_frame(std::uint64_t rendered_tick, bool present_frame) {
+    frame_times.begin();
+    if (picture) try {
+            picture->render(rendered_tick);
+        } catch (const std::exception &error) {
+            // The race goes on in the Classic picture.
+            std::cerr << "enhanced_graphics=off reason=" << error.what() << '\n';
+            const auto stepped = picture->stepped(), active = picture->active();
+            picture.reset();
+            if (!uses_player_views()) update_classic_scene(stepped, active);
+        }
+    if (picture) {
+        frame_times.drawn();
+        for (auto &capture : drive_captures) {
+            if (capture.captured || rendered_tick < capture.tick) continue;
+            int width{}, height{};
+            const auto pixels = picture->read(width, height);
+            write_ppm(capture.path, width, height, pixels);
+            capture.captured = true;
+            std::cout << "drive_capture=target_tick=" << capture.tick
+                      << " actual_tick=" << rendered_tick << " path=" << capture.path.string()
+                      << '\n';
+        }
+        if (present_frame) picture->present();
+        frame_times.shown();
+        return;
+    }
     viewer.fit_frame_to_window();
     const bool split = uses_player_views();
     if (split) {
@@ -176,6 +207,7 @@ void DriveScene::render_frame(std::uint64_t rendered_tick, bool present_frame) {
         update_versus_opponents();
         viewer.renderer.draw(viewer.camera, viewer.frame);
     }
+    frame_times.drawn();
     if (!split && std::getenv("MCR_DEBUG_ARROW_DUMP") != nullptr) {
         const auto vehicle_pixels = viewer.renderer.read_geometry_coverage_pixels(
             static_cast<int>(viewer.course.raster.width),
@@ -203,6 +235,7 @@ void DriveScene::render_frame(std::uint64_t rendered_tick, bool present_frame) {
                   << " actual_tick=" << rendered_tick << " path=" << capture.path.string() << '\n';
     }
     if (present_frame) viewer.renderer.present();
+    frame_times.shown();
 }
 
 void DriveScene::report_captures_and_timings() const {

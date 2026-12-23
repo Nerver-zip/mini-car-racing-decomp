@@ -3,6 +3,7 @@
 
 #include "mcr/app/enhancements.hpp"
 #include "mcr/core/version.hpp"
+#include "mcr/hd/screen.hpp"
 #include "mcr/launcher/semver.hpp"
 #include "mcr/launcher/version.hpp"
 #include "mcr/platform/desktop.hpp"
@@ -26,16 +27,6 @@ namespace {
 constexpr const char *menu_key = "mini-car-racing-launcher";
 constexpr const char *menu_name = "Mini Car Racing";
 
-std::string megabytes(std::uint64_t bytes) {
-    char text[32];
-    const double value = static_cast<double>(bytes) / (1024.0 * 1024.0);
-    if (value >= 1024 * 10)
-        std::snprintf(text, sizeof text, "%.0f GB", value / 1024);
-    else
-        std::snprintf(text, sizeof text, value < 10 ? "%.1f MB" : "%.0f MB", value);
-    return text;
-}
-
 std::string size_text(render::Extent size) {
     return std::to_string(size.width) + " x " + std::to_string(size.height);
 }
@@ -56,6 +47,16 @@ ImU32 tone(Notice::Kind kind) {
 }
 
 } // namespace
+
+std::string megabytes(std::uint64_t bytes) {
+    char text[32];
+    const double value = static_cast<double>(bytes) / (1024.0 * 1024.0);
+    if (value >= 1024)
+        std::snprintf(text, sizeof text, value < 1024 * 10 ? "%.1f GB" : "%.0f GB", value / 1024);
+    else
+        std::snprintf(text, sizeof text, value < 10 ? "%.1f MB" : "%.0f MB", value);
+    return text;
+}
 
 std::string Pages::page_name() const {
     if (model_.playing())
@@ -86,6 +87,8 @@ std::string Pages::page_name() const {
                                "saves", "repair",     "settings"};
     if (page_ == Page::experience && controllers_page_)
         return "controllers";
+    if (page_ == Page::experience && graphics_page_)
+        return "graphics";
     std::string name = names[static_cast<std::size_t>(page_)];
     if (page_ == Page::play && model_.start_state() != StartState::ready)
         name += "-damaged";
@@ -341,6 +344,7 @@ void Pages::rail(ImVec2 size, bool compact) {
         if (chosen) {
             if (controllers_page_)
                 close_controllers();
+            graphics_page_ = false;
             reset_scroll_ = true;
             focus_controller_link_ = false;
             page_ = page;
@@ -522,6 +526,13 @@ void Pages::status_line() {
     if (!display.monitor.empty())
         shown += " on " + display.monitor;
     fact("Picture", shown);
+    if (auto &artwork = model_.artwork(); artwork.task() == Artwork::Task::making) {
+        const auto &progress = artwork.progress();
+        fact("Artwork", progress.total ? "Making, " +
+                                             std::to_string(progress.done * 100U / progress.total) +
+                                             "% done"
+                                       : "Making");
+    }
     fact("Game data", state == StartState::damaged_data ? "Needs repair" : "Your copy is in place",
          state == StartState::damaged_data ? colors().bad : 0);
     std::string updates;
@@ -573,30 +584,23 @@ void Pages::home() {
                                       model_.enhancements.experience == app::Experience::enhanced &&
                                       !model_.supports_enhanced();
     const bool can_play = model_.can_play();
-    std::string detail;
+    // Only a reason why Play is off. The list below names version, experience and save.
+    const char *blocked = nullptr;
     if (!ready)
-        detail = "Repair it first";
+        blocked = "Repair it first";
     else if (!model_.launcher_problem().empty())
-        detail = "A newer launcher is needed";
+        blocked = "A newer launcher is needed";
     else if (enhanced_unavailable)
-        detail = "Enhanced needs a newer game version";
+        blocked = "Needs a newer game version";
     else if (!model_.save_choice_problem().empty())
-        detail = "Choose an experience first";
+        blocked = "Choose an experience first";
     else if (model_.shares_classic_progress() && !model_.supports_shared_progress())
-        detail = "This version cannot share Classic progress";
-    else {
-        // Name the save before launch, not only the experience.
-        detail = model_.enhancements.experience == app::Experience::classic
-                     ? "Classic · version "
-                     : (model_.shares_classic_progress() ? "Enhanced · Classic progress · version "
-                                                         : "Enhanced · version ");
-        detail += model_.installation()->record().game.active;
-    }
+        blocked = "Needs a newer game version";
     if (focus_ && ready) {
         ImGui::SetKeyboardFocusHere();
         focus_ = false;
     }
-    if (play_button("PLAY", detail.c_str(), can_play, {button_width_, button_height}))
+    if (play_button("PLAY", blocked, can_play, {button_width_, button_height}))
         model_.play();
     ImGui::SetCursorPos({left, hero + button_height * 0.38F + px(22)});
     ImGui::BeginChild("below", {area.x - 2 * left, 0},
@@ -643,7 +647,13 @@ void Pages::home() {
 
 void Pages::picture() {
     title("PICTURE");
-    paragraph("The game draws a 4:3 picture. Choose where it goes and how large it is.",
+    const auto runtime = app::resolve_enhancements(
+        model_.enhancements,
+        app::compatible_features(app::supported_features(), model_.supported_features()));
+    const bool wide = runtime.graphics.wide, native = runtime.graphics.native;
+    paragraph(wide ? "Enhanced fills wide windows and screens. Choose where the picture goes and "
+                     "how large it is."
+                   : "The game draws a 4:3 picture. Choose where it goes and how large it is.",
               colors().muted);
     auto &display = model_.display;
     const auto before = display;
@@ -702,7 +712,14 @@ void Pages::picture() {
         std::vector<std::string> names{"Standard"};
         std::vector<render::Extent> sizes{{}};
         std::string hidden;
-        for (const auto size : app::window_sizes) {
+        std::vector<render::Extent> offered(app::window_sizes.begin(), app::window_sizes.end());
+        // Also when a wide one is stored and Classic shows bars beside its picture.
+        if (wide || std::ranges::find(app::wide_window_sizes, display.resolution) !=
+                        app::wide_window_sizes.end())
+            offered.insert(offered.end(), app::wide_window_sizes.begin(),
+                           app::wide_window_sizes.end());
+        std::ranges::stable_sort(offered, {}, [](auto size) { return size.width * size.height; });
+        for (const auto size : offered) {
             if (!app::window_fits(size, monitor, frame)) {
                 hidden = hidden.empty() ? size_text(size) : hidden;
                 continue;
@@ -727,6 +744,11 @@ void Pages::picture() {
                           size_text(monitor.usable) + ".",
                       colors().muted);
     }
+    if (native)
+        paragraph("High resolution rendering uses every pixel of the picture, so the two choices "
+                  "below only apply without it.",
+                  colors().muted);
+    ImGui::BeginDisabled(native);
     field_label("Fit");
     constexpr std::array fits{"As large as possible", "Whole steps only"};
     int fit = display.output.scale == render::ScalePolicy::integer ? 1 : 0;
@@ -742,14 +764,15 @@ void Pages::picture() {
     int filter = display.output.sampling == render::Sampling::linear ? 1 : 0;
     if (choices("filter", filters.data(), 2, &filter))
         display.output.sampling = filter ? render::Sampling::linear : render::Sampling::nearest;
+    ImGui::EndDisabled();
 
     auto window = display.mode == app::WindowMode::borderless ? monitor.pixels
                   : display.resolution.empty() ? render::Extent{pixels(app::logical_frame.width),
                                                                 pixels(app::logical_frame.height)}
                   : app::window_fits(display.resolution, monitor, {})
                       ? display.resolution
-                      : app::largest_fitting_window(monitor, {});
-    const auto view = render::place_picture(app::logical_frame, window, display.output.scale);
+                      : app::largest_fitting_window(monitor, {}, display.resolution);
+    const auto view = hd::place_screen(window, wide, !native, display.output.scale).at;
     if (display != app::DisplaySettings{}) {
         ImGui::Dummy({0, px(6)});
         if (button("Use the standard picture"))

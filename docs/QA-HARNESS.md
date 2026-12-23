@@ -1763,6 +1763,42 @@ including refill. V2 prepared exports require `oracle-fun --pair-dir DIR
 prepared policy still checks the narrower paired fields. Its passing
 result does not establish the equivalence of every new reference field.
 
+## Enhanced graphics against Classic
+
+Enhanced pictures differ from the original on purpose, so these checks use
+Classic as their reference and support no claim about the original game.
+
+```bash
+python3 -m analysis.qa_harness.enhanced_graphics race 0 3 34 --art DIR
+python3 -m analysis.qa_harness.enhanced_graphics menus parity-local-fun pointer
+```
+
+`race` drives Time Trial laps offscreen with the autopilot three times: Classic,
+Enhanced on whole original pixels (640x480, original art) and Enhanced with
+every feature at `--size`. The simulation traces must be equal row by row in all
+three. The first two pictures may differ in at most `--limit` percent of
+pixels, which covers rounding along car edges and in smoke. `menus` runs a
+frontend scenario from `analysis/qa_harness/scenarios` in Classic and on whole
+pixels, on a private Xvfb display. Its screen states, sounds and save must be
+equal. If the scenario saves race frames at exact ticks, those are compared and
+its race screen shots are not, because the clock decides their tick. Without local game data the tool prints `SKIP` and exits with 77.
+Pictures go to `analysis/raw/enhanced-graphics` and to the scenario runner's
+folder.
+
+### Frame times
+
+With `MCR_QA_FRAME_TIMES=1` a race reports its frame times when it ends:
+
+```text
+frame_times=draw frames=... median_ms=... mean_ms=... p99_ms=... max_ms=...
+frame_times=work frames=... median_ms=... mean_ms=... p99_ms=... max_ms=...
+```
+
+`draw` is the drawing and `work` is everything since the last picture was shown,
+the simulation included. Both wait for the graphics card, so the numbers are
+comparable between renderers but higher than in normal play. Measure a release
+build on an idle machine, without vertical sync.
+
 ## Post-HUD full-frame capture
 
 The shim also captures the complete 640x480 presentation after `FUN_0043c390`

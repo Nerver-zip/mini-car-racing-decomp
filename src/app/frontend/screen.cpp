@@ -1,6 +1,7 @@
 #include "screen.hpp"
 
 #include "diagnostics.hpp"
+#include "hd/menu_picture.hpp"
 
 #include "mcr/platform/sdl_monitors.hpp"
 #include "mcr/render/native_gl_config.hpp"
@@ -9,6 +10,7 @@
 #include <array>
 #include <cmath>
 #include <cstring>
+#include <iostream>
 #include <sstream>
 #include <stdexcept>
 #include <vector>
@@ -39,6 +41,17 @@ Screen::Screen(const DisplaySettings &settings) {
     }
 }
 
+Screen::~Screen() = default;
+
+void Screen::enhance(const EnhancedGraphics &look, const MenuAssets &media) {
+    if (!look.any()) return;
+    try {
+        picture_ = std::make_unique<MenuPicture>(window_.get(), look, output_, media);
+    } catch (const std::exception &error) {
+        std::cerr << "enhanced_menus=off reason=" << error.what() << '\n';
+    }
+}
+
 void Screen::open(const DisplaySettings &settings) {
     canvas_.reset();
     renderer_.reset();
@@ -56,7 +69,7 @@ void Screen::open(const DisplaySettings &settings) {
             note_ = "The chosen monitor is not connected. Using \"" + monitor.name + "\".";
         if (settings.mode == WindowMode::windowed && !wanted.empty() &&
             !window_fits(wanted, monitor, {})) {
-            const auto fitting = largest_fitting_window(monitor, {});
+            const auto fitting = largest_fitting_window(monitor, {}, wanted);
             note_ = "A " + format_resolution(wanted) + " window does not fit this monitor. Using " +
                     format_resolution(fitting) + ".";
             wanted = fitting;
@@ -155,11 +168,22 @@ render::Viewport Screen::viewport() const noexcept {
     render::Extent size;
     if (!SDL_GetWindowSizeInPixels(window_.get(), &size.width, &size.height))
         return {};
+    if (picture_) return picture_->place(size);
     return render::place_picture(logical_frame, size, output_.scale);
 }
 
 void Screen::present(const render::FrontendCanvas &canvas,
                      const std::optional<std::filesystem::path> &capture) {
+    if (picture_) {
+        try {
+            picture_->present(canvas, capture);
+            if (const auto callback = std::exchange(first_picture_, {})) callback();
+            return;
+        } catch (const std::exception &error) {
+            std::cerr << "enhanced_menus=off reason=" << error.what() << '\n';
+            picture_.reset();
+        }
+    }
     void *pixels{};
     int pitch{};
     if (!SDL_LockTexture(canvas_.get(), nullptr, &pixels, &pitch))
@@ -206,6 +230,7 @@ bool Screen::locate(SDL_Event &event) const noexcept {
     const auto point = render::to_logical(viewport(), logical_frame, *x * density, *y * density);
     *x = point.x;
     *y = point.y;
+    if (picture_) picture_->pointer = {point.x, point.y};
     return point.inside;
 }
 

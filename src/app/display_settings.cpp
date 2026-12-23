@@ -257,9 +257,16 @@ bool window_fits(render::Extent size, const MonitorInfo &monitor,
            size.height + decorations.height <= monitor.usable.height;
 }
 
-render::Extent largest_fitting_window(const MonitorInfo &monitor,
-                                      render::Extent decorations) noexcept {
+render::Extent largest_fitting_window(const MonitorInfo &monitor, render::Extent decorations,
+                                      render::Extent wanted) noexcept {
     auto result = window_sizes.front();
+    if (std::ranges::find(wide_window_sizes, wanted) != wide_window_sizes.end()) {
+        for (const auto size : wide_window_sizes)
+            if (window_fits(size, monitor, decorations) &&
+                size.width * size.height > result.width * result.height)
+                result = size;
+        return result;
+    }
     for (const auto size : window_sizes)
         if (window_fits(size, monitor, decorations))
             result = size;

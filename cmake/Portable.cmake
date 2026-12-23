@@ -170,6 +170,46 @@ target_include_directories(mcr_vehicle_render_data
 target_link_libraries(mcr_vehicle_render_data PUBLIC mcr_core)
 target_compile_features(mcr_vehicle_render_data PUBLIC cxx_std_20)
 
+# Original art as plain pictures, for the high-definition renderer and for the
+# program that prepares enhanced art. No window, graphics API or files.
+add_library(mcr_hd_art STATIC
+  src/hd/art_catalog.cpp
+  src/hd/art_file.cpp
+  src/hd/tape.cpp
+  src/hd/course_art.cpp
+)
+target_link_libraries(mcr_hd_art PUBLIC mcr_vehicle_render_data)
+mcr_enable_warnings(mcr_hd_art)
+
+# Prepares enhanced art with two small networks, on the processor or, in
+# mcr_hd_renderer, on the graphics card.
+include("${CMAKE_CURRENT_LIST_DIR}/Embed.cmake")
+mcr_embed("${CMAKE_BINARY_DIR}/generated/mcr_networks.cpp" mcr::hd::embedded
+  surfaces "${CMAKE_CURRENT_SOURCE_DIR}/third_party/real-esrgan/surfaces.net"
+  nature "${CMAKE_CURRENT_SOURCE_DIR}/third_party/real-esrgan/nature.net")
+add_library(mcr_hd_maker STATIC
+  src/hd/network/kernel.cpp
+  src/hd/network/network.cpp
+  src/hd/maker/art_library.cpp
+  src/hd/maker/art_maker.cpp
+  src/hd/maker/bc7.cpp
+  src/hd/maker/filters.cpp
+  "${CMAKE_BINARY_DIR}/generated/mcr_networks.cpp"
+)
+find_package(Threads REQUIRED)
+target_link_libraries(mcr_hd_maker PUBLIC mcr_hd_art Threads::Threads)
+# Minutes of arithmetic, so a debug build optimizes it as well.
+set_source_files_properties(src/hd/network/kernel.cpp PROPERTIES
+  COMPILE_OPTIONS "-O3;-ffp-contract=fast;-Wno-psabi")
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
+  add_library(mcr_hd_kernel_avx2 OBJECT src/hd/network/kernel_avx2.cpp)
+  target_compile_options(mcr_hd_kernel_avx2 PRIVATE -O3 -mavx2 -mfma -ffp-contract=fast)
+  target_compile_features(mcr_hd_kernel_avx2 PRIVATE cxx_std_20)
+  target_sources(mcr_hd_maker PRIVATE $<TARGET_OBJECTS:mcr_hd_kernel_avx2>)
+  target_compile_definitions(mcr_hd_maker PRIVATE MCR_NETWORK_AVX2)
+endif()
+mcr_enable_warnings(mcr_hd_maker)
+
 # Opens everything the game takes from the player's own files. Shared by
 # `mini-car-racing --check-data` and the launcher's installer.
 add_library(mcr_original_resources STATIC src/app/original_resources.cpp)

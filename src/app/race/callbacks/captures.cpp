@@ -1,4 +1,7 @@
+#include "autopilot.hpp"
 #include "original.hpp"
+
+#include "race/hd/picture.hpp"
 
 #include "mcr/render/native_drive_scene.hpp"
 #include "mcr/simulation/fun_low_health_particle_position.hpp"
@@ -11,6 +14,7 @@
 #include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -48,6 +52,11 @@ void OriginalDrive::wire_presentation() {
             capture(directory, state, race, tick);
         };
     }
+    if (Autopilot::wanted())
+        callbacks.on_input = [pilot = std::make_shared<Autopilot>(drive)](
+                                 auto &input, const auto &state, const auto *trial) {
+            pilot->steer(input, state, trial);
+        };
     callbacks.on_key_down =
         [this](SDL_Keycode key,
                bool context_change_allowed) -> std::optional<app::OriginalVehicleDriveContext> {
@@ -64,7 +73,8 @@ void OriginalDrive::capture(const std::filesystem::path &directory,
     drive.render_frame(state.tick, false);
     int width{};
     int height{};
-    const auto rgba = viewer.renderer.read_picture_rgba(width, height);
+    const auto rgba = drive.picture ? drive.picture->read(width, height)
+                                    : viewer.renderer.read_picture_rgba(width, height);
     write_ppm(directory /
                   ("race" + std::to_string(race) + "_" + std::to_string(race_tick) + ".ppm"),
               width, height, rgba);

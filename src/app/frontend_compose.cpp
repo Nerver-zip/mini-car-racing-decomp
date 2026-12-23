@@ -89,6 +89,12 @@ void compose_frontend_slide_frame(render::FrontendCanvas &frame,
     background.blit(scene, w, h, 0, 0);
     background.tint({0, 86, width - 14, 347});
     const int offset = position - travel;
+    // The panel's own steps follow its scene and its tinted inside.
+    for (std::size_t i = 2U; i < final.steps().size(); ++i) {
+        auto step = final.steps()[i];
+        step.to.x += offset;
+        frame.note(std::move(step));
+    }
     for (int y = 0; y < h; ++y)
         for (int x = std::max(0, -offset); x < width; ++x)
             if (final.at(x, y) != background.at(x, y)) frame.put(x + offset, y, final.at(x, y));

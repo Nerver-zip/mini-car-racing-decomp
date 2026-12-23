@@ -3,10 +3,10 @@
 #include "mcr/app/game_data.hpp"
 #include "mcr/app/enhancements.hpp"
 #include "mcr/app/race_session.hpp"
+#include "mcr/render/frontend_steps.hpp"
 
 #include <cstdint>
 #include <functional>
-#include <span>
 
 namespace mcr::app {
 enum class NativeDrivePauseChoice;
@@ -21,7 +21,7 @@ class Screen;
 [[nodiscard]] RaceReturn
 play_network(FrontendNavigationState &state, RaceSession &races, NetworkGame &network,
              const GameFiles &files, const Screen &screen,
-             const std::function<NativeDrivePauseChoice(std::span<const std::uint16_t>)> &panel,
+             const std::function<NativeDrivePauseChoice(const render::FrontendBackdrop &)> &panel,
              const RuntimeEnhancements &runtime, mcr::platform::SdlGamepads *gamepads);
 
 [[nodiscard]] std::uint32_t versus_seed();

@@ -24,7 +24,17 @@ enum class EnhancedProgress : std::uint8_t { separate, classic };
 // their own. "classic-progress": the game accepts `--progress classic`.
 inline constexpr std::string_view classic_progress_capability = "classic-progress";
 inline constexpr std::array<std::string_view, 1> launch_capabilities{classic_progress_capability};
-enum class Feature : std::uint8_t { gamepad, steering, pedals, vibration, count };
+enum class Feature : std::uint8_t {
+    gamepad,
+    steering,
+    pedals,
+    vibration,
+    native_rendering,
+    widescreen,
+    enhanced_textures,
+    texture_filtering,
+    count
+};
 
 struct FeatureDefinition {
     Feature id;
@@ -47,6 +57,31 @@ inline constexpr std::array feature_definitions{
     FeatureDefinition{Feature::vibration, "vibration", "Controller vibration",
                       "Feel impacts and other race events on supported controllers.",
                       Feature::gamepad, true},
+    FeatureDefinition{Feature::native_rendering, "hd-rendering", "High resolution rendering",
+                      "Draw cars, text and menus with every pixel of your screen.", std::nullopt,
+                      true},
+    FeatureDefinition{Feature::widescreen, "widescreen", "Widescreen",
+                      "Show more of the course on wide screens.", std::nullopt, true},
+    FeatureDefinition{Feature::enhanced_textures, "enhanced-textures", "Enhanced textures",
+                      "Use sharper artwork made on this computer from your own game.",
+                      std::nullopt, true},
+    FeatureDefinition{Feature::texture_filtering, "texture-filtering",
+                      "Enhanced texture filtering",
+                      "Keep artwork smooth and steady when it is enlarged or seen at an angle.",
+                      std::nullopt, true},
+};
+
+// The picture of an Enhanced session. Classic never uses any of it.
+struct EnhancedGraphics {
+    bool native{};   // draw at the resolution of the output instead of 640x480
+    bool wide{};     // fill pictures wider than 4:3
+    bool art{};      // use the generated artwork where it exists
+    bool filtered{}; // better sampling of enlarged and slanted art
+    std::filesystem::path cache; // generated artwork, empty without any
+    std::string recipe;
+    std::uint32_t scale{}; // preferred; art of the other size is used too
+    [[nodiscard]] bool any() const noexcept { return native || wide || art || filtered; }
+    bool operator==(const EnhancedGraphics &) const = default;
 };
 
 struct FeatureSet {
@@ -112,6 +147,8 @@ struct EnhancementSettings {
         return slots;
     }();
     int vibration_strength{80};
+    // Size of generated artwork: enhanced pixels per original pixel, 2 or 4.
+    int texture_scale{2};
     // Missing in older files: separate progress, the default for everyone.
     EnhancedProgress progress{EnhancedProgress::separate};
     bool operator==(const EnhancementSettings &) const = default;
@@ -124,6 +161,7 @@ struct RuntimeEnhancements {
     FeatureSet effective{};
     std::array<GamepadSettings, 4> players{};
     int vibration_strength{};
+    EnhancedGraphics graphics;
     bool operator==(const RuntimeEnhancements &) const = default;
 };
 

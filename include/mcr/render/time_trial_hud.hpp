@@ -81,6 +81,13 @@ inline constexpr std::size_t kHudStatusRows = 20;
             static_cast<std::uint8_t>((b << 3) | (b >> 2))};
 }
 
+// Which edge of a wider picture a part of the HUD keeps its distance to. The
+// original pixels have one place for everything, so they ignore it.
+enum class HudPlace { left, right, center, map, strip };
+inline void hud_place(std::vector<std::uint16_t>&, HudPlace) noexcept {}
+
+// Everything below that only arranges parts takes any canvas with these
+// drawing functions, so one layout serves the original and native pixels.
 inline void hud_put(std::vector<std::uint16_t>& pixels, std::size_t width,
                     std::size_t height, long x, long y, std::uint16_t color) {
     if (x < 0 || y < 0 || static_cast<std::size_t>(x) >= width ||
@@ -143,8 +150,8 @@ inline void hud_draw_sprite(std::vector<std::uint16_t>& pixels, std::size_t widt
 // FUN_0043c390 uses a zero-based place to select the large digit, ordinal
 // suffix and RGB565 text colour. The place is limited to the eight-row race
 // roster; suffixes after 4th all reuse DAT 222 (`TH`).
-inline void hud_draw_ordinal_rank(
-    std::vector<std::uint16_t>& pixels, std::size_t width, std::size_t height,
+template <class Canvas>
+void hud_draw_ordinal_rank(Canvas& pixels, std::size_t width, std::size_t height,
     const std::array<std::optional<formats::HudSprite>, 10U>& digits,
     const std::array<std::optional<formats::HudSprite>, 4U>& suffixes,
     std::size_t place, std::uint16_t color565, const RaceHudLayout& layout = {}) {
@@ -161,7 +168,8 @@ inline void hud_draw_ordinal_rank(
 }
 
 // One-participant Fun modes retain their captured first-place presentation.
-inline void hud_draw_fun_solo_rank(std::vector<std::uint16_t>& pixels,
+template <class Canvas>
+void hud_draw_fun_solo_rank(Canvas& pixels,
                                    std::size_t width, std::size_t height,
                                    const formats::HudSprite& digit,
                                    const formats::HudSprite& suffix) {
@@ -210,7 +218,8 @@ inline void hud_draw_minimap(std::vector<std::uint16_t>& pixels, std::size_t wid
 
 // FUN_0043bc50 shades each driver's renderer color in eighths. The HUD
 // at 0x43d25b..0x43d31b skips only the four corners, even for black paint.
-inline void hud_draw_minimap_marker(std::vector<std::uint16_t>& pixels,
+template <class Canvas>
+void hud_draw_minimap_marker(Canvas& pixels,
                                     std::size_t width, std::size_t height,
                                     long x, long y,
                                     std::array<std::uint8_t, 3> rgb = {255, 255, 33}) {
@@ -236,7 +245,8 @@ inline void hud_draw_minimap_marker(std::vector<std::uint16_t>& pixels,
 
 // Flag minimap marker: FUN_0043c390 (0x43d340..0x43d447) draws a 5x5 blue 'x'
 // from hud+0x1e8..0x218 when hud+0x54 is enabled (Capture/Keep modes).
-inline void hud_draw_minimap_flag_marker(std::vector<std::uint16_t>& pixels,
+template <class Canvas>
+void hud_draw_minimap_flag_marker(Canvas& pixels,
                                          std::size_t width, std::size_t height,
                                          long x, long y) {
     struct Pixel {
@@ -256,11 +266,22 @@ inline void hud_draw_minimap_flag_marker(std::vector<std::uint16_t>& pixels,
     }
 }
 
+// Markers at their place on a minimap whose corner is at (x, y).
+inline void hud_draw_marker(std::vector<std::uint16_t>& pixels, std::size_t width,
+                            std::size_t height, long x, long y, const formats::MinimapPixel& at,
+                            std::array<std::uint8_t, 3> rgb) {
+    hud_draw_minimap_marker(pixels, width, height, x + at.x, y + at.y, rgb);
+}
+inline void hud_draw_flag(std::vector<std::uint16_t>& pixels, std::size_t width,
+                          std::size_t height, long x, long y, const formats::MinimapPixel& at) {
+    hud_draw_minimap_flag_marker(pixels, width, height, x + at.x, y + at.y);
+}
+
 // Fun score display: FUN_0043e4c0 draws PTS: (DAT 241), optional hundreds digit,
 // then either Keep the Flag's X.Y decimal format (0x43e5e3..0x43e6a2 with DAT 225
 // dot at +14y from 0x43e641..0x43e656) or integer digits for Deathmatch / Capture.
-inline void
-hud_draw_fun_score(std::vector<std::uint16_t> &pixels, std::size_t width, std::size_t height,
+template <class Canvas>
+void hud_draw_fun_score(Canvas& pixels, std::size_t width, std::size_t height,
                    const std::optional<formats::HudSprite> &pts_label,
                    const std::optional<formats::HudSprite> &dot_sprite,
                    const std::array<std::optional<formats::HudSprite>, 10U> &small_digits,
@@ -351,12 +372,14 @@ struct FunBannerState {
 // FUN_0043d5a0 draws the single-view Fun and Versus event banners centered
 // at x=320 starting at y=40, advancing y_offset by (sprite_height + 2) up to
 // the 219px (0xdb) vertical cap.
-inline void hud_draw_fun_banners(std::vector<std::uint16_t>& pixels,
+template <class Canvas>
+void hud_draw_fun_banners(Canvas& pixels,
                                  std::size_t width, std::size_t height,
                                  const FunBannerSprites& sprites,
                                  const FunBannerState& state,
                                  const RaceHudLayout& layout = {}) {
     constexpr long kMaxYOffset = 219L;  // 0xdb
+    hud_place(pixels, HudPlace::center);
     long y_offset = 0L;
 
     const auto draw_centered = [&](const formats::HudSprite& sprite,
@@ -435,7 +458,8 @@ inline void hud_copy_tile(std::vector<std::uint16_t>& pixels,
     }
 }
 
-inline void hud_draw_status_strip(std::vector<std::uint16_t>& pixels,
+template <class Canvas>
+void hud_draw_status_strip(Canvas& pixels,
                                   std::size_t width, std::size_t height,
                                   const formats::HudImage& strip,
                                   const RaceHudLayout& layout = {}) {
@@ -451,7 +475,8 @@ inline void hud_draw_status_strip(std::vector<std::uint16_t>& pixels,
 
 // Copies the level's frame of DAT 228 over the health slot, black included
 // (FUN_0043dc50 draws it opaque).
-inline void hud_draw_status_health(std::vector<std::uint16_t>& pixels,
+template <class Canvas>
+void hud_draw_status_health(Canvas& pixels,
                                    std::size_t width, std::size_t height,
                                    std::span<const formats::HudImage> frames,
                                    int health, int max_health,
@@ -466,12 +491,12 @@ inline void hud_draw_status_health(std::vector<std::uint16_t>& pixels,
 // FUN_0043dc50 on the single-player 640x480 status strip. The original
 // uses DAT 230 by weapon ID and DAT 229 by displayed count, with machine-gun
 // rounds shown in groups of ten and the frame selector wrapping by bank size.
-inline void hud_draw_fun_front_equipment(
-    std::vector<std::uint16_t>& pixels, std::size_t width, std::size_t height,
+template <class Canvas>
+void hud_draw_fun_front_equipment(Canvas& pixels, std::size_t width, std::size_t height,
     const formats::TextureBank& icons, std::span<const formats::HudImage> amounts,
     const std::array<std::int32_t, 3U>& ids,
     const std::array<std::uint32_t, 3U>& remaining, const RaceHudLayout& layout = {}) {
-    if (pixels.size() < width * height || amounts.empty() || icons.frames.empty()) return;
+    if (amounts.empty() || icons.frames.empty()) return;
     for (std::size_t slot = 0; slot < ids.size(); ++slot) {
         if (ids[slot] < 0) continue;
         const auto& icon = icons.frames[static_cast<std::size_t>(ids[slot]) % icons.frames.size()];
@@ -487,12 +512,12 @@ inline void hud_draw_fun_front_equipment(
 
 // FUN_0043dc50: DAT 231 rear ID frame and DAT 229 remaining-count
 // frame on the 640x480 one-player strip; ID -1 suppresses both.
-inline void hud_draw_fun_rear_equipment(
-    std::vector<std::uint16_t>& pixels, std::size_t width, std::size_t height,
+template <class Canvas>
+void hud_draw_fun_rear_equipment(Canvas& pixels, std::size_t width, std::size_t height,
     const formats::TextureBank& icons, std::span<const formats::HudImage> amounts,
     std::int32_t id, std::uint32_t remaining, std::size_t x_origin = 90U,
     const RaceHudLayout& layout = {}) {
-    if (id < 0 || pixels.size() < width * height || amounts.empty() || icons.frames.empty()) return;
+    if (id < 0 || amounts.empty() || icons.frames.empty()) return;
     const auto& icon = icons.frames[static_cast<std::size_t>(id) % icons.frames.size()];
     const auto& amount = amounts[remaining % amounts.size()];
     const auto x = layout.status_x + x_origin;
@@ -501,8 +526,8 @@ inline void hud_draw_fun_rear_equipment(
 }
 
 // FUN_0043dc50 selects DAT 232 frame extra ID + 2 at x=120.
-inline void hud_draw_fun_extra_equipment(
-    std::vector<std::uint16_t>& pixels, std::size_t width, std::size_t height,
+template <class Canvas>
+void hud_draw_fun_extra_equipment(Canvas& pixels, std::size_t width, std::size_t height,
     const formats::TextureBank& icons, std::span<const formats::HudImage> amounts,
     std::int32_t id, std::uint32_t remaining, const RaceHudLayout& layout = {}) {
     if (id < 0) return;
@@ -511,7 +536,8 @@ inline void hud_draw_fun_extra_equipment(
 
 // Draws a `mm:ss:cc` timer using the original small digits and colon sprites.
 // `centis` is the value converted with the original `ticks * 100 / 120`.
-inline void hud_draw_timer(std::vector<std::uint16_t>& pixels, std::size_t width,
+template <class Canvas>
+void hud_draw_timer(Canvas& pixels, std::size_t width,
                            std::size_t height, long x, long y, int centis,
                            const std::array<std::optional<formats::HudSprite>, 10>& digits,
                            const std::optional<formats::HudSprite>& colon) {
@@ -556,8 +582,7 @@ struct TimeTrialHudState {
     int best_centis{};     // best time, 0 when the profile has no record
     int health{};
     int max_health{80};
-    long marker_x{};  // course_minimap_marker_pixel
-    long marker_y{};
+    formats::MinimapPixel marker{};
     bool marker_visible{};
     std::array<std::uint8_t, 3> marker_rgb{255, 255, 33};
     bool time_trial_details_visible{true};
@@ -568,13 +593,16 @@ struct TimeTrialHudState {
     bool lap_visible{true};
 };
 
-inline void draw_time_trial_hud(std::vector<std::uint16_t>& pixels,
+template <class Canvas>
+void draw_time_trial_hud(Canvas& pixels,
                                 std::size_t width, std::size_t height,
                                 const TimeTrialHudSprites& sprites,
                                 const TimeTrialHudState& state,
                                 const formats::CourseMinimapMask* minimap,
                                 const RaceHudLayout& layout = {}) {
     const auto& digits = layout.compact ? sprites.small_digits : sprites.big_digits;
+    const auto side = layout.lap_x ? HudPlace::right : HudPlace::left;
+    hud_place(pixels, side);
     if (state.lap_visible && sprites.lap_label) {
         hud_draw_sprite(pixels, width, height, layout.lap_x + kHudLapLabelX, layout.counter_y,
                         *sprites.lap_label, 255, 255, 255);
@@ -586,17 +614,18 @@ inline void draw_time_trial_hud(std::vector<std::uint16_t>& pixels,
                         255, 255, 255);
     }
     if (minimap) {
+        hud_place(pixels, HudPlace::map);
         // The original minimap mask is drawn with its first row one pixel
         // above the frame origin (the mask's ink starts at row 55; the
         // original outline at row 54). The top row is transparent, so the
         // clipped row loses no ink.
         hud_draw_minimap(pixels, width, height, 0, -1, *minimap);
         if (state.marker_visible) {
-            hud_draw_minimap_marker(pixels, width, height, state.marker_x,
-                                    state.marker_y, state.marker_rgb);
+            hud_draw_marker(pixels, width, height, 0, 0, state.marker, state.marker_rgb);
         }
     }
     if (state.time_trial_details_visible) {
+        hud_place(pixels, HudPlace::right);
         if (sprites.best_label) {
             hud_draw_sprite(pixels, width, height, kHudBestLabelX, kHudBestLabelY,
                             *sprites.best_label, 255, 255, 255);
@@ -606,6 +635,7 @@ inline void draw_time_trial_hud(std::vector<std::uint16_t>& pixels,
         hud_draw_timer(pixels, width, height, kHudTimerX, kHudRunningTimeY,
                        state.time_centis, sprites.small_digits, sprites.colon);
     }
+    hud_place(pixels, HudPlace::center);
     if (state.false_start_banner_visible && sprites.false_start_banner) {
         // Measured on the dense false-start capture: resource 240 at (256,40),
         // pure red, visible from tick 64 to the end of the 180-tick HUD event.
@@ -620,12 +650,14 @@ inline void draw_time_trial_hud(std::vector<std::uint16_t>& pixels,
         hud_draw_sprite(pixels, width, height, x, 40,
                         *sprites.wrong_way_banner, 255, 0, 0);
     }
+    hud_place(pixels, HudPlace::strip);
     if (sprites.status_strip) {
         hud_draw_status_strip(pixels, width, height, *sprites.status_strip, layout);
     }
     hud_draw_status_health(pixels, width, height, sprites.health_frames,
                            state.health, state.max_health, layout);
     if (state.ordinal_place) {
+        hud_place(pixels, side);
         hud_draw_ordinal_rank(pixels, width, height, digits,
                               sprites.ordinal_suffixes, *state.ordinal_place,
                               state.ordinal_color565, layout);

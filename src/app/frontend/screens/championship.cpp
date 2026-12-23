@@ -3,7 +3,6 @@
 #include "mcr/app/championship_session.hpp"
 
 #include <array>
-#include <tuple>
 #include <utility>
 
 namespace mcr::app::frontend::screens {
@@ -68,22 +67,8 @@ void compose_new_league(Canvas &canvas, const FrontendComposeAssets &assets,
     if (assets.new_league_title.size() >= 200U * 200U) {
         // Black copy at +4 from the white one, which starts 2 pixels above and
         // left of the control (fitted to the capture).
-        for (const auto &[origin_x, origin_y, color] :
-             {std::tuple{222, 114, black}, std::tuple{218, 110, white}}) {
-            for (int y = 0; y < 200; ++y) {
-                for (int x = 0; x < 200; ++x) {
-                    unsigned coverage =
-                        assets.new_league_title[static_cast<std::size_t>(y * 200 + x)];
-                    if (coverage == 0U) continue;
-                    // As in the HUD blitter (RVA 0x3f760), a partial run has
-                    // source weight 8 - coverage; coverage 8 is solid.
-                    if (coverage < 8U) coverage = 8U - coverage;
-                    const int px = origin_x + x;
-                    const int py = origin_y + y;
-                    canvas.put(px, py, mix_rgb565(canvas.at(px, py), color, coverage));
-                }
-            }
-        }
+        canvas.letters(assets.new_league_title, 200, 200, 222, 114, black);
+        canvas.letters(assets.new_league_title, 200, 200, 218, 110, white);
     }
     plate_label(canvas, font, "Qualified for a new league!", {172, 337, 295, 23});
     plate_label(canvas, font, "Next league: " + championship_league_name(state.championship_league),

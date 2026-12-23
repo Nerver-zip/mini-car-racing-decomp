@@ -1,4 +1,5 @@
 #include "menu.hpp"
+#include "hd/menu_picture.hpp"
 #include "intro.hpp"
 
 #include "mcr/app/frontend_navigation.hpp"
@@ -63,8 +64,9 @@ void Menu::update_stinger() {
                                      : -1;
 }
 
-Menu::Result Menu::run(bool play_intro, FrontendPixels scene) {
-    race_background = scene;
+Menu::Result Menu::run(bool play_intro, const render::FrontendBackdrop &scene) {
+    race_background = scene.pixels;
+    if (auto *picture = screen.enhanced()) picture->backdrop(scene);
     const bool network_pause = state.lan.live && network.session.phase() == lan::Phase::paused;
     if (play_intro) {
         std::optional<std::filesystem::path> intro_capture;

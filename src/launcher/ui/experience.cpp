@@ -3,6 +3,7 @@
 
 #include "mcr/app/enhancements.hpp"
 
+#include <algorithm>
 #include <array>
 #include <string>
 
@@ -43,7 +44,10 @@ void feature_grid(app::EnhancementSettings &settings, app::FeatureSet supported,
 }
 } // namespace
 
-Pages::~Pages() { stop_controller_preview(); }
+Pages::~Pages() {
+    stop_controller_preview();
+    release_samples();
+}
 
 void Pages::close_controllers() {
     reset_controller_interaction();
@@ -67,6 +71,11 @@ void Pages::experience() {
             return;
         }
         controllers();
+        return;
+    }
+
+    if (graphics_page_) {
+        graphics();
         return;
     }
 
@@ -136,6 +145,44 @@ void Pages::experience() {
     const auto supported =
         app::compatible_features(app::supported_features(), model_.supported_features());
     subtitle("Enhanced features");
+    if (model_.supports_enhanced()) {
+        auto &artwork = model_.artwork();
+        if (artwork.available() && !artwork.known() && artwork.task() == Artwork::Task::none &&
+            artwork.problem().empty())
+            artwork.look();
+        if (button("Graphics and artwork", Kind::primary)) {
+            graphics_page_ = reset_scroll_ = focus_ = true;
+            confirm_.clear();
+        }
+        if (focus_graphics_link_) {
+            focus_last_item();
+            focus_graphics_link_ = false;
+        }
+        same_row(button_width("Configure controllers"));
+    }
+    if (button("Configure controllers", Kind::primary, writable && supported[Feature::gamepad])) {
+        controllers_page_ = true;
+        controller_player_ = 0;
+        controller_section_ = 0;
+        reset_scroll_ = true;
+        focus_ = true;
+    }
+    if (focus_controller_link_) {
+        focus_last_item();
+        focus_controller_link_ = false;
+    }
+    // Below the buttons: it appears late and must not move them.
+    if (model_.supports_enhanced()) {
+        const auto &artwork = model_.artwork();
+        if (artwork.task() == Artwork::Task::making)
+            paragraph("Enhanced artwork is being made.", colors().muted);
+        else if (settings.requested[Feature::enhanced_textures] && artwork.known() &&
+                 std::ranges::any_of(artwork.groups(),
+                                     [](const auto &group) { return !group.complete(); }))
+            paragraph("Not all enhanced artwork is made yet. The original is shown where it is "
+                      "missing.",
+                      colors().warn);
+    }
     feature_grid(settings, supported, writable);
     // The player can test rumble at this strength with race vibration off.
     if (supported[Feature::vibration]) {
@@ -148,17 +195,6 @@ void Pages::experience() {
         if (supported[Feature::vibration])
             lan += " Vibration stays local when enabled.";
         paragraph(lan, colors().muted);
-    }
-    if (button("Configure controllers", Kind::primary, writable && supported[Feature::gamepad])) {
-        controllers_page_ = true;
-        controller_player_ = 0;
-        controller_section_ = 0;
-        reset_scroll_ = true;
-        focus_ = true;
-    }
-    if (focus_controller_link_) {
-        focus_last_item();
-        focus_controller_link_ = false;
     }
     if (settings.requested != before.requested ||
         settings.vibration_strength != before.vibration_strength)

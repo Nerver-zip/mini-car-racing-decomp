@@ -1,6 +1,6 @@
 ---
 title: "ADR-0005: Optional enhancements on the shared reconstruction"
-summary: "Execution profiles, capabilities, settings, input and output boundaries, persistence, and a contributor recipe for adding a feature."
+summary: "Execution profiles, capabilities, settings, input, output and graphics boundaries, persistence, and a contributor recipe for adding a feature."
 category: decision
 status: current
 tags:
@@ -147,6 +147,25 @@ also accommodates the on/off high motor in SDL's
 [PS3 HIDAPI implementation](https://github.com/libsdl-org/SDL/blob/main/src/joystick/hidapi/SDL_hidapi_ps3.c).
 The output adapter renews short [SDL rumble requests](https://wiki.libsdl.org/SDL3/SDL_RumbleGamepad)
 and explicitly stops them on interruption. An unsupported output is silent.
+
+## Graphics
+
+MCRE-02 adds four features: `hd-rendering`, `widescreen`,
+`enhanced-textures` and `texture-filtering`. The
+[MCRE-02 plan](../MCRE-02-PLAN.md#architecture) lists the decisions. These
+are the boundaries other work must keep:
+
+- **A second renderer, not a changed one.** `src/hd` draws the state that the
+  Classic renderer draws and never writes to it. The Classic renderer has no HD
+  branch and stays the reference for comparisons with the original.
+- **Fallback.** If it cannot start, or fails while drawing, the game logs
+  `enhanced_graphics=off reason=...` and goes on with the Classic picture.
+- **Artwork is a cache.** It is made on the player's computer, never shipped, and
+  can be deleted at any time. A picture that is missing, damaged or made from
+  other files is replaced by the original art.
+- **The game makes it, the launcher starts it.** `--art` runs as its own process
+  and reports JSON lines. The launcher shows no artwork controls for a game
+  whose feature list lacks `enhanced-textures`.
 
 ## Adding another enhancement
 

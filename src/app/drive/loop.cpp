@@ -153,6 +153,8 @@ void DriveLoop::advance_frame(FrameTime frame_time) {
 // consumes this tick. Sampling live controls happens once per frame.
 bool DriveLoop::step_once(simulation::OriginalVehicleInput input) {
     race.script.advance(input);
+    if (race.callbacks.on_input)
+        race.callbacks.on_input(input, race.state, trial ? &*trial : nullptr);
     replay.apply_input(input);
     fun.apply_fixtures();
     bool run_physics = true;

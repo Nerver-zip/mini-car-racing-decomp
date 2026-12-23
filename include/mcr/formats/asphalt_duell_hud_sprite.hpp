@@ -1,5 +1,7 @@
 #pragma once
 
+#include "mcr/formats/art_id.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -29,6 +31,7 @@ struct HudSprite {
     std::uint32_t width{};
     std::uint32_t height{};
     std::vector<std::uint8_t> coverage;
+    ArtId art{};
 };
 
 // Palette run-coded HUD image of type 1 (DAT 227 is the 640x20 status strip),
@@ -41,6 +44,7 @@ struct HudImage {
     std::uint32_t width{};
     std::uint32_t height{};
     std::vector<std::uint16_t> pixels;
+    ArtId art{};
 };
 
 [[nodiscard]] inline std::optional<HudImage> decode_hud_image(

@@ -11,12 +11,15 @@ tags:
 
 # Choosing an experience and setting up controllers
 
+For sharper and wider pictures, see the [graphics guide](GRAPHICS.md).
+
 Open **Experience** in the [launcher](LAUNCHER.md). In version 0.4.0 and
 later, both choices run the same game. The launcher remembers your choice.
 
 | | Classic | Enhanced |
 | --- | --- | --- |
 | Progress | Your existing drivers, records and Championships | Separate drivers, records and Championships |
+| Picture | The original 640x480 picture | [Sharper and wider](GRAPHICS.md), or the original look |
 | Keyboard and mouse | Original game controls | Same controls |
 | Game controllers | Launcher only | Optional in menus and races |
 | Starting the game directly | Default | Add `--experience enhanced` |
@@ -28,7 +31,7 @@ controller or use a keyboard to type a different name.
 
 ## Playing with one controller
 
-1. Connect a controller and select **Enhanced**. All four features start on.
+1. Connect a controller and select **Enhanced**. All controller features start on.
    Player 1 automatically uses an available controller.
 2. Open **Configure controllers**. In **Live input**, move the stick and
    squeeze each trigger. The stick diagrams and trigger bars show the raw

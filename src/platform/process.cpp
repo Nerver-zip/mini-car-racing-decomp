@@ -211,13 +211,19 @@ void Process::stop() {
         return TRUE;
     };
     EnumWindows(close, static_cast<LPARAM>(id_));
-    if (wait_for(std::chrono::seconds(1)))
-        return;
-    (void)TerminateProcess(reinterpret_cast<HANDLE>(handle_), 1);
 #else
     (void)::kill(static_cast<pid_t>(handle_), SIGTERM);
-    if (wait_for(std::chrono::seconds(1)))
+#endif
+    if (!wait_for(std::chrono::seconds(1)))
+        kill();
+}
+
+void Process::kill() {
+    if (poll() || !handle_)
         return;
+#ifdef _WIN32
+    (void)TerminateProcess(reinterpret_cast<HANDLE>(handle_), 1);
+#else
     (void)::kill(static_cast<pid_t>(handle_), SIGKILL);
 #endif
     (void)wait_for(std::chrono::seconds(5));

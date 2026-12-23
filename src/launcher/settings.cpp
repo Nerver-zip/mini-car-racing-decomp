@@ -19,6 +19,8 @@ Settings parse_settings(std::string_view text) {
         result.reduced_motion = field_or(json, "reduced_motion", false);
         result.keep_open = field_or(json, "keep_open", true);
         result.check_on_start = field_or(json, "check_on_start", true);
+        result.artwork_device =
+            static_cast<int>(field_or<std::uint32_t>(json, "artwork_device", 0) % 3U);
         result.channel = parse_channel(field_or<std::string>(json, "channel", "stable"))
                              .value_or(Channel::stable);
         if (json.contains("installations"))
@@ -37,6 +39,7 @@ std::string format_settings(const Settings &settings) {
                 {"reduced_motion", settings.reduced_motion},
                 {"keep_open", settings.keep_open},
                 {"check_on_start", settings.check_on_start},
+                {"artwork_device", settings.artwork_device},
                 {"channel", name(settings.channel)},
                 {"installations", settings.installations}}
                .dump(2) +

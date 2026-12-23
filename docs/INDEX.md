@@ -27,6 +27,9 @@ tracked `.md` file is listed here, has valid frontmatter, and has working links.
 | [MCR-18-DESKTOP-REPORT.md](MCR-18-DESKTOP-REPORT.md) | Windows and Linux packages, Windows–Linux LAN cross-play, Android headless build, verification and gaps. |
 | [MCR-19-LAUNCHER-REPORT.md](MCR-19-LAUNCHER-REPORT.md) | Launcher milestone: acceptance results by platform, how to repeat them, clean-machine checklist and owner steps. |
 | [MCRE-01-REPORT.md](MCRE-01-REPORT.md) | Classic release comparisons, gamepad and haptics tests, launcher and profile checks, platform evidence and limitations. |
+| [MCRE-02-POC-REPORT.md](MCRE-02-POC-REPORT.md) | Validated experiment (tag `mcre-02-poc`): native Full HD and enhanced textures in one race, with measurements, failures and a recommendation. |
+| [MCRE-02-PLAN.md](MCRE-02-PLAN.md) | High definition for the whole game: findings, architecture, milestones and the graphics coverage matrix. |
+| [MCRE-02-REPORT.md](MCRE-02-REPORT.md) | Enhanced graphics for the whole game: Classic regression, coverage, quality against the experiment, cost, packages and what was not checked. |
 | [MCR-16-LAN-REPORT.md](MCR-16-LAN-REPORT.md) | Linux play instructions, validation and platform coverage. |
 | [MCR-15-CHAMPIONSHIP-REPORT.md](MCR-15-CHAMPIONSHIP-REPORT.md) | Campaign coverage, validation and remaining checks. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Find the source files and tests for a change. Follow a race from menu selection through simulation and rendering to results. |
@@ -71,6 +74,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [LEGAL.md](LEGAL.md) | Copyright and distribution boundary. |
 | [assets/README.md](../assets/README.md) | Rules for redistributable assets. |
 | [LAUNCHER.md](LAUNCHER.md) | Launcher, installation, updates, recovery, file ownership, troubleshooting and uninstall. |
+| [GRAPHICS.md](GRAPHICS.md) | Choose sharper and wider Enhanced pictures, make the enhanced artwork on your computer, and find help with both. |
 | [ENHANCED.md](ENHANCED.md) | Choose Classic or Enhanced, set up a controller, tune analog driving and vibration, and assign local players. |
 | [RELEASING.md](RELEASING.md) | Version tags, the release and update-feed workflows, signing keys and withdrawal, for the owner. |
 | [third_party/README.md](../third_party/README.md) | Vendored sources with versions, hashes and licenses. |

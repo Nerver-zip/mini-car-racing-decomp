@@ -112,12 +112,13 @@ std::optional<Bm15SpriteBank> find_bm15_fire_bank(
             continue;
         }
         auto parsed = parse_bm15_sprite_bank(resource.subspan(offset));
-        if (const auto* bank = std::get_if<Bm15SpriteBank>(&parsed)) {
+        if (auto* bank = std::get_if<Bm15SpriteBank>(&parsed)) {
             if (bank->frame_count == 25U && bank->frames.size() >= 8U &&
                 bank->frames[4U].width == 74U &&
                 bank->frames[4U].height == 81U &&
                 bank->frames[7U].width == 96U &&
                 bank->frames[7U].height == 96U) {
+                bank->offset = offset;
                 return std::move(*bank);
             }
         }
@@ -142,6 +143,7 @@ std::optional<Bm15SpriteBank> find_bm15_lamp_bank(
             };
             if (bank->frames.size() == 2U && lamp(bank->frames[0]) &&
                 lamp(bank->frames[1])) {
+                bank->offset = offset;
                 return std::move(*bank);
             }
         }
@@ -159,13 +161,14 @@ std::optional<Bm15SpriteBank> find_bm15_spark_bank(
             continue;
         }
         auto parsed = parse_bm15_sprite_bank(resource.subspan(offset));
-        if (const auto* bank = std::get_if<Bm15SpriteBank>(&parsed)) {
+        if (auto* bank = std::get_if<Bm15SpriteBank>(&parsed)) {
             if (bank->frame_count == 10U && bank->frames.size() == 10U &&
                 bank->frames[0].width == 12U && bank->frames[0].height == 9U &&
                 bank->frames[0].x_offset == -5 && bank->frames[0].y_offset == -4 &&
                 bank->frames[1].width == 14U && bank->frames[1].height == 13U &&
                 bank->frames[1].x_offset == -6 && bank->frames[1].y_offset == -9 &&
                 bank->frames[9].width == 26U && bank->frames[9].height == 28U) {
+                bank->offset = offset;
                 return std::move(*bank);
             }
         }

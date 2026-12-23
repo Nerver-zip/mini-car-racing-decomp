@@ -19,7 +19,7 @@ enum class WindowMode : std::uint8_t { windowed, borderless };
 
 inline constexpr render::Extent logical_frame{640, 480};
 
-// Window sizes offered to players, smallest first. All are 4:3.
+// Window sizes offered to players, smallest first, in the original 4:3.
 inline constexpr std::array<render::Extent, 10> window_sizes{{{640, 480},
                                                               {800, 600},
                                                               {960, 720},
@@ -30,6 +30,19 @@ inline constexpr std::array<render::Extent, 10> window_sizes{{{640, 480},
                                                               {1920, 1440},
                                                               {2560, 1920},
                                                               {2880, 2160}}};
+// Also offered when the Enhanced picture fills wide windows.
+inline constexpr std::array<render::Extent, 12> wide_window_sizes{{{854, 480},
+                                                                   {1280, 720},
+                                                                   {1280, 800},
+                                                                   {1600, 900},
+                                                                   {1680, 1050},
+                                                                   {1920, 1080},
+                                                                   {1920, 1200},
+                                                                   {2560, 1080},
+                                                                   {2560, 1440},
+                                                                   {2560, 1600},
+                                                                   {3440, 1440},
+                                                                   {3840, 2160}}};
 inline constexpr int max_window_side = 16384;
 
 struct DisplaySettings {
@@ -97,7 +110,9 @@ struct MonitorChoice {
 // rather than hidden, so the launcher can explain it.
 [[nodiscard]] bool window_fits(render::Extent size, const MonitorInfo &monitor,
                                render::Extent decorations) noexcept;
+// The size to use when `wanted` does not fit: a wide one for a wide one.
 [[nodiscard]] render::Extent largest_fitting_window(const MonitorInfo &monitor,
-                                                    render::Extent decorations) noexcept;
+                                                    render::Extent decorations,
+                                                    render::Extent wanted = {}) noexcept;
 
 } // namespace mcr::app

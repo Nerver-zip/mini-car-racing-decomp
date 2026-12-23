@@ -41,7 +41,7 @@ class Menu {
     ~Menu();
 
     enum class Result { quit, race, resume };
-    [[nodiscard]] Result run(bool play_intro, FrontendPixels scene = {});
+    [[nodiscard]] Result run(bool play_intro, const render::FrontendBackdrop &scene = {});
 
   private:
     Screen &screen;

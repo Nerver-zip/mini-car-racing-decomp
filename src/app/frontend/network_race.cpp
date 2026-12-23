@@ -64,7 +64,7 @@ void receipt(const lan::Session &session, const PostRaceReport &report, lan::Dig
 RaceReturn
 play_network(FrontendNavigationState &state, RaceSession &races, NetworkGame &network,
              const GameFiles &files, const Screen &screen,
-             const std::function<NativeDrivePauseChoice(std::span<const std::uint16_t>)> &panel,
+             const std::function<NativeDrivePauseChoice(const render::FrontendBackdrop &)> &panel,
              const RuntimeEnhancements &runtime,
              mcr::platform::SdlGamepads *gamepads) {
     auto &session = network.session;
