@@ -37,6 +37,7 @@ class Pages {
     // Handles a folder or image chosen in the system's dialog, on the main thread.
     void collect_choice();
     void refresh_monitors();
+    void release_controllers();
 
   private:
     void move_sideways();

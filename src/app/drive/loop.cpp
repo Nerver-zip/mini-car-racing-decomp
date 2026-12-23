@@ -1,6 +1,7 @@
 #include "loop.hpp"
 
 #include "mcr/app/native_original_drive_loop.hpp"
+#include "mcr/platform/gamepad_diag.hpp"
 #include "mcr/simulation/original_physics.hpp"
 
 #include <SDL3/SDL.h>
@@ -58,8 +59,12 @@ NativeOriginalDriveLoopExit DriveLoop::run() {
     }
 
     bound_keys = race.options.drive_scancodes != std::array<std::uint16_t, 4U>{};
-    if (race.options.network_race)
-        return run_network();
+    platform::gamepad_diag_event("drive_start");
+    if (race.options.network_race) {
+        const auto exit = run_network();
+        platform::gamepad_diag_event("drive_end");
+        return exit;
+    }
 
     while (running) {
         poll_events();
@@ -94,6 +99,7 @@ NativeOriginalDriveLoopExit DriveLoop::run() {
                   << " skid_segments=" << race.skidmarks.segments().size() << '\n';
     }
     if (race.callbacks.on_reset) race.callbacks.on_reset();
+    platform::gamepad_diag_event("drive_end");
     return drive_exit;
 }
 

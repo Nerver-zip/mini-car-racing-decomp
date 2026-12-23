@@ -5,6 +5,7 @@ project(MiniCarRacingDecomp VERSION 0.4.0 LANGUAGES C CXX)
 option(MCR_BUILD_TESTS "Build verification tests" ON)
 option(MCR_BUILD_VIEWER "Build the SDL3/OpenGL native vehicle viewer" ON)
 option(MCR_BUILD_LAUNCHER "Build the desktop launcher (needs the viewer's SDL3, and libcurl)" ON)
+option(MCR_ENABLE_GAMEPAD_DIAG "Compile opt-in gamepad diagnostic JSONL tracing (off in releases)" OFF)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

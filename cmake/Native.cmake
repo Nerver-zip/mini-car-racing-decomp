@@ -10,6 +10,12 @@ target_link_libraries(mcr_gl_api PUBLIC SDL3::SDL3)
 target_compile_features(mcr_gl_api PUBLIC cxx_std_20)
 
 add_library(mcr_sdl_gamepads STATIC src/platform/sdl_gamepads.cpp)
+if(MCR_ENABLE_GAMEPAD_DIAG)
+  target_sources(mcr_sdl_gamepads PRIVATE src/platform/gamepad_diag.cpp)
+  target_compile_definitions(mcr_sdl_gamepads PUBLIC MCR_ENABLE_GAMEPAD_DIAG=1)
+else()
+  target_compile_definitions(mcr_sdl_gamepads PUBLIC MCR_ENABLE_GAMEPAD_DIAG=0)
+endif()
 target_link_libraries(mcr_sdl_gamepads PUBLIC mcr_core SDL3::SDL3)
 mcr_enable_warnings(mcr_sdl_gamepads)
 

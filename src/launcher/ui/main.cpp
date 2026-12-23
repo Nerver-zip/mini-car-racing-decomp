@@ -118,9 +118,22 @@ struct Video {
         if (!SDL_Init(SDL_INIT_VIDEO))
             fail("no display is available");
         // Playing with a keyboard must not depend on controller support.
-        (void)SDL_InitSubSystem(SDL_INIT_GAMEPAD);
+        gamepad_ = SDL_InitSubSystem(SDL_INIT_GAMEPAD);
+    }
+    void release_gamepad() noexcept {
+        if (gamepad_) {
+            SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
+            gamepad_ = false;
+        }
+    }
+    void acquire_gamepad() noexcept {
+        if (!gamepad_)
+            gamepad_ = SDL_InitSubSystem(SDL_INIT_GAMEPAD);
     }
     ~Video() { SDL_Quit(); }
+
+  private:
+    bool gamepad_{};
 };
 
 class Window {
@@ -252,7 +265,7 @@ int run(const Arguments &arguments) {
             std::string(build_target()), environment.launcher_version, service.fixture};
     }
 
-    const Video video;
+    Video video;
     Window window;
     Model model(std::move(environment));
     model.log("launcher " + std::string(launcher_version()) + " on " + SDL_GetCurrentVideoDriver());
@@ -306,8 +319,13 @@ int run(const Arguments &arguments) {
             hidden = now_racing;
             if (hidden) {
                 ImGui_ImplSDL3_SetGamepadMode(ImGui_ImplSDL3_GamepadMode_Manual);
+                pages.release_controllers();
+                // SDL3's HIDAPI backend keeps /dev/hidraw* open until the gamepad
+                // subsystem itself is shut down, even after SDL_CloseGamepad().
+                video.release_gamepad();
                 (void)SDL_HideWindow(window.get());
             } else {
+                video.acquire_gamepad();
                 // Keys held at the end of the race are not for this window.
                 SDL_FlushEvents(SDL_EVENT_KEY_DOWN, SDL_EVENT_GAMEPAD_SENSOR_UPDATE);
                 ImGui::GetIO().ClearInputKeys();

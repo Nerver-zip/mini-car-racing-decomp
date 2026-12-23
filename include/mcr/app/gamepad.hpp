@@ -161,6 +161,8 @@ class GamepadDriveState {
                                        const GamepadSettings &settings, bool analog_steering,
                                        bool analog_pedals) noexcept;
     [[nodiscard]] bool pause_pressed() const noexcept { return pause_pressed_; }
+    [[nodiscard]] std::uint32_t held_buttons() const noexcept { return held_buttons_; }
+    [[nodiscard]] std::uint32_t held_axes() const noexcept { return held_axes_; }
 
   private:
     std::int32_t instance_{-1};
