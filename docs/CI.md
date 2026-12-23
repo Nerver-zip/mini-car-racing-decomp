@@ -43,14 +43,31 @@ run.
   on the owner's M910q self-hosted runner. Its history is in
   [HANDOFF-HISTORY.md](HANDOFF-HISTORY.md).
 
+## Stacked pull requests
+
+Only the top of a stack runs CI. The `scope` job looks for an open, non-draft
+pull request whose base is this branch. If that one contains this exact commit,
+its run covers both, and every job here is skipped. Otherwise, or when GitHub
+does not answer, CI runs. To use it:
+
+- Propagate a fix from a lower branch to the ones above, and push them together
+  (`git push origin lower middle top`). A lower branch pushed alone runs its own
+  CI, because the top does not contain the new commit yet.
+- The check happens when a pull request gets an event. If the top is closed or
+  returns to draft, start the run of the one below by hand
+  (`gh workflow run ci.yml --ref BRANCH`).
+- A skipped lower pull request rests on the result of the top one. Read that
+  before merging the stack.
+
 ## Jobs
 
 | Job | Runner | What it proves |
 | --- | --- | --- |
+| `scope` | `ubuntu-24.04` | Nothing about the code: decides whether this run is needed ([stacked pull requests](#stacked-pull-requests)). |
 | `repository checks` | `ubuntu-24.04` | Documentation metadata and index ([check_docs.py](../analysis/scripts/check_docs.py)); the preservation audit is current (`--check`). |
 | `linux (ubuntu-26.04)` | `ubuntu-24.04`, digest-pinned `ubuntu:26.04` container | Full `dev` and `core` configure, build and CTest, including the Xvfb/Mesa renderer tests and the [seeded Versus regression](#seeded-versus-regression). |
 | `linux (fedora-43)` | `ubuntu-24.04`, digest-pinned `fedora:43` container | The same on a second distribution: another GCC, glibc, SDL3 and Mesa build. |
-| `windows (MSYS2 MinGW-w64, native)` | `windows-2025` | Native Windows build of the full `dev` preset with the MSYS2 MINGW64 toolchain and SDL3, and the CTest suite run on Windows. |
+| `windows (MSYS2 MinGW-w64, native)` | `windows-2025` | Native Windows build of the full `dev` preset with the MSYS2 UCRT64 toolchain and SDL3, and the CTest suite run on Windows. |
 | `packages` | `ubuntu-24.04` | The recipe of the [release](RELEASING.md), shared through [build-packages](../.github/actions/build-packages/action.yml): builds the pinned Docker toolchain images, both setup programs with their update packages ([package.sh](../packaging/package.sh) checks their contents and libraries) and the Windows test bundle; runs the Linux game's `--version` on Ubuntu 24.04, Debian 13 and Fedora 43 containers; uploads everything with `SHA256SUMS`. |
 | `windows (packaged tests, native)` | `windows-2025`, once with `powershell` 5.1 and once with `pwsh` 7 | Unzips the Windows test bundle built by `packages` and runs its `run-tests.ps1`: the cross-compiled release toolchain's test executables run on native Windows. |
 | `cross-platform arithmetic fingerprint` | `ubuntu-24.04` | Collects the arithmetic fingerprint and CPU model of all eight x86-64 results above and fails unless every CPU vendor reports exactly one fingerprint. Runs after failed jobs too; skipped only when every input job was skipped, as on draft pull requests. |
@@ -100,15 +117,16 @@ packaging/in-container.sh mcr-mingw:24.04 sh -c \
 python3 packaging/package-windows-tests.py --build build/windows-core --out dist
 ```
 
-On Windows, MSYS2 MINGW64 with the packages listed in `ci.yml` builds with
+On Windows, MSYS2 UCRT64 with the packages listed in `ci.yml` builds with
 `cmake --preset dev`, `cmake --build --preset dev` and `ctest --preset dev`.
 The Windows build does not register four Linux-host tooling tests
 (`docs-validator-unit`, `qa-harness-unit`, `inventory-audit-check`,
 `state-oracle-synthetic`): they rely on POSIX paths, shebang stubs or a
 skip-free POSIX run, and they run in the Linux legs. `lan-processes` does
-run on Windows, with native Winsock peers. MSYS2 no longer
-builds Pillow for MINGW64 (2026-12-19), so `fun-smoke-controlled-input` skips
-there and runs in the Linux legs.
+run on Windows, with native Winsock peers. The job used
+MINGW64 until 2026-12-23, when MSYS2 stopped offering NumPy there. Pillow is not
+installed, so `fun-smoke-controlled-input` skips there and runs in the Linux
+legs.
 
 ## Seeded Versus regression
 
