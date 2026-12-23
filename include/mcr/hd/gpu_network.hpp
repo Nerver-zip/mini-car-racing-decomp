@@ -13,8 +13,10 @@ namespace mcr::hd {
 // needs. The context it was created in must be current.
 class GpuNetwork {
   public:
-    // Throws std::runtime_error when the driver's limits are too small.
-    GpuNetwork();
+    // Each pass makes `at_once` times four channels, 1 or 2. Zero takes what
+    // suits this graphics card. The result is the same. Throws
+    // std::runtime_error if the driver cannot do it.
+    explicit GpuNetwork(int at_once = 0);
     ~GpuNetwork();
     GpuNetwork(const GpuNetwork &) = delete;
     GpuNetwork &operator=(const GpuNetwork &) = delete;
@@ -30,6 +32,7 @@ class GpuNetwork {
     const Prepared &prepare(const Network &network);
     void resize(int width, int height, int scale);
 
+    int at_once_;
     std::array<GLuint, 2> convolve_{}; // reading 1 and 16 slices
     GLuint finish_{}, arrays_{}, framebuffer_{}, input_{}, output_{};
     std::array<GLuint, 2> features_{};
