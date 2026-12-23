@@ -89,7 +89,7 @@ if(MCR_BUILD_VIEWER AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND MCR_XVFB_RUN)
             --exe "${MCR_EXE_ASSET}"
             --xvfb-run "${MCR_XVFB_RUN}")
   set_tests_properties(mcr06-canonical-appearance-validation
-    PROPERTIES SKIP_RETURN_CODE 77)
+    PROPERTIES SKIP_RETURN_CODE 77 RESOURCE_LOCK virtual-display)
   # MCR-17: the Missile fixture at Car Graphics 0, 1 and 2 must draw the
   # projectile mesh and its shadow at every evidence tick, never the marker.
   add_test(NAME fun-projectile-mesh-car-graphics-local

@@ -192,20 +192,37 @@ OpenGL, where artwork counts as process memory: Classic stays between 305 and
 338 MB, everything on between 686 and 946 MB, without growth from race to race
 (946, 946, 848, 882, 882 and 832 MB at most).
 
-| Artwork at 2x | Files | Size | Time to make on the Iris Xe |
-| --- | --- | --- | --- |
-| Race graphics | 57 | 14 MB | a few seconds |
-| Menus and garage | 86 | 61 MB | 1.5 minutes |
-| Cars | 104 | 19 MB | 45 seconds |
-| League courses | 35 | 3.7 GB | about 2.3 hours, 4 minutes each |
-| Fun worlds | 11 | 1.0 GB | about 40 minutes |
-| Moon courses | 6 | 0.9 GB | about 35 minutes |
-| **Everything** | **299** | **5.8 GB** | **about 3.5 hours** |
+| Artwork at 2x | Files | Size | Iris Xe | GTX 1060 |
+| --- | --- | --- | --- | --- |
+| Race graphics | 57 | 14 MB | a few seconds | with the cars |
+| Menus and garage | 86 | 61 MB | 1.5 minutes | with the cars |
+| Cars | 104 | 19 MB | 45 seconds | 52 seconds for all three |
+| League courses | 35 | 3.7 GB | about 2.3 hours, 4 minutes each | about 35 minutes, 1 minute each |
+| Fun worlds | 11 | 1.0 GB | about 40 minutes | about 10 minutes |
+| Moon courses | 6 | 0.9 GB | about 35 minutes | about 10 minutes |
+| **Everything** | **299** | **5.8 GB** | **about 3.5 hours** | **about 1 hour** |
 
 The launcher counts in units of 1024 and shows 5.4 GB for the total. The first
 three groups were timed whole. For the courses, the speed of the first four
-minutes on an idle machine was scaled to the known amount of work. A course is usable as soon as it is
-ready, and the rest can wait.
+minutes on an idle machine was scaled to the known amount of work; on the GTX
+1060 (Ryzen 5 1400, 8 threads) that of the first 100 seconds. A course is usable
+as soon as it is ready, and the rest can wait.
+
+**NVIDIA cards.** Up to `0.4.0-beta.3` a GTX 1060 needed about 5 hours. The
+network reads 37 KB of weights for every pixel, which that card did slowly: it
+was busy all the time, but used under half of its power. The shader now makes 2x2
+pixels at once and reads the weights once for all four.
+
+| One page through a network, 576x576 | Before | After |
+| --- | --- | --- |
+| GTX 1060, driver 580.196.11 | 1869 ms | 222 ms |
+| Iris Xe, Mesa 26.3.1 | 927 to 933 ms | 906 to 939 ms |
+
+The artwork is the same: on the GTX 1060, 249 files made by both versions (race
+graphics, menus, cars and two courses) are identical byte for byte. So are test
+pictures of five sizes on both cards. Finished artwork stays valid. The shader's
+layout for NVIDIA is chosen by the driver's vendor name; other cards use the one
+that suits Intel, and AMD has not been measured.
 
 **Trade-offs.** *Enhanced texture filtering* costs about 0.8 ms and is the first
 thing to turn off on a slow computer. 4x art takes four times the space and time
@@ -257,7 +274,7 @@ licence of the network weights. The packages contain no original or generated ar
 ## Not checked
 
 - **Enhanced pictures on native Windows, and any graphics card other than the Iris
-  Xe.** The Windows machines of the CI have neither the original game nor a
+  Xe.** On a GTX 1060 only making the artwork was measured, on Linux. The Windows machines of the CI have neither the original game nor a
   graphics card.
 - A visible window on a real desktop, a physical second monitor and hand-driven
   play. Runs used private displays.

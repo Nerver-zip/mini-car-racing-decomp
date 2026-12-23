@@ -381,6 +381,9 @@ if(MCR_BUILD_VIEWER)
   target_link_libraries(mcr_native_track_renderer_smoke_tests
     PRIVATE mcr_native_track_renderer)
   mcr_enable_warnings(mcr_native_track_renderer_smoke_tests)
+  add_executable(mcr_hd_gpu_network_tests tests/hd/gpu_network_test.cpp)
+  target_link_libraries(mcr_hd_gpu_network_tests PRIVATE mcr_hd_renderer SDL3::SDL3)
+  mcr_enable_warnings(mcr_hd_gpu_network_tests)
   find_program(MCR_XVFB_RUN xvfb-run)
   if(MCR_XVFB_RUN)
     function(mcr_xvfb_test name target)
@@ -392,10 +395,14 @@ if(MCR_BUILD_VIEWER)
                 "${MCR_XVFB_RUN}" -a
                 -s "-screen 0 800x600x24 +extension GLX +render -noreset"
                 "$<TARGET_FILE:${target}>")
+      # Two that start together can get the same display, and the first to end
+      # takes it from the other.
+      set_tests_properties("${name}" PROPERTIES RESOURCE_LOCK virtual-display)
     endfunction()
     mcr_xvfb_test(native-renderer-smoke mcr_native_renderer_smoke_tests)
     mcr_xvfb_test(native-renderer-ghosting mcr_native_renderer_ghosting_tests)
     mcr_xvfb_test(native-track-renderer-texture-smoke mcr_native_track_renderer_smoke_tests)
+    mcr_xvfb_test(hd-gpu-network mcr_hd_gpu_network_tests)
   else()
     message(WARNING "xvfb-run not found; native renderer smoke tests will not be registered")
   endif()

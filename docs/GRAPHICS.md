@@ -66,7 +66,8 @@ continues with the next picture, also after a crash or power loss.
   4K screens and takes four times the space.
 - **Made with.** The launcher uses the graphics card if it can do the work and
   the processor otherwise. Both make the same kind of artwork; the processor
-  takes longer.
+  takes longer. All of it at 2x takes about an hour on a GeForce GTX 1060 and
+  about three and a half on a laptop's Intel Iris Xe.
 - **Removing** artwork frees its space. The game then shows the original
   artwork and you can make it again at any time.
 
