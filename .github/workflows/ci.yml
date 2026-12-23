@@ -361,11 +361,10 @@ jobs:
 
   cross-platform:
     name: cross-platform arithmetic fingerprint
-    needs: [linux, windows, packages, windows-package]
-    # Also after a failed test job: the table helps diagnose it. Skipped only
-    # when every input was skipped, as on draft pull requests; with some of
-    # them missing it runs and fails.
-    if: ${{ !cancelled() && (contains(needs.*.result, 'success') || contains(needs.*.result, 'failure')) }}
+    needs: [scope, linux, windows, packages, windows-package]
+    # Also after a failed test job: the table helps diagnose it. With some of
+    # the inputs missing it runs and fails. Skipped only with the whole run.
+    if: ${{ !cancelled() && needs.scope.result == 'success' && needs.scope.outputs.run != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

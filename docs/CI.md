@@ -70,7 +70,7 @@ does not answer, CI runs. To use it:
 | `windows (MSYS2 MinGW-w64, native)` | `windows-2025` | Native Windows build of the full `dev` preset with the MSYS2 UCRT64 toolchain and SDL3, and the CTest suite run on Windows. |
 | `packages` | `ubuntu-24.04` | The recipe of the [release](RELEASING.md), shared through [build-packages](../.github/actions/build-packages/action.yml): builds the pinned Docker toolchain images, both setup programs with their update packages ([package.sh](../packaging/package.sh) checks their contents and libraries) and the Windows test bundle; runs the Linux game's `--version` on Ubuntu 24.04, Debian 13 and Fedora 43 containers; uploads everything with `SHA256SUMS`. |
 | `windows (packaged tests, native)` | `windows-2025`, once with `powershell` 5.1 and once with `pwsh` 7 | Unzips the Windows test bundle built by `packages` and runs its `run-tests.ps1`: the cross-compiled release toolchain's test executables run on native Windows. |
-| `cross-platform arithmetic fingerprint` | `ubuntu-24.04` | Collects the arithmetic fingerprint and CPU model of all eight x86-64 results above and fails unless every CPU vendor reports exactly one fingerprint. Runs after failed jobs too; skipped only when every input job was skipped, as on draft pull requests. |
+| `cross-platform arithmetic fingerprint` | `ubuntu-24.04` | Collects the arithmetic fingerprint and CPU model of all eight x86-64 results above and fails unless every CPU vendor reports exactly one fingerprint. Runs after failed jobs too; skipped only with the whole run, as on draft or covered pull requests. |
 
 The last check compares the fingerprint that LAN admission uses
 ([MCR-18-DETERMINISM.md](../analysis/evidence/MCR-18-DETERMINISM.md)). The
