@@ -395,6 +395,9 @@ if(MCR_BUILD_VIEWER)
                 "${MCR_XVFB_RUN}" -a
                 -s "-screen 0 800x600x24 +extension GLX +render -noreset"
                 "$<TARGET_FILE:${target}>")
+      # Two that start together can get the same display, and the first to end
+      # takes it from the other.
+      set_tests_properties("${name}" PROPERTIES RESOURCE_LOCK virtual-display)
     endfunction()
     mcr_xvfb_test(native-renderer-smoke mcr_native_renderer_smoke_tests)
     mcr_xvfb_test(native-renderer-ghosting mcr_native_renderer_ghosting_tests)
