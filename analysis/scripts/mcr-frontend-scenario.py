@@ -175,10 +175,22 @@ def main():
                         help="start from a copy of this profile instead of the scenario seed")
     parser.add_argument("--fixed-previews", action="store_true",
                         help="pin animated vehicle and course previews for native comparisons")
+    parser.add_argument("--window", default="640x480", metavar="WxH",
+                        help="size of the game window; scenario positions are moved with the picture")
     parser.add_argument("--idle-gamepad", type=Path, metavar="SO",
                         help="replay the same inputs in Enhanced with an idle virtual-gamepad.so")
     args = parser.parse_args()
     scenario = json.loads(args.scenario.read_text())
+    window_width, window_height = map(int, args.window.split("x"))
+    # Software rendering of a large window can take longer than 0.4 s a picture.
+    settle_seconds = 0.4 * max(1.0, window_width * window_height / (640 * 480))
+
+    def place(step):
+        """A menu fills the height of the window and stays in its middle."""
+        left = (window_width - window_height * 4 / 3) / 2
+        return (str(round(left + (step["x"] + 0.5) * window_height / 480 - 0.5)),
+                str(round((step["y"] + 0.5) * window_height / 480 - 0.5)))
+
     if args.fixed_previews:
         # Both versions receive identical diagnostic inputs. Record them in
         # the run's scenario and preserve any existing per-scenario settings.
@@ -240,7 +252,7 @@ def main():
     env["MCR_FRONTEND_SOUND_LOG"] = str(out / "sounds.txt")
     metadata = {"scenario": scenario, "native_executable_sha256": sha256(args.exe),
                 "dat_sha256": sha256(args.dat), "font8_sha256": sha256(args.font8),
-                "capture_size": [640, 480], "backend": "isolated Xvfb",
+                "capture_size": [window_width, window_height], "backend": "isolated Xvfb",
                 "fixed_preview_phase": env.get("MCR_FRONTEND_PREVIEW_PHASE")}
     game_env = env.copy()
     profile_path = out / scenario["profile"] if "profile" in scenario else None
@@ -292,13 +304,13 @@ def main():
                         else:
                             smoke.key(step["key"], 320, 240, env)
                     elif step["action"] == "click":
-                        smoke.send_input(smoke.CLICK_HELPER, str(step["x"]), str(step["y"]),
+                        smoke.send_input(smoke.CLICK_HELPER, *place(step),
                                          environment=env)
                     elif step["action"] == "move":
-                        smoke.send_input(smoke.CLICK_HELPER, str(step["x"]), str(step["y"]),
+                        smoke.send_input(smoke.CLICK_HELPER, *place(step),
                                          "--move-only", environment=env)
                     elif step["action"] in ("press", "release"):
-                        smoke.send_input(smoke.CLICK_HELPER, str(step["x"]), str(step["y"]),
+                        smoke.send_input(smoke.CLICK_HELPER, *place(step),
                                          f"--{step['action']}-only", environment=env)
                     elif step["action"] != "wait":
                         raise RuntimeError("unsupported scenario action: " + step["action"])
@@ -328,7 +340,7 @@ def main():
                     else:
                         count = wait_state(out / "states.txt", step, count, process)
                         smoke.wait_for_capture_after(out, before)
-                        capture = settled_capture(out, 0.4)
+                        capture = settled_capture(out, settle_seconds)
                         shutil.copyfile(capture, out / (step["capture"] + ".bmp"))
                         count = len((out / "states.txt").read_text().splitlines())
                         source = capture.name

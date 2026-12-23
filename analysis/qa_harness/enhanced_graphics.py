@@ -123,10 +123,11 @@ def race(args: argparse.Namespace) -> bool:
     return good
 
 
-def run_scenario(name: str, exe: Path) -> Path:
+def run_scenario(name: str, exe: Path, window: str = "640x480") -> Path:
     scenario = ROOT / f"analysis/qa_harness/scenarios/frontend-{name}.json"
     done = subprocess.run(
-        ["xvfb-run", "-a", sys.executable, "analysis/scripts/mcr-frontend-scenario.py",
+        ["xvfb-run", "-a", "-s", f"-screen 0 {window}x24", sys.executable,
+         "analysis/scripts/mcr-frontend-scenario.py", "--window", window,
          "--fixed-previews", "--exe", str(exe), str(scenario)],
         cwd=ROOT, env=quiet_environment(), capture_output=True, text=True, errors="replace")
     found = re.search(r"^PASS: \S+ captures: (.+)$", done.stdout, re.MULTILINE)
@@ -194,6 +195,10 @@ def game(args: argparse.Namespace) -> int:
         (user / "enhancements.json").write_text(json.dumps(
             {"schema": 1, "experience": "enhanced",
              "features": {key: name in on for name, key in FEATURES.items()}}))
+        if args.art:
+            (user / "enhanced-art").symlink_to(args.art.resolve())
+        if args.window:
+            options += ["--resolution", args.window]
         process = subprocess.Popen([args.exe, "--experience", "enhanced", *options],
                                    env=os.environ | {"XDG_DATA_HOME": temporary})
         for number in (signal.SIGTERM, signal.SIGINT):
@@ -229,6 +234,8 @@ def main() -> int:
     two.add_argument("--exe", type=Path, default=ROOT / "build/release/mini-car-racing")
     two.add_argument("--limit", type=float, default=1.0, metavar="PERCENT")
     three = commands.add_parser("game", help="used by the menus check")
+    three.add_argument("--art", type=Path, help="enhanced-art folder")
+    three.add_argument("--window", metavar="WxH")
     three.add_argument("features")
     three.add_argument("exe")
     three.add_argument("arguments", nargs=argparse.REMAINDER)

@@ -7,6 +7,7 @@
 
 #include <cstdlib>
 #include <iostream>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -70,6 +71,51 @@ int main() {
         CHECK(canvas.at(638, 478) == ((31U * 3U / 7U) << 11U | (31U * 4U / 7U)));
         blob.pop_back();
         CHECK(!render::decode_frontend_pointer(blob));
+    }
+
+    // Held buttons of every kind (FRONTEND-BUTTON-PRESS): ordinary buttons,
+    // arrows and special buttons recess, radio buttons and tabs do not.
+    {
+        const auto plain = [](std::size_t size, std::uint16_t color) {
+            return std::vector<std::uint16_t>(size, color);
+        };
+        const auto scene = plain(640U * 480U, 0xf800U);
+        const auto resting = plain(112U * 23U, 1U), held = plain(112U * 23U, 2U),
+                   focused = plain(112U * 23U, 3U), tab = plain(112U * 23U, 4U),
+                   chosen_tab = plain(112U * 23U, 5U), special = plain(57U * 31U, 6U),
+                   special_held = plain(57U * 31U, 7U);
+        const formats::SystemFont font;
+        app::FrontendComposeAssets assets;
+        assets.scene = scene;
+        assets.font = &font;
+        assets.widgets = {resting, focused, {}, held};
+        assets.special = special;
+        assets.special_selected = special_held;
+        assets.tab = tab;
+        assets.tab_selected = chosen_tab;
+        using Kind = app::FrontendWidgetKind;
+        struct Case {
+            Kind kind;
+            std::uint16_t normal, under_pointer, pressed;
+        };
+        for (const auto &one : {Case{Kind::button, 1U, 3U, 2U}, Case{Kind::radio, 1U, 3U, 3U},
+                                Case{Kind::arrow, 6U, 6U, 7U}, Case{Kind::special, 6U, 6U, 7U},
+                                Case{Kind::special_small, 6U, 6U, 7U}, Case{Kind::tab, 4U, 4U, 4U}}) {
+            const auto shown = [&](bool under_pointer, bool pressed) {
+                app::FrontendNavigationState state;
+                app::FrontendWidget widget;
+                widget.kind = one.kind;
+                widget.rect = {200, 300, 112, 23};
+                widget.focused = under_pointer;
+                widget.pressed = pressed;
+                render::FrontendCanvas canvas;
+                app::compose_frontend_screen(canvas, assets, state, std::span(&widget, 1U));
+                return canvas.at(202, 302);
+            };
+            CHECK(shown(false, false) == one.normal);
+            CHECK(shown(true, false) == one.under_pointer);
+            CHECK(shown(true, true) == one.pressed);
+        }
     }
 
     // Panel slide-in: nothing at step 0, half the strip and half-offset

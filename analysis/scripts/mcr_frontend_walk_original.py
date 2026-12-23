@@ -42,8 +42,8 @@ def commands(scenario):
                 raise ValueError("a scenario must start with the intro skip")
             lines.append("shot w00")
             continue
-        if step["action"] == "click":
-            lines.append(f"click {step['x']} {step['y']}")
+        if step["action"] in ("click", "press", "move", "release"):
+            lines.append(f"{step['action']} {step['x']} {step['y']}")
         elif step["action"] == "key" and len(step["key"]) > 1:
             # X11 scenario names differ from the case-sensitive Win32 helper.
             key = {"BackSpace": "Backspace", "Return": "Enter",
@@ -177,7 +177,7 @@ def difference(first, second, pointer):
 def compare(scenario, native, run):
     rows, pointer, previous = [], (320, 240), None
     for index, step in enumerate(scenario["steps"]):
-        pointer = ((step["x"], step["y"]) if step["action"] == "click" else (320, 240))
+        pointer = ((step["x"], step["y"]) if "x" in step else (320, 240))
         shot = run / f"w{index:02d}.png"
         if not shot.is_file():
             rows.append({"step": index, "missing": True})

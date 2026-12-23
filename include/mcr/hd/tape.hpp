@@ -49,6 +49,7 @@ struct Tape {
         std::array<float, 3> add{};
         formats::ArtId art{};
         bool keyed{};  // black is transparent
+        bool opaque{}; // black covers what is below, also where the art has it as clear
         bool part{};   // `source` borders on other art, which must not show
         bool turned{}; // art rows run along the target's columns
         int tag{};     // of a custom step

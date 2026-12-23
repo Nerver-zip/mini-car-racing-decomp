@@ -1785,6 +1785,13 @@ its race screen shots are not, because the clock decides their tick. Without loc
 Pictures go to `analysis/raw/enhanced-graphics` and to the scenario runner's
 folder.
 
+`mcr-frontend-scenario.py --window WxH` replays a scenario in a larger window and
+moves its pointer positions with the picture. Give `xvfb-run` a screen of the
+same size. `enhanced_graphics game --window WxH --art DIR` starts the game with
+that window and with the generated art in `DIR`. To send the same scenario to the
+original game, run `mcr_frontend_walk_original.py NAME=CAPTURES`. It understands
+clicks, keys and the `press`, `move` and `release` of held buttons.
+
 ### Frame times
 
 With `MCR_QA_FRAME_TIMES=1` a race reports its frame times when it ends:

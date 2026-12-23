@@ -20,7 +20,7 @@ void tile(HudTape &tape, const Image &image, std::size_t left, std::size_t top, 
     step.x = static_cast<double>(left) + tape.shift(), step.y = static_cast<double>(top);
     step.width = image.width, step.height = image.height;
     step.art = image.art;
-    step.keyed = keyed;
+    step.keyed = keyed, step.opaque = !keyed;
     if (!step.art)
         step.pixels = std::make_shared<Tape::Pixels>(Tape::Pixels{
             static_cast<int>(image.width), static_cast<int>(image.height), image.pixels});
@@ -39,13 +39,6 @@ void tile(HudTape &tape, const Image &image, std::size_t left, std::size_t top, 
         part(from, to + wider, from, to);
         part(to + wider, w + wider, to, w);
         return;
-    }
-    // An opaque tile covers what is below it with its black pixels, too.
-    if (!keyed) {
-        Tape::Step below{.kind = Tape::Kind::fill};
-        below.x = step.x, below.y = step.y, below.width = step.width, below.height = step.height;
-        below.color = {0, 0, 0, 1};
-        tape.steps.push_back(std::move(below));
     }
     tape.steps.push_back(std::move(step));
 }
@@ -212,7 +205,7 @@ Tape MenuArt::tape(std::span<const render::FrontendStep> steps) const {
                 out.color = {preview.phase, preview.reverse ? 1.0F : 0.0F, 0, 1};
                 break;
             }
-            out.keyed = in.keyed, out.turned = in.turned;
+            out.keyed = in.keyed, out.opaque = !in.keyed, out.turned = in.turned;
             auto found = pixels_.upper_bound(in.pixels);
             if (found != pixels_.begin() && in.pixels < std::prev(found)->second.end) {
                 const auto &[first, source] = *std::prev(found);

@@ -15760,7 +15760,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED`",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Idle, focused and disabled buttons agree with captured screens except pointer; other branches remain unverified.",
+     "limitations": "Idle, focused, held and disabled buttons agree with captured screens except pointer; other branches remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/app/frontend/screens/widgets.cpp"

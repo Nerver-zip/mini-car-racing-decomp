@@ -45,7 +45,8 @@ Dialog window procedure, read with `objdump -d -M intel` (RVAs):
 - Push controls (button, radio, arrow, special, tab) now activate on release
   over the pressed control; the pointer does not move the focus while held.
   Lists, sliders, fields and hit areas still act on the press.
-- Ordinary buttons and radios draw DAT 112 while pressed.
+- Ordinary buttons draw DAT 112 while pressed. Radios do not; see
+  [held buttons in Classic and Enhanced](#held-buttons-in-classic-and-enhanced-2026-12-23).
 - Scenario `frontend-main-states` replays the sequence; its last release over
   Drivers must open Drivers.
 - All 17 `main_state_*` comparisons differ only inside the pointer sprite
@@ -55,9 +56,8 @@ Dialog window procedure, read with `objdump -d -M intel` (RVAs):
 
 - Release activation outside the main menu and the
   [race boxes](FRONTEND-RACE-BOXES.md) rests on the shared static handler.
-- Pressed art: radios inferred from the shared button art; arrows, special
-  buttons, tabs (the dialog specification names DAT 121) and message-box
-  buttons draw no pressed state natively.
+- Pressed art of radios, arrows, special buttons and tabs was open here. The
+  later sections settle it.
 - Pressed look while Enter is held, and hover states of screens other than
   those captured in other comparisons.
 
@@ -140,5 +140,57 @@ was wrong) and the capturing button stays recessed. Scenario
 `frontend-garage-press`: the `away` captures of the tab and `Sell` differ in no
 pixel of the button rectangle; the held captures of tab, `Sell`, `Buy`, `Ok`
 and `Quit` differ in 70..137 pixels, all inside the pointer at the click
-position. This resolves the tab and special-button items listed above. Radio
-pressed art remains inferred.
+position. This resolves the tab and special-button items listed above.
+
+## Held buttons in Classic and Enhanced (2026-12-23)
+
+Same executable and DAT hashes, English, headless runner. Original run
+`20261223T061958Z-2801679`. The scenario `frontend-held-buttons` sends the same
+42 steps to the original and to the native build: hold, drag off, drag back,
+release and repeated clicks on ordinary buttons, a radio, an arrow, `Buy car`,
+the garage buttons, a tab and `Quit` in the game menu.
+
+### Reported defect
+
+In Enhanced, held `Ok`, `Quit` and arrows and the selected `Buy` or `Sell`
+showed the bright border of the resting button around the recessed one.
+
+**Cause (observed natively).** All of them draw DAT 121 (57x31), whose frame is
+black. The Enhanced art catalogue stores black as transparent because the HUD
+draws some of these entries with a colour key. The menus draw them without a
+key, where black must cover what is below. `MenuArt` recorded no such
+difference, and `TapePlayer` laid black below a picture only when it had no art
+of its own. It happened with original and generated art, in every window size.
+Classic was not affected, and neither were the generated files.
+
+**Fix.** A step now says whether it is `opaque`, set wherever the Classic canvas
+copies without a key, and the player lays black below every opaque step. HUD
+tiles used a separate black step for the same purpose and now share the flag.
+Generated art stays valid, so nothing has to be generated again.
+
+### Radio buttons
+
+**Observed.** A held `Versus-Mode` radio keeps the focused art and moves only its
+caption. The native build drew the recessed DAT 112.
+
+**Static.** In the radio routine (`0x00446370`), `0x4463c0`..`0x4463d1` compares
+the control with the focus (`+0x169c`) to choose the art, and only
+`0x446637` reads the pressed control (`+0x16a0`), for the caption. The ordinary
+button (`0x004458a0`) also reads `+0x16a0` at `0x44590e` to choose art 1.
+
+### Result
+
+Pixels inside the button that differ from the original, over the 33 captures
+that follow a button and stay on its screen, with the pointer masked and a
+tolerance of 8 levels per channel:
+
+| 640x480 picture | Before | After |
+| --- | --- | --- |
+| Classic | 3,213 (the held radio) | 0 |
+| Enhanced on whole pixels, original art | 6,643 | 258, at most 63 in one capture |
+
+The Enhanced row checks the drawing order. It is no claim that Enhanced matches
+the original; its remaining pixels are rounding in text and scaled edges.
+Tests: `frontend-compose` (art of each kind of button at rest, under the pointer
+and held), `hd-tape` and `hd-tape-player` (black covers, at three scales, with
+and without filtering).

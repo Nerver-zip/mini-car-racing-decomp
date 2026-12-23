@@ -35,6 +35,10 @@ or shares your Classic progress if you choose.
   and LAN) with exact `0x3fc90fda` quarter turn, subject paint color,
   viewport-local bounds testing, 120 Hz alpha fading, and pre-HUD RGB565
   blending (replacing the old 2D rigid-rotation approximation).
+- **Pressed buttons** look right in Enhanced: the bright border of the resting
+  button no longer shows around a held `Ok`, `Quit` or arrow, or around the
+  selected `Buy` or `Sell`. Existing sharper artwork stays valid.
+- A held radio button keeps its bright art, as in the original game.
 - The 0.3.0 launcher finds this version by itself. Your original files and
   Classic progress are kept.
 - Update offers have a **What's new** button that opens the release page on
