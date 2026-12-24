@@ -225,7 +225,7 @@ certification, which uses the environment that has it. The seventh needs a captu
 
 ## Not checked
 
-- **Windows.** The code has no part for one system, but the feature was neither built nor run there.
+- **Playing on Windows.** The build and its tests pass there, natively in CI, but nobody opened the pages or drove a race.
 - **A real controller.** The menus treat it like the keyboard, and the statistics add nothing of their own.
 - **Two real computers in a LAN,** see above.
 - **A person playing for weeks.** Long careers are prepared or self-driven.
