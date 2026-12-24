@@ -62,7 +62,7 @@ Plan load(const std::string &path) {
     const std::regex span("\"start_tick\": *(\\d+), *\"end_tick\": *(\\d+),[^}]*\"mask_hex\": *\"0x([0-9a-f]+)\"");
     for (std::sregex_iterator i(text.begin(), text.end(), span), end; i != end; ++i) {
         const auto mask = static_cast<unsigned>(std::stoul((*i)[3], nullptr, 16));
-        const auto last = std::min(plan.keys.size(), countdown + std::stoul((*i)[2]));
+        const auto last = std::min<std::size_t>(plan.keys.size(), countdown + std::stoul((*i)[2]));
         for (auto tick = countdown + std::stoul((*i)[1]); tick < last; ++tick) plan.keys[tick] |= mask;
     }
     return plan;
