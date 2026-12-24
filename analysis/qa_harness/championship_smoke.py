@@ -464,6 +464,9 @@ def startup(executable: Path, dat: Path, font8: Path, profile: Path,
     environment["PULSE_SERVER"] = "unix:/nonexistent/mcr-no-audio"
     environment["PIPEWIRE_REMOTE"] = "/nonexistent/mcr-no-audio"
     environment["LIBGL_ALWAYS_SOFTWARE"] = "1"
+    # Some versions of Xvfb offer RandR modes larger than their screen. SDL would
+    # center the window on one of those, partly outside the picture.
+    environment["SDL_VIDEO_X11_XRANDR"] = "0"
     environment["MCR_FRONTEND_STATE_LOG"] = str(out / "states.txt")
     # Discard inherited overrides. Only an explicit comparison may supply inputs.
     for key in tuple(environment):

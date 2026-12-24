@@ -176,6 +176,10 @@ Time Trial and returns to Main in the same window. An unsuccessful run
 retains its logs under `analysis/raw/mcr16/native` but has no PASS
 manifest. The manifest hashes the input, media, executables and journals.
 
+`--statistics` runs Enhanced with the [Driver Statistics](DRIVER-STATISTICS-REFERENCE.md) and
+without the enhanced picture, which software graphics draw too slowly for the time limits. It prints and records
+what each computer counted for its own drivers.
+
 For a controller on the Linux host, build the
 [SDL virtual gamepad](MCRE-01-REPORT.md#reproducing-the-checks) and run
 the grid test with the same partial stick and trigger inputs online and
@@ -1879,12 +1883,19 @@ With `MCR_QA_FRAME_TIMES=1` a race reports its frame times when it ends:
 ```text
 frame_times=draw frames=... median_ms=... mean_ms=... p99_ms=... max_ms=...
 frame_times=work frames=... median_ms=... mean_ms=... p99_ms=... max_ms=...
+frame_times=tick ticks=... median_ms=... mean_ms=... p99_ms=... max_ms=...
+frame_times=stats ticks=... median_ms=... mean_ms=... p99_ms=... max_ms=...
 ```
 
 `draw` is the drawing and `work` is everything since the last picture was shown,
 the simulation included. Both wait for the graphics card, so the numbers are
 comparable between renderers but higher than in normal play. Measure a release
 build on an idle machine, without vertical sync.
+
+`tick` is one step of the simulation, and `stats` the part of it that the
+[Driver Statistics](DRIVER-STATISTICS-REFERENCE.md) take. The second line is
+only there when they are collected. Diagnostic runs collect nothing, so that they cannot
+add to a career. Set `MCR_QA_DRIVER_STATS=1` to collect in them.
 
 ## Post-HUD full-frame capture
 
