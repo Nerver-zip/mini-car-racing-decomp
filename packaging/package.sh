@@ -5,6 +5,7 @@
 #
 # Writes to OUTPUT_DIR (default dist/):
 #   game-VERSION-TARGET.zip, launcher-VERSION-TARGET.zip   update packages
+#   assets-NAME-VERSION.zip                                asset packages
 #   MiniCarRacing-Setup-VERSION-TARGET.exe or .tar.gz      first installation
 #   SHA256SUMS-TARGET, BUILD-INFO-TARGET.txt
 #
@@ -214,9 +215,18 @@ for part in game launcher; do
         --out "$work/$part-$version-$target.zip" "$work/stage/$part" >/dev/null
 done
 game=game-$game_version-$target.zip launcher=launcher-$launcher_version-$target.zip
+# The project's own art, with versions of its own (formats/ASSET-PACKAGES.md).
+assets=()
+for manifest in assets/*/manifest.json; do
+    package=$(python3 -c 'import json, sys; m = json.load(open(sys.argv[1]))
+print("assets-{name}-{version}.zip".format(**m))' "$manifest")
+    rm -f "$work/$package"
+    run package --component assets --out "$work/$package" "$(dirname "$manifest")" >/dev/null
+    assets+=("$package")
+done
 setup=MiniCarRacing-Setup-$game_version-$target
 run setup --start "$work/stage/launcher/MiniCarRacing$exe" --out "$work/$setup$exe" \
-    "$work/$launcher" "$work/$game" >/dev/null
+    "$work/$launcher" "$work/$game" "${assets[@]/#/$work/}" >/dev/null
 if [ "$system" = linux ]; then
     chmod 755 "$work/$setup"
     rm -rf "$work/tar" && mkdir -p "$work/tar/$setup"
@@ -228,8 +238,8 @@ if [ "$system" = linux ]; then
 else
     setup=$setup.exe
 fi
-cp "$work/$game" "$work/$launcher" "$work/$setup" "$out/"
-(cd "$out" && sha256sum "$setup" "$game" "$launcher" | tee "SHA256SUMS-$target")
+cp "$work/$game" "$work/$launcher" "${assets[@]/#/$work/}" "$work/$setup" "$out/"
+(cd "$out" && sha256sum "$setup" "$game" "$launcher" "${assets[@]}" | tee "SHA256SUMS-$target")
 {
     echo "game: $game_version"
     echo "launcher: $launcher_version"

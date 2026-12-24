@@ -89,6 +89,13 @@ class Site(unittest.TestCase):
                 self.tool("package", "--component", component, "--version", self.version,
                           "--target", target, "--out",
                           self.released / f"{component}-{self.version}-{target}.zip", content)
+        # The asset packages that this version of the game reads.
+        self.assets = []
+        for manifest in (ROOT / "assets").glob("*/manifest.json"):
+            about = json.loads(manifest.read_text())
+            self.assets.append(f"assets-{about['name']}-{about['version']}")
+            self.tool("package", "--component", "assets", "--out",
+                      self.released / f"{self.assets[-1]}.zip", manifest.parent)
         feed.download = self.download
 
     def tool(self, *arguments):
@@ -100,22 +107,23 @@ class Site(unittest.TestCase):
             shutil.copyfile(self.released / name, folder / name)
 
     def sign(self, **changes):
-        feed.sign(types.SimpleNamespace(**{"tool": TOOL, "key": self.work / "feed", "add": None,
+        feed.sign(types.SimpleNamespace(**{"tool": TOOL, "key": self.work / "feed", "add": [],
                                            "days": 30, **changes}))
 
     def test_sign_then_serve(self):
-        self.sign(add=self.version)
+        self.sign(add=[self.version, *self.assets])
         feed.make_site(types.SimpleNamespace(tool=TOOL, out=self.work / "site"))
-        self.assertEqual(len(list((self.work / "site/packages").iterdir())), 4)
+        self.assertEqual(len(list((self.work / "site/packages").iterdir())),
+                         4 + len(self.assets))
         self.assertEqual(feed.payload(self.work / "site/stable.json")["version"], 1)
-        page = feed.notes_url(self.version)
+        page = feed.release_page(f"v{self.version}")
         self.assertEqual({r["notes_url"] for r in feed.payload(feed.UPDATE / "stable.json")
                           ["releases"]}, {page})
         feed.expiry(types.SimpleNamespace(days=14))
         with self.assertRaises(SystemExit):
             feed.expiry(types.SimpleNamespace(days=60))
         with self.assertRaises(SystemExit):
-            self.sign(add=self.version)  # a version is listed once
+            self.sign(add=[self.version, *self.assets])  # a version is listed once
         # A version listed before release pages existed gains its address.
         listing = feed.UPDATE / "releases.json"
         known = json.loads(listing.read_text())
@@ -125,17 +133,30 @@ class Site(unittest.TestCase):
         self.sign()
         self.assertEqual(feed.payload(feed.UPDATE / "stable.json")["version"], 2)
         self.assertEqual({e["notes_url"] for e in json.loads(listing.read_text())["releases"]},
-                         {page})
-        self.assertEqual(len(json.loads((feed.UPDATE / "releases.json").read_text())["releases"]), 4)
+                         {page, *map(feed.release_page, self.assets)})
+        self.assertEqual(len(json.loads((feed.UPDATE / "releases.json").read_text())["releases"]),
+                         4 + len(self.assets))
+
+    def test_asset_package_of_a_game_is_needed(self):
+        with self.assertRaisesRegex(SystemExit, "reads assets-championship-tour-1"):
+            self.sign(add=[self.version])
+        self.assertFalse((feed.UPDATE / "stable.json").exists())
+        self.sign(add=[self.version, *self.assets])
+        published = feed.payload(feed.UPDATE / "stable.json")
+        self.assertEqual({r["component"] for r in published["releases"]}, {"game", "launcher"})
+        self.assertEqual([f"assets-{a['name']}-{a['version']}" for a in published["assets"]],
+                         self.assets)
+        with self.assertRaisesRegex(SystemExit, "already listed"):
+            self.sign(add=self.assets)
 
     def test_wrong_key_changes_nothing(self):
         with self.assertRaises(subprocess.CalledProcessError):
-            self.sign(add=self.version, key=self.work / "other")
+            self.sign(add=[self.version, *self.assets], key=self.work / "other")
         self.assertFalse((feed.UPDATE / "stable.json").exists())
         self.assertFalse((feed.UPDATE / "releases.json").exists())
 
     def test_changed_package_is_not_served(self):
-        self.sign(add=self.version)
+        self.sign(add=[self.version, *self.assets])
         with (self.released / f"game-{self.version}-linux-x86_64.zip").open("ab") as package:
             package.write(b"x")
         with self.assertRaises(subprocess.CalledProcessError):
@@ -166,6 +187,16 @@ class Download(unittest.TestCase):
     def test_draft_release(self):
         with self.assertRaisesRegex(SystemExit, "v1.0.0 is still a draft"):
             self.attempt((0, "true\n"))
+
+    def test_asset_packages_have_their_own_release(self):
+        self.assertEqual(feed.package_tag("assets-new-maps-1.2.0-beta.1.zip"),
+                         "assets-new-maps-1.2.0-beta.1")
+        self.assertEqual(feed.asset_package("assets-new-maps-1.2.0-beta.1"),
+                         ("new-maps", "1.2.0-beta.1"))
+        self.assertEqual(feed.package_tag("game-1.0.0-linux-x86_64.zip"), "v1.0.0")
+        for wrong in ("assets-1.0.0.zip", "assets-maps.zip", "maps-1.0.0.zip"):
+            with self.assertRaises(SystemExit):
+                feed.package_tag(wrong)
 
     def test_published_release(self):
         self.assertEqual(self.attempt((0, "false\n"))[-1], ["gh", "release", "download"])

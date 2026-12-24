@@ -1,7 +1,13 @@
 # Changelog
 
 Versions follow [Semantic Versioning](https://semver.org). The game and the
-launcher are released together under one number.
+launcher are released together under one number. Asset packages, such as the
+pictures of the Championship Tour, have numbers of their own.
+
+## assets-championship-tour-1.0.0
+
+The first pictures of the Championship Tour: the Earth with the Moon, and a
+landscape for every league.
 
 ## 0.4.0
 
@@ -30,6 +36,12 @@ or shares your Classic progress if you choose.
   sharper artwork from your own game files; start it on the launcher's
   *Graphics* page. Each choice can be switched off. Classic keeps the original
   picture.
+- **Championship Tour** in Enhanced: play the Championship across the Earth, from
+  League A to G, and on the Moon. Progress is saved after every race, a league you
+  fail starts again, and races you have driven can be driven again for fun, without
+  points or prize money. The original Championship stays as it is and has its own save.
+  Switch the Tour off under Experience. Its pictures are a download of their own
+  (4 MB), which the setup program contains and the launcher keeps up to date.
 - **Enhanced progress** under Experience: keep Enhanced separate (the
   default) or share the Classic save. Switching copies and deletes nothing.
 - Circuit **Lapping Bonus** now matches the original executable: skips
@@ -55,7 +67,9 @@ or shares your Classic progress if you choose.
 - The 0.3.0 launcher finds this version by itself. Your original files and
   Classic progress are kept.
 - Update offers have a **What's new** button that opens the release page on
-  GitHub, whose notes are now generated from the project history.
+  GitHub, whose notes are now generated from the project history. Every
+  version in the list, also the one in use, has a **Release notes** button, and
+  **All release notes** opens the full history.
 - Vibration and trigger support depend on your controller and its driver.
 
 ## 0.3.0

@@ -1,0 +1,67 @@
+name: Release assets
+
+# A pushed tag assets-NAME-X.Y.Z packs assets/NAME from that commit and prepares
+# a draft GitHub release. The owner publishes it and signs the feed
+# (docs/RELEASING.md). A new version of the art needs no new game.
+on:
+  push:
+    tags: ["assets-*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  draft:
+    name: pack and prepare the draft release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Check the name and the commit
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::the tagged commit is not on main"; exit 1
+          fi
+          for manifest in assets/*/manifest.json; do
+            if [ "$(jq -r '"assets-" + .name + "-" + .version' "$manifest")" = "$GITHUB_REF_NAME" ]; then
+              echo "FOLDER=$(dirname "$manifest")" >> "$GITHUB_ENV"
+              python3 packaging/update-feed.py notes "$GITHUB_REF_NAME" > notes.md
+              exit 0
+            fi
+          done
+          echo "::error::no manifest.json in assets/ describes $GITHUB_REF_NAME"; exit 1
+      - name: Pack
+        run: |
+          cmake -S . -B build/tool -DCMAKE_BUILD_TYPE=Release \
+            -DMCR_BUILD_TESTS=OFF -DMCR_BUILD_VIEWER=OFF
+          cmake --build build/tool --target mcr_release --parallel "$(nproc)"
+          mkdir dist
+          build/tool/mcr_release package --component assets \
+            --out "dist/$GITHUB_REF_NAME.zip" "$FOLDER"
+          (cd dist && sha256sum -- *.zip | tee SHA256SUMS)
+      - name: Attest where the file was built
+        if: ${{ !github.event.repository.private }}
+        uses: actions/attest@v4
+        with:
+          subject-checksums: dist/SHA256SUMS
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          prerelease=()
+          case "$(jq -r .version "$FOLDER/manifest.json")" in *-*) prerelease=(--prerelease) ;; esac
+          title=$(jq -r '.title + " " + .version' "$FOLDER/manifest.json")
+          # --latest=false: the newest release of the game keeps that mark.
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --latest=false \
+            "${prerelease[@]}" --title "$title" --notes-file notes.md dist/*
