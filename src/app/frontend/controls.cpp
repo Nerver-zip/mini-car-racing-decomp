@@ -1,6 +1,7 @@
 #include "mcr/app/frontend_controls.hpp"
 
 #include "mcr/app/championship_tour.hpp"
+#include "mcr/app/stats_view.hpp"
 #include "mcr/app/tour_layout.hpp"
 
 #include "mcr/app/frontend_garage.hpp"
@@ -61,10 +62,53 @@ namespace mcr::app {
         MCR_FRONTEND_SCREEN(network_notice);
         MCR_FRONTEND_SCREEN(tour_map);
         MCR_FRONTEND_SCREEN(tour_league);
+        MCR_FRONTEND_SCREEN(stats_drivers);
+        MCR_FRONTEND_SCREEN(stats);
 #undef MCR_FRONTEND_SCREEN
     }
     return "unknown";
 }
+
+namespace {
+
+// The pages on the left, what belongs to the page, and at the end Back.
+void add_stats(const FrontendNavigationState &state, std::vector<FrontendControl> &controls) {
+    using A = FrontendAction;
+    using K = FrontendWidgetKind;
+    constexpr std::array<std::string_view, 8> pages{"Overview", "Racing", "Combat", "Economy",
+                                                    "Vehicles", "Tracks", "Arenas", "Modes"};
+    constexpr std::array<std::string_view, 5> sorts{"By track", "By races", "By wins",
+                                                    "By best lap", "By last race"};
+    const auto &view = state.stats;
+    const auto add = [&](std::string label, render::FrontendRect at, A action, K kind) {
+        controls.push_back({std::move(label), at, action, true, {}, {}, kind});
+    };
+    for (int i = 0; i < 8; ++i)
+        add(std::string(pages[static_cast<std::size_t>(i)]), {5, 92 + 30 * i, 112, 23},
+            static_cast<A>(static_cast<int>(A::stats_page_1) + i), K::tab);
+    add("Back", {5, 401, 112, 23}, A::close_panel, K::button);
+    const auto rows = stats_rows(view);
+    for (std::size_t i = 0; i < std::min(rows.size(), stats_list_rows); ++i) {
+        add("", {stats_list.x + 5, stats_list.y + 5 + stats_row_height * static_cast<int>(i),
+                 stats_list.width - 10, stats_row_height},
+            static_cast<A>(static_cast<int>(A::stats_row_1) + static_cast<int>(i)),
+            i == 0 ? K::list : K::hidden);
+        controls.back().tab_stop = i == 0;
+    }
+    if (view.page == StatsPage::tracks) {
+        add(view.league == 0 ? std::string("All")
+            : view.league == 8
+                ? std::string("Moon")
+                : std::string("League ") + static_cast<char>('A' + view.league - 1),
+            stats_league_button, A::stats_league, K::button);
+        add(std::string(sorts[static_cast<std::size_t>(view.sort)]), stats_sort_button,
+            A::stats_sort, K::button);
+    }
+    if (view.page == StatsPage::overview && stats_to_take_over(state, view.driver))
+        add("Earlier statistics", stats_earlier_button, A::stats_take_over, K::button);
+}
+
+} // namespace
 
 // Control rectangles are the RT_DIALOG template rectangles of the pinned
 // executable (see formats/ASPHALT-DUELL-DIALOGS.md); they are used both for
@@ -142,11 +186,23 @@ namespace mcr::app {
         add("Drivers", 7, 186, 150, 25, A::open_drivers);
         add("Options", 7, 229, 150, 25, A::open_options);
         add("About", 7, 272, 150, 25, A::open_about);
+        if (state.stats.enabled) add("Stats", 7, 315, 150, 25, A::open_statistics);
         add("Quit", 7, 401, 150, 22, A::quit_main_menu);
     } else if (state.screen == S::driver_picker) {
         add_driver_rows(128);
         add("Cancel", 7, 342, 179, 29, A::cancel_driver_picker);
         add("Ok", 7, 388, 179, 31, A::confirm_selected_driver);
+    } else if (state.screen == S::stats_drivers) {
+        add_driver_rows(128);
+        add("Cancel", 7, 342, 179, 29, A::close_panel);
+        add("Ok", 7, 388, 179, 31, A::stats_open);
+    } else if (state.screen == S::stats) {
+        if (state.stats.take_over) {
+            add_rect("Yes", render::yes_no_box_yes, A::stats_take_over_yes);
+            add_rect("No", render::yes_no_box_no, A::stats_take_over_no);
+        } else {
+            add_stats(state, controls);
+        }
     } else if (state.screen == S::single_player_setup) {
         add("", 205, 137, 60, 44, A::cycle_emblem, K::hidden);
         add("New Championship", 5, 399, 199, 24, A::select_new_championship, K::radio, true,

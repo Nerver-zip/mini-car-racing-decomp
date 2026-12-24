@@ -37,6 +37,7 @@ enum class Feature : std::uint8_t {
     enhanced_textures,
     texture_filtering,
     championship_tour,
+    driver_stats,
     count
 };
 
@@ -76,6 +77,9 @@ inline constexpr std::array feature_definitions{
     FeatureDefinition{Feature::championship_tour, "championship-tour", "Championship Tour",
                       "Play the Championship on a map and race any stage again, beside the original "
                       "Championship.",
+                      std::nullopt, true},
+    FeatureDefinition{Feature::driver_stats, "driver-stats", "Driver Statistics",
+                      "Keep a career history and personal records for each of your drivers.",
                       std::nullopt, true},
 };
 

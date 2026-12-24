@@ -68,6 +68,8 @@ struct FrontendComposeAssets {
     FrontendPixels game_menu;
     // The sign under the pointer or the focus, for the line of text.
     std::optional<std::uint8_t> tour_sign;
+    // Driver statistics: which of the lines at the bottom is shown.
+    std::size_t stats_fact{};
     // Set by compose_frontend_slide_panel.
     bool panel_arriving{};
 };

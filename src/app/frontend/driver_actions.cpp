@@ -162,6 +162,7 @@ FrontendTransitionResult Navigation::driver_configuration() {
                 state.driver_emblems[state.selected_driver_slot] = 0xffU;
                 state.saved_championships[state.selected_driver_slot] = {};
                 state.tours[state.selected_driver_slot].reset();
+                state.stats.drivers[state.selected_driver_slot].reset();
                 state.drivers_row = state.selected_driver_slot;
                 // A new driver is kept even after Cancel (observed), with
                 // the default controls in that case.
@@ -198,9 +199,11 @@ FrontendTransitionResult Navigation::driver_delete_confirmation() {
             state.driver_emblems[i] = state.driver_emblems[i + 1U];
             state.saved_championships[i] = state.saved_championships[i + 1U];
             state.tours[i] = std::move(state.tours[i + 1U]);
+            state.stats.drivers[i] = std::move(state.stats.drivers[i + 1U]);
         }
         state.saved_championships.back() = {};
         state.tours.back().reset();
+        state.stats.drivers.back().reset();
         state.driver_names.back().clear();
         state.driver_binding_sets.back() = default_driver_bindings;
         state.driver_emblems.back() = 0xffU;
@@ -292,6 +295,7 @@ FrontendTransitionResult Navigation::first_run_driver_configuration() {
             state.driver_emblems[state.selected_driver_slot] = 0xffU;
             state.saved_championships[state.selected_driver_slot] = {};
             state.tours[state.selected_driver_slot].reset();
+            state.stats.drivers[state.selected_driver_slot].reset();
         }
         state.pending_new_driver = false;
         state.screen = FrontendScreen::main_menu;

@@ -42,15 +42,17 @@ bool Menu::controller_move(GamepadAction action, bool repeat) {
     if (state.binding_capture_index < state.driver_bindings.size()) return false;
     const auto controls = frontend_controls(state);
     const bool driver_list = state.screen == FrontendScreen::drivers ||
-                             state.screen == FrontendScreen::driver_picker;
+                             state.screen == FrontendScreen::driver_picker ||
+                             state.screen == FrontendScreen::stats_drivers;
     const bool on_list = driver_list && focused >= 0 &&
         static_cast<std::size_t>(focused) < controls.size() &&
         frontend_list_row(state, controls[static_cast<std::size_t>(focused)]);
     if (on_list && (action == GamepadAction::menu_up || action == GamepadAction::menu_down)) {
         // The original list has a single tab stop. Use its existing row
         // actions to move the visible highlight, keeping the list in focus.
-        const int row = state.screen == FrontendScreen::drivers ? state.drivers_row
-                                                                : state.selected_driver_slot;
+        const int row = state.screen == FrontendScreen::drivers         ? state.drivers_row
+                        : state.screen == FrontendScreen::stats_drivers ? state.stats.driver
+                                                                        : state.selected_driver_slot;
         const int next = row + (action == GamepadAction::menu_up ? -1 : 1);
         if (next >= 0 && next < static_cast<int>(state.driver_names.size())) {
             activate_control(controls.at(static_cast<std::size_t>(next)), std::nullopt);
@@ -149,7 +151,9 @@ bool Menu::controller_activate(bool cancel) {
     if (focused >= 0 && static_cast<std::size_t>(focused) < controls.size()) {
         const auto &control = controls[static_cast<std::size_t>(focused)];
         if (frontend_list_row(state, control)) {
-            focused = state.screen == FrontendScreen::driver_picker
+            if (state.screen == FrontendScreen::stats) return true;
+            focused = state.screen == FrontendScreen::driver_picker ||
+                              state.screen == FrontendScreen::stats_drivers
                           ? frontend_default_focus(state, controls)
                           : step_frontend_control_focus(controls, focused, 1);
             return true;
@@ -214,6 +218,7 @@ void Menu::activate_control(const FrontendControl &control, std::optional<float>
         garage_animation.swap_front(control.action == FrontendAction::garage_swap_2 ? 1U : 0U);
     const bool in_garage = state.screen == FrontendScreen::championship_garage;
     const auto credits_before = state.championship_credits;
+    const auto before = StatsKeeper::before(state);
     FrontendTransitionResult transition;
     if (state.lan.live ||
         (state.screen == FrontendScreen::multiplayer_entry &&
@@ -249,6 +254,7 @@ void Menu::activate_control(const FrontendControl &control, std::optional<float>
         races.begin_tour(state, frontend::versus_seed());
     if (transition.effect == FrontendEffect::resume_tour)
         races.resume_tour(frontend::versus_seed());
+    if (stats) stats->acted(state, races, before, control.activation());
     const bool tour_won = transition.to == FrontendScreen::tour_map &&
                           transition.from == FrontendScreen::overall_rating;
     if (tour_won || (transition.to == FrontendScreen::main_menu &&
@@ -360,6 +366,11 @@ bool Menu::handle_event(SDL_Event &event) {
     if (event.type == SDL_EVENT_MOUSE_MOTION) return mouse_motion(event);
     if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button == SDL_BUTTON_LEFT)
         return mouse_down(event);
+    if (event.type == SDL_EVENT_MOUSE_WHEEL && state.screen == FrontendScreen::stats &&
+        event.wheel.y != 0.0F)
+        return apply_frontend_action(state, event.wheel.y > 0.0F ? FrontendAction::stats_previous
+                                                                 : FrontendAction::stats_next)
+                   .status == FrontendTransitionStatus::selection_updated;
     if (left_up) return mouse_up(event);
     return false;
 }
@@ -463,6 +474,11 @@ void Menu::key_down(const SDL_KeyboardEvent &event) {
         if (state.screen == FrontendScreen::tour_league && focused >= 0 &&
             controls[static_cast<std::size_t>(focused)].kind == FrontendWidgetKind::sign)
             (void)apply_frontend_action(state, controls[static_cast<std::size_t>(focused)].action);
+    } else if (state.screen == FrontendScreen::stats && !state.stats.take_over &&
+               key != FrontendKey::tab && frontend_focus_direction(key) != 0) {
+        const auto step = step_frontend_stats(state, controls, focused, key);
+        focused = step.focused;
+        if (step.action) (void)apply_frontend_action(state, *step.action);
     } else if (const int direction = frontend_focus_direction(key); direction != 0) {
         focused = step_frontend_control_focus(controls, focused, direction);
     } else if (key == FrontendKey::enter && on_control) {

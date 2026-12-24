@@ -27,6 +27,8 @@ inline constexpr std::uint16_t black = 0x0000U;
 [[nodiscard]] std::string league_name(const FrontendNavigationState &state);
 [[nodiscard]] std::string championship_league_name(std::uint8_t league);
 [[nodiscard]] const formats::SystemFont &small(const FrontendComposeAssets &assets) noexcept;
+// As many letters as fit, with dots for the rest.
+[[nodiscard]] std::string fitted(const formats::SystemFont &font, std::string_view text, int width);
 void plate_label(Canvas &canvas, const formats::SystemFont &font, std::string_view text, Rect area);
 void draw_widget(Canvas &canvas, const FrontendComposeAssets &assets, const FrontendWidget &widget);
 void text_field(Canvas &canvas, const FrontendComposeAssets &assets, std::string_view value,
@@ -79,6 +81,12 @@ void compose_tour_league(Canvas &canvas, const FrontendComposeAssets &assets,
                          const FrontendNavigationState &state,
                          std::span<const FrontendWidget> widgets);
 void draw_shadow(Canvas &canvas, Rect area);
+// Driver statistics, not part of the original.
+void compose_stats_drivers(Canvas &canvas, const FrontendComposeAssets &assets,
+                           const FrontendNavigationState &state,
+                           std::span<const FrontendWidget> widgets);
+void compose_stats(Canvas &canvas, const FrontendComposeAssets &assets,
+                   const FrontendNavigationState &state, std::span<const FrontendWidget> widgets);
 void compose_garage(Canvas &canvas, const FrontendComposeAssets &assets,
                     const FrontendNavigationState &state);
 void compose_race_results(Canvas &canvas, const FrontendComposeAssets &assets,

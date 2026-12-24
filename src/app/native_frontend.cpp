@@ -8,6 +8,7 @@
 #include "mcr/app/build_info.hpp"
 #include "mcr/app/championship_tour_store.hpp"
 #include "mcr/app/frontend_profile.hpp"
+#include "mcr/app/stats_keeper.hpp"
 #include "mcr/app/tour_art.hpp"
 #include "mcr/formats/asphalt_duell_profile.hpp"
 #include "mcr/platform/files.hpp"
@@ -84,6 +85,21 @@ int run_native_frontend(const GameFiles &files, const std::filesystem::path &pro
             }
         }
     }
+    // So are the statistics.
+    std::optional<StatsKeeper> stats;
+    if (enhancements.effective[Feature::driver_stats] && !profile_path.empty()) {
+        stats.emplace(profile_path, stats_collected());
+        state.stats.enabled = stats->open(state, saved_bytes.value_or(save.bytes()));
+        const auto &store = stats->store();
+        if (!state.stats.enabled) {
+            std::cerr << "mini-car-racing: the driver statistics stay closed: " << store.problem()
+                      << "; nothing was changed\n";
+            stats.reset();
+        } else if (store.damaged()) {
+            std::cerr << "mini-car-racing: the driver statistics could not be read and were kept as "
+                      << platform::utf8(*store.damaged()) << '\n';
+        }
+    }
     frontend::configure_diagnostics(state);
     // The original writes the profile on driver changes and at exit.
     const auto persist = [&] {
@@ -96,11 +112,15 @@ int run_native_frontend(const GameFiles &files, const std::filesystem::path &pro
             }
         }
         store_frontend_profile(state, save);
-        if (saved_bytes == save.bytes()) return;
-        if (write_frontend_profile(profile_path, save))
+        if (saved_bytes != save.bytes()) {
+            if (!write_frontend_profile(profile_path, save)) {
+                std::cerr << "could not write profile " << profile_path << '\n';
+                return;
+            }
             saved_bytes = save.bytes();
-        else
-            std::cerr << "could not write profile " << profile_path << '\n';
+        }
+        // After the profile, which says who the drivers are.
+        if (stats) stats->save(state, save.bytes());
     };
     bool intro_pending = true;
     std::size_t capture_sequence_index = 0U;
@@ -124,7 +144,7 @@ int run_native_frontend(const GameFiles &files, const std::filesystem::path &pro
     if (ready) screen.on_first_picture([&] { ready(screen.placement()); });
     trace.log(window, "renderer-created");
     const auto show_menu = [&](bool intro, const render::FrontendBackdrop &scene = {}) {
-        return frontend::Menu(screen, media, state, races, network,
+        return frontend::Menu(screen, media, state, races, network, stats ? &*stats : nullptr,
                               capture_sequence_index, persist, enhancements, gamepad_service)
             .run(intro, scene);
     };
@@ -150,13 +170,14 @@ int run_native_frontend(const GameFiles &files, const std::filesystem::path &pro
         trace.log(window, "enter-race");
         const auto outcome =
             state.lan.live
-                ? frontend::play_network(state, races, network, files, screen, panel,
+                ? frontend::play_network(state, races, network, stats ? &*stats : nullptr, files, screen, panel,
                                          enhancements, gamepad_service)
-                : frontend::play_race(state, races, files, screen, enhancements, gamepad_service);
+                : frontend::play_race(state, races, stats ? &*stats : nullptr, files, screen, enhancements, gamepad_service);
         trace.log(window, "return-from-race");
         if (outcome.save_profile) persist();
         if (!outcome.keep_running) break;
     }
+    if (stats && saved_bytes) stats->close(state, *saved_bytes);
     return 0;
 }
 

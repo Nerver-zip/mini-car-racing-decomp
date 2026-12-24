@@ -37,6 +37,16 @@ FrontendTransitionResult Navigation::main_menu() {
         state.screen = FrontendScreen::options;
         return changed();
     }
+    if (action == FrontendAction::open_statistics) {
+        if (!state.stats.enabled) return result(FrontendTransitionStatus::ignored);
+        // Opens on the present pilot, or on the first driver without one.
+        const auto pilot = state.selected_driver_slot;
+        state.stats.driver =
+            pilot < state.driver_names.size() && !state.driver_names[pilot].empty() ? pilot : 0U;
+        state.stats.page = StatsPage::overview;
+        state.screen = FrontendScreen::stats_drivers;
+        return changed();
+    }
     if (action == FrontendAction::open_about) {
         state.screen = FrontendScreen::about;
         return changed();
@@ -172,6 +182,7 @@ bool frontend_panel_slides_in(FrontendAction action, FrontendScreen from,
     case FrontendAction::open_multiplayer:
     case FrontendAction::open_drivers:
     case FrontendAction::open_options:
+    case FrontendAction::open_statistics:
     case FrontendAction::open_new_driver:
     case FrontendAction::open_driver_configuration:
     case FrontendAction::save_driver_name:
@@ -181,6 +192,7 @@ bool frontend_panel_slides_in(FrontendAction action, FrontendScreen from,
     }
     switch (to) {
     case FrontendScreen::driver_picker:
+    case FrontendScreen::stats_drivers:
     case FrontendScreen::multiplayer_entry:
     case FrontendScreen::drivers:
     case FrontendScreen::options:

@@ -64,15 +64,22 @@ void receipt(const lan::Session &session, const PostRaceReport &report, lan::Dig
 
 RaceReturn
 play_network(FrontendNavigationState &state, RaceSession &races, NetworkGame &network,
-             const GameFiles &files, const Screen &screen,
+             StatsKeeper *stats, const GameFiles &files, const Screen &screen,
              const std::function<NativeDrivePauseChoice(const render::FrontendBackdrop &)> &panel,
              const RuntimeEnhancements &runtime,
              mcr::platform::SdlGamepads *gamepads) {
     auto &session = network.session;
+    std::optional<RaceStats> watch;
+    // The race ends without a result that everyone agreed on.
+    const auto unsettled = [&](RaceReturn outcome) {
+        if (watch) stats->raced(state, watch->finish(false), {}, {});
+        watch.reset();
+        return outcome;
+    };
     const auto abort = [&](Reason reason) {
         if (state.lan.live)
             network.stop(state, session.phase() == Phase::closed ? session.reason() : reason);
-        return RaceReturn{true, false};
+        return unsettled({true, false});
     };
     // Loading, racing and settling compute the same on every processor.
     const simulation::dmath::PortableTrigonometry shared;
@@ -85,12 +92,15 @@ play_network(FrontendNavigationState &state, RaceSession &races, NetworkGame &ne
         LanDrive link{session, [&] { (void)network.pump(state); },
                       [&] { network.endpoint.pump(); }, panel};
         race.record.network->drive = &link;
+        if (stats && stats->collecting())
+            watch = make_race_stats(race, state.selected_driver_slot);
+        race.record.stats = watch ? &*watch : nullptr;
         network.trace(state, "loading");
         if (closing(network, state, "before_load"))
-            return {false, false};
+            return unsettled({false, false});
         const auto exit = run_frontend_race(files, race, screen.window(), screen.output(), gamepads);
         if (exit == RaceExit::window_closed)
-            return {false, false};
+            return unsettled({false, false});
         if (exit != RaceExit::finished)
             return abort(Reason::load_failed);
         PostRaceReport report;
@@ -100,11 +110,12 @@ play_network(FrontendNavigationState &state, RaceSession &races, NetworkGame &ne
         const auto &participants = session.room().drivers;
         for (std::size_t i = 0; i < participants.size(); ++i)
             human[i] = participants[i].active;
+        const auto pay = watch ? stat_pay(race, watch->seats(), exit, 0) : StatPay{};
         RaceReturn accounting{};
         auto result = candidate.settle_network(report, std::move(race), &accounting);
         auto ledger = result.ledger;
         if (closing(network, state, "before_vote"))
-            return {false, false};
+            return unsettled({false, false});
         if (!session.finish(std::move(result)))
             return abort(Reason::settlement_mismatch);
         network.trace(state, "settlement");
@@ -112,7 +123,7 @@ play_network(FrontendNavigationState &state, RaceSession &races, NetworkGame &ne
             SDL_Event event{};
             while (SDL_PollEvent(&event)) {
                 if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
-                    return {false, false};
+                    return unsettled({false, false});
             }
             network.endpoint.pump();
             SDL_Delay(1);
@@ -132,6 +143,8 @@ play_network(FrontendNavigationState &state, RaceSession &races, NetworkGame &ne
         receipt(session, report, ledger, accounting);
         races = std::move(candidate);
         state.post_race = std::move(report);
+        if (watch) stats->raced(state, watch->finish(), pay, state.post_race);
+        watch.reset();
         (void)network.menu.sync(state, session);
         network.trace(state, "settled");
         // 0x419d97: a guest whose local seats all failed to qualify closes

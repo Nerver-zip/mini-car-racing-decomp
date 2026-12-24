@@ -139,6 +139,8 @@ presets:
 See the [graphics guide](docs/GRAPHICS.md) and the
 [controller and save guide](docs/ENHANCED.md) for details. Enhanced can also play
 the Championship on a map: see [Championship Tour](docs/CHAMPIONSHIP-TOUR.md).
+It also keeps [statistics and personal bests](docs/DRIVER-STATISTICS.md) for each
+driver.
 
 ## How faithful is it?
 

@@ -190,6 +190,12 @@ mcr_unit_test(app/native_drive_loop_diagnostics mcr_vehicle_simulation)
 # Frontend and profiles
 mcr_unit_test(app/race_session mcr_race_session)
 mcr_unit_test(app/race_options mcr_race_options)
+mcr_unit_test(stats/stats_model mcr_core)
+mcr_unit_test(stats/stats_recorder mcr_race_session)
+mcr_unit_test(stats/stats_store mcr_race_session)
+mcr_unit_test(stats/stats_race mcr_race_session)
+mcr_unit_test(stats/stats_keeper mcr_race_session)
+mcr_unit_test(stats/stats_screens mcr_frontend_compose)
 target_include_directories(mcr_race_options_tests PRIVATE src/app)
 mcr_unit_test(app/frontend_controls mcr_frontend_compose)
 

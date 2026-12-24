@@ -86,7 +86,7 @@ std::uint32_t versus_seed() {
                                           .count());
 }
 
-RaceReturn play_race(FrontendNavigationState &state, RaceSession &races,
+RaceReturn play_race(FrontendNavigationState &state, RaceSession &races, StatsKeeper *stats,
                      const GameFiles &files, const Screen &screen,
                      const RuntimeEnhancements &runtime,
                      mcr::platform::SdlGamepads *gamepads) {
@@ -97,13 +97,19 @@ RaceReturn play_race(FrontendNavigationState &state, RaceSession &races,
         set_fun_fixture(*race.record.fun_session);
         (void)SDL_SetWindowTitle(window, "Asphalt Duell - Fun practice (partial rules)");
     }
+    auto watch = stats && stats->collecting() ? make_race_stats(race, state.selected_driver_slot)
+                                              : std::nullopt;
+    race.record.stats = watch ? &*watch : nullptr;
     const auto exit = run_frontend_race(files, race, window, screen.output(), gamepads);
     if (race.fun()) {
         (void)SDL_SetWindowTitle(window, "Asphalt Duell");
         if (exit == RaceExit::finished || exit == RaceExit::cancelled) log_standings(race.record);
     }
     const bool awards = race.record.versus && (exit == RaceExit::finished || exit == RaceExit::cancelled);
+    const auto pay = watch ? stat_pay(race, watch->seats(), exit, state.championship_credits)
+                           : StatPay{};
     const auto outcome = races.complete(state, std::move(race), exit);
+    if (watch) stats->raced(state, watch->finish(), pay, state.post_race);
     if (awards) log_awards(state, *races.versus());
     log_championship(state, outcome);
     return outcome;

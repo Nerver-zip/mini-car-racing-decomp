@@ -3,6 +3,7 @@
 #include "menu.hpp"
 
 #include "mcr/app/frontend_compose.hpp"
+#include "mcr/app/stats_view.hpp"
 #include "mcr/app/tour_layout.hpp"
 #include "mcr/render/frontend_canvas.hpp"
 #include "mcr/render/frontend_course_preview.hpp"
@@ -34,7 +35,8 @@ namespace {
                  state.screen == FrontendScreen::championship_car_selector) &&
                 state.funds_dialog_open) ||
                (state.screen == FrontendScreen::multiplayer_entry &&
-                state.multiplayer_error != MultiplayerError::none);
+                state.multiplayer_error != MultiplayerError::none) ||
+               state.stats.take_over;
     }
 }
 
@@ -59,6 +61,7 @@ namespace {
     default:
         under.funds_dialog_open = false;
         under.multiplayer_error = MultiplayerError::none;
+        under.stats.take_over = false;
         break;
     }
     return under;
@@ -77,6 +80,7 @@ namespace {
     case FrontendScreen::first_run_name_editor:
     case FrontendScreen::first_run_driver_configuration: return 2U;
     case FrontendScreen::driver_picker:
+    case FrontendScreen::stats_drivers:
     case FrontendScreen::options:
     case FrontendScreen::championship_options_menu:
     case FrontendScreen::championship_options:
@@ -96,6 +100,7 @@ namespace {
     case FrontendScreen::championship_garage:
         return state.loadout.model == 0U || state.loadout.model > 7U ? 10U
                                                                      : 11U + state.loadout.model;
+    case FrontendScreen::stats:
     case FrontendScreen::race_results:
     case FrontendScreen::overall_rating: return 11U; // DAT 151.
     case FrontendScreen::not_qualified: return 19U;  // DAT 157.
@@ -224,25 +229,23 @@ void Menu::update_focus() {
     persist();
 }
 
-void Menu::update_vehicle(const FrontendNavigationState &visible) {
+void Menu::update_vehicle(std::uint8_t model, std::uint8_t paint) {
     const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
                              std::chrono::steady_clock::now() - preview_epoch)
                              .count();
     double angle = 90.0 + 2.0 * static_cast<double>(elapsed / 50);
     // Deterministic diagnostic checkpoint, "model:degrees,...".
     if (const char *fixed = std::getenv("MCR_FRONTEND_VEHICLE_ANGLES")) {
-        angle = fixed_vehicle_angle(fixed, visible.selected_vehicle,
-                                    visible.player_emblems[visible.local_turn], angle);
+        angle = fixed_vehicle_angle(fixed, model, paint, angle);
     }
     if (auto *picture = screen.enhanced()) {
-        picture->car = {visible.selected_vehicle, visible.player_emblems[visible.local_turn], angle};
+        picture->car = {model, paint, angle};
         return;
     }
     if (!vehicle_preview) {
         vehicle_preview = std::make_unique<NativeVehiclePreview>(media.dat_path, media.executable_path);
     }
-    vehicle_pixels = vehicle_preview->frame(visible.selected_vehicle,
-                                            visible.player_emblems[visible.local_turn], angle);
+    vehicle_pixels = vehicle_preview->frame(model, paint, angle);
 }
 
 void Menu::update_course(const FrontendNavigationState &visible) {
@@ -250,6 +253,9 @@ void Menu::update_course(const FrontendNavigationState &visible) {
         visible.screen == FrontendScreen::course_selector && frontend_fun_course_selector(visible)
             ? render::frontend_league_course_count + visible.selected_fun_track
             : visible.selected_course;
+    const bool stats = visible.screen == FrontendScreen::stats &&
+                       (visible.stats.page == StatsPage::tracks || visible.stats.page == StatsPage::arenas);
+    const std::size_t stats_course = visible.stats.course;
     const bool tour = visible.screen == FrontendScreen::tour_league;
     const bool championship_menu = visible.screen == FrontendScreen::championship_menu || tour;
     // Both rounds of a league drive the same five stages.
@@ -258,11 +264,15 @@ void Menu::update_course(const FrontendNavigationState &visible) {
         return sign.value_or(static_cast<std::uint8_t>(visible.tour_race % tour_stage_count));
     };
     const std::size_t shown_preview =
-        !championship_menu ? preview_index
+        stats ? visible.stats.page == StatsPage::arenas
+                    ? render::frontend_league_course_count + visible.stats.arena
+                    : render::frontend_championship_preview(stats_course / tour_stage_count,
+                                                            stats_course % tour_stage_count)
+        : !championship_menu ? preview_index
         : tour ? render::frontend_championship_preview(visible.tour_league, tour_stage())
                : render::frontend_championship_preview(visible.championship_league,
                                                        visible.championship_race);
-    if ((visible.screen == FrontendScreen::course_selector || championship_menu) &&
+    if ((visible.screen == FrontendScreen::course_selector || championship_menu || stats) &&
         shown_preview < media.course_sprites.size()) {
         if (preview_course != shown_preview ||
             preview_restarts != visible.course_preview_restarts) {
@@ -343,9 +353,16 @@ void Menu::draw() {
         races.network_opponents(visible.network_panel, names ? std::span<const std::string>(*names)
                                                              : std::span<const std::string>{});
     }
-    const bool showing_vehicle = visible.screen == FrontendScreen::vehicle_selector ||
-                                 visible.screen == FrontendScreen::championship_car_selector;
-    if (showing_vehicle) update_vehicle(visible);
+    bool showing_vehicle = visible.screen == FrontendScreen::vehicle_selector ||
+                           visible.screen == FrontendScreen::championship_car_selector;
+    if (showing_vehicle)
+        update_vehicle(visible.selected_vehicle, visible.player_emblems[visible.local_turn]);
+    if (const auto car = stats_vehicle(visible)) {
+        showing_vehicle = true;
+        // Drawn in the driver's own paint.
+        const auto paint = visible.driver_emblems.at(visible.stats.driver);
+        update_vehicle(*car, paint < frontend_emblem_count ? paint : frontend_default_emblem);
+    }
     update_course(visible);
 
     const bool needs_text = state.lan.typing ||
@@ -393,6 +410,8 @@ void Menu::draw() {
         assets.garage_frames = garage_animation.frames;
     else if (garage_qa)
         assets.garage_frames = fixed_garage_frames(garage_qa);
+    // Another line of text every six seconds. Captures keep the first one.
+    if (!capture_sequence && !capture_requested) assets.stats_fact = SDL_GetTicks() / 6000U;
     if (state.screen == FrontendScreen::time_trial_pause) {
         compose_frontend_screen(canvas, assets, visible, {});
     } else {

@@ -11,6 +11,15 @@ tags:
 
 # Project handoff
 
+**MCRE-04 (Driver Statistics) is ready for review**, stacked on the Championship Tour.
+*Stats* in the Enhanced main menu shows the career and personal bests of every
+driver, in all modes and over the LAN. A race is only read, once for each confirmed tick, and no
+rule reads what is counted. Feature `driver-stats`, file `DriverStats.json`. Read the
+[player guide](DRIVER-STATISTICS.md), the [definition of every number](DRIVER-STATISTICS-REFERENCE.md),
+the [decisions](decisions/0008-DRIVER-STATISTICS.md) and the [report](MCRE-04-REPORT.md).
+A new number needs a field, a line in its table, a rule in `DriverRecorder` and a line in the
+reference, and raises the version of the file.
+
 **MCRE-03 (Championship Tour) is ready for review.** Enhanced offers a second
 way to play the Championship: seven leagues on the Earth and one on the Moon,
 races that stay open, and progress saved after every race. It is new behavior on the unchanged

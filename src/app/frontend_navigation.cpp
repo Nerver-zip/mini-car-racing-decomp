@@ -62,6 +62,8 @@ FrontendTransitionResult frontend::Navigation::dispatch() {
     case FrontendScreen::time_trial_pause: return time_trial_pause();
     case FrontendScreen::tour_map: return tour_map();
     case FrontendScreen::tour_league: return tour_league();
+    case FrontendScreen::stats_drivers: return stats_drivers();
+    case FrontendScreen::stats: return stats();
     }
     return result(FrontendTransitionStatus::not_modelled);
 }

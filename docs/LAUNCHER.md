@@ -77,7 +77,7 @@ Per user, in `%APPDATA%\mini-car-racing` or
 | `backups/` | The ten most recent Classic backups |
 | `enhanced/AsphaltDuell.ini` | Separate Enhanced drivers, records and Championship saves (unused while Enhanced shares Classic progress) |
 | `enhanced/AsphaltDuell.ini.schema` | Optional Enhanced save layout marker |
-| `enhanced/backups/` | The ten most recent Enhanced backups, with their [Championship Tours](CHAMPIONSHIP-TOUR.md) |
+| `enhanced/backups/` | The ten most recent Enhanced backups, with their [Championship Tours](CHAMPIONSHIP-TOUR.md) and [statistics](DRIVER-STATISTICS.md) |
 | `display.cfg`, `display-last-good.cfg` | Picture settings |
 | `launcher.json` | Launcher preferences and known installations |
 | `enhancements.json` | Classic or Enhanced selection, the Enhanced save choice (`"progress"`) and enhancement choices |

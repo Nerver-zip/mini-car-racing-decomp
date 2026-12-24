@@ -115,6 +115,7 @@ frontend_escape_action(const FrontendNavigationState &state) noexcept {
     // "Not enough money!" and the multiplayer error have only control 1.
     if (state.funds_dialog_open || state.multiplayer_error != MultiplayerError::none)
         return std::nullopt;
+    if (state.stats.take_over) return A::stats_take_over_no;
     switch (state.screen) {
     case S::network_race_panel:
     case S::network_status_panel:
@@ -174,7 +175,8 @@ bool frontend_restores_focus(FrontendScreen parent, FrontendScreen child) noexce
     using S = FrontendScreen;
     if (parent == S::main_menu) {
         return child == S::drivers || child == S::options || child == S::about ||
-               child == S::multiplayer_entry || child == S::driver_picker;
+               child == S::multiplayer_entry || child == S::driver_picker ||
+               child == S::stats_drivers;
     }
     return parent == S::drivers &&
            (child == S::driver_name_editor || child == S::driver_configuration ||

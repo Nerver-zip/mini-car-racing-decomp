@@ -16,8 +16,11 @@ add_library(mcr_core STATIC
   src/app/frontend/race_actions.cpp
   src/app/frontend/setup_actions.cpp
   src/app/frontend/tour_actions.cpp
+  src/app/frontend/stats_actions.cpp
+  src/app/stats_view.cpp
   src/app/frontend_garage.cpp
   src/app/display_settings.cpp
+  src/app/driver_stats.cpp
   src/app/enhancements.cpp
   src/app/gamepad.cpp
   src/app/gamepad_navigation.cpp
@@ -125,7 +128,8 @@ target_compile_features(mcr_vehicle_simulation PUBLIC cxx_std_20)
 
 # Menu-to-race state and result publication. No window or input backend.
 add_library(mcr_race_session STATIC src/app/race_session.cpp src/app/lan_race.cpp src/lan/checkpoint.cpp src/app/championship_session.cpp
-  src/app/championship_ending.cpp src/app/championship_tour.cpp src/app/championship_tour_store.cpp)
+  src/app/championship_ending.cpp src/app/championship_tour.cpp src/app/championship_tour_store.cpp
+  src/app/driver_recorder.cpp src/app/driver_stats_store.cpp src/app/race_stats.cpp src/app/stats_keeper.cpp)
 target_link_libraries(mcr_race_session PUBLIC mcr_vehicle_simulation)
 target_include_directories(mcr_race_session SYSTEM PRIVATE third_party)
 mcr_enable_warnings(mcr_race_session)
@@ -148,6 +152,7 @@ add_library(mcr_frontend_compose STATIC
   src/app/frontend/screens/settings.cpp
   src/app/frontend/screens/setup.cpp
   src/app/frontend/screens/tour.cpp
+  src/app/frontend/screens/stats.cpp
   src/app/frontend/screens/vehicle.cpp
   src/app/frontend/screens/widgets.cpp
 )

@@ -76,6 +76,10 @@ class Navigation {
     FrontendTransitionResult tour_league();
     FrontendTransitionResult tour_menu();
 
+    // stats_actions.cpp
+    FrontendTransitionResult stats_drivers();
+    FrontendTransitionResult stats();
+
     // race_actions.cpp
     FrontendTransitionResult course_selector();
     FrontendTransitionResult unsupported_mode_notice();

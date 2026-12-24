@@ -42,6 +42,8 @@ read_frontend_profile(const std::filesystem::path& path);
 [[nodiscard]] int read_profile_schema(const std::filesystem::path& profile);
 // The Championship Tours of the same drivers, in a file beside the profile.
 [[nodiscard]] std::filesystem::path championship_tour_file(const std::filesystem::path& profile);
+// The statistics of the same drivers, also beside the profile.
+[[nodiscard]] std::filesystem::path driver_stats_file(const std::filesystem::path& profile);
 // Replaces the file by renaming a private staged write. Returns false on I/O failure.
 [[nodiscard]] bool write_frontend_profile(
     const std::filesystem::path& path,

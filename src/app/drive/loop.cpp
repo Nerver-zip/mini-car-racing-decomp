@@ -1,6 +1,7 @@
 #include "loop.hpp"
 
 #include "mcr/app/native_original_drive_loop.hpp"
+#include "mcr/app/race_stats.hpp"
 #include "mcr/platform/gamepad_diag.hpp"
 #include "mcr/simulation/original_physics.hpp"
 
@@ -157,7 +158,20 @@ void DriveLoop::advance_frame(FrameTime frame_time) {
 
 // Return true to end the current batch before the renderer or a dialog
 // consumes this tick. Sampling live controls happens once per frame.
+// Reads the finished tick. A network match gets here for confirmed ticks
+// only: the forecast has cars of its own.
+void DriveLoop::observe_statistics() {
+    auto *stats = race.options.stats;
+    if (!stats) return;
+    const auto timed = times.stats();
+    if (arena) stats->step(*arena, contacts);
+    else if (versus) stats->step(*versus, contacts);
+    else if (fun.session) stats->step(*fun.session, race.state);
+    else if (trial) stats->step(*trial, race.state);
+}
+
 bool DriveLoop::step_once(simulation::OriginalVehicleInput input) {
+    const auto timed = times.tick();
     race.script.advance(input);
     if (race.callbacks.on_input)
         race.callbacks.on_input(input, race.state, trial ? &*trial : nullptr);
@@ -210,6 +224,7 @@ bool DriveLoop::step_once(simulation::OriginalVehicleInput input) {
     }
     if (trial) update_trial(input);
     if (fun.session) fun.step(input, run_physics);
+    observe_statistics();
 
     // A grid advances every car in RaceDrivers, including the local one.
     if (!fleet()) {
