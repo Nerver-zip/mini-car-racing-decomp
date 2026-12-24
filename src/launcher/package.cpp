@@ -2,7 +2,7 @@
 
 #include "json.hpp"
 
-#include "mcr/launcher/semver.hpp"
+#include "mcr/core/semver.hpp"
 #include "mcr/platform/files.hpp"
 
 #include "miniz.h"
@@ -127,7 +127,9 @@ std::map<std::string, Entry> entries(Archive &archive) {
 } // namespace
 
 std::string_view name(Component component) noexcept {
-    return component == Component::game ? "game" : "launcher";
+    return component == Component::game       ? "game"
+           : component == Component::launcher ? "launcher"
+                                              : "assets";
 }
 
 std::optional<Component> parse_component(std::string_view text) noexcept {
@@ -151,6 +153,12 @@ std::string Manifest::program() const {
     if (target.starts_with("windows"))
         result += ".exe";
     return result;
+}
+
+std::string Manifest::archive() const {
+    return component == Component::assets
+               ? "assets-" + asset.name + '-' + version + ".zip"
+               : std::string(name(component)) + '-' + version + '-' + target + ".zip";
 }
 
 bool safe_path(std::string_view path) {
@@ -184,13 +192,20 @@ Manifest parse_manifest(std::string_view text) {
         if (field<std::uint32_t>(json, "format") != 1)
             throw std::runtime_error("unsupported package format");
         Manifest result;
-        const auto component = parse_component(field<std::string>(json, "component"));
-        if (!component)
+        const auto kind = field<std::string>(json, "component");
+        if (kind == name(Component::assets)) {
+            result.component = Component::assets;
+            result.asset = asset_field(json);
+            result.title = field<std::string>(json, "title");
+            result.target = "any";
+        } else if (const auto component = parse_component(kind)) {
+            result.component = *component;
+            result.target = field<std::string>(json, "target");
+        } else {
             throw std::runtime_error("unknown component");
-        result.component = *component;
+        }
         result.version = field<std::string>(json, "version");
         result.revision = field_or<std::string>(json, "revision", "");
-        result.target = field<std::string>(json, "target");
         result.min_launcher = field_or<std::string>(json, "min_launcher", "0.0.0");
         result.profile_schema =
             static_cast<int>(field_or<std::uint32_t>(json, "profile_schema", 1));
@@ -220,6 +235,13 @@ Manifest parse_manifest(std::string_view text) {
             total += file.size;
             result.files.push_back(std::move(file));
         }
+        if (result.component == Component::assets) {
+            if (std::ranges::any_of(result.files, &PackageFile::executable))
+                throw std::runtime_error("an asset package holds no programs");
+            if (result.title.empty() || result.title.size() > 100)
+                throw std::runtime_error("invalid title");
+            return result;
+        }
         const auto program = result.program();
         if (std::ranges::none_of(result.files, [&](const PackageFile &file) {
                 return file.path == program && file.executable;
@@ -241,6 +263,16 @@ std::string format_manifest(const Manifest &manifest) {
             entry["executable"] = true;
         files.push_back(std::move(entry));
     }
+    if (manifest.component == Component::assets)
+        return Json{{"format", 1},
+                    {"component", name(manifest.component)},
+                    {"name", manifest.asset.name},
+                    {"layout", manifest.asset.layout},
+                    {"title", manifest.title},
+                    {"version", manifest.version},
+                    {"files", std::move(files)}}
+                   .dump(2) +
+               '\n';
     Json json{{"format", 1},
               {"component", name(manifest.component)},
               {"version", manifest.version},
@@ -356,23 +388,44 @@ std::vector<std::string> damaged_files(const Manifest &manifest, const fs::path 
     return result;
 }
 
-void write_package(const fs::path &folder, Manifest manifest, const fs::path &output) {
-    if (manifest.files.empty())
-        for (const auto &entry : fs::recursive_directory_iterator(folder)) {
-            if (entry.is_directory() && !entry.is_symlink())
-                continue;
-            auto path = platform::utf8(entry.path().lexically_relative(folder));
-            std::ranges::replace(path, '\\', '/'); // Windows separators
-            manifest.files.push_back({path, 0, {}, path == manifest.program()});
-        }
-    for (auto &file : manifest.files) {
+namespace {
+
+void measure(const fs::path &folder, std::vector<PackageFile> &files) {
+    for (auto &file : files) {
         const auto path = folder / platform::from_utf8(file.path);
         if (!fs::is_regular_file(fs::symlink_status(path)))
             throw std::runtime_error("not a plain file: " + platform::utf8(path));
         file.size = fs::file_size(path);
         file.sha256 = *platform::hash_file(path);
     }
-    std::ranges::sort(manifest.files, {}, &PackageFile::path);
+    std::ranges::sort(files, {}, &PackageFile::path);
+}
+
+} // namespace
+
+std::vector<PackageFile> list_files(const fs::path &folder) {
+    std::vector<PackageFile> files;
+    for (const auto &entry : fs::recursive_directory_iterator(folder)) {
+        if (entry.is_directory() && !entry.is_symlink())
+            continue;
+        auto path = platform::utf8(entry.path().lexically_relative(folder));
+        std::ranges::replace(path, '\\', '/'); // Windows separators
+        if (path != manifest_name)
+            files.push_back({path, 0, {}, false});
+    }
+    measure(folder, files);
+    return files;
+}
+
+void write_package(const fs::path &folder, Manifest manifest, const fs::path &output) {
+    if (manifest.files.empty()) {
+        manifest.files = list_files(folder);
+        if (manifest.component != Component::assets)
+            for (auto &file : manifest.files)
+                file.executable = file.path == manifest.program();
+    } else {
+        measure(folder, manifest.files);
+    }
     const auto text = format_manifest(manifest);
     (void)parse_manifest(text); // refuse to publish what a client would reject
 

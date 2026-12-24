@@ -1,8 +1,10 @@
 #include "fixtures.hpp"
 
-#include "mcr/launcher/semver.hpp"
+#include "mcr/core/semver.hpp"
 
 using namespace fixture;
+using mcr::older;
+using mcr::SemVer;
 
 int main() {
     using Kind = LauncherError::Kind;

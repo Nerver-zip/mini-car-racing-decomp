@@ -1,12 +1,14 @@
 #include "mcr/launcher/setup.hpp"
 
 #include "mcr/app/enhancements.hpp"
+#include "mcr/core/semver.hpp"
 #include "mcr/launcher/profiles.hpp"
-#include "mcr/launcher/semver.hpp"
 #include "mcr/platform/files.hpp"
 
 #include <algorithm>
 #include <cstdlib>
+#include <map>
+#include <utility>
 
 namespace mcr::launcher {
 namespace fs = std::filesystem;
@@ -193,6 +195,12 @@ Installation install(const DataRules &rules, const SetupRequest &request, const 
 
     for (std::size_t i = 0; i < request.packages.size(); ++i) {
         const auto &manifest = manifests[i];
+        if (manifest.component == Component::assets) {
+            if (!damaged_files(manifest, installation.asset_folder(manifest), progress).empty() ||
+                !fs::exists(paths.packages() / manifest.archive()))
+                installation.add_assets(request.packages[i], progress);
+            continue;
+        }
         const auto *existing = installation.record().find(manifest.component, manifest.version);
         const auto directory = installation.directory(manifest.component, manifest.version);
         if (existing && existing->revision == manifest.revision &&
@@ -213,6 +221,8 @@ Installation install(const DataRules &rules, const SetupRequest &request, const 
             older(working_launcher, new_game->min_launcher) ? new_game->version : "";
     }
     for (const auto &manifest : manifests) {
+        if (manifest.component == Component::assets)
+            continue;
         auto &selection = record.selection(manifest.component);
         // Installing over a newer copy repairs it and never goes back.
         if (selection.active.empty() || older(selection.active, manifest.version)) {
@@ -302,6 +312,10 @@ bool refresh_entry_point(const Installation &installation) {
     return done;
 }
 
+std::string CheckReport::Damaged::label() const {
+    return (component == Component::assets ? asset : std::string(name(component))) + ' ' + version;
+}
+
 CheckReport verify(const DataRules &rules, const Installation &installation,
                    ProgressSink &progress) {
     CheckReport report;
@@ -313,7 +327,7 @@ CheckReport verify(const DataRules &rules, const Installation &installation,
                 continue;
             const auto *version = record.find(component, wanted);
             if (!version) {
-                report.versions.push_back({component, wanted, {}, false});
+                report.versions.push_back({component, wanted, {}, false, {}});
                 continue;
             }
             progress.phase("Checking " + std::string(name(component)) + ' ' + wanted,
@@ -340,8 +354,36 @@ CheckReport verify(const DataRules &rules, const Installation &installation,
                 damaged.emplace_back("manifest.json");
             }
             if (!damaged.empty() || !package_good)
-                report.versions.push_back({component, wanted, std::move(damaged), package_good});
+                report.versions.push_back(
+                    {component, wanted, std::move(damaged), package_good, {}});
         }
+    }
+    // An asset package can be repaired from its retained zip even when the
+    // folder is gone, and checked without the zip.
+    std::map<std::string, std::pair<Manifest, bool>> assets;
+    for (const auto &manifest : installation.assets())
+        assets.insert_or_assign(manifest.archive(), std::pair(manifest, false));
+    std::error_code error;
+    for (fs::directory_iterator it(installation.paths().packages(), error), end;
+         !error && it != end; it.increment(error)) {
+        const auto file = platform::utf8(it->path().filename());
+        if (!file.starts_with("assets-") || !file.ends_with(".zip"))
+            continue;
+        try {
+            auto manifest = read_package({it->path()});
+            if (manifest.component == Component::assets && manifest.archive() == file)
+                assets.insert_or_assign(file, std::pair(std::move(manifest), true));
+        } catch (const LauncherError &) {
+            // A damaged zip cannot repair anything.
+        }
+    }
+    for (const auto &[file, entry] : assets) {
+        const auto &[manifest, package_good] = entry;
+        progress.phase("Checking " + manifest.title, manifest.installed_size());
+        auto damaged = damaged_files(manifest, installation.asset_folder(manifest), progress);
+        if (!damaged.empty() || !package_good)
+            report.versions.push_back({Component::assets, manifest.version, std::move(damaged),
+                                       package_good, manifest.asset.name});
     }
     report.entry_point = entry_point_current(installation);
     report.originals = full_check(rules, installation.paths(), progress);
@@ -353,10 +395,27 @@ RepairResult repair(const DataRules &rules, Installation &installation, const Ch
                     ProgressSink &progress) {
     RepairResult result;
     for (const auto &damaged : report.versions) {
+        if (damaged.component == Component::assets) {
+            try {
+                if (damaged.package_good) {
+                    Manifest manifest;
+                    manifest.component = Component::assets;
+                    manifest.asset.name = damaged.asset;
+                    manifest.version = damaged.version;
+                    installation.add_assets({installation.paths().packages() / manifest.archive()},
+                                            progress);
+                    continue;
+                }
+            } catch (const LauncherError &error) {
+                if (error.kind != Kind::untrusted)
+                    throw;
+            }
+            result.unrepaired.push_back(damaged.label());
+            continue;
+        }
         const auto *version = installation.record().find(damaged.component, damaged.version);
         if (!version || !damaged.package_good) {
-            result.unrepaired.push_back(std::string(name(damaged.component)) + ' ' +
-                                        damaged.version);
+            result.unrepaired.push_back(damaged.label());
             continue;
         }
         installation.add({installation.package_file(*version)}, probe, progress);

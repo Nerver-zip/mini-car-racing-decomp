@@ -1,8 +1,10 @@
 #pragma once
 
-// Component packages: one zip per game or launcher version and target, with
-// a manifest.json that lists every file. formats/LAUNCHER-PACKAGES.md
+// Component packages: one zip per game or launcher version and target, or
+// per version of an asset package, with a manifest.json that lists every
+// file. formats/LAUNCHER-PACKAGES.md, formats/ASSET-PACKAGES.md
 
+#include "mcr/app/asset_package.hpp"
 #include "mcr/launcher/progress.hpp"
 
 #include <cstdint>
@@ -14,8 +16,10 @@
 
 namespace mcr::launcher {
 
-enum class Component : std::uint8_t { game, launcher };
+// The installation record and its selections know the two programs only.
+enum class Component : std::uint8_t { game, launcher, assets };
 [[nodiscard]] std::string_view name(Component component) noexcept;
+// One of the two programs.
 [[nodiscard]] std::optional<Component> parse_component(std::string_view text) noexcept;
 
 // LAN identity as the build itself reports it (--build-info).
@@ -46,10 +50,14 @@ struct Manifest {
     // the launcher can only promise the original Classic experience.
     std::vector<std::string> features;
     bool features_declared{};
+    // Asset packages only. They hold no program and suit every target.
+    app::AssetNeed asset;
+    std::string title; // shown to the player
     std::vector<PackageFile> files;
 
     [[nodiscard]] std::uint64_t installed_size() const noexcept;
     [[nodiscard]] std::string program() const; // executable name for the target
+    [[nodiscard]] std::string archive() const; // name of the zip
     bool operator==(const Manifest &) const = default;
 };
 
@@ -92,5 +100,7 @@ void extract_package(const PackageSource &source, const Manifest &manifest,
 // folder is packed and only the program is executable.
 void write_package(const std::filesystem::path &folder, Manifest manifest,
                    const std::filesystem::path &output);
+// The files of a folder except for its manifest.json, with sizes and hashes.
+[[nodiscard]] std::vector<PackageFile> list_files(const std::filesystem::path &folder);
 
 } // namespace mcr::launcher

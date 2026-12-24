@@ -1,9 +1,9 @@
-#include "mcr/launcher/semver.hpp"
+#include "mcr/core/semver.hpp"
 
 #include <algorithm>
 #include <charconv>
 
-namespace mcr::launcher {
+namespace mcr {
 namespace {
 
 bool numeric(std::string_view text) {
@@ -102,4 +102,4 @@ bool older(std::string_view a, std::string_view b) {
     return *x < *y;
 }
 
-} // namespace mcr::launcher
+} // namespace mcr

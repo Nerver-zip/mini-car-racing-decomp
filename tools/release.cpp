@@ -3,9 +3,9 @@
 #include "../src/launcher/json.hpp"
 
 #include "mcr/app/build_info.hpp"
+#include "mcr/core/semver.hpp"
 #include "mcr/core/sha256.hpp"
 #include "mcr/launcher/bundle.hpp"
-#include "mcr/launcher/semver.hpp"
 #include "mcr/launcher/trust.hpp"
 #include "mcr/launcher/version.hpp"
 #include "mcr/platform/files.hpp"
@@ -37,8 +37,14 @@ constexpr const char *usage = R"(Usage: mcr_release COMMAND ...
       One component for one system. Revision and compatibility come from this
       tool's own build, so build it together with the programs. A version that
       differs from that build is refused.
-  setup --start PROGRAM --out FILE LAUNCHER.zip GAME.zip
-      The start program with both packages appended.
+  package --component assets --out FILE FOLDER
+      One asset package, as its manifest.json describes it. Refused if a file
+      differs from that list.
+  refresh FOLDER
+      Write the present files of an asset package into its manifest.json.
+  setup --start PROGRAM --out FILE LAUNCHER.zip GAME.zip ASSETS.zip...
+      The start program with both packages and the asset packages that the
+      game reads.
   feed --releases FILE --channel stable|experimental --version N --days D
        --sign PRIVATE... --out SITE
       FILE lists the releases (see docs/RELEASING.md). Copies the packages to
@@ -157,13 +163,46 @@ int make_root(const Options &options) {
     return 0;
 }
 
+Manifest asset_manifest(const fs::path &folder) {
+    auto manifest = parse_manifest(read(folder / "manifest.json"));
+    if (manifest.component != Component::assets)
+        throw std::runtime_error("not an asset package: " + platform::utf8(folder));
+    return manifest;
+}
+
+int refresh(const Options &options) {
+    if (options.rest.size() != 1)
+        throw std::runtime_error("refresh needs one folder");
+    const auto folder = platform::from_utf8(options.rest[0]);
+    // The list may be empty before the first refresh, which no client accepts.
+    auto json = parse_json(read(folder / "manifest.json"));
+    json["files"] = Json::array();
+    for (const auto &file : list_files(folder))
+        json["files"].push_back({{"path", file.path}, {"size", file.size}, {"sha256", file.sha256}});
+    const auto text = format_manifest(parse_manifest(json.dump()));
+    write(folder / "manifest.json", text);
+    std::cout << json["files"].size() << " files listed\n";
+    return 0;
+}
+
 int make_package(const Options &options) {
     if (options.rest.size() != 1)
         throw std::runtime_error("package needs one folder");
+    if (options.one("--component") == name(Component::assets)) {
+        const auto folder = platform::from_utf8(options.rest[0]);
+        const auto manifest = asset_manifest(folder);
+        if (list_files(folder) != manifest.files)
+            throw std::runtime_error("manifest.json does not list the present files. After a "
+                                     "change, raise the version and run refresh.");
+        const auto out = platform::from_utf8(options.one("--out"));
+        write_package(folder, manifest, out);
+        std::cout << *platform::hash_file(out) << "  " << platform::utf8(out.filename()) << '\n';
+        return 0;
+    }
     Manifest manifest;
     const auto component = parse_component(options.one("--component"));
     if (!component)
-        throw std::runtime_error("--component is game or launcher");
+        throw std::runtime_error("--component is game, launcher or assets");
     const auto info =
         parse_json(*component == Component::game ? app::build_info() : launcher_build_info());
     manifest.component = *component;
@@ -200,7 +239,7 @@ int make_setup(const Options &options) {
     std::vector<fs::path> packages;
     for (const auto &file : options.rest)
         packages.push_back(platform::from_utf8(file));
-    if (packages.size() != 2 || read_package({packages[0]}).component != Component::launcher ||
+    if (packages.size() < 2 || read_package({packages[0]}).component != Component::launcher ||
         read_package({packages[1]}).component != Component::game)
         throw std::runtime_error("setup needs the launcher package, then the game package");
     const auto launcher = read_package({packages[0]}), game = read_package({packages[1]});
@@ -208,6 +247,15 @@ int make_setup(const Options &options) {
         throw std::runtime_error("the packages differ in target");
     if (older(launcher.version, game.min_launcher))
         throw std::runtime_error("the game needs a newer launcher");
+    std::vector<app::AssetNeed> given;
+    for (std::size_t i = 2; i < packages.size(); ++i)
+        given.push_back(read_package({packages[i]}).asset);
+    auto needs = app::asset_needs(game.features);
+    const auto by_name = [](const auto &a, const auto &b) { return a.name < b.name; };
+    std::ranges::sort(given, by_name);
+    std::ranges::sort(needs, by_name);
+    if (given != needs)
+        throw std::runtime_error("setup needs exactly the asset packages that the game reads");
     const auto out = platform::from_utf8(options.one("--out"));
     write_bundle(platform::from_utf8(options.one("--start")), packages, out);
     std::cout << *platform::hash_file(out) << "  " << platform::utf8(out.filename()) << '\n';
@@ -253,8 +301,10 @@ int make_feed(const Options &options) {
             throw std::runtime_error("notes_url must be an https:// address: " +
                                      release.notes_url);
         release.revoked = field_or<std::string>(entry, "revoked", "");
-        const auto file = std::string(name(manifest.component)) + '-' + manifest.version + '-' +
-                          manifest.target + ".zip";
+        release.features = manifest.features;
+        release.asset = manifest.asset;
+        release.title = manifest.title;
+        const auto file = manifest.archive();
         release.url = "packages/" + file;
         const auto published = site / "packages" / file;
         std::error_code error;
@@ -266,7 +316,8 @@ int make_feed(const Options &options) {
             fs::create_directories(published.parent_path());
             (void)platform::store_copy(package, published);
         }
-        feed.releases.push_back(std::move(release));
+        (manifest.component == Component::assets ? feed.assets : feed.releases)
+            .push_back(std::move(release));
     }
     Envelope envelope{"feed", format_feed(feed), {}};
     for (const auto &file : options.many("--sign"))
@@ -278,7 +329,7 @@ int make_feed(const Options &options) {
         throw std::runtime_error("--version must be higher than the published one");
     write(out, format_envelope(envelope));
     std::cout << name(*channel) << ' ' << feed.version << ": " << feed.releases.size()
-              << " releases\n";
+              << " releases, " << feed.assets.size() << " asset packages\n";
     return 0;
 }
 
@@ -307,17 +358,21 @@ int verify_site(const Options &options) {
                   << format_time(found.feed.expires) << (found.expired ? " EXPIRED" : "") << '\n';
         if (found.expired)
             throw std::runtime_error("the metadata expired");
-        for (const auto &release : found.feed.releases) {
+        auto releases = found.feed.releases;
+        releases.insert(releases.end(), found.feed.assets.begin(), found.feed.assets.end());
+        for (const auto &release : releases) {
             if (release.url.find("://") == std::string::npos &&
                 checked.insert(release.url).second) {
                 const auto package = site / platform::from_utf8(release.url);
                 const auto manifest = read_package({package});
                 if (platform::hash_file(package) != release.sha256 ||
                     fs::file_size(package) != release.size || manifest.version != release.version ||
-                    manifest.target != release.target || manifest.component != release.component)
+                    manifest.target != release.target || manifest.component != release.component ||
+                    manifest.asset != release.asset)
                     throw std::runtime_error(release.url + " does not match the feed");
             }
-            std::cout << "  " << name(release.component) << ' ' << release.version << ' '
+            std::cout << "  " << name(release.component) << ' ' << release.asset.name
+                      << (release.asset.name.empty() ? "" : " ") << release.version << ' '
                       << release.target << ' ' << release.size << ' ' << release.sha256
                       << (release.revoked.empty() ? "" : " REVOKED") << '\n';
         }
@@ -335,7 +390,8 @@ int inspect(const Options &options) {
             sources.push_back({path});
         for (const auto &source : sources) {
             const auto manifest = read_package(source);
-            std::cout << name(manifest.component) << ' ' << manifest.version << " ("
+            std::cout << name(manifest.component) << ' ' << manifest.asset.name
+                      << (manifest.asset.name.empty() ? "" : " ") << manifest.version << " ("
                       << manifest.revision << ") " << manifest.target << ", needs launcher "
                       << manifest.min_launcher << '\n';
             for (const auto &entry : manifest.files)
@@ -369,7 +425,7 @@ int main(int argc, char **argv) {
         const std::map<std::string, int (*)(const Options &)> commands{
             {"keygen", keygen},    {"root", make_root}, {"package", make_package},
             {"setup", make_setup}, {"feed", make_feed}, {"verify", verify_site},
-            {"inspect", inspect}};
+            {"inspect", inspect},  {"refresh", refresh}};
         const auto command = commands.find(words[0]);
         if (command == commands.end())
             throw std::runtime_error("unknown command " + words[0]);

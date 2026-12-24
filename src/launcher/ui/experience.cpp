@@ -6,10 +6,12 @@
 #include <algorithm>
 #include <array>
 #include <string>
+#include <vector>
 
 namespace mcr::launcher::ui {
 namespace {
-void feature_grid(app::EnhancementSettings &settings, app::FeatureSet supported, bool writable) {
+void feature_grid(app::EnhancementSettings &settings, app::FeatureSet supported,
+                  const std::vector<std::string> &missing, bool writable) {
     auto enabled = app::compatible_features(settings.requested, supported);
     // Let cells grow with translated descriptions, dependency messages and text size.
     const int columns = ImGui::GetContentRegionAvail().x >= px(620) ? 2 : 1;
@@ -35,6 +37,9 @@ void feature_grid(app::EnhancementSettings &settings, app::FeatureSet supported,
                 const auto &parent =
                     app::feature_definitions[static_cast<std::size_t>(*feature.dependency)];
                 paragraph("Requires " + std::string(parent.name) + ".", colors().warn);
+            } else if (settings.requested[feature.id] &&
+                       std::ranges::find(missing, feature.key) != missing.end()) {
+                paragraph("Not downloaded yet. Look for updates under Versions.", colors().warn);
             }
         }
         ImGui::EndTable();
@@ -188,7 +193,7 @@ void Pages::experience() {
                       "missing.",
                       colors().warn);
     }
-    feature_grid(settings, supported, writable);
+    feature_grid(settings, supported, model_.missing_assets(), writable);
     // The player can test rumble at this strength with race vibration off.
     if (supported[Feature::vibration]) {
         ImGui::BeginDisabled(!writable);

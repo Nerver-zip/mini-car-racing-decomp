@@ -2,9 +2,9 @@
 #include "theme.hpp"
 
 #include "mcr/app/enhancements.hpp"
+#include "mcr/core/semver.hpp"
 #include "mcr/core/version.hpp"
 #include "mcr/hd/screen.hpp"
-#include "mcr/launcher/semver.hpp"
 #include "mcr/launcher/version.hpp"
 #include "mcr/platform/desktop.hpp"
 #include "mcr/platform/files.hpp"
@@ -551,9 +551,10 @@ void Pages::status_line() {
         updates = "Up to date";
         break;
     case UpdateState::available:
-        updates = model_.plan().game
-                      ? "Version " + model_.plan().game->version + " is available"
-                      : "Launcher " + model_.plan().launcher->version + " is available";
+        updates = (model_.plan().game       ? "Version " + model_.plan().game->version
+                   : model_.plan().launcher ? "Launcher " + model_.plan().launcher->version
+                                            : model_.plan().assets.front().title) +
+                  " is available";
         if (!model_.deferred())
             color = colors().accent;
         break;
@@ -830,15 +831,17 @@ void Pages::versions() {
         break;
     case UpdateState::available: {
         const auto &plan = model_.plan();
-        for (const auto *release :
-             {plan.game ? &*plan.game : nullptr, plan.launcher ? &*plan.launcher : nullptr}) {
-            if (!release)
-                continue;
-            fact(release->component == Component::game ? "Game" : "Launcher",
-                 release->version + ", " + release->date + ", " + megabytes(release->size));
-            if (!release->notes.empty())
-                paragraph(release->notes, c.muted);
-        }
+        const auto offer = [&](const char *label, const Release &release) {
+            fact(label, release.version + ", " + release.date + ", " + megabytes(release.size));
+            if (!release.notes.empty())
+                paragraph(release.notes, c.muted);
+        };
+        if (plan.game)
+            offer("Game", *plan.game);
+        if (plan.launcher)
+            offer("Launcher", *plan.launcher);
+        for (const auto &package : plan.assets)
+            offer(package.title.c_str(), package);
         // The full notes live on the release page; the feed signs its address.
         const auto *page = plan.game && !plan.game->notes_url.empty() ? &*plan.game
                            : plan.launcher && !plan.launcher->notes_url.empty() ? &*plan.launcher
@@ -939,6 +942,16 @@ void Pages::versions() {
             }
         }
         ImGui::PopID();
+    }
+
+    if (const auto assets = model_.installation()->assets(); !assets.empty()) {
+        subtitle("Extra content");
+        for (const auto &package : assets) {
+            ImGui::PushID(package.archive().c_str());
+            fact(package.title.c_str(),
+                 package.version + ", " + megabytes(package.installed_size()));
+            ImGui::PopID();
+        }
     }
 
     subtitle("Racing against friends");

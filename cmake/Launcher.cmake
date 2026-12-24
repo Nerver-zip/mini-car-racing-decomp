@@ -42,7 +42,6 @@ add_library(mcr_launcher_core STATIC
   src/launcher/originals.cpp
   src/launcher/package.cpp
   src/launcher/profiles.cpp
-  src/launcher/semver.cpp
   src/launcher/session.cpp
   src/launcher/settings.cpp
   src/launcher/setup.cpp

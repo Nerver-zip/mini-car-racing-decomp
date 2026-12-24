@@ -50,11 +50,15 @@ bool apply_revocations(Record &record, const Feed &feed);
 // What to install to reach the newest usable releases.
 struct UpdatePlan {
     std::optional<Release> launcher, game;
+    std::vector<Release> assets;
     // A newer game exists but no launcher that can manage it.
     std::string blocked;
-    [[nodiscard]] bool empty() const noexcept { return !launcher && !game; }
+    [[nodiscard]] bool empty() const noexcept { return !launcher && !game && assets.empty(); }
     [[nodiscard]] std::uint64_t download_size() const noexcept {
-        return (launcher ? launcher->size : 0) + (game ? game->size : 0);
+        auto size = (launcher ? launcher->size : 0) + (game ? game->size : 0);
+        for (const auto &package : assets)
+            size += package.size;
+        return size;
     }
 };
 [[nodiscard]] UpdatePlan plan_update(const Feed &feed, const Record &record,
@@ -63,6 +67,10 @@ struct UpdatePlan {
 // it needs.
 [[nodiscard]] UpdatePlan plan_version(const Feed &feed, const Record &record,
                                       const UpdateContext &context, const std::string &version);
+// Complete a plan with the asset packages that its game reads, or else the
+// active game: those that are missing in `folder`, outdated or withdrawn.
+void plan_assets(UpdatePlan &plan, const Feed &feed, const Record &record,
+                 const std::filesystem::path &folder);
 // Releases for this target, newest first; revoked ones are included, marked.
 [[nodiscard]] std::vector<Release> releases_for(const Feed &feed, Component component,
                                                 std::string_view target);

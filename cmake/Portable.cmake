@@ -20,6 +20,7 @@ add_library(mcr_core STATIC
   src/app/gamepad.cpp
   src/app/gamepad_navigation.cpp
   src/app/haptics.cpp
+  src/app/asset_package.cpp
   src/app/build_info.cpp
   src/app/game_data.cpp
   src/app/installation.cpp
@@ -30,6 +31,7 @@ add_library(mcr_core STATIC
   src/audio/combat_cues.cpp
   src/audio/race_audio_controls.cpp
   src/audio/race_voice.cpp
+  src/core/semver.cpp
   src/core/sha256.cpp
   src/core/version.cpp
   src/platform/file_lock.cpp

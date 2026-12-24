@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mcr/app/asset_package.hpp"
 #include "mcr/app/enhancements.hpp"
 #include "nlohmann/json.hpp"
 
@@ -62,6 +63,16 @@ template <typename T>
         result.push_back(std::move(key));
     }
     return result;
+}
+
+// What an asset package is, in its manifest and in the feed.
+[[nodiscard]] inline app::AssetNeed asset_field(const Json &object) {
+    const auto name = field<std::string>(object, "name");
+    auto need = app::parse_asset_need("assets-" + name + '-' +
+                                      std::to_string(field<std::uint32_t>(object, "layout")));
+    if (!need || need->name != name)
+        throw std::runtime_error("invalid name or layout of an asset package");
+    return *std::move(need);
 }
 
 } // namespace mcr::launcher

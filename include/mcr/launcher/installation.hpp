@@ -129,12 +129,24 @@ class Installation {
     void forget_trial_start(Component component);
     // Return to the previous version. False when there is none.
     bool revert(Component component, bool failed);
-    // Remove versions that are neither active, previous nor `keep` newest.
+    // Remove versions that are neither active, previous nor `keep` newest,
+    // and asset packages that no remaining game reads.
     void prune(std::size_t keep);
     void remove(Component component, std::string version);
 
+    // Asset packages have no entry in the record: a package is installed
+    // when its folder is there. A launcher that knows nothing of them can
+    // then neither forget nor damage one.
+    // The manifests found, also of packages with damaged files.
+    [[nodiscard]] std::vector<Manifest> assets() const;
+    [[nodiscard]] std::filesystem::path asset_folder(const Manifest &manifest) const;
+    // Unpack a verified package. It takes the place of every other version
+    // with the same layout. Throws LauncherError{busy} if that is in use.
+    void add_assets(const PackageSource &source, ProgressSink &progress);
+
   private:
     explicit Installation(app::InstallationPaths paths) : paths_(std::move(paths)) {}
+    void remove_assets(const Manifest &manifest) const;
     app::InstallationPaths paths_;
     Record record_;
 };
