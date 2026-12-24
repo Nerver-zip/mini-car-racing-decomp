@@ -1,6 +1,41 @@
 {
   "releases": [
     {
+      "package": "launcher-0.4.0-beta.4-windows-x86_64.zip",
+      "channel": "experimental",
+      "date": "2026-12-24",
+      "notes": "enhanced: make artwork about five times faster on NVIDIA; enhanced: keep pressed buttons solid and match held radios; lan: race across processors and keep going when one PC stalls; sim: match the original's recovery and check its route rules; gamepad: release launcher HID handle and add opt-in diagnostics; tour: add Championship Tour, a map for the Championship; and more.",
+      "notes_url": "https://github.com/Nerver-zip/mini-car-racing-decomp/releases/tag/v0.4.0-beta.4"
+    },
+    {
+      "package": "launcher-0.4.0-beta.4-linux-x86_64.zip",
+      "channel": "experimental",
+      "date": "2026-12-24",
+      "notes": "enhanced: make artwork about five times faster on NVIDIA; enhanced: keep pressed buttons solid and match held radios; lan: race across processors and keep going when one PC stalls; sim: match the original's recovery and check its route rules; gamepad: release launcher HID handle and add opt-in diagnostics; tour: add Championship Tour, a map for the Championship; and more.",
+      "notes_url": "https://github.com/Nerver-zip/mini-car-racing-decomp/releases/tag/v0.4.0-beta.4"
+    },
+    {
+      "package": "game-0.4.0-beta.4-windows-x86_64.zip",
+      "channel": "experimental",
+      "date": "2026-12-24",
+      "notes": "enhanced: make artwork about five times faster on NVIDIA; enhanced: keep pressed buttons solid and match held radios; lan: race across processors and keep going when one PC stalls; sim: match the original's recovery and check its route rules; gamepad: release launcher HID handle and add opt-in diagnostics; tour: add Championship Tour, a map for the Championship; and more.",
+      "notes_url": "https://github.com/Nerver-zip/mini-car-racing-decomp/releases/tag/v0.4.0-beta.4"
+    },
+    {
+      "package": "game-0.4.0-beta.4-linux-x86_64.zip",
+      "channel": "experimental",
+      "date": "2026-12-24",
+      "notes": "enhanced: make artwork about five times faster on NVIDIA; enhanced: keep pressed buttons solid and match held radios; lan: race across processors and keep going when one PC stalls; sim: match the original's recovery and check its route rules; gamepad: release launcher HID handle and add opt-in diagnostics; tour: add Championship Tour, a map for the Championship; and more.",
+      "notes_url": "https://github.com/Nerver-zip/mini-car-racing-decomp/releases/tag/v0.4.0-beta.4"
+    },
+    {
+      "package": "assets-championship-tour-1.0.0.zip",
+      "channel": "stable",
+      "date": "2026-12-24",
+      "notes": "The first pictures of the Championship Tour: the Earth with the Moon, and a landscape for every league.",
+      "notes_url": "https://github.com/Nerver-zip/mini-car-racing-decomp/releases/tag/assets-championship-tour-1.0.0"
+    },
+    {
       "package": "launcher-0.4.0-beta.3-windows-x86_64.zip",
       "channel": "experimental",
       "date": "2026-12-23",
