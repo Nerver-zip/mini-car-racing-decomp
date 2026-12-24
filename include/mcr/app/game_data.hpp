@@ -49,6 +49,8 @@ struct GameFiles {
     std::filesystem::path font8; // FONT6 is looked up beside it
     // Empty when it was not found; those visuals then use their fallbacks.
     std::filesystem::path executable;
+    // The folder of the asset packages, which are not the original's.
+    std::filesystem::path assets;
 };
 
 struct GameData : GameFiles {

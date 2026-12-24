@@ -428,6 +428,27 @@ int main() {
               list_backups(profile).size() == classic_backups && get(profile) == "drivers",
           "retention keeps ten newest Enhanced saves without pruning Classic");
 
+    // Championship Tours travel with the profile that they belong to.
+    const auto toured = folder.path / "toured" / profile.filename();
+    const auto tours = mcr::app::championship_tour_file(toured);
+    put(toured, "drivers");
+    check(back_up_profile(toured, "1.0.0") && list_backups(toured).size() == 1, "without Tours");
+    put(tours, "first tour");
+    check(back_up_profile(toured, "1.0.0") && back_up_profile(toured, "1.0.0") &&
+              list_backups(toured).size() == 2,
+          "a changed Tour is a changed profile");
+    put(tours, "second tour");
+    restore_backup(toured, list_backups(toured).front(), "1.0.0");
+    check(get(tours) == "first tour" && list_backups(toured).size() == 3, "Tours are restored");
+    restore_backup(toured, list_backups(toured).back(), "1.0.0");
+    check(get(tours) == "first tour", "an older backup leaves the present Tours alone");
+    for (int i = 0; i < 12; ++i) {
+        put(tours, "tour " + std::to_string(i));
+        (void)back_up_profile(toured, "1.0.0");
+    }
+    check(std::distance(fs::directory_iterator(profile_backups(toured)), {}) == 10,
+          "retention removes the Tours of old backups too");
+
     // Settings.
     Settings settings;
     settings.text_scale = 150;

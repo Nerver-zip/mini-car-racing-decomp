@@ -36,7 +36,7 @@ struct SetupRequest {
     // Empty when the installation already holds its own copy: a player who
     // gave the disc away can still run a newer setup program.
     std::optional<Originals> originals;
-    std::vector<PackageSource> packages; // one game, one launcher
+    std::vector<PackageSource> packages; // one game, one launcher, and asset packages
     std::filesystem::path user_dir;
 };
 // Safe to cancel and to repeat: finished steps are found and kept.
@@ -58,13 +58,16 @@ struct CheckReport {
         std::string version;
         std::vector<std::string> files;
         bool package_good{}; // can be repaired offline
+        std::string asset;   // name of an asset package
+        [[nodiscard]] std::string label() const;
     };
     std::vector<Damaged> versions;
     [[nodiscard]] bool good() const noexcept {
         return originals.good() && versions.empty() && entry_point;
     }
 };
-// Every byte of the active and previous versions and of the originals.
+// Every byte of the active and previous versions, of the asset packages and
+// of the originals.
 [[nodiscard]] CheckReport verify(const DataRules &rules, const Installation &installation,
                                  ProgressSink &progress);
 

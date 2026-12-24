@@ -1,6 +1,6 @@
 #include "mcr/launcher/model.hpp"
 
-#include "mcr/launcher/semver.hpp"
+#include "mcr/core/semver.hpp"
 #include "mcr/platform/files.hpp"
 
 #include <algorithm>
@@ -199,6 +199,7 @@ void Model::assess() {
     supports_shared_progress_ = false;
     launcher_problem_.clear();
     capability_problem_.clear();
+    missing_assets_.clear();
     bool intact = false;
     if (const auto *active = record.find(Component::game, record.game.active)) {
         try {
@@ -225,6 +226,9 @@ void Model::assess() {
                                                          manifest.min_launcher);
             if (intact && launcher_problem_.empty()) {
                 supports_enhanced_ = manifest.features_declared;
+                for (const auto &need : app::asset_needs(manifest.features))
+                    if (app::find_asset_packages(installation_->paths().assets(), need).empty())
+                        missing_assets_.push_back(need.name);
                 for (const auto &id : manifest.features) {
                     if (const auto feature = app::find_feature(id))
                         supported_features_[*feature] = true;
@@ -772,7 +776,7 @@ void Model::verify() {
             }
             std::string text;
             for (const auto &version : report_->versions)
-                text += std::string(name(version.component)) + ' ' + version.version + " has " +
+                text += version.label() + " has " +
                         std::to_string(std::max<std::size_t>(version.files.size(), 1)) +
                         " damaged file(s). ";
             if (!report_->entry_point)
@@ -824,18 +828,24 @@ void Model::repair(const std::optional<fs::path> &source) {
                     for (const auto &damaged : report.versions) {
                         if (damaged.package_good)
                             continue;
-                        const auto label =
-                            std::string(name(damaged.component)) + ' ' + damaged.version;
+                        const auto label = damaged.label();
+                        const bool assets = damaged.component == Component::assets;
                         for (const auto &release :
-                             releases_for(check.feed, damaged.component, env_.updates->target)) {
-                            if (release.version != damaged.version || check.expired)
+                             assets ? check.feed.assets
+                                    : releases_for(check.feed, damaged.component,
+                                                   env_.updates->target)) {
+                            if (release.version != damaged.version || check.expired ||
+                                release.asset.name != damaged.asset)
                                 continue;
                             const auto url = resolve_url(env_.updates->feed_url, release.url);
                             const auto path =
                                 installation.paths().downloads() / (release.sha256 + ".zip");
                             sink.phase("Downloading " + label, release.size);
                             download(*http, {url, path, release.size, release.sha256}, sink);
-                            installation.add({path}, env_.probe, sink);
+                            if (assets)
+                                installation.add_assets({path}, sink);
+                            else
+                                installation.add({path}, env_.probe, sink);
                             std::error_code error;
                             fs::remove(path, error);
                             std::erase(result.unrepaired, label);
@@ -983,6 +993,7 @@ void Model::replan() {
         return;
     }
     plan_ = plan_update(feed_->feed, installation_->record(), *env_.updates);
+    plan_assets(plan_, feed_->feed, installation_->record(), installation_->paths().assets());
     update_detail_ = plan_.blocked;
     update_ = !plan_.empty()           ? UpdateState::available
               : !plan_.blocked.empty() ? UpdateState::blocked
@@ -1015,6 +1026,10 @@ void Model::install_plan(const UpdatePlan &plan) {
             replan();
             switch (outcome->next) {
             case NextStep::done:
+                if (!plan.game && !plan.assets.empty()) {
+                    tell(Notice::Kind::success, plan.assets.front().title + " is ready.");
+                    break;
+                }
                 tell(Notice::Kind::success, "Version " + installation_->record().game.active +
                                                 " is ready. The previous version stays available.");
                 break;
@@ -1061,7 +1076,9 @@ void Model::use_version(std::string version) {
         return;
     retry_ = [this, version] { use_version(version); };
     try {
-        install_plan(plan_version(feed_->feed, installation_->record(), *env_.updates, version));
+        auto plan = plan_version(feed_->feed, installation_->record(), *env_.updates, version);
+        plan_assets(plan, feed_->feed, installation_->record(), installation_->paths().assets());
+        install_plan(plan);
     } catch (...) {
         fail(std::current_exception());
     }

@@ -1,3 +1,4 @@
+#include "mcr/app/asset_package.hpp"
 #include "mcr/app/build_info.hpp"
 #include "mcr/app/display_settings.hpp"
 #include "mcr/app/enhancements.hpp"
@@ -328,7 +329,8 @@ int main(int argc, char **argv) {
                 std::cerr << "mini-car-racing: " << error.what() << '\n';
             }
         }
-        const auto data = mcr::app::resolve_game_data(request);
+        auto data = mcr::app::resolve_game_data(request);
+        data.assets = mcr::app::asset_directory(request.executable_dir);
         if (check_data) {
             std::cout << mcr::app::check_original_resources(data) << std::endl;
             return 0;

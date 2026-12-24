@@ -25,7 +25,8 @@ Windows and Linux builds that play each other over the LAN. See [release readine
 for the remaining work and the [handoff](HANDOFF.md) for commands.
 The MCR-19 launcher now hosts [Classic and Enhanced](ENHANCED.md).
 MCRE-01 introduces gamepads, analog driving and haptics. MCRE-02 adds
-[high definition graphics](MCRE-02-REPORT.md). Future extensions
+[high definition graphics](MCRE-02-REPORT.md). MCRE-03 adds the
+[Championship Tour](MCRE-03-REPORT.md). Future extensions
 share the [feature registry](decisions/0005-ENHANCED.md) and preserve the
 Classic simulation and save namespace.
 

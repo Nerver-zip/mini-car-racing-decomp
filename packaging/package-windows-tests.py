@@ -4,7 +4,7 @@
     python3 packaging/package-windows-tests.py [--build build/windows-core] [--out dist]
 
 Reads the CTest list of a configured MinGW-w64 build, keeps every test
-that runs one .exe whose arguments are tracked files under tests/, and
+that runs one .exe whose arguments are tracked files under tests/ or assets/, and
 writes a zip with those executables, the fixtures and run-tests.ps1. The
 runner reproduces CTest's pass, fail and skip-return-code rules and
 prints the arithmetic fingerprint of the deterministic math test. Tests
@@ -64,7 +64,7 @@ def main():
     build = args.build.resolve()
     listing = json.loads(subprocess.check_output(
         ["ctest", "--test-dir", str(build), "--show-only=json-v1"]))
-    tracked = set(subprocess.check_output(["git", "ls-files", "tests"], cwd=ROOT,
+    tracked = set(subprocess.check_output(["git", "ls-files", "tests", "assets"], cwd=ROOT,
                                           text=True).splitlines())
     stage = args.out / args.name
     shutil.rmtree(stage, ignore_errors=True)
@@ -85,7 +85,10 @@ def main():
             omitted.append(test["name"])
             continue
         shutil.copy2(exe, stage / exe.name)
-        for r in relative:
+        # The manifest of an asset package stands for the whole package.
+        needed = {file for r in relative for file in tracked
+                  if file == r or r.startswith("assets/") and file.startswith(r.rsplit("/", 1)[0] + "/")}
+        for r in sorted(needed):
             (stage / r).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / r, stage / r)
         kept.append(dict(name=test["name"], exe=exe.name,

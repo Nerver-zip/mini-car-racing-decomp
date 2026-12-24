@@ -87,6 +87,9 @@ struct Release {
     // with the feed; launchers before 0.4.0 ignore it.
     std::string notes_url;
     std::string revoked; // reason, or empty
+    std::vector<std::string> features; // of a game: also names the asset packages it reads
+    app::AssetNeed asset;              // of an asset package, like its title
+    std::string title;
 };
 
 struct Feed {
@@ -94,6 +97,9 @@ struct Feed {
     std::uint64_t version{}; // grows with every publication
     Seconds generated{}, expires{};
     std::vector<Release> releases;
+    // Asset packages have a list of their own: launchers up to 0.4.0-beta.3
+    // ignore it, but would refuse a feed with an unknown component above.
+    std::vector<Release> assets;
 };
 // Empty, or an https:// address of at most 2048 printable characters with a
 // host: the only kind the launcher hands to the system browser.

@@ -2,6 +2,7 @@
 
 #include "mcr/app/championship_input.hpp"
 #include "mcr/app/championship_session.hpp"
+#include "mcr/app/championship_tour.hpp"
 #include "mcr/app/enhancements.hpp"
 #include "mcr/app/frontend_state.hpp"
 #include "mcr/app/fun_loadout.hpp"
@@ -109,7 +110,15 @@ struct RaceLaunch {
 
   private:
     friend class RaceSession;
+    // What a Tour race is worth is decided when it is launched. The menus
+    // cannot change it afterwards.
+    struct TourRace {
+        TourStop stop;
+        TourAccess access{TourAccess::locked};
+        TourLineUp line_up;
+    };
     std::uint64_t launch_id_{};
+    std::optional<TourRace> tour_;
 };
 
 struct RaceReturn {
@@ -127,6 +136,10 @@ class RaceSession {
     // Called once when Versus options are accepted, before buying a vehicle.
     void begin_versus(const FrontendNavigationState &state, std::uint32_t seed);
     void begin_championship(const FrontendNavigationState &state, std::uint32_t seed);
+    // Call when the menus report begin_tour or resume_tour. The Tours stay in
+    // the frontend state; `seed` is for the draws of unranked races.
+    void begin_tour(FrontendNavigationState &state, std::uint32_t seed);
+    void resume_tour(std::uint32_t seed) noexcept { unranked_rng_ = seed; }
     // The waiting panel shows CPU opponents before the last player starts.
     void begin_network(const lan::Session &session);
     void network_opponents(NetworkPanelReport &panel, std::span<const std::string> names) const;
@@ -147,11 +160,15 @@ class RaceSession {
     }
 
   private:
+    void prepare_tour(const FrontendNavigationState &state, RaceLaunch &race);
+    [[nodiscard]] RaceReturn complete_tour(FrontendNavigationState &state, RaceLaunch race,
+                                           RaceExit exit);
     // Keep the last committed roster until a launch actually returns.
     std::uint64_t last_launch_{};
     lan::Generation generation_{};
     std::uint32_t network_round_{};
     bool pending_{};
+    std::uint32_t unranked_rng_{};
     std::uint32_t arena_rng_{};
     std::uint32_t effects_rng_{};
     std::optional<VersusSettings> versus_;

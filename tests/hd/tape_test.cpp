@@ -154,7 +154,7 @@ void sources() {
     check(steps[4].art == formats::ArtId{155, 0} && steps[4].color[0] == 1.0F, "letters");
     check(steps[5].art == formats::ArtId{103, 0} && steps[6].kind == Kind::route &&
               steps[6].art == formats::ArtId{52, 0} && steps[6].color[0] == 0.5F &&
-              steps[6].color[1] == 1.0F,
+              steps[6].color[1] == 1.0F && steps[5].scale == 1 && steps[6].scale == 1,
           "a course preview");
     check(steps[7].kind == Kind::custom && steps[7].tag == Tag::rendered_object &&
               steps[7].width == 171,
@@ -163,6 +163,18 @@ void sources() {
     check(steps[9].kind == Kind::modulate && steps[9].color[0] == 0.25F &&
               steps[9].color[1] == 0.125F && steps[9].color[2] == 0.5F,
           "a tinted panel");
+
+    // A smaller map on a ground that is not from the archive.
+    const auto ground = std::make_shared<const hd::Tape::Pixels>(hd::Tape::Pixels{128, 1, {}});
+    known.preview = {art.frame.data(), {}, {52, 0}, 0.5F, true, ground, {0.5F, 0.25F}};
+    FrontendCanvas small;
+    small.record(true);
+    small.blit(art.frame, 128, 1, 30, 40);
+    const auto own = known.tape(small.steps()).steps;
+    check(own.size() == 2U && !own[0].art && own[0].pixels == ground && own[0].opaque &&
+              own[1].kind == Kind::route && !own[1].pixels && own[1].scale == 0.5 &&
+              own[1].add[0] == 0.5F && own[1].add[1] == 0.25F,
+          "a smaller course map on its own ground");
 }
 
 void places() {

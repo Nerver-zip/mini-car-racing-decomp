@@ -59,6 +59,7 @@ folder. Setup leaves the old package alone.
 | --- | --- | --- |
 | `MiniCarRacing[.exe]` | Start program; shortcuts point here | application |
 | `game/VERSION/`, `launcher/VERSION/` | Side-by-side versions, each with its `manifest.json` | application, replaceable |
+| `assets/NAME/VERSION/` | [Pictures and other files](../formats/ASSET-PACKAGES.md) that a feature of the game reads, with versions of their own | application, replaceable |
 | `packages/` | The exact package of each installed version, for repair without internet | application, replaceable |
 | `data/original/` | The verified copy of the player's two files | **player's data**; only an import writes it |
 | `installation.json`, `.bak` | Which version is active, previous or on trial | application |
@@ -76,7 +77,7 @@ Per user, in `%APPDATA%\mini-car-racing` or
 | `backups/` | The ten most recent Classic backups |
 | `enhanced/AsphaltDuell.ini` | Separate Enhanced drivers, records and Championship saves (unused while Enhanced shares Classic progress) |
 | `enhanced/AsphaltDuell.ini.schema` | Optional Enhanced save layout marker |
-| `enhanced/backups/` | The ten most recent Enhanced backups |
+| `enhanced/backups/` | The ten most recent Enhanced backups, with their [Championship Tours](CHAMPIONSHIP-TOUR.md) |
 | `display.cfg`, `display-last-good.cfg` | Picture settings |
 | `launcher.json` | Launcher preferences and known installations |
 | `enhancements.json` | Classic or Enhanced selection, the Enhanced save choice (`"progress"`) and enhancement choices |
@@ -119,10 +120,13 @@ See [controller setup](ENHANCED.md) for bindings, calibration and vibration.
 ## Updates
 
 The launcher asks the feed once when it opens, unless turned off, and on
-request. It shows version, date, size and notes. *What's new* opens the
-release page that the feed names and signs (`notes_url`, `https` only; see
-[RELEASING.md](RELEASING.md#every-release) for how the notes are made) in the
-system browser; the launcher downloads nothing for it. *Update now* downloads,
+request. It shows version, date and size. Release notes are read on GitHub: *What's
+new* opens the release page of the offer in the system browser, and **Versions** keeps a
+*Release notes* button for every version in the list, also the one in use, and for extra
+content. The feed names and signs these pages (`notes_url`, `https` only; see
+[RELEASING.md](RELEASING.md#every-release) for how the notes are made); the launcher
+downloads nothing for them. *All release notes* opens the list of releases, also
+without a feed. *Update now* downloads,
 verifies, unpacks beside the running version, runs the new program once with
 `--build-info` and backs up both existing profiles before switching the game.
 *Later* hides the offer until the next start. The stable channel is the default.
@@ -134,6 +138,12 @@ If the new launcher fails to open, the start program returns to the old
 one and the game stays as it was. **Versions** shows the minimum launcher
 needed to use a downloaded game. Keep playing the current version or
 run a newer setup program to meet that requirement.
+
+Some features have a download of their own, such as the pictures of the
+[Championship Tour](CHAMPIONSHIP-TOUR.md). The launcher offers them as updates, also
+without a new game, and lists the installed ones under **Versions > Extra content**.
+Older ones are replaced, so close the game first. Without them the game runs and only
+that feature is missing. The setup program already contains them.
 
 A launcher that was killed in the middle continues at the next start: the old
 version stays selected until the new one is complete, and a verified download
@@ -203,6 +213,7 @@ a different game version."
 | *This disc image is incomplete* | The file ends before the two game files do | Copy it again, or make a new one from the disc |
 | *This kind of disc image cannot be read here* | An unusual layout, for example without Joliet names | Open the image with the system, then choose the disc that appears |
 | *No file chooser* | The Linux desktop has neither a portal nor Zenity | Type the path of the image or folder |
+| *Championship Tour is not installed!* in the game, *Not downloaded yet* under Experience | Its pictures are missing, for example after an update by an older launcher | Look for updates under **Versions**, or *Repair* |
 | A version does not work on this computer | Its first start failed | Nothing; the previous version is already selected |
 | Updates: offline | The feed could not be reached | Play on |
 | Update information out of date | The signed feed expired | Play on; the publisher must renew it |

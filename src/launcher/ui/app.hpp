@@ -77,6 +77,9 @@ class Pages {
     enum class Find { folder, image };
     void browse(Pick pick, std::filesystem::path from, Find find = Find::folder);
     void open_folder(const std::filesystem::path &path);
+    void open_notes(const std::string &page);
+    bool release_notes(Component component, const std::string &version,
+                       const std::string &asset = {});
     void location(const char *label, const std::filesystem::path &path);
     void menu_entry(bool wanted);
 

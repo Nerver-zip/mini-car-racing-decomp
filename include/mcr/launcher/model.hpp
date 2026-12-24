@@ -29,7 +29,7 @@ struct Environment {
     std::filesystem::path user_dir;
     // The installation this launcher runs from; empty in a setup program.
     std::filesystem::path root;
-    // Packages of a setup program: one launcher, one game.
+    // Packages of a setup program: one launcher, one game, asset packages.
     std::vector<PackageSource> bundle;
     DataRules rules{canonical_rules()};
     Probe probe{probe_program};
@@ -185,6 +185,11 @@ class Model {
         return supported_features_;
     }
     [[nodiscard]] bool supports_enhanced() const noexcept { return supports_enhanced_; }
+    // Asset packages that the active game reads and does not have. A package
+    // is named like the feature that it belongs to.
+    [[nodiscard]] const std::vector<std::string> &missing_assets() const noexcept {
+        return missing_assets_;
+    }
     [[nodiscard]] const std::string &launcher_problem() const noexcept { return launcher_problem_; }
     [[nodiscard]] bool enhancements_read_only() const noexcept { return enhancements_read_only_; }
     [[nodiscard]] std::string capability_problem() const;
@@ -277,6 +282,7 @@ class Model {
     app::FeatureSet supported_features_{};
     bool supports_enhanced_{};
     bool supports_shared_progress_{};
+    std::vector<std::string> missing_assets_;
     std::set<std::string> capabilities_checked_; // version@sha256 already compared
     std::string save_choice_problem_;
     std::string launcher_problem_;

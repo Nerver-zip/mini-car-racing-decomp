@@ -27,6 +27,7 @@ endif()
 # Durable files, process locks and the launcher's startup report
 mcr_unit_test(platform/files mcr_core)
 mcr_unit_test(app/startup_signal mcr_core)
+mcr_unit_test(app/asset_package mcr_core)
 # Package data discovery and the GDATA font lookup (synthetic executable)
 mcr_unit_test(app/game_data mcr_core)
 # Non-ASCII narrow file names (the Windows UTF-8 code page manifest)
@@ -453,11 +454,18 @@ target_link_libraries(mcr_damage_oracle PRIVATE mcr_vehicle_simulation)
 add_executable(mcr_state_oracle analysis/qa_harness/state_oracle.cpp)
 target_link_libraries(mcr_state_oracle PRIVATE mcr_vehicle_simulation)
 
-foreach(case IN ITEMS qualification rewards moon flight progress input session restore shopping ending route viewports pickups)
+foreach(case IN ITEMS qualification rewards moon flight progress input session restore shopping ending route viewports pickups tour)
   add_executable(mcr_championship_${case}_tests tests/championship/${case}_test.cpp)
   target_link_libraries(mcr_championship_${case}_tests PRIVATE mcr_race_session)
   add_test(NAME championship-${case} COMMAND mcr_championship_${case}_tests)
 endforeach()
+target_include_directories(mcr_championship_tour_tests SYSTEM PRIVATE third_party)
+add_executable(mcr_championship_tour_screens_tests tests/championship/tour_screens_test.cpp)
+target_link_libraries(mcr_championship_tour_screens_tests
+  PRIVATE mcr_race_session mcr_frontend_compose mcr_tour_package)
+mcr_enable_warnings(mcr_championship_tour_screens_tests)
+add_test(NAME championship-tour-screens COMMAND mcr_championship_tour_screens_tests
+  "${CMAKE_CURRENT_SOURCE_DIR}/assets/championship-tour/manifest.json")
 
 # Launcher: packages, signed metadata and the installation lifecycle, with
 # synthetic originals and a real child process in the game's place.
@@ -469,3 +477,10 @@ foreach(stem IN ITEMS package trust image lifecycle update model artwork)
   set_tests_properties(launcher-${stem} PROPERTIES TIMEOUT 180)
   add_dependencies(mcr_launcher_${stem}_tests mcr_fake_game)
 endforeach()
+# With the asset packages of this repository, whose manifests must be current.
+add_executable(mcr_launcher_assets_tests tests/launcher/launcher_assets_test.cpp)
+target_link_libraries(mcr_launcher_assets_tests PRIVATE mcr_launcher_core)
+mcr_enable_warnings(mcr_launcher_assets_tests)
+add_dependencies(mcr_launcher_assets_tests mcr_fake_game)
+add_test(NAME launcher-assets COMMAND mcr_launcher_assets_tests ${mcr_asset_manifests})
+set_tests_properties(launcher-assets PROPERTIES TIMEOUT 180)

@@ -1,5 +1,7 @@
 #include "navigation.hpp"
 
+#include "mcr/app/championship_tour.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -38,6 +40,12 @@ void load_emblems(FrontendNavigationState &state, bool single_player) noexcept {
     if (single_player && frontend_can_load_championship(state)) {
         state.player_emblems[0] = state.saved_championships[pilot].emblem;
         state.single_player_choice = SinglePlayerChoice::load_championship;
+    }
+    // A running Tour follows the same rule and comes first.
+    if (single_player && frontend_can_continue_tour(state)) {
+        state.player_emblems[0] = frontend_tour(state)->campaign.participants[0].paint;
+        state.emblem_hint = false;
+        state.single_player_choice = SinglePlayerChoice::continue_tour;
     }
 }
 
@@ -121,7 +129,44 @@ FrontendTransitionResult Navigation::single_player_setup() {
         state.single_player_choice = SinglePlayerChoice::load_championship;
         return result(FrontendTransitionStatus::selection_updated);
     }
+    if (action == FrontendAction::select_new_tour && state.tour_enabled) {
+        state.single_player_choice = SinglePlayerChoice::new_tour;
+        return result(FrontendTransitionStatus::selection_updated);
+    }
+    if (action == FrontendAction::select_continue_tour) {
+        if (!frontend_can_continue_tour(state)) return result(FrontendTransitionStatus::ignored);
+        state.single_player_choice = SinglePlayerChoice::continue_tour;
+        return result(FrontendTransitionStatus::selection_updated);
+    }
     if (action == FrontendAction::confirm_single_player_setup) {
+        state.tour = TourSession::none;
+        if (!state.tour_places && (state.single_player_choice == SinglePlayerChoice::new_tour ||
+                                   state.single_player_choice == SinglePlayerChoice::continue_tour)) {
+            state.notice_return = FrontendScreen::single_player_setup;
+            state.screen = FrontendScreen::unsupported_mode_notice;
+            return changed();
+        }
+        if (state.single_player_choice == SinglePlayerChoice::new_tour && state.tour_enabled) {
+            state.split_championship = false;
+            state.championship_difficulty = ChampionshipDifficulty::medium;
+            state.screen = frontend_can_continue_tour(state)
+                               ? FrontendScreen::savegame_lost_confirmation
+                               : FrontendScreen::championship_options;
+            return changed();
+        }
+        if (state.single_player_choice == SinglePlayerChoice::continue_tour &&
+            frontend_can_continue_tour(state)) {
+            store_emblems(state);
+            state.local_mode_session = false;
+            state.split_championship = false;
+            reset_session(state, 0);
+            state.garage_line = {};
+            show_frontend_tour(state);
+            state.tour = TourSession::running;
+            state.tour_home = FrontendScreen::tour_map;
+            state.screen = FrontendScreen::tour_map;
+            return changed(FrontendEffect::resume_tour);
+        }
         if (state.single_player_choice == SinglePlayerChoice::time_trial) {
             store_emblems(state);
             state.vehicle_purchase_return = FrontendScreen::course_selector;
@@ -179,6 +224,13 @@ FrontendTransitionResult Navigation::championship_options() {
         // A new game starts in the first league (RVA 0x19339).
         state.championship_league = 0U;
         state.championship_race = 0;
+        if (state.single_player_choice == SinglePlayerChoice::new_tour &&
+            !state.split_championship) {
+            state.tour = TourSession::buying_car;
+            state.tour_home = FrontendScreen::tour_map;
+            state.tour_league = 0U;
+            state.tour_race = 0U;
+        }
         state.screen = FrontendScreen::vehicle_selector;
         return changed();
     }
@@ -198,6 +250,11 @@ FrontendTransitionResult Navigation::savegame_lost_confirmation() {
         return changed();
     }
     if (action == FrontendAction::confirm_prompt_yes) {
+        // A Tour is only replaced once the new one has its car.
+        if (state.single_player_choice == SinglePlayerChoice::new_tour) {
+            state.screen = FrontendScreen::championship_options;
+            return changed();
+        }
         // Lost at once, even if the options are then cancelled.
         auto &save = state.saved_championships.at(state.selected_driver_slot);
         save = {};

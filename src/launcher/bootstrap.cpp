@@ -5,9 +5,9 @@
 // wrong when everything else is broken.
 #include "mcr/app/game_data.hpp"
 #include "mcr/app/startup_signal.hpp"
+#include "mcr/core/semver.hpp"
 #include "mcr/launcher/bundle.hpp"
 #include "mcr/launcher/installation.hpp"
-#include "mcr/launcher/semver.hpp"
 #include "mcr/launcher/session.hpp"
 #include "mcr/platform/files.hpp"
 #include "mcr/platform/process.hpp"

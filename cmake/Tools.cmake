@@ -15,3 +15,10 @@ target_include_directories(mcr_vehicle_mesh_obj_export
 target_link_libraries(mcr_vehicle_mesh_obj_export PUBLIC mcr_core)
 target_link_libraries(mcr_vehicle_mesh_inspect PRIVATE mcr_vehicle_mesh_obj_export)
 mcr_enable_warnings(mcr_vehicle_mesh_inspect mcr_vehicle_mesh_obj_export)
+
+# Renders the Championship Tour scenery. The results are in the repository, so
+# a normal build does not need it: cmake --build DIR --target mcr_tour_art
+find_package(Threads REQUIRED)
+add_executable(mcr_tour_art EXCLUDE_FROM_ALL tools/tour_art/tour_art.cpp)
+target_compile_features(mcr_tour_art PRIVATE cxx_std_20)
+target_link_libraries(mcr_tour_art PRIVATE Threads::Threads)

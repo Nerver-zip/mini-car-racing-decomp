@@ -7,6 +7,8 @@
 #include "mcr/simulation/fun_mode_score.hpp"
 #include "mcr/simulation/race_driver.hpp"
 
+#include <algorithm>
+#include <memory>
 #include <stdexcept>
 #include <utility>
 
@@ -186,6 +188,46 @@ void RaceSession::begin_championship(const FrontendNavigationState &state, std::
                         : ChampionshipSession::create(state, seed);
 }
 
+void RaceSession::begin_tour(FrontendNavigationState &state, std::uint32_t seed) {
+    if (!state.tour_enabled || state.tour != TourSession::buying_car)
+        throw std::logic_error("no new Tour to begin");
+    state.tours.at(state.selected_driver_slot) =
+        std::make_shared<const ChampionshipTour>(ChampionshipTour::begin(state, seed));
+    state.tour = TourSession::running;
+    unranked_rng_ = seed ^ 0x5a5a5a5aU;
+    show_frontend_tour(state);
+}
+
+// The campaign goes through the original preparation and settlement. An
+// unranked race has its own copy of everything a race can change.
+void RaceSession::prepare_tour(const FrontendNavigationState &state, RaceLaunch &race) {
+    const auto *tour = frontend_tour(state);
+    const auto stop = frontend_tour_selection(state);
+    const auto access = frontend_tour_access(state, stop);
+    if (state.tour != TourSession::running || !tour || access == TourAccess::locked)
+        throw std::logic_error("this Tour race is not open");
+    auto current = *tour;
+    current.store_garage(state.loadout, state.championship_credits);
+    race.tour_ = RaceLaunch::TourRace{stop, access, {}};
+    auto &record = race.record;
+    auto &game = record.championship.emplace(
+        access == TourAccess::campaign ? std::move(current.campaign)
+                                       : current.unranked(stop, unranked_rng_));
+    if (access == TourAccess::campaign) {
+        game.prepare_cpus();
+        race.tour_->line_up = game.roster();
+    }
+    auto &driver = game.participants[0];
+    driver.driver_slot = state.selected_driver_slot;
+    race.course = game.course();
+    race.model = driver.car.model;
+    race.paint = driver.paint;
+    record.fun_loadout = driver.car;
+    record.bindings = state.driver_binding_sets;
+    record.local_names[0] = state.driver_names.at(driver.driver_slot);
+    record.local_inputs[0] = {0U, driver.driver_slot, 0U};
+}
+
 RaceLaunch RaceSession::prepare(const FrontendNavigationState &state) {
     if (pending_) throw std::logic_error("race already in progress");
     RaceLaunch race;
@@ -196,7 +238,9 @@ RaceLaunch RaceSession::prepare(const FrontendNavigationState &state) {
     race.car_graphics = state.car_graphics_quality;
     race.realistic_car_shadow = state.realistic_car_shadow;
     auto &record = race.record;
-    if (state.screen == FrontendScreen::championship_race) {
+    if (state.screen == FrontendScreen::championship_race && state.tour != TourSession::none) {
+        prepare_tour(state, race);
+    } else if (state.screen == FrontendScreen::championship_race) {
         if (!championship_) throw std::logic_error("missing Championship participants");
         // Setup spends credits and race initialization consumes the object
         // stream. Keep both changes local until the launch succeeds.
@@ -252,10 +296,72 @@ RaceLaunch RaceSession::prepare(const FrontendNavigationState &state) {
     return race;
 }
 
+RaceReturn RaceSession::complete_tour(FrontendNavigationState &state, RaceLaunch race,
+                                      RaceExit exit) {
+    const auto [stop, access, line_up] = std::move(race.tour_).value();
+    auto &record = race.record;
+    // A launch that failed or a closed window leaves the Tour as it was.
+    state.screen = state.tour_home;
+    if (exit == RaceExit::failed) return {true, false};
+    if (exit == RaceExit::window_closed) return {false, false};
+    const bool unranked = access == TourAccess::unranked;
+    if (unranked) unranked_rng_ = record.championship->objects_rng;
+    // Leaving an unranked race has no consequences and nothing to show.
+    if (unranked && exit == RaceExit::cancelled) return {true, false};
+
+    auto &slot = state.tours.at(state.selected_driver_slot);
+    auto tour = *slot;
+    const auto finish = std::find_if(record.circuit_finish.begin(), record.circuit_finish.end(),
+                                     [](const auto &entry) { return entry.participant == 0; });
+    if (finish == record.circuit_finish.end())
+        throw std::logic_error("incomplete championship results");
+    const auto place =
+        static_cast<std::uint8_t>(finish - record.circuit_finish.begin() + 1);
+    // The Tour is saved after every race, not only at a promotion.
+    RaceReturn outcome{true, true};
+    if (unranked) {
+        tour.record_unranked(stop, place);
+        auto &report = state.post_race;
+        report = {};
+        report.tour = report.unranked = true;
+        report.league = stop.league;
+        report.race = stop.race + 1U;
+        for (const auto &entry : record.circuit_finish) {
+            const auto &driver = record.championship->participants.at(entry.participant);
+            auto row = circuit_row(entry,
+                                   driver.cpu ? entry.cpu_name
+                                              : state.driver_names.at(state.selected_driver_slot),
+                                   driver.paint, 0);
+            // Counted, but not paid.
+            row.rank = row.extras = row.total = row.points = 0;
+            report.rows.push_back(std::move(row));
+        }
+        state.screen = FrontendScreen::race_results;
+    } else {
+        tour.campaign = std::move(*record.championship);
+        record.championship.reset();
+        publish_championship_results(state, tour.campaign, record, outcome);
+        auto &report = state.post_race;
+        report.tour = true;
+        // The original save belongs to the original Championship.
+        report.promotion.reset();
+        std::array<std::int32_t, 8> points{};
+        for (std::size_t i = 0; i < points.size(); ++i)
+            points[i] = outcome.settled_accounts->at(i).points;
+        tour.settled(stop, line_up, place,
+                     static_cast<std::uint8_t>(simulation::championship_rank(points, 0U)),
+                     report.outcome);
+    }
+    slot = std::make_shared<const ChampionshipTour>(std::move(tour));
+    if (!unranked) show_frontend_tour(state);
+    return outcome;
+}
+
 RaceReturn RaceSession::complete(FrontendNavigationState &state, RaceLaunch race, RaceExit exit) {
     if (race.record.network || !pending_ || race.launch_id_ != last_launch_)
         throw std::logic_error("stale or duplicate race result");
     pending_ = false;
+    if (race.tour_) return complete_tour(state, std::move(race), exit);
     auto &record = race.record;
     if (exit == RaceExit::failed) {
         state.screen = record.championship ? FrontendScreen::championship_menu

@@ -78,6 +78,18 @@ ArtStore::Entry &ArtStore::load(std::size_t resource) {
     const auto [at, added] = entries_.try_emplace(resource);
     auto &entry = at->second;
     if (!added) return entry;
+    if (const auto own = own_.find(resource); own != own_.end()) try {
+            const auto picture = own->second.make(choice_.enhanced());
+            auto image = painter_.upload(described(picture, false));
+            image.w = own->second.width, image.h = own->second.height;
+            image.enhanced = image.width > static_cast<int>(image.w);
+            entry.images.push_back(image);
+            return entry;
+        } catch (const std::exception &error) {
+            std::cerr << "hd_art=unavailable own=" << resource << " reason=" << error.what()
+                      << '\n';
+            return entry;
+        }
     try {
         const auto bytes = read_(resource);
         const auto pictures = decode_pictures(resource, bytes, wheel_);
@@ -125,6 +137,10 @@ std::optional<std::size_t> ArtStore::effect_bank(std::size_t offset) {
     const auto &banks = load(357U).banks;
     const auto found = banks.find(offset);
     return found == banks.end() ? std::nullopt : std::optional{found->second};
+}
+
+void ArtStore::add(std::size_t resource, OwnPicture picture) {
+    own_.insert_or_assign(resource, std::move(picture));
 }
 
 std::size_t ArtStore::count(std::size_t resource) { return load(resource).images.size(); }

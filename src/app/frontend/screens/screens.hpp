@@ -71,6 +71,14 @@ void compose_vehicle_selector(Canvas &canvas, const FrontendComposeAssets &asset
                               const FrontendNavigationState &state);
 void compose_championship_menu(Canvas &canvas, const FrontendComposeAssets &assets,
                                const FrontendNavigationState &state);
+// Championship Tour, not part of the original.
+void compose_tour_map(Canvas &canvas, const FrontendComposeAssets &assets,
+                      const FrontendNavigationState &state,
+                      std::span<const FrontendWidget> widgets);
+void compose_tour_league(Canvas &canvas, const FrontendComposeAssets &assets,
+                         const FrontendNavigationState &state,
+                         std::span<const FrontendWidget> widgets);
+void draw_shadow(Canvas &canvas, Rect area);
 void compose_garage(Canvas &canvas, const FrontendComposeAssets &assets,
                     const FrontendNavigationState &state);
 void compose_race_results(Canvas &canvas, const FrontendComposeAssets &assets,

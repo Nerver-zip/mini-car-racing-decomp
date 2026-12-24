@@ -162,10 +162,13 @@ target_sources(mini-car-racing PRIVATE
   src/app/frontend/menu.cpp
   src/app/frontend/race.cpp
   src/app/frontend/screen.cpp
+  src/app/frontend/tour.cpp
   src/app/native_vehicle_preview.cpp
 )
 target_link_libraries(mini-car-racing
-  PRIVATE mcr_frontend_compose mcr_native_race_app mcr_lan_transport mcr_sdl_monitors SDL3::SDL3)
+  PRIVATE mcr_frontend_compose mcr_tour_package mcr_native_race_app mcr_lan_transport
+    mcr_sdl_monitors SDL3::SDL3)
+add_dependencies(mini-car-racing mcr_assets)
 target_include_directories(mini-car-racing SYSTEM PRIVATE third_party)
 target_compile_definitions(mini-car-racing PRIVATE MCR_HAS_NATIVE_FRONTEND=1)
 add_executable(mcr_frontend_preview_states

@@ -56,10 +56,15 @@ entry:
   `--progress classic` with `--experience enhanced`. Launcher 0.3.0 rewrites
   the installed manifest without this field; launcher 0.4.0 restores it from
   the retained package after checking the recorded digest, only when the
-  manifest differs in nothing else.
+  manifest differs in nothing else. An identifier `assets-NAME-LAYOUT` names an
+  [asset package](ASSET-PACKAGES.md) that the game reads.
 - `lan` mirrors what the program prints for `--build-info`. The arithmetic
   fingerprint is not here: it depends on the player's processor, so the
   launcher reads it from the installed program.
+
+The project's own art comes in packages with the component `assets` and a somewhat
+different manifest: see [ASSET-PACKAGES.md](ASSET-PACKAGES.md). The rules below apply
+to them too, and they may hold no programs.
 
 Entries are sorted and carry no time stamps, so equal inputs give equal bytes.
 
@@ -75,8 +80,10 @@ on any failure.
 ## Setup program
 
 ```text
-start program | launcher package | game package | index | trailer
+start program | launcher package | game package | asset packages | index | trailer
 ```
+
+The asset packages are exactly those that the game reads.
 
 The index is JSON, `{"packages": [{"size": N, "sha256": "..."}, ...]}`, in file
 order. The trailer is the index size as 8 little-endian bytes followed by the

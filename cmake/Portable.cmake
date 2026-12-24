@@ -1,3 +1,4 @@
+include("${CMAKE_CURRENT_LIST_DIR}/Embed.cmake")
 add_library(mcr_core STATIC
   src/lan/discovery.cpp
   src/lan/lockstep.cpp
@@ -14,12 +15,14 @@ add_library(mcr_core STATIC
   src/app/frontend/multiplayer_actions.cpp
   src/app/frontend/race_actions.cpp
   src/app/frontend/setup_actions.cpp
+  src/app/frontend/tour_actions.cpp
   src/app/frontend_garage.cpp
   src/app/display_settings.cpp
   src/app/enhancements.cpp
   src/app/gamepad.cpp
   src/app/gamepad_navigation.cpp
   src/app/haptics.cpp
+  src/app/asset_package.cpp
   src/app/build_info.cpp
   src/app/game_data.cpp
   src/app/installation.cpp
@@ -30,6 +33,7 @@ add_library(mcr_core STATIC
   src/audio/combat_cues.cpp
   src/audio/race_audio_controls.cpp
   src/audio/race_voice.cpp
+  src/core/semver.cpp
   src/core/sha256.cpp
   src/core/version.cpp
   src/platform/file_lock.cpp
@@ -121,8 +125,9 @@ target_compile_features(mcr_vehicle_simulation PUBLIC cxx_std_20)
 
 # Menu-to-race state and result publication. No window or input backend.
 add_library(mcr_race_session STATIC src/app/race_session.cpp src/app/lan_race.cpp src/lan/checkpoint.cpp src/app/championship_session.cpp
-  src/app/championship_ending.cpp)
+  src/app/championship_ending.cpp src/app/championship_tour.cpp src/app/championship_tour_store.cpp)
 target_link_libraries(mcr_race_session PUBLIC mcr_vehicle_simulation)
+target_include_directories(mcr_race_session SYSTEM PRIVATE third_party)
 mcr_enable_warnings(mcr_race_session)
 
 # Viewer options are also built headlessly for the menu/CLI comparison.
@@ -135,16 +140,38 @@ add_library(mcr_frontend_compose STATIC
   src/app/frontend_compose.cpp
   src/app/frontend/controls.cpp
   src/app/frontend/focus.cpp
+  src/app/tour_layout.cpp
   src/app/frontend/screens/championship.cpp
   src/app/frontend/screens/garage.cpp
   src/app/frontend/screens/multiplayer.cpp
   src/app/frontend/screens/results.cpp
   src/app/frontend/screens/settings.cpp
   src/app/frontend/screens/setup.cpp
+  src/app/frontend/screens/tour.cpp
   src/app/frontend/screens/vehicle.cpp
   src/app/frontend/screens/widgets.cpp
 )
 target_link_libraries(mcr_frontend_compose PUBLIC mcr_vehicle_simulation)
+
+# Reads the asset package of the Championship Tour.
+add_library(mcr_tour_package STATIC src/app/tour_art.cpp)
+target_include_directories(mcr_tour_package SYSTEM PRIVATE third_party)
+target_link_libraries(mcr_tour_package PUBLIC mcr_core)
+mcr_enable_warnings(mcr_tour_package)
+
+# Asset packages are released apart from the programs. The programs of a build
+# find them in the folder "assets" beside them, like a portable copy.
+file(GLOB mcr_asset_manifests CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/*/manifest.json")
+add_custom_target(mcr_assets ALL)
+foreach(manifest IN LISTS mcr_asset_manifests)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${manifest}")
+  file(READ "${manifest}" text)
+  string(JSON name GET "${text}" name)
+  string(JSON version GET "${text}" version)
+  get_filename_component(folder "${manifest}" DIRECTORY)
+  add_custom_command(TARGET mcr_assets POST_BUILD COMMAND "${CMAKE_COMMAND}" -E copy_directory
+    "${folder}" "${CMAKE_BINARY_DIR}/assets/${name}/${version}")
+endforeach()
 
 add_library(mcr_vehicle_render_data STATIC
   src/render/catalog_selection.cpp
@@ -183,7 +210,6 @@ mcr_enable_warnings(mcr_hd_art)
 
 # Prepares enhanced art with two small networks, on the processor or, in
 # mcr_hd_renderer, on the graphics card.
-include("${CMAKE_CURRENT_LIST_DIR}/Embed.cmake")
 mcr_embed("${CMAKE_BINARY_DIR}/generated/mcr_networks.cpp" mcr::hd::embedded
   surfaces "${CMAKE_CURRENT_SOURCE_DIR}/third_party/real-esrgan/surfaces.net"
   nature "${CMAKE_CURRENT_SOURCE_DIR}/third_party/real-esrgan/nature.net")

@@ -1,9 +1,13 @@
 #include "mcr/app/frontend_controls.hpp"
 
+#include "mcr/app/championship_tour.hpp"
+#include "mcr/app/tour_layout.hpp"
+
 #include "mcr/app/frontend_garage.hpp"
 #include "mcr/app/frontend_navigation.hpp"
 
 #include <cstdint>
+#include <cstdlib>
 
 namespace mcr::app {
 // The original's emblem takes the pointer's focus (so the previous button loses
@@ -24,6 +28,7 @@ namespace mcr::app {
     case FrontendWidgetKind::special:
     case FrontendWidgetKind::special_small:
     case FrontendWidgetKind::tab:
+    case FrontendWidgetKind::sign:
         return !control.slider && control.action != FrontendAction::options_volume_set;
     default: return false;
     }
@@ -41,6 +46,41 @@ namespace mcr::app {
     for (const auto &control : controls)
         focusable.push_back(control.enabled && control.tab_stop ? 1U : 0U);
     return frontend_step_focus(focusable, focused, direction);
+}
+
+int step_frontend_road_focus(const std::vector<FrontendControl> &controls, int focused,
+                             FrontendKey key) noexcept {
+    if (focused < 0 || static_cast<std::size_t>(focused) >= controls.size()) return focused;
+    const auto middle = [](const FrontendControl &control) {
+        return std::pair{2 * control.bounds.x + control.bounds.width,
+                         2 * control.bounds.y + control.bounds.height};
+    };
+    // The signs, the two rounds, and the row of buttons.
+    const auto group = [](const FrontendControl &control) {
+        return control.kind == FrontendWidgetKind::sign    ? 0
+               : control.kind == FrontendWidgetKind::radio ? 1
+                                                           : 2;
+    };
+    const auto &from = controls[static_cast<std::size_t>(focused)];
+    const auto [x, y] = middle(from);
+    const bool sideways = key == FrontendKey::left || key == FrontendKey::right;
+    int best = focused, least = 0;
+    for (std::size_t i = 0; i < controls.size(); ++i) {
+        if (!controls[i].enabled || !controls[i].tab_stop) continue;
+        // Only up and down lead from one group to another.
+        if (sideways && group(controls[i]) != group(from)) continue;
+        const auto [to_x, to_y] = middle(controls[i]);
+        const int dx = to_x - x, dy = to_y - y;
+        const int ahead = key == FrontendKey::left   ? -dx
+                          : key == FrontendKey::right ? dx
+                          : key == FrontendKey::up    ? -dy
+                                                      : dy;
+        if (ahead <= 16) continue;
+        // Nearest first; one step to the side counts as three ahead.
+        const int cost = ahead + 3 * std::abs(sideways ? dy : dx);
+        if (best == focused || cost < least) best = static_cast<int>(i), least = cost;
+    }
+    return best;
 }
 
 // Control focused when a screen opens, as seen in the original captures.
@@ -89,7 +129,9 @@ namespace mcr::app {
     case S::championship_car_selector:
         wanted = state.funds_dialog_open ? A::dismiss_funds_dialog : A::buy_selected_vehicle;
         break;
-    case S::championship_menu: wanted = A::start_championship; break;
+    case S::championship_menu:
+    case S::tour_league: wanted = A::start_championship; break;
+    case S::tour_map: wanted = A::tour_continue; break;
     // Template 0x65 opens on control 1 (observed).
     case S::championship_pause: wanted = A::championship_pause_resume; break;
     case S::race_results: wanted = A::championship_results_ok; break;
@@ -166,7 +208,11 @@ namespace {
                (state.single_player_choice == SinglePlayerChoice::new_championship &&
                 action == FrontendAction::select_new_championship) ||
                (state.single_player_choice == SinglePlayerChoice::load_championship &&
-                action == FrontendAction::select_load_championship);
+                action == FrontendAction::select_load_championship) ||
+               (state.single_player_choice == SinglePlayerChoice::new_tour &&
+                action == FrontendAction::select_new_tour) ||
+               (state.single_player_choice == SinglePlayerChoice::continue_tour &&
+                action == FrontendAction::select_continue_tour);
     }
     if (state.screen == FrontendScreen::championship_options) {
         // Medium is preselected in the original.
@@ -219,7 +265,38 @@ namespace {
                (state.garage_category == GarageCategory::special &&
                 action == FrontendAction::garage_special);
     }
+    // The race that Start would start.
+    if (state.screen == FrontendScreen::tour_league) {
+        const int stage = static_cast<int>(action) - static_cast<int>(FrontendAction::tour_stage_1),
+                  round = static_cast<int>(action) - static_cast<int>(FrontendAction::tour_round_1),
+                  stages = static_cast<int>(tour_stage_count);
+        return control.kind == FrontendWidgetKind::sign    ? stage == state.tour_race % stages
+               : control.kind == FrontendWidgetKind::radio ? round == state.tour_race / stages
+                                                           : false;
+    }
     return false;
+}
+
+[[nodiscard]] FrontendLamp sign_lamp(const FrontendNavigationState &state,
+                                     FrontendAction action) noexcept {
+    const auto *tour = frontend_tour(state);
+    if (!tour) return FrontendLamp::dark;
+    if (state.screen == FrontendScreen::tour_map) {
+        const auto league = static_cast<std::uint8_t>(
+            static_cast<int>(action) - static_cast<int>(FrontendAction::tour_league_1));
+        const auto status = tour->league(league);
+        return status == TourLeague::completed ? FrontendLamp::lit
+               : status == TourLeague::current ? FrontendLamp::next
+                                               : FrontendLamp::dark;
+    }
+    // A stage shows the race of the round that is chosen.
+    const int stage = static_cast<int>(action) - static_cast<int>(FrontendAction::tour_stage_1);
+    const int stages = static_cast<int>(tour_stage_count);
+    const TourStop stop{state.tour_league,
+                        static_cast<std::uint8_t>(state.tour_race / stages * stages + stage)};
+    return tour->access(stop) == TourAccess::campaign ? FrontendLamp::next
+           : tour->records[stop.index()].place != 0   ? FrontendLamp::lit
+                                                      : FrontendLamp::dark;
 }
 
 } // namespace
@@ -242,6 +319,8 @@ frontend_widgets(const FrontendNavigationState &state, const std::vector<Fronten
         if (control.action == FrontendAction::garage_begin_buy ||
             control.action == FrontendAction::garage_begin_sell)
             widgets.back().pressed = false;
+        if (control.kind == FrontendWidgetKind::sign)
+            widgets.back().lamp = sign_lamp(state, control.action);
     }
     return widgets;
 }

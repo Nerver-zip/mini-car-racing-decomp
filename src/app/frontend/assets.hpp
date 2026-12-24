@@ -2,6 +2,7 @@
 
 #include "mcr/app/game_data.hpp"
 #include "mcr/app/frontend_compose.hpp"
+#include "mcr/app/tour_art.hpp"
 #include "mcr/audio/audio_clip.hpp"
 #include "mcr/formats/asphalt_duell_frontend_image.hpp"
 #include "mcr/formats/asphalt_duell_msd.hpp"
@@ -42,13 +43,18 @@ struct FrontendArt {
 // Loaded once before SDL starts. Menu instances borrow this storage across
 // race launches, including the samples used by outstanding audio voices.
 struct MenuAssets {
+    // `tour` holds the pictures of the Championship Tour, if they are wanted.
     // `visuals` may replace how the menu scenes look, never where anything is.
-    explicit MenuAssets(const GameFiles &files, render::VisualSource *visuals = nullptr);
+    explicit MenuAssets(const GameFiles &files, std::optional<TourArt> tour = {},
+                        render::VisualSource *visuals = nullptr);
 
     std::filesystem::path dat_path;
     std::filesystem::path executable_path;
     using Scenes = std::array<formats::FrontendImage, 23U>;
     Scenes scenes;
+    std::optional<TourArt> tour;
+    // Its map and eight leagues, or empty.
+    std::vector<std::vector<std::uint16_t>> tour_pictures;
     FrontendArt art;
     render::FrontendPointer pointer;
     std::array<formats::FrontendImage, 6U> course_backgrounds{};

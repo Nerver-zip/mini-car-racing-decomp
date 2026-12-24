@@ -31,7 +31,10 @@ run.
 - [release.yml](../.github/workflows/release.yml) builds the player downloads
   for a version tag and drafts the GitHub release, and
   [update-feed.yml](../.github/workflows/update-feed.yml) checks the signed feed
-  in pull requests and on `main`, and serves it on GitHub Pages from `main`. [RELEASING.md](RELEASING.md) describes both.
+  in pull requests and on `main`, and serves it on GitHub Pages from `main`.
+  [release-assets.yml](../.github/workflows/release-assets.yml) drafts the release of
+  an asset package for a tag `assets-NAME-VERSION`. [RELEASING.md](RELEASING.md)
+  describes all three.
 - [mcr06-protected-assets.yml](../.github/workflows/mcr06-protected-assets.yml)
   is a separate, manually dispatched validation path. It needs the canonical
   original files, which must never be uploaded to GitHub, so it stays on its

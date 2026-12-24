@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 
 BUILD = Path(sys.argv[1])
+ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "analysis" / "qa_harness"))
 
 if not shutil.which("Xvfb") or not importlib.util.find_spec("Xlib"):
@@ -41,6 +42,11 @@ def make_setup(work: Path) -> Path:
                         json.loads(info)["version"], "--out", packages[-1], folder],
                        check=True, stdout=subprocess.DEVNULL)
     setup = work / "setup"
+    # The setup program holds the asset packages that the game reads.
+    for manifest in sorted((ROOT / "assets").glob("*/manifest.json")):
+        packages.append(work / f"assets-{manifest.parent.name}.zip")
+        subprocess.run([tool, "package", "--component", "assets", "--out", packages[-1],
+                        manifest.parent], check=True, stdout=subprocess.DEVNULL)
     subprocess.run([tool, "setup", "--start", BUILD / "MiniCarRacing", "--out", setup, *packages],
                    check=True, stdout=subprocess.DEVNULL)
     setup.chmod(0o755)

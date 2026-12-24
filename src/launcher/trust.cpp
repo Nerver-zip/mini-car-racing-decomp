@@ -2,8 +2,8 @@
 
 #include "json.hpp"
 
+#include "mcr/core/semver.hpp"
 #include "mcr/core/sha256.hpp"
-#include "mcr/launcher/semver.hpp"
 
 extern "C" {
 #include "monocypher-ed25519.h"
@@ -338,6 +338,52 @@ bool valid_notes_url(std::string_view url) {
     return true;
 }
 
+namespace {
+
+Release parse_release(const Json &entry, bool assets) {
+    Release release;
+    const auto kind = field<std::string>(entry, "component");
+    const auto component = parse_component(kind);
+    const auto first = parse_channel(field<std::string>(entry, "channel"));
+    if (!first || (assets ? kind != name(Component::assets) : !component))
+        throw std::runtime_error("unknown component or channel");
+    release.channel = *first;
+    release.version = field<std::string>(entry, "version");
+    release.url = field<std::string>(entry, "url");
+    release.size = field<std::uint64_t>(entry, "size");
+    release.sha256 = field<std::string>(entry, "sha256");
+    release.installed_size = field<std::uint64_t>(entry, "installed_size");
+    release.date = field<std::string>(entry, "date");
+    release.notes = field_or<std::string>(entry, "notes", "");
+    release.notes_url = field_or<std::string>(entry, "notes_url", "");
+    release.revoked = field_or<std::string>(entry, "revoked", "");
+    if (assets) {
+        release.component = Component::assets;
+        release.asset = asset_field(entry);
+        release.title = field<std::string>(entry, "title");
+        release.target = "any";
+        release.min_launcher = "0.0.0";
+    } else {
+        release.component = *component;
+        release.target = field<std::string>(entry, "target");
+        release.min_launcher = field<std::string>(entry, "min_launcher");
+        release.profile_schema =
+            static_cast<int>(field_or<std::uint32_t>(entry, "profile_schema", 1));
+        release.lan_rules = field_or<std::uint32_t>(entry, "lan_rules", 0);
+        release.lan_protocol = field_or<std::uint32_t>(entry, "lan_protocol", 0);
+        release.features = feature_keys(entry);
+    }
+    if (!valid_notes_url(release.notes_url))
+        throw std::runtime_error("invalid release notes address for " + release.version);
+    if (!SemVer::parse(release.version) || !SemVer::parse(release.min_launcher) ||
+        release.sha256.size() != 64 || release.size == 0 || release.size > max_package_size ||
+        release.notes.size() > 20000 || release.title.size() > 100)
+        throw std::runtime_error("invalid release " + release.version);
+    return release;
+}
+
+} // namespace
+
 Feed parse_feed(std::string_view payload) {
     return document("feed", [&] {
         const auto json = parse_json(payload);
@@ -349,84 +395,81 @@ Feed parse_feed(std::string_view payload) {
         feed.version = field<std::uint64_t>(json, "version");
         feed.generated = time_field(json, "generated");
         feed.expires = time_field(json, "expires");
-        const auto releases = field<Json>(json, "releases");
-        if (!releases.is_array() || releases.size() > 1000)
-            throw std::runtime_error("invalid release list");
-        std::set<std::string> seen;
-        for (const auto &entry : releases) {
-            Release release;
-            const auto component = parse_component(field<std::string>(entry, "component"));
-            const auto first = parse_channel(field<std::string>(entry, "channel"));
-            if (!component || !first)
-                throw std::runtime_error("unknown component or channel");
-            release.component = *component;
-            release.channel = *first;
-            release.version = field<std::string>(entry, "version");
-            release.target = field<std::string>(entry, "target");
-            release.url = field<std::string>(entry, "url");
-            release.size = field<std::uint64_t>(entry, "size");
-            release.sha256 = field<std::string>(entry, "sha256");
-            release.installed_size = field<std::uint64_t>(entry, "installed_size");
-            release.min_launcher = field<std::string>(entry, "min_launcher");
-            release.profile_schema =
-                static_cast<int>(field_or<std::uint32_t>(entry, "profile_schema", 1));
-            release.lan_rules = field_or<std::uint32_t>(entry, "lan_rules", 0);
-            release.lan_protocol = field_or<std::uint32_t>(entry, "lan_protocol", 0);
-            release.date = field<std::string>(entry, "date");
-            release.notes = field_or<std::string>(entry, "notes", "");
-            release.notes_url = field_or<std::string>(entry, "notes_url", "");
-            release.revoked = field_or<std::string>(entry, "revoked", "");
-            if (!valid_notes_url(release.notes_url))
-                throw std::runtime_error("invalid release notes address for " + release.version);
-            const bool stable = feed.channel == Channel::stable;
-            if (!SemVer::parse(release.version) || !SemVer::parse(release.min_launcher) ||
-                release.sha256.size() != 64 || release.size == 0 ||
-                release.size > max_package_size || release.notes.size() > 20000 ||
-                (stable && release.channel != Channel::stable))
-                throw std::runtime_error("invalid release " + release.version);
-            // A version names one artifact for ever.
-            if (!seen.insert(std::string(name(release.component)) + ' ' + release.version + ' ' +
-                             release.target)
-                     .second)
-                throw std::runtime_error("release listed twice: " + release.version);
-            feed.releases.push_back(std::move(release));
-        }
+        const auto read = [&](const char *key, bool assets, std::vector<Release> &into) {
+            const auto entries = field<Json>(json, key);
+            if (!entries.is_array() || entries.size() > 1000)
+                throw std::runtime_error("invalid release list");
+            std::set<std::string> seen;
+            for (const auto &entry : entries) {
+                auto release = parse_release(entry, assets);
+                if (feed.channel == Channel::stable && release.channel != Channel::stable)
+                    throw std::runtime_error("invalid release " + release.version);
+                // A version names one artifact for ever.
+                if (!seen.insert(std::string(name(release.component)) + ' ' + release.asset.name +
+                                 ' ' + release.version + ' ' + release.target)
+                         .second)
+                    throw std::runtime_error("release listed twice: " + release.version);
+                into.push_back(std::move(release));
+            }
+        };
+        read("releases", false, feed.releases);
+        if (json.contains("assets"))
+            read("assets", true, feed.assets);
         return feed;
     });
 }
 
-std::string format_feed(const Feed &feed) {
-    Json releases = Json::array();
-    for (const auto &release : feed.releases) {
-        Json entry{{"component", name(release.component)},
-                   {"version", release.version},
-                   {"target", release.target},
-                   {"channel", name(release.channel)},
-                   {"url", release.url},
-                   {"size", release.size},
-                   {"sha256", release.sha256},
-                   {"installed_size", release.installed_size},
-                   {"min_launcher", release.min_launcher},
-                   {"date", release.date},
-                   {"notes", release.notes}};
-        if (!release.notes_url.empty())
-            entry["notes_url"] = release.notes_url;
-        if (release.component == Component::game) {
-            entry["profile_schema"] = release.profile_schema;
-            entry["lan_rules"] = release.lan_rules;
-            entry["lan_protocol"] = release.lan_protocol;
-        }
-        if (!release.revoked.empty())
-            entry["revoked"] = release.revoked;
-        releases.push_back(std::move(entry));
+namespace {
+
+Json release_json(const Release &release) {
+    Json entry{{"component", name(release.component)},
+               {"version", release.version},
+               {"channel", name(release.channel)},
+               {"url", release.url},
+               {"size", release.size},
+               {"sha256", release.sha256},
+               {"installed_size", release.installed_size},
+               {"date", release.date},
+               {"notes", release.notes}};
+    if (!release.notes_url.empty())
+        entry["notes_url"] = release.notes_url;
+    if (!release.revoked.empty())
+        entry["revoked"] = release.revoked;
+    if (release.component == Component::assets) {
+        entry["name"] = release.asset.name;
+        entry["layout"] = release.asset.layout;
+        entry["title"] = release.title;
+        return entry;
     }
-    return Json{{"format", 1},
-                {"channel", name(feed.channel)},
-                {"version", feed.version},
-                {"generated", format_time(feed.generated)},
-                {"expires", format_time(feed.expires)},
-                {"releases", std::move(releases)}}
-        .dump(1);
+    entry["target"] = release.target;
+    entry["min_launcher"] = release.min_launcher;
+    if (release.component == Component::game) {
+        entry["profile_schema"] = release.profile_schema;
+        entry["lan_rules"] = release.lan_rules;
+        entry["lan_protocol"] = release.lan_protocol;
+        if (!release.features.empty())
+            entry["features"] = release.features;
+    }
+    return entry;
+}
+
+} // namespace
+
+std::string format_feed(const Feed &feed) {
+    Json releases = Json::array(), assets = Json::array();
+    for (const auto &release : feed.releases)
+        releases.push_back(release_json(release));
+    for (const auto &release : feed.assets)
+        assets.push_back(release_json(release));
+    Json json{{"format", 1},
+              {"channel", name(feed.channel)},
+              {"version", feed.version},
+              {"generated", format_time(feed.generated)},
+              {"expires", format_time(feed.expires)},
+              {"releases", std::move(releases)}};
+    if (!assets.empty())
+        json["assets"] = std::move(assets);
+    return json.dump(1);
 }
 
 FeedCheck check_feed(const Envelope &envelope, const Root &root, Channel channel,

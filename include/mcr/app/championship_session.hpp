@@ -47,9 +47,15 @@ struct ChampionshipSession {
         std::uint32_t seed);
     [[nodiscard]] static ChampionshipSession restore(const FrontendNavigationState& state,
                                                       std::uint32_t seed);
+    // The participants of a saved line-up with their purchase queues rebuilt.
+    // League, race, points and paint cursor are left at their start values.
+    [[nodiscard]] static ChampionshipSession from_roster(
+        const formats::AsphaltDuellSavedChampionship& roster, std::uint32_t seed);
     void prepare_cpus();
     [[nodiscard]] std::size_t course() const;
     [[nodiscard]] formats::AsphaltDuellSavedChampionship snapshot() const;
+    // The eight drivers, cars and starting slots as they are now.
+    [[nodiscard]] formats::AsphaltDuellSavedChampionship roster() const;
     [[nodiscard]] simulation::ChampionshipTransition advance();
 };
 

@@ -58,6 +58,10 @@ void compose_not_qualified(Canvas &canvas, const FrontendComposeAssets &assets,
     const auto name = report.failure_index < report.eliminated.size()
         ? std::string_view(report.eliminated[report.failure_index]) : driver_name(state);
     plate_label(canvas, font, name, {184, 367, 273, 27});
+    // A Tour goes on from the start of the league.
+    if (report.tour)
+        plate_label(canvas, font, "Back to " + championship_league_name(report.league) + "!",
+                    {184, 400, 273, 27});
 }
 
 // Template 0x93 over DAT 154 with the 200x200 DAT 155 title.

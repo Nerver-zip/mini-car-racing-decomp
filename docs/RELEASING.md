@@ -99,12 +99,22 @@ repository or the account cuts installed launchers off from updates.
    against the published packages in about two minutes and deploys nothing; CI
    skips feed-only changes, and a later tag counts the CI result of the last
    commit that changed anything else. Each new entry carries the
-   first CHANGELOG.md paragraph as its launcher text (without a section, the
-   generated features and fixes, cut near 400 characters) and the release page,
+   first CHANGELOG.md paragraph (without a section, the generated features and
+   fixes, cut near 400 characters), which launchers up to 0.4.0-beta.3 print, and
+   the release page,
    `https://github.com/Nerver-zip/mini-car-racing-decomp/releases/tag/vX.Y.Z`,
    as `notes_url`; entries signed earlier gain their page too. After the merge,
-   launchers offer the update, and from 0.4.0 their *What's new* button opens
-   that page. Older launchers ignore the field.
+   launchers offer the update. From 0.4.0 they print no notes: *What's new* and
+   *Release notes* open that page. Older launchers ignore the field.
+
+The game reads [asset packages](../formats/ASSET-PACKAGES.md), and `sign` refuses a
+game whose packages are not listed. A new or changed package must therefore be
+published first, or added in the same command:
+
+```sh
+packaging/update-feed.py sign --tool build/core/mcr_release --key KEYS/feed \
+  --add assets-championship-tour-1.0.0 --add 0.4.0
+```
 
 To withdraw a version, add `"revoked": "reason"` to its entries in
 `packaging/update/releases.json` and sign again without `--add`. It is no longer
@@ -114,6 +124,31 @@ release. To promote an experimental version, change its `channel` to `stable`.
 Sign again before the feed expires, even without a new version. A weekly run
 fails two weeks before that, and two weeks before the root document expires.
 An expired feed stops updates and nothing else.
+
+## Asset packages
+
+A package in `assets/` has its own version and its own release. It does not need a new
+game, and the version of the game does not matter.
+
+1. Merge the new files with a raised version ([how](../assets/README.md#change-a-package))
+   and a section `assets-NAME-VERSION` in CHANGELOG.md.
+2. Tag that commit with the package's name:
+
+   ```sh
+   git tag -a assets-championship-tour-1.0.0 -m "Championship Tour 1.0.0"
+   git push origin assets-championship-tour-1.0.0
+   ```
+
+   [release-assets.yml](../.github/workflows/release-assets.yml) refuses a tag that
+   no manifest describes or that is not on `main`, packs the folder and drafts
+   a release. The draft does not become the "latest" release, which stays with the game.
+3. Publish the draft.
+4. Sign the feed with `--add assets-championship-tour-1.0.0` and merge it, as above.
+
+The zip has the same bytes on every computer, so `mcr_release package --component assets
+--out FILE assets/championship-tour` shows whether the draft holds what is in the
+repository. The game's own release attaches the packages too, but only so that
+they can be used with a portable copy: the feed takes them from their own release.
 
 ## Updates from the previous release
 
@@ -161,6 +196,7 @@ Failure cases and what the player keeps:
 | --- | --- |
 | Feed unreachable, expired, altered, older or signed by an unknown key | Nothing is downloaded or switched; the status explains it |
 | Package bytes differ from the signed digest | Refused before unpacking; the old version stays active |
+| Asset package cannot be downloaded, or the game is open while one is replaced | The whole update stops and can be repeated; the old version stays selected |
 | New launcher fails to open | The start program returns to the old launcher and cancels the pending game |
 | New game fails before its first picture | The previous game is selected again and the new one is not offered |
 | New game needs a newer launcher than the one selected | It stays unavailable, also by hand, until that launcher is active |

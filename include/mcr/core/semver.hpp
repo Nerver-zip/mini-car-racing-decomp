@@ -7,7 +7,7 @@
 #include <string_view>
 #include <vector>
 
-namespace mcr::launcher {
+namespace mcr {
 
 // Semantic Versioning 2.0.0. Build metadata ("+commit") is refused in
 // release versions, because it cannot order them.
@@ -24,4 +24,4 @@ struct SemVer {
 // Both must be valid release versions; an invalid one sorts first.
 [[nodiscard]] bool older(std::string_view a, std::string_view b);
 
-} // namespace mcr::launcher
+} // namespace mcr

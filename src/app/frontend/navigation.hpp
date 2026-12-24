@@ -71,6 +71,11 @@ class Navigation {
     FrontendTransitionResult championship_garage();
     FrontendTransitionResult championship_car_selector();
 
+    // tour_actions.cpp
+    FrontendTransitionResult tour_map();
+    FrontendTransitionResult tour_league();
+    FrontendTransitionResult tour_menu();
+
     // race_actions.cpp
     FrontendTransitionResult course_selector();
     FrontendTransitionResult unsupported_mode_notice();

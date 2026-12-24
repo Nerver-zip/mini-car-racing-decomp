@@ -7,6 +7,7 @@
 //   <root>/installation.json           installation record, written last
 //   <root>/launcher/<version>/         launcher program files
 //   <root>/game/<version>/             game program files
+//   <root>/assets/<name>/<version>/    asset packages (asset_package.hpp)
 //   <root>/data/original/              the player's two verified files
 //   <root>/packages/                   retained packages for offline repair
 //   <root>/staging/, <root>/downloads/ disposable work
@@ -39,6 +40,7 @@ struct InstallationPaths {
     [[nodiscard]] std::filesystem::path original() const { return root / "data" / "original"; }
     [[nodiscard]] std::filesystem::path games() const { return root / "game"; }
     [[nodiscard]] std::filesystem::path launchers() const { return root / "launcher"; }
+    [[nodiscard]] std::filesystem::path assets() const { return root / "assets"; }
     [[nodiscard]] std::filesystem::path packages() const { return root / "packages"; }
     [[nodiscard]] std::filesystem::path staging() const { return root / "staging"; }
     [[nodiscard]] std::filesystem::path downloads() const { return root / "downloads"; }

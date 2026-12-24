@@ -1,5 +1,6 @@
 #include "navigation.hpp"
 
+#include "mcr/app/championship_tour.hpp"
 #include "mcr/app/frontend_garage.hpp"
 #include "mcr/app/frontend_vehicle_tables.hpp"
 
@@ -33,7 +34,7 @@ void take_car(FrontendNavigationState &state, std::int32_t credits) noexcept {
     state.championship_credits = credits;
     state.loadout = VehicleLoadout{};
     state.loadout.model = state.selected_vehicle;
-    state.screen = FrontendScreen::championship_menu;
+    state.screen = frontend_game_menu(state);
 }
 
 // Picker callback 0x401ea0 wraps its eight rows at either end.
@@ -111,7 +112,8 @@ FrontendTransitionResult Navigation::vehicle_selector() {
             return changed();
         }
         take_car(state, state.championship_credits - price);
-        return changed();
+        return changed(state.tour == TourSession::buying_car ? FrontendEffect::begin_tour
+                                                             : FrontendEffect::none);
     }
     if (action == FrontendAction::cancel_vehicle_selector) {
         // Observed for single-player Championship, Time Trial and Versus;
@@ -166,13 +168,13 @@ FrontendTransitionResult Navigation::championship_menu() {
         return changed();
     }
     if (action == FrontendAction::open_driver_configuration) {
-        state.configuration_return = FrontendScreen::championship_menu;
+        state.configuration_return = from;
         state.driver_bindings = state.driver_binding_sets.at(frontend_active_driver_slot(state));
         state.screen = FrontendScreen::driver_configuration;
         return changed();
     }
     if (action == FrontendAction::quit_championship) {
-        state.confirmation_return = FrontendScreen::championship_menu;
+        state.confirmation_return = from;
         state.screen = FrontendScreen::exit_confirmation;
         return changed();
     }
@@ -188,7 +190,7 @@ FrontendTransitionResult Navigation::championship_garage() {
         return result(FrontendTransitionStatus::selection_updated);
     }
     if (action == FrontendAction::close_garage) {
-        state.screen = FrontendScreen::championship_menu;
+        state.screen = frontend_game_menu(state);
         return changed();
     }
     if (action == FrontendAction::garage_weapons || action == FrontendAction::garage_defense ||
@@ -238,7 +240,7 @@ FrontendTransitionResult Navigation::championship_car_selector() {
     if (action == FrontendAction::close_championship_car_selector) {
         state.buy_car_stays_dimmed = state.selected_vehicle == state.loadout.model;
         state.selected_vehicle = state.loadout.model;
-        state.screen = FrontendScreen::championship_menu;
+        state.screen = frontend_game_menu(state);
         return changed();
     }
     return result(FrontendTransitionStatus::not_modelled);

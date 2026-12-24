@@ -4,16 +4,22 @@
   update-feed.py notes VERSION
       Print the release notes of a version (packaging/release-notes.py): the
       CHANGELOG.md section, if any, and every change since the last release.
-  update-feed.py sign --tool MCR_RELEASE --key PRIVATE [--add VERSION] [--days 180]
-      Owner, on a trusted computer: list VERSION in releases.json, download the
-      published packages of every listed version and sign both channels again.
+      For an asset package, assets-NAME-VERSION, only its section.
+  update-feed.py sign --tool MCR_RELEASE --key PRIVATE [--add VERSION]...
+                      [--add assets-NAME-VERSION]... [--days 180]
+      Owner, on a trusted computer: list each VERSION and each asset package in
+      releases.json, download the published packages of everything listed and
+      sign both channels again.
   update-feed.py site --tool MCR_RELEASE --out FOLDER
       Make the folder that GitHub Pages serves, and check it as a launcher would.
   update-feed.py expiry --days N
       Fail when a channel or the trusted root expires within N days.
 
-Packages come from this repository's GitHub releases through `gh`. A version
-with a suffix, such as 0.4.0-beta.1, belongs to the experimental channel.
+Packages come from this repository's GitHub releases through `gh`: the tag
+v0.4.0 holds that version of the game and the launcher, and an asset package
+has a release of its own, whose tag is its name, for example
+assets-championship-tour-1.0.0. A version with a suffix, such as 0.4.0-beta.1,
+belongs to the experimental channel.
 """
 import argparse
 import base64
@@ -68,15 +74,27 @@ def summary(version, ref=None):
     return plain(generated)
 
 
-def notes_url(version):
+def release_page(tag):
     """The GitHub release page, which release.yml fills with the full notes."""
-    return f"https://github.com/{release_notes.REPOSITORY}/releases/tag/v{version}"
+    return f"https://github.com/{release_notes.REPOSITORY}/releases/tag/{tag}"
+
+
+def asset_package(name):
+    """('championship-tour', '1.0.0') of assets-championship-tour-1.0.0, or None."""
+    found = re.fullmatch(r"assets-([a-z0-9-]+?)-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)", name)
+    return found and found.groups()
 
 
 def entries(version, date):
+    if version.startswith("assets-"):
+        if not asset_package(version):
+            raise SystemExit(f"not an asset package: {version}")
+        channel = "experimental" if "-" in asset_package(version)[1] else "stable"
+        return [{"package": f"{version}.zip", "channel": channel, "date": date,
+                 "notes": plain(notes(version).split("\n\n")[0]), "notes_url": release_page(version)}]
     channel = "experimental" if "-" in version else "stable"
     return [{"package": f"{part}-{version}-{target}.zip", "channel": channel, "date": date,
-             "notes": summary(version), "notes_url": notes_url(version)}
+             "notes": summary(version), "notes_url": release_page(f"v{version}")}
             for part in ("launcher", "game") for target in TARGETS]
 
 
@@ -84,28 +102,31 @@ def payload(path):
     return json.loads(base64.b64decode(json.loads(path.read_text())["payload"]))
 
 
-def package_version(name):
+def package_tag(name):
+    """The tag of the GitHub release that holds a package."""
     found = re.fullmatch(r"(?:game|launcher)-(.+)-(?:windows|linux)-x86_64\.zip", name)
-    if not found:
-        raise SystemExit(f"not a package name: {name}")
-    return found[1]
+    if found:
+        return f"v{found[1]}"
+    if name.endswith(".zip") and asset_package(name[:-4]):
+        return name[:-4]
+    raise SystemExit(f"not a package name: {name}")
 
 
 def download(names, folder):
     folder.mkdir(parents=True, exist_ok=True)
-    for version in sorted({package_version(name) for name in names}):
-        patterns = [part for name in names if package_version(name) == version
+    for tag in sorted({package_tag(name) for name in names}):
+        patterns = [part for name in names if package_tag(name) == tag
                     for part in ("--pattern", name)]
-        shown = subprocess.run(["gh", "release", "view", f"v{version}", "--json", "isDraft",
+        shown = subprocess.run(["gh", "release", "view", tag, "--json", "isDraft",
                                 "--jq", ".isDraft"], cwd=ROOT, capture_output=True, text=True)
         if shown.returncode != 0:
-            raise SystemExit(f"no GitHub release v{version}: push the tag v{version}, wait for "
+            raise SystemExit(f"no GitHub release {tag}: push the tag {tag}, wait for "
                              "the Release workflow to draft it, then publish the draft "
                              "(docs/RELEASING.md)")
         if shown.stdout.strip() == "true":
-            raise SystemExit(f"the release v{version} is still a draft: check and publish it "
+            raise SystemExit(f"the release {tag} is still a draft: check and publish it "
                              "first, players download its packages from the release page")
-        subprocess.run(["gh", "release", "download", f"v{version}", "--dir", str(folder), *patterns],
+        subprocess.run(["gh", "release", "download", tag, "--dir", str(folder), *patterns],
                        cwd=ROOT, check=True)
 
 
@@ -113,18 +134,31 @@ def verify(tool, site):
     subprocess.run([tool, "verify", "--root", UPDATE / "root-1.json", site], check=True)
 
 
+def check_assets(path):
+    """Every game that is offered finds the asset packages that it reads."""
+    feed = payload(path)
+    offered = {f"assets-{entry['name']}-{entry['layout']}" for entry in feed.get("assets", [])
+               if not entry.get("revoked")}
+    for release in feed["releases"]:
+        needs = {key for key in release.get("features", []) if key.startswith("assets-")}
+        if needs - offered and not release.get("revoked"):
+            raise SystemExit(f"{path.stem}: the game {release['version']} reads "
+                             f"{', '.join(sorted(needs - offered))}, but no such asset package is "
+                             "listed: publish it and add it (docs/RELEASING.md)")
+
+
 def sign(args):
     listing = UPDATE / "releases.json"
     known = json.loads(listing.read_text()) if listing.exists() else {"releases": []}
-    if args.add:
+    for version in args.add or []:
         names = {entry["package"] for entry in known["releases"]}
         today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
-        new = entries(args.add, today)
+        new = entries(version, today)
         if names & {entry["package"] for entry in new}:
-            raise SystemExit(f"{args.add} is already listed")
+            raise SystemExit(f"{version} is already listed")
         known["releases"] = new + known["releases"]
     for entry in known["releases"]:  # earlier versions gain their page too
-        entry.setdefault("notes_url", notes_url(package_version(entry["package"])))
+        entry.setdefault("notes_url", release_page(package_tag(entry["package"])))
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder)
         (work / "releases.json").write_text(json.dumps(known))
@@ -142,6 +176,8 @@ def sign(args):
                             "--sign", args.key, "--out", site], check=True)
         verify(args.tool, site)
         for channel in CHANNELS:
+            check_assets(site / f"{channel}.json")
+        for channel in CHANNELS:
             shutil.copyfile(site / f"{channel}.json", UPDATE / f"{channel}.json")
     listing.write_text(json.dumps(known, indent=2, ensure_ascii=False) + "\n")
     print(f"signed feed {number}; commit packaging/update to publish it")
@@ -153,7 +189,8 @@ def make_site(args):
     names = set()
     for channel in CHANNELS:
         shutil.copyfile(UPDATE / f"{channel}.json", site / f"{channel}.json")
-        names |= {Path(release["url"]).name for release in payload(site / f"{channel}.json")["releases"]}
+        feed = payload(site / f"{channel}.json")
+        names |= {Path(entry["url"]).name for entry in feed["releases"] + feed.get("assets", [])}
     if (UPDATE / "root").is_dir():
         shutil.copytree(UPDATE / "root", site / "root")
     download(sorted(names), site / "packages")
@@ -182,11 +219,12 @@ def main():
     command.add_argument("version")
     command.add_argument("--to", default="HEAD", help="the release commit or tag")
     command.set_defaults(run=lambda args: sys.stdout.write(
+        notes(args.version) if asset_package(args.version) else
         release_notes.render(args.version, args.to)))
     command = commands.add_parser("sign")
     command.add_argument("--tool", type=Path, required=True)
     command.add_argument("--key", type=Path, required=True)
-    command.add_argument("--add", metavar="VERSION")
+    command.add_argument("--add", metavar="VERSION", action="append")
     command.add_argument("--days", type=int, default=180)
     command.set_defaults(run=sign)
     command = commands.add_parser("site")

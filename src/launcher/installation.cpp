@@ -2,8 +2,8 @@
 
 #include "json.hpp"
 
+#include "mcr/core/semver.hpp"
 #include "mcr/core/sha256.hpp"
-#include "mcr/launcher/semver.hpp"
 #include "mcr/platform/files.hpp"
 #include "mcr/platform/process.hpp"
 
@@ -234,6 +234,8 @@ Installation Installation::rebuild(const fs::path &root) {
             continue;
         try {
             const auto manifest = read_package({it->path()});
+            if (manifest.component == Component::assets)
+                continue; // not part of the record
             InstalledVersion version{
                 manifest.component,        manifest.version,
                 manifest.revision,         manifest.target,
@@ -342,29 +344,56 @@ void Installation::clear_staging() const noexcept {
         fs::remove_all(path, error);
 }
 
+namespace {
+
+struct Cleanup {
+    const fs::path &path;
+    ~Cleanup() {
+        std::error_code error;
+        fs::remove_all(path, error);
+    }
+};
+
+// The exact package is retained: repairs work offline from it.
+void copy_package(const PackageSource &source, const fs::path &to) {
+    std::error_code error;
+    const auto size = fs::file_size(source.path, error);
+    platform::write_durable(
+        to, platform::read_range(source.path, source.offset,
+                                 source.size ? source.size : size - source.offset));
+}
+
+// Put unpacked files in their place, which may hold damaged ones.
+void place(const Manifest &manifest, const fs::path &unpacked, const fs::path &target) {
+    std::error_code error;
+    if (fs::exists(fs::symlink_status(target, error)))
+        remove_version_folder(target);
+    fs::create_directories(target.parent_path());
+    if (fs::exists(target, error)) {
+        // Something else is in there: move our files in one by one.
+        for (const auto &file : manifest.files) {
+            const auto to = target / platform::from_utf8(file.path);
+            fs::create_directories(to.parent_path());
+            platform::rename_durable(unpacked / platform::from_utf8(file.path), to);
+        }
+        platform::rename_durable(unpacked / "manifest.json", target / "manifest.json");
+    } else {
+        platform::rename_durable(unpacked, target);
+    }
+    platform::sync_directory(target.parent_path());
+}
+
+} // namespace
+
 void Installation::add(const PackageSource &source, const Probe &probe, ProgressSink &progress) {
     progress.phase("Checking the package");
     const auto manifest = read_package(source);
+    if (manifest.component == Component::assets)
+        throw LauncherError(Kind::other, "This package holds no program.", manifest.archive());
     const auto work = new_work_folder();
-    struct Cleanup {
-        const fs::path &path;
-        ~Cleanup() {
-            std::error_code error;
-            fs::remove_all(path, error);
-        }
-    } cleanup{work};
-
-    // Retain the exact package: repairs work offline from it.
+    const Cleanup cleanup{work};
     const auto package = work / "package.zip";
-    {
-        const auto bytes = [&] {
-            std::error_code error;
-            const auto size = fs::file_size(source.path, error);
-            return source.size ? source.size : size - source.offset;
-        }();
-        const auto data = platform::read_range(source.path, source.offset, bytes);
-        platform::write_durable(package, data);
-    }
+    copy_package(source, package);
     InstalledVersion version{manifest.component,        manifest.version,
                              manifest.revision,         manifest.target,
                              fs::file_size(package),    platform::hash_file(package).value(),
@@ -404,29 +433,15 @@ void Installation::add(const PackageSource &source, const Probe &probe, Progress
 
     progress.phase("Installing " + label + manifest.version, 0, false);
     const auto target = directory(version.component, version.version);
+    std::optional<platform::FileLock> idle;
     std::error_code error;
     if (fs::exists(fs::symlink_status(target, error))) {
         // Replace damaged files of the same version, only between races.
-        const auto idle = try_lock_game();
+        idle = try_lock_game();
         if (!idle)
             throw LauncherError(Kind::busy, "Close the game before repairing it.");
-        remove_version_folder(target);
-        if (fs::exists(target, error)) {
-            // Something else is in there: move our files in one by one.
-            for (const auto &file : manifest.files) {
-                const auto to = target / platform::from_utf8(file.path);
-                fs::create_directories(to.parent_path());
-                platform::rename_durable(unpacked / platform::from_utf8(file.path), to);
-            }
-            platform::rename_durable(unpacked / "manifest.json", target / "manifest.json");
-        } else {
-            platform::rename_durable(unpacked, target);
-        }
-    } else {
-        fs::create_directories(target.parent_path());
-        platform::rename_durable(unpacked, target);
     }
-    platform::sync_directory(target.parent_path());
+    place(manifest, unpacked, target);
     fs::create_directories(paths_.packages());
     platform::rename_durable(package, package_file(version));
 
@@ -543,6 +558,88 @@ void Installation::prune(std::size_t keep) {
             }
         }
     }
+    std::vector<app::AssetNeed> needs;
+    for (const auto &version : record_.versions)
+        for (auto &need : app::asset_needs(version.features))
+            needs.push_back(std::move(need));
+    std::optional<platform::FileLock> idle;
+    for (const auto &manifest : assets()) {
+        if (std::ranges::find(needs, manifest.asset) != needs.end())
+            continue;
+        if (!idle && !(idle = try_lock_game()))
+            return;
+        remove_assets(manifest);
+    }
+}
+
+std::vector<Manifest> Installation::assets() const {
+    std::vector<Manifest> found;
+    std::error_code error;
+    for (fs::directory_iterator name(paths_.assets(), error), end; !error && name != end;
+         name.increment(error)) {
+        std::error_code inner;
+        for (fs::directory_iterator it(name->path(), inner); !inner && it != end;
+             it.increment(inner)) {
+            const auto text = platform::read_text(it->path() / "manifest.json", max_record_size);
+            if (!text)
+                continue;
+            try {
+                auto manifest = parse_manifest(*text);
+                if (manifest.component == Component::assets && asset_folder(manifest) == it->path())
+                    found.push_back(std::move(manifest));
+            } catch (const LauncherError &) {
+                // Not one of ours, or damaged: an update installs it again.
+            }
+        }
+    }
+    std::ranges::sort(found, [](const Manifest &a, const Manifest &b) {
+        return a.asset.name != b.asset.name ? a.asset.name < b.asset.name
+                                            : older(b.version, a.version);
+    });
+    return found;
+}
+
+fs::path Installation::asset_folder(const Manifest &manifest) const {
+    return paths_.assets() / manifest.asset.name / manifest.version;
+}
+
+void Installation::add_assets(const PackageSource &source, ProgressSink &progress) {
+    progress.phase("Checking the package");
+    const auto manifest = read_package(source);
+    if (manifest.component != Component::assets)
+        throw LauncherError(Kind::other, "This package holds a program.", manifest.archive());
+    const auto work = new_work_folder();
+    const Cleanup cleanup{work};
+    const auto package = work / "package.zip";
+    copy_package(source, package);
+    progress.phase("Unpacking " + manifest.title, manifest.installed_size());
+    const auto unpacked = work / "files";
+    extract_package({package}, manifest, unpacked, progress);
+
+    progress.phase("Installing " + manifest.title, 0, false);
+    auto others = assets();
+    std::erase_if(others, [&](const Manifest &other) {
+        return other.asset != manifest.asset || other.version == manifest.version;
+    });
+    std::optional<platform::FileLock> idle;
+    std::error_code error;
+    const auto target = asset_folder(manifest);
+    if (!others.empty() || fs::exists(fs::symlink_status(target, error))) {
+        idle = try_lock_game();
+        if (!idle)
+            throw LauncherError(Kind::busy, "Close the game before updating its files.");
+    }
+    place(manifest, unpacked, target);
+    fs::create_directories(paths_.packages());
+    platform::rename_durable(package, paths_.packages() / manifest.archive());
+    for (const auto &other : others)
+        remove_assets(other);
+}
+
+void Installation::remove_assets(const Manifest &manifest) const {
+    remove_version_folder(asset_folder(manifest));
+    std::error_code ignored;
+    fs::remove(paths_.packages() / manifest.archive(), ignored);
 }
 
 void remove_version_folder(const fs::path &directory) {

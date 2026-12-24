@@ -44,6 +44,13 @@ class ArtStore {
 
     // Nothing when the entry or frame does not exist or cannot be decoded.
     [[nodiscard]] const Image *find(std::size_t resource, std::size_t frame = 0);
+    // A picture of this project under a number that the archive does not use.
+    // `make` gives the large picture, or the one in game pixels.
+    struct OwnPicture {
+        float width{}, height{}; // in game pixels
+        std::function<ArtPicture(bool large)> make;
+    };
+    void add(std::size_t resource, OwnPicture picture);
     // The first frame of the sprite bank at `offset` in the effect archive.
     [[nodiscard]] std::optional<std::size_t> effect_bank(std::size_t offset);
     [[nodiscard]] std::size_t count(std::size_t resource);
@@ -73,6 +80,7 @@ class ArtStore {
     ArtChoice choice_;
     std::optional<render::PinnedWheelTexture> wheel_;
     std::map<std::size_t, Entry> entries_;
+    std::map<std::size_t, OwnPicture> own_;
     Report report_;
 };
 

@@ -92,6 +92,26 @@ void draw_widget(Canvas &canvas, const FrontendComposeAssets &assets,
             check_indicator(canvas, assets, rect.x + 6, rect.y + 6, widget.selected);
         break;
     }
+    case FrontendWidgetKind::sign: {
+        // A narrow radio button. The chosen race stays pressed in.
+        canvas.button(assets.widgets, font, "", rect.x, rect.y, rect.width, widget.focused,
+                      widget.pressed || (widget.selected && !widget.focused));
+        if (!widget.enabled) {
+            // Locked. The name stays readable, unlike on other dark buttons,
+            // because it tells where the road leads.
+            constexpr std::uint16_t gray = 0x8c71U;
+            canvas.plate(face);
+            canvas.label(font, widget.label, face, gray, 1);
+            break;
+        }
+        pushed_label(canvas, font, widget.label,
+                     {rect.x + 16, rect.y, rect.width - 18, render::frontend_button_art_height},
+                     widget.pressed || widget.selected);
+        check_indicator(canvas, assets, rect.x + 6, rect.y + 6,
+                        widget.lamp == FrontendLamp::lit ||
+                            (widget.lamp == FrontendLamp::next && assets.emblem_hint_visible));
+        break;
+    }
     case FrontendWidgetKind::arrow:
         // A held arrow shows the recessed DAT 121 art (observed).
         canvas.blit(widget.pressed ? assets.special_selected : assets.special,

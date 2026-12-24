@@ -2,8 +2,8 @@
 
 #include "json.hpp"
 
+#include "mcr/core/semver.hpp"
 #include "mcr/launcher/profiles.hpp"
-#include "mcr/launcher/semver.hpp"
 #include "mcr/platform/files.hpp"
 
 #include <algorithm>
@@ -174,6 +174,55 @@ UpdatePlan plan_version(const Feed &feed, const Record &record, const UpdateCont
     return plan;
 }
 
+std::string notes_page(const UpdatePlan &plan) {
+    for (const auto *release :
+         {plan.game ? &*plan.game : nullptr, plan.launcher ? &*plan.launcher : nullptr})
+        if (release && !release->notes_url.empty())
+            return release->notes_url;
+    for (const auto &package : plan.assets)
+        if (!package.notes_url.empty())
+            return package.notes_url;
+    return {};
+}
+
+const Release *find_release(const Feed &feed, Component component, std::string_view version,
+                            std::string_view target, std::string_view asset) {
+    const bool assets = component == Component::assets;
+    for (const auto &release : assets ? feed.assets : feed.releases)
+        if (release.component == component && release.version == version &&
+            release.asset.name == asset && (assets || release.target == target))
+            return &release;
+    return nullptr;
+}
+
+void plan_assets(UpdatePlan &plan, const Feed &feed, const Record &record,
+                 const fs::path &folder) {
+    plan.assets.clear();
+    const auto *active = record.find(Component::game, record.game.active);
+    const auto features = plan.game ? plan.game->features
+                          : active  ? active->features
+                                    : std::vector<std::string>{};
+    for (const auto &need : app::asset_needs(features)) {
+        const Release *newest = nullptr;
+        for (const auto &release : feed.assets)
+            if (release.asset == need && release.revoked.empty() &&
+                (!newest || older(newest->version, release.version)))
+                newest = &release;
+        if (!newest)
+            continue;
+        const auto installed = app::find_asset_packages(folder, need);
+        // A withdrawn package gives way to the newest good one, even an older.
+        const bool keep =
+            !installed.empty() && !older(installed.front().version, newest->version) &&
+            std::ranges::none_of(feed.assets, [&](const Release &release) {
+                return release.asset == need && release.version == installed.front().version &&
+                       !release.revoked.empty();
+            });
+        if (!keep)
+            plan.assets.push_back(*newest);
+    }
+}
+
 void fetch_plan(Installation &installation, const UpdatePlan &plan, const UpdateContext &context,
                 HttpClient &http, const Probe &probe, ProgressSink &progress) {
     std::vector<const Release *> wanted;
@@ -186,8 +235,11 @@ void fetch_plan(Installation &installation, const UpdatePlan &plan, const Update
         if (installed && installed->sha256 == release->sha256)
             continue;
         wanted.push_back(release);
-        space += 2 * release->size + release->installed_size;
     }
+    for (const auto &release : plan.assets)
+        wanted.push_back(&release);
+    for (const auto *release : wanted)
+        space += 2 * release->size + release->installed_size;
     if (platform::free_space(installation.paths().root) < space)
         throw LauncherError(Kind::no_space, "There is not enough free space for this update.",
                             std::to_string(space));
@@ -195,9 +247,10 @@ void fetch_plan(Installation &installation, const UpdatePlan &plan, const Update
         const auto url = resolve_url(context.feed_url, release->url);
         if (!acceptable_url(url, context.loopback_http))
             throw LauncherError(Kind::untrusted, "The update information is not valid.", url);
-        progress.phase("Downloading " + std::string(name(release->component)) + ' ' +
-                           release->version,
-                       release->size);
+        const auto label = release->component == Component::assets
+                               ? release->title
+                               : std::string(name(release->component));
+        progress.phase("Downloading " + label + ' ' + release->version, release->size);
         download(http, {url, download_path(installation, *release), release->size, release->sha256},
                  progress);
     }
@@ -206,7 +259,9 @@ void fetch_plan(Installation &installation, const UpdatePlan &plan, const Update
         // The signed release and the package must describe the same thing.
         const auto manifest = read_package({path});
         if (manifest.component != release->component || manifest.version != release->version ||
-            manifest.target != release->target || manifest.min_launcher != release->min_launcher ||
+            manifest.target != release->target || manifest.asset != release->asset ||
+            (manifest.component != Component::assets &&
+             manifest.min_launcher != release->min_launcher) ||
             manifest.profile_schema != release->profile_schema) {
             std::error_code error;
             fs::remove(path, error);
@@ -215,8 +270,12 @@ void fetch_plan(Installation &installation, const UpdatePlan &plan, const Update
                                 "discarded.",
                                 release->version);
         }
-        installation.add({path}, probe, progress);
-        installation.save();
+        if (manifest.component == Component::assets) {
+            installation.add_assets({path}, progress);
+        } else {
+            installation.add({path}, probe, progress);
+            installation.save();
+        }
         std::error_code error;
         fs::remove(path, error);
     }

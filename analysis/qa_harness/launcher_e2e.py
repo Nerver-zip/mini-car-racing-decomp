@@ -508,7 +508,7 @@ def update(player: Player, publisher: Publisher) -> None:
                       page=page)
     launcher.press("VERSIONS")
     launcher.press("Check for updates")
-    trace.says("Second test release")
+    trace.wait(lambda _, c: any(x.label == "What's new" for x in c), "the offer with its page")
     player.shot("07-update-offered")
     # The signed release page opens in the browser; a traced launcher only
     # records the address, so no browser starts here.
@@ -1404,7 +1404,7 @@ def standalone_update(player: Player, publisher: Publisher) -> None:
     publisher.publish([*a, *b, *offered], notes="A later test release.", page=page)
     launcher.press("VERSIONS")
     launcher.press("Check for updates")
-    trace.says("A later test release")
+    trace.wait(lambda _, c: any(x.label == "What's new" for x in c), "the offer with its page")
     launcher.press("What's new")
     trace.wait(lambda _, c: any(x.kind == "opened" and x.label == page for x in c),
                "the release page to open")

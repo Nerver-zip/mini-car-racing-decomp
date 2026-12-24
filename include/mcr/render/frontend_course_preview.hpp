@@ -124,4 +124,55 @@ inline void overlay_frontend_course_sprite(std::span<std::uint16_t> image,
     }
 }
 
+// How far the two colors of a route are mixed with white, for dark grounds:
+// the part ahead and the part already drawn.
+struct FrontendRouteLight {
+    float ahead{}, drawn{};
+};
+
+// The same line on a picture of another size, which is not in the original.
+// It fills `image` as the original fills 256x128 pixels.
+inline void overlay_small_course_sprite(std::span<std::uint16_t> image, int width, int height,
+                                        const FrontendCourseSprite &sprite, unsigned phase,
+                                        bool reverse, FrontendRouteLight light) {
+    if (width <= 0 || height <= 0 || width > 256 || height > 128 ||
+        image.size() != static_cast<std::size_t>(width) * static_cast<std::size_t>(height))
+        return;
+    // Coverage of each target pixel by the part ahead and the part drawn.
+    std::vector<std::array<float, 2>> covered(image.size());
+    const float across = static_cast<float>(width) / 256.0F, down = static_cast<float>(height) / 128.0F;
+    for (const auto &pixel : sprite.pixels) {
+        const std::size_t part = (phase >= pixel.threshold) != reverse ? 0U : 1U;
+        const float left = static_cast<float>((256 - sprite.width) / 2 + pixel.x) * across;
+        const float top = static_cast<float>((128 - sprite.height) / 2 + pixel.y) * down;
+        for (int y = static_cast<int>(top); y < height && static_cast<float>(y) < top + down; ++y)
+            for (int x = static_cast<int>(left); x < width && static_cast<float>(x) < left + across; ++x) {
+                const float shared_x = std::min(left + across, static_cast<float>(x + 1)) -
+                                       std::max(left, static_cast<float>(x));
+                const float shared_y = std::min(top + down, static_cast<float>(y + 1)) -
+                                       std::max(top, static_cast<float>(y));
+                covered[static_cast<std::size_t>(y * width + x)][part] +=
+                    shared_x * shared_y * static_cast<float>(pixel.opacity) / 128.0F;
+            }
+    }
+    const auto line = [&](unsigned color, unsigned mask, float white) {
+        const auto whole = static_cast<float>(mask);
+        return static_cast<float>(color & mask) * (1.0F - white) + whole * white;
+    };
+    for (std::size_t i = 0; i < image.size(); ++i) {
+        const auto [ahead, drawn] = covered[i];
+        if (ahead + drawn <= 0.0F) continue;
+        const float ground = std::max(0.0F, 1.0F - ahead - drawn);
+        unsigned result = 0U;
+        for (const unsigned mask : {0xf800U, 0x07e0U, 0x001fU}) {
+            const float value = ground * static_cast<float>(image[i] & mask) +
+                                ahead * line(0x4228U, mask, light.ahead) +
+                                drawn * line(0x423bU, mask, light.drawn);
+            const unsigned lowest = mask & (~mask + 1U);
+            result |= std::min(mask, static_cast<unsigned>(value + 0.5F * static_cast<float>(lowest))) & mask;
+        }
+        image[i] = static_cast<std::uint16_t>(result);
+    }
+}
+
 }  // namespace mcr::render
