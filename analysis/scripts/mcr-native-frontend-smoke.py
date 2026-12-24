@@ -33,6 +33,10 @@ def private_display_environment() -> dict[str, str]:
     # A test must never reach the host sound server, whatever the driver.
     environment["PULSE_SERVER"] = "unix:/nonexistent/mcr-no-audio"
     environment["PIPEWIRE_REMOTE"] = "/nonexistent/mcr-no-audio"
+    # Nor a controller in the owner's hands: Enhanced would make it vibrate, and
+    # a killed game leaves the motors on. Only the tests' virtual pad is seen.
+    environment["SDL_JOYSTICK_HIDAPI"] = "0"
+    environment["SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT"] = "0x1209/0x4d43"
     return environment
 
 

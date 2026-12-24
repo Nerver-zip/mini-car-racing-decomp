@@ -88,6 +88,12 @@ def program_of(pid: int) -> Path:
     return program
 
 
+# A virtual display does not hide the controller in the owner's hands. A test
+# sees only the virtual pad of virtual_gamepad.c.
+NO_REAL_CONTROLLER = {"SDL_JOYSTICK_HIDAPI": "0",
+                      "SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT": "0x1209/0x4d43"}
+
+
 class Desktop:
     """One Xvfb screen with pointer and keyboard input."""
 
@@ -97,6 +103,7 @@ class Desktop:
         self.env = {k: v for k, v in os.environ.items()
                     if k not in ("DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "SDL_VIDEODRIVER",
                                  "SDL_VIDEO_DRIVER", "DBUS_SESSION_BUS_ADDRESS")}
+        self.env.update(NO_REAL_CONTROLLER)
         read, write = os.pipe()
         self.server = subprocess.Popen(
             ["Xvfb", "-displayfd", str(write), "-screen", "0", f"{screen}x24", "-nolisten", "tcp",
@@ -337,6 +344,7 @@ class SwayDesktop:
         self.env = {k: v for k, v in os.environ.items()
                     if k not in ("DISPLAY", "WAYLAND_DISPLAY", "SDL_VIDEODRIVER",
                                  "SDL_VIDEO_DRIVER")}
+        self.env.update(NO_REAL_CONTROLLER)
         self.env.update(XDG_RUNTIME_DIR=str(runtime), WLR_BACKENDS="headless",
                         WLR_LIBINPUT_NO_DEVICES="1", WLR_RENDERER="pixman",
                         LIBGL_ALWAYS_SOFTWARE="1", SDL_AUDIO_DRIVER="dummy", MCR_NO_DIALOG="1")
