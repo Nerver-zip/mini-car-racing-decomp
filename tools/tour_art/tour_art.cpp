@@ -4,6 +4,7 @@
 //
 //   tour_art SCENE OUT.ppm [WIDTH HEIGHT SAMPLES]   render one scene
 //   tour_art --places                               print where the signs are
+//   tour_art --check [SCENE]                        find what covers a road
 //   tour_art --pack OUT.bc1 SCENE.ppm...            compress for the game
 #include <algorithm>
 #include <array>
@@ -13,6 +14,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <functional>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <utility>
@@ -335,7 +337,7 @@ std::vector<V> road_line(const Scene &scene) {
     std::vector<V> line;
     for (int n = 0; n < road_steps; ++n) {
         auto p = along(scene.road, mix(scene.stops.front(), scene.stops.back(), static_cast<float>(n) / road_steps));
-        // Straight where it crosses a bridge or passes through a tunnel.
+        // Straight where it crosses a bridge or runs through the ribs.
         for (const auto &mark : scene.marks)
             if (const V at = on_road(mark, p); at.y > 0.F) {
                 const V back = turned({at.x, 0, at.z * (1.F - at.y)}, -mark.turn);
@@ -372,6 +374,7 @@ struct Land {
     std::vector<Landmark> marks; // standing on the ground
     float cell;
     std::vector<float> height, road_distance, road_length, blurred;
+    std::vector<float> sight; // how high the land may be without hiding the road
     std::vector<std::uint8_t> tree;
     std::vector<V> line; // the road, densely sampled
     std::vector<float> line_length;
@@ -391,6 +394,7 @@ struct Land {
         });
         lay_road();
         settle();
+        keep_sight();
         plant();
         for (const auto h : height) top = std::max(top, h);
         for (std::size_t level = 0; level < block.size(); ++level) {
@@ -497,11 +501,12 @@ struct Land {
             const int r = static_cast<int>(reach / cell) + 1, ci = column(mark.x), cj = row(mark.z);
             for (int j = std::max(0, cj - r); j <= std::min(cells - 1, cj + r); ++j)
                 for (int i = std::max(0, ci - r); i <= std::min(cells - 1, ci + r); ++i) {
-                    if (road_distance[index(i, j)] < scene.road_half * 2.F) continue;
                     const V p = turned({x_of(i) - mark.x, 0, z_of(j) - mark.z}, mark.turn) * (1.F / mark.size);
                     const float out = std::hypot(std::max(0.F, std::abs(p.x) - around.along), std::max(0.F, std::abs(p.z) - around.across));
                     auto &h = height[index(i, j)];
-                    h = mix(mark.y, h, smooth(0.3F, 4.5F, out));
+                    // The road keeps its banks.
+                    const float free = smooth(scene.road_half * 1.9F, scene.road_half * 5.F, road_distance[index(i, j)]);
+                    h = mix(h, mark.y, free * smooth(4.5F, 0.3F, out));
                 }
         }
     }
@@ -511,6 +516,40 @@ struct Land {
             const V p = turned({x - mark.x, 0, z - mark.z}, mark.turn) * (1.F / mark.size);
             return std::abs(p.x) < around.along + 1.2F && std::abs(p.z) < around.across + 1.2F;
         });
+    }
+
+    // The road is what a league is about: no hill stands between it and the
+    // viewer. plant() keeps the trees out of the way in the same manner.
+    void keep_sight() {
+        sight.assign(height.size(), 1e6F);
+        for (std::size_t n = 0; n < line.size(); n += 3)
+            for (const float beside : {-road_edge, -0.5F * road_edge, 0.F, 0.5F * road_edge, road_edge}) {
+                const V p = across_road(n, beside);
+                const V way = scene.eye - p;
+                const float far = std::hypot(way.x, way.z), climb = way.y / far;
+                for (float t = 0.F; t * climb < 40.F && t < far; t += 0.7F * cell) {
+                    const int i = column(p.x + way.x * t / far), j = row(p.z + way.z * t / far);
+                    if (i < 0 || j < 0 || i >= cells || j >= cells) break;
+                    auto &limit = sight[index(i, j)];
+                    limit = std::min(limit, p.y + climb * t);
+                }
+            }
+        for (int j = 0; j < cells; ++j)
+            for (int i = 0; i < cells; ++i) {
+                const auto at = index(i, j);
+                if (sight[at] > 1e5F || road_distance[at] < scene.road_half * 1.9F) continue;
+                // Below the limit by an uneven amount, or the edge of the road
+                // would show as a cut through the hill.
+                const float below = 0.35F + 0.5F * std::abs(fbm(x_of(i) * 0.5F, z_of(j) * 0.5F, 4, 551));
+                height[at] = std::min(height[at], sight[at] - below * smooth(scene.road_half * 1.9F, scene.road_half * 3.5F, road_distance[at]));
+            }
+    }
+    static constexpr float road_edge = 1.35F; // with its kerbs, in halves of the road
+    // A place on the road: `beside` its middle, in halves of the road.
+    V across_road(std::size_t n, float beside) const {
+        const V a = line[n == 0 ? line.size() - 2 : n - 1], b = line[n + 1 < line.size() ? n + 1 : 1];
+        const V along = unit(V{b.x - a.x, 0, b.z - a.z});
+        return line[n] + V{-along.z, 0, along.x} * (beside * scene.road_half);
     }
 
     // Bushy trees in groups, and cacti standing alone in the sand.
@@ -536,6 +575,7 @@ struct Land {
                 const bool cactus = random(gx, gz, 204) * (leafy + cacti) < cacti;
                 const float r = (cactus ? 0.24F : 0.74F) * (0.75F + 0.6F * random(gx, gz, 206));
                 const float tall = r * (cactus ? 7.F : 1.9F);
+                if (h + tall + r > sight[index(i, j)]) continue;
                 const int reach = static_cast<int>(r / cell) + 1;
                 for (int b = -reach; b <= reach; ++b)
                     for (int a = -reach; a <= reach; ++a) {
@@ -757,15 +797,18 @@ V shade(const Land &land, V p, float distance) {
         }
         for (const auto &hill : s.hills)
             if (hill.shape == volcano) {
-                // The crater, and a stream that runs down to the front.
-                const float x = p.x - hill.x, z = p.z - hill.z, d = std::hypot(x, z) / hill.radius;
-                const float side = std::abs(x + 0.09F * hill.radius * std::sin(9.F * d) + 0.4F * fbm(p.x, p.z, 3, 471)) / hill.radius;
-                const float hot = std::max(smooth(0.17F, 0.14F, d), (z < 0.F && d < 0.95F) ? smooth(0.055F, 0.03F, side) : 0.F);
+                // The crater, and a stream that runs down to the front. It has
+                // cooled on the slope: its rounded end never reaches the road.
+                const float x = p.x - hill.x, z = p.z - hill.z, out = std::hypot(x, z) / hill.radius;
+                const float side = std::abs(x + 0.09F * hill.radius * std::sin(9.F * out) + 0.4F * fbm(p.x, p.z, 3, 471)) / hill.radius;
+                const float end = std::clamp((0.54F + 0.05F * noise(p.x * 1.3F, 0.5F, 477) - out) / 0.24F, 0.F, 1.F);
+                const float wide = (0.045F + 0.030F * smooth(0.28F, 0.44F, out)) * std::sqrt(1.F - (1.F - end) * (1.F - end));
+                const float hot = std::max(smooth(0.17F, 0.14F, out), z < 0.F ? smooth(wide, 0.6F * wide - 1e-4F, side) : 0.F);
                 glow = mix(glow, molten(p.x * 1.5F, p.z * 1.5F), hot);
                 // Ash on its sides.
                 const V ash = mix(rgb(70, 56, 50), rgb(134, 112, 98), clamp01(0.5F + 0.9F * fbm(p.x * 1.2F, p.z * 1.2F, 4, 473)));
-                colour = mix(colour, ash, 0.9F * smooth(0.95F, 0.6F, d)) * (1.F - hot);
-                glow = d < 0.9F && hot <= 0.F ? glow * smooth(0.6F, 0.9F, d) : glow;
+                colour = mix(colour, ash, 0.9F * smooth(0.95F, 0.6F, out)) * (1.F - hot);
+                glow = out < 0.9F && hot <= 0.F ? glow * smooth(0.6F, 0.9F, out) : glow;
             }
         const float bump = s.space ? 0.22F : 0.55F;
         n = unit(n + V{bump * fbm(p.x * 5.F, p.z * 5.F, 3, 441), 0.F, bump * fbm(p.x * 5.F, p.z * 5.F, 3, 445)});
@@ -860,7 +903,62 @@ int picture(const std::string &name, const char *path, int width, int height, in
     return 2;
 }
 
-// What the game needs to know about the pictures, in 640x480 pixels.
+// Looks at every place of the roads as the viewer does. Only a bridge and the
+// ribs that the road runs through may be in the way, and no building or ship
+// may throw its shadow on the road. Prints what does, and returns 1 then.
+int check(const std::string &only) {
+    static constexpr std::array<const char *, 17> names{"suspension bridge", "arch bridge", "viaduct", "brick bridge", "ribs", "water tower",
+                                                        "shed", "lighthouse", "palms", "mission", "stone tower", "ruin", "cabin", "boat",
+                                                        "ship", "dome", "dish"};
+    bool clean = true;
+    for (const auto &scene : scenes()) {
+        if (!only.empty() && scene.name != only) continue;
+        const Land land(scene);
+        const Camera camera(scene);
+        std::array<std::array<int, names.size() + 1>, 2> found{};
+        std::array<std::array<std::array<float, 2>, names.size() + 1>, 2> where{};
+        std::atomic<int> looked{0};
+        std::mutex guard;
+        const int step = 4;
+        Land::rows([&](int row) {
+            const auto n = static_cast<std::size_t>(row * step);
+            for (const float beside : {-1.2F, -0.6F, 0.F, 0.6F, 1.2F}) {
+                V p = land.across_road(n, beside);
+                bool deck = false;
+                for (const auto &mark : land.marks)
+                    if (bridges(mark.what) && on_road(mark, {p.x, p.z}).y >= 1.F) deck = true, p.y = mark.y + 0.25F * mark.size;
+                if (!deck) p.y = std::max(p.y, land.sample(land.height, p.x, p.z));
+                p.y += 0.05F;
+                const V way = p - camera.eye;
+                const float far = std::sqrt(dot(way, way));
+                const auto note = [&](std::size_t kind, std::size_t what) {
+                    const std::lock_guard lock(guard);
+                    if (found[kind][what]++ == 0) where[kind][what] = camera.project(p);
+                };
+                ++looked;
+                const auto hides = [](const Landmark &mark) { return !carried(mark.what); };
+                const float ground = march(land, camera.eye, unit(way), far - 0.12F).t;
+                if (ground >= 0.F && ground < far - 0.12F && !deck) note(0, names.size());
+                for (const auto &mark : land.marks) {
+                    if (!hides(mark)) continue;
+                    if (strike(mark, camera.eye, unit(way), far) >= 0.F) note(0, static_cast<std::size_t>(mark.what));
+                    if (strike(mark, p, scene.sun, 60.F) >= 0.F) note(1, static_cast<std::size_t>(mark.what));
+                }
+            }
+        }, road_steps / step);
+        std::printf("%s: %d places on the road\n", scene.name.c_str(), looked.load());
+        for (std::size_t kind = 0; kind < found.size(); ++kind)
+            for (std::size_t what = 0; what < found[kind].size(); ++what)
+                if (found[kind][what] > 0) {
+                    clean = false;
+                    std::printf("  %d %s by %s, first at %.0f,%.0f\n", found[kind][what], kind == 0 ? "hidden" : "in the shadow",
+                                what < names.size() ? names[what] : "the land", static_cast<double>(where[kind][what][0]),
+                                static_cast<double>(where[kind][what][1]));
+                }
+    }
+    return clean ? 0 : 1;
+}
+
 // places.json of the asset package, in 640x480 pixels.
 void places() {
     const auto pair = [](float x, float y) {
@@ -986,11 +1084,16 @@ int main(int argc, char **argv) {
         return 0;
     }
     if (first == "--pack" && argc > 3) return pack(argc, argv);
+    if (first == "--check") {
+        Land::cells = 2048;
+        return check(argc > 2 ? argv[2] : "");
+    }
     if (argc == 3 && picture(first, argv[2], 1280, 960, 2) == 0) return 0;
     Land::cells = argc == 6 && std::atoi(argv[3]) <= 640 ? 2048 : 4096;
     if (argc == 6 && picture(first, argv[2], std::atoi(argv[3]), std::atoi(argv[4]), std::atoi(argv[5])) == 0) return 0;
     std::fprintf(stderr, "usage: tour_art SCENE OUT.ppm [WIDTH HEIGHT SAMPLES]\n"
                          "       tour_art --places > places.json\n"
+                         "       tour_art --check [SCENE]\n"
                          "       tour_art --pack OUT.bc1 SCENE.ppm...\n");
     return 2;
 }

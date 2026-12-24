@@ -145,10 +145,15 @@ A league's landscape follows its stages. Each of the five regions has the
 country of the stage driven there: grass, desert, ice, lava, rock or the Moon. That was
 read off the 40 original courses. Where a stage has something to remember it by, a
 model of it stands in the region: the red suspension bridge, the mission, the
-lighthouse, the tunnel, the landing ships. The models are described by formulas of
+lighthouse, the landing ships. The models are described by formulas of
 our own. They are reminders, not copies, and a few, such as the volcanoes and the
 base on the Moon, were invented for stages without a sight of their own. Other
 stages have open country.
+
+The road is what the eye follows, so it stays in sight all the way round. No building
+stands on it, hides it or throws a shadow on it, and there is no tunnel, although one
+of the stages has one. The art tool
+[checks this](../../tools/tour_art/README.md#the-road-stays-clear).
 
 Considered and not chosen:
 

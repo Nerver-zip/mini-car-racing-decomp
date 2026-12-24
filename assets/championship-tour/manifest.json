@@ -8,37 +8,37 @@
     },
     {
       "path": "league-a.bc1",
-      "sha256": "33446db6432f74a2aa9b75820d681721f2c167f0e1c6755dd717cdf0040b2a9f",
+      "sha256": "f2f06d156bf56b191e3a6556d053e1f6bd89b9a56c1f1019edf6faf80839e36b",
       "size": 614400
     },
     {
       "path": "league-b.bc1",
-      "sha256": "4364bc14a70404ddc677c829d5a396238972d9cf49e88b881c41fbde7ccb2298",
+      "sha256": "f43f6f7c401d0fb79b1b16253ce986520f450f332b7b3c08da15bd9a9d9bdc38",
       "size": 614400
     },
     {
       "path": "league-c.bc1",
-      "sha256": "8d8e1aab404b83096919dfd07f08bcb913636ee2e191a07e0a04660882a9752f",
+      "sha256": "59d0ca5227df98872278b951fbe4960b2222b8455224a1386f86b1a9e95c165b",
       "size": 614400
     },
     {
       "path": "league-d.bc1",
-      "sha256": "78a920692fde4ed18efddb530a6c8a3f8483ed169e54767dc2ac76205ea37478",
+      "sha256": "ae81bc192f65dd7d91d117381b9c0b31ab9856ddc5fa6af72f89a07ae2b421bc",
       "size": 614400
     },
     {
       "path": "league-e.bc1",
-      "sha256": "5014f503f67adfecf907a9d5725bc364301184da9eedbd1bfff7c7878b9eb775",
+      "sha256": "28d0d287f2395f044528bf2fe3c2a4f7652f9e7db695f817218de2888803e6e3",
       "size": 614400
     },
     {
       "path": "league-f.bc1",
-      "sha256": "14af75259e9e6f769ba51a180ecb60c4a7efdf45d11bb7e9aec369598cc0bc83",
+      "sha256": "38f835b71dff778662e76cd3d486cc4e66fe2d1b8c3e0f121b03dcf0ec47640a",
       "size": 614400
     },
     {
       "path": "league-g.bc1",
-      "sha256": "09a1a436e60fcfc7c481a78e3665a72bd8183ad23656bd9feeaa6b42a22c5785",
+      "sha256": "d0e83fcd3efc74bf782994002a86a5f7d3ee383a48df0abbe280491661131f10",
       "size": 614400
     },
     {
@@ -48,7 +48,7 @@
     },
     {
       "path": "moon.bc1",
-      "sha256": "237150a9099c81de289614c13ff7d4d4e3df3153dd79912d3c1f7bca78a37d8e",
+      "sha256": "8d152f45d5676384a06a3564bb31b73ae745e52d7e91bb9ea9e527c19b3af36b",
       "size": 614400
     },
     {

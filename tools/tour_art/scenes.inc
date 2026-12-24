@@ -37,16 +37,16 @@ const std::array<Stages, 8> &sights() {
                  {{2, 24, 48, 13}}, {}},
                 {{{mission, 0, 16, -0.25F, 1.05F}}, {}, {}}}},
         // League B: a volcano, the round tower at the lake, the desert, cliffs, lava lakes.
-        Stages{{{{}, {}, {{volcano, 54, 12, 13, 14}}},
+        Stages{{{{}, {}, {{volcano, 54, 0, 13, 14}}},
                 {{{viaduct}, {stone_tower, 42, 14, 0, 1.F}}, {{-6, 6, 46, 14, true}}, {}},
-                {{{water_tower, 48, 14, 0.3F, 0.95F}, {shed, -14, 24, 0.35F, 1.2F}}, {}, {}},
+                {{{water_tower, 34, 6, 0.3F, 0.95F}, {shed, -22, 20, 0.35F, 1.2F}}, {}, {}},
                 {{}, {}, {{cliff, 0, 8, 17, 9}}},
                 {{}, {{-30, 20, 40, 10}, {46, 6, 30, 9}}, {}}}},
-        // League C: the village, the tunnel under the ruin, the mission, the
+        // League C: the village, the ruin in the woods, the mission, the
         // bridge at the waterfall, the ribs in the woods.
-        Stages{{{{{shed, -32, 14, 0.35F, 0.95F}, {shed, -6, -4, -0.3F, 0.95F}, {shed, 12, 28, -0.25F, 0.95F}, {water_tower, 50, 16, 0.2F, 0.95F}}, {}, {}},
-                {{{tunnel, 50}, {ruin, -50, 12, 0, 1.F}}, {}, {{cliff, -50, 10, 11, 4}}},
-                {{{mission, -20, 18, -0.25F, 0.9F}, {water_tower, 50, 18, 0.5F, 0.85F}}, {}, {}},
+        Stages{{{{{shed, -4, 4, 0.35F, 0.95F}, {shed, 32, -10, -0.3F, 0.95F}, {shed, 28, 26, -0.25F, 0.95F}, {water_tower, 70, 4, 0.2F, 0.95F}}, {}, {}},
+                {{{ruin, -6, 12, 0, 1.F}}, {}, {{cliff, -6, 10, 11, 4}}},
+                {{{mission, -34, 8, -0.25F, 0.9F}, {water_tower, 34, -14, 0.5F, 0.85F}}, {}, {}},
                 {{{suspension_bridge}}, {{0, 8, 40, 12, true}}, {{cliff, 10, -16, 12, 7}}},
                 {{{gantries, 40}}, {{-10, 10, 40, 12}}, {}}}},
         // League D: ribs in the snow, the tropical coast, the frozen sea, the
@@ -58,11 +58,11 @@ const std::array<Stages, 8> &sights() {
                 {{{cabin, 0, 18, 0.35F, 1.2F}}, {}, {{cliff, 50, 2, 9, 5}}},
                 {{}, {}, {{cliff, -6, 8, 15, 9}}}}},
         // League E: the oasis, the ice lake, the two towers in the woods, the
-        // tunnel in the snow, lava.
+        // ribs in the snow, lava.
         Stages{{{{{suspension_bridge, 14}, {palms, 48, 12, 0.3F, 0.95F}}, {{-6, 8, 44, 14, true}}, {}},
                 {{}, {{-4, 14, 56, 14}}, {}},
                 {{{stone_tower, -58, 12, 0, 1.F}, {ruin, 46, 14, 0, 1.F}}, {}, {}},
-                {{{tunnel, 48}, {gantries, -52}}, {}, {}},
+                {{{gantries, -52}}, {}, {}},
                 {{}, {{4, 16, 56, 12}}, {{volcano, 58, 4, 11, 13}}}}},
         // League F: ice cliffs, the bridge over the fjord, the bridge over
         // the lava, the brick bridge below the ruin, the harbour.
@@ -72,17 +72,17 @@ const std::array<Stages, 8> &sights() {
                 {{{brick_bridge}, {ruin, 44, 12, 0, 1.05F}}, {{-8, 6, 40, 13, true}}, {}},
                 {{{suspension_bridge}, {boat, 2, 14, 0.4F, 1.1F}, {boat, -52, 12, -0.6F, 1.1F}, {palms, 58, 16, 0.4F, 0.95F}},
                  {{-2, 8, 58, 15, true}}, {}}}},
-        // League G: the tunnel in the lava, snow, the brick bridge over the
+        // League G: a volcano, snow, the brick bridge over the
         // icy river, the white house, the brick bridge in the rocks.
-        Stages{{{{{tunnel, 48}}, {}, {{volcano, 54, 12, 13, 14}}},
+        Stages{{{{}, {}, {{volcano, 54, 0, 13, 14}}},
                 {{}, {}, {{cliff, 4, 4, 13, 7}}},
                 {{{brick_bridge, -30}}, {{-20, 6, 46, 13, true}}, {}},
                 {{{mission, 0, 16, 0.35F, 0.95F}}, {}, {}},
                 {{{brick_bridge}, {ruin, -40, 10, 0, 1.F}}, {{8, 6, 34, 12, true}}, {{cliff, 44, 6, 9, 5}}}}},
         // The Moon: its landing ships, a great crater, and a base.
-        Stages{{{{{ship, 0, 22, -0.4F, 1.15F}}, {}, {}},
+        Stages{{{{{ship, 26, 6, -0.4F, 1.15F}}, {}, {}},
                 {{{dome, 34, 22, 0.2F, 0.9F}}, {}, {{crater, -38, 10, 9, 4.5F}}},
-                {{{dish, -56, 16, 0, 1.05F}, {dome, 10, 24, -0.15F, 0.85F}}, {}, {}},
+                {{{dish, -62, 8, 0, 1.05F}, {dome, -4, 6, -0.15F, 0.85F}}, {}, {}},
                 {{{ship, -30, 14, 0.2F, 1.15F}, {ship, 30, 24, -0.1F, 1.15F}}, {}, {}},
                 {{{ship, 4, 18, 0.5F, 1.2F}}, {}, {{crater, 56, 4, 6, 2}}}}},
     }};

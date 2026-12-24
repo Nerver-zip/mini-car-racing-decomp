@@ -3,7 +3,7 @@
 // about a metre; x runs along the road, y up.
 
 enum Sight {
-    suspension_bridge, arch_bridge, viaduct, brick_bridge, tunnel, gantries, water_tower, shed, lighthouse, palms,
+    suspension_bridge, arch_bridge, viaduct, brick_bridge, gantries, water_tower, shed, lighthouse, palms,
     mission, stone_tower, ruin, cabin, boat, ship, dome, dish
 };
 struct Landmark {
@@ -55,7 +55,6 @@ Extent extent(Sight what) {
     case arch_bridge: return {17.F, 0.F, 15.F, 3.F};
     case viaduct: return {17.F, 0.F, 16.F, 3.F};
     case brick_bridge: return {16.F, 0.F, 15.F, 3.F};
-    case tunnel: return {10.F, 2.F, 9.F, 4.F};
     case gantries: return {12.F, 2.F, 11.F, 4.F};
     case water_tower: return {8.F, 6.F, 3.5F, 3.5F};
     case shed: return {5.F, 1.5F, 3.F, 2.5F};
@@ -72,7 +71,8 @@ Extent extent(Sight what) {
     return {};
 }
 bool bridges(Sight what) { return what <= brick_bridge; }
-// Those that the road runs over or through.
+// Those that the road runs over or through. The road stays in sight in all of
+// them, which is why there is no tunnel.
 bool carried(Sight what) { return what <= gantries; }
 // Of a bridge's deck over the water.
 float clearance(Sight what) { return what == arch_bridge ? 6.F : what == viaduct ? 5.F : what == brick_bridge ? 3.2F : what == suspension_bridge ? 3.6F : 0.F; }
@@ -135,12 +135,6 @@ Near solid(Sight what, V p) {
         const float hole = std::hypot(repeat(p.x + 2.6F, 5.2F), std::max(0.F, p.y + 3.F)) - 2.1F;
         const float road = box(p, {0, 1.F, 0}, {16.F, 0.9F, 1.7F});
         n.add(std::max({wall, std::abs(p.x) < 10.6F ? -hole : -1.F, -road}), brick);
-        break;
-    }
-    case tunnel: {
-        const float r = std::hypot(p.y * 1.12F, p.z);
-        n.add(std::max({std::abs(r - 3.6F) - 0.28F, std::abs(p.x) - 8.F, -p.y - 0.5F}), concrete);
-        n.add(std::max({std::abs(r - 3.8F) - 0.26F, std::abs(repeat(p.x, 2.6F)) - 0.22F, std::abs(p.x) - 8.2F, -p.y - 0.5F}), pale);
         break;
     }
     case gantries: {

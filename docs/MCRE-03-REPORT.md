@@ -119,6 +119,7 @@ Playing changed the design. These problems were found and fixed:
 | The first map was one landscape with a road from league to league. It did not show how far apart the leagues are, or that the last one is the Moon. | The Earth with the Moon beside it. |
 | Ten signs stood along a road, although a league has only five stages. | Five signs, two rounds, and a closed circuit that is driven twice. |
 | A league was one kind of land, although its stages are not. League B was an amber canyon, but two of its stages are lava. | Every region has the country of its stage. All 40 stages were looked at for this. |
+| Buildings, cliffs, a tunnel and a lava stream covered parts of the road. The owner saw it on the Moon and in League C. | The road is in sight all the way round in every league. The art tool now looks at 7,500 places on each road and finds nothing in the way. |
 | The original circuits, drawn small on the landscape, looked pasted on. | Models of what stands in the stages, lit like the land around them. |
 | An unranked race's results looked like a paid race. | A plate says "Unranked race!". |
 | GAME OVER looked as if the Tour was lost. | A plate says "Back to League C!". |

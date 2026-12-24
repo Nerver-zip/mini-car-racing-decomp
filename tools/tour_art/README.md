@@ -59,6 +59,20 @@ For a quick look at a change:
 $T league-c /tmp/draft.ppm 640 480 1
 ```
 
+## The road stays clear
+
+Nothing may stand on the road, hide it from the camera or throw a shadow on it. The
+land and the trees keep to this by themselves: they are cut where they would reach
+into the line of sight. Buildings are placed by hand, so check them:
+
+```bash
+$T --check            # all leagues, about 20 seconds
+$T --check league-c   # one of them
+```
+
+It looks at 7,500 places on each road, names every model that hides or shades one, and
+then fails. Bridges and the ribs are excepted, since the road leads through them.
+
 Build with optimization. Another compiler may round differently, so a rebuilt
 picture can differ in single pixels. After moving a stage, the Earth or a camera, always
 rebuild the pictures and `places.json` together. The `championship-tour-screens`
@@ -72,6 +86,6 @@ All leagues share one camera and one circuit: three stages in front, two behind.
 1. Edit the stage in `sights()` in `scenes.inc`. Places are pixels from the middle of
    its part of the picture. For what the road crosses, the first number is the
    distance along the road. A lake with `true` also runs as a river below the bridge.
-2. Render a draft. Check that nothing hides the road or stands below the sign.
+2. Run `--check`, render a draft, and see that nothing stands below the sign.
 3. Rebuild, run the test, and look at the screen in the game: signs, plates and
    the row of buttons cover parts of the picture.
