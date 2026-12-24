@@ -172,8 +172,13 @@ start of the straight. It was discarded.
 - Either one changes the race. Classic and Enhanced share one simulation
   ([ADR-0005](../../docs/decisions/0005-ENHANCED.md)), LAN peers compare progress in
   every tick, and records and Championships would no longer be comparable.
-- *A message for the driver* ("missed checkpoint, go back") would change no rule. It
-  is a new feature and is left to the owner.
+
+**What Enhanced does instead** is tell the driver. At the owner's request, *Illegal
+Shortcut! Go Back!* appears when a required checkpoint was missed, on every course
+([shortcut warning](../../docs/SHORTCUT-WARNING.md)). In the `missed` and `turn-back`
+races it comes up at tick 4465, a third of a second after the car first touches the ground
+beyond the line at 4422. In `turn-back` it ends at 5033, when the checkpoint counts. In
+`counted` it never appears. The races themselves are unchanged.
 
 ## Limits
 

@@ -68,12 +68,23 @@ void hud_put(HudTape &tape, std::size_t, std::size_t, long x, long y, std::uint1
 void hud_draw_sprite(HudTape &tape, std::size_t, std::size_t, long x, long y,
                      const formats::HudSprite &sprite, std::uint8_t r, std::uint8_t g,
                      std::uint8_t b) {
-    if (!sprite.art) return;
     Tape::Step step{.kind = Tape::Kind::picture};
     step.x = static_cast<double>(x) + tape.shift(), step.y = static_cast<double>(y);
+    step.color = {r / 255.0F, g / 255.0F, b / 255.0F, 1.0F};
+    for (const auto &slice : sprite.slices) {
+        auto part = step;
+        const double left = slice.left - slice.lean * slice.top;
+        part.x += left + slice.shift_x, part.y += slice.top + slice.shift_y;
+        part.width = slice.width, part.height = slice.height;
+        part.art = slice.art;
+        // In game pixels: the art says how large it is when it is drawn.
+        part.source = {left, slice.top, slice.width, slice.height};
+        part.lean = slice.lean * slice.height;
+        tape.steps.push_back(std::move(part));
+    }
+    if (!sprite.art) return;
     step.width = sprite.width, step.height = sprite.height;
     step.art = sprite.art;
-    step.color = {r / 255.0F, g / 255.0F, b / 255.0F, 1.0F};
     tape.steps.push_back(std::move(step));
 }
 

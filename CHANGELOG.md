@@ -46,6 +46,9 @@ or shares your Classic progress if you choose.
   drivers has done, alone and over the LAN: places, wins, cars destroyed and lost, weapons, money,
   cars, all 40 tracks and 11 Fun tracks, and personal bests with car, mode and day. Counting
   starts with this version. Records you already hold are taken over.
+- **Shortcut warning** in Enhanced: *Illegal Shortcut! Go Back!* appears when you take a
+  shortcut that does not count, in every race and Time Trial. Before, your place just
+  got worse without a word. It changes no rule. Switch it off under Experience.
 - **Enhanced progress** under Experience: keep Enhanced separate (the
   default) or share the Classic save. Switching copies and deletes nothing.
 - Circuit **Lapping Bonus** now matches the original executable: skips

@@ -6,6 +6,7 @@
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <filesystem>
 #include <iostream>
 #include <stdexcept>
@@ -151,6 +152,29 @@ void run() {
                               " pixels show what is below");
                 }
         }
+
+        // A slice of leaning letters: five pixels further left at its lower
+        // edge, of the art as well, and moved by 20 and 6 pixels.
+        hd::Tape tape;
+        hd::Tape::Step slice{.kind = hd::Tape::Kind::picture};
+        slice.x = 30, slice.y = 14, slice.width = 12, slice.height = 15, slice.lean = 5;
+        slice.source = {10, 8, 12, 15};
+        slice.art = {held, 0};
+        tape.steps.push_back(slice);
+        const int whole = enhanced ? 2 : 1;
+        const auto shot = draw(painter, player, tape, whole, !enhanced, false);
+        for (int y = 0; y < shot.height; ++y)
+            for (int x = 0; x < shot.width; ++x) {
+                const double at_x = (x + 0.5) / whole, at_y = (y + 0.5) / whole;
+                const double edge = 30 - 5 * (at_y - 14) / 15;
+                const double inside = std::min({at_x - edge, edge + 12 - at_x, at_y - 14, 29 - at_y});
+                if (std::abs(inside) < 0.6) continue; // on the edge itself
+                const auto source = static_cast<std::size_t>((y / whole - 6) * width + x / whole - 20);
+                const auto wanted = inside > 0 ? mcr::render::frontend_argb8888(pixels[source]) : 0U;
+                for (unsigned c = 0; c < 3U; ++c)
+                    check(std::abs(static_cast<int>(wanted >> (16U - 8U * c) & 255U) - shot.at(x, y)[c]) <= 1,
+                          "a leaning slice at " + std::to_string(x) + ',' + std::to_string(y));
+            }
     }
 }
 

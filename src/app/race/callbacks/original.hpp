@@ -3,11 +3,13 @@
 #include "race/scene/drive.hpp"
 
 #include "mcr/app/native_original_drive_loop.hpp"
+#include "mcr/app/shortcut_warning.hpp"
 #include "mcr/simulation/race_driver.hpp"
 #include "mcr/simulation/time_trial_session.hpp"
 
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 
 namespace mcr::app::race {
 
@@ -23,6 +25,7 @@ class OriginalDrive {
     Viewer &viewer;
     NativeOriginalDriveLoopCallbacks callbacks;
     std::uint64_t rendered_tick{};
+    std::optional<ShortcutWarnings> shortcuts; // while the feature is on
 
     OriginalVehicleDriveContext make_original_context() const;
     NativeOriginalDriveLoopOptions make_options(OriginalVehicleDriveContext &original_context);

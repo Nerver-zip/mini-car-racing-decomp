@@ -4,6 +4,7 @@
 #include "mcr/app/gamepad_drive_input.hpp"
 #include "mcr/app/lan_drive.hpp"
 #include "mcr/app/race_stats.hpp"
+#include "mcr/app/shortcut_warning.hpp"
 #include "mcr/platform/gamepad_diag.hpp"
 #include "mcr/platform/sdl_gamepads.hpp"
 #include "mcr/simulation/original_physics.hpp"
@@ -313,6 +314,7 @@ void DriveLoop::reset_clock() {
 void DriveLoop::reset_active_session() {
     reset_gamepads();
     if (race.options.stats) race.options.stats->restart();
+    if (race.options.shortcuts) race.options.shortcuts->restart();
     const auto session_tick = race.state.tick;
     race.state = race.context.initial_state;
     race.state.tick = session_tick;

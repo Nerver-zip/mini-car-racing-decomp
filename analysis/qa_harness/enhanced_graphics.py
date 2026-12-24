@@ -32,7 +32,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "extracted/asphalt-duell/datfile.dat"
 FEATURES = {"native": "hd-rendering", "wide": "widescreen", "textures": "enhanced-textures",
-            "filter": "texture-filtering"}
+            "filter": "texture-filtering", "warning": "shortcut-warning"}
 VISIBLE = 8  # levels of 255; RGB565 itself has steps of 4 to 8
 
 

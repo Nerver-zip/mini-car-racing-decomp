@@ -55,6 +55,9 @@ struct Tape {
         bool opaque{}; // black covers what is below, also where the art has it as clear
         bool part{};   // `source` borders on other art, which must not show
         bool turned{}; // art rows run along the target's columns
+        // A slice of leaning letters: its lower edge lies this many game pixels
+        // further left, and `source` counts game pixels of the art.
+        double lean{};
         int tag{};     // of a custom step
         const formats::SystemFont *font{};
         std::string text{};

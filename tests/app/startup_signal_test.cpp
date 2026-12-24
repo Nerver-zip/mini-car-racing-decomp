@@ -41,7 +41,7 @@ int main() {
               info.find("\"profile_schema\":1") != std::string::npos &&
               info.find("\"features\":[\"gamepad\",\"steering\",\"pedals\",\"vibration\",\"hd-rendering\","
                         "\"widescreen\",\"enhanced-textures\",\"texture-filtering\","
-                        "\"championship-tour\",\"driver-stats\",\"classic-progress\",\"assets-championship-tour-1\"]") != std::string::npos &&
+                        "\"championship-tour\",\"driver-stats\",\"shortcut-warning\",\"classic-progress\",\"assets-championship-tour-1\"]") != std::string::npos &&
               info.find("\"protocol\":4") != std::string::npos,
           "build info");
     return failures;

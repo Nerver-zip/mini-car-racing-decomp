@@ -23,9 +23,9 @@ FeatureSet mask(unsigned bits) {
 // The controller features need the first one. Graphics stand alone.
 unsigned possible(unsigned bits) { return bits & 1U ? bits : bits & ~15U; }
 
-// Nothing depends on the last two features. Each has the opposite state of the
-// other here, so that nine bits are enough for all ten.
-unsigned with_last(unsigned bits) { return bits | (~bits & 256U) << 1U; }
+// Nothing depends on the last three features. The last two have the opposite
+// state of an earlier one here, so that nine bits are enough for all eleven.
+unsigned with_last(unsigned bits) { return bits | (~bits & 256U) << 1U | (~bits & 128U) << 3U; }
 
 void matrix() {
     // Exercise imported subsets, including impossible requests (a child
@@ -69,7 +69,7 @@ void matrix() {
     assert(resolve_enhancements(settings).effective == FeatureSet{});
     settings.experience = Experience::enhanced;
     settings.requested[Feature::gamepad] = false;
-    assert(resolve_enhancements(settings).effective == mask(0x3f0));
+    assert(resolve_enhancements(settings).effective == mask(0x7f0));
     settings.requested[Feature::gamepad] = true;
     const auto frozen = resolve_enhancements(settings);
     settings.requested = {};
@@ -206,7 +206,7 @@ void progress(const fs::path &dir) {
         save_enhancements(dir, preferences);
         const auto current = resolve_enhancements(load_enhancements(dir).settings);
         assert(current.experience == experience &&
-               current.effective == mask(experience == Experience::enhanced ? 0x3f0 : 0));
+               current.effective == mask(experience == Experience::enhanced ? 0x7f0 : 0));
         const bool first = experience == Experience::classic;
         const auto file = read_frontend_profile(game_profile(dir, current.experience));
         assert(file && file->bytes() == (first ? before : second));

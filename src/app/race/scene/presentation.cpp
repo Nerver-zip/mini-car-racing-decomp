@@ -42,6 +42,7 @@ void DriveScene::adopt_view_hud(std::size_t subject_row, std::uint64_t rendered_
     hud.versus_banners = {};
     hud.versus_banners.race_tick = static_cast<int>(rendered_tick);
     hud.versus_banners.wrong_way = view_hud.wrong_way;
+    hud.versus_banners.illegal_shortcut = view_hud.illegal_shortcut;
     hud.versus_banners.false_start = view_hud.false_start;
     hud.versus_banners.last_lap_ticks = view_hud.last_lap_ticks;
     hud.versus_banners.lapping_bonus_ticks = view_hud.lapping_bonus_ticks;

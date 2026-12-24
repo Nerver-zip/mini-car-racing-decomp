@@ -80,6 +80,7 @@ OriginalDrive::make_options(OriginalVehicleDriveContext &original_context) {
     if (viewer.frontend_record && viewer.frontend_record->network)
         drive_options.network_race = viewer.frontend_record;
     if (viewer.frontend_record) drive_options.stats = viewer.frontend_record->stats;
+    if (viewer.options.runtime.effective[Feature::shortcut_warning]) drive_options.shortcuts = &shortcuts.emplace();
     drive_options.fun_rng = &process_fun_gameplay_rng();
     drive_options.fun_cosmetic_rng = &process_fun_cosmetic_rng();
     if (viewer.frontend_record) drive_options.fun_equipment = viewer.frontend_record->fun_equipment;

@@ -116,6 +116,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [formats/NATIVE-LAN.md](../formats/NATIVE-LAN.md) | Native LAN frames, compatibility, game commands and result agreement. |
 | [formats/CHAMPIONSHIP-TOUR-SAVE.md](../formats/CHAMPIONSHIP-TOUR-SAVE.md) | `ChampionshipTour.json`: fields, checks, drivers, damaged and newer files. |
 | [formats/DRIVER-STATISTICS-SAVE.md](../formats/DRIVER-STATISTICS-SAVE.md) | `DriverStats.json`: fields, limits, checks, writing, damaged and newer files. |
+| [SHORTCUT-WARNING.md](SHORTCUT-WARNING.md) | The *Illegal Shortcut!* message of Enhanced: when it is shown, the rule, checks on every course and limits. |
 | [DRIVER-STATISTICS-REFERENCE.md](DRIVER-STATISTICS-REFERENCE.md) | Definition of every statistic: meaning, unit, source, modes, how it adds up, exceptions and limits. |
 | [formats/DATFILE.md](../formats/DATFILE.md) | `datfile.dat` index specification. |
 | [formats/ASPHALT-DUELL-AUDIO.md](../formats/ASPHALT-DUELL-AUDIO.md) | DirectSound PCM formats and native decoder boundary. |
