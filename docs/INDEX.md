@@ -207,6 +207,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/FRONTEND-NETWORK.md](../analysis/evidence/FRONTEND-NETWORK.md) | Network sessions, lobby, options and in-race panels with native DirectPlay on loopback, and the sandbox option. |
 | [analysis/evidence/FRONTEND-BUTTON-PRESS.md](../analysis/evidence/FRONTEND-BUTTON-PRESS.md) | Button hover, held and release behaviour on the main menu, activation on release and pressed art. |
 | [analysis/evidence/FRONTEND-CAR-GRAPHICS.md](../analysis/evidence/FRONTEND-CAR-GRAPHICS.md) | What the Car Graphics and realistic car shadow settings change in the original, the Time Trial overrides, the native 2x2 path and the comparison. | `evidence` | `current` |
+| [analysis/evidence/CAR-SHADE.md](../analysis/evidence/CAR-SHADE.md) | How the original darkens cars under bridges, and the Enhanced texture filtering defect that lost it. |
 | [analysis/evidence/FRONTEND-EMBLEM.md](../analysis/evidence/FRONTEND-EMBLEM.md) | Driver emblem click handler, cycle, collision rule, persistence and car paint. |
 | [analysis/evidence/FRONTEND-GHOST.md](../analysis/evidence/FRONTEND-GHOST.md) | Time Trial ghost car recording, lifetime, playback, destruction handling and drawing, with the native comparison. |
 | [analysis/evidence/FRONTEND-POSTRACE.md](../analysis/evidence/FRONTEND-POSTRACE.md) | Post-race screens, two-button pause, Load Championship, garage hover text and player 3/4 emblems. |

@@ -64,6 +64,8 @@ or shares your Classic progress if you choose.
   course and needed no change. Two rare cases around a destroyed car now match it
   too: in Time Trial a wreck still hits the wall it lies against, and a car
   lost off the road before its first line returns to the last piece of road.
+- **Cars in the shade** of bridges and other structures are dark again with *Enhanced
+  texture filtering*, as in the original. Some cars had also turned dark in sunlight.
 - **Pressed buttons** look right in Enhanced: the bright border of the resting
   button no longer shows around a held `Ok`, `Quit` or arrow, or around the
   selected `Buy` or `Sell`. Existing sharper artwork stays valid.

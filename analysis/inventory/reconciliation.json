@@ -2197,6 +2197,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/CAR-SHADE.md",
      "analysis/evidence/FRONTEND-GHOST.md",
      "analysis/evidence/MCR-06-STAGE-MATRIX.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
@@ -2233,6 +2234,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/CAR-SHADE.md",
      "analysis/evidence/MCR-06-STAGE-MATRIX.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-08-RACE-SCENE.md",
@@ -2279,6 +2281,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/CAR-SHADE.md",
      "analysis/evidence/MCR-06-STAGE-MATRIX.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-08-RACE-SCENE.md",
@@ -2307,6 +2310,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/CAR-SHADE.md",
      "analysis/evidence/MCR-06-STAGE-MATRIX.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
@@ -2323,6 +2327,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/CAR-SHADE.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
@@ -5683,6 +5688,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/CAR-SHADE.md",
      "analysis/evidence/MCR-06-STAGE-MATRIX.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
@@ -10390,7 +10396,7 @@
      "fidelity_status": "INDIRECT",
      "fidelity_text": "`INDIRECT` for the sampled Versus scope",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "A1 course-run mask and palette choice are integrated; per-face lighting, quad coverage and final pixels remain unverified. The address rule uses U/256 and V/64 texel units; exact native span rounding is unverified. The static MCR-07 row for the same address predates this native reconstruction; the status conflict is adjudicated in `analysis/inventory/manual_review.json`. V14 exercises level 5 and the low visibility bit on mesh faces. Other face colors remain unverified.",
+     "limitations": "A1 course-run mask and palette choice are integrated; per-face lighting, quad coverage and final pixels remain unverified. The address rule uses U/256 and V/64 texel units; exact native span rounding is unverified. The static MCR-07 row for the same address predates this native reconstruction; the status conflict is adjudicated in `analysis/inventory/manual_review.json`. V14 exercises level 5 and the low visibility bit on mesh faces. Other face colors remain unverified. Shade is per pixel: bit 1 of the visibility code picks row 5 at `0x414791..0x41479b` ([car shade](../analysis/evidence/CAR-SHADE.md)).",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/native_scanline.hpp",
