@@ -174,6 +174,27 @@ UpdatePlan plan_version(const Feed &feed, const Record &record, const UpdateCont
     return plan;
 }
 
+std::string notes_page(const UpdatePlan &plan) {
+    for (const auto *release :
+         {plan.game ? &*plan.game : nullptr, plan.launcher ? &*plan.launcher : nullptr})
+        if (release && !release->notes_url.empty())
+            return release->notes_url;
+    for (const auto &package : plan.assets)
+        if (!package.notes_url.empty())
+            return package.notes_url;
+    return {};
+}
+
+const Release *find_release(const Feed &feed, Component component, std::string_view version,
+                            std::string_view target, std::string_view asset) {
+    const bool assets = component == Component::assets;
+    for (const auto &release : assets ? feed.assets : feed.releases)
+        if (release.component == component && release.version == version &&
+            release.asset.name == asset && (assets || release.target == target))
+            return &release;
+    return nullptr;
+}
+
 void plan_assets(UpdatePlan &plan, const Feed &feed, const Record &record,
                  const fs::path &folder) {
     plan.assets.clear();

@@ -205,6 +205,25 @@ void Pages::open_folder(const fs::path &path) {
         dialog_problem_ = "No file manager could be opened.";
 }
 
+void Pages::open_notes(const std::string &page) {
+    if (!open_url(page))
+        dialog_problem_ = "No web browser could be opened. The notes are at " + page;
+}
+
+// A button for the release page of a listed version, also of the one in use,
+// whose offer is gone. False when the feed names no page.
+bool Pages::release_notes(Component component, const std::string &version,
+                          const std::string &asset) {
+    const auto *release = model_.feed() ? find_release(model_.feed()->feed, component, version,
+                                                       build_target(), asset)
+                                        : nullptr;
+    if (!release || release->notes_url.empty())
+        return false;
+    if (button("Release notes", Kind::secondary))
+        open_notes(release->notes_url);
+    return true;
+}
+
 void Pages::location(const char *label, const fs::path &path) {
     ImGui::PushID(label);
     field_label(label);
@@ -833,8 +852,6 @@ void Pages::versions() {
         const auto &plan = model_.plan();
         const auto offer = [&](const char *label, const Release &release) {
             fact(label, release.version + ", " + release.date + ", " + megabytes(release.size));
-            if (!release.notes.empty())
-                paragraph(release.notes, c.muted);
         };
         if (plan.game)
             offer("Game", *plan.game);
@@ -842,14 +859,10 @@ void Pages::versions() {
             offer("Launcher", *plan.launcher);
         for (const auto &package : plan.assets)
             offer(package.title.c_str(), package);
-        // The full notes live on the release page; the feed signs its address.
-        const auto *page = plan.game && !plan.game->notes_url.empty() ? &*plan.game
-                           : plan.launcher && !plan.launcher->notes_url.empty() ? &*plan.launcher
-                                                                                : nullptr;
-        if (page && button("What's new", Kind::secondary) &&
-            !open_url(page->notes_url))
-            dialog_problem_ = "No web browser could be opened. The notes are at " +
-                              page->notes_url;
+        // The notes are only on the release page; the feed signs its address.
+        if (const auto page = notes_page(plan);
+            !page.empty() && button("What's new", Kind::secondary))
+            open_notes(page);
         if (button("Update now", Kind::primary))
             model_.update_now();
         if (!model_.deferred()) {
@@ -864,6 +877,11 @@ void Pages::versions() {
         if (button("Check for updates", Kind::secondary,
                    model_.update_state() != UpdateState::checking))
             model_.check_updates();
+        same_row(button_width("All release notes"));
+    }
+    if (button("All release notes", Kind::secondary))
+        open_notes(releases_page);
+    if (model_.update_state() != UpdateState::unavailable) {
         field_label("Release channel");
         constexpr std::array channels{"Stable", "Experimental"};
         int channel = model_.settings.channel == Channel::experimental ? 1 : 0;
@@ -922,8 +940,11 @@ void Pages::versions() {
         fact(row.version.c_str(), row.about, row.active ? c.accent : c.muted);
         if (!row.problem.empty())
             paragraph(row.problem, c.warn);
+        const bool noted = release_notes(Component::game, row.version);
         if (!row.active) {
             const auto use = (row.installed ? "Use " : "Download and use ") + row.version;
+            if (noted)
+                same_row(button_width(use.c_str()));
             if (button(use.c_str(), Kind::secondary, row.usable))
                 model_.use_version(row.version);
             if (row.removable) {
@@ -950,6 +971,7 @@ void Pages::versions() {
             ImGui::PushID(package.archive().c_str());
             fact(package.title.c_str(),
                  package.version + ", " + megabytes(package.installed_size()));
+            release_notes(Component::assets, package.version, package.asset.name);
             ImGui::PopID();
         }
     }

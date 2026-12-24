@@ -61,6 +61,13 @@ struct UpdatePlan {
         return size;
     }
 };
+// The release page of the most important part of an offer; empty when the feed
+// names none.
+[[nodiscard]] std::string notes_page(const UpdatePlan &plan);
+// What the feed says about one version for this system, or null.
+[[nodiscard]] const Release *find_release(const Feed &feed, Component component,
+                                          std::string_view version, std::string_view target,
+                                          std::string_view asset = {});
 [[nodiscard]] UpdatePlan plan_update(const Feed &feed, const Record &record,
                                      const UpdateContext &context);
 // Reaching one particular game release, older or newer, plus the launcher

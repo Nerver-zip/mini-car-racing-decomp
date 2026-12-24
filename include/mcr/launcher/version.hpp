@@ -19,6 +19,11 @@ struct UpdateService {
 };
 [[nodiscard]] UpdateService update_service() noexcept;
 
+// Every release with its notes. The page of a single version comes signed in
+// the feed; this one is fixed here, so it also works without a feed.
+inline constexpr const char *releases_page =
+    "https://github.com/Nerver-zip/mini-car-racing-decomp/releases";
+
 // What `mini-car-racing-launcher --build-info` prints.
 [[nodiscard]] std::string launcher_build_info();
 

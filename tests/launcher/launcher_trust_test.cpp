@@ -1,6 +1,7 @@
 #include "fixtures.hpp"
 
 #include "mcr/core/semver.hpp"
+#include "mcr/launcher/version.hpp"
 
 using namespace fixture;
 using mcr::older;
@@ -85,6 +86,7 @@ int main() {
     twice.releases.push_back(release);
     refuses(Kind::untrusted, "one version, two artifacts",
             [&] { verify_feed(publisher.sign_feed(twice)); });
+    check(valid_notes_url(releases_page), "the built-in page of all releases");
     // The release page address is signed, and only https reaches the browser.
     for (const char *url : {"", "https://github.com/o/r/releases/tag/v1.2.0",
                             "https://example.org/notes?v=1.2.0#fixes"})

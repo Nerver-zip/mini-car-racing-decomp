@@ -198,6 +198,27 @@ int main(int argc, char **argv) {
     check(read.releases.size() == 1 && read.assets.size() == 1 && read.assets[0].asset == paint &&
               read.assets[0].title == "New paint" && read.releases[0].features.size() == 2,
           "feed round trip");
+    // Where the interface finds the release notes.
+    auto noted = feed;
+    noted.releases[0].notes_url = "https://example.test/v1.0.0";
+    noted.assets[0].notes_url = "https://example.test/paint";
+    const std::string target(mcr::build_target());
+    const auto page = [&](Component component, const char *version, const char *asset = "") {
+        const auto *release = find_release(noted, component, version, target, asset);
+        return release ? release->notes_url : "nothing";
+    };
+    check(page(Component::game, "1.0.0") == "https://example.test/v1.0.0" &&
+              page(Component::assets, "1.0.0", "paint") == "https://example.test/paint" &&
+              page(Component::assets, "1.0.0", "cars") == "nothing" &&
+              page(Component::launcher, "1.0.0") == "nothing" &&
+              !find_release(noted, Component::game, "1.0.0", "plan9-mips"),
+          "release page of one version");
+    UpdatePlan offered;
+    check(notes_page(offered).empty(), "no offer, no page");
+    offered.assets = noted.assets;
+    check(notes_page(offered) == "https://example.test/paint", "page of an asset package alone");
+    offered.game = noted.releases[0];
+    check(notes_page(offered) == "https://example.test/v1.0.0", "the game comes first");
     // Launchers up to 0.4.0-beta.3 refuse a feed with another component among
     // the releases, and ignore a member that they do not know.
     const auto payload = format_feed(feed);
