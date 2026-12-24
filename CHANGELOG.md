@@ -79,6 +79,10 @@ or shares your Classic progress if you choose.
   GitHub, whose notes are now generated from the project history. Every
   version in the list, also the one in use, has a **Release notes** button, and
   **All release notes** opens the full history.
+- **Two installations** on one computer no longer take each other's entry in the
+  applications menu. Switched off, setup and Settings leave the entry of another
+  installation alone. Switched on, they say which one it opens now. On Linux the
+  entry also keeps its icon after updates.
 - Vibration and trigger support depend on your controller and its driver.
 
 ## 0.3.0

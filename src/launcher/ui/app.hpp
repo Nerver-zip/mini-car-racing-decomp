@@ -81,7 +81,7 @@ class Pages {
     bool release_notes(Component component, const std::string &version,
                        const std::string &asset = {});
     void location(const char *label, const std::filesystem::path &path);
-    void menu_entry(bool wanted);
+    [[nodiscard]] std::string menu_owner(bool wanted);
 
     Model &model_;
     SDL_Window *window_;
@@ -106,7 +106,6 @@ class Pages {
     std::future<std::vector<std::filesystem::path>> search_;
     bool searched_{};
     std::optional<std::vector<ProfileBackup>> backups_;
-    std::optional<bool> in_menu_;
     platform::Monitors monitors_;
 
     struct Choice {

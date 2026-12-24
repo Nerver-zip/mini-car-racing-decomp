@@ -2,7 +2,9 @@
 
 #include "mcr/platform/files.hpp"
 
+#include <array>
 #include <cstdlib>
+#include <sstream>
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -48,17 +50,60 @@ std::string desktop_entry(const MenuEntry &entry) {
            "\n";
 }
 
-#ifdef _WIN32
-namespace {
-fs::path menu_file(const std::string &, const std::string &name) {
-    PWSTR programs = nullptr;
-    if (SHGetKnownFolderPath(FOLDERID_Programs, 0, nullptr, &programs) != S_OK) {
-        CoTaskMemFree(programs);
-        throw std::runtime_error("the Start menu folder is not available");
+MenuTarget parse_desktop_entry(const std::string &text) {
+    const auto value = [](std::string_view escaped) {
+        std::string result;
+        for (std::size_t i = 0; i < escaped.size(); ++i) {
+            if (escaped[i] != '\\' || i + 1 == escaped.size()) {
+                result += escaped[i];
+                continue;
+            }
+            const char c = escaped[++i];
+            result += c == 's' ? ' ' : c == 'n' ? '\n' : c == 't' ? '\t' : c == 'r' ? '\r' : c;
+        }
+        return result;
+    };
+    // The first word of a command line, without its quoting.
+    const auto program = [](std::string_view command) {
+        std::string result;
+        const bool quoted = command.starts_with('"');
+        for (std::size_t i = quoted; i < command.size(); ++i) {
+            const char c = command[i];
+            if (c == (quoted ? '"' : ' '))
+                break;
+            if (((quoted && c == '\\') || c == '%') && i + 1 < command.size())
+                ++i;
+            result += command[i];
+        }
+        return result;
+    };
+    MenuTarget target;
+    std::istringstream lines(text);
+    bool main_group = false;
+    for (std::string line; std::getline(lines, line);) {
+        if (line.starts_with('['))
+            main_group = line.starts_with("[Desktop Entry]");
+        else if (main_group && line.starts_with("Exec="))
+            target.program = from_utf8(program(value(std::string_view(line).substr(5))));
+        else if (main_group && line.starts_with("Icon="))
+            target.icon = from_utf8(value(std::string_view(line).substr(5)));
     }
-    fs::path result(programs);
+    return target;
+}
+
+#ifdef _WIN32
+fs::path applications_menu() {
+    PWSTR programs = nullptr;
+    fs::path result;
+    if (SHGetKnownFolderPath(FOLDERID_Programs, 0, nullptr, &programs) == S_OK)
+        result = programs;
     CoTaskMemFree(programs);
-    return result / from_utf8(name + ".lnk");
+    return result;
+}
+
+namespace {
+fs::path menu_file(const fs::path &menu, const std::string &, const std::string &name) {
+    return menu / from_utf8(name + ".lnk");
 }
 
 template <typename T> struct Com {
@@ -71,19 +116,22 @@ template <typename T> struct Com {
 };
 void check(HRESULT result) {
     if (FAILED(result))
-        throw std::runtime_error("the Start menu shortcut could not be written");
+        throw std::runtime_error("the Start menu shortcut could not be used");
 }
+struct ComSession {
+    HRESULT initialized{CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED)};
+    ComSession() = default;
+    ComSession(const ComSession &) = delete;
+    ComSession &operator=(const ComSession &) = delete;
+    ~ComSession() {
+        if (SUCCEEDED(initialized))
+            CoUninitialize();
+    }
+};
 } // namespace
 
-void add_menu_entry(const MenuEntry &entry) {
-    const HRESULT initialized = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    struct Uninitialize {
-        bool wanted;
-        ~Uninitialize() {
-            if (wanted)
-                CoUninitialize();
-        }
-    } guard{SUCCEEDED(initialized)};
+void add_menu_entry(const fs::path &menu, const MenuEntry &entry) {
+    const ComSession session;
     Com<IShellLinkW> link;
     check(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_IShellLinkW,
                            reinterpret_cast<void **>(&link.object)));
@@ -92,41 +140,70 @@ void add_menu_entry(const MenuEntry &entry) {
     check(link->SetDescription(from_utf8(entry.comment).c_str()));
     Com<IPersistFile> file;
     check(link->QueryInterface(IID_IPersistFile, reinterpret_cast<void **>(&file.object)));
-    check(file->Save(menu_file(entry.key, entry.name).c_str(), TRUE));
+    fs::create_directories(menu);
+    check(file->Save(menu_file(menu, entry.key, entry.name).c_str(), TRUE));
+}
+
+std::optional<MenuTarget> read_menu_entry(const fs::path &menu, const std::string &key,
+                                          const std::string &name) {
+    const auto path = menu_file(menu, key, name);
+    std::error_code error;
+    if (menu.empty() || !fs::exists(path, error))
+        return std::nullopt;
+    MenuTarget target;
+    try {
+        const ComSession session;
+        Com<IShellLinkW> link;
+        check(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_IShellLinkW,
+                               reinterpret_cast<void **>(&link.object)));
+        Com<IPersistFile> file;
+        check(link->QueryInterface(IID_IPersistFile, reinterpret_cast<void **>(&file.object)));
+        check(file->Load(path.c_str(), STGM_READ));
+        std::array<wchar_t, 32768> program{};
+        check(
+            link->GetPath(program.data(), static_cast<int>(program.size()), nullptr, SLGP_RAWPATH));
+        target.program = program.data();
+    } catch (const std::runtime_error &) {
+        // It exists, but what it opens is not known.
+    }
+    return target;
 }
 #else
-namespace {
-fs::path menu_file(const std::string &key, const std::string &) {
-    fs::path base;
+fs::path applications_menu() {
     if (const char *data = std::getenv("XDG_DATA_HOME"); data && *data == '/')
-        base = data;
-    else if (const char *home = std::getenv("HOME"); home && *home == '/')
-        base = fs::path(home) / ".local" / "share";
-    else
-        throw std::runtime_error("the applications menu folder is not known");
-    return base / "applications" / (key + ".desktop");
+        return fs::path(data) / "applications";
+    if (const char *home = std::getenv("HOME"); home && *home == '/')
+        return fs::path(home) / ".local" / "share" / "applications";
+    return {};
+}
+
+namespace {
+fs::path menu_file(const fs::path &menu, const std::string &key, const std::string &) {
+    return menu / (key + ".desktop");
 }
 } // namespace
 
-void add_menu_entry(const MenuEntry &entry) {
-    const auto file = menu_file(entry.key, entry.name);
-    fs::create_directories(file.parent_path());
-    write_durable(file, std::string_view(desktop_entry(entry)));
+void add_menu_entry(const fs::path &menu, const MenuEntry &entry) {
+    fs::create_directories(menu);
+    write_durable(menu_file(menu, entry.key, entry.name), std::string_view(desktop_entry(entry)));
+}
+
+std::optional<MenuTarget> read_menu_entry(const fs::path &menu, const std::string &key,
+                                          const std::string &name) {
+    const auto path = menu_file(menu, key, name);
+    std::error_code error;
+    // A link that leads nowhere is an entry too.
+    if (menu.empty() || !fs::exists(fs::symlink_status(path, error)))
+        return std::nullopt;
+    const auto text = read_text(path, 1U << 20U);
+    return text ? parse_desktop_entry(*text) : MenuTarget{};
 }
 #endif
 
-void remove_menu_entry(const std::string &key, const std::string &name) {
+void remove_menu_entry(const fs::path &menu, const std::string &key, const std::string &name) {
     std::error_code error;
-    fs::remove(menu_file(key, name), error);
-}
-
-bool has_menu_entry(const std::string &key, const std::string &name) {
-    try {
-        std::error_code error;
-        return fs::exists(menu_file(key, name), error);
-    } catch (const std::runtime_error &) {
-        return false;
-    }
+    if (!menu.empty())
+        fs::remove(menu_file(menu, key, name), error);
 }
 
 } // namespace mcr::platform

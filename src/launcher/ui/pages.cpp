@@ -6,7 +6,6 @@
 #include "mcr/core/version.hpp"
 #include "mcr/hd/screen.hpp"
 #include "mcr/launcher/version.hpp"
-#include "mcr/platform/desktop.hpp"
 #include "mcr/platform/files.hpp"
 
 #include "imgui_stdlib.h"
@@ -23,9 +22,6 @@ namespace mcr::launcher::ui {
 namespace fs = std::filesystem;
 
 namespace {
-
-constexpr const char *menu_key = "mini-car-racing-launcher";
-constexpr const char *menu_name = "Mini Car Racing";
 
 std::string size_text(render::Extent size) {
     return std::to_string(size.width) + " x " + std::to_string(size.height);
@@ -233,24 +229,15 @@ void Pages::location(const char *label, const fs::path &path) {
     ImGui::PopID();
 }
 
-void Pages::menu_entry(bool wanted) {
-    try {
-        if (!wanted) {
-            platform::remove_menu_entry(menu_key, menu_name);
-        } else if (model_.installation()) {
-            const auto &installation = *model_.installation();
-            const auto &root = installation.paths().root;
-            platform::add_menu_entry(
-                {menu_key, menu_name, "Toy-car racing with your own Asphalt Duell disc",
-                 entry_point(root),
-                 installation.directory(Component::launcher,
-                                        installation.record().launcher.active) /
-                     "mini-car-racing.png"});
-        }
-    } catch (const std::exception &error) {
-        model_.log(error.what());
-    }
-    in_menu_.reset();
+// Says what else the menu entry opens, before it is taken over.
+std::string Pages::menu_owner(bool wanted) {
+    const auto &menu = model_.menu_state();
+    if (!menu.other)
+        return {};
+    const auto where = menu.other_root.empty() ? "something else"
+                                               : "the game in " + platform::utf8(menu.other_root);
+    return wanted ? "It opens " + where + " now and will open this installation instead."
+                  : "The entry that is there opens " + where + " and stays.";
 }
 
 // ---- frame
@@ -371,7 +358,7 @@ void Pages::rail(ImVec2 size, bool compact) {
             confirm_.clear();
             dialog_problem_.clear();
             backups_.reset();
-            in_menu_.reset();
+            model_.recheck_menu();
             refresh_monitors();
         }
     }
@@ -1098,11 +1085,10 @@ void Pages::settings_page() {
     if (model_.update_state() != UpdateState::unavailable)
         (void)toggle("Look for updates when this window opens", &settings.check_on_start,
                      "One request to the update server. Nothing is installed without your choice.");
-    if (!in_menu_)
-        in_menu_ = platform::has_menu_entry(menu_key, menu_name);
-    bool listed = *in_menu_;
-    if (toggle("Show in the applications menu", &listed))
-        menu_entry(listed);
+    bool listed = model_.menu_state().ours;
+    const auto owner = menu_owner(true);
+    if (toggle("Show in the applications menu", &listed, owner.empty() ? nullptr : owner.c_str()))
+        model_.show_in_menu(listed);
     if (!(settings == before))
         model_.save_settings();
     subtitle("About");
@@ -1133,13 +1119,15 @@ void Pages::setup() {
         paragraph("Keep the \"data\" folder in there: it holds the game's own copy.", c.muted);
         notice();
         ImGui::Dummy({0, px(8)});
-        if (toggle("Add to the applications menu", &add_to_menu_))
+        const auto owner = menu_owner(add_to_menu_);
+        if (toggle("Add to the applications menu", &add_to_menu_,
+                   owner.empty() ? nullptr : owner.c_str()))
             focus_ = false;
         ImGui::Dummy({0, px(8)});
         if (std::exchange(focus_, false))
             ImGui::SetKeyboardFocusHere();
         if (button("Start Mini Car Racing", Kind::primary)) {
-            menu_entry(add_to_menu_);
+            model_.show_in_menu(add_to_menu_);
             model_.leave_for_installed();
         }
         return;

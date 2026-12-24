@@ -11,6 +11,7 @@
 #include "mcr/launcher/bundle.hpp"
 #include "mcr/launcher/http.hpp"
 #include "mcr/launcher/version.hpp"
+#include "mcr/platform/desktop.hpp"
 #include "mcr/platform/file_lock.hpp"
 #include "mcr/platform/files.hpp"
 #include "mcr/platform/process.hpp"
@@ -250,6 +251,7 @@ int run(const Arguments &arguments) {
     Environment environment;
     environment.user_dir = user_dir;
     environment.launcher_version = launcher_version();
+    environment.menu = platform::applications_menu();
     environment.now = [] {
         return std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
     };

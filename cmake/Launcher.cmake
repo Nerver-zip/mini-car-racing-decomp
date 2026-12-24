@@ -47,7 +47,8 @@ add_library(mcr_launcher_core STATIC
   src/launcher/setup.cpp
   src/launcher/trust.cpp
   src/launcher/updater.cpp
-  src/launcher/version.cpp)
+  src/launcher/version.cpp
+  src/platform/desktop.cpp)
 target_include_directories(mcr_launcher_core SYSTEM PRIVATE third_party)
 target_include_directories(mcr_launcher_core PRIVATE "${CMAKE_BINARY_DIR}/generated")
 set_property(SOURCE src/launcher/version.cpp PROPERTY COMPILE_DEFINITIONS
@@ -56,6 +57,9 @@ set_property(SOURCE src/launcher/version.cpp PROPERTY COMPILE_DEFINITIONS
 find_package(Threads REQUIRED)
 target_link_libraries(mcr_launcher_core
   PUBLIC mcr_core Threads::Threads PRIVATE mcr_original_resources mcr_miniz mcr_monocypher)
+if(WIN32)
+  target_link_libraries(mcr_launcher_core PRIVATE shell32 ole32 uuid) # Start menu shortcuts
+endif()
 mcr_enable_warnings(mcr_launcher_core)
 
 # The stable entry point and, with packages appended, the setup program.
@@ -114,7 +118,6 @@ extern const std::size_t medium_size, semibold_size, condensed_size, display_siz
     src/launcher/ui/main.cpp
     src/launcher/ui/pages.cpp
     src/launcher/ui/theme.cpp
-    src/platform/desktop.cpp
     "${CMAKE_BINARY_DIR}/generated/mcr_fonts.cpp")
   target_include_directories(mini-car-racing-launcher PRIVATE "${CMAKE_BINARY_DIR}/generated")
   target_link_libraries(mini-car-racing-launcher
@@ -122,6 +125,6 @@ extern const std::size_t medium_size, semibold_size, condensed_size, display_siz
   mcr_enable_warnings(mini-car-racing-launcher)
   if(WIN32)
     set_target_properties(mini-car-racing-launcher PROPERTIES WIN32_EXECUTABLE ON)
-    target_link_libraries(mini-car-racing-launcher PRIVATE shell32 ole32 uuid)
+    target_link_libraries(mini-car-racing-launcher PRIVATE shell32)
   endif()
 endif()
