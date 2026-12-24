@@ -11,6 +11,13 @@ tags:
 
 # Project handoff
 
+**Two release checks are ready for review.** Cars were not darkened in shade with
+*Enhanced texture filtering*; the shader is fixed ([car shade](../analysis/evidence/CAR-SHADE.md)).
+The booster jump of the first Moon race, which turns the car over and can cost a
+checkpoint, is the same in the original and was left alone
+([Moon jump](../analysis/evidence/MOON-JUMP-PROGRESS.md)). A message for a missed
+checkpoint in Enhanced would be a new feature and is the owner's decision.
+
 **MCRE-04 (Driver Statistics) is ready for review**, stacked on the Championship Tour.
 *Stats* in the Enhanced main menu shows the career and personal bests of every
 driver, in all modes and over the LAN. A race is only read, once for each confirmed tick, and no

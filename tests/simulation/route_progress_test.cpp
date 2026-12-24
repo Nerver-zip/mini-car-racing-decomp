@@ -327,6 +327,23 @@ void places() {
     cars[0].cross_all({6, 9, 0});
     REQUIRE((rank() == std::array<std::size_t, 3>{0, 1, 2}));
     REQUIRE(cars[2].state().laps_started == 0 && cars[0].state().laps_started == 1);
+
+    // The booster jump of the first Moon race: the leader flies past the end of
+    // checkpoint 1's line and lands beyond it. It falls back while nobody passes
+    // it on the road, and has its place again once it drives back over the line,
+    // in whichever direction, and on.
+    for (auto& car : cars) car = Driver{};
+    cars[0].cross_all({0, 1, 2, 5});
+    cars[1].cross_all({0, 1});
+    cars[2].cross_all({0});
+    REQUIRE((rank() == std::array<std::size_t, 3>{0, 1, 2}));
+    cars[1].cross_all({2, 3});
+    cars[2].cross_all({1, 2, 3, 4});
+    REQUIRE((rank() == std::array<std::size_t, 3>{2, 1, 0}));
+    cars[0].cross(3, false);
+    REQUIRE(cars[0].state().checkpoint_progress == 1);
+    cars[0].cross(5);
+    REQUIRE((rank() == std::array<std::size_t, 3>{0, 2, 1}));
 }
 } // namespace
 

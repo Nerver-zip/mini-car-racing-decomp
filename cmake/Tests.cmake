@@ -80,6 +80,7 @@ if(NOT WIN32)
     PASS_REGULAR_EXPRESSION "arithmetic 038a607b89472361\n")
 endif()
 mcr_unit_test(simulation/extended mcr_vehicle_simulation)
+mcr_unit_test(simulation/flight_attitude mcr_vehicle_simulation)
 mcr_unit_test(simulation/route_progress mcr_vehicle_simulation)
 add_test(NAME simulation-math-imports
   COMMAND "${CMAKE_COMMAND}" -DNM=${CMAKE_NM}
@@ -455,6 +456,8 @@ add_executable(mcr_versus_grid_shadow analysis/qa_harness/versus_grid_shadow.cpp
 target_link_libraries(mcr_versus_grid_shadow PRIVATE mcr_vehicle_simulation mcr_vehicle_render_data)
 add_executable(mcr_versus_tracks analysis/qa_harness/versus_tracks.cpp)
 target_link_libraries(mcr_versus_tracks PRIVATE mcr_race_session)
+add_executable(mcr_moon_race analysis/qa_harness/moon_race.cpp)
+target_link_libraries(mcr_moon_race PRIVATE mcr_race_session)
 add_executable(mcr_versus_replay analysis/qa_harness/versus_replay.cpp)
 target_link_libraries(mcr_versus_replay PRIVATE mcr_vehicle_simulation mcr_vehicle_render_data)
 add_executable(mcr_pool_oracle analysis/qa_harness/pool_oracle.cpp)
