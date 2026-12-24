@@ -47,9 +47,9 @@ vec4 cubic(sampler2D t, vec2 uv, float b, float c) {
     for (int j = 0; j < 4; ++j)
         for (int i = 0; i < 4; ++i) {
             ivec2 at = base + ivec2(i - 1, j - 1);
-            // Car art wraps like the original address mask, everything else ends.
-            at = uMode == 4 ? at & top : part ? clamp(at, bounds.xy, bounds.zw)
-                                              : clamp(at, ivec2(0), top);
+            // No wrapping: the course mask is read here for car faces too. Their art
+            // repeats through its sampler, in enlarged().
+            at = part ? clamp(at, bounds.xy, bounds.zw) : clamp(at, ivec2(0), top);
             sum += texelFetch(t, at, 0) * wx[i] * wy[j];
         }
     return sum;

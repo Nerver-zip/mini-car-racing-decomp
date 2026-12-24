@@ -380,6 +380,56 @@ int main() {
         CHECK(frame[40U * 640U + 318U] == 0U);
     }
 
+    // The shortcut warning of Enhanced has two lines in the place of Wrong Way.
+    {
+        const auto red = hud_rgb565(255, 0, 0);
+        TimeTrialHudSprites sprites;
+        sprites.wrong_way_banner = solid(4U, 3U);
+        sprites.false_start_banner = solid(4U, 3U);
+        sprites.shortcut_banner = ShortcutBanner{solid(40U, 3U), solid(20U, 3U)};
+        TimeTrialHudState state;
+        state.wrong_way_banner_visible = state.shortcut_banner_visible = true;
+        const auto at = [&](std::size_t x, std::size_t y) {
+            std::vector<std::uint16_t> frame(640U * 480U, 0U);
+            draw_time_trial_hud(frame, 640U, 480U, sprites, state, nullptr);
+            return frame[y * 640U + x];
+        };
+        CHECK(at(300U, 40U) == red && at(299U, 40U) == 0U && at(339U, 42U) == red);
+        CHECK(at(310U, 45U) == red && at(309U, 45U) == 0U && at(318U, 43U) == 0U);
+        state.false_start_banner_visible = true;
+        CHECK(at(300U, 40U) == 0U && at(256U, 40U) == red);
+        state.false_start_banner_visible = false;
+        sprites.shortcut_banner.reset(); // without the letters Wrong Way stays
+        CHECK(at(318U, 40U) == red && at(300U, 40U) == 0U);
+
+        FunBannerSprites banners;
+        banners.wrong_way = solid(4U, 3U);
+        banners.last_lap = solid(4U, 3U);
+        banners.illegal_shortcut = ShortcutBanner{solid(40U, 3U), solid(20U, 3U)};
+        FunBannerState race{};
+        race.race_tick = 61;
+        race.wrong_way = race.illegal_shortcut = true;
+        race.last_lap_ticks = 180;
+        const auto view = [&](std::size_t x, std::size_t y, const RaceHudLayout &layout) {
+            std::vector<std::uint16_t> frame(640U * 480U, 0U);
+            hud_draw_fun_banners(frame, 640U, 480U, banners, race, layout);
+            return frame[y * 640U + x];
+        };
+        const RaceHudLayout whole{};
+        CHECK(view(300U, 40U, whole) == red && view(310U, 45U, whole) == red &&
+              view(309U, 45U, whole) == 0U);
+        CHECK(view(318U, 50U, whole) == red); // the next message is below both
+        const auto lower = race_hud_layout({320, 240, 320, 240, 0, 240, 3, 4}, 0);
+        CHECK(view(static_cast<std::size_t>(lower.center_x) - 20U,
+                   static_cast<std::size_t>(lower.banner_y), lower) == red);
+        race.race_tick = 1; // the dark half of a blink
+        CHECK(view(300U, 40U, whole) == 0U && view(318U, 40U, whole) == 0U);
+        race.race_tick = 61;
+        race.illegal_shortcut = false;
+        CHECK(view(318U, 40U, whole) == red && view(300U, 40U, whole) == 0U &&
+              view(318U, 45U, whole) == red);
+    }
+
     // FUN_004142e0 sets object+0x2d0 for any positive body span that survives
     // the visibility mask; a single visible span suppresses the arrow.
     CHECK(hidden_vehicle_arrow_should_draw(0U, true));

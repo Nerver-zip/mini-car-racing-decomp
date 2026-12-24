@@ -11,6 +11,15 @@ tags:
 
 # Project handoff
 
+**Two release checks and a message are ready for review.** Cars were not darkened in shade with
+*Enhanced texture filtering*; the shader is fixed ([car shade](../analysis/evidence/CAR-SHADE.md)).
+The booster jump of the first Moon race, which turns the car over and can cost a
+checkpoint, is the same in the original and was left alone
+([Moon jump](../analysis/evidence/MOON-JUMP-PROGRESS.md)). Instead, Enhanced now tells a
+driver who has missed a checkpoint: *Illegal Shortcut! Go Back!*, on every course and in
+every mode with checkpoints, behind the feature `shortcut-warning`
+([rule and checks](SHORTCUT-WARNING.md)). It only reads the race.
+
 **MCRE-04 (Driver Statistics) is ready for review**, stacked on the Championship Tour.
 *Stats* in the Enhanced main menu shows the career and personal bests of every
 driver, in all modes and over the LAN. A race is only read, once for each confirmed tick, and no

@@ -32,6 +32,17 @@ struct HudSprite {
     std::uint32_t height{};
     std::vector<std::uint8_t> coverage;
     ArtId art{};
+    // A sprite put together from others has no `art` of its own. It names the
+    // leaning strips that it took: `left` is the edge at the height of row 0,
+    // and each row lies `lean` columns further left. In this sprite a strip is
+    // moved by `shift_x` and `shift_y`.
+    struct Slice {
+        ArtId art{};
+        float left{}, top{}, width{}, height{};
+        float shift_x{}, shift_y{};
+        float lean{};
+    };
+    std::vector<Slice> slices{};
 };
 
 // Palette run-coded HUD image of type 1 (DAT 227 is the 640x20 status strip),

@@ -49,6 +49,7 @@ add_library(mcr_core STATIC
   src/formats/asphalt_duell_course.cpp
   src/app/frontend_scene.cpp
   src/formats/asphalt_duell_frontend_image.cpp
+  src/render/shortcut_banner.cpp
   src/render/visual_source.cpp
   src/formats/asphalt_duell_bm15_sprite_bank.cpp
   src/formats/asphalt_duell_destruction_mesh.cpp
@@ -129,7 +130,8 @@ target_compile_features(mcr_vehicle_simulation PUBLIC cxx_std_20)
 # Menu-to-race state and result publication. No window or input backend.
 add_library(mcr_race_session STATIC src/app/race_session.cpp src/app/lan_race.cpp src/lan/checkpoint.cpp src/app/championship_session.cpp
   src/app/championship_ending.cpp src/app/championship_tour.cpp src/app/championship_tour_store.cpp
-  src/app/driver_recorder.cpp src/app/driver_stats_store.cpp src/app/race_stats.cpp src/app/stats_keeper.cpp)
+  src/app/driver_recorder.cpp src/app/driver_stats_store.cpp src/app/race_stats.cpp src/app/stats_keeper.cpp
+  src/app/shortcut_warning.cpp)
 target_link_libraries(mcr_race_session PUBLIC mcr_vehicle_simulation)
 target_include_directories(mcr_race_session SYSTEM PRIVATE third_party)
 mcr_enable_warnings(mcr_race_session)

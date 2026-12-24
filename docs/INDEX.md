@@ -116,6 +116,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [formats/NATIVE-LAN.md](../formats/NATIVE-LAN.md) | Native LAN frames, compatibility, game commands and result agreement. |
 | [formats/CHAMPIONSHIP-TOUR-SAVE.md](../formats/CHAMPIONSHIP-TOUR-SAVE.md) | `ChampionshipTour.json`: fields, checks, drivers, damaged and newer files. |
 | [formats/DRIVER-STATISTICS-SAVE.md](../formats/DRIVER-STATISTICS-SAVE.md) | `DriverStats.json`: fields, limits, checks, writing, damaged and newer files. |
+| [SHORTCUT-WARNING.md](SHORTCUT-WARNING.md) | The *Illegal Shortcut!* message of Enhanced: when it is shown, the rule, checks on every course and limits. |
 | [DRIVER-STATISTICS-REFERENCE.md](DRIVER-STATISTICS-REFERENCE.md) | Definition of every statistic: meaning, unit, source, modes, how it adds up, exceptions and limits. |
 | [formats/DATFILE.md](../formats/DATFILE.md) | `datfile.dat` index specification. |
 | [formats/ASPHALT-DUELL-AUDIO.md](../formats/ASPHALT-DUELL-AUDIO.md) | DirectSound PCM formats and native decoder boundary. |
@@ -207,6 +208,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/FRONTEND-NETWORK.md](../analysis/evidence/FRONTEND-NETWORK.md) | Network sessions, lobby, options and in-race panels with native DirectPlay on loopback, and the sandbox option. |
 | [analysis/evidence/FRONTEND-BUTTON-PRESS.md](../analysis/evidence/FRONTEND-BUTTON-PRESS.md) | Button hover, held and release behaviour on the main menu, activation on release and pressed art. |
 | [analysis/evidence/FRONTEND-CAR-GRAPHICS.md](../analysis/evidence/FRONTEND-CAR-GRAPHICS.md) | What the Car Graphics and realistic car shadow settings change in the original, the Time Trial overrides, the native 2x2 path and the comparison. | `evidence` | `current` |
+| [analysis/evidence/CAR-SHADE.md](../analysis/evidence/CAR-SHADE.md) | How the original darkens cars under bridges, and the Enhanced texture filtering defect that lost it. |
 | [analysis/evidence/FRONTEND-EMBLEM.md](../analysis/evidence/FRONTEND-EMBLEM.md) | Driver emblem click handler, cycle, collision rule, persistence and car paint. |
 | [analysis/evidence/FRONTEND-GHOST.md](../analysis/evidence/FRONTEND-GHOST.md) | Time Trial ghost car recording, lifetime, playback, destruction handling and drawing, with the native comparison. |
 | [analysis/evidence/FRONTEND-POSTRACE.md](../analysis/evidence/FRONTEND-POSTRACE.md) | Post-race screens, two-button pause, Load Championship, garage hover text and player 3/4 emblems. |
@@ -265,6 +267,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/MCR-10-ORIGINAL-CAMERA.md](../analysis/evidence/MCR-10-ORIGINAL-CAMERA.md) | Pinned-binary camera path, C2 numeric transform, bounded static-background pixel comparison, native helper integration, and unresolved full camera parity. |
 | [analysis/evidence/MCR-07-TRACK-INVENTORY.md](../analysis/evidence/MCR-07-TRACK-INVENTORY.md) | Static selector-table candidate matrix and per-resource evidence coverage; full UI inventory remains open. |
 | [analysis/evidence/ROUTE-PROGRESS.md](../analysis/evidence/ROUTE-PROGRESS.md) | What counts as a lap after jumps and shortcuts, what raises "Wrong Way", the case matrix and the instruction differential on all courses. |
+| [analysis/evidence/MOON-JUMP-PROGRESS.md](../analysis/evidence/MOON-JUMP-PROGRESS.md) | The booster jump of the first Moon race: rotation, landing and the lost place, compared tick by tick with the original, with a reproduction matrix and the reasons for changing nothing. |
 | [analysis/evidence/MCR-15-DIRECTION.md](../analysis/evidence/MCR-15-DIRECTION.md) | Versus warning history, prepared turn and three-lap coverage. |
 | [analysis/evidence/MCR-15-SETUP.md](../analysis/evidence/MCR-15-SETUP.md) | Championship entry, roster and course schedule evidence. |
 | [analysis/evidence/MCR-15-ACCOUNTING.md](../analysis/evidence/MCR-15-ACCOUNTING.md) | Championship award and qualification investigation. |

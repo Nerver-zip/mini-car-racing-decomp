@@ -213,6 +213,7 @@ void places() {
 }
 
 void hud() {
+    const auto near = [](double a, double b) { return std::abs(a - b) < 1e-5; };
     hd::HudTape tape;
     tape.width = 840;
     using render::HudPlace;
@@ -236,6 +237,21 @@ void hud() {
           "black pixels of an opaque tile cover what is below");
     hd::hud_copy_tile(tape, 640, 480, tile, 161, 462, true);
     check(tape.steps.size() == 2U && !tape.steps[1].opaque, "black pixels of a keyed tile are clear");
+
+    // A sprite put together from slices of others draws those.
+    tape.steps.clear();
+    tape.view = {0, 0, 640, 460, 20, 460, 0, 1};
+    hud_place(tape, HudPlace::center);
+    formats::HudSprite line;
+    line.width = 60, line.height = 24;
+    line.slices = {{{240, 0}, 31, 3, 7, 21, 5, -1, 1.0F / 3}, {{247, 0}, 47, 0, 27, 24, 9, 0, 1.0F / 3}};
+    hd::hud_draw_sprite(tape, 640, 480, 200, 40, line, 255, 0, 0);
+    check(tape.steps.size() == 2U && tape.steps[1].art == formats::ArtId{247, 0}, "a step for every slice");
+    const auto &slice = tape.steps[0];
+    check(near(slice.x, 100 + 200 + 31 - 1 + 5) && slice.y == 42 && slice.width == 7 && slice.height == 21 &&
+              near(slice.lean, 7) && near(slice.source[0], 30) && slice.source[1] == 3 &&
+              slice.color[0] == 1.0F && slice.color[1] == 0.0F,
+          "the place of a slice");
 }
 
 } // namespace

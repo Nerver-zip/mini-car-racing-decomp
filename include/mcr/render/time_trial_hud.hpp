@@ -5,6 +5,7 @@
 #include "mcr/formats/asphalt_duell_texture_bank.hpp"
 
 #include "mcr/render/race_viewport.hpp"
+#include "mcr/render/shortcut_banner.hpp"
 
 #include <algorithm>
 #include <array>
@@ -353,6 +354,7 @@ struct FunBannerSprites {
     std::optional<formats::HudSprite> false_start{};   // DAT 240
     std::optional<formats::HudSprite> lapping_bonus{}; // DAT 237
     std::optional<formats::HudSprite> cash{};          // DAT 238
+    std::optional<ShortcutBanner> illegal_shortcut{};  // Enhanced only
 };
 
 struct FunBannerState {
@@ -367,6 +369,7 @@ struct FunBannerState {
     bool false_start{};
     int lapping_bonus_ticks{};
     int cash_ticks{};
+    bool illegal_shortcut{}; // Enhanced only: in place of Wrong Way
 };
 
 // FUN_0043d5a0 draws the single-view Fun and Versus event banners centered
@@ -428,7 +431,12 @@ void hud_draw_fun_banners(Canvas& pixels,
         y_offset += step;
         return true;
     };
-    if (state.wrong_way && sprites.wrong_way && !blink(*sprites.wrong_way)) return;
+    if (state.illegal_shortcut && sprites.illegal_shortcut) {
+        for (const auto& line : *sprites.illegal_shortcut)
+            if (!blink(line)) return;
+    } else if (state.wrong_way && sprites.wrong_way && !blink(*sprites.wrong_way)) {
+        return;
+    }
     if (state.last_lap_ticks > 0 && sprites.last_lap && !blink(*sprites.last_lap)) return;
     if (state.false_start && sprites.false_start && !blink(*sprites.false_start)) return;
     // FUN_0043d5a0 (0x43d954..0x43da15): Lapping Bonus (DAT 237) sits between
@@ -570,6 +578,7 @@ struct TimeTrialHudSprites {
     std::optional<formats::HudSprite> colon;          // DAT 223
     std::optional<formats::HudSprite> false_start_banner;  // DAT 240 (English)
     std::optional<formats::HudSprite> wrong_way_banner;    // DAT 235 (English)
+    std::optional<ShortcutBanner> shortcut_banner;         // Enhanced only
     std::array<std::optional<formats::HudSprite>, 10U> big_digits{};   // 198..207
     std::array<std::optional<formats::HudSprite>, 10U> small_digits{}; // 208..217
     std::optional<formats::HudImage> status_strip;    // DAT 227
@@ -590,6 +599,7 @@ struct TimeTrialHudState {
     std::uint16_t ordinal_color565{};
     bool false_start_banner_visible{};
     bool wrong_way_banner_visible{};
+    bool shortcut_banner_visible{}; // Enhanced only: in place of Wrong Way
     bool lap_visible{true};
 };
 
@@ -642,8 +652,16 @@ void draw_time_trial_hud(Canvas& pixels,
         hud_draw_sprite(pixels, width, height, 256, 40,
                         *sprites.false_start_banner, 255, 0, 0);
     }
-    if (!state.false_start_banner_visible && state.wrong_way_banner_visible &&
-        sprites.wrong_way_banner) {
+    if (!state.false_start_banner_visible && state.shortcut_banner_visible &&
+        sprites.shortcut_banner) {
+        long y = 40;
+        for (const auto& line : *sprites.shortcut_banner) {
+            const long x = (static_cast<long>(width) - static_cast<long>(line.width)) / 2;
+            hud_draw_sprite(pixels, width, height, x, y, line, 255, 0, 0);
+            y += static_cast<long>(line.height) + 2;
+        }
+    } else if (!state.false_start_banner_visible && state.wrong_way_banner_visible &&
+               sprites.wrong_way_banner) {
         // Position and colour follow the existing race-message presentation.
         const long x = (static_cast<long>(width) -
                         static_cast<long>(sprites.wrong_way_banner->width)) / 2;

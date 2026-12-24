@@ -1876,6 +1876,22 @@ that window and with the generated art in `DIR`. To send the same scenario to th
 original game, run `mcr_frontend_walk_original.py NAME=CAPTURES`. It understands
 clicks, keys and the `press`, `move` and `release` of held buttons.
 
+### The Moon jump
+
+`python3 -m analysis.qa_harness.moon_jump` plays whole Championship races on course 35
+from recorded keys, records all eight cars in the original and compares every tick
+(`keys`, `capture`, `check`, `story`). `matrix` varies the jump in the port, and
+`attitude` compares the flight with the original's instructions. See
+[MOON-JUMP-PROGRESS](../analysis/evidence/MOON-JUMP-PROGRESS.md#reproduce).
+
+### Shortcuts
+
+`mcr_shortcut_drives DAT [COURSE...]` checks the [shortcut warning](SHORTCUT-WARNING.md)
+of Enhanced with real cars. Eight computer cars race three laps, then one car leaves the
+road at 12 places of a lap towards 24 others and drives back if it is told to. It exits
+with 1 after a wrong message. `enhanced_graphics game warning,...` starts the game with
+the message. Without that name the picture comparisons leave it out.
+
 ### Frame times
 
 With `MCR_QA_FRAME_TIMES=1` a race reports its frame times when it ends:

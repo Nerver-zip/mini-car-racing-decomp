@@ -34,6 +34,9 @@ void OriginalDrive::update_session(const simulation::TimeTrialSession &session) 
     drive.hud.wrong_way_banner_visible =
         session.driver().wrong_way() &&
         render::false_start_banner_visible_for(session.countdown_timer() - 2);
+    drive.hud.shortcut_banner_visible =
+        shortcuts && shortcuts->visible(0) &&
+        render::false_start_banner_visible_for(session.countdown_timer() - 2);
     drive.hud.false_start_banner_visible =
         session.driver().false_start && render::false_start_banner_visible_for(
                                             // Race tick as sampled: the drawn frame is two

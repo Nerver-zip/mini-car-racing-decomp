@@ -25,6 +25,7 @@ later, both choices run the same game. The launcher remembers your choice.
 | Picture | The original 640x480 picture | [Sharper and wider](GRAPHICS.md), or the original look |
 | Championship | The original | The original and the [Championship Tour](CHAMPIONSHIP-TOUR.md) |
 | Statistics | None | [Career and personal bests](DRIVER-STATISTICS.md) of each driver |
+| Shortcuts that do not count | You are not told | [*Illegal Shortcut! Go Back!*](SHORTCUT-WARNING.md) on the screen |
 | Keyboard and mouse | Original game controls | Same controls |
 | Game controllers | Launcher only | Optional in menus and races |
 | Starting the game directly | Default | Add `--experience enhanced` |

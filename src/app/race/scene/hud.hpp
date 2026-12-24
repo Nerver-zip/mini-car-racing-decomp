@@ -36,6 +36,7 @@ struct HudState {
     int explosion_age{-1};
     bool false_start_banner_visible{};
     bool wrong_way_banner_visible{};
+    bool shortcut_banner_visible{}; // Enhanced only
     bool display_destroyed{};
     simulation::OriginalVehicleState frozen_state;
     std::optional<formats::HudSprite> false_start_banner; // resource 240
@@ -43,6 +44,7 @@ struct HudState {
     std::optional<formats::HudSprite> last_lap_banner;
     std::optional<formats::HudSprite> cash_banner;
     std::optional<formats::HudSprite> wrong_way_banner; // resource 235
+    std::optional<render::ShortcutBanner> shortcut_banner; // Enhanced only
     int lap{1};
     int time_centis{};
     int health{};

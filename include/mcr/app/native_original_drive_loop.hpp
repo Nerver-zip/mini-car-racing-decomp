@@ -34,6 +34,7 @@ class SdlGamepads;
 namespace mcr::app {
 
 class RaceStats;
+class ShortcutWarnings;
 
 enum class NativeDrivePauseChoice {
     resume,
@@ -144,6 +145,7 @@ struct NativeOriginalDriveLoopOptions {
     platform::SdlGamepads *gamepads{};
     FrontendRaceRecord *network_race{}; // borrowed for one network match
     RaceStats *stats{}; // borrowed; sees every confirmed tick once
+    ShortcutWarnings *shortcuts{}; // the same, null while the feature is off
     // The standalone viewer owns diagnostic shortcuts and a live title.
     // Menu races reserve the keyboard for driver bindings and pause.
     bool frontend_session{};

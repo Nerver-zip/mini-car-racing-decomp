@@ -33,6 +33,7 @@ struct ChampionshipDriverViewState {
     int explosion_age{-1};
     std::uint8_t lamps{};
     bool wrong_way{};
+    bool illegal_shortcut{}; // Enhanced only
     bool false_start{};
     bool display_destroyed{};
     std::array<std::int32_t, 3U> front_ids{-1, -1, -1};

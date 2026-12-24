@@ -107,7 +107,7 @@ class DriveLoop {
     void advance_frame(FrameTime frame_time);
     [[nodiscard]] bool step_once(simulation::OriginalVehicleInput input);
     void update_trial(const simulation::OriginalVehicleInput &input);
-    void observe_statistics();
+    void observe_tick();
     NativeOriginalDriveLoopExit run_network();
     void sample_offline_grid(simulation::OriginalVehicleInput &input);
     void start_versus();

@@ -95,6 +95,9 @@ void load_race_hud(DriveScene &drive) {
             hud.cash_banner = letters(238U, "Cash banner");
             hud.wrong_way_banner = letters(235U, "HUD banner");
             hud.false_start_banner = letters(240U, "HUD banner");
+            if (viewer.options.runtime.effective[Feature::shortcut_warning])
+                hud.shortcut_banner = render::compose_shortcut_banner(
+                    [&](std::uint16_t word) { return letters(word, "HUD banner"); });
             try {
                 destruction.particle_textures = formats::decode_texture_bank(
                     viewer.dat.read(138U, 16384U, "particle textures"));
@@ -209,6 +212,7 @@ HudFrame make_hud_frame(DriveScene &drive, const simulation::OriginalVehicleStat
                   << active_state.pos_y << '\n';
     }
     hud_state.wrong_way_banner_visible = !viewer.grid_session && hud.wrong_way_banner_visible;
+    hud_state.shortcut_banner_visible = !viewer.grid_session && hud.shortcut_banner_visible;
     hud_state.false_start_banner_visible =
         !viewer.grid_session && hud.false_start_banner_visible;
     if (viewer.grid_session) {
@@ -216,7 +220,7 @@ HudFrame make_hud_frame(DriveScene &drive, const simulation::OriginalVehicleStat
             art.fun_attack_bonus_banner, art.fun_combo_x_sprite, art.fun_armor_banner,
             art.fun_ammo_banner,         hud.small_digits,       hud.wrong_way_banner,
             hud.last_lap_banner,         hud.false_start_banner, hud.lapping_bonus_banner,
-            hud.cash_banner};
+            hud.cash_banner,             hud.shortcut_banner};
         if (hud.minimap) {
             for (std::size_t i = 0; i < fleet.states.size(); ++i) {
                 const auto &driver = fleet.states[i];

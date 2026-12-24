@@ -2,6 +2,7 @@
 
 #include "mcr/app/native_original_drive_loop.hpp"
 #include "mcr/app/race_stats.hpp"
+#include "mcr/app/shortcut_warning.hpp"
 #include "mcr/platform/gamepad_diag.hpp"
 #include "mcr/simulation/original_physics.hpp"
 
@@ -160,7 +161,11 @@ void DriveLoop::advance_frame(FrameTime frame_time) {
 // consumes this tick. Sampling live controls happens once per frame.
 // Reads the finished tick. A network match gets here for confirmed ticks
 // only: the forecast has cars of its own.
-void DriveLoop::observe_statistics() {
+void DriveLoop::observe_tick() {
+    if (auto *shortcuts = race.options.shortcuts) {
+        if (versus) shortcuts->step(*versus);
+        else if (trial) shortcuts->step(*trial, race.state);
+    }
     auto *stats = race.options.stats;
     if (!stats) return;
     const auto timed = times.stats();
@@ -224,7 +229,7 @@ bool DriveLoop::step_once(simulation::OriginalVehicleInput input) {
     }
     if (trial) update_trial(input);
     if (fun.session) fun.step(input, run_physics);
-    observe_statistics();
+    observe_tick();
 
     // A grid advances every car in RaceDrivers, including the local one.
     if (!fleet()) {

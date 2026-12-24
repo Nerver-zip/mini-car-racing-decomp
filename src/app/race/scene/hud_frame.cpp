@@ -50,6 +50,7 @@ HudFrame::HudFrame(const HudState &hud) : hud(hud) {
     sprites.ordinal_suffixes = hud.ordinal_suffixes;
     sprites.false_start_banner = hud.false_start_banner;
     sprites.wrong_way_banner = hud.wrong_way_banner;
+    sprites.shortcut_banner = hud.shortcut_banner;
     sprites.colon = hud.colon;
     sprites.status_strip = hud.status_strip;
     sprites.health_frames = hud.health_frames;

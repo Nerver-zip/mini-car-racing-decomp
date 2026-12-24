@@ -84,6 +84,15 @@ void TapePlayer::picture(const Tape::Step &step) {
     const Box source{step.source[0], step.source[1], step.source[2], step.source[3]};
     if (!image && step.pixels) image = &loose(step);
     if (!image) return;
+    if (step.lean != 0) {
+        const auto at = [&](bool right, bool bottom) {
+            const double x = (right ? step.width : 0) - (bottom ? step.lean : 0), y = bottom ? step.height : 0;
+            return painter_.corner({step.x + x, step.y + y}, static_cast<float>((source.x + x) / image->w),
+                                   static_cast<float>((source.y + y) / image->h), color);
+        };
+        painter_.quad(Paint::sprite, image, {at(false, false), at(true, false), at(true, true), at(false, true)});
+        return;
+    }
     const bool whole = step.source == std::array<double, 4>{0, 0, 1, 1};
     Box to{step.x + image->x, step.y + image->y, step.width, step.height};
     if (whole && step.art) to.width = image->w, to.height = image->h;

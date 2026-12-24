@@ -158,6 +158,7 @@ void OriginalDrive::on_versus(const simulation::RaceDrivers &race) {
     drive.fleet.player_rank = race.rank(player_row);
     drive.hud.versus_banners.race_tick = race.tick() - 1;
     drive.hud.versus_banners.wrong_way = race.session(player_row).driver().wrong_way();
+    drive.hud.versus_banners.illegal_shortcut = shortcuts && shortcuts->visible(player_row);
     drive.hud.versus_banners.false_start = race.session(player_row).driver().false_start;
     drive.hud.versus_banners.last_lap_ticks = race.last_lap_timer(player_row);
     drive.hud.versus_banners.lapping_bonus_ticks = race.lapping_bonus(player_row).timer;
@@ -186,6 +187,7 @@ void OriginalDrive::on_versus(const simulation::RaceDrivers &race) {
             snapshot.explosion_age = driver.explosion_age;
             snapshot.lamps = session.lamps();
             snapshot.wrong_way = driver.wrong_way();
+            snapshot.illegal_shortcut = shortcuts && shortcuts->visible(i);
             snapshot.false_start = driver.false_start;
             snapshot.display_destroyed = driver.explosion_age >= 0;
         }

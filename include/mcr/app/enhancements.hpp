@@ -38,6 +38,7 @@ enum class Feature : std::uint8_t {
     texture_filtering,
     championship_tour,
     driver_stats,
+    shortcut_warning,
     count
 };
 
@@ -80,6 +81,10 @@ inline constexpr std::array feature_definitions{
                       std::nullopt, true},
     FeatureDefinition{Feature::driver_stats, "driver-stats", "Driver Statistics",
                       "Keep a career history and personal records for each of your drivers.",
+                      std::nullopt, true},
+    FeatureDefinition{Feature::shortcut_warning, "shortcut-warning", "Shortcut warning",
+                      "See \"Illegal Shortcut!\" when a shortcut does not count and you should go "
+                      "back.",
                       std::nullopt, true},
 };
 
