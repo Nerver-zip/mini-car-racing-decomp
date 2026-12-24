@@ -156,6 +156,8 @@ std::string effect_name(FrontendEffect effect) {
         NAME(FrontendEffect, abandon_time_trial);
         NAME(FrontendEffect, launch_unsupported_championship);
         NAME(FrontendEffect, open_garage);
+        NAME(FrontendEffect, begin_tour);
+        NAME(FrontendEffect, resume_tour);
     }
     return "?";
 }

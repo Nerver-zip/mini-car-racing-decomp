@@ -107,13 +107,27 @@ ChampionshipSession ChampionshipSession::restore(const FrontendNavigationState& 
     if (!save.usable || !save.roster || state.network_session || state.split_championship ||
         state.local_player_count != 1)
         throw std::invalid_argument("missing saved Championship participants");
-    auto restored = original_championship_restore(*save.roster, seed);
+    auto game = from_roster(*save.roster, seed);
+    game.progress.difficulty = static_cast<CpuDifficulty>(save.roster->difficulty);
+    game.progress.league = save.roster->league;
+    game.participants[0] = {state.selected_driver_slot, save.emblem, save.loadout, {}};
+    // Paint cursor comes from automatic provisional assignments before loading.
+    game.paint_cursor = state.driver_emblems.at(state.selected_driver_slot) >= 1 &&
+                        state.driver_emblems.at(state.selected_driver_slot) <= 7 ? 8 : 7;
+    return game;
+}
+
+ChampionshipSession ChampionshipSession::from_roster(
+    const formats::AsphaltDuellSavedChampionship& roster, std::uint32_t seed) {
+    // The saved record starts at League B, but the rows of any league have
+    // the same form.
+    auto rows = roster;
+    rows.league = 1;
+    auto restored = original_championship_restore(rows, seed);
     if (!restored) throw std::invalid_argument("invalid saved Championship");
     ChampionshipSession game;
     game.progress.mode = ChampionshipMode::single;
     game.progress.starting_money = 11500;
-    game.progress.difficulty = static_cast<CpuDifficulty>(restored->difficulty);
-    game.progress.league = restored->league;
     game.progress.next_profile = restored->next_driver;
     game.objects_rng = restored->rng_state_after;
     for (auto& row : restored->participants) {
@@ -122,15 +136,13 @@ ChampionshipSession ChampionshipSession::restore(const FrontendNavigationState& 
         if (row.cpu) {
             install_cpu(game, std::move(*row.cpu));
         } else if (id == 0) {
-            game.participants[0] = {state.selected_driver_slot, save.emblem, save.loadout, {}};
+            game.participants[0] = {frontend_no_player, static_cast<std::uint8_t>(row.car.emblem),
+                                    championship_loadout(row.car), {}};
             game.progress.ledger[0].credits = row.credits;
         } else {
             throw std::invalid_argument("vacant saved Championship CPU");
         }
     }
-    // Paint cursor comes from automatic provisional assignments before loading.
-    game.paint_cursor = state.driver_emblems.at(state.selected_driver_slot) >= 1 &&
-                        state.driver_emblems.at(state.selected_driver_slot) <= 7 ? 8 : 7;
     return game;
 }
 
@@ -155,6 +167,10 @@ formats::AsphaltDuellSavedChampionship ChampionshipSession::snapshot() const {
     if (progress.mode != ChampionshipMode::single || progress.race != 0 ||
         progress.league == 0 || progress.league >= championship_leagues || !progress.human[0])
         throw std::logic_error("no single-player promotion to save");
+    return roster();
+}
+
+formats::AsphaltDuellSavedChampionship ChampionshipSession::roster() const {
     formats::AsphaltDuellSavedChampionship save;
     save.league = static_cast<std::uint8_t>(progress.league);
     save.difficulty = static_cast<std::uint8_t>(progress.difficulty);

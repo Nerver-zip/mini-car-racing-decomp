@@ -289,6 +289,10 @@ std::filesystem::path profile_schema_file(const std::filesystem::path& profile) 
     return path;
 }
 
+std::filesystem::path championship_tour_file(const std::filesystem::path& profile) {
+    return profile.parent_path() / "ChampionshipTour.json";
+}
+
 int read_profile_schema(const std::filesystem::path& profile) {
     std::error_code error;
     const auto path = profile_schema_file(profile);

@@ -6,11 +6,15 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
 
 namespace mcr::app {
+
+struct ChampionshipTour;
+struct TourPlaces;
 
 // Portable English post-intro navigation. This model contains no SDL,
 // renderer, audio, or filesystem dependencies; platform behavior is supplied
@@ -58,6 +62,10 @@ enum class FrontendScreen : std::uint8_t {
     binding_cancel_confirmation,
     // "Savegame will be lost! Continue?" over Single Player setup.
     savegame_lost_confirmation,
+    // Championship Tour, not part of the original: the leagues on the road
+    // to the Moon, and the ten races of one league.
+    tour_map,
+    tour_league,
 };
 
 // Display-only projection. Handles, local bindings and authoritative
@@ -144,6 +152,9 @@ struct PostRaceReport {
     std::size_t failure_index{};
     std::size_t ending_playbacks{};
     std::optional<formats::AsphaltDuellSavedChampionship> promotion;
+    bool tour{};
+    // A Tour race that was driven before: no points and no prize money.
+    bool unranked{};
 };
 
 enum class SinglePlayerChoice : std::uint8_t {
@@ -151,7 +162,13 @@ enum class SinglePlayerChoice : std::uint8_t {
     new_championship,
     time_trial,
     load_championship,
+    new_tour,
+    continue_tour,
 };
+
+// A new Tour exists once its first car has been bought. Until then the
+// driver's previous Tour stays as it was.
+enum class TourSession : std::uint8_t { none, buying_car, running };
 
 enum class ChampionshipDifficulty : std::uint8_t {
     unknown,
@@ -320,6 +337,19 @@ struct FrontendNavigationState {
     // The championship came from the split screen: its game menu shows the
     // points needed instead of the rank (RVA 0x1c513).
     bool split_championship{};
+    // Championship Tour. `tour_enabled` follows the feature switch; the Tours
+    // belong to the driver slots and are replaced as a whole, so that copies
+    // of this state stay cheap.
+    bool tour_enabled{};
+    // From the asset package with the pictures. Without it no Tour opens.
+    std::shared_ptr<const TourPlaces> tour_places;
+    TourSession tour{TourSession::none};
+    std::array<std::shared_ptr<const ChampionshipTour>, 8U> tours{};
+    // The league and race marked on the Tour screens.
+    std::uint8_t tour_league{};
+    std::uint8_t tour_race{};
+    // The Tour screen that its garage, options and race return to.
+    FrontendScreen tour_home{FrontendScreen::tour_map};
     // The owned car and its garage; selected_vehicle is the car shown.
     VehicleLoadout loadout{};
     GarageCategory garage_category{GarageCategory::weapons};

@@ -1,12 +1,15 @@
 #include "mcr/app/frontend_navigation.hpp"
 
 #include "frontend/navigation.hpp"
+#include "mcr/app/championship_tour.hpp"
 
 namespace mcr::app {
 
 FrontendTransitionResult apply_frontend_action(FrontendNavigationState &state,
                                                FrontendAction action) {
-    return frontend::Navigation{state, action}.dispatch();
+    const auto transition = frontend::Navigation{state, action}.dispatch();
+    store_frontend_tour_garage(state);
+    return transition;
 }
 
 FrontendTransitionResult frontend::Navigation::dispatch() {
@@ -57,6 +60,8 @@ FrontendTransitionResult frontend::Navigation::dispatch() {
     case FrontendScreen::new_league: return new_league();
     case FrontendScreen::time_trial_race: return time_trial_race();
     case FrontendScreen::time_trial_pause: return time_trial_pause();
+    case FrontendScreen::tour_map: return tour_map();
+    case FrontendScreen::tour_league: return tour_league();
     }
     return result(FrontendTransitionStatus::not_modelled);
 }

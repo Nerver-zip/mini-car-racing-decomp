@@ -14,6 +14,7 @@ add_library(mcr_core STATIC
   src/app/frontend/multiplayer_actions.cpp
   src/app/frontend/race_actions.cpp
   src/app/frontend/setup_actions.cpp
+  src/app/frontend/tour_actions.cpp
   src/app/frontend_garage.cpp
   src/app/display_settings.cpp
   src/app/enhancements.cpp
@@ -123,8 +124,9 @@ target_compile_features(mcr_vehicle_simulation PUBLIC cxx_std_20)
 
 # Menu-to-race state and result publication. No window or input backend.
 add_library(mcr_race_session STATIC src/app/race_session.cpp src/app/lan_race.cpp src/lan/checkpoint.cpp src/app/championship_session.cpp
-  src/app/championship_ending.cpp)
+  src/app/championship_ending.cpp src/app/championship_tour.cpp src/app/championship_tour_store.cpp)
 target_link_libraries(mcr_race_session PUBLIC mcr_vehicle_simulation)
+target_include_directories(mcr_race_session SYSTEM PRIVATE third_party)
 mcr_enable_warnings(mcr_race_session)
 
 # Viewer options are also built headlessly for the menu/CLI comparison.

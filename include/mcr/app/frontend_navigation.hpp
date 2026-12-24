@@ -183,6 +183,26 @@ enum class FrontendAction : std::uint8_t {
     network_resume,
     network_kick,
     dismiss_network_notice,
+    // Championship Tour.
+    select_new_tour,
+    select_continue_tour,
+    tour_continue,
+    tour_open_map,
+    tour_league_1,
+    tour_league_2,
+    tour_league_3,
+    tour_league_4,
+    tour_league_5,
+    tour_league_6,
+    tour_league_7,
+    tour_league_8,
+    tour_stage_1,
+    tour_stage_2,
+    tour_stage_3,
+    tour_stage_4,
+    tour_stage_5,
+    tour_round_1,
+    tour_round_2,
 };
 
 enum class FrontendTransitionStatus : std::uint8_t {
@@ -205,6 +225,9 @@ enum class FrontendEffect : std::uint8_t {
     launch_unsupported_championship,
     open_garage,
     launch_championship,
+    // The first car of a new Tour was bought, or a saved Tour was opened.
+    begin_tour,
+    resume_tour,
 };
 
 struct FrontendTransitionResult {

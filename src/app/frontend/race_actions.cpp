@@ -1,4 +1,5 @@
 #include "navigation.hpp"
+#include "mcr/app/championship_tour.hpp"
 #include "mcr/app/frontend_profile.hpp"
 
 #include <stdexcept>
@@ -155,6 +156,12 @@ FrontendTransitionResult Navigation::championship_pause() {
 }
 
 FrontendTransitionResult Navigation::race_results() {
+    if (action == FrontendAction::championship_results_ok && state.post_race.unranked) {
+        // The league table has not moved.
+        state.post_race = {};
+        state.screen = state.tour_home;
+        return changed();
+    }
     if (action == FrontendAction::championship_results_ok) {
         if (!state.post_race.fun_result || state.lan.live) {
             // 0x43736e..95 starts in participant order and only swaps
@@ -185,6 +192,16 @@ FrontendTransitionResult Navigation::overall_rating() {
             return changed();
         }
         auto &report = state.post_race;
+        if (report.tour) {
+            switch (report.outcome) {
+            case PostRaceOutcome::not_qualified: state.screen = FrontendScreen::not_qualified; break;
+            case PostRaceOutcome::new_league: state.screen = FrontendScreen::new_league; break;
+            // The map opens behind the ending, with every road free.
+            case PostRaceOutcome::winner: state.tour_home = FrontendScreen::tour_map; [[fallthrough]];
+            case PostRaceOutcome::none: state.screen = state.tour_home; break;
+            }
+            return changed();
+        }
         if (report.promotion) {
             if (!stage_championship_promotion(state, *report.promotion))
                 throw std::logic_error("invalid Championship promotion");
@@ -211,6 +228,12 @@ FrontendTransitionResult Navigation::overall_rating() {
 FrontendTransitionResult Navigation::not_qualified() {
     if (action == FrontendAction::not_qualified_ok) {
         auto &report = state.post_race;
+        if (report.tour) {
+            // The league starts again.
+            state.tour_home = FrontendScreen::tour_league;
+            state.screen = FrontendScreen::tour_league;
+            return changed();
+        }
         if (++report.failure_index < report.eliminated.size()) return changed();
         state.screen = report.outcome == PostRaceOutcome::new_league
                            ? FrontendScreen::new_league : FrontendScreen::main_menu;
@@ -221,7 +244,8 @@ FrontendTransitionResult Navigation::not_qualified() {
 
 FrontendTransitionResult Navigation::new_league() {
     if (action == FrontendAction::new_league_ok) {
-        state.screen = FrontendScreen::championship_menu;
+        if (state.post_race.tour) state.tour_home = FrontendScreen::tour_map;
+        state.screen = frontend_game_menu(state);
         return changed();
     }
     return result(FrontendTransitionStatus::not_modelled);
