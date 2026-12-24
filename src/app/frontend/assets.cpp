@@ -1,5 +1,6 @@
 #include "assets.hpp"
 
+
 #include "mcr/app/frontend_scene.hpp"
 #include "mcr/app/frontend_vehicle_tables.hpp"
 #include "mcr/formats/asphalt_duell_hud_sprite.hpp"
@@ -234,9 +235,12 @@ FrontendComposeAssets FrontendArt::assets() const {
     return result;
 }
 
-MenuAssets::MenuAssets(const GameFiles &files, render::VisualSource *visuals)
+MenuAssets::MenuAssets(const GameFiles &files, std::optional<TourArt> tour_art,
+                       render::VisualSource *visuals)
     : dat_path(files.dat), executable_path(files.executable), scenes(load_scenes(files.dat, visuals)),
-      art(files.dat) {
+      tour(std::move(tour_art)), art(files.dat) {
+    for (std::size_t i = 0; tour && i < tour_picture_count; ++i)
+        tour_pictures.push_back(tour->picture(i));
     auto pointer_art = render::decode_frontend_pointer(
         load_dat_resource(dat_path, render::frontend_pointer_resource_id, 64U * 1024U));
     if (!pointer_art) throw std::runtime_error("DAT pointer sprite is invalid");

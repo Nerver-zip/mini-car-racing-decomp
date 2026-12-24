@@ -5,6 +5,7 @@
 #include "mcr/formats/asphalt_duell_minimap.hpp"
 #include "mcr/formats/asphalt_duell_system_font.hpp"
 #include "mcr/render/frontend_canvas.hpp"
+#include "mcr/render/frontend_course_preview.hpp"
 #include "mcr/render/race_viewport.hpp"
 #include "mcr/render/time_trial_hud.hpp"
 
@@ -32,7 +33,8 @@ struct Tape {
         minimap,
         disc,     // round vehicle marker
         cross,    // flag marker
-        route,    // course preview line: moment and direction in `color`
+        route,    // course preview line: moment and direction in `color`, and in
+                  // `add` how far its two colors are mixed with white
         custom    // drawn by the caller
     };
     // Original RGB565 pixels without a known source.
@@ -43,6 +45,7 @@ struct Tape {
     struct Step {
         Kind kind{};
         double x{}, y{}, width{}, height{};
+        double scale{1}; // of a route
         // Part of the picture that is shown, from 0 to 1.
         std::array<double, 4> source{0, 0, 1, 1};
         std::array<float, 4> color{1, 1, 1, 1};
@@ -106,6 +109,9 @@ class MenuArt {
         formats::ArtId landscape{}, route{};
         float phase{}; // 0 to 1
         bool reverse{};
+        // For a smaller map on a ground that is not from the archive.
+        std::shared_ptr<const Tape::Pixels> ground{};
+        render::FrontendRouteLight light{};
     } preview;
     const void *backdrop{}; // the picture behind the first step
 

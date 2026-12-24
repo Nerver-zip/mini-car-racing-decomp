@@ -91,6 +91,8 @@ void compose_race_results(Canvas &canvas, const FrontendComposeAssets &assets,
         cell(463, std::to_string(row.total));
         cell(563, std::to_string(row.points));
     }
+    if (state.post_race.unranked)
+        plate_label(canvas, font, "Unranked race!", {220, 346, 200, 21});
 }
 
 void compose_overall_rating(Canvas &canvas, const FrontendComposeAssets &assets,

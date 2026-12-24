@@ -114,6 +114,8 @@ Menu::Result Menu::run(bool play_intro, const render::FrontendBackdrop &scene) {
             shown == FrontendScreen::championship_car_selector ||
             shown == FrontendScreen::course_selector ||
             shown == FrontendScreen::championship_menu ||
+            // Lamps that blink, and a text that follows the pointer.
+            shown == FrontendScreen::tour_map || shown == FrontendScreen::tour_league ||
             (shown == FrontendScreen::single_player_setup && state.emblem_hint);
         const std::chrono::milliseconds period{
             showing_preview || mouse || shown == FrontendScreen::championship_garage ? 50 : 250};

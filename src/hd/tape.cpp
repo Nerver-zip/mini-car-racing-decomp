@@ -198,8 +198,15 @@ Tape MenuArt::tape(std::span<const render::FrontendStep> steps) const {
             }
             out.kind = Tape::Kind::picture;
             if (in.pixels == preview.pixels && preview.pixels) {
-                out.art = preview.landscape;
-                result.steps.push_back(out);
+                Tape::Step ground = out;
+                if (preview.ground) {
+                    ground.pixels = preview.ground, ground.opaque = true;
+                    out.scale = in.to.width / 256.0;
+                    out.add = {preview.light.ahead, preview.light.drawn, 0};
+                } else {
+                    ground.art = preview.landscape;
+                }
+                result.steps.push_back(std::move(ground));
                 out.kind = Tape::Kind::route;
                 out.art = preview.route;
                 out.color = {preview.phase, preview.reverse ? 1.0F : 0.0F, 0, 1};

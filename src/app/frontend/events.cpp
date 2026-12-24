@@ -206,7 +206,9 @@ void Menu::activate_control(const FrontendControl &control, std::optional<float>
         *control.binding_index < state.driver_bindings.size()) {
         state.binding_capture_index = static_cast<std::uint8_t>(*control.binding_index);
     }
-    if (state.screen == FrontendScreen::championship_menu) menu_focus = control.action;
+    if (state.screen == FrontendScreen::championship_menu ||
+        state.screen == FrontendScreen::tour_map || state.screen == FrontendScreen::tour_league)
+        menu_focus = control.action;
     if (control.action == FrontendAction::garage_swap_1 ||
         control.action == FrontendAction::garage_swap_2)
         garage_animation.swap_front(control.action == FrontendAction::garage_swap_2 ? 1U : 0U);
@@ -243,9 +245,15 @@ void Menu::activate_control(const FrontendControl &control, std::optional<float>
                                  transition.to == FrontendScreen::championship_menu;
     if ((new_campaign || loaded_campaign) && !state.network_session)
         races.begin_championship(state, frontend::versus_seed());
-    if (transition.to == FrontendScreen::main_menu &&
+    if (transition.effect == FrontendEffect::begin_tour)
+        races.begin_tour(state, frontend::versus_seed());
+    if (transition.effect == FrontendEffect::resume_tour)
+        races.resume_tour(frontend::versus_seed());
+    const bool tour_won = transition.to == FrontendScreen::tour_map &&
+                          transition.from == FrontendScreen::overall_rating;
+    if (tour_won || (transition.to == FrontendScreen::main_menu &&
         (transition.from == FrontendScreen::overall_rating ||
-         transition.from == FrontendScreen::not_qualified)) {
+         transition.from == FrontendScreen::not_qualified))) {
         auto &remaining = state.post_race.ending_playbacks;
         while (remaining > 0) {
             --remaining;
@@ -259,8 +267,13 @@ void Menu::activate_control(const FrontendControl &control, std::optional<float>
     }
     // After a purchase the menu opens with its default focus.
     if (control.action == FrontendAction::buy_selected_vehicle &&
-        transition.to == FrontendScreen::championship_menu)
+        (transition.to == FrontendScreen::championship_menu ||
+         transition.to == FrontendScreen::tour_map || transition.to == FrontendScreen::tour_league))
         menu_focus.reset();
+    // A sign on the road only chooses the race. Start is the next step.
+    if (state.screen == FrontendScreen::tour_league && transition.from == state.screen &&
+        control.kind == FrontendWidgetKind::sign && !pointer_x)
+        focused = frontend_default_focus(state, frontend_controls(state));
     // Keep focus on the same control when the list of controls
     // changes under it (garage). The four tires share an action.
     if (state.screen == FrontendScreen::championship_garage && !state.funds_dialog_open) {
@@ -441,6 +454,15 @@ void Menu::key_down(const SDL_KeyboardEvent &event) {
                 quit_process = transition.effect == FrontendEffect::quit_application;
             }
         }
+    } else if ((state.screen == FrontendScreen::tour_map ||
+                state.screen == FrontendScreen::tour_league) &&
+               key != FrontendKey::tab && frontend_focus_direction(key) != 0) {
+        focused = step_frontend_road_focus(controls, focused, key);
+        // The race under the focus is shown at once, like the next course in
+        // the course selector.
+        if (state.screen == FrontendScreen::tour_league && focused >= 0 &&
+            controls[static_cast<std::size_t>(focused)].kind == FrontendWidgetKind::sign)
+            (void)apply_frontend_action(state, controls[static_cast<std::size_t>(focused)].action);
     } else if (const int direction = frontend_focus_direction(key); direction != 0) {
         focused = step_frontend_control_focus(controls, focused, direction);
     } else if (key == FrontendKey::enter && on_control) {

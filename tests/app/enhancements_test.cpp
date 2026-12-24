@@ -27,7 +27,7 @@ void matrix() {
     // Exercise imported subsets, including impossible requests (a child
     // without its parent), for both experiences and every installed subset.
     for (const auto mode : {Experience::classic, Experience::enhanced}) {
-        for (unsigned choices = 0; choices < 256; ++choices) {
+        for (unsigned choices = 0; choices < 512; ++choices) {
             EnhancementSettings settings;
             settings.experience = mode;
             settings.requested = mask(choices);
@@ -35,7 +35,7 @@ void matrix() {
             settings.players[1].calibration.stick_deadzone = 0.21F;
             const auto file = parse_enhancements(format_enhancements(settings));
             assert(file.problem.empty() && !file.read_only && file.settings == settings);
-            for (unsigned support = 0; support < 256; ++support) {
+            for (unsigned support = 0; support < 512; ++support) {
                 const auto runtime = resolve_enhancements(file.settings, mask(support));
                 const unsigned common = choices & support;
                 const bool enhanced = mode == Experience::enhanced;
@@ -63,7 +63,7 @@ void matrix() {
     assert(resolve_enhancements(settings).effective == FeatureSet{});
     settings.experience = Experience::enhanced;
     settings.requested[Feature::gamepad] = false;
-    assert(resolve_enhancements(settings).effective == mask(0xf0));
+    assert(resolve_enhancements(settings).effective == mask(0x1f0));
     settings.requested[Feature::gamepad] = true;
     const auto frozen = resolve_enhancements(settings);
     settings.requested = {};
@@ -200,7 +200,7 @@ void progress(const fs::path &dir) {
         save_enhancements(dir, preferences);
         const auto current = resolve_enhancements(load_enhancements(dir).settings);
         assert(current.experience == experience &&
-               current.effective == mask(experience == Experience::enhanced ? 0xf0 : 0));
+               current.effective == mask(experience == Experience::enhanced ? 0x1f0 : 0));
         const bool first = experience == Experience::classic;
         const auto file = read_frontend_profile(game_profile(dir, current.experience));
         assert(file && file->bytes() == (first ? before : second));

@@ -47,7 +47,7 @@ void compare(const RaceLaunch &launch) {
     // Only a typed --exe makes a missing executable an error.
     parsed.executable_explicit = false;
     const auto typed = race::frontend_options(
-        launch, {"local media/data.dat", "font.bin", "local media/AsphaltDuell.exe"});
+        launch, {"local media/data.dat", "font.bin", "local media/AsphaltDuell.exe", {}});
     if (parsed != typed) throw std::runtime_error("different viewer options from frontend launch");
 }
 

@@ -110,6 +110,11 @@ class Menu {
     bool advance_garage();
     void update_vehicle(const FrontendNavigationState &visible);
     void update_course(const FrontendNavigationState &visible);
+    // The Tour screens: the sign under the pointer or the focus, which the text
+    // and the course map describe, and their picture.
+    [[nodiscard]] std::optional<std::uint8_t> described_sign() const;
+    void update_tour_course(std::uint8_t league, std::size_t preview, unsigned phase, bool reverse);
+    void update_tour(const FrontendNavigationState &visible, FrontendComposeAssets &assets);
     void draw();
     void draw_slide(const FrontendComposeAssets &assets,
                     const std::vector<FrontendControl> &controls);
@@ -118,6 +123,9 @@ class Menu {
 
     std::unique_ptr<NativeVehiclePreview> vehicle_preview;
     std::vector<std::uint8_t> vehicle_pixels;
+    // What is behind the course map of a league, blurred.
+    std::optional<std::uint8_t> glass_league;
+    std::vector<std::uint16_t> glass;
     // Screens are composed in software from template widgets.
     FrontendPixels race_background;
     render::FrontendCanvas canvas;

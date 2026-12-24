@@ -1,0 +1,2 @@
+# Asset packages list the hash of every file: no line ending may change.
+assets/** -text

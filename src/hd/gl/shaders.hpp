@@ -170,7 +170,8 @@ void main() {
         float a = clamp(uSoft > 0.0 ? cubic(uTex, vUv, 0.3333, 0.3333).r
                                     : texelFetch(uTex, ivec2(vUv * size), 0).r, 0.0, 1.0);
         bool grey = (vExtra.x >= moment) != (vExtra.y > 0.5);
-        oColor = vec4(8.0 / 31.0, 17.0 / 63.0, (grey ? 8.0 : 27.0) / 31.0, 1.0) * a;
+        vec3 line = vec3(8.0 / 31.0, 17.0 / 63.0, (grey ? 8.0 : 27.0) / 31.0);
+        oColor = vec4(mix(line, vec3(1.0), grey ? vMap.x : vMap.y), 1.0) * a;
     } else if (uMode == 9) {   // sprite whose neighbours in the picture must not show
         vec2 size = vec2(textureSize(uTex, 0));
         bounds = ivec4(floor(vMap * size + 0.01), ceil(vExtra * size - 0.01) - 1.0);

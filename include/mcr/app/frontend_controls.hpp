@@ -42,6 +42,10 @@ struct FrontendControl {
                                      const FrontendControl &control) noexcept;
 [[nodiscard]] int step_frontend_control_focus(const std::vector<FrontendControl> &controls,
                                               int focused, int direction);
+// The Tour screens are not lists: an arrow key moves to the nearest control in
+// its direction. Tab keeps the order of the list.
+[[nodiscard]] int step_frontend_road_focus(const std::vector<FrontendControl> &controls,
+                                           int focused, FrontendKey key) noexcept;
 [[nodiscard]] int frontend_default_focus(const FrontendNavigationState &state,
                                          const std::vector<FrontendControl> &controls);
 

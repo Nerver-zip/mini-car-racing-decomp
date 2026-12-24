@@ -47,11 +47,14 @@ void TapePlayer::play(const Tape &tape) {
         case Tape::Kind::route:
             if (const auto *image = art_.find(step.art.resource, step.art.frame)) {
                 // Placed in the middle of the preview picture.
-                const double x = step.x + image->x, y = step.y + image->y;
+                const double x = step.x + step.scale * image->x, y = step.y + step.scale * image->y;
+                const double width = step.scale * image->w, height = step.scale * image->h;
                 const auto at = [&](double u, double v) {
-                    return painter_.corner({x + u * image->w, y + v * image->h},
-                                           static_cast<float>(u), static_cast<float>(v),
-                                           {1, 1, 1, 1}, step.color[0], step.color[1]);
+                    auto corner = painter_.corner({x + u * width, y + v * height},
+                                                  static_cast<float>(u), static_cast<float>(v),
+                                                  {1, 1, 1, 1}, step.color[0], step.color[1]);
+                    corner.map[0] = step.add[0], corner.map[1] = step.add[1];
+                    return corner;
                 };
                 painter_.quad(Paint::route, image, {at(0, 0), at(1, 0), at(1, 1), at(0, 1)});
             }

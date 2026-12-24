@@ -1,0 +1,65 @@
+{
+  "component": "assets",
+  "files": [
+    {
+      "path": "LICENSE.txt",
+      "sha256": "5c605bd6e46e59f3b19dee894f5de82af123942a54ee3aa9c9c361072318d6cb",
+      "size": 1104
+    },
+    {
+      "path": "league-a.bc1",
+      "sha256": "33446db6432f74a2aa9b75820d681721f2c167f0e1c6755dd717cdf0040b2a9f",
+      "size": 614400
+    },
+    {
+      "path": "league-b.bc1",
+      "sha256": "4364bc14a70404ddc677c829d5a396238972d9cf49e88b881c41fbde7ccb2298",
+      "size": 614400
+    },
+    {
+      "path": "league-c.bc1",
+      "sha256": "8d8e1aab404b83096919dfd07f08bcb913636ee2e191a07e0a04660882a9752f",
+      "size": 614400
+    },
+    {
+      "path": "league-d.bc1",
+      "sha256": "78a920692fde4ed18efddb530a6c8a3f8483ed169e54767dc2ac76205ea37478",
+      "size": 614400
+    },
+    {
+      "path": "league-e.bc1",
+      "sha256": "5014f503f67adfecf907a9d5725bc364301184da9eedbd1bfff7c7878b9eb775",
+      "size": 614400
+    },
+    {
+      "path": "league-f.bc1",
+      "sha256": "14af75259e9e6f769ba51a180ecb60c4a7efdf45d11bb7e9aec369598cc0bc83",
+      "size": 614400
+    },
+    {
+      "path": "league-g.bc1",
+      "sha256": "09a1a436e60fcfc7c481a78e3665a72bd8183ad23656bd9feeaa6b42a22c5785",
+      "size": 614400
+    },
+    {
+      "path": "map.bc1",
+      "sha256": "206cbd5dc0b937be9144e5881e672ea30f875c04b93661d6439afb48cc664717",
+      "size": 614400
+    },
+    {
+      "path": "moon.bc1",
+      "sha256": "237150a9099c81de289614c13ff7d4d4e3df3153dd79912d3c1f7bca78a37d8e",
+      "size": 614400
+    },
+    {
+      "path": "places.json",
+      "sha256": "bcc2d5389cea8ef2273b12935f9aba4899eb424f626e5ab52ebf7181ff069fed",
+      "size": 1708
+    }
+  ],
+  "format": 1,
+  "layout": 1,
+  "name": "championship-tour",
+  "title": "Championship Tour",
+  "version": "1.0.0"
+}

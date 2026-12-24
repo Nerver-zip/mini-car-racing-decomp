@@ -64,6 +64,10 @@ struct FrontendComposeAssets {
     std::span<const std::uint8_t> new_league_title;
     // Phase of the blinking "Click here!" hint.
     bool emblem_hint_visible{true};
+    // Championship Tour. DAT 149 lends its metal plates.
+    FrontendPixels game_menu;
+    // The sign under the pointer or the focus, for the line of text.
+    std::optional<std::uint8_t> tour_sign;
     // Set by compose_frontend_slide_panel.
     bool panel_arriving{};
 };
@@ -79,7 +83,12 @@ enum class FrontendWidgetKind : std::uint8_t {
     hidden,         // hit area only; drawn with the screen contents
     edit,           // name field: its focus shows the caret
     list,           // driver list hit area: its focus brightens the mark
+    sign,           // stop on the Championship Tour road, with a lamp
 };
+
+// The lamp of a sign: dark, lit once its league or race has been done, and
+// blinking where the campaign goes on.
+enum class FrontendLamp : std::uint8_t { dark, lit, next };
 
 struct FrontendWidget {
     std::string_view label;
@@ -92,6 +101,7 @@ struct FrontendWidget {
     std::optional<FrontendSlider> option_slider{};
     // Left button held on the control with the pointer over it.
     bool pressed{};
+    FrontendLamp lamp{FrontendLamp::dark};
 };
 
 // Composes a non-modal screen. Modal states are composed by composing the

@@ -1,5 +1,6 @@
 #include "menu_picture.hpp"
 
+#include "mcr/app/tour_art.hpp"
 #include "mcr/hd/screen.hpp"
 #include "mcr/render/gl_api.hpp"
 #include "mcr/render/native_gl_config.hpp"
@@ -18,6 +19,9 @@
 namespace mcr::app::frontend {
 namespace {
 
+// The archive ends long before this number.
+constexpr std::size_t tour_art_id = 60000;
+
 [[noreturn]] void fail(const char *what) {
     throw std::runtime_error(std::string(what) + ": " + SDL_GetError());
 }
@@ -30,6 +34,9 @@ void add_art(hd::MenuArt &art, const MenuAssets &media) {
     for (std::size_t i = 0; i < media.scenes.size(); ++i)
         art.add(media.scenes[i].rgb565, static_cast<int>(media.scenes[i].width),
                 static_cast<int>(media.scenes[i].height), id(scene_resource(i)));
+    for (std::size_t i = 0; i < media.tour_pictures.size(); ++i)
+        art.add(media.tour_pictures[i], tour_picture_width, tour_picture_height,
+                id(tour_art_id + i));
     const auto &a = media.art;
     art.add(a.window, 604, 42, id(110));
     art.add(a.button, 112, 23, id(111));
@@ -106,6 +113,17 @@ MenuPicture::MenuPicture(SDL_Window *window, const EnhancedGraphics &look,
         hd::Look{look.native, look.wide, look.filtered, output},
         look.art ? hd::ArtChoice{look.cache, look.recipe, look.scale} : hd::ArtChoice{}, media,
         std::move(wheel));
+    for (std::size_t i = 0; i < media.tour_pictures.size(); ++i)
+        drawing_->store.add(
+            tour_art_id + i,
+            {tour_picture_width, tour_picture_height, [&media, i](bool large) {
+                 if (large)
+                     return hd::ArtPicture{hd::PixelFormat::rgba8, 1280U, 960U, 4U,
+                                           media.tour->master(i, 4U)};
+                 const auto bytes = std::as_bytes(std::span(media.tour_pictures[i]));
+                 return hd::ArtPicture{hd::PixelFormat::rgb565, 640U, 480U, 1U,
+                                       {bytes.begin(), bytes.end()}};
+             }});
     drawing_->player.custom = [this](const hd::Tape::Step &step) { draw(step); };
     add_art(art, media);
 }

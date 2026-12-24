@@ -3,6 +3,7 @@
 #include "menu.hpp"
 
 #include "mcr/app/frontend_compose.hpp"
+#include "mcr/app/tour_layout.hpp"
 #include "mcr/render/frontend_canvas.hpp"
 #include "mcr/render/frontend_course_preview.hpp"
 #include "mcr/render/frontend_pointer.hpp"
@@ -201,7 +202,10 @@ void Menu::update_focus() {
     if (last_view && frontend_restores_focus(state.screen, last_view->first) &&
         parent_focus.contains(state.screen))
         focused = parent_focus.at(state.screen);
-    if (state.screen == FrontendScreen::championship_menu && last_view && menu_focus &&
+    const bool game_menu = state.screen == FrontendScreen::championship_menu ||
+                           state.screen == FrontendScreen::tour_map ||
+                           state.screen == FrontendScreen::tour_league;
+    if (game_menu && last_view && menu_focus &&
         (last_view->first == FrontendScreen::championship_garage ||
          last_view->first == FrontendScreen::championship_car_selector ||
          last_view->first == FrontendScreen::championship_options_menu ||
@@ -246,11 +250,18 @@ void Menu::update_course(const FrontendNavigationState &visible) {
         visible.screen == FrontendScreen::course_selector && frontend_fun_course_selector(visible)
             ? render::frontend_league_course_count + visible.selected_fun_track
             : visible.selected_course;
-    const bool championship_menu = visible.screen == FrontendScreen::championship_menu;
+    const bool tour = visible.screen == FrontendScreen::tour_league;
+    const bool championship_menu = visible.screen == FrontendScreen::championship_menu || tour;
+    // Both rounds of a league drive the same five stages.
+    const auto tour_stage = [&] {
+        const auto sign = state.screen == visible.screen ? described_sign() : std::nullopt;
+        return sign.value_or(static_cast<std::uint8_t>(visible.tour_race % tour_stage_count));
+    };
     const std::size_t shown_preview =
         !championship_menu ? preview_index
-                           : render::frontend_championship_preview(visible.championship_league,
-                                                                 visible.championship_race);
+        : tour ? render::frontend_championship_preview(visible.tour_league, tour_stage())
+               : render::frontend_championship_preview(visible.championship_league,
+                                                       visible.championship_race);
     if ((visible.screen == FrontendScreen::course_selector || championship_menu) &&
         shown_preview < media.course_sprites.size()) {
         if (preview_course != shown_preview ||
@@ -274,6 +285,10 @@ void Menu::update_course(const FrontendNavigationState &visible) {
                 reverse = true;
             }
         }
+        if (tour) {
+            update_tour_course(visible.tour_league, shown_preview, phase, reverse);
+            return;
+        }
         auto pixels =
             media.course_backgrounds[render::frontend_course_background_id(shown_preview) - 103U]
                 .rgb565;
@@ -286,7 +301,7 @@ void Menu::update_course(const FrontendNavigationState &visible) {
                 {static_cast<std::uint16_t>(render::frontend_course_background_id(shown_preview)), 0},
                 {static_cast<std::uint16_t>(render::frontend_course_sprite_id(shown_preview)), 0},
                 (static_cast<float>(phase) + 0.5F) / 255.0F,
-                reverse};
+                reverse, nullptr, {}};
     }
 }
 
@@ -358,6 +373,8 @@ void Menu::draw() {
     }
     auto assets = media.art.assets();
     assets.scene = media.scenes[scene_index_for_screen(visible)].rgb565;
+    if (visible.screen == FrontendScreen::tour_map || visible.screen == FrontendScreen::tour_league)
+        update_tour(visible, assets);
     if (visible.screen == FrontendScreen::network_race_panel && !race_background.empty())
         assets.scene = race_background;
     assets.course_preview = course_preview_pixels;

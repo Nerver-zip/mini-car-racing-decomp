@@ -1,5 +1,8 @@
 #include "mcr/app/frontend_controls.hpp"
 
+#include "mcr/app/championship_tour.hpp"
+#include "mcr/app/tour_layout.hpp"
+
 #include "mcr/app/frontend_garage.hpp"
 #include "mcr/app/frontend_navigation.hpp"
 #include "mcr/app/frontend_vehicle_tables.hpp"
@@ -56,6 +59,8 @@ namespace mcr::app {
         MCR_FRONTEND_SCREEN(network_race_panel);
         MCR_FRONTEND_SCREEN(network_status_panel);
         MCR_FRONTEND_SCREEN(network_notice);
+        MCR_FRONTEND_SCREEN(tour_map);
+        MCR_FRONTEND_SCREEN(tour_league);
 #undef MCR_FRONTEND_SCREEN
     }
     return "unknown";
@@ -150,6 +155,13 @@ namespace mcr::app {
             frontend_can_load_championship(state), A::select_load_championship);
         add("Time Trial", 434, 399, 199, 24, A::select_time_trial, K::radio, true,
             A::select_time_trial);
+        if (state.tour_enabled) {
+            // A row of its own above the original's three choices.
+            add("New Tour", 5, 361, 199, 24, A::select_new_tour, K::radio, true,
+                A::select_new_tour);
+            add("Continue Tour", 218, 361, 199, 24, A::select_continue_tour, K::radio,
+                frontend_can_continue_tour(state), A::select_continue_tour);
+        }
         add("Ok", 388, 437, 112, 24, A::confirm_single_player_setup);
         add("Cancel", 512, 437, 112, 24, A::cancel_single_player_setup);
     } else if (state.screen == S::vehicle_selector) {
@@ -400,6 +412,48 @@ namespace mcr::app {
         add("Options", 341, 430, 111, 24, A::open_championship_options);
         add("Controls", 453, 430, 112, 24, A::open_driver_configuration);
         add("Quit", 577, 430, 57, 31, A::quit_championship, K::special_small);
+    } else if ((state.screen == S::tour_map || state.screen == S::tour_league) &&
+               state.tour_places) {
+        // The signs on the picture, then the buttons of the game menu.
+        const bool map = state.screen == S::tour_map;
+        const auto *tour = frontend_tour(state);
+        const auto &places = *state.tour_places;
+        const auto numbered = [](A first, int n) {
+            return static_cast<A>(static_cast<int>(first) + n);
+        };
+        const auto add_sign = [&](std::string name, render::FrontendRect at, A action, bool open) {
+            add(std::move(name), at.x, at.y, at.width, at.height, action, K::sign, open);
+        };
+        const auto open = [&](int race) {
+            return frontend_tour_access(state, {state.tour_league, static_cast<std::uint8_t>(race)}) !=
+                   TourAccess::locked;
+        };
+        if (map) {
+            for (std::uint8_t i = 0; i < 7U; ++i)
+                add_sign(std::string(1, static_cast<char>('A' + i)), tour_league_sign(places, i),
+                         numbered(A::tour_league_1, i),
+                         tour && tour->league(i) != TourLeague::locked);
+        } else {
+            const int first = state.tour_race / int{tour_stage_count} * int{tour_stage_count};
+            for (std::uint8_t i = 0; i < tour_stage_count; ++i)
+                add_sign(std::to_string(i + 1), tour_stage_sign(places, state.tour_league, i),
+                         numbered(A::tour_stage_1, i), open(first + i));
+            add("Round 1", 352, 60, 112, 24, A::tour_round_1, K::radio);
+            add("Round 2", 352, 88, 112, 24, A::tour_round_2, K::radio, open(tour_stage_count));
+        }
+        add(map ? "Continue" : "Start", 2, 430, 112, 24,
+            map ? A::tour_continue : A::start_championship, K::button,
+            map || frontend_tour_access(state, frontend_tour_selection(state)) !=
+                       TourAccess::locked);
+        add("Upgrade", 115, 430, 112, 24, A::open_championship_garage);
+        add("Select car", 228, 430, 112, 24, A::open_championship_car_selector);
+        add("Options", 341, 430, 111, 24, A::open_championship_options);
+        add("Controls", 453, 430, 112, 24, A::open_driver_configuration);
+        add(map ? "Quit" : "Map", 577, 430, 57, 31, map ? A::quit_championship : A::tour_open_map,
+            K::special_small);
+        // The Moon has no sign beside the Earth before it can be reached.
+        if (map && tour && tour->league(7) != TourLeague::locked)
+            add_sign("Moon", tour_league_sign(places, 7), A::tour_league_8, true);
     } else if (state.screen == S::championship_garage) {
         if (state.funds_dialog_open) {
             add_rect("Ok", render::message_box_ok, A::dismiss_funds_dialog);

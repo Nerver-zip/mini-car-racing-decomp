@@ -6,15 +6,20 @@
 #include "mcr/app/lan_drive.hpp"
 
 #include "mcr/app/build_info.hpp"
+#include "mcr/app/championship_tour_store.hpp"
 #include "mcr/app/frontend_profile.hpp"
+#include "mcr/app/tour_art.hpp"
 #include "mcr/formats/asphalt_duell_profile.hpp"
+#include "mcr/platform/files.hpp"
 #include "mcr/platform/sdl_hints.hpp"
 #include "mcr/platform/sdl_gamepads.hpp"
 
 #include <SDL3/SDL.h>
 #include <iostream>
+#include <optional>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 namespace mcr::app {
 
@@ -26,8 +31,18 @@ void show_startup_error(const std::string &message) {
 int run_native_frontend(const GameFiles &files, const std::filesystem::path &profile_path,
                         const DisplaySettings &display, const FrontendReady &ready,
                         const RuntimeEnhancements &enhancements) {
-    const frontend::MenuAssets media(files);
+    std::optional<TourArt> tour;
+    if (enhancements.effective[Feature::championship_tour]) {
+        std::string problem;
+        tour = find_tour_art(files.assets, problem);
+        if (!tour)
+            std::cerr << "mini-car-racing: the Championship Tour needs its asset package in "
+                      << platform::utf8(files.assets) << (problem.empty() ? "" : "; " + problem)
+                      << '\n';
+    }
+    const frontend::MenuAssets media(files, std::move(tour));
     FrontendNavigationState state;
+    if (media.tour) state.tour_places = media.tour->places;
     RaceSession races;
     frontend::NetworkGame network(files.dat);
     formats::AsphaltDuellSaveFile save = formats::AsphaltDuellSaveFile::defaults(0U);
@@ -52,10 +67,34 @@ int run_native_frontend(const GameFiles &files, const std::filesystem::path &pro
         load_frontend_profile(save, state);
         if (save.driver_count() == 0U) begin_first_run(state);
     }
+    // The Tour file is only opened while the feature is on.
+    std::optional<TourStore> tours;
+    if (enhancements.effective[Feature::championship_tour]) {
+        state.tour_enabled = true;
+        if (!profile_path.empty()) {
+            tours.emplace(championship_tour_file(profile_path));
+            if (!tours->load(state)) {
+                std::cerr << "mini-car-racing: the Championship Tour was saved by a newer version "
+                             "and stays closed; nothing was changed\n";
+                state.tour_enabled = false;
+                tours.reset();
+            } else if (tours->damaged()) {
+                std::cerr << "mini-car-racing: the Championship Tour could not be read and was kept "
+                             "as " << platform::utf8(*tours->damaged()) << '\n';
+            }
+        }
+    }
     frontend::configure_diagnostics(state);
     // The original writes the profile on driver changes and at exit.
     const auto persist = [&] {
         if (profile_path.empty()) return;
+        if (tours) {
+            try {
+                tours->save(state);
+            } catch (const std::exception &error) {
+                std::cerr << "could not write the Championship Tour: " << error.what() << '\n';
+            }
+        }
         store_frontend_profile(state, save);
         if (saved_bytes == save.bytes()) return;
         if (write_frontend_profile(profile_path, save))

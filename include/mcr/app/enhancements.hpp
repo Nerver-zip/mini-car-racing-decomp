@@ -22,8 +22,11 @@ enum class EnhancedProgress : std::uint8_t { separate, classic };
 // Launch capabilities that a game build advertises in --build-info and its
 // package's feature list alongside the feature keys, without a switch of
 // their own. "classic-progress": the game accepts `--progress classic`.
+// "assets-<name>-<layout>": the game reads this asset package.
 inline constexpr std::string_view classic_progress_capability = "classic-progress";
-inline constexpr std::array<std::string_view, 1> launch_capabilities{classic_progress_capability};
+inline constexpr std::string_view championship_tour_assets = "assets-championship-tour-1";
+inline constexpr std::array launch_capabilities{classic_progress_capability,
+                                                championship_tour_assets};
 enum class Feature : std::uint8_t {
     gamepad,
     steering,
@@ -33,6 +36,7 @@ enum class Feature : std::uint8_t {
     widescreen,
     enhanced_textures,
     texture_filtering,
+    championship_tour,
     count
 };
 
@@ -68,6 +72,10 @@ inline constexpr std::array feature_definitions{
     FeatureDefinition{Feature::texture_filtering, "texture-filtering",
                       "Enhanced texture filtering",
                       "Keep artwork smooth and steady when it is enlarged or seen at an angle.",
+                      std::nullopt, true},
+    FeatureDefinition{Feature::championship_tour, "championship-tour", "Championship Tour",
+                      "Play the Championship on a map and race any stage again, beside the original "
+                      "Championship.",
                       std::nullopt, true},
 };
 

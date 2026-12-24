@@ -280,6 +280,22 @@ public:
                     source[static_cast<std::size_t>(row * width + column)]);
     }
 
+    // Opaque copy of one rectangle of a picture.
+    void blit_part(std::span<const std::uint16_t> source, int source_width, FrontendRect from,
+                   int x, int y) noexcept {
+        if (from.x < 0 || from.y < 0 || from.width <= 0 || from.height <= 0 ||
+            from.x + from.width > source_width ||
+            source.size() < static_cast<std::size_t>(source_width) *
+                                static_cast<std::size_t>(from.y + from.height))
+            return;
+        note_art(source, source_width, from, {x, y, from.width, from.height});
+        for (int row = 0; row < from.height; ++row)
+            for (int column = 0; column < from.width; ++column)
+                put(x + column, y + row,
+                    source[static_cast<std::size_t>((from.y + row) * source_width + from.x +
+                                                    column)]);
+    }
+
     // As blit, with every source pixel drawn twice in both directions.
     void blit_doubled(std::span<const std::uint16_t> source, int width, int height, int x,
                       int y) noexcept {
