@@ -11,7 +11,9 @@ tags:
 
 # Choosing an experience and setting up controllers
 
-For sharper and wider pictures, see the [graphics guide](GRAPHICS.md).
+For sharper and wider pictures, see the [graphics guide](GRAPHICS.md). To play
+the Championship on a map and drive its races again, see
+[Championship Tour](CHAMPIONSHIP-TOUR.md).
 
 Open **Experience** in the [launcher](LAUNCHER.md). In version 0.4.0 and
 later, both choices run the same game. The launcher remembers your choice.
@@ -20,6 +22,7 @@ later, both choices run the same game. The launcher remembers your choice.
 | --- | --- | --- |
 | Progress | Your existing drivers, records and Championships | Separate drivers, records and Championships |
 | Picture | The original 640x480 picture | [Sharper and wider](GRAPHICS.md), or the original look |
+| Championship | The original | The original and the [Championship Tour](CHAMPIONSHIP-TOUR.md) |
 | Keyboard and mouse | Original game controls | Same controls |
 | Game controllers | Launcher only | Optional in menus and races |
 | Starting the game directly | Default | Add `--experience enhanced` |
@@ -145,7 +148,7 @@ game version." Version 0.3.0 and earlier cannot join a 0.4.0 race.
 
 The game keeps `AsphaltDuell.ini` in the user folder for Classic and in
 `enhanced/` beneath that folder for Enhanced. Each has its own save schema
-marker and backups. The folder is `%APPDATA%\mini-car-racing` on Windows
+marker and backups. Championship Tours are in `ChampionshipTour.json` beside it. The folder is `%APPDATA%\mini-car-racing` on Windows
 or `$XDG_DATA_HOME/mini-car-racing` on Linux, normally
 `~/.local/share/mini-car-racing`. The launcher writes preferences to
 `enhancements.json`. Deleting or replacing that file loses settings and

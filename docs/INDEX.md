@@ -30,6 +30,7 @@ tracked `.md` file is listed here, has valid frontmatter, and has working links.
 | [MCRE-02-POC-REPORT.md](MCRE-02-POC-REPORT.md) | Validated experiment (tag `mcre-02-poc`): native Full HD and enhanced textures in one race, with measurements, failures and a recommendation. |
 | [MCRE-02-PLAN.md](MCRE-02-PLAN.md) | High definition for the whole game: findings, architecture, milestones and the graphics coverage matrix. |
 | [MCRE-02-REPORT.md](MCRE-02-REPORT.md) | Enhanced graphics for the whole game: Classic regression, coverage, quality against the experiment, cost, packages and what was not checked. |
+| [MCRE-03-REPORT.md](MCRE-03-REPORT.md) | Championship Tour: what is new and what is original, economy and save checks, playtests, comparison with the original Championship and limits. |
 | [MCR-16-LAN-REPORT.md](MCR-16-LAN-REPORT.md) | Linux play instructions, validation and platform coverage. |
 | [MCR-15-CHAMPIONSHIP-REPORT.md](MCR-15-CHAMPIONSHIP-REPORT.md) | Campaign coverage, validation and remaining checks. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Find the source files and tests for a change. Follow a race from menu selection through simulation and rendering to results. |
@@ -72,10 +73,12 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [MCR-05-NATIVE-VEHICLE-VIEWER.md](MCR-05-NATIVE-VEHICLE-VIEWER.md) | Viewer usage, controls and catalog-validation command. |
 | [MCR-07-TRACK-WORLD-VIEWER.md](MCR-07-TRACK-WORLD-VIEWER.md) | Source-derived course raster, textured free-camera surface, controls, and headless capture. |
 | [LEGAL.md](LEGAL.md) | Copyright and distribution boundary. |
-| [assets/README.md](../assets/README.md) | Rules for redistributable assets. |
+| [assets/README.md](../assets/README.md) | The project's own asset packages: rules, and how to change or add one. |
 | [LAUNCHER.md](LAUNCHER.md) | Launcher, installation, updates, recovery, file ownership, troubleshooting and uninstall. |
 | [GRAPHICS.md](GRAPHICS.md) | Choose sharper and wider Enhanced pictures, make the enhanced artwork on your computer, and find help with both. |
 | [ENHANCED.md](ENHANCED.md) | Choose Classic or Enhanced, set up a controller, tune analog driving and vibration, and assign local players. |
+| [CHAMPIONSHIP-TOUR.md](CHAMPIONSHIP-TOUR.md) | Play the Championship on a map: campaign and unranked races, money, lost leagues and saves. |
+| [tools/tour_art/README.md](../tools/tour_art/README.md) | How the pictures of the Championship Tour are computed and rebuilt, and their licence. |
 | [RELEASING.md](RELEASING.md) | Version tags, the release and update-feed workflows, signing keys and withdrawal, for the owner. |
 | [third_party/README.md](../third_party/README.md) | Vendored sources with versions, hashes and licenses. |
 | [mods/README.md](../mods/README.md) | Future modding design (no format exists). |
@@ -106,8 +109,10 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | --- | --- |
 | [formats/README.md](../formats/README.md) | Format overview. |
 | [formats/LAUNCHER-PACKAGES.md](../formats/LAUNCHER-PACKAGES.md) | Component packages and setup programs. |
+| [formats/ASSET-PACKAGES.md](../formats/ASSET-PACKAGES.md) | The project's own art and data: folder, manifest, layouts, and the Championship Tour package. |
 | [formats/LAUNCHER-FEED.md](../formats/LAUNCHER-FEED.md) | Signed release feed, root rotation and threat table. |
 | [formats/NATIVE-LAN.md](../formats/NATIVE-LAN.md) | Native LAN frames, compatibility, game commands and result agreement. |
+| [formats/CHAMPIONSHIP-TOUR-SAVE.md](../formats/CHAMPIONSHIP-TOUR-SAVE.md) | `ChampionshipTour.json`: fields, checks, drivers, damaged and newer files. |
 | [formats/DATFILE.md](../formats/DATFILE.md) | `datfile.dat` index specification. |
 | [formats/ASPHALT-DUELL-AUDIO.md](../formats/ASPHALT-DUELL-AUDIO.md) | DirectSound PCM formats and native decoder boundary. |
 | [formats/RESOURCE139.md](../formats/RESOURCE139.md) | Resource 139 structure. |
@@ -296,6 +301,8 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [decisions/0004-LAUNCHER.md](decisions/0004-LAUNCHER.md) | Launcher, installation and update architecture. |
 | [decisions/0003-NATIVE-LAN.md](decisions/0003-NATIVE-LAN.md) | Native LAN session roles, identity and synchronization. |
 | [decisions/0005-ENHANCED.md](decisions/0005-ENHANCED.md) | Shared game architecture, feature availability, save isolation and adding a new enhancement. |
+| [decisions/0006-CHAMPIONSHIP-TOUR.md](decisions/0006-CHAMPIONSHIP-TOUR.md) | Championship Tour: reused campaign rules, reward policy, own save, original menu parts, generated scenery and the multiplayer boundary. |
+| [decisions/0007-ASSET-PACKAGES.md](decisions/0007-ASSET-PACKAGES.md) | Why new art is released apart from the game, and how released launchers keep working. |
 
 ## Historical milestones
 

@@ -137,7 +137,8 @@ presets:
   Classic progress.
 
 See the [graphics guide](docs/GRAPHICS.md) and the
-[controller and save guide](docs/ENHANCED.md) for details.
+[controller and save guide](docs/ENHANCED.md) for details. Enhanced can also play
+the Championship on a map: see [Championship Tour](docs/CHAMPIONSHIP-TOUR.md).
 
 ## How faithful is it?
 

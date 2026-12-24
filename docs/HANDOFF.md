@@ -11,6 +11,18 @@ tags:
 
 # Project handoff
 
+**MCRE-03 (Championship Tour) is ready for review.** Enhanced offers a second
+way to play the Championship: seven leagues on the Earth and one on the Moon,
+races that stay open, and progress saved after every race. It is new behavior on the unchanged
+original campaign rules, behind the feature `championship-tour`. Read the
+[player guide](CHAMPIONSHIP-TOUR.md), the
+[decisions](decisions/0006-CHAMPIONSHIP-TOUR.md) and the
+[report](MCRE-03-REPORT.md), which lists what the owner may change later. Its pictures are an [asset package](../formats/ASSET-PACKAGES.md) with a
+version and a release of its own, which must be published and signed before a game with
+the Tour ([RELEASING.md](RELEASING.md#asset-packages)). New maps, cars and skins are
+meant to follow the same way. No simulation file changed. The state oracle was not run for it,
+since its recordings were not on the machine used.
+
 **MCRE-02** ([PR #39](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/39),
 released as `v0.4.0-beta.3`)
 adds high resolution rendering, widescreen, enhanced artwork and texture

@@ -23,6 +23,7 @@ root/2.json           only after a key change; then 3.json, ...
 stable.json
 experimental.json     contains the stable releases too
 packages/game-0.3.0-linux-x86_64.zip
+packages/assets-championship-tour-1.0.0.zip
 ```
 
 Any static HTTPS host can serve it. The launcher's build fixes the folder's
@@ -52,14 +53,24 @@ fixture root, and a root never changes purpose.
 has `component`, `version`, `target`, `channel` (where it first appeared),
 `url` (a safe relative path, or absolute), `size`, `sha256`, `installed_size`,
 `min_launcher`, `date`, `notes`, for a game `profile_schema`, `lan_rules` and
-`lan_protocol`, and for a withdrawn version `revoked` with the reason.
+`lan_protocol`, and for a withdrawn version `revoked` with the reason. A game that
+states `features` in its package has them here too, so that the launcher knows before
+the download which asset packages the game reads.
 
-`notes` is plain text shown with the offer, at most 20,000 bytes. `notes_url`
+`assets` (optional, launcher 0.4.0 and later) lists the
+[asset packages](ASSET-PACKAGES.md). An entry has the fields of a release with the
+component `assets` and the target `any`, and also `name`, `layout` and `title`. The
+list is separate because launchers up to 0.4.0-beta.3 reject the whole feed if
+`releases` holds an unknown component. They ignore unknown members.
+`update-feed.py sign` refuses a feed whose games read a package that it does not offer.
+
+`notes` is plain text, at most 20,000 bytes. Launchers up to 0.4.0-beta.3 show it with
+the offer; later ones show only a button for the page. `notes_url`
 (optional, launcher 0.4.0 and later) is the release page with the full notes.
 It is empty or an `https://` address with a host, at most 2048 printable
 ASCII characters without spaces, quotes, `<`, `>` or `\`; any other value
 rejects the whole feed. The launcher hands it to the system browser only when
-the player presses *What's new*. Launchers before 0.4.0 ignore unknown fields,
+the player presses *What's new* or *Release notes*. Launchers before 0.4.0 ignore unknown fields,
 so the field does not change what they accept.
 
 ## Threats and answers

@@ -18,3 +18,6 @@ order, isolated content paths and error reporting will be required.
 before track/car resource formats and engine expectations have been recovered.
 Plan a free sample map/car and a validator before the first mod SDK release.
 
+The project's own new art comes in [asset packages](../formats/ASSET-PACKAGES.md).
+They are signed with the project's key and are not a format for mods.
+
