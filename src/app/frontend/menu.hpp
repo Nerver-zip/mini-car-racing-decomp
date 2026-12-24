@@ -7,6 +7,7 @@
 #include "mcr/app/gamepad_navigation.hpp"
 #include "mcr/app/native_vehicle_preview.hpp"
 #include "mcr/app/race_session.hpp"
+#include "mcr/app/stats_keeper.hpp"
 #include "mcr/platform/sdl_audio_backend.hpp"
 #include "network.hpp"
 #include "screen.hpp"
@@ -36,7 +37,7 @@ class Menu {
   public:
     Menu(Screen &screen, const MenuAssets &media,
          FrontendNavigationState &state, RaceSession &races, NetworkGame &network,
-         std::size_t &capture_sequence_index, std::function<void()> persist,
+         StatsKeeper *stats, std::size_t &capture_sequence_index, std::function<void()> persist,
          const RuntimeEnhancements &runtime, mcr::platform::SdlGamepads *gamepads);
     ~Menu();
 
@@ -50,6 +51,7 @@ class Menu {
     FrontendNavigationState &state;
     RaceSession &races;
     NetworkGame &network;
+    StatsKeeper *stats; // absent while the feature is off
     std::size_t &capture_sequence_index;
     std::function<void()> persist;
     const RuntimeEnhancements &runtime;
@@ -108,7 +110,7 @@ class Menu {
     [[nodiscard]] FrontendScreen visible_screen() const;
     void update_focus();
     bool advance_garage();
-    void update_vehicle(const FrontendNavigationState &visible);
+    void update_vehicle(std::uint8_t model, std::uint8_t paint);
     void update_course(const FrontendNavigationState &visible);
     // The Tour screens: the sign under the pointer or the focus, which the text
     // and the course map describe, and their picture.

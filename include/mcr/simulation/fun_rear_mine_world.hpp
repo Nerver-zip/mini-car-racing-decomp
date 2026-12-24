@@ -134,6 +134,7 @@ public:
         bool damage_applied{};  // unblocked damage was applied to the victim
         bool blocked{};         // damage was requested and blocked by protection
         std::size_t object_slot{};  // pool slot, in original dispatch order
+        std::int32_t definition{-1};  // of the object, for reports only
     };
     enum class ContactCueKind : std::uint8_t { armor, ammo, shield, impact, oil, glue, flag, event_zero };
     struct ContactCue {
@@ -436,7 +437,8 @@ private:
 
     static void note(Update& result, const RearContactTarget& target, const Mine& mine,
                      bool damage_applied, bool blocked) {
-        result.contacts.push_back({target.participant, mine.deployer, damage_applied, blocked, mine.slot});
+        result.contacts.push_back({target.participant, mine.deployer, damage_applied, blocked, mine.slot,
+                                   mine.definition});
         if (mine.deployer == target.participant) {
             ++result.owner_contacts;
             if (damage_applied) ++result.owner_hits;

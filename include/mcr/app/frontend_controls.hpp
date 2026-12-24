@@ -46,6 +46,15 @@ struct FrontendControl {
 // its direction. Tab keeps the order of the list.
 [[nodiscard]] int step_frontend_road_focus(const std::vector<FrontendControl> &controls,
                                            int focused, FrontendKey key) noexcept;
+// The statistics: the pages are a column on the left, and open under the
+// focus. Right leads into the page, where up and down move in its list.
+struct StatsStep {
+    int focused{};
+    std::optional<FrontendAction> action;
+};
+[[nodiscard]] StatsStep step_frontend_stats(const FrontendNavigationState &state,
+                                            const std::vector<FrontendControl> &controls,
+                                            int focused, FrontendKey key);
 [[nodiscard]] int frontend_default_focus(const FrontendNavigationState &state,
                                          const std::vector<FrontendControl> &controls);
 

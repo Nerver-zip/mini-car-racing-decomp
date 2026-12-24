@@ -40,6 +40,7 @@ struct VersusSettings {
 };
 
 class LanNavigation;
+class RaceStats;
 struct LanDrive;
 
 // Immutable launch values shared by race setup and settlement. Human rows
@@ -90,6 +91,7 @@ struct FrontendRaceRecord {
     std::array<std::uint16_t, 3U> fun_front_scancodes{};
     std::uint16_t fun_rear_scancode{};
     std::uint16_t fun_extra_scancode{};
+    RaceStats *stats{}; // borrowed; watches the race for the statistics
 };
 
 // The menu freezes these choices before it hands the window to the race.
@@ -107,6 +109,9 @@ struct RaceLaunch {
 
     [[nodiscard]] bool fun() const noexcept { return record.fun_session.has_value(); }
     [[nodiscard]] bool time_trial() const noexcept { return !fun() && !record.versus && !record.championship; }
+    [[nodiscard]] std::optional<TourAccess> tour_access() const noexcept {
+        return tour_ ? std::optional(tour_->access) : std::nullopt;
+    }
 
   private:
     friend class RaceSession;

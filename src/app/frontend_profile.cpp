@@ -293,6 +293,10 @@ std::filesystem::path championship_tour_file(const std::filesystem::path& profil
     return profile.parent_path() / "ChampionshipTour.json";
 }
 
+std::filesystem::path driver_stats_file(const std::filesystem::path& profile) {
+    return profile.parent_path() / "DriverStats.json";
+}
+
 int read_profile_schema(const std::filesystem::path& profile) {
     std::error_code error;
     const auto path = profile_schema_file(profile);

@@ -17,9 +17,10 @@ namespace mcr::app::frontend {
 
 Menu::Menu(Screen &screen, const MenuAssets &media,
            FrontendNavigationState &state, RaceSession &races, NetworkGame &network,
-           std::size_t &capture_sequence_index, std::function<void()> persist,
+           StatsKeeper *stats, std::size_t &capture_sequence_index, std::function<void()> persist,
            const RuntimeEnhancements &runtime, mcr::platform::SdlGamepads *gamepads)
     : screen(screen), window(screen.window()), media(media), state(state), races(races), network(network),
+      stats(stats),
       capture_sequence_index(capture_sequence_index), persist(std::move(persist)),
       runtime(runtime), gamepads(gamepads) {
     // The game hides the system pointer and draws its own on top of every
@@ -116,6 +117,7 @@ Menu::Result Menu::run(bool play_intro, const render::FrontendBackdrop &scene) {
             shown == FrontendScreen::championship_menu ||
             // Lamps that blink, and a text that follows the pointer.
             shown == FrontendScreen::tour_map || shown == FrontendScreen::tour_league ||
+            shown == FrontendScreen::stats ||
             (shown == FrontendScreen::single_player_setup && state.emblem_hint);
         const std::chrono::milliseconds period{
             showing_preview || mouse || shown == FrontendScreen::championship_garage ? 50 : 250};

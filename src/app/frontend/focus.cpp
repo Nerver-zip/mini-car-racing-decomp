@@ -1,6 +1,7 @@
 #include "mcr/app/frontend_controls.hpp"
 
 #include "mcr/app/championship_tour.hpp"
+#include "mcr/app/stats_view.hpp"
 #include "mcr/app/tour_layout.hpp"
 
 #include "mcr/app/frontend_garage.hpp"
@@ -36,7 +37,8 @@ namespace mcr::app {
 
 // A message box over a screen that stays the same screen.
 [[nodiscard]] bool frontend_box_open(const FrontendNavigationState &state) noexcept {
-    return state.funds_dialog_open || state.multiplayer_error != MultiplayerError::none;
+    return state.funds_dialog_open || state.multiplayer_error != MultiplayerError::none ||
+           state.stats.take_over;
 }
 
 [[nodiscard]] int step_frontend_control_focus(const std::vector<FrontendControl> &controls,
@@ -83,6 +85,54 @@ int step_frontend_road_focus(const std::vector<FrontendControl> &controls, int f
     return best;
 }
 
+StatsStep step_frontend_stats(const FrontendNavigationState &state,
+                              const std::vector<FrontendControl> &controls, int focused,
+                              FrontendKey key) {
+    using A = FrontendAction;
+    constexpr int pages = static_cast<int>(StatsPage::count);
+    const int back = pages; // follows the pages in the list
+    if (focused < 0 || focused >= static_cast<int>(controls.size())) focused = 0;
+    const auto next = [&](int from, int by) {
+        for (int i = from + by; i > back && i < static_cast<int>(controls.size()); i += by)
+            if (controls[static_cast<std::size_t>(i)].tab_stop) return i;
+        return -1;
+    };
+    if (focused <= back) {
+        if (key == FrontendKey::right) {
+            const int first = next(back, 1);
+            return {first < 0 ? focused : first, {}};
+        }
+        if (key != FrontendKey::up && key != FrontendKey::down) return {focused, {}};
+        const int to = (focused + (key == FrontendKey::up ? back : 1)) % (back + 1);
+        // A page opens as soon as it is reached.
+        return {to, to < pages ? std::optional(controls[static_cast<std::size_t>(to)].action)
+                               : std::nullopt};
+    }
+    const bool list = controls[static_cast<std::size_t>(focused)].kind == FrontendWidgetKind::list;
+    if (key == FrontendKey::left) {
+        const int before = next(focused, -1);
+        return {before < 0 ? static_cast<int>(state.stats.page) : before, {}};
+    }
+    if (key == FrontendKey::right) {
+        const int after = next(focused, 1);
+        return {after < 0 ? focused : after, {}};
+    }
+    if (list) {
+        // Above the first row are the buttons of the list.
+        const auto rows = stats_rows(state.stats);
+        if (key == FrontendKey::up && !rows.empty() && rows.front() == stats_row_chosen(state.stats)) {
+            const int button = next(focused, 1);
+            return {button < 0 ? focused : button, {}};
+        }
+        return {focused, key == FrontendKey::up ? A::stats_previous : A::stats_next};
+    }
+    const int first = next(back, 1);
+    if (key == FrontendKey::down && first >= 0 &&
+        controls[static_cast<std::size_t>(first)].kind == FrontendWidgetKind::list)
+        return {first, {}};
+    return {focused, {}};
+}
+
 // Control focused when a screen opens, as seen in the original captures.
 [[nodiscard]] int frontend_default_focus(const FrontendNavigationState &state,
                                          const std::vector<FrontendControl> &controls) {
@@ -94,6 +144,13 @@ int step_frontend_road_focus(const std::vector<FrontendControl> &controls, int f
     case S::drivers:
     case S::about: wanted = A::close_panel; break;
     case S::driver_picker: wanted = A::confirm_selected_driver; break;
+    case S::stats_drivers: wanted = A::stats_open; break;
+    case S::stats:
+        wanted = state.stats.take_over
+                     ? A::stats_take_over_no
+                     : static_cast<A>(static_cast<int>(A::stats_page_1) +
+                                      static_cast<int>(state.stats.page));
+        break;
     case S::options: wanted = A::options_done; break;
     case S::championship_options_menu: wanted = A::championship_options_done; break;
     case S::multiplayer_entry:
@@ -167,16 +224,23 @@ int step_frontend_road_focus(const std::vector<FrontendControl> &controls, int f
     return (control.kind == FrontendWidgetKind::hidden ||
             control.kind == FrontendWidgetKind::list) &&
            (state.screen == FrontendScreen::drivers ||
-            state.screen == FrontendScreen::driver_picker);
+            state.screen == FrontendScreen::driver_picker ||
+            state.screen == FrontendScreen::stats_drivers ||
+            state.screen == FrontendScreen::stats);
 }
 
 namespace {
 [[nodiscard]] bool frontend_control_selected(const FrontendNavigationState &state,
                                              const FrontendControl &control) noexcept {
     const auto action = control.activation();
-    if (state.screen == FrontendScreen::drivers || state.screen == FrontendScreen::driver_picker) {
-        const auto row = state.screen == FrontendScreen::drivers ? state.drivers_row
-                                                                 : state.selected_driver_slot;
+    if (state.screen == FrontendScreen::stats)
+        return static_cast<int>(action) == static_cast<int>(FrontendAction::stats_page_1) +
+                                               static_cast<int>(state.stats.page);
+    if (state.screen == FrontendScreen::drivers || state.screen == FrontendScreen::driver_picker ||
+        state.screen == FrontendScreen::stats_drivers) {
+        const auto row = state.screen == FrontendScreen::drivers         ? state.drivers_row
+                         : state.screen == FrontendScreen::stats_drivers ? state.stats.driver
+                                                                         : state.selected_driver_slot;
         if (action == FrontendAction::select_existing_driver) {
             return row == 0U;
         }

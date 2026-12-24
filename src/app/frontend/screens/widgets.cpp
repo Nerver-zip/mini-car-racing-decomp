@@ -152,6 +152,14 @@ void text_field(Canvas &canvas, const FrontendComposeAssets &assets, std::string
     canvas.text(*assets.font, value, area.x + 24, area.y + 4, white);
 }
 
+// As many letters as fit. Names of drivers can be as wide as the panel.
+std::string fitted(const formats::SystemFont &font, std::string_view text, int width) {
+    if (Canvas::text_width(font, text) <= width) return std::string(text);
+    std::string cut(text);
+    while (!cut.empty() && Canvas::text_width(font, cut + "...") > width) cut.pop_back();
+    return cut + "...";
+}
+
 // Driver list box (templates 0x69 and 0xD4).
 void driver_list(Canvas &canvas, const FrontendComposeAssets &assets,
                  const FrontendNavigationState &state, Rect area, int selected,
@@ -177,9 +185,12 @@ void driver_list(Canvas &canvas, const FrontendComposeAssets &assets,
         const auto &name = state.driver_names[static_cast<std::size_t>(i)];
         const int y = top + row_height * i;
         canvas.fill({area.x + 5, y + row_height, area.width - 10, 1}, separator);
-        canvas.text(*assets.font,
-                    name.empty() ? std::string_view("<Empty>") : std::string_view(name),
-                    area.x + 12, y, white);
+        std::string_view text = name.empty() ? std::string_view("<Empty>") : std::string_view(name);
+        std::string cut;
+        // On the original's own screens a wide name runs out of the box.
+        if (state.screen == FrontendScreen::stats_drivers)
+            text = cut = fitted(*assets.font, text, area.width - 24);
+        canvas.text(*assets.font, text, area.x + 12, y, white);
     }
 }
 

@@ -203,6 +203,20 @@ enum class FrontendAction : std::uint8_t {
     tour_stage_5,
     tour_round_1,
     tour_round_2,
+    // Driver statistics.
+    open_statistics,
+    stats_open,
+    stats_page_1,
+    stats_page_8 = stats_page_1 + 7,
+    stats_previous,
+    stats_next,
+    stats_league,
+    stats_sort,
+    stats_row_1, // of those that the list shows
+    stats_row_18 = stats_row_1 + 17,
+    stats_take_over,
+    stats_take_over_yes,
+    stats_take_over_no,
 };
 
 enum class FrontendTransitionStatus : std::uint8_t {

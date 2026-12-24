@@ -42,6 +42,10 @@ or shares your Classic progress if you choose.
   points or prize money. The original Championship stays as it is and has its own save.
   Switch the Tour off under Experience. Its pictures are a download of their own
   (4 MB), which the setup program contains and the launcher keeps up to date.
+- **Driver Statistics** in Enhanced: *Stats* in the main menu shows what each of your
+  drivers has done, alone and over the LAN: places, wins, cars destroyed and lost, weapons, money,
+  cars, all 40 tracks and 11 Fun tracks, and personal bests with car, mode and day. Counting
+  starts with this version. Records you already hold are taken over.
 - **Enhanced progress** under Experience: keep Enhanced separate (the
   default) or share the Classic save. Switching copies and deletes nothing.
 - Circuit **Lapping Bonus** now matches the original executable: skips

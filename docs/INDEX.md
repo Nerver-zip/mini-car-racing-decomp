@@ -31,6 +31,7 @@ tracked `.md` file is listed here, has valid frontmatter, and has working links.
 | [MCRE-02-PLAN.md](MCRE-02-PLAN.md) | High definition for the whole game: findings, architecture, milestones and the graphics coverage matrix. |
 | [MCRE-02-REPORT.md](MCRE-02-REPORT.md) | Enhanced graphics for the whole game: Classic regression, coverage, quality against the experiment, cost, packages and what was not checked. |
 | [MCRE-03-REPORT.md](MCRE-03-REPORT.md) | Championship Tour: what is new and what is original, economy and save checks, playtests, comparison with the original Championship and limits. |
+| [MCRE-04-REPORT.md](MCRE-04-REPORT.md) | Driver Statistics: what is counted, coverage of the goal, checks in real races and on the LAN, saves, performance and limits. |
 | [MCR-16-LAN-REPORT.md](MCR-16-LAN-REPORT.md) | Linux play instructions, validation and platform coverage. |
 | [MCR-15-CHAMPIONSHIP-REPORT.md](MCR-15-CHAMPIONSHIP-REPORT.md) | Campaign coverage, validation and remaining checks. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Find the source files and tests for a change. Follow a race from menu selection through simulation and rendering to results. |
@@ -78,6 +79,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [GRAPHICS.md](GRAPHICS.md) | Choose sharper and wider Enhanced pictures, make the enhanced artwork on your computer, and find help with both. |
 | [ENHANCED.md](ENHANCED.md) | Choose Classic or Enhanced, set up a controller, tune analog driving and vibration, and assign local players. |
 | [CHAMPIONSHIP-TOUR.md](CHAMPIONSHIP-TOUR.md) | Play the Championship on a map: campaign and unranked races, money, lost leagues and saves. |
+| [DRIVER-STATISTICS.md](DRIVER-STATISTICS.md) | See what each driver has done: pages, what counts, money, personal bests, drivers and saves. |
 | [tools/tour_art/README.md](../tools/tour_art/README.md) | How the pictures of the Championship Tour are computed and rebuilt, and their licence. |
 | [RELEASING.md](RELEASING.md) | Version tags, the release and update-feed workflows, signing keys and withdrawal, for the owner. |
 | [third_party/README.md](../third_party/README.md) | Vendored sources with versions, hashes and licenses. |
@@ -113,6 +115,8 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [formats/LAUNCHER-FEED.md](../formats/LAUNCHER-FEED.md) | Signed release feed, root rotation and threat table. |
 | [formats/NATIVE-LAN.md](../formats/NATIVE-LAN.md) | Native LAN frames, compatibility, game commands and result agreement. |
 | [formats/CHAMPIONSHIP-TOUR-SAVE.md](../formats/CHAMPIONSHIP-TOUR-SAVE.md) | `ChampionshipTour.json`: fields, checks, drivers, damaged and newer files. |
+| [formats/DRIVER-STATISTICS-SAVE.md](../formats/DRIVER-STATISTICS-SAVE.md) | `DriverStats.json`: fields, limits, checks, writing, damaged and newer files. |
+| [DRIVER-STATISTICS-REFERENCE.md](DRIVER-STATISTICS-REFERENCE.md) | Definition of every statistic: meaning, unit, source, modes, how it adds up, exceptions and limits. |
 | [formats/DATFILE.md](../formats/DATFILE.md) | `datfile.dat` index specification. |
 | [formats/ASPHALT-DUELL-AUDIO.md](../formats/ASPHALT-DUELL-AUDIO.md) | DirectSound PCM formats and native decoder boundary. |
 | [formats/RESOURCE139.md](../formats/RESOURCE139.md) | Resource 139 structure. |
@@ -303,6 +307,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [decisions/0005-ENHANCED.md](decisions/0005-ENHANCED.md) | Shared game architecture, feature availability, save isolation and adding a new enhancement. |
 | [decisions/0006-CHAMPIONSHIP-TOUR.md](decisions/0006-CHAMPIONSHIP-TOUR.md) | Championship Tour: reused campaign rules, reward policy, own save, original menu parts, generated scenery and the multiplayer boundary. |
 | [decisions/0007-ASSET-PACKAGES.md](decisions/0007-ASSET-PACKAGES.md) | Why new art is released apart from the game, and how released launchers keep working. |
+| [decisions/0008-DRIVER-STATISTICS.md](decisions/0008-DRIVER-STATISTICS.md) | Driver statistics: reading finished ticks, finding a driver without an id, provisional money, LAN results and a file of their own. |
 
 ## Historical milestones
 

@@ -59,7 +59,8 @@ int frontend_panel_width(FrontendScreen screen) noexcept {
     case S::driver_name_editor:
     case S::first_run_name_editor: return 185;
     case S::drivers: return 181;
-    case S::driver_picker: return 203;
+    case S::driver_picker:
+    case S::stats_drivers: return 203;
     case S::driver_configuration:
     case S::first_run_driver_configuration: return 551;
     case S::options:
@@ -140,6 +141,8 @@ void compose_frontend_screen(render::FrontendCanvas &canvas, const FrontendCompo
         screens::driver_list(canvas, assets, state, {7, 123, 158, 173}, state.selected_driver_slot,
                              widgets);
         break;
+    case S::stats_drivers: screens::compose_stats_drivers(canvas, assets, state, widgets); break;
+    case S::stats: screens::compose_stats(canvas, assets, state, widgets); break;
     case S::driver_name_editor:
     case S::first_run_name_editor:
         canvas.window(assets.window, frontend_panel_width(state.screen));
@@ -273,6 +276,11 @@ void compose_frontend_modal(render::FrontendCanvas &canvas, const FrontendCompos
     case S::savegame_lost_confirmation:
         render::draw_yes_no_box(canvas, assets.widgets, font, "Savegame will be lost! Continue?",
                                 yes_no_focus, yes_no_pressed);
+        break;
+    case S::stats:
+        render::draw_yes_no_box(canvas, assets.widgets, font,
+                                "Add the earlier statistics of this name?", yes_no_focus,
+                                yes_no_pressed);
         break;
     case S::driver_delete_confirmation:
         render::draw_yes_no_box(canvas, assets.widgets, font, "Really delete driver?", yes_no_focus,

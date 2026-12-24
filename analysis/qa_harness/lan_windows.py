@@ -108,6 +108,16 @@ def worker(out):
                "MCR_QA_RACE_BOX_LOG": "1",
                "MCR_QA_VERSUS_SEED": str(spec["seed"]),
                "MCR_LAN_JOURNAL": str(out / "race")}
+    if spec.get("statistics"):
+        options.update(MCR_QA_DRIVER_STATS="1", MCR_QA_FRAME_TIMES="1")
+        if not spec.get("gamepad"):
+            # Software graphics draw the enhanced picture too slowly for the
+            # time limits, and the statistics do not depend on it.
+            settings = out / "mini-car-racing/enhancements.json"
+            settings.parent.mkdir(parents=True, exist_ok=True)
+            settings.write_text(json.dumps({"schema": 1, "experience": "enhanced", "features": {
+                name: False for name in ("hd-rendering", "widescreen", "enhanced-textures",
+                                         "texture-filtering")}}))
     if spec.get("ending"):
         options["MCR_FRONTEND_INTRO_LOG"] = str(out / "ending.log")
     if spec.get("fast"):
@@ -143,7 +153,7 @@ def worker(out):
         options["MCR_WINE_PEER"] = out.name
     process, windows, monitor, xid = ui.startup(
         Path(spec["exe"]), Path(spec["dat"]), Path(spec["font8"]), out / "profile.ini",
-        out, env, enhanced=bool(spec.get("gamepad")), replay=options)
+        out, env, enhanced=bool(spec.get("gamepad") or spec.get("statistics")), replay=options)
     pilot = keys = None
     try:
         ui.wait_for_startup(process, env, out / "states.txt", monitor)
@@ -236,6 +246,7 @@ class Window:
         self.states = out / "states.txt"
         self.trace = out / "session.log"
         self.gamepad = bool(spec.get("gamepad"))
+        self.enhanced = self.gamepad or bool(spec.get("statistics"))
         self.analog = spec.get("analog", "on")
         self.process = None
         self.finished = False
@@ -401,7 +412,7 @@ class Window:
     def check_saves(self):
         before = (self.out / "initial.ini").read_bytes()
         profile = self.out / "profile.ini"
-        if self.gamepad:
+        if self.enhanced:
             profile = self.out / "mini-car-racing/enhanced/AsphaltDuell.ini"
             if (self.out / "mini-car-racing/AsphaltDuell.ini").exists():
                 raise RuntimeError("Enhanced wrote Classic progress")
@@ -412,6 +423,14 @@ class Window:
             start = 0x330 + i * 0x2e4
             if before[start+0x7e:start+0x2e4] != after[start+0x7e:start+0x2e4]:
                 raise RuntimeError(f"modified solo save in slot {i}")
+
+    def statistics(self):
+        """The races of every driver of this computer, by name and mode."""
+        path = self.out / "mini-car-racing/enhanced/DriverStats.json"
+        if not path.exists():
+            return {}
+        return {row["name"]: row["history"].get("modes", {})
+                for row in json.loads(path.read_text())["drivers"]}
 
 
 if __name__ == "__main__":

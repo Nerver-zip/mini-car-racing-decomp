@@ -85,6 +85,7 @@ bool back_up_profile(const fs::path &profile, const std::string &version) {
         return false;
     const auto schema = read_if_present(app::profile_schema_file(profile), 4096);
     const auto tours = read_if_present(app::championship_tour_file(profile), max_profile);
+    const auto stats = read_if_present(app::driver_stats_file(profile), max_profile);
     auto backups = list_backups(profile);
     if (!backups.empty()) {
         const auto last = backups.front().folder / profile.filename();
@@ -92,7 +93,8 @@ bool back_up_profile(const fs::path &profile, const std::string &version) {
             return now ? platform::read_file(path, limit) == now : missing(path);
         };
         if (same(last, max_profile, bytes) && same(app::profile_schema_file(last), 4096, schema) &&
-            same(app::championship_tour_file(last), max_profile, tours))
+            same(app::championship_tour_file(last), max_profile, tours) &&
+            same(app::driver_stats_file(last), max_profile, stats))
             return true;
     }
     const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
@@ -113,6 +115,8 @@ bool back_up_profile(const fs::path &profile, const std::string &version) {
         platform::write_durable(app::profile_schema_file(folder / profile.filename()), *schema);
     if (tours)
         platform::write_durable(app::championship_tour_file(folder / profile.filename()), *tours);
+    if (stats)
+        platform::write_durable(app::driver_stats_file(folder / profile.filename()), *stats);
     // The note goes last: without it the folder is not a backup.
     platform::write_durable(folder / note_name,
                             Json{{"taken", taken}, {"version", version}}.dump());
@@ -122,7 +126,7 @@ bool back_up_profile(const fs::path &profile, const std::string &version) {
         const auto copy = backups[i].folder / profile.filename();
         for (const auto &file :
              {backups[i].folder / note_name, copy, app::profile_schema_file(copy),
-              app::championship_tour_file(copy)})
+              app::championship_tour_file(copy), app::driver_stats_file(copy)})
             fs::remove(file, error);
         fs::remove(backups[i].folder, error); // only when empty
     }
@@ -160,6 +164,7 @@ void restore_backup(const fs::path &profile, const ProfileBackup &backup,
                             platform::utf8(source));
     const auto schema = read_if_present(app::profile_schema_file(source), 4096);
     const auto tours = read_if_present(app::championship_tour_file(source), max_profile);
+    const auto stats = read_if_present(app::driver_stats_file(source), max_profile);
     const auto marker = app::profile_schema_file(profile);
     const bool raise_guard =
         schema && app::read_profile_schema(source) > app::read_profile_schema(profile);
@@ -170,6 +175,10 @@ void restore_backup(const fs::path &profile, const ProfileBackup &backup,
     platform::write_durable(profile, *bytes);
     if (tours)
         platform::write_durable(app::championship_tour_file(profile), *tours);
+    // A backup from before the statistics leaves the present ones alone. The
+    // game matches them with the restored drivers.
+    if (stats)
+        platform::write_durable(app::driver_stats_file(profile), *stats);
     if (schema && !raise_guard)
         platform::write_durable(marker, *schema);
     else if (!schema)

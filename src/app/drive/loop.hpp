@@ -4,6 +4,7 @@
 #include "lan_forecast.hpp"
 #include "replay.hpp"
 #include "runtime.hpp"
+#include "tick_times.hpp"
 
 #include "mcr/app/haptics.hpp"
 #include "mcr/app/player_vehicle_input.hpp"
@@ -77,6 +78,7 @@ class DriveLoop {
     bool log_versus{};
     bool log_commands{};
     simulation::FunVehicleCollisionReport contacts;
+    TickTimes times;
 
     struct HapticOutput {
         RaceHaptics mixer;
@@ -105,6 +107,7 @@ class DriveLoop {
     void advance_frame(FrameTime frame_time);
     [[nodiscard]] bool step_once(simulation::OriginalVehicleInput input);
     void update_trial(const simulation::OriginalVehicleInput &input);
+    void observe_statistics();
     NativeOriginalDriveLoopExit run_network();
     void sample_offline_grid(simulation::OriginalVehicleInput &input);
     void start_versus();

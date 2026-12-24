@@ -83,6 +83,7 @@ void settle_championship(PostRaceReport &report, ChampionshipSession &game,
             ++report.ending_playbacks;
         sequence.acknowledge();
     }
+    report.eliminated_rows = change.eliminated_humans;
     if (change.outcome == ChampionshipOutcome::eliminated) {
         report.outcome = PostRaceOutcome::not_qualified;
         return;

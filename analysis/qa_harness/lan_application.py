@@ -98,6 +98,7 @@ def run(args, endpoints):
                 inputs=args.commands[index] if args.case in ("replay", "season", "promotion") else "",
                 gamepad=str(args.host_gamepad.resolve()) if args.host_gamepad and not index else "",
                 analog=args.host_analog,
+                statistics=args.statistics,
                 fps=(args.fps if index else args.host_fps),
                 screen=(args.screens.split(",")[index] if args.screens else None),
                 wine=args.wine in ("both", "guest" if index else "host")),
@@ -169,6 +170,9 @@ def run(args, endpoints):
         for w in peers:
             w.quit()
             w.check_saves()
+        if args.statistics:
+            meta["statistics"] = [w.statistics() for w in peers]
+            print(json.dumps(meta["statistics"]), flush=True)
         meta["quit_ms"] = round((time.monotonic() - teardown)*1000)
     check(meta["tree"] == source_digest(), "source changed during run")
     meta.update(status="PASS", traces={str(p.relative_to(out)): ui.sha256_file(p)
@@ -190,6 +194,8 @@ def main():
                         help="with --host-gamepad: the host player's analog steering and pedals")
     parser.add_argument("--wine", choices=["host", "guest", "both"],
                         help="these peers are Windows builds started through a Wine wrapper")
+    parser.add_argument("--statistics", action="store_true",
+                        help="run Enhanced and record what its Driver Statistics counted")
     parser.add_argument("--offline", action="store_true", help="play Time Trial after leaving")
     parser.add_argument("--dat", type=Path, default=ROOT / "extracted/asphalt-duell/datfile.dat")
     parser.add_argument("--font8", type=Path, default=ROOT / "extracted/asphalt-duell/resources/GDATA_CGSYSTEMFONT8.bin")

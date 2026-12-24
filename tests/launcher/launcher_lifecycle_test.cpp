@@ -449,6 +449,30 @@ int main() {
     check(std::distance(fs::directory_iterator(profile_backups(toured)), {}) == 10,
           "retention removes the Tours of old backups too");
 
+    // So do the statistics.
+    const auto counted = folder.path / "counted" / profile.filename();
+    const auto stats = mcr::app::driver_stats_file(counted);
+    put(counted, "drivers");
+    check(back_up_profile(counted, "1.0.0") && list_backups(counted).size() == 1, "without statistics");
+    put(stats, "first race");
+    check(back_up_profile(counted, "1.0.0") && back_up_profile(counted, "1.0.0") &&
+              list_backups(counted).size() == 2,
+          "changed statistics are a changed profile");
+    put(stats, "second race");
+    restore_backup(counted, list_backups(counted).front(), "1.0.0");
+    check(get(stats) == "first race" && list_backups(counted).size() == 3 &&
+              get(mcr::app::driver_stats_file(list_backups(counted).front().folder /
+                                              counted.filename())) == "second race",
+          "statistics are restored, and the present ones are kept in a backup");
+    restore_backup(counted, list_backups(counted).back(), "1.0.0");
+    check(get(stats) == "first race", "a backup without statistics leaves the present ones alone");
+    for (int i = 0; i < 12; ++i) {
+        put(stats, "race " + std::to_string(i));
+        (void)back_up_profile(counted, "1.0.0");
+    }
+    check(std::distance(fs::directory_iterator(profile_backups(counted)), {}) == 10,
+          "retention removes the statistics of old backups too");
+
     // Settings.
     Settings settings;
     settings.text_scale = 150;

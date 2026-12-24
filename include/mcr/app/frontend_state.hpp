@@ -14,6 +14,8 @@
 namespace mcr::app {
 
 struct ChampionshipTour;
+struct DriverHistory;
+struct StatUnclaimed;
 struct TourPlaces;
 
 // Portable English post-intro navigation. This model contains no SDL,
@@ -66,6 +68,9 @@ enum class FrontendScreen : std::uint8_t {
     // to the Moon, and the ten races of one league.
     tour_map,
     tour_league,
+    // Driver statistics, not part of the original: whose, and all pages.
+    stats_drivers,
+    stats,
 };
 
 // Display-only projection. Handles, local bindings and authoritative
@@ -139,6 +144,35 @@ struct PostRaceRow {
     std::vector<int> eliminations_by_rank{};
 };
 
+enum class StatsPage : std::uint8_t {
+    overview,
+    racing,
+    combat,
+    economy,
+    vehicles,
+    tracks,
+    arenas,
+    modes,
+    count
+};
+enum class StatsSort : std::uint8_t { catalog, races, wins, best_lap, last_race, count };
+// What the statistics screens show. They read the histories and have their
+// own choices, so that looking changes nothing that a race would use.
+struct FrontendStats {
+    bool enabled{}; // follows the feature switch
+    std::array<std::shared_ptr<const DriverHistory>, 8U> drivers{};
+    std::shared_ptr<const std::vector<StatUnclaimed>> unclaimed;
+    std::uint8_t driver{};
+    StatsPage page{};
+    std::uint8_t vehicle{};
+    std::uint8_t course{};
+    std::uint8_t arena{};
+    StatsSort sort{};
+    std::uint8_t league{}; // zero for all, then League A to the Moon
+    std::uint8_t top{};    // the first row that the list shows
+    bool take_over{};      // the question about an earlier history is open
+};
+
 struct PostRaceReport {
     bool versus_result{};
     bool fun_result{};
@@ -149,6 +183,7 @@ struct PostRaceReport {
     PostRaceOutcome outcome{PostRaceOutcome::none};
     std::uint8_t league{};
     std::vector<std::string> eliminated;
+    std::array<bool, 8U> eliminated_rows{}; // the same drivers by participant
     std::size_t failure_index{};
     std::size_t ending_playbacks{};
     std::optional<formats::AsphaltDuellSavedChampionship> promotion;
@@ -345,6 +380,7 @@ struct FrontendNavigationState {
     std::shared_ptr<const TourPlaces> tour_places;
     TourSession tour{TourSession::none};
     std::array<std::shared_ptr<const ChampionshipTour>, 8U> tours{};
+    FrontendStats stats;
     // The league and race marked on the Tour screens.
     std::uint8_t tour_league{};
     std::uint8_t tour_race{};
