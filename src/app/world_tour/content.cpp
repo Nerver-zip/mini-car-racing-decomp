@@ -1,6 +1,7 @@
 #include "mcr/app/world_tour/content.hpp"
 
 #include "mcr/app/frontend_vehicle_tables.hpp"
+#include "mcr/core/vehicle_catalog.hpp"
 #include "mcr/simulation/championship.hpp"
 
 #include <algorithm>
@@ -33,7 +34,7 @@ struct LeagueRow {
 
 constexpr std::array<LeagueRow, simulation::championship_leagues> league_rows{{
     {"league-a", "League A", "A", 56, 2500,
-     {{{10000, 0, 2000}, {10500, 6, 2000}, {11500, 5, 2000}, {13000, 5, 2000}, {14500, 4, 2000}}}},
+     {{{11500, 0, 2000}, {12000, 6, 2000}, {12500, 5, 2000}, {13500, 5, 2000}, {14500, 4, 2000}}}},
     {"league-b", "League B", "B", 32, 3000,
      {{{17500, 5, 2000}, {19000, 5, 2000}, {20500, 4, 2000}, {22000, 4, 2000}, {24000, 3, 2000}}}},
     {"league-c", "League C", "C", 0, 3500,
@@ -67,9 +68,10 @@ Content build() {
             world.id = league.id + "-world-" + number;
             world.name = "World " + number;
             world.course = course;
-            // The poorest of them still needs a car.
-            const auto car = 100 * frontend_vehicle_prices[1];
-            const auto spread = std::min(20, 100 - (car + line.budget - 1) / line.budget);
+            // The poorest of them has what the Championship starts with. That
+            // buys a car and a weapon.
+            const auto least = 100 * content.starting_money;
+            const auto spread = std::min(20, 100 - (least + line.budget - 1) / line.budget);
             world.opponents = {row.first_rival, line.budget, static_cast<std::uint8_t>(spread),
                                1000U + course};
             if (line.places != 0) world.objective = {Objective::Kind::place, line.places};
@@ -139,6 +141,7 @@ std::vector<std::string> problems(const Content &content) {
         check(plain, where, "an id has 1 to 64 small letters, digits and hyphens");
         check(ids.insert(id).second, where, "the id is used twice");
     };
+    const auto weapon = *std::ranges::min_element(vehicle_catalog::front_prices);
     const auto money = [](std::int32_t amount) { return amount >= 0 && amount <= 1'000'000; };
     check(!content.leagues.empty(), "content", "there is no league");
     check(content.leagues.size() <= league_limit, "content", "too many leagues for the map");
@@ -166,8 +169,8 @@ std::vector<std::string> problems(const Content &content) {
             check(world.opponents.spread <= 60, at, "the budgets are too far apart");
             check(money(world.opponents.budget) &&
                       std::int64_t{world.opponents.budget} * (100 - world.opponents.spread) / 100 >=
-                          frontend_vehicle_prices[1],
-                  at, "the budget does not buy every opponent a car");
+                          frontend_vehicle_prices[1] + weapon,
+                  at, "the budget does not buy every opponent a car and a weapon");
             check(money(world.rewards.first_completion) && money(world.rewards.replay_bonus) &&
                       world.rewards.replay_percent <= 100,
                   at, "a reward is out of range");

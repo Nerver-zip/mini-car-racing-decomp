@@ -4,7 +4,7 @@
 //
 //   drivers                        how good each of the 64 drivers is
 //   matrix [difficulty driver]     places by the money in both sides' cars
-//   campaign [players]             whole campaigns, race by race
+//   campaign [players worlds]      whole campaigns, race by race, or their start
 //
 // analysis/evidence/MCRE-05-WORLD-TOUR-BALANCE.md has the results.
 #include "mcr/app/fun_loadout.hpp"
@@ -309,14 +309,14 @@ struct Step {
 };
 template <class Report>
 void play(const Files &files, const Content &content, CpuDifficulty difficulty,
-          std::uint32_t profile, std::uint32_t player, Report report) {
+          std::uint32_t profile, std::uint32_t player, std::size_t worlds, Report report) {
     auto shopper = with_money(content.starting_money);
     auto campaign = begin(content, difficulty, shopper.car, 0, shopper.credits);
     int attempts = 0;
     std::uint32_t seed = player * 1000U;
     for (int race_number = 0; race_number < 160; ++race_number) {
         const auto target = next(content, campaign);
-        if (!target) break;
+        if (!target || target->league * 5U + target->world >= worlds) break;
         // Two attempts, then one race for money, and so on.
         auto ref = *target;
         const bool for_money = attempts != 0 && attempts % 3 == 2 && (ref.league || ref.world);
@@ -357,6 +357,7 @@ void play(const Files &files, const Content &content, CpuDifficulty difficulty,
 
 void campaigns(const Files &files, int argc, char **argv) {
     const auto players = argc > 3 ? std::atoi(argv[3]) : 1;
+    const auto worlds = argc > 4 ? static_cast<std::size_t>(std::atoi(argv[4])) : std::size_t{40};
     // `drivers` says how good they are: with the same car as their opponents
     // they finish 6th, 5th, 4th and 1st on average.
     constexpr std::array<std::uint32_t, 4> profiles{26, 55, 37, 13};
@@ -377,7 +378,7 @@ void campaigns(const Files &files, int argc, char **argv) {
     in_parallel(runs.size(), [&](std::size_t i) {
         auto &run = runs[i];
         play(files, content(), static_cast<CpuDifficulty>(run.difficulty), profiles[run.skill],
-             static_cast<std::uint32_t>(run.player), [&](const Step &step) {
+             static_cast<std::uint32_t>(run.player), worlds, [&](const Step &step) {
                  const std::scoped_lock lock(output);
                  run.worlds += step.completed;
                  run.replays += step.replays;
