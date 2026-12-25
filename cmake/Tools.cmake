@@ -22,3 +22,9 @@ find_package(Threads REQUIRED)
 add_executable(mcr_tour_art EXCLUDE_FROM_ALL tools/tour_art/tour_art.cpp)
 target_compile_features(mcr_tour_art PRIVATE cxx_std_20)
 target_link_libraries(mcr_tour_art PRIVATE Threads::Threads)
+
+# Measures the balance of the World Tour with the owner's own game files. Use a
+# Release build: cmake --build DIR --target mcr_world_tour_lab
+add_executable(mcr_world_tour_lab EXCLUDE_FROM_ALL tools/world_tour_lab.cpp)
+target_link_libraries(mcr_world_tour_lab PRIVATE mcr_race_session Threads::Threads)
+mcr_enable_warnings(mcr_world_tour_lab)
