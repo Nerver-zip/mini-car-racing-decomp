@@ -74,7 +74,7 @@ With equal money the average driver comes 3rd to 5th. With 1.3 to 1.5 times the 
 
 | League | Opponents' cars are worth | Goals | World reward | League bonus |
 | --- | --- | --- | --- | --- |
-| A | 10,000 to 14,500 | Finish, 6, 5, 5, 4 | 2,000 | 2,500 |
+| A | 11,500 to 14,500 | Finish, 6, 5, 5, 4 | 2,000 | 2,500 |
 | B | 17,500 to 24,000 | 5, 5, 4, 4, 3 | 2,000 | 3,000 |
 | C | 26,000 to 32,500 | 5, 4, 4, 3, 3 | 2,200 | 3,500 |
 | D | 34,000 to 40,500 | 4, 4, 4, 3, 3 | 2,400 | 4,500 |
@@ -84,7 +84,8 @@ With equal money the average driver comes 3rd to 5th. With 1.3 to 1.5 times the 
 | Moon | 70,500 to 77,500 | 3, 3, 2, 2, 1 | 4,000 | 10,000 |
 
 - **Opponents** are worth the listed money on average, up to 20 percent more or less within a race. Their
-  drivers are seven of the original's 64 for each league, and stronger ones come later.
+  drivers are seven of the original's 64 for each league, and stronger ones come later. None has less than
+  11,500, and all have a front weapon.
 - **Starting money** is the original's 11,500.
 - **A replay** pays 25 percent of the race and of the world's reward.
 
@@ -92,12 +93,36 @@ With equal money the average driver comes 3rd to 5th. With 1.3 to 1.5 times the 
 
 A race won or placed well pays 1,200 to 2,600 in the original's money, 1,850 in the middle. A quarter of
 that is about 460, while the upgrades of the middle leagues cost 3,000 to 9,000. A player who needs one of them
-would have to repeat 6 to 20 races. With a quarter of the reward added, a replay paid 930 (League A)
-to 1,500 (Moon) on average, so an upgrade takes three to seven. The first completion pays four to five
+would have to repeat 6 to 20 races. With a quarter of the reward added, a replay paid 900 (League A)
+to 1,540 (Moon) on average, so an upgrade takes three to seven. The first completion pays four to five
 times as much, so going on is worth more than going back.
 
 The original also pays for lapped and destroyed cars. A car far above its league therefore earns more: the
 best one won 5,300 to 6,000 in League C, World 5, in the real game. A replay there pays about 2,000.
+
+### Opponents that shoot
+
+The first numbers were chosen by places alone, and missed something that the first person to play them saw
+at once: the opponents did not shoot. League A began at 10,000, the price of a car. The Championship
+gives everybody 11,500. A computer driver also saves for the weapon it has drawn before it buys anything else, and
+here it has no second race to buy it in. So World 1 had no armed opponent and World 2 had one. Four worlds of Leagues C
+and D had one or two unarmed opponents, although their budgets were large.
+
+Both rules of the [decision](../../docs/decisions/0009-WORLD-TOUR.md) come from this. `combat 2` compares the
+result with the Championship, on Hard, with driver 37 in the first car with a weapon. Means of eight races:
+
+| League A | Armed, Championship | Armed, World Tour | Shots, Championship | Shots, World Tour | Damage, Championship | Damage, World Tour |
+| --- | --- | --- | --- | --- | --- | --- |
+| Course 1 | 6.6 of 7 | 7 of 7 | 96 | 118 | 144 | 163 |
+| Course 2 | 6.6 of 7 | 7 of 7 | 97 | 65 | 170 | 142 |
+| Course 3 | 6.8 of 7 | 7 of 7 | 97 | 96 | 169 | 130 |
+| Course 4 | 6.8 of 7 | 7 of 7 | 103 | 93 | 96 | 67 |
+| Course 5 | 6.8 of 7 | 7 of 7 | 95 | 121 | 149 | 209 |
+
+With the first numbers, World 1 had 0 shots a race and World 2 had 5.
+
+The decision to shoot is the same code in both campaigns, with the same values for each driver and difficulty.
+Damage includes falls. The differences between worlds come from the weapons that their opponents have drawn.
 
 ## Results
 
@@ -105,45 +130,45 @@ Whole campaigns with the final numbers, two for each kind of player with differe
 
 | Computer | Player | Worlds | Races | Missed goals | Races for money | Hours |
 | --- | --- | --- | --- | --- | --- | --- |
-| Easy | 26, weakest | 39 and 37 | 160 and 160 | 82 and 83 | 39 and 40 | 6.4 and 5.8 |
-| Easy | 55, weak | 40 and 40 | 63 and 98 | 16 and 40 | 7 and 18 | 2.5 and 3.5 |
-| Easy | 37, average | 40 and 40 | 65 and 67 | 17 and 19 | 8 and 8 | 2.6 and 2.9 |
-| Easy | 13, strong | 40 and 40 | 55 and 65 | 10 and 17 | 5 and 8 | 2.2 and 2.7 |
-| Medium | 26, weakest | 26 and 24 | 160 and 160 | 90 and 92 | 44 and 44 | 6.5 and 6.5 |
-| Medium | 55, weak | 40 and 40 | 135 and 83 | 65 and 30 | 30 and 13 | 6.6 and 3.3 |
-| Medium | 37, average | 40 and 40 | 75 and 128 | 25 and 60 | 10 and 28 | 2.9 and 4.7 |
-| Medium | 13, strong | 40 and 40 | 50 and 48 | 8 and 6 | 2 and 2 | 1.9 and 1.8 |
-| Hard | 26, weakest | 18 and 21 | 160 and 160 | 96 and 95 | 46 and 44 | 5.3 and 6.5 |
-| Hard | 55, weak | 40 and 40 | 127 and 154 | 61 and 78 | 26 and 36 | 5.2 and 6.2 |
-| Hard | 37, average | 37 and 39 | 160 and 160 | 85 and 83 | 38 and 38 | 5.8 and 6.4 |
-| Hard | 13, strong | 40 and 40 | 70 and 91 | 20 and 36 | 10 and 15 | 2.9 and 3.7 |
+| Easy | 26, weakest | 40 and 40 | 121 and 144 | 56 and 72 | 25 and 32 | 4.9 and 5.7 |
+| Easy | 55, weak | 40 and 40 | 79 and 98 | 28 and 40 | 11 and 18 | 3.4 and 3.5 |
+| Easy | 37, average | 40 and 40 | 59 and 65 | 14 and 17 | 5 and 8 | 2.5 and 2.6 |
+| Easy | 13, strong | 40 and 40 | 85 and 41 | 31 and 1 | 14 and 0 | 3.2 and 1.5 |
+| Medium | 26, weakest | 34 and 35 | 160 and 160 | 87 and 85 | 39 and 40 | 7.4 and 7.4 |
+| Medium | 55, weak | 40 and 40 | 84 and 122 | 31 and 56 | 13 and 26 | 3.2 and 5.0 |
+| Medium | 37, average | 40 and 40 | 64 and 108 | 17 and 46 | 7 and 22 | 2.6 and 4.9 |
+| Medium | 13, strong | 40 and 40 | 76 and 58 | 26 and 14 | 10 and 4 | 3.2 and 2.3 |
+| Hard | 26, weakest | 18 and 18 | 160 and 160 | 97 and 96 | 45 and 46 | 5.9 and 5.6 |
+| Hard | 55, weak | 40 and 39 | 127 and 160 | 60 and 83 | 27 and 38 | 4.9 and 7.0 |
+| Hard | 37, average | 39 and 40 | 160 and 134 | 84 and 65 | 37 and 29 | 5.5 and 5.8 |
+| Hard | 13, strong | 40 and 40 | 112 and 101 | 50 and 43 | 22 and 18 | 5.1 and 4.5 |
 
 Median for all players but the weakest, on Easy and Medium:
 
 | League | Worth of the player's car | Completed at the first try | First completion pays | Replay pays |
 | --- | --- | --- | --- | --- |
-| A | 15,250 | 98 % | 4,220 | (none needed) |
-| B | 38,250 | 98 % | 4,670 | (none needed) |
-| C | 42,200 | 100 % | 4,800 | (none needed) |
-| D | 45,250 | 81 % | 5,140 | 1,170 |
-| E | 52,250 | 91 % | 5,780 | 1,560 |
-| F | 77,750 | 83 % | 6,470 | 1,390 |
-| G | 79,700 | 88 % | 7,250 | 1,520 |
-| Moon | 82,250 | 46 % | 8,120 | 1,500 |
+| A | 15,250 | 98 % | 4,170 | (hardly needed) |
+| B | 38,250 | 100 % | 4,650 | (none needed) |
+| C | 43,700 | 98 % | 4,810 | (none needed) |
+| D | 45,250 | 90 % | 5,100 | 1,010 |
+| E | 52,250 | 91 % | 5,750 | 1,460 |
+| F | 77,750 | 80 % | 6,540 | 1,410 |
+| G | 75,700 | 81 % | 7,250 | 1,460 |
+| Moon | 80,250 | 45 % | 8,070 | 1,540 |
 
 - **Nobody runs out of ways to earn.** World 1 only asks to finish, a completed world can always be
   raced again, and a missed goal costs nothing.
-- **A campaign takes about 50 to 80 races** for the average and strong driver on Easy and Medium, which is
-  two to three hours of racing. One run of the average driver needed 128.
+- **A campaign takes about 40 to 85 races** for the average and strong driver on Easy and Medium, which is
+  one and a half to three hours of racing. One run of the average driver needed 108.
 - **Difficulty rises to the end.** Most worlds of the first leagues fall at the first try. On the Moon it is
   about half.
-- **The setting makes a difference.** On Hard, the strong driver still completes everything, and the average one
-  got 37 and 39 worlds in 160 races.
-- **The weakest driver does not finish** within 160 races, with a car worth more than those of the opponents.
-  It leaves the road on some courses, which no money cures. On Easy it gets 37 to 39 worlds, on Hard about 20.
+- **The setting makes a difference.** On Hard, the strong driver needs over 100 races, and the average one
+  got 39 worlds in 160 races and all 40 in 134.
+- **The weakest driver finishes only on Easy.** On Medium it gets 34 and 35 worlds within 160 races, on Hard 18,
+  with a car worth more than those of the opponents. It leaves the road on some courses, which no money cures.
 - **The last world is a wall for some.** It asks for a win. The lab repeats it with nearly the same
-  result until an upgrade changes something. Of the 676 missed goals of the other three drivers, 430 are on
-  the Moon and 181 of those in its last world.
+  result until an upgrade changes something. Of the 706 missed goals of the other three drivers, 436 are on
+  the Moon and 239 of those in its last world.
 
 The shopper is not clever. It trades a finished car for a bare better one, which costs it half of the
 upgrades, and buys one weapon at most. A player who thinks about it should do better.
@@ -159,8 +184,9 @@ garage. See the [report](../../docs/MCRE-05-REPORT.md#whole-campaigns-in-the-rea
 cmake --preset release && cmake --build --preset release --target mcr_world_tour_lab
 build/release/mcr_world_tour_lab extracted/asphalt-duell/datfile.dat drivers > drivers.csv
 build/release/mcr_world_tour_lab extracted/asphalt-duell/datfile.dat matrix > matrix.csv
+build/release/mcr_world_tour_lab extracted/asphalt-duell/datfile.dat combat 2 > combat.csv
 build/release/mcr_world_tour_lab extracted/asphalt-duell/datfile.dat campaign 2 > campaigns.csv
 ```
 
-`campaign` prints one line for each race and a summary at the end. The 24 campaigns took 47 minutes on
-eight processor threads, with other work going on.
+`campaign` prints one line for each race and a summary at the end. The 24 campaigns took 40 minutes on
+six processor threads, with some pauses. A second number stops them early: `campaign 1 10` drives the first ten worlds.

@@ -61,6 +61,7 @@ screens show a finished `Settlement`; no button on them can pay or unlock anythi
 | A destroyed car | It is put back on the road, as in every race. No race ends by it. | Shared rules. |
 | Can progress be lost? | No. Nothing in the rules takes a completed or open world away. | The point of the mode. |
 | Do opponents follow the player? | No. | An upgrade must be worth something, and a world must be the same for everyone. |
+| How are opponents equipped? | By the original's own rules for their budget, which is never below the 11,500 of the Championship. One that cannot pay for the weapon it has drawn draws again. | A driver saves for its weapon first. In the Championship it can buy that a race later, but here it has only one race and would stay unarmed. |
 | Difficulty | Chosen once, as in the Championship. It sets how well the computer drives. | The original's own setting. |
 
 The pause box has **Start again**, like Time Trial. It drops what the statistics had
@@ -77,7 +78,7 @@ statistics loop over that list. None has a number of leagues or worlds of its ow
 the eight leagues are not special.
 
 `problems()` checks a definition: ids that are unique and well formed, courses, laps, goals
-that can be reached, opponents who can afford a car, and rewards in range. A test runs it on the
+that can be reached, opponents who can afford a car and a weapon, and rewards in range. A test runs it on the
 shipped content.
 
 A goal is a small tagged value with two kinds, *finish* and *place*. A new kind needs a line in
