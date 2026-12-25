@@ -217,6 +217,12 @@ add_library(mcr_hd_art STATIC
 target_link_libraries(mcr_hd_art PUBLIC mcr_vehicle_render_data)
 mcr_enable_warnings(mcr_hd_art)
 
+# Brings the pictures of the next race into memory while a menu is open.
+find_package(Threads REQUIRED)
+add_library(mcr_race_read_ahead STATIC src/app/race_read_ahead.cpp)
+target_link_libraries(mcr_race_read_ahead PUBLIC mcr_race_session mcr_hd_art Threads::Threads)
+mcr_enable_warnings(mcr_race_read_ahead)
+
 # Prepares enhanced art with two small networks, on the processor or, in
 # mcr_hd_renderer, on the graphics card.
 mcr_embed("${CMAKE_BINARY_DIR}/generated/mcr_networks.cpp" mcr::hd::embedded
@@ -231,7 +237,6 @@ add_library(mcr_hd_maker STATIC
   src/hd/maker/filters.cpp
   "${CMAKE_BINARY_DIR}/generated/mcr_networks.cpp"
 )
-find_package(Threads REQUIRED)
 target_link_libraries(mcr_hd_maker PUBLIC mcr_hd_art Threads::Threads)
 # Minutes of arithmetic, so a debug build optimizes it as well.
 set_source_files_properties(src/hd/network/kernel.cpp PROPERTIES

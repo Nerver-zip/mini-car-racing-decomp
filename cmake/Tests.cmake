@@ -476,11 +476,12 @@ foreach(case IN ITEMS qualification rewards moon flight progress input session r
   target_link_libraries(mcr_championship_${case}_tests PRIVATE mcr_race_session)
   add_test(NAME championship-${case} COMMAND mcr_championship_${case}_tests)
 endforeach()
+mcr_unit_test(app/race_read_ahead mcr_race_read_ahead)
 # World Tour: rules, saves, the way through the menus, and the screens.
 foreach(case IN ITEMS rules save flow screens)
   add_executable(mcr_world_tour_${case}_tests tests/world_tour/${case}_test.cpp)
   target_link_libraries(mcr_world_tour_${case}_tests
-    PRIVATE mcr_race_session mcr_frontend_compose mcr_tour_package)
+    PRIVATE mcr_race_read_ahead mcr_race_session mcr_frontend_compose mcr_tour_package)
   mcr_enable_warnings(mcr_world_tour_${case}_tests)
 endforeach()
 target_include_directories(mcr_world_tour_save_tests SYSTEM PRIVATE third_party)

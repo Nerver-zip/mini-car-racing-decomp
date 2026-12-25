@@ -6,6 +6,7 @@
 #include "mcr/app/frontend_garage.hpp"
 #include "mcr/app/gamepad_navigation.hpp"
 #include "mcr/app/native_vehicle_preview.hpp"
+#include "mcr/app/race_read_ahead.hpp"
 #include "mcr/app/race_session.hpp"
 #include "mcr/app/stats_keeper.hpp"
 #include "mcr/platform/sdl_audio_backend.hpp"
@@ -38,7 +39,8 @@ class Menu {
     Menu(Screen &screen, const MenuAssets &media,
          FrontendNavigationState &state, RaceSession &races, NetworkGame &network,
          StatsKeeper *stats, std::size_t &capture_sequence_index, std::function<void()> persist,
-         const RuntimeEnhancements &runtime, mcr::platform::SdlGamepads *gamepads);
+         const RuntimeEnhancements &runtime, RaceReadAhead &read_ahead,
+         mcr::platform::SdlGamepads *gamepads);
     ~Menu();
 
     enum class Result { quit, race, resume };
@@ -55,6 +57,7 @@ class Menu {
     std::size_t &capture_sequence_index;
     std::function<void()> persist;
     const RuntimeEnhancements &runtime;
+    RaceReadAhead &read_ahead;
     mcr::platform::SdlGamepads *gamepads{};
     platform::SdlAudioBackend audio_backend;
 
@@ -66,6 +69,8 @@ class Menu {
     int stinger_voice{-1};
 
     void activate_control(const FrontendControl &control, std::optional<float> pointer_x);
+    // Reads the pictures of the race that this screen leads to.
+    void prepare_next_race();
     bool handle_event(SDL_Event &event);
     bool poll_gamepad_navigation();
     bool controller_move(GamepadAction action, bool repeat);

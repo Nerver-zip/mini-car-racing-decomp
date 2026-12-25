@@ -5,6 +5,7 @@
 #include "mcr/app/frontend_navigation.hpp"
 #include "mcr/app/frontend_tour.hpp"
 #include "mcr/app/frontend_vehicle_tables.hpp"
+#include "mcr/app/race_read_ahead.hpp"
 #include "mcr/app/race_session.hpp"
 #include "mcr/app/tour_layout.hpp"
 #include "mcr/app/world_tour/save.hpp"
@@ -109,6 +110,37 @@ std::string everything(const Game &game) {
         if (const auto &campaign = game.state.tour.campaigns[i])
             saved.push_back({game.state.driver_names[i], i, campaign});
     return format(saved);
+}
+
+// Before Start, the menu already knows which pictures the race will show.
+void next_pictures() {
+    Game game;
+    const auto pictures = [&] { return next_race_pictures(game.state, game.races); };
+    CHECK(!pictures());
+    game.begin(A::select_championship_medium);
+    const auto map = pictures(); // Continue leads to the first world
+    CHECK(map && map->front() == content().leagues[0].worlds[0].course);
+    (void)game.act(A::tour_continue);
+    CHECK(pictures() == map);
+    // The same cars as in the race
+    const auto race = game.launch();
+    CHECK(!pictures() && race.course == map->front());
+    for (const auto &driver : race.record.circuit->drivers) {
+        if (!driver.cpu) continue;
+        CHECK(std::ranges::find(*map, driver.cpu->vehicle_resource_id) != map->end());
+    }
+
+    // The Championship leads to its own race.
+    Game other;
+    other.setup();
+    (void)other.act(A::select_new_championship);
+    (void)other.act(A::confirm_single_player_setup);
+    (void)other.act(A::confirm_championship_options);
+    (void)other.act(A::buy_selected_vehicle);
+    CHECK(other.state.screen == S::championship_menu);
+    const auto first = next_race_pictures(other.state, other.races);
+    CHECK(first && first->front() == other.races.championship()->course());
+    CHECK(first->size() == map->size());
 }
 
 // The race gets the player's car, the world's course and its fixed drivers.
@@ -406,6 +438,7 @@ void drivers() {
 
 int main() {
     return run_checks([] {
+        next_pictures();
         a_race();
         cancelled();
         settled_once();

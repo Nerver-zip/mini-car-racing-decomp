@@ -117,7 +117,7 @@ add_library(mcr_native_race_app STATIC
   src/app/native_original_drive_loop.cpp)
 target_include_directories(mcr_native_race_app PRIVATE src/app)
 target_link_libraries(mcr_native_race_app
-  PUBLIC mcr_native_renderer mcr_hd_renderer mcr_race_session mcr_sdl_gamepads
+  PUBLIC mcr_native_renderer mcr_hd_renderer mcr_race_session mcr_race_read_ahead mcr_sdl_gamepads
   PRIVATE mcr_race_options)
 target_compile_features(mcr_native_race_app PUBLIC cxx_std_20)
 

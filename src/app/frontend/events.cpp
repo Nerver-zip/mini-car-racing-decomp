@@ -256,6 +256,7 @@ void Menu::activate_control(const FrontendControl &control, std::optional<float>
     if (transition.effect == FrontendEffect::resume_tour)
         races.resume_tour(frontend::versus_seed());
     if (stats) stats->acted(state, races, before, control.activation());
+    prepare_next_race();
     if (transition.to == FrontendScreen::main_menu &&
         (transition.from == FrontendScreen::overall_rating ||
          transition.from == FrontendScreen::not_qualified)) {
