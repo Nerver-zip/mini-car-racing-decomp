@@ -30,8 +30,8 @@ tracked `.md` file is listed here, has valid frontmatter, and has working links.
 | [MCRE-02-POC-REPORT.md](MCRE-02-POC-REPORT.md) | Validated experiment (tag `mcre-02-poc`): native Full HD and enhanced textures in one race, with measurements, failures and a recommendation. |
 | [MCRE-02-PLAN.md](MCRE-02-PLAN.md) | High definition for the whole game: findings, architecture, milestones and the graphics coverage matrix. |
 | [MCRE-02-REPORT.md](MCRE-02-REPORT.md) | Enhanced graphics for the whole game: Classic regression, coverage, quality against the experiment, cost, packages and what was not checked. |
-| [MCRE-03-REPORT.md](MCRE-03-REPORT.md) | Championship Tour: what is new and what is original, economy and save checks, playtests, comparison with the original Championship and limits. |
 | [MCRE-04-REPORT.md](MCRE-04-REPORT.md) | Driver Statistics: what is counted, coverage of the goal, checks in real races and on the LAN, saves, performance and limits. |
+| [MCRE-05-REPORT.md](MCRE-05-REPORT.md) | World Tour as a campaign of its own: findings, architecture, rules, economy, whole campaigns in the real game, saves, Championship regression and limits. |
 | [MCR-16-LAN-REPORT.md](MCR-16-LAN-REPORT.md) | Linux play instructions, validation and platform coverage. |
 | [MCR-15-CHAMPIONSHIP-REPORT.md](MCR-15-CHAMPIONSHIP-REPORT.md) | Campaign coverage, validation and remaining checks. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Find the source files and tests for a change. Follow a race from menu selection through simulation and rendering to results. |
@@ -78,9 +78,9 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [LAUNCHER.md](LAUNCHER.md) | Launcher, installation, updates, recovery, file ownership, troubleshooting and uninstall. |
 | [GRAPHICS.md](GRAPHICS.md) | Choose sharper and wider Enhanced pictures, make the enhanced artwork on your computer, and find help with both. |
 | [ENHANCED.md](ENHANCED.md) | Choose Classic or Enhanced, set up a controller, tune analog driving and vibration, and assign local players. |
-| [CHAMPIONSHIP-TOUR.md](CHAMPIONSHIP-TOUR.md) | Play the Championship on a map: campaign and unranked races, money, lost leagues and saves. |
+| [WORLD-TOUR.md](WORLD-TOUR.md) | Play the World Tour: leagues, worlds, goals, money, replays, records, saves, and what happened to the Championship Tour. |
 | [DRIVER-STATISTICS.md](DRIVER-STATISTICS.md) | See what each driver has done: pages, what counts, money, personal bests, drivers and saves. |
-| [tools/tour_art/README.md](../tools/tour_art/README.md) | How the pictures of the Championship Tour are computed and rebuilt, and their licence. |
+| [tools/tour_art/README.md](../tools/tour_art/README.md) | How the pictures of the World Tour are computed and rebuilt, and their licence. |
 | [RELEASING.md](RELEASING.md) | Version tags, the release and update-feed workflows, signing keys and withdrawal, for the owner. |
 | [third_party/README.md](../third_party/README.md) | Vendored sources with versions, hashes and licenses. |
 | [mods/README.md](../mods/README.md) | Future modding design (no format exists). |
@@ -111,10 +111,11 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | --- | --- |
 | [formats/README.md](../formats/README.md) | Format overview. |
 | [formats/LAUNCHER-PACKAGES.md](../formats/LAUNCHER-PACKAGES.md) | Component packages and setup programs. |
-| [formats/ASSET-PACKAGES.md](../formats/ASSET-PACKAGES.md) | The project's own art and data: folder, manifest, layouts, and the Championship Tour package. |
+| [formats/ASSET-PACKAGES.md](../formats/ASSET-PACKAGES.md) | The project's own art and data: folder, manifest, layouts, and the package with the World Tour's pictures. |
 | [formats/LAUNCHER-FEED.md](../formats/LAUNCHER-FEED.md) | Signed release feed, root rotation and threat table. |
 | [formats/NATIVE-LAN.md](../formats/NATIVE-LAN.md) | Native LAN frames, compatibility, game commands and result agreement. |
-| [formats/CHAMPIONSHIP-TOUR-SAVE.md](../formats/CHAMPIONSHIP-TOUR-SAVE.md) | `ChampionshipTour.json`: fields, checks, drivers, damaged and newer files. |
+| [formats/WORLD-TOUR-SAVE.md](../formats/WORLD-TOUR-SAVE.md) | `WorldTour.json`: fields, checks, changed content, and what is taken over from the Championship Tour. |
+| [formats/CHAMPIONSHIP-TOUR-SAVE.md](../formats/CHAMPIONSHIP-TOUR-SAVE.md) | `ChampionshipTour.json` of the 0.4.0 betas, which the World Tour only reads. |
 | [formats/DRIVER-STATISTICS-SAVE.md](../formats/DRIVER-STATISTICS-SAVE.md) | `DriverStats.json`: fields, limits, checks, writing, damaged and newer files. |
 | [SHORTCUT-WARNING.md](SHORTCUT-WARNING.md) | The *Illegal Shortcut!* message of Enhanced: when it is shown, the rule, checks on every course and limits. |
 | [DRIVER-STATISTICS-REFERENCE.md](DRIVER-STATISTICS-REFERENCE.md) | Definition of every statistic: meaning, unit, source, modes, how it adds up, exceptions and limits. |
@@ -295,6 +296,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/MCR-16-NETWORK.md](../analysis/evidence/MCR-16-NETWORK.md) | Paired DirectPlay sessions, role-specific screens and the network input queue. |
 | [analysis/evidence/MCR-18-DETERMINISM.md](../analysis/evidence/MCR-18-DETERMINISM.md) | C library and x87 differences between Linux, Windows and ARM64, the deterministic math layer, fidelity checks and the arithmetic fingerprint. |
 | [analysis/evidence/LAN-PORTABILITY.md](../analysis/evidence/LAN-PORTABILITY.md) | One arithmetic for Intel, AMD and ARM64 LAN races, and races that go on while a computer or the link is interrupted: measurements before and after. |
+| [analysis/evidence/MCRE-05-WORLD-TOUR-BALANCE.md](../analysis/evidence/MCRE-05-WORLD-TOUR-BALANCE.md) | World Tour balance: how the simulation of whole campaigns works, strength of the 64 drivers, places by money, the numbers and their results. |
 | [analysis/evidence/MCRE-01-DRIVING.md](../analysis/evidence/MCRE-01-DRIVING.md) | Measured steering, throttle, braking and CPU behavior with the Enhanced player input adapter. |
 | [analysis/evidence/CHAMPIONSHIP-LAPPING-BONUS.md](../analysis/evidence/CHAMPIONSHIP-LAPPING-BONUS.md) | Exact x86 reconstruction and Unicorn verification of the circuit Lapping Bonus, retired guard, audio 422 and DAT 237 HUD banner. |
 | [analysis/evidence/INDICATOR-ARROW-FIDELITY.md](../analysis/evidence/INDICATOR-ARROW-FIDELITY.md) | Exact x86 reconstruction and 22-pose Unicorn verification of the 3D hidden-vehicle indicator arrow across all race modes. |
@@ -308,15 +310,17 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [decisions/0004-LAUNCHER.md](decisions/0004-LAUNCHER.md) | Launcher, installation and update architecture. |
 | [decisions/0003-NATIVE-LAN.md](decisions/0003-NATIVE-LAN.md) | Native LAN session roles, identity and synchronization. |
 | [decisions/0005-ENHANCED.md](decisions/0005-ENHANCED.md) | Shared game architecture, feature availability, save isolation and adding a new enhancement. |
-| [decisions/0006-CHAMPIONSHIP-TOUR.md](decisions/0006-CHAMPIONSHIP-TOUR.md) | Championship Tour: reused campaign rules, reward policy, own save, original menu parts, generated scenery and the multiplayer boundary. |
+| [decisions/0006-CHAMPIONSHIP-TOUR.md](decisions/0006-CHAMPIONSHIP-TOUR.md) | Replaced by ADR-0009. Championship Tour: reused campaign rules, original menu parts, generated scenery and the multiplayer boundary. |
 | [decisions/0007-ASSET-PACKAGES.md](decisions/0007-ASSET-PACKAGES.md) | Why new art is released apart from the game, and how released launchers keep working. |
 | [decisions/0008-DRIVER-STATISTICS.md](decisions/0008-DRIVER-STATISTICS.md) | Driver statistics: reading finished ticks, finding a driver without an id, provisional money, LAN results and a file of their own. |
+| [decisions/0009-WORLD-TOUR.md](decisions/0009-WORLD-TOUR.md) | World Tour: separation from the Championship, what a race reports, leagues as data, permanent progress, economy, and how to add a league. |
 
 ## Historical milestones
 
 | Document | Purpose |
 | --- | --- |
 | [HANDOFF-HISTORY.md](HANDOFF-HISTORY.md) | Earlier milestone notes and historical validation results through MCR-14. |
+| [MCRE-03-REPORT.md](MCRE-03-REPORT.md) | Record of the Championship Tour, which the World Tour replaced: its economy, saves, separate download and limits. |
 | [ARCHITECTURE-HISTORY.md](ARCHITECTURE-HISTORY.md) | Early platform observations, subsystem design and alternatives through MCR-12. |
 | [GOAL-00.md](GOAL-00.md) | Original MCR-00 brief (historical). |
 | [MCR-06-HANDOFF.md](MCR-06-HANDOFF.md) | MCR-06 milestone record (historical; current state is in [HANDOFF.md](HANDOFF.md)). |

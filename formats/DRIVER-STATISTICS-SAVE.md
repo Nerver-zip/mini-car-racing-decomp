@@ -33,7 +33,7 @@ UTF-8 JSON, one line. All numbers are whole numbers from 0 to 2^53 − 1.
 
 | Field | Limit | Meaning |
 | --- | --- | --- |
-| `version` | 1 | See [versions](#versions) |
+| `version` | 1 or 2 | See [versions](#versions) |
 | `commits` | last 32 | Random number of each write, 32 hex digits |
 | `drivers` | 8 | The drivers of the profile when it was last written |
 | `slot` | 0–7 | Place in the list, once each |
@@ -54,7 +54,7 @@ UTF-8 JSON, one line. All numbers are whole numbers from 0 to 2^53 − 1.
 | `modes`, `vehicles`, `courses`, `arenas` | Rows with the same fields each |
 | `weapons` | Rows with `uses`, `hits`, `kills`, `damage` |
 | `campaigns` | Rows with `started`, `qualified`, `failed`, `won` |
-| `money` | `settled`, `lost`, and `pending` by campaign |
+| `money` | `settled`, `lost`, and `pending` by campaign. `rewards` in version 2 only |
 | `times` | Up to 1,024 personal bests |
 
 The [reference](../docs/DRIVER-STATISTICS-REFERENCE.md) defines every number under the same key.
@@ -108,6 +108,15 @@ Nothing is written when nothing has changed, and no file is created before there
 A file with a higher `version` belongs to a newer game. It is left alone, and the statistics stay closed.
 Raise `stats_file_version` for **every** new key or changed meaning, since unknown entries are refused. A newer
 game reads version 1 and treats missing numbers as zero.
+
+| Version | New |
+| --- | --- |
+| 1 | |
+| 2 | `rewards` in the money, from the [World Tour](../docs/WORLD-TOUR.md) |
+
+A file is written with the lowest version that can hold it. One without rewards stays version 1, which
+the 0.4.0 betas can read. After the first World Tour reward, those betas leave the file alone and
+show no statistics.
 
 ## The launcher
 

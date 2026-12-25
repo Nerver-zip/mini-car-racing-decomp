@@ -12,8 +12,8 @@ tags:
 # Choosing an experience and setting up controllers
 
 For sharper and wider pictures, see the [graphics guide](GRAPHICS.md). To play
-the Championship on a map and drive its races again, see
-[Championship Tour](CHAMPIONSHIP-TOUR.md). For what each driver has achieved, see
+a campaign around the world without points or knockout, see
+[World Tour](WORLD-TOUR.md). For what each driver has achieved, see
 [Driver Statistics](DRIVER-STATISTICS.md).
 
 Open **Experience** in the [launcher](LAUNCHER.md). In version 0.4.0 and
@@ -23,7 +23,7 @@ later, both choices run the same game. The launcher remembers your choice.
 | --- | --- | --- |
 | Progress | Your existing drivers, records and Championships | Separate drivers, records and Championships |
 | Picture | The original 640x480 picture | [Sharper and wider](GRAPHICS.md), or the original look |
-| Championship | The original | The original and the [Championship Tour](CHAMPIONSHIP-TOUR.md) |
+| Campaign | The original Championship | The original Championship and the [World Tour](WORLD-TOUR.md) |
 | Statistics | None | [Career and personal bests](DRIVER-STATISTICS.md) of each driver |
 | Shortcuts that do not count | You are not told | [*Illegal Shortcut! Go Back!*](SHORTCUT-WARNING.md) on the screen |
 | Keyboard and mouse | Original game controls | Same controls |
@@ -151,7 +151,7 @@ game version." Version 0.3.0 and earlier cannot join a 0.4.0 race.
 
 The game keeps `AsphaltDuell.ini` in the user folder for Classic and in
 `enhanced/` beneath that folder for Enhanced. Each has its own save schema
-marker and backups. Championship Tours are in `ChampionshipTour.json` and
+marker and backups. World Tours are in `WorldTour.json` and
 [statistics](DRIVER-STATISTICS.md) in `DriverStats.json` beside it. The folder is `%APPDATA%\mini-car-racing` on Windows
 or `$XDG_DATA_HOME/mini-car-racing` on Linux, normally
 `~/.local/share/mini-car-racing`. The launcher writes preferences to

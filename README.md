@@ -137,8 +137,8 @@ presets:
   Classic progress.
 
 See the [graphics guide](docs/GRAPHICS.md) and the
-[controller and save guide](docs/ENHANCED.md) for details. Enhanced can also play
-the Championship on a map: see [Championship Tour](docs/CHAMPIONSHIP-TOUR.md).
+[controller and save guide](docs/ENHANCED.md) for details. Enhanced also has a
+campaign of its own around the Earth and to the Moon: see [World Tour](docs/WORLD-TOUR.md).
 It also keeps [statistics and personal bests](docs/DRIVER-STATISTICS.md) for each
 driver.
 

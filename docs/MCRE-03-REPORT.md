@@ -1,8 +1,8 @@
 ---
 title: "MCRE-03 Championship Tour: validation"
-summary: "What the Championship Tour adds, how its economy, progress, save, screens and separate download were checked, how it compares with the original Championship, and what was not checked."
+summary: "Record of the Championship Tour, which the World Tour (MCRE-05) replaced: what it added, how its economy, progress, save, screens and separate download were checked, how it compares with the original Championship, and what was not checked."
 category: tracking
-status: current
+status: historical
 tags:
   - championship-tour
   - enhanced
@@ -11,9 +11,12 @@ tags:
 
 # MCRE-03 Championship Tour: validation
 
+> **A dated record.** The [World Tour](MCRE-05-REPORT.md) has replaced this mode. The checks of the
+> pictures and their separate download still apply.
+
 The Tour is a second way to play the Championship: seven leagues on the Earth and
 one on the Moon, progress saved after every race, and races that stay open. The
-[player guide](CHAMPIONSHIP-TOUR.md) explains it, the
+[player guide](WORLD-TOUR.md) of its successor explains what became of it, the
 [decision record](decisions/0006-CHAMPIONSHIP-TOUR.md) says why it is built this
 way. Its pictures are the first [asset package](decisions/0007-ASSET-PACKAGES.md), a
 download apart from the game. This report says what was checked and how.
@@ -45,7 +48,7 @@ the original game, except where a comparison with the original mode is named.
 
 ## Economy and progress
 
-Automated in [tour_test.cpp](../tests/championship/tour_test.cpp), which goes
+Automated in tour_test.cpp, which goes
 through the menus and `RaceSession` as the game does. Finishing orders are
 prepared there.
 

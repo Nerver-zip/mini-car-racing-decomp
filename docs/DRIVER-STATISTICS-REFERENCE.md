@@ -31,7 +31,7 @@ the cars, which nothing here can see.
 Sums stop at 2^53 − 1. A race is one value of the same type as the total, so
 every total comes from one operation.
 
-**Reset.** Nothing resets a career: not a new Championship, a new Tour or a
+**Reset.** Nothing resets a career: not a new Championship, a new World Tour or a
 failed league. Deleting the driver in the game deletes it.
 
 **Start and end.** A race or match is *started* when its light turns green while the
@@ -52,10 +52,11 @@ moment later. If the game is killed in the middle of a race, that race is missin
 
 | Case | Rule |
 | --- | --- |
-| Time Trial, Versus, Championship, Tour, split screen, LAN | Count for the drivers of this computer |
-| Unranked Tour race | Counts, in a mode of its own, without money or campaign |
+| Time Trial, Versus, Championship, split screen, LAN | Count for the drivers of this computer |
+| World Tour race driven to the finish | Counts, also when the goal was missed or the window was closed after the finish. Worlds already completed are a mode of their own |
+| World Tour race cancelled, restarted, or closed before the finish | Not counted, not even its time |
 | Fun practice | Time, distance, speed, jumps and equipment only. No combat, no win |
-| Restart from the pause menu | The first attempt is not finished, the next one is a new race |
+| Restart from the pause menu (except World Tour) | The first attempt is not finished, the next one is a new race |
 | Left before green | Only the time played |
 | Left after green, window closed | *Not finished*. Laps, combat and a best lap stay. The series of wins ends |
 | LAN race without an agreed result (lost connection, disagreement, left) | *Not finished*. No place, no personal best, and the series of wins goes on |
@@ -75,8 +76,8 @@ moment later. If the game is killed in the middle of a race, that race is missin
 | Places, wins, podiums, series, lead, lappings, comeback, clean races, narrowest win | Races with opponents. Wins and series also in matches |
 | Destroyed cars, damage, weapons, streaks | All except practice. In Time Trial there is nobody to destroy, but the own car can be lost |
 | Score, flags, survival | Matches in arenas |
-| Money | Championship, split screen, Tour, Versus and their LAN forms |
-| Championships | Championship, split screen, Tour, LAN Championship |
+| Money | Championship, split screen, World Tour, Versus and their LAN forms |
+| Championships | Championship, split screen, World Tour, LAN Championship |
 
 ## For each mode, car, track and arena
 
@@ -183,7 +184,8 @@ change is the price.
 
 | Key | Meaning |
 | --- | --- |
-| `places`, `kills`, `pickups`, `lappings` | The four parts of the prize money, as in the results table |
+| `places`, `kills`, `pickups`, `lappings` | The four parts of the prize money, as in the results table. In a World Tour replay, the share that was paid |
+| `rewards` | World Tour: rewards of worlds and bonuses of leagues |
 | `sold_vehicles` | What the dealer gave for the old car, with everything in it |
 | `sold_equipment` | Refunds in the garage |
 | `vehicles` | Price of cars, without the trade-in |
@@ -193,7 +195,7 @@ change is the price.
 | `highest_balance` | Most money in hand (`most`) |
 | `best_reward` | Best prize of one race (`most`) |
 
-**Earned** is the four prizes. **Money in** adds the sales. The starting money is not
+**Earned** is the four prizes and the rewards. **Money in** adds the sales. The starting money is not
 earned.
 
 **Provisional money.** Money of a campaign goes to `pending`. It is moved to
@@ -203,17 +205,18 @@ mean `lost`. The pages show `settled`.
 
 | Mode | Its money |
 | --- | --- |
-| Time Trial, practice, Fun matches, unranked Tour | None. The money in the menus of Fun is a setting |
+| Time Trial, practice, Fun matches | None. The money in the menus of Fun is a setting |
 | Versus, LAN Versus | Settled after each race |
 | Championship, split screen, LAN Championship | Pending. Lost when the player goes back to the main menu, because the original saves only at the start of a league |
-| Tour | Pending, also when the game is closed. Lost with a failed league or when a new Tour begins |
+| World Tour | Settled after each race and each purchase, since nothing takes it back. A missed goal pays nothing |
 
 A race that is cancelled pays by the present order in the original. That money counts, although the race is *not finished*.
 
 ## Championships
 
 `started`, `qualified` (leagues passed), `failed` (leagues) and `won` for the Championship, split screen,
-the Tour and the LAN Championship. Also `best_league` (highest league in which a race was settled),
+the World Tour and the LAN Championship. In the World Tour, `qualified` counts completed leagues,
+`failed` stays 0 and `won` means that every world is complete. Also `best_league` (highest league in which a race was settled),
 `moon_races` (started on the Moon in any mode) and `moon_titles` (campaigns won there).
 A Championship that is loaded is not started again.
 

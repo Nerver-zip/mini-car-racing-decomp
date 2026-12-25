@@ -77,7 +77,7 @@ Per user, in `%APPDATA%\mini-car-racing` or
 | `backups/` | The ten most recent Classic backups |
 | `enhanced/AsphaltDuell.ini` | Separate Enhanced drivers, records and Championship saves (unused while Enhanced shares Classic progress) |
 | `enhanced/AsphaltDuell.ini.schema` | Optional Enhanced save layout marker |
-| `enhanced/backups/` | The ten most recent Enhanced backups, with their [Championship Tours](CHAMPIONSHIP-TOUR.md) and [statistics](DRIVER-STATISTICS.md) |
+| `enhanced/backups/` | The ten most recent Enhanced backups, with their [World Tours](WORLD-TOUR.md) and [statistics](DRIVER-STATISTICS.md) |
 | `display.cfg`, `display-last-good.cfg` | Picture settings |
 | `launcher.json` | Launcher preferences and known installations |
 | `enhancements.json` | Classic or Enhanced selection, the Enhanced save choice (`"progress"`) and enhancement choices |
@@ -140,7 +140,7 @@ needed to use a downloaded game. Keep playing the current version or
 run a newer setup program to meet that requirement.
 
 Some features have a download of their own, such as the pictures of the
-[Championship Tour](CHAMPIONSHIP-TOUR.md). The launcher offers them as updates, also
+[World Tour](WORLD-TOUR.md), listed as *Championship Tour*. The launcher offers them as updates, also
 without a new game, and lists the installed ones under **Versions > Extra content**.
 Older ones are replaced, so close the game first. Without them the game runs and only
 that feature is missing. The setup program already contains them.
@@ -213,7 +213,7 @@ a different game version."
 | *This disc image is incomplete* | The file ends before the two game files do | Copy it again, or make a new one from the disc |
 | *This kind of disc image cannot be read here* | An unusual layout, for example without Joliet names | Open the image with the system, then choose the disc that appears |
 | *No file chooser* | The Linux desktop has neither a portal nor Zenity | Type the path of the image or folder |
-| *Championship Tour is not installed!* in the game, *Not downloaded yet* under Experience | Its pictures are missing, for example after an update by an older launcher | Look for updates under **Versions**, or *Repair* |
+| *World Tour is not installed!* in the game, *Not downloaded yet* under Experience | Its pictures are missing, for example after an update by an older launcher | Look for updates under **Versions**, or *Repair* |
 | A version does not work on this computer | Its first start failed | Nothing; the previous version is already selected |
 | Updates: offline | The feed could not be reached | Play on |
 | Update information out of date | The signed feed expired | Play on; the publisher must renew it |

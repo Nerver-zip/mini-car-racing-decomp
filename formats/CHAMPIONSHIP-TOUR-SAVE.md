@@ -1,6 +1,6 @@
 ---
 title: "Championship Tour save"
-summary: "ChampionshipTour.json: fields, limits, consistency checks, how Tours follow their drivers, and what happens to damaged or newer files."
+summary: "ChampionshipTour.json of the 0.4.0 betas, which the World Tour reads once and never writes: fields, limits, consistency checks, how Tours follow their drivers, and what happens to damaged or newer files."
 category: specification
 status: current
 tags:
@@ -11,13 +11,14 @@ tags:
 
 # Championship Tour save
 
-`ChampionshipTour.json` holds the [Championship Tours](../docs/CHAMPIONSHIP-TOUR.md)
-of all drivers of one profile. It is a format of this project, not of the
+`ChampionshipTour.json` holds the Championship Tours of the 0.4.0 betas,
+for all drivers of one profile. The [World Tour](../docs/WORLD-TOUR.md) reads it once
+to [take over](WORLD-TOUR-SAVE.md#from-the-championship-tour) what a player had reached. It never writes it. It is a format of this project, not of the
 original game. It lies beside the `AsphaltDuell.ini` it belongs to and never
 changes that file, which [keeps the original layout](ASPHALT-DUELL-PROFILE.md).
 
-Implementation: [championship_tour_store.cpp](../src/app/championship_tour_store.cpp).
-Tests: `championship-tour`, and `launcher-lifecycle` for backups.
+Reader: `import_championship_tour` in [save.cpp](../src/app/world_tour/save.cpp).
+Tests: `world-tour-save`, with files that beta.4 wrote.
 
 ## Contents
 
@@ -78,38 +79,10 @@ same limits as a [saved Championship](ASPHALT-DUELL-PROFILE.md).
 
 ## Checks
 
-A file is used only if every value is in its range and the campaign fits
-together: every race before the next one has a line-up and a place, exactly the
-leagues before the current one have a rank, `league_start` is race 0 of the
-current league, and `won` agrees with the league. The limit is 8 MiB. A finished
-Tour takes about 40 KB.
+The import reads what it takes over and checks it against the ranges above: driver, slot,
+difficulty, victory, the current league and race, the player's row of `campaign`, and `stop` and
+`best` of each race. If one is wrong, or the `version` is not 1, nothing is taken over and the
+World Tour starts fresh. The file stays where it is in every case.
 
-One wrong value rejects the whole file. The game renames it to
-`ChampionshipTour.damaged-1.json` (then `-2`, and so on), says so on standard
-error and starts without Tours. It never writes over progress it did not
-understand.
-
-A file with a higher `version` belongs to a newer game. It is left alone and the
-mode stays closed. Raise `tour_file_version` for any change an older game would
-misread.
-
-## Tours and drivers
-
-The original profile has no driver number, so a Tour finds its driver by name.
-Among drivers of the same name, the saved `slot` decides first. A Tour whose
-driver is no longer in the list stays in the file. Deleting a driver in the game
-deletes the Tour.
-
-## When it is written
-
-After every race, and whenever the menus change screen after a purchase, a
-renamed driver or a new Tour. The write replaces the file in one durable step.
-The game only opens the file while the [feature](../docs/decisions/0006-CHAMPIONSHIP-TOUR.md)
-is on.
-
-The launcher copies the file with the profile before another version opens it,
-and restores both together. A backup from before the first Tour leaves the
-present Tours alone.
-
-Not saved: running totals of kills, accidents and laps, which the original
-does not save either, and the settings of the last Versus race.
+Version 1 is the only one that was released. An older version of the game that is started later finds
+its Tours as it left them. The launcher still copies the file with its backups.
