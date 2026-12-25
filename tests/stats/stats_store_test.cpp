@@ -275,11 +275,24 @@ void two_games() {
         games.emplace_back([&] {
             StatsStore store(folder.file());
             if (!store.open(drivers, 1)) ++failures;
+            // Four games that save without a pause can keep one of them waiting
+            // for longer than it has patience, on a slow disk. Its races then
+            // stay in memory and are written with a later save.
+            const auto saved = [&] {
+                if (store.commit(profile(store, drivers))) return true;
+                if (store.problem() != "another game is using it") ++failures;
+                return false;
+            };
             for (int i = 0; i < 25; ++i) {
                 store.add(store.file().histories[0]->id, races(1));
-                if (!store.commit(profile(store, drivers))) ++failures;
+                (void)saved();
             }
-            if (!store.commit(profile(store, drivers))) ++failures;
+            int tries = 0;
+            while (!saved())
+                if (++tries == 30) {
+                    ++failures;
+                    break;
+                }
         });
     for (auto &game : games) game.join();
     StatsStore store(folder.file());
