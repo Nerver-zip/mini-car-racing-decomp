@@ -1,18 +1,33 @@
 #include "mcr/launcher/model.hpp"
 
 #include "mcr/core/semver.hpp"
+#include "mcr/platform/desktop.hpp"
 #include "mcr/platform/files.hpp"
 
 #include <algorithm>
 #include <atomic>
-#include <set>
 #include <cstdlib>
 #include <fstream>
+#include <set>
 #include <utility>
 
 namespace mcr::launcher {
 namespace fs = std::filesystem;
 using Kind = LauncherError::Kind;
+
+namespace {
+constexpr const char *menu_key = "mini-car-racing-launcher";
+constexpr const char *menu_name = "Mini Car Racing";
+
+bool same_file(const fs::path &a, const fs::path &b) {
+    std::error_code error;
+    return a == b || (fs::equivalent(a, b, error) && !error);
+}
+fs::path menu_icon(const Installation &installation) {
+    return installation.directory(Component::launcher, installation.record().launcher.active) /
+           "mini-car-racing.png";
+}
+} // namespace
 
 struct Model::Look {
     Choice choice;
@@ -104,6 +119,7 @@ void Model::find_installation() {
 void Model::open_root(const fs::path &root) {
     root_ = root;
     installation_.reset();
+    menu_.reset();
     try {
         installation_ = Installation::open(root);
     } catch (const LauncherError &error) {
@@ -264,6 +280,7 @@ void Model::presented() {
         }
         installation.prune(1);
     });
+    refresh_menu_icon();
     apply_pending();
     if (settings.check_on_start)
         check_updates();
@@ -271,6 +288,68 @@ void Model::presented() {
     if (settings.installations.empty() || settings.installations.front() != text) {
         remember_installation(settings, root_);
         save_settings();
+    }
+}
+
+// ---- the applications menu
+
+const Model::MenuState &Model::menu_state() {
+    if (menu_)
+        return *menu_;
+    menu_.emplace();
+    const auto entry = platform::read_menu_entry(env_.menu, menu_key, menu_name);
+    if (!entry)
+        return *menu_;
+    menu_->ours = !root_.empty() && same_file(entry->program, entry_point(root_));
+    // One that opens nothing any more belongs to nobody. A program that is not
+    // a full path was written by somebody else, so leave it to them.
+    std::error_code error;
+    const bool known = entry->program.is_absolute();
+    menu_->other = !menu_->ours && (!known || fs::exists(entry->program, error));
+    if (menu_->other && known)
+        menu_->other_root = entry->program.parent_path();
+    return *menu_;
+}
+
+void Model::show_in_menu(bool wanted) {
+    menu_.reset();
+    try {
+        if (wanted)
+            add_to_menu();
+        else if (menu_state().ours)
+            platform::remove_menu_entry(env_.menu, menu_key, menu_name);
+    } catch (const std::exception &error) {
+        log(error.what());
+    }
+    menu_.reset();
+}
+
+void Model::add_to_menu() {
+    if (!installation_)
+        return;
+    if (env_.menu.empty())
+        throw std::runtime_error("the applications menu is not known");
+    platform::add_menu_entry(env_.menu, {menu_key, menu_name,
+                                         "Toy-car racing with your own Asphalt Duell disc",
+                                         entry_point(root_), menu_icon(*installation_)});
+}
+
+// The icon is in the folder of one launcher version, which later updates
+// remove. An icon from elsewhere is the player's own choice.
+void Model::refresh_menu_icon() {
+    if (!installation_ || !menu_state().ours)
+        return;
+    try {
+        const auto entry = platform::read_menu_entry(env_.menu, menu_key, menu_name);
+        const auto current = menu_icon(*installation_);
+        if (!entry || entry->icon.empty() || same_file(entry->icon, current) ||
+            !same_file(entry->icon.parent_path().parent_path(),
+                       current.parent_path().parent_path()))
+            return;
+        add_to_menu();
+        log("renewed the icon of the applications menu entry");
+    } catch (const std::exception &error) {
+        log(error.what());
     }
 }
 

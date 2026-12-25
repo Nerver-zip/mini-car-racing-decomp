@@ -489,7 +489,7 @@ add_test(NAME championship-tour-screens COMMAND mcr_championship_tour_screens_te
 add_executable(mcr_fake_game tests/launcher/fake_game.cpp)
 target_link_libraries(mcr_fake_game PRIVATE mcr_core)
 mcr_enable_warnings(mcr_fake_game)
-foreach(stem IN ITEMS package trust image lifecycle update model artwork)
+foreach(stem IN ITEMS package trust image lifecycle update model artwork menu)
   mcr_unit_test(launcher/launcher_${stem} mcr_launcher_core mcr_miniz)
   set_tests_properties(launcher-${stem} PROPERTIES TIMEOUT 180)
   add_dependencies(mcr_launcher_${stem}_tests mcr_fake_game)

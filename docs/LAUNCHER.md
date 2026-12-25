@@ -53,6 +53,21 @@ the source. It holds both files under `data`. Your drivers, records and
 Championship saves appear in **Classic** because it uses the same per-user
 folder. Setup leaves the old package alone.
 
+### More than one installation
+
+Each folder is an installation of its own, and all of them use the same drivers
+and settings of the user. They also share one entry in the applications menu, which
+opens one of them.
+
+| Where | Switched on | Switched off |
+| --- | --- | --- |
+| Setup, *Add to the applications menu* | The entry opens the new installation. If it opened another one, setup names it first | Nothing is added. The entry of another installation stays |
+| *Settings > Show in the applications menu* | The entry opens the installation in use | Only the entry of the installation in use is removed |
+
+An entry whose installation no longer exists counts as nobody's and is replaced
+without a question. On Linux the launcher renews the icon of its own entry when an
+update has removed the version that held it.
+
 ## Where things are
 
 | Place | Contents | Owner |
@@ -226,7 +241,8 @@ disc or its image only when the stored originals are damaged. It leaves
 both profiles alone.
 
 To uninstall, turn off *Settings > Show in the applications menu*, then delete
-the installation folder. Delete the per-user folder too only if the saves
+the installation folder. The entry of [another
+installation](#more-than-one-installation) stays. Delete the per-user folder too only if the saves
 should go.
 
 ## For developers

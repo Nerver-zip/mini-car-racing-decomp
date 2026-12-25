@@ -37,6 +37,7 @@ struct Environment {
     std::optional<UpdateContext> updates;
     std::string launcher_version;
     std::function<Seconds()> now;
+    std::filesystem::path menu; // this user's applications menu; empty: unknown
 };
 
 enum class StartState : std::uint8_t {
@@ -148,6 +149,18 @@ class Model {
     // Leave a missing or damaged installation alone and make a new one.
     void start_over();
 
+    // ---- the applications menu. All installations share one entry there.
+    struct MenuState {
+        bool ours{};                      // the entry opens this installation
+        bool other{};                     // it opens another one that is still there
+        std::filesystem::path other_root; // empty when that cannot be told
+    };
+    [[nodiscard]] const MenuState &menu_state();
+    void recheck_menu() { menu_.reset(); } // it may have changed outside
+    // True makes the entry open this installation, whatever it opened before.
+    // False removes it only when it does.
+    void show_in_menu(bool wanted);
+
     // ---- playing
     app::DisplaySettings display;
     std::string display_problem; // why display.cfg was reset
@@ -249,6 +262,8 @@ class Model {
     void fail(const std::exception_ptr &error);
     void tell(Notice::Kind kind, std::string text, Notice::Action action = {});
     void apply_pending();
+    void add_to_menu();
+    void refresh_menu_icon();
     void replan();
     void follow_artwork();
     void install_plan(const UpdatePlan &plan);
@@ -278,6 +293,7 @@ class Model {
     std::optional<UpdateCheck> feed_;
     UpdatePlan plan_;
     bool deferred_{};
+    std::optional<MenuState> menu_; // read when it is shown
     bool exit_{}, relaunch_{};
     app::FeatureSet supported_features_{};
     bool supports_enhanced_{};
