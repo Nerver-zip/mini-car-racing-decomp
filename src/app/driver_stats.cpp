@@ -43,7 +43,7 @@ std::optional<std::size_t> most_driven(const std::array<StatActivity, N> &rows) 
 
 } // namespace
 
-StatValue StatLedger::earned() const noexcept { return sum({places, kills, pickups, lappings}); }
+StatValue StatLedger::earned() const noexcept { return sum({places, kills, pickups, lappings, rewards}); }
 StatValue StatLedger::sales() const noexcept { return sum({sold_vehicles, sold_equipment}); }
 StatValue StatLedger::spent() const noexcept { return sum({vehicles, upgrades, equipment}); }
 

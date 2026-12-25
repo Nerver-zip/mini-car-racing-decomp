@@ -2,10 +2,11 @@
 
 #include "mcr/app/championship_input.hpp"
 #include "mcr/app/championship_session.hpp"
-#include "mcr/app/championship_tour.hpp"
+#include "mcr/app/circuit_race.hpp"
 #include "mcr/app/enhancements.hpp"
 #include "mcr/app/frontend_state.hpp"
 #include "mcr/app/fun_loadout.hpp"
+#include "mcr/app/world_tour/campaign.hpp"
 #include "mcr/lan/session.hpp"
 #include "mcr/simulation/cpu_parameters.hpp"
 #include "mcr/simulation/fun_mode_session.hpp"
@@ -61,9 +62,19 @@ struct FrontendRaceRecord {
     std::optional<VersusSettings> versus;
     std::optional<LanRace> network;
     [[nodiscard]] bool has_driver_scenes() const noexcept {
-        return championship.has_value() || network.has_value();
+        return championship.has_value() || circuit.has_value() || network.has_value();
     }
     std::optional<ChampionshipSession> championship;
+    // The World Tour's race. It has no session of its own between races.
+    std::optional<CircuitRace> circuit;
+    // The eight drivers of either.
+    [[nodiscard]] std::optional<CircuitGrid> grid() noexcept {
+        if (championship) return championship->grid();
+        if (circuit)
+            return CircuitGrid{circuit->drivers, circuit->difficulty, circuit->laps,
+                               circuit->starts, circuit->objects_rng};
+        return std::nullopt;
+    }
     ChampionshipLocalInputMap local_inputs{};
     std::array<std::string, 4> local_names{};
     std::array<ChampionshipDriverBindingSet, 8> bindings{};
@@ -73,6 +84,13 @@ struct FrontendRaceRecord {
         std::string cpu_name;
     };
     std::vector<CircuitFinish> circuit_finish;
+    // How the first human drove a circuit race. `finished` once every lap was
+    // driven, even if the race was left after that.
+    struct PlayerFinish {
+        bool finished{};
+        std::uint32_t race_ticks{};
+        std::uint32_t best_lap{};
+    } player_finish;
     std::uint32_t arena_rng{}; // session-owned stream, advanced by the network match
     // Network races continue one effects stream (FUN_0044fcb0) from round
     // to round, as the original's process-wide state does after a fresh
@@ -108,27 +126,31 @@ struct RaceLaunch {
     FrontendRaceRecord record;
 
     [[nodiscard]] bool fun() const noexcept { return record.fun_session.has_value(); }
-    [[nodiscard]] bool time_trial() const noexcept { return !fun() && !record.versus && !record.championship; }
-    [[nodiscard]] std::optional<TourAccess> tour_access() const noexcept {
-        return tour_ ? std::optional(tour_->access) : std::nullopt;
+    [[nodiscard]] bool time_trial() const noexcept {
+        return !fun() && !record.versus && !record.championship && !record.circuit;
+    }
+    // The state of the World Tour's world when the race was launched.
+    [[nodiscard]] std::optional<world_tour::WorldState> world() const noexcept {
+        return world_ ? std::optional(world_->state) : std::nullopt;
     }
 
   private:
     friend class RaceSession;
-    // What a Tour race is worth is decided when it is launched. The menus
+    // Which world it is, is decided when the race is launched. The menus
     // cannot change it afterwards.
-    struct TourRace {
-        TourStop stop;
-        TourAccess access{TourAccess::locked};
-        TourLineUp line_up;
+    struct WorldRace {
+        world_tour::WorldRef ref;
+        world_tour::WorldState state{};
     };
     std::uint64_t launch_id_{};
-    std::optional<TourRace> tour_;
+    std::optional<WorldRace> world_;
 };
 
 struct RaceReturn {
     bool keep_running;
-    bool save_profile;
+    bool save_profile; // and the files beside it
+    // What a finished World Tour race changed.
+    std::optional<world_tour::Settlement> world{};
     // The accounts behind the results panel. At a league boundary the
     // session already contains the next roster when complete() returns.
     std::optional<decltype(simulation::ChampionshipProgress::ledger)> settled_accounts{};
@@ -138,13 +160,16 @@ struct RaceReturn {
 // No window, timing, file access or QA environment is required here.
 class RaceSession {
   public:
+    // `now` dates the records, in seconds since 1970. Without it they have no
+    // date.
+    explicit RaceSession(std::uint64_t (*now)() = nullptr) noexcept : now_(now) {}
     // Called once when Versus options are accepted, before buying a vehicle.
     void begin_versus(const FrontendNavigationState &state, std::uint32_t seed);
     void begin_championship(const FrontendNavigationState &state, std::uint32_t seed);
-    // Call when the menus report begin_tour or resume_tour. The Tours stay in
-    // the frontend state; `seed` is for the draws of unranked races.
+    // Call when the menus report begin_tour or resume_tour. The campaigns stay
+    // in the frontend state; `seed` is for what is drawn during the races.
     void begin_tour(FrontendNavigationState &state, std::uint32_t seed);
-    void resume_tour(std::uint32_t seed) noexcept { unranked_rng_ = seed; }
+    void resume_tour(std::uint32_t seed) noexcept { world_rng_ = seed; }
     // The waiting panel shows CPU opponents before the last player starts.
     void begin_network(const lan::Session &session);
     void network_opponents(NetworkPanelReport &panel, std::span<const std::string> names) const;
@@ -165,17 +190,18 @@ class RaceSession {
     }
 
   private:
-    void prepare_tour(const FrontendNavigationState &state, RaceLaunch &race);
-    [[nodiscard]] RaceReturn complete_tour(FrontendNavigationState &state, RaceLaunch race,
-                                           RaceExit exit);
+    void prepare_world(const FrontendNavigationState &state, RaceLaunch &race);
+    [[nodiscard]] RaceReturn complete_world(FrontendNavigationState &state, RaceLaunch race,
+                                            RaceExit exit);
     // Keep the last committed roster until a launch actually returns.
     std::uint64_t last_launch_{};
     lan::Generation generation_{};
     std::uint32_t network_round_{};
     bool pending_{};
-    std::uint32_t unranked_rng_{};
+    std::uint32_t world_rng_{};
     std::uint32_t arena_rng_{};
     std::uint32_t effects_rng_{};
+    std::uint64_t (*now_)(){};
     std::optional<VersusSettings> versus_;
     std::optional<ChampionshipSession> championship_;
 };

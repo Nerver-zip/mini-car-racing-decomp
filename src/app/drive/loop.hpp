@@ -97,6 +97,7 @@ class DriveLoop {
     void key_down(const SDL_KeyboardEvent &key);
     void key_up(const SDL_KeyboardEvent &key);
     void pause();
+    void close_window();
     void change_context(SDL_Keycode key);
     bool drive_key(const SDL_KeyboardEvent &key, bool pressed);
     simulation::OriginalVehicleInput read_controls() const noexcept;

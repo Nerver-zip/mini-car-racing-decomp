@@ -3,8 +3,8 @@
 #include "menu.hpp"
 
 #include "mcr/app/frontend_compose.hpp"
+#include "mcr/app/frontend_tour.hpp"
 #include "mcr/app/stats_view.hpp"
-#include "mcr/app/tour_layout.hpp"
 #include "mcr/render/frontend_canvas.hpp"
 #include "mcr/render/frontend_course_preview.hpp"
 #include "mcr/render/frontend_pointer.hpp"
@@ -258,18 +258,21 @@ void Menu::update_course(const FrontendNavigationState &visible) {
     const std::size_t stats_course = visible.stats.course;
     const bool tour = visible.screen == FrontendScreen::tour_league;
     const bool championship_menu = visible.screen == FrontendScreen::championship_menu || tour;
-    // Both rounds of a league drive the same five stages.
-    const auto tour_stage = [&] {
+    constexpr std::size_t league_races = 5;
+    const auto tour_course = [&]() -> std::size_t {
         const auto sign = state.screen == visible.screen ? described_sign() : std::nullopt;
-        return sign.value_or(static_cast<std::uint8_t>(visible.tour_race % tour_stage_count));
+        const auto *world = find(*visible.tour.content,
+                                 {visible.tour.world.league, sign.value_or(visible.tour.world.world)});
+        return world ? world->course : 0U;
     };
     const std::size_t shown_preview =
         stats ? visible.stats.page == StatsPage::arenas
                     ? render::frontend_league_course_count + visible.stats.arena
-                    : render::frontend_championship_preview(stats_course / tour_stage_count,
-                                                            stats_course % tour_stage_count)
+                    : render::frontend_championship_preview(stats_course / league_races,
+                                                            stats_course % league_races)
         : !championship_menu ? preview_index
-        : tour ? render::frontend_championship_preview(visible.tour_league, tour_stage())
+        : tour ? render::frontend_championship_preview(tour_course() / league_races,
+                                                       tour_course() % league_races)
                : render::frontend_championship_preview(visible.championship_league,
                                                        visible.championship_race);
     if ((visible.screen == FrontendScreen::course_selector || championship_menu || stats) &&
@@ -296,7 +299,8 @@ void Menu::update_course(const FrontendNavigationState &visible) {
             }
         }
         if (tour) {
-            update_tour_course(visible.tour_league, shown_preview, phase, reverse);
+            update_tour_course(visible.tour.content->leagues[visible.tour.world.league].picture,
+                               shown_preview, phase, reverse);
             return;
         }
         auto pixels =
@@ -390,8 +394,11 @@ void Menu::draw() {
     }
     auto assets = media.art.assets();
     assets.scene = media.scenes[scene_index_for_screen(visible)].rgb565;
-    if (visible.screen == FrontendScreen::tour_map || visible.screen == FrontendScreen::tour_league)
-        update_tour(visible, assets);
+    if (visible.screen == FrontendScreen::tour_map ||
+        visible.screen == FrontendScreen::tour_league ||
+        visible.screen == FrontendScreen::tour_result ||
+        visible.screen == FrontendScreen::tour_league_completed)
+        update_tour(visible, assets, capture_sequence || capture_requested);
     if (visible.screen == FrontendScreen::network_race_panel && !race_background.empty())
         assets.scene = race_background;
     assets.course_preview = course_preview_pixels;

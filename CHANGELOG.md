@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning](https://semver.org). The game and the
 launcher are released together under one number. Asset packages, such as the
-pictures of the Championship Tour, have numbers of their own.
+pictures of the World Tour, have numbers of their own.
 
 ## assets-championship-tour-1.0.0
 
@@ -36,12 +36,17 @@ or shares your Classic progress if you choose.
   sharper artwork from your own game files; start it on the launcher's
   *Graphics* page. Each choice can be switched off. Classic keeps the original
   picture.
-- **Championship Tour** in Enhanced: play the Championship across the Earth, from
-  League A to G, and on the Moon. Progress is saved after every race, a league you
-  fail starts again, and races you have driven can be driven again for fun, without
-  points or prize money. The original Championship stays as it is and has its own save.
-  Switch the Tour off under Experience. Its pictures are a download of their own
-  (4 MB), which the setup program contains and the launcher keeps up to date.
+- **World Tour** in Enhanced: a campaign of its own around the Earth, from League A to G, and
+  to the Moon. Each of the 40 worlds says what it asks of you, from finishing the race to
+  winning it. A world you have completed stays completed, opens the next one and can be raced
+  again for less money. There are no points and nobody is knocked out. Best time, best lap and
+  best place are kept for each world, and the money and car are the World Tour's own. The original
+  Championship stays as it is. Switch World Tour off under Experience. Its pictures are a download of
+  their own (4 MB), which the setup program contains and the launcher keeps up to date.
+- **The Championship Tour of the earlier betas** has become the World Tour. Your car, your money and the
+  leagues you had qualified from are taken over when you first start this version. An older
+  version still finds the old Tour as you left it, but no longer shows your driver statistics once
+  you have earned a World Tour reward.
 - **Driver Statistics** in Enhanced: *Stats* in the main menu shows what each of your
   drivers has done, alone and over the LAN: places, wins, cars destroyed and lost, weapons, money,
   cars, all 40 tracks and 11 Fun tracks, and personal bests with car, mode and day. Counting

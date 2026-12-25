@@ -183,26 +183,15 @@ enum class FrontendAction : std::uint8_t {
     network_resume,
     network_kick,
     dismiss_network_notice,
-    // Championship Tour.
+    // World Tour.
     select_new_tour,
     select_continue_tour,
+    tour_start,
     tour_continue,
     tour_open_map,
-    tour_league_1,
-    tour_league_2,
-    tour_league_3,
-    tour_league_4,
-    tour_league_5,
-    tour_league_6,
-    tour_league_7,
-    tour_league_8,
-    tour_stage_1,
-    tour_stage_2,
-    tour_stage_3,
-    tour_stage_4,
-    tour_stage_5,
-    tour_round_1,
-    tour_round_2,
+    // The signs of the picture: leagues on the map, worlds in a league.
+    tour_sign_1,
+    tour_sign_16 = tour_sign_1 + 15,
     // Driver statistics.
     open_statistics,
     stats_open,
@@ -218,6 +207,20 @@ enum class FrontendAction : std::uint8_t {
     stats_take_over_yes,
     stats_take_over_no,
 };
+
+inline constexpr std::size_t tour_sign_count = 16;
+static_assert(world_tour::league_limit <= tour_sign_count &&
+              world_tour::world_limit <= tour_sign_count);
+[[nodiscard]] constexpr FrontendAction tour_sign_action(std::size_t sign) noexcept {
+    return static_cast<FrontendAction>(static_cast<std::size_t>(FrontendAction::tour_sign_1) + sign);
+}
+// Which sign an action belongs to, if it is one.
+[[nodiscard]] constexpr std::optional<std::uint8_t> tour_sign(FrontendAction action) noexcept {
+    if (action < FrontendAction::tour_sign_1 || action > FrontendAction::tour_sign_16)
+        return std::nullopt;
+    return static_cast<std::uint8_t>(static_cast<int>(action) -
+                                     static_cast<int>(FrontendAction::tour_sign_1));
+}
 
 enum class FrontendTransitionStatus : std::uint8_t {
     transitioned,
@@ -239,7 +242,8 @@ enum class FrontendEffect : std::uint8_t {
     launch_unsupported_championship,
     open_garage,
     launch_championship,
-    // The first car of a new Tour was bought, or a saved Tour was opened.
+    launch_tour,
+    // The first car of a new World Tour was bought, or a saved one was opened.
     begin_tour,
     resume_tour,
 };

@@ -230,7 +230,7 @@ def four(folder: Path, args, desktop: Desktop):
                if line.startswith("game connected ")]
         assert len(set(ids)) == 4
         game.screen("main_menu", "B")
-        game.screen("multiplayer_entry", "UP", "UP", "UP", "UP", "A")
+        game.screen("multiplayer_entry", *(["UP"] * 5 + ["A"]))
         # Only Ash was selected before opening the menu. From OK, move to
         # the last drop-down and have each new player choose their own driver.
         for seat, slot in ((3, 1), (2, 3), (1, 0)):
@@ -304,7 +304,7 @@ def mixed(folder: Path, args, desktop: Desktop):
         game.send("+ 1")
         game.wait(lambda: "game connected 1" in text(game.output), "second virtual controller")
         game.screen("main_menu", "B")
-        game.screen("multiplayer_entry", "UP", "UP", "UP", "UP", "A")
+        game.screen("multiplayer_entry", *(["UP"] * 5 + ["A"]))
         game.screen("split_screen", "A")
         game.screen("championship_options", "A")
         game.screen("vehicle_selector", "A")
@@ -386,7 +386,7 @@ def campaign(folder: Path, args, desktop: Desktop):
               diagnostics={"MCR_FRONTEND_SOUND_LOG": str(sounds)}) as game:
         game.ready()
         game.screen("main_menu", "B")
-        game.screen("driver_picker", *(["UP"] * 5 + ["A"]))
+        game.screen("driver_picker", *(["UP"] * 6 + ["A"]))
         game.screen("driver_picker", "UP", "UP", "DOWN", "A")
         game.screen("single_player_setup", "A", driver=1)
         game.screen("championship_options", "A")
@@ -431,7 +431,7 @@ def arcade(folder: Path, args, desktop: Desktop, *, fun: bool):
     with Game(folder, args, desktop, {"experience": "enhanced"}, seed=seed) as game:
         game.ready()
         game.screen("main_menu", "B")
-        game.screen("multiplayer_entry", "UP", "UP", "UP", "UP", "A")
+        game.screen("multiplayer_entry", *(["UP"] * 5 + ["A"]))
         game.screen("split_screen", "A")
         distance = 4 if fun else 3
         game.press(*(["DOWN"] * distance + ["A"]))

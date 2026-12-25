@@ -40,7 +40,9 @@ read_frontend_profile(const std::filesystem::path& path);
 // means 1, the original format. A game older than the file must not open it.
 [[nodiscard]] std::filesystem::path profile_schema_file(const std::filesystem::path& profile);
 [[nodiscard]] int read_profile_schema(const std::filesystem::path& profile);
-// The Championship Tours of the same drivers, in a file beside the profile.
+// The World Tours of the same drivers, in a file beside the profile, and the
+// file of the Championship Tour that came before it.
+[[nodiscard]] std::filesystem::path world_tour_file(const std::filesystem::path& profile);
 [[nodiscard]] std::filesystem::path championship_tour_file(const std::filesystem::path& profile);
 // The statistics of the same drivers, also beside the profile.
 [[nodiscard]] std::filesystem::path driver_stats_file(const std::filesystem::path& profile);

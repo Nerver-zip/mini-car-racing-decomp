@@ -68,14 +68,14 @@ Deleting a driver in the game deletes the history, as the original does with eve
 
 ## Money that may be taken back
 
-A failed league gives back its money, and the Tour lets the player try again. Counting prizes at
+A failed league gives back its money. Counting prizes at
 once would reward failing. So a campaign's money waits as *pending* and is
 settled or lost with the league, as a whole. A race that ends a league carries
 both its prize and the decision in one delta, which is applied once.
 
 The Championship lives in memory between leagues, so its pending money is lost when the
-player returns to the main menu. A Tour is saved after each race, and its pending
-money is saved too.
+player returns to the main menu. The [World Tour](0009-WORLD-TOUR.md) never takes money back,
+so its money is settled after each race.
 
 If the game is killed in the middle of a league, the Championship's pending money stays in the file until the
 next visit to the main menu, and is lost then.

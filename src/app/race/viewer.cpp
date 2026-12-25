@@ -124,7 +124,8 @@ Playbacks::Playbacks(const Options &options) {
 
 Viewer::Viewer(const Options &options, FrontendRaceRecord *record, SDL_Window *window)
     : options(options), frontend_record(record),
-      grid_session(record && (record->versus || record->championship || record->network)),
+      grid_session(record && (record->versus || record->championship || record->circuit ||
+                              record->network)),
       playback(options), dat(options.dat_path),
       dialogs(prepare_dialogs(options, dat, grid_session, playback.original.has_value())),
       record_ticks(options.best_record_ticks), record_centis(options.best_time_centis),

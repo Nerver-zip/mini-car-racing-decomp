@@ -328,6 +328,7 @@ void economy(Canvas &canvas, const FrontendComposeAssets &assets, const DriverSt
              {"Destroyed cars", money.kills},
              {"Money bags", money.pickups},
              {"Lapped drivers", money.lappings},
+             {"World Tour rewards", money.rewards},
              {"Cars sold", money.sold_vehicles},
              {"Equipment sold", money.sold_equipment}});
     account(394, "Money out", money.spent(), orange,
@@ -355,7 +356,7 @@ void economy(Canvas &canvas, const FrontendComposeAssets &assets, const DriverSt
         right(canvas, font, stat_number(money.sold[i]), x + 204, y, played(money.sold[i]));
     }
     canvas.plate({150, 398, 476, 34});
-    canvas.label(font, "Prizes and purchases of a Championship or a Tour count with its league.",
+    canvas.label(font, "Prizes and purchases of a Championship count with its league.",
                  {150, 402, 476, 12}, pale, 1);
     canvas.label(font, "A league that is failed takes them back.", {150, 416, 476, 12}, pale, 1);
 }

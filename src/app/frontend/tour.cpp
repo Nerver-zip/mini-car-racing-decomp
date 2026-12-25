@@ -1,12 +1,13 @@
 #include "hd/menu_picture.hpp"
 #include "menu.hpp"
 
-#include "mcr/app/championship_tour.hpp"
+#include "mcr/app/frontend_tour.hpp"
 #include "mcr/app/tour_layout.hpp"
 #include "mcr/render/frontend_course_preview.hpp"
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -104,10 +105,7 @@ void Menu::update_tour_course(std::uint8_t league, std::size_t preview, unsigned
 std::optional<std::uint8_t> Menu::described_sign() const {
     const auto controls = frontend_controls(state);
     const auto number = [&](const FrontendControl &control) -> std::optional<std::uint8_t> {
-        if (control.kind != FrontendWidgetKind::sign) return std::nullopt;
-        const auto first = state.screen == FrontendScreen::tour_map ? FrontendAction::tour_league_1
-                                                                    : FrontendAction::tour_stage_1;
-        return static_cast<std::uint8_t>(static_cast<int>(control.action) - static_cast<int>(first));
+        return control.kind == FrontendWidgetKind::sign ? tour_sign(control.action) : std::nullopt;
     };
     // The pointer comes first, also on a sign that is still locked.
     if (mouse)
@@ -118,12 +116,33 @@ std::optional<std::uint8_t> Menu::described_sign() const {
     return number(controls[static_cast<std::size_t>(focused)]);
 }
 
-void Menu::update_tour(const FrontendNavigationState &visible, FrontendComposeAssets &assets) {
-    const auto picture =
-        visible.screen == FrontendScreen::tour_map ? 0U : 1U + visible.tour_league;
+// `still` is for a picture of a screen, where everything has arrived.
+void Menu::update_tour(const FrontendNavigationState &visible, FrontendComposeAssets &assets,
+                       bool still) {
+    using S = FrontendScreen;
+    const auto &result = visible.tour.result;
+    const auto &leagues = visible.tour.content->leagues;
+    const auto league = visible.screen == S::tour_league || !result ? visible.tour.world.league
+                                                                    : result->world.league;
+    const bool earth = visible.screen == S::tour_map ||
+                       (visible.screen == S::tour_league_completed && result &&
+                        result->campaign_completed);
+    const std::size_t picture = earth || league >= leagues.size() ? 0U : 1U + leagues[league].picture;
     if (picture < media.tour_pictures.size()) assets.scene = media.tour_pictures[picture];
     assets.game_menu = media.scenes[8].rgb565; // DAT 149
-    if (visible.screen == state.screen) assets.tour_sign = described_sign();
+    if (visible.screen != state.screen) return;
+    assets.tour_sign = described_sign();
+    if (still || !result || !result->league_completed) return;
+    // One sign after the other, then on the map one dot of the road after the
+    // other to the league that has just opened.
+    const auto elapsed = static_cast<std::size_t>(
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() -
+                                                              preview_epoch)
+            .count());
+    if (visible.screen == S::tour_league_completed)
+        assets.tour_lights = elapsed < 300U ? 0U : (elapsed - 300U) / 200U + 1U;
+    else if (visible.screen == S::tour_map)
+        assets.tour_road = std::pair{result->world.league, elapsed / 100U};
 }
 
 } // namespace mcr::app::frontend

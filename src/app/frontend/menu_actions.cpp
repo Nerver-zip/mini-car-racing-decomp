@@ -1,6 +1,6 @@
 #include "navigation.hpp"
 
-#include "mcr/app/championship_tour.hpp"
+#include "mcr/app/frontend_tour.hpp"
 
 #include <array>
 #include <cstddef>
@@ -13,7 +13,7 @@ void leave_local_game(FrontendNavigationState &state) noexcept {
     state.championship_slots.fill(frontend_no_player);
     state.local_player_count = 1U;
     state.local_turn = 0U;
-    state.tour = TourSession::none;
+    state.tour.session = TourSession::none;
 }
 
 FrontendTransitionResult Navigation::main_menu() {
@@ -159,7 +159,7 @@ FrontendTransitionResult Navigation::exit_confirmation() {
         state.screen = FrontendScreen::main_menu;
         state.confirmation_return = FrontendScreen::main_menu;
         state.single_player_choice = SinglePlayerChoice::unknown;
-        state.tour = TourSession::none;
+        state.tour.session = TourSession::none;
         return changed();
     }
     return result(FrontendTransitionStatus::not_modelled);

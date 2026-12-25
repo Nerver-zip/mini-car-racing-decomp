@@ -33,6 +33,7 @@ class SdlGamepads;
 
 namespace mcr::app {
 
+class LapClock;
 class RaceStats;
 class ShortcutWarnings;
 
@@ -96,6 +97,9 @@ struct NativeOriginalDriveLoopCallbacks {
     std::function<void(const simulation::FunDrivers &)> on_arena;
     simulation::RaceDrivers::SkidEmitter on_versus_skid;
     std::function<void(const simulation::RaceDrivers&)> on_versus_finish;
+    // The window was closed during the race. It has no result, but a driver
+    // may already be through.
+    std::function<void(const simulation::RaceDrivers&)> on_versus_closed;
     std::function<void(simulation::FunScoreEvent, std::uint64_t)> on_fun_score_event;
     std::function<void(const simulation::FunFlagWorld&)> on_fun_world;
     std::function<void(const simulation::FunRefillWorld&, const simulation::FunRefillState&,
@@ -146,6 +150,7 @@ struct NativeOriginalDriveLoopOptions {
     FrontendRaceRecord *network_race{}; // borrowed for one network match
     RaceStats *stats{}; // borrowed; sees every confirmed tick once
     ShortcutWarnings *shortcuts{}; // the same, null while the feature is off
+    LapClock *lap_clock{}; // the same, null except in the World Tour
     // The standalone viewer owns diagnostic shortcuts and a live title.
     // Menu races reserve the keyboard for driver bindings and pause.
     bool frontend_session{};

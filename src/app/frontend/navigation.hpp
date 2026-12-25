@@ -74,7 +74,11 @@ class Navigation {
     // tour_actions.cpp
     FrontendTransitionResult tour_map();
     FrontendTransitionResult tour_league();
+    FrontendTransitionResult tour_result();
+    FrontendTransitionResult tour_league_completed();
     FrontendTransitionResult tour_menu();
+    FrontendTransitionResult open_league(std::uint8_t league);
+    FrontendTransitionResult start_world();
 
     // stats_actions.cpp
     FrontendTransitionResult stats_drivers();

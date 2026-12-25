@@ -1,8 +1,8 @@
 ---
 title: "ADR-0006: Championship Tour beside the original Championship"
-summary: "Why the Tour reuses the original campaign rules, how replays are kept out of the economy, its own save, the original menu parts, generated scenery, and the multiplayer boundary."
+summary: "Replaced by ADR-0009, World Tour. Why the Championship Tour of the 0.4.0 betas reused the original campaign rules, how replays are kept out of the economy, its own save, the original menu parts, generated scenery, and the multiplayer boundary."
 category: decision
-status: current
+status: superseded
 tags:
   - championship-tour
   - architecture
@@ -11,9 +11,13 @@ tags:
 
 # ADR-0006: Championship Tour beside the original Championship
 
+> **Replaced by [ADR-0009](0009-WORLD-TOUR.md).** The Tour no longer follows the Championship's
+> rules. What is said here about the map, the scenery, the feature switch and the original menu
+> parts still holds. Names of source files are those of the 0.4.0 betas.
+
 Championship Tour is **new behavior**, not a reconstruction. It adds a map, open
 races and progress after every race to the Championship. The
-[player guide](../CHAMPIONSHIP-TOUR.md) describes it from the outside,
+[player guide](../WORLD-TOUR.md) of its successor describes it from the outside,
 the [report](../MCRE-03-REPORT.md) says what was checked.
 
 ## What the original does
@@ -32,7 +36,7 @@ Everything below is a design decision of this project.
 
 ## The campaign is the original session
 
-[`ChampionshipTour`](../../include/mcr/app/championship_tour.hpp) holds an
+`ChampionshipTour` holds an
 ordinary `ChampionshipSession`. Preparation, races, settlement, qualification and
 promotion run the same code as the original mode, so there is no second set of
 rules that could drift. The Tour adds only what the original forgets: the line-up

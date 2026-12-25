@@ -132,6 +132,8 @@ frontend_escape_action(const FrontendNavigationState &state) noexcept {
     case S::championship_menu:
     case S::tour_map: return A::quit_championship;
     case S::tour_league: return A::tour_open_map;
+    case S::tour_result:
+    case S::tour_league_completed: return A::tour_continue;
     case S::championship_options: return A::cancel_championship_options;
     case S::options: return A::options_cancel;
     case S::championship_options_menu: return A::championship_options_cancel;

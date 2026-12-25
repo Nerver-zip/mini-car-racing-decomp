@@ -1,8 +1,7 @@
 #include "mcr/app/frontend_controls.hpp"
 
-#include "mcr/app/championship_tour.hpp"
+#include "mcr/app/frontend_tour.hpp"
 #include "mcr/app/stats_view.hpp"
-#include "mcr/app/tour_layout.hpp"
 
 #include "mcr/app/frontend_garage.hpp"
 #include "mcr/app/frontend_navigation.hpp"
@@ -50,18 +49,17 @@ namespace mcr::app {
     return frontend_step_focus(focusable, focused, direction);
 }
 
-int step_frontend_road_focus(const std::vector<FrontendControl> &controls, int focused,
+int step_frontend_road_focus(const FrontendNavigationState &state,
+                             const std::vector<FrontendControl> &controls, int focused,
                              FrontendKey key) noexcept {
     if (focused < 0 || static_cast<std::size_t>(focused) >= controls.size()) return focused;
     const auto middle = [](const FrontendControl &control) {
         return std::pair{2 * control.bounds.x + control.bounds.width,
                          2 * control.bounds.y + control.bounds.height};
     };
-    // The signs, the two rounds, and the row of buttons.
+    // The signs, and the row of buttons.
     const auto group = [](const FrontendControl &control) {
-        return control.kind == FrontendWidgetKind::sign    ? 0
-               : control.kind == FrontendWidgetKind::radio ? 1
-                                                           : 2;
+        return control.kind == FrontendWidgetKind::sign ? 0 : 1;
     };
     const auto &from = controls[static_cast<std::size_t>(focused)];
     const auto [x, y] = middle(from);
@@ -82,7 +80,15 @@ int step_frontend_road_focus(const std::vector<FrontendControl> &controls, int f
         const int cost = ahead + 3 * std::abs(sideways ? dy : dx);
         if (best == focused || cost < least) best = static_cast<int>(i), least = cost;
     }
-    return best;
+    if (group(controls[static_cast<std::size_t>(best)]) == group(from)) return best;
+    // Down to the button that goes on, and up to the sign that is chosen.
+    const auto chosen =
+        state.screen == FrontendScreen::tour_map ? state.tour.world.league : state.tour.world.world;
+    const auto wanted = std::find_if(controls.begin(), controls.end(), [&](const auto &control) {
+        return control.enabled && group(control) != group(from) &&
+               (group(control) == 1 || tour_sign(control.action) == chosen);
+    });
+    return wanted == controls.end() ? best : static_cast<int>(wanted - controls.begin());
 }
 
 StatsStep step_frontend_stats(const FrontendNavigationState &state,
@@ -186,9 +192,15 @@ StatsStep step_frontend_stats(const FrontendNavigationState &state,
     case S::championship_car_selector:
         wanted = state.funds_dialog_open ? A::dismiss_funds_dialog : A::buy_selected_vehicle;
         break;
-    case S::championship_menu:
-    case S::tour_league: wanted = A::start_championship; break;
-    case S::tour_map: wanted = A::tour_continue; break;
+    case S::championship_menu: wanted = A::start_championship; break;
+    case S::tour_league: wanted = A::tour_start; break;
+    case S::tour_map:
+    case S::tour_league_completed: wanted = A::tour_continue; break;
+    case S::tour_result:
+        // On after a goal, and another try without one.
+        wanted = !state.tour.result || state.tour.result->objective_met ? A::tour_continue
+                                                                        : A::tour_start;
+        break;
     // Template 0x65 opens on control 1 (observed).
     case S::championship_pause: wanted = A::championship_pause_resume; break;
     case S::race_results: wanted = A::championship_results_ok; break;
@@ -329,38 +341,26 @@ namespace {
                (state.garage_category == GarageCategory::special &&
                 action == FrontendAction::garage_special);
     }
-    // The race that Start would start.
-    if (state.screen == FrontendScreen::tour_league) {
-        const int stage = static_cast<int>(action) - static_cast<int>(FrontendAction::tour_stage_1),
-                  round = static_cast<int>(action) - static_cast<int>(FrontendAction::tour_round_1),
-                  stages = static_cast<int>(tour_stage_count);
-        return control.kind == FrontendWidgetKind::sign    ? stage == state.tour_race % stages
-               : control.kind == FrontendWidgetKind::radio ? round == state.tour_race / stages
-                                                           : false;
-    }
+    // The world that Start would start.
+    if (state.screen == FrontendScreen::tour_league) return tour_sign(action) == state.tour.world.world;
     return false;
 }
 
 [[nodiscard]] FrontendLamp sign_lamp(const FrontendNavigationState &state,
-                                     FrontendAction action) noexcept {
-    const auto *tour = frontend_tour(state);
-    if (!tour) return FrontendLamp::dark;
-    if (state.screen == FrontendScreen::tour_map) {
-        const auto league = static_cast<std::uint8_t>(
-            static_cast<int>(action) - static_cast<int>(FrontendAction::tour_league_1));
-        const auto status = tour->league(league);
-        return status == TourLeague::completed ? FrontendLamp::lit
-               : status == TourLeague::current ? FrontendLamp::next
-                                               : FrontendLamp::dark;
-    }
-    // A stage shows the race of the round that is chosen.
-    const int stage = static_cast<int>(action) - static_cast<int>(FrontendAction::tour_stage_1);
-    const int stages = static_cast<int>(tour_stage_count);
-    const TourStop stop{state.tour_league,
-                        static_cast<std::uint8_t>(state.tour_race / stages * stages + stage)};
-    return tour->access(stop) == TourAccess::campaign ? FrontendLamp::next
-           : tour->records[stop.index()].place != 0   ? FrontendLamp::lit
-                                                      : FrontendLamp::dark;
+                                     FrontendAction action) {
+    const auto *campaign = frontend_campaign(state);
+    const auto sign = tour_sign(action);
+    if (!campaign || !sign) return FrontendLamp::dark;
+    const auto &content = *state.tour.content;
+    const bool map = state.screen == FrontendScreen::tour_map;
+    const bool done = map ? world_tour::completed(content, *campaign, *sign)
+                          : frontend_world_state(state, {state.tour.world.league, *sign}) ==
+                                world_tour::WorldState::completed;
+    if (done) return FrontendLamp::lit;
+    const auto next = world_tour::next(content, *campaign);
+    const bool here = next && (map ? next->league == *sign
+                                   : *next == world_tour::WorldRef{state.tour.world.league, *sign});
+    return here ? FrontendLamp::next : FrontendLamp::dark;
 }
 
 } // namespace

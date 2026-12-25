@@ -54,8 +54,12 @@ NativeDrivePauseChoice OriginalDrive::on_pause() {
         viewer.sound.resume();
         return choice;
     }
-    if (viewer.grid_session || (viewer.options.sandbox_course && viewer.frontend_record &&
-                                viewer.frontend_record->fun_session)) {
+    // The World Tour can start a race again, like Time Trial. The other grids
+    // have the original's box, which only leaves the race.
+    const bool restart = viewer.frontend_record && viewer.frontend_record->circuit;
+    if ((viewer.grid_session && !restart) ||
+        (viewer.options.sandbox_course && viewer.frontend_record &&
+         viewer.frontend_record->fun_session)) {
         const auto choice = run_race_dialog(
             box_view(), render::fun_pause_box_buttons, 1,
             [&](render::FrontendCanvas &canvas, int focused, int pressed) {

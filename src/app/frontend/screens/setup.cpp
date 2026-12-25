@@ -1,7 +1,7 @@
 #include "screens.hpp"
 
-#include "mcr/app/championship_tour.hpp"
 #include "mcr/app/frontend_navigation.hpp"
+#include "mcr/app/frontend_tour.hpp"
 #include "mcr/formats/asphalt_duell_system_font.hpp"
 #include "mcr/simulation/time_trial_session.hpp"
 
@@ -28,20 +28,20 @@ void compose_setup(Canvas &canvas, const FrontendComposeAssets &assets,
     player_emblem(canvas, assets, state, 0U, 205, 137);
     const bool tour = state.single_player_choice == SinglePlayerChoice::new_tour ||
                       state.single_player_choice == SinglePlayerChoice::continue_tour;
-    if (state.tour_enabled) {
+    if (state.tour.enabled) {
         // The buttons below are part of the picture and have their shadow.
         draw_shadow(canvas, {5, 361, 199, render::frontend_button_art_height});
         draw_shadow(canvas, {218, 361, 199, render::frontend_button_art_height});
     }
-    // League and money of the chosen Tour, else of the driver's saved
+    // Progress and money of the chosen World Tour, else of the driver's saved
     // championship (RVA 0x2e547).
     if (tour) {
-        if (const auto *saved = frontend_tour(state)) {
-            const auto next = saved->next();
-            canvas.label(font, next ? championship_league_name(next->league) : "Champion",
+        if (const auto *campaign = frontend_campaign(state)) {
+            const auto &content = *state.tour.content;
+            const auto next = world_tour::next(content, *campaign);
+            canvas.label(font, next ? content.leagues[next->league].name : "Completed",
                          {168, 207, 140, 18});
-            canvas.label(font, std::to_string(saved->campaign.progress.ledger[0].credits),
-                         {168, 231, 140, 18});
+            canvas.label(font, std::to_string(campaign->credits), {168, 231, 140, 18});
         }
     } else if (frontend_can_load_championship(state)) {
         const auto &save = state.saved_championships[state.selected_driver_slot];

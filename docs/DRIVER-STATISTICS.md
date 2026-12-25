@@ -31,7 +31,7 @@ stay as they were.
 | **Vehicles** | Every car: what you did with it, and the best laps you hold with it |
 | **Tracks** | All 40 tracks, with your personal bests on each |
 | **Arenas** | The 11 Fun tracks and the Fun modes |
-| **Modes** | Every way to play, and your Championships and Tours |
+| **Modes** | Every way to play, and your Championships and World Tour |
 
 On **Tracks**, the left button above the list chooses a league or the Moon. The
 right one sorts by track, races, wins, best lap or last race.
@@ -47,8 +47,9 @@ In split screen each player's own driver is counted.
 
 - A race counts from the green light. If you leave before you finish, it is **not
   finished**, and it ends a series of wins.
-- Starting a race again from the pause menu counts as a new race.
-- **Unranked Tour races** count as races and can set records. They pay no money.
+- Starting a race again from the pause menu counts as a new race, except in World Tour.
+- **World Tour** races count once you have crossed the finish line, whether or not you
+  reached the goal. A race you cancel or restart there never happened, and is not counted at all.
 - **Fun practice** counts as driving only.
 - In a LAN game each computer counts its own drivers, once the result is final.
   If the game was broken off, the race is *not finished*.
@@ -64,7 +65,9 @@ The exact rule for every number is in the [reference](DRIVER-STATISTICS-REFERENC
 Prize money counts when you can keep it.
 
 - In **Versus** that is after each race.
-- In a **Championship** or a **Tour**, prizes and purchases wait until you qualify from the league.
+- In the **World Tour** it is after each race too. What you earned and the rewards of worlds
+  and leagues are separate rows.
+- In a **Championship**, prizes and purchases wait until you qualify from the league.
   Until then they are shown as **still to be settled**. If you fail, or give up, the league
   takes everything back, and the prizes are shown as **lost with a league**.
 

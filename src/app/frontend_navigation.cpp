@@ -1,14 +1,14 @@
 #include "mcr/app/frontend_navigation.hpp"
 
 #include "frontend/navigation.hpp"
-#include "mcr/app/championship_tour.hpp"
+#include "mcr/app/frontend_tour.hpp"
 
 namespace mcr::app {
 
 FrontendTransitionResult apply_frontend_action(FrontendNavigationState &state,
                                                FrontendAction action) {
     const auto transition = frontend::Navigation{state, action}.dispatch();
-    store_frontend_tour_garage(state);
+    store_frontend_campaign_garage(state);
     return transition;
 }
 
@@ -62,6 +62,9 @@ FrontendTransitionResult frontend::Navigation::dispatch() {
     case FrontendScreen::time_trial_pause: return time_trial_pause();
     case FrontendScreen::tour_map: return tour_map();
     case FrontendScreen::tour_league: return tour_league();
+    case FrontendScreen::tour_race: break; // the race itself has no controls
+    case FrontendScreen::tour_result: return tour_result();
+    case FrontendScreen::tour_league_completed: return tour_league_completed();
     case FrontendScreen::stats_drivers: return stats_drivers();
     case FrontendScreen::stats: return stats();
     }

@@ -9,7 +9,7 @@ disc (the second is read for its fonts and never run). Without --data the
 game looks in a "data" folder beside it, or, inside an installation, in the
 installation's own copy. "--help" lists every option.
 
-The Championship Tour needs its pictures, which are a download of their own:
+The World Tour needs its pictures, which are a download of their own:
 unpack assets-championship-tour-VERSION.zip into
     assets/championship-tour/VERSION
 beside the game. The launcher does this for you. Everything else, with the

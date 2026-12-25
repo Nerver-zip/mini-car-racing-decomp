@@ -18,7 +18,9 @@ namespace mcr::app {
 // Driver statistics live in their own file beside the original profile,
 // which has no room for them and stays readable by the original game. See
 // formats/DRIVER-STATISTICS-SAVE.md.
-inline constexpr int stats_file_version = 1;
+// Version 2 has the rewards of the World Tour. A file without them is still
+// written as version 1, so that an earlier version of the game can open it.
+inline constexpr int stats_file_version = 2;
 inline constexpr std::size_t stats_unclaimed_limit = 64;
 inline constexpr std::size_t stats_commit_limit = 32;
 

@@ -11,7 +11,18 @@ tags:
 
 # Project handoff
 
-**Two release checks and a message are ready for review.** Cars were not darkened in shade with
+**MCRE-05 (World Tour) is ready for review.** The Championship Tour of the 0.4.0 betas has become a
+campaign of its own: eight leagues of five worlds, a goal for each world, progress that is never
+lost, and its own money. It shares the race with the Championship and nothing above it. Read the
+[player guide](WORLD-TOUR.md), the [decisions](decisions/0009-WORLD-TOUR.md) and the
+[report](MCRE-05-REPORT.md). Leagues, goals, opponents and rewards are one table in
+`src/app/world_tour/content.cpp`. After changing it, run `world-tour-*` and the
+[balance lab](../analysis/evidence/MCRE-05-WORLD-TOUR-BALANCE.md). The feature key, the asset package and
+the statistics modes keep their old names, since players' files refer to them. The pictures are an
+[asset package](../formats/ASSET-PACKAGES.md) with a release of its own
+([RELEASING.md](RELEASING.md#asset-packages)). New maps, cars and skins are meant to follow the same way.
+
+**Two release checks and a message** are released with 0.4.0-beta.4. Cars were not darkened in shade with
 *Enhanced texture filtering*; the shader is fixed ([car shade](../analysis/evidence/CAR-SHADE.md)).
 The booster jump of the first Moon race, which turns the car over and can cost a
 checkpoint, is the same in the original and was left alone
@@ -20,7 +31,7 @@ driver who has missed a checkpoint: *Illegal Shortcut! Go Back!*, on every cours
 every mode with checkpoints, behind the feature `shortcut-warning`
 ([rule and checks](SHORTCUT-WARNING.md)). It only reads the race.
 
-**MCRE-04 (Driver Statistics) is ready for review**, stacked on the Championship Tour.
+**MCRE-04 (Driver Statistics)** is released as a beta.
 *Stats* in the Enhanced main menu shows the career and personal bests of every
 driver, in all modes and over the LAN. A race is only read, once for each confirmed tick, and no
 rule reads what is counted. Feature `driver-stats`, file `DriverStats.json`. Read the
@@ -28,18 +39,6 @@ rule reads what is counted. Feature `driver-stats`, file `DriverStats.json`. Rea
 the [decisions](decisions/0008-DRIVER-STATISTICS.md) and the [report](MCRE-04-REPORT.md).
 A new number needs a field, a line in its table, a rule in `DriverRecorder` and a line in the
 reference, and raises the version of the file.
-
-**MCRE-03 (Championship Tour) is ready for review.** Enhanced offers a second
-way to play the Championship: seven leagues on the Earth and one on the Moon,
-races that stay open, and progress saved after every race. It is new behavior on the unchanged
-original campaign rules, behind the feature `championship-tour`. Read the
-[player guide](CHAMPIONSHIP-TOUR.md), the
-[decisions](decisions/0006-CHAMPIONSHIP-TOUR.md) and the
-[report](MCRE-03-REPORT.md), which lists what the owner may change later. Its pictures are an [asset package](../formats/ASSET-PACKAGES.md) with a
-version and a release of its own, which must be published and signed before a game with
-the Tour ([RELEASING.md](RELEASING.md#asset-packages)). New maps, cars and skins are
-meant to follow the same way. No simulation file changed. The state oracle was not run for it,
-since its recordings were not on the machine used.
 
 **MCRE-02** ([PR #39](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/39),
 released as `v0.4.0-beta.3`)

@@ -70,6 +70,18 @@ void log_championship(const FrontendNavigationState &state, const RaceReturn &ou
     std::cout.flush();
 }
 
+void log_world(const FrontendNavigationState &state, const RaceReturn &outcome) {
+    if (!outcome.world || !std::getenv("MCR_QA_WORLD_TOUR_LOG")) return;
+    const auto &settled = *outcome.world;
+    const auto &race = settled.outcome;
+    std::cout << "world_tour_result league=" << int{settled.world.league}
+              << " world=" << int{settled.world.world} << " place=" << int{race.place}
+              << " race_ticks=" << race.race_ticks << " best_lap=" << race.best_lap
+              << " earnings=" << race.earnings() << " met=" << settled.objective_met
+              << " first=" << settled.first_completion << " paid=" << settled.paid()
+              << " credits=" << state.championship_credits << std::endl;
+}
+
 } // namespace
 
 std::uint32_t versus_seed() {
@@ -109,9 +121,12 @@ RaceReturn play_race(FrontendNavigationState &state, RaceSession &races, StatsKe
     const auto pay = watch ? stat_pay(race, watch->seats(), exit, state.championship_credits)
                            : StatPay{};
     const auto outcome = races.complete(state, std::move(race), exit);
-    if (watch) stats->raced(state, watch->finish(), pay, state.post_race);
+    if (watch)
+        stats->raced(state, watch->finish(), pay, state.post_race,
+                     outcome.world ? &*outcome.world : nullptr);
     if (awards) log_awards(state, *races.versus());
     log_championship(state, outcome);
+    log_world(state, outcome);
     return outcome;
 }
 

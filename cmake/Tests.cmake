@@ -471,17 +471,24 @@ target_link_libraries(mcr_damage_oracle PRIVATE mcr_vehicle_simulation)
 add_executable(mcr_state_oracle analysis/qa_harness/state_oracle.cpp)
 target_link_libraries(mcr_state_oracle PRIVATE mcr_vehicle_simulation)
 
-foreach(case IN ITEMS qualification rewards moon flight progress input session restore shopping ending route viewports pickups tour)
+foreach(case IN ITEMS qualification rewards moon flight progress input session restore shopping ending route viewports pickups)
   add_executable(mcr_championship_${case}_tests tests/championship/${case}_test.cpp)
   target_link_libraries(mcr_championship_${case}_tests PRIVATE mcr_race_session)
   add_test(NAME championship-${case} COMMAND mcr_championship_${case}_tests)
 endforeach()
-target_include_directories(mcr_championship_tour_tests SYSTEM PRIVATE third_party)
-add_executable(mcr_championship_tour_screens_tests tests/championship/tour_screens_test.cpp)
-target_link_libraries(mcr_championship_tour_screens_tests
-  PRIVATE mcr_race_session mcr_frontend_compose mcr_tour_package)
-mcr_enable_warnings(mcr_championship_tour_screens_tests)
-add_test(NAME championship-tour-screens COMMAND mcr_championship_tour_screens_tests
+# World Tour: rules, saves, the way through the menus, and the screens.
+foreach(case IN ITEMS rules save flow screens)
+  add_executable(mcr_world_tour_${case}_tests tests/world_tour/${case}_test.cpp)
+  target_link_libraries(mcr_world_tour_${case}_tests
+    PRIVATE mcr_race_session mcr_frontend_compose mcr_tour_package)
+  mcr_enable_warnings(mcr_world_tour_${case}_tests)
+endforeach()
+target_include_directories(mcr_world_tour_save_tests SYSTEM PRIVATE third_party)
+add_test(NAME world-tour-rules COMMAND mcr_world_tour_rules_tests)
+add_test(NAME world-tour-save COMMAND mcr_world_tour_save_tests
+  "${CMAKE_CURRENT_SOURCE_DIR}/tests/world_tour/fixtures")
+add_test(NAME world-tour-flow COMMAND mcr_world_tour_flow_tests)
+add_test(NAME world-tour-screens COMMAND mcr_world_tour_screens_tests
   "${CMAKE_CURRENT_SOURCE_DIR}/assets/championship-tour/manifest.json")
 
 # Launcher: packages, signed metadata and the installation lifecycle, with

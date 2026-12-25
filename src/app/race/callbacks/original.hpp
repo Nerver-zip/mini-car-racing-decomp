@@ -2,6 +2,7 @@
 
 #include "race/scene/drive.hpp"
 
+#include "mcr/app/lap_clock.hpp"
 #include "mcr/app/native_original_drive_loop.hpp"
 #include "mcr/app/shortcut_warning.hpp"
 #include "mcr/simulation/race_driver.hpp"
@@ -26,6 +27,7 @@ class OriginalDrive {
     NativeOriginalDriveLoopCallbacks callbacks;
     std::uint64_t rendered_tick{};
     std::optional<ShortcutWarnings> shortcuts; // while the feature is on
+    LapClock lap_clock; // of the player, in the World Tour
 
     OriginalVehicleDriveContext make_original_context() const;
     NativeOriginalDriveLoopOptions make_options(OriginalVehicleDriveContext &original_context);

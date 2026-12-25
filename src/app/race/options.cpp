@@ -234,9 +234,9 @@ Options frontend_options(const RaceLaunch &race, const GameFiles &files) {
     options.height = 480;
     options.sandbox_course = race.fun();
     options.course_explicit = !race.fun();
-    options.championship_course = race.record.championship.has_value();
+    options.championship_course = race.record.championship || race.record.circuit;
     if (options.championship_course) {
-        if (race.course != race.record.championship->course())
+        if (race.record.championship && race.course != race.record.championship->course())
             throw std::invalid_argument("Championship course does not match the active race");
         options.initial_course = race.course;
     } else {

@@ -1,18 +1,18 @@
 ---
-title: "Championship Tour scenery"
-summary: "How the map and the eight league pictures of the Championship Tour are computed, how to change and rebuild them, and their licence."
+title: "World Tour scenery"
+summary: "How the map and the eight league pictures of the World Tour are computed, how to change and rebuild them, and their licence."
 category: directory-guide
 status: current
 tags:
-  - championship-tour
+  - world-tour
   - assets
   - tools
 ---
 
-# Championship Tour scenery
+# World Tour scenery
 
 `tour_art` computes the nine pictures behind the
-[Championship Tour](../../docs/CHAMPIONSHIP-TOUR.md) screens and the table of
+[World Tour](../../docs/WORLD-TOUR.md) screens and the table of
 the places that the game puts its signs on.
 
 **Provenance.** Everything comes from the formulas in this folder: noise for the
@@ -75,7 +75,7 @@ then fails. Bridges and the ribs are excepted, since the road leads through them
 
 Build with optimization. Another compiler may round differently, so a rebuilt
 picture can differ in single pixels. After moving a stage, the Earth or a camera, always
-rebuild the pictures and `places.json` together. The `championship-tour-screens`
+rebuild the pictures and `places.json` together. The `world-tour-screens`
 test fails if two signs overlap, but only a look at the screen shows whether a sign
 stands at its stage.
 

@@ -107,10 +107,10 @@ class GamepadDriver:
         self.screen("main_menu", "B")
 
     def time_trial(self):
-        self.screen("driver_picker", *(["UP"] * 5 + ["A"]))
+        self.screen("driver_picker", *(["UP"] * 6 + ["A"]))
         self.screen("single_player_setup", "A")
-        self.screen("single_player_setup", "UP", "A", choice=2)
-        self.screen("vehicle_selector", "DOWN", "A")
+        self.screen("single_player_setup", "UP", "UP", "A", choice=2)
+        self.screen("vehicle_selector", "DOWN", "DOWN", "A")
         self.screen("course_selector", "A")
         self.press("A")
         return self.sample(lambda s: s.instance > 0 and s.tick > 480, timeout=40)

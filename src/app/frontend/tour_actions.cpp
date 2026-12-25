@@ -1,149 +1,156 @@
 #include "navigation.hpp"
 
-#include "mcr/app/championship_tour.hpp"
-#include "mcr/app/tour_layout.hpp"
+#include "mcr/app/frontend_tour.hpp"
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
 
 namespace mcr::app {
+using namespace world_tour;
 
-const ChampionshipTour *frontend_tour(const FrontendNavigationState &state) noexcept {
-    return state.selected_driver_slot < state.tours.size()
-               ? state.tours[state.selected_driver_slot].get()
+const Campaign *frontend_campaign(const FrontendNavigationState &state) noexcept {
+    return state.selected_driver_slot < state.tour.campaigns.size()
+               ? state.tour.campaigns[state.selected_driver_slot].get()
                : nullptr;
 }
 
 bool frontend_can_continue_tour(const FrontendNavigationState &state) noexcept {
-    return state.tour_enabled && frontend_tour(state) != nullptr;
+    return state.tour.enabled && frontend_campaign(state) != nullptr;
 }
 
-TourStop frontend_tour_selection(const FrontendNavigationState &state) noexcept {
-    return {state.tour_league, state.tour_race};
+const World *frontend_tour_world(const FrontendNavigationState &state) noexcept {
+    return find(*state.tour.content, state.tour.world);
 }
 
-TourAccess frontend_tour_access(const FrontendNavigationState &state, TourStop stop) noexcept {
-    const auto *tour = frontend_tour(state);
-    return tour ? tour->access(stop) : TourAccess::locked;
+WorldState frontend_world_state(const FrontendNavigationState &state, WorldRef ref) {
+    const auto *campaign = frontend_campaign(state);
+    return campaign ? world_tour::state(*state.tour.content, *campaign, ref) : WorldState::locked;
 }
 
 FrontendScreen frontend_game_menu(const FrontendNavigationState &state) noexcept {
-    return state.tour == TourSession::none ? FrontendScreen::championship_menu : state.tour_home;
+    return state.tour.session == TourSession::none ? FrontendScreen::championship_menu
+                                                   : state.tour.home;
 }
 
-void show_frontend_tour(FrontendNavigationState &state) {
-    const auto *tour = frontend_tour(state);
-    if (!tour) return;
-    const auto &game = tour->campaign;
-    const auto &player = game.participants[0];
-    state.championship_difficulty = tour->difficulty();
-    state.championship_credits = game.progress.ledger[0].credits;
-    state.loadout = player.car;
-    state.selected_vehicle = player.car.model;
-    state.player_emblems[0] = player.paint;
-    std::array<std::int32_t, 8> points{};
-    for (std::size_t i = 0; i < points.size(); ++i) points[i] = game.progress.ledger[i].points;
-    state.championship_points[0] = points[0];
-    state.championship_rank[0] =
-        static_cast<std::uint8_t>(simulation::championship_rank(points, 0));
-    state.championship_menu_rank = state.championship_rank[0];
+void show_frontend_campaign(FrontendNavigationState &state) {
+    const auto *campaign = frontend_campaign(state);
+    if (!campaign) return;
+    state.championship_credits = campaign->credits;
+    state.loadout = campaign->car;
+    state.selected_vehicle = campaign->car.model;
+    state.player_emblems[0] = campaign->paint;
     state.local_player_count = 1U;
     state.local_turn = 0U;
     state.championship_slots.fill(frontend_no_player);
-    // The marker waits at the race that continues the campaign. After the
-    // victory there is none, and it rests on the last race of all.
-    const auto stop = tour->next().value_or(TourStop::at(tour_race_count - 1U));
-    state.championship_league = state.tour_league = stop.league;
-    state.championship_race = state.tour_race = stop.race;
 }
 
-void store_frontend_tour_garage(FrontendNavigationState &state) {
-    const auto *tour = frontend_tour(state);
-    if (state.tour != TourSession::running || !tour) return;
-    if (tour->campaign.participants[0].car == state.loadout &&
-        tour->campaign.progress.ledger[0].credits == state.championship_credits)
+void mark_next_world(FrontendNavigationState &state) {
+    const auto *campaign = frontend_campaign(state);
+    if (!campaign) return;
+    const auto &leagues = state.tour.content->leagues;
+    if (const auto ref = next(*state.tour.content, *campaign)) state.tour.world = *ref;
+    else if (!leagues.empty())
+        state.tour.world = {static_cast<std::uint8_t>(leagues.size() - 1U), 0U};
+}
+
+void store_frontend_campaign_garage(FrontendNavigationState &state) {
+    const auto *campaign = frontend_campaign(state);
+    if (state.tour.session != TourSession::running || !campaign ||
+        (campaign->car == state.loadout && campaign->credits == state.championship_credits))
         return;
-    auto changed = std::make_shared<ChampionshipTour>(*tour);
-    changed->store_garage(state.loadout, state.championship_credits);
-    state.tours[state.selected_driver_slot] = std::move(changed);
+    auto changed = std::make_shared<Campaign>(*campaign);
+    changed->car = state.loadout;
+    changed->credits = state.championship_credits;
+    state.tour.campaigns[state.selected_driver_slot] = std::move(changed);
 }
 
 } // namespace mcr::app
 
 namespace mcr::app::frontend {
 
-FrontendTransitionResult Navigation::tour_map() {
-    const auto *tour = frontend_tour(state);
-    const auto open = [this, tour](std::uint8_t league) {
-        const auto next = tour->next();
-        // A league opens on the race that continues the campaign, another
-        // one on its first race.
-        if (state.tour_league != league || (next && next->league == league)) {
-            state.tour_league = league;
-            state.tour_race = next && next->league == league ? next->race : std::uint8_t{0};
-        }
-        ++state.course_preview_restarts;
-        state.tour_home = FrontendScreen::tour_league;
-        state.screen = FrontendScreen::tour_league;
-        return changed();
-    };
-    if (action >= FrontendAction::tour_league_1 && action <= FrontendAction::tour_league_8) {
-        const auto league = static_cast<std::uint8_t>(static_cast<int>(action) -
-                                                      static_cast<int>(FrontendAction::tour_league_1));
-        if (!tour || tour->league(league) == TourLeague::locked)
-            return result(FrontendTransitionStatus::ignored);
-        return open(league);
+// The first world that is still to be completed, else the first of all.
+FrontendTransitionResult Navigation::open_league(std::uint8_t league) {
+    const auto *campaign = frontend_campaign(state);
+    if (!campaign || !open(*state.tour.content, *campaign, league))
+        return result(FrontendTransitionStatus::ignored);
+    if (state.tour.world.league != league ||
+        frontend_world_state(state, state.tour.world) == WorldState::locked) {
+        state.tour.world = {league, 0U};
+        const auto worlds = state.tour.content->leagues[league].worlds.size();
+        for (std::uint8_t i = 0; i < worlds; ++i)
+            if (frontend_world_state(state, {league, i}) == WorldState::unlocked) {
+                state.tour.world.world = i;
+                break;
+            }
     }
+    ++state.course_preview_restarts;
+    state.tour.result.reset(); // the map showed what it unlocked
+    state.tour.home = state.screen = FrontendScreen::tour_league;
+    return changed();
+}
+
+FrontendTransitionResult Navigation::tour_map() {
+    if (const auto league = tour_sign(action)) return open_league(*league);
     if (action == FrontendAction::tour_continue) {
-        if (!tour) return result(FrontendTransitionStatus::ignored);
-        const auto next = tour->next();
-        return open(next ? next->league : state.tour_league);
+        mark_next_world(state);
+        return open_league(state.tour.world.league);
     }
     return tour_menu();
 }
 
 FrontendTransitionResult Navigation::tour_league() {
-    constexpr std::uint8_t stages = tour_stage_count;
-    const auto choose = [this](std::uint8_t race) {
-        const TourStop stop{state.tour_league, race};
-        if (frontend_tour_access(state, stop) == TourAccess::locked ||
-            stop == frontend_tour_selection(state))
+    if (const auto sign = tour_sign(action)) {
+        const WorldRef ref{state.tour.world.league, *sign};
+        if (ref == state.tour.world || frontend_world_state(state, ref) == WorldState::locked)
             return result(FrontendTransitionStatus::ignored);
-        state.tour_race = race;
+        state.tour.world = ref;
         return result(FrontendTransitionStatus::selection_updated);
-    };
-    if (action >= FrontendAction::tour_stage_1 && action <= FrontendAction::tour_stage_5) {
-        const int stage = static_cast<int>(action) - static_cast<int>(FrontendAction::tour_stage_1);
-        return choose(static_cast<std::uint8_t>(state.tour_race / stages * stages + stage));
-    }
-    if (action == FrontendAction::tour_round_1 || action == FrontendAction::tour_round_2) {
-        const int round = action == FrontendAction::tour_round_1 ? 0 : 1;
-        // The same stage in the other round. Where the second round has not
-        // come that far, the race that continues the campaign.
-        const auto same = static_cast<std::uint8_t>(round * stages + state.tour_race % stages);
-        const auto *tour = frontend_tour(state);
-        const auto next = tour ? tour->next() : std::nullopt;
-        if (frontend_tour_access(state, {state.tour_league, same}) == TourAccess::locked && next &&
-            next->league == state.tour_league && next->race / stages == round)
-            return choose(next->race);
-        return choose(same);
     }
     if (action == FrontendAction::tour_open_map) {
-        state.tour_home = FrontendScreen::tour_map;
-        state.screen = FrontendScreen::tour_map;
+        state.tour.home = state.screen = FrontendScreen::tour_map;
         return changed();
     }
-    if (action == FrontendAction::start_championship) {
-        if (state.tour != TourSession::running ||
-            frontend_tour_access(state, frontend_tour_selection(state)) == TourAccess::locked)
-            return result(FrontendTransitionStatus::ignored);
-        state.screen = FrontendScreen::championship_race;
-        return changed(FrontendEffect::launch_championship);
-    }
+    if (action == FrontendAction::tour_start) return start_world();
     return tour_menu();
+}
+
+FrontendTransitionResult Navigation::start_world() {
+    if (state.tour.session != TourSession::running ||
+        frontend_world_state(state, state.tour.world) == WorldState::locked)
+        return result(FrontendTransitionStatus::ignored);
+    state.tour.result.reset();
+    state.tour.home = FrontendScreen::tour_league;
+    state.screen = FrontendScreen::tour_race;
+    return changed(FrontendEffect::launch_tour);
+}
+
+// Everything on this screen is settled and saved. It can be left in any way.
+FrontendTransitionResult Navigation::tour_result() {
+    const auto &settlement = state.tour.result;
+    state.tour.home = FrontendScreen::tour_league;
+    if (action == FrontendAction::tour_continue) {
+        if (settlement && settlement->league_completed) {
+            state.screen = FrontendScreen::tour_league_completed;
+            return changed();
+        }
+        if (settlement && settlement->first_completion) mark_next_world(state);
+        ++state.course_preview_restarts;
+        state.screen = FrontendScreen::tour_league;
+        return changed();
+    }
+    if (action == FrontendAction::tour_start) return start_world();
+    if (action == FrontendAction::open_championship_garage) return championship_menu();
+    return result(FrontendTransitionStatus::not_modelled);
+}
+
+FrontendTransitionResult Navigation::tour_league_completed() {
+    if (action != FrontendAction::tour_continue)
+        return result(FrontendTransitionStatus::not_modelled);
+    mark_next_world(state);
+    state.tour.home = state.screen = FrontendScreen::tour_map;
+    return changed();
 }
 
 // The buttons both Tour screens share with the original game menu.
@@ -154,7 +161,7 @@ FrontendTransitionResult Navigation::tour_menu() {
     case FrontendAction::open_championship_options:
     case FrontendAction::open_driver_configuration:
     case FrontendAction::quit_championship:
-        state.tour_home = from;
+        state.tour.home = from;
         return championship_menu();
     default: return result(FrontendTransitionStatus::not_modelled);
     }

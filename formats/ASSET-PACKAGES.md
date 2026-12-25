@@ -86,6 +86,9 @@ unusable, the game tries the next older version, and then goes on without the pa
 
 ## `championship-tour`, layout 1
 
+The pictures of the [World Tour](../docs/WORLD-TOUR.md). The package keeps the name it was
+published under.
+
 | File | Contents |
 | --- | --- |
 | `map.bc1` | The Earth and the Moon |
