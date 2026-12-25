@@ -6,14 +6,18 @@
 #include "mcr/app/lan_drive.hpp"
 
 #include "mcr/app/build_info.hpp"
-#include "mcr/app/championship_tour_store.hpp"
 #include "mcr/app/frontend_profile.hpp"
 #include "mcr/app/stats_keeper.hpp"
 #include "mcr/app/tour_art.hpp"
+#include "mcr/app/world_tour/save.hpp"
 #include "mcr/formats/asphalt_duell_profile.hpp"
 #include "mcr/platform/files.hpp"
-#include "mcr/platform/sdl_hints.hpp"
 #include "mcr/platform/sdl_gamepads.hpp"
+#include "mcr/platform/sdl_hints.hpp"
+
+#ifdef MCR_WORLD_TOUR_TEST_LEAGUE
+#include "extra_league.hpp"
+#endif
 
 #include <SDL3/SDL.h>
 #include <iostream>
@@ -37,14 +41,14 @@ int run_native_frontend(const GameFiles &files, const std::filesystem::path &pro
         std::string problem;
         tour = find_tour_art(files.assets, problem);
         if (!tour)
-            std::cerr << "mini-car-racing: the Championship Tour needs its asset package in "
+            std::cerr << "mini-car-racing: the World Tour needs its asset package in "
                       << platform::utf8(files.assets) << (problem.empty() ? "" : "; " + problem)
                       << '\n';
     }
     const frontend::MenuAssets media(files, std::move(tour));
     FrontendNavigationState state;
-    if (media.tour) state.tour_places = media.tour->places;
-    RaceSession races;
+    if (media.tour) state.tour.places = media.tour->places;
+    RaceSession races{stat_now};
     frontend::NetworkGame network(files.dat);
     formats::AsphaltDuellSaveFile save = formats::AsphaltDuellSaveFile::defaults(0U);
     std::optional<formats::AsphaltDuellSaveFile::Bytes> saved_bytes;
@@ -68,19 +72,23 @@ int run_native_frontend(const GameFiles &files, const std::filesystem::path &pro
         load_frontend_profile(save, state);
         if (save.driver_count() == 0U) begin_first_run(state);
     }
-    // The Tour file is only opened while the feature is on.
-    std::optional<TourStore> tours;
+    // The World Tour's file is only opened while the feature is on.
+    std::optional<world_tour::Store> tours;
     if (enhancements.effective[Feature::championship_tour]) {
-        state.tour_enabled = true;
+        state.tour.enabled = true;
+#ifdef MCR_WORLD_TOUR_TEST_LEAGUE
+        static const auto extended = world_tour::with_extra_league();
+        state.tour.content = &extended;
+#endif
         if (!profile_path.empty()) {
-            tours.emplace(championship_tour_file(profile_path));
-            if (!tours->load(state)) {
-                std::cerr << "mini-car-racing: the Championship Tour was saved by a newer version "
-                             "and stays closed; nothing was changed\n";
-                state.tour_enabled = false;
+            tours.emplace(world_tour_file(profile_path), championship_tour_file(profile_path));
+            if (!tours->load(*state.tour.content, state.driver_names, state.tour.campaigns)) {
+                std::cerr << "mini-car-racing: the World Tour stays closed: " << tours->problem()
+                          << "; nothing was changed\n";
+                state.tour.enabled = false;
                 tours.reset();
             } else if (tours->damaged()) {
-                std::cerr << "mini-car-racing: the Championship Tour could not be read and was kept "
+                std::cerr << "mini-car-racing: the World Tour could not be read and was kept "
                              "as " << platform::utf8(*tours->damaged()) << '\n';
             }
         }
@@ -100,15 +108,21 @@ int run_native_frontend(const GameFiles &files, const std::filesystem::path &pro
                       << platform::utf8(*store.damaged()) << '\n';
         }
     }
+    // The Championship Tour kept no times. The statistics did.
+    if (tours && tours->imported() && stats)
+        for (std::size_t i = 0; i < state.tour.campaigns.size(); ++i)
+            if (auto &campaign = state.tour.campaigns[i]; campaign && state.stats.drivers[i])
+                campaign = world_tour::with_times(*state.tour.content, *campaign,
+                                                  state.stats.drivers[i]->stats);
     frontend::configure_diagnostics(state);
     // The original writes the profile on driver changes and at exit.
     const auto persist = [&] {
         if (profile_path.empty()) return;
         if (tours) {
             try {
-                tours->save(state);
+                tours->save(state.driver_names, state.tour.campaigns);
             } catch (const std::exception &error) {
-                std::cerr << "could not write the Championship Tour: " << error.what() << '\n';
+                std::cerr << "could not write the World Tour: " << error.what() << '\n';
             }
         }
         store_frontend_profile(state, save);

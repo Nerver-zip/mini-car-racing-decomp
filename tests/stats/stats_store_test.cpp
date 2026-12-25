@@ -136,8 +136,16 @@ void round_trip() {
     refused("\"best\":1", "\"best\":0", "an impossible series");
     refused("\"version\":1", "\"version\":-1", "a version below zero");
     auto newer = text;
-    newer.replace(newer.find("\"version\":1"), 11, "\"version\":2");
+    newer.replace(newer.find("\"version\":1"), 11, "\"version\":3");
     check(parse_stats(newer).status == StatsFile::Status::newer, "a newer version");
+    // Earlier versions of the game can open the file until it has rewards of
+    // the World Tour, which they do not know.
+    history.stats.settled.rewards = 2500;
+    file.histories[3] = std::make_shared<const DriverHistory>(history);
+    const auto paid = format_stats(file);
+    check(paid.find("\"version\":2") != std::string::npos &&
+              parse_stats(paid).histories[3]->stats.settled.rewards == 2500,
+          "a file with rewards is version 2");
 }
 
 void keeping() {

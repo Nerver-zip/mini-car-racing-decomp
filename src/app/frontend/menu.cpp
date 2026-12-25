@@ -117,6 +117,7 @@ Menu::Result Menu::run(bool play_intro, const render::FrontendBackdrop &scene) {
             shown == FrontendScreen::championship_menu ||
             // Lamps that blink, and a text that follows the pointer.
             shown == FrontendScreen::tour_map || shown == FrontendScreen::tour_league ||
+            shown == FrontendScreen::tour_league_completed ||
             shown == FrontendScreen::stats ||
             (shown == FrontendScreen::single_player_setup && state.emblem_hint);
         const std::chrono::milliseconds period{

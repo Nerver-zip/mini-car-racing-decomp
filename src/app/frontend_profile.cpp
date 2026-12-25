@@ -289,6 +289,10 @@ std::filesystem::path profile_schema_file(const std::filesystem::path& profile) 
     return path;
 }
 
+std::filesystem::path world_tour_file(const std::filesystem::path& profile) {
+    return profile.parent_path() / "WorldTour.json";
+}
+
 std::filesystem::path championship_tour_file(const std::filesystem::path& profile) {
     return profile.parent_path() / "ChampionshipTour.json";
 }

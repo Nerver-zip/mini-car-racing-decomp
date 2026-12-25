@@ -47,6 +47,8 @@ struct StatPay {
 // The prize money and, at the end of a league, what becomes of all of it.
 [[nodiscard]] DriverStats stat_reward(const StatPay &pay, const StatPay::Row &row,
                                       const PostRaceReport &report);
+// The same for a World Tour race. Only what was paid counts.
+[[nodiscard]] DriverStats stat_reward(const StatPay::Row &row, const world_tour::Settlement &settled);
 
 // Personal bests of the original's record table. It has a name for each
 // course and nothing else, so only a name that one driver has is used.
@@ -82,9 +84,12 @@ class StatsKeeper {
     // The campaigns that are kept in memory only are over. A Championship
     // that was saved continues from the start of a league, without them.
     void campaigns_ended(FrontendNavigationState &state);
-    // A race is over. Call after the menus settled it.
+    // A race is over. Call after the menus settled it. `world` is what a World
+    // Tour race changed. Without it that race was not driven to the end, and
+    // nothing of it is kept.
     void raced(FrontendNavigationState &state, std::vector<RaceStats::Result> results,
-               const StatPay &pay, const PostRaceReport &report);
+               const StatPay &pay, const PostRaceReport &report,
+               const world_tour::Settlement *world = nullptr);
     // Joins an earlier history with the same name into that of the driver.
     void take_over(FrontendNavigationState &state, std::size_t slot);
 

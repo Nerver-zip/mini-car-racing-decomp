@@ -171,6 +171,15 @@ target_link_libraries(mini-car-racing
 add_dependencies(mini-car-racing mcr_assets)
 target_include_directories(mini-car-racing SYSTEM PRIVATE third_party)
 target_compile_definitions(mini-car-racing PRIVATE MCR_HAS_NATIVE_FRONTEND=1)
+# Shows that a league is only a definition: tests/world_tour/extra_league.hpp.
+option(MCR_WORLD_TOUR_TEST_LEAGUE "Add a test league to the World Tour (never for players)" OFF)
+if(MCR_WORLD_TOUR_TEST_LEAGUE)
+  if(MCR_TRUST_ROOT_FILE AND NOT MCR_FIXTURE_TRUST)
+    message(FATAL_ERROR "The test league must not get into a release")
+  endif()
+  target_compile_definitions(mini-car-racing PRIVATE MCR_WORLD_TOUR_TEST_LEAGUE=1)
+  target_include_directories(mini-car-racing PRIVATE tests/world_tour)
+endif()
 add_executable(mcr_frontend_preview_states
   tools/frontend_preview_states.cpp src/app/native_vehicle_preview.cpp)
 target_link_libraries(mcr_frontend_preview_states

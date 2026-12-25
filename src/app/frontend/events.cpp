@@ -233,7 +233,8 @@ void Menu::activate_control(const FrontendControl &control, std::optional<float>
         launch_race = transition.effect == FrontendEffect::launch_time_trial ||
                       transition.effect == FrontendEffect::launch_fun_sandbox ||
                       transition.effect == FrontendEffect::launch_versus ||
-                      transition.effect == FrontendEffect::launch_championship;
+                      transition.effect == FrontendEffect::launch_championship ||
+                      transition.effect == FrontendEffect::launch_tour;
         quit_process = transition.effect == FrontendEffect::quit_application;
     }
     if (transition.from != transition.to) navigation.reset();
@@ -255,11 +256,9 @@ void Menu::activate_control(const FrontendControl &control, std::optional<float>
     if (transition.effect == FrontendEffect::resume_tour)
         races.resume_tour(frontend::versus_seed());
     if (stats) stats->acted(state, races, before, control.activation());
-    const bool tour_won = transition.to == FrontendScreen::tour_map &&
-                          transition.from == FrontendScreen::overall_rating;
-    if (tour_won || (transition.to == FrontendScreen::main_menu &&
+    if (transition.to == FrontendScreen::main_menu &&
         (transition.from == FrontendScreen::overall_rating ||
-         transition.from == FrontendScreen::not_qualified))) {
+         transition.from == FrontendScreen::not_qualified)) {
         auto &remaining = state.post_race.ending_playbacks;
         while (remaining > 0) {
             --remaining;
@@ -276,7 +275,7 @@ void Menu::activate_control(const FrontendControl &control, std::optional<float>
         (transition.to == FrontendScreen::championship_menu ||
          transition.to == FrontendScreen::tour_map || transition.to == FrontendScreen::tour_league))
         menu_focus.reset();
-    // A sign on the road only chooses the race. Start is the next step.
+    // A sign on the road only chooses the world. Start is the next step.
     if (state.screen == FrontendScreen::tour_league && transition.from == state.screen &&
         control.kind == FrontendWidgetKind::sign && !pointer_x)
         focused = frontend_default_focus(state, frontend_controls(state));
@@ -468,8 +467,8 @@ void Menu::key_down(const SDL_KeyboardEvent &event) {
     } else if ((state.screen == FrontendScreen::tour_map ||
                 state.screen == FrontendScreen::tour_league) &&
                key != FrontendKey::tab && frontend_focus_direction(key) != 0) {
-        focused = step_frontend_road_focus(controls, focused, key);
-        // The race under the focus is shown at once, like the next course in
+        focused = step_frontend_road_focus(state, controls, focused, key);
+        // The world under the focus is shown at once, like the next course in
         // the course selector.
         if (state.screen == FrontendScreen::tour_league && focused >= 0 &&
             controls[static_cast<std::size_t>(focused)].kind == FrontendWidgetKind::sign)

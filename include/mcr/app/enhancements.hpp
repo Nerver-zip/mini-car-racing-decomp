@@ -75,9 +75,9 @@ inline constexpr std::array feature_definitions{
                       "Enhanced texture filtering",
                       "Keep artwork smooth and steady when it is enlarged or seen at an angle.",
                       std::nullopt, true},
-    FeatureDefinition{Feature::championship_tour, "championship-tour", "Championship Tour",
-                      "Play the Championship on a map and race any stage again, beside the original "
-                      "Championship.",
+    FeatureDefinition{Feature::championship_tour, "championship-tour", "World Tour",
+                      "Race around the world and to the Moon at your own pace. Every world you "
+                      "complete stays open.",
                       std::nullopt, true},
     FeatureDefinition{Feature::driver_stats, "driver-stats", "Driver Statistics",
                       "Keep a career history and personal records for each of your drivers.",

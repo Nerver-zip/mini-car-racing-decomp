@@ -1,8 +1,9 @@
 #include "loop.hpp"
 
-#include "mcr/app/native_original_drive_loop.hpp"
 #include "mcr/app/gamepad_drive_input.hpp"
 #include "mcr/app/lan_drive.hpp"
+#include "mcr/app/lap_clock.hpp"
+#include "mcr/app/native_original_drive_loop.hpp"
 #include "mcr/app/race_stats.hpp"
 #include "mcr/app/shortcut_warning.hpp"
 #include "mcr/platform/gamepad_diag.hpp"
@@ -169,7 +170,7 @@ void DriveLoop::poll_events() {
     while (SDL_PollEvent(&event)) {
         switch (event.type) {
         case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
-        case SDL_EVENT_QUIT: running = false; return;
+        case SDL_EVENT_QUIT: close_window(); return;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
             platform::gamepad_diag_event("focus_lost", "drive_loop");
             gamepad_focused = false;
@@ -248,6 +249,11 @@ void DriveLoop::key_up(const SDL_KeyboardEvent &key) {
     (void)drive_key(key, false);
 }
 
+void DriveLoop::close_window() {
+    if (versus && race.callbacks.on_versus_closed) race.callbacks.on_versus_closed(*versus);
+    running = false;
+}
+
 void DriveLoop::pause() {
     reset_gamepads();
     if (!race.callbacks.on_pause) {
@@ -278,7 +284,7 @@ void DriveLoop::pause() {
         drive_exit = NativeOriginalDriveLoopExit::race_cancelled;
         running = false;
         break;
-    case NativeDrivePauseChoice::window_closed: running = false; break;
+    case NativeDrivePauseChoice::window_closed: close_window(); break;
     }
 }
 
@@ -315,6 +321,7 @@ void DriveLoop::reset_active_session() {
     reset_gamepads();
     if (race.options.stats) race.options.stats->restart();
     if (race.options.shortcuts) race.options.shortcuts->restart();
+    if (race.options.lap_clock) race.options.lap_clock->restart();
     const auto session_tick = race.state.tick;
     race.state = race.context.initial_state;
     race.state.tick = session_tick;

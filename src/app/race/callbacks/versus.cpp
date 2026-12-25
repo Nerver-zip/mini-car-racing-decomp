@@ -54,7 +54,7 @@ void OriginalDrive::populate_grid(NativeOriginalDriveLoopOptions &drive_options)
         grid.push_back(std::move(driver));
         pump_lan_loading(&record);
     };
-    if (record.network || record.championship) {
+    if (record.network || record.grid()) {
         drive_options.championship_inputs = record.local_inputs;
         drive_options.championship_bindings = record.bindings;
     }
@@ -75,6 +75,7 @@ void OriginalDrive::populate_grid(NativeOriginalDriveLoopOptions &drive_options)
     callbacks.on_versus_finish = [this](const simulation::RaceDrivers &race) {
         on_versus_finish(race);
     };
+    if (record.circuit) callbacks.on_versus_closed = callbacks.on_versus_finish;
 
     const auto add_cpu = [&](const simulation::OriginalVersusCpuParticipant &cpu,
                              simulation::CpuDifficulty difficulty, int laps,
@@ -94,15 +95,14 @@ void OriginalDrive::populate_grid(NativeOriginalDriveLoopOptions &drive_options)
                       << " level=" << cpu.front_levels[0] << " credits=" << cpu.credits
                       << " grid=" << starts.slots.at(cpu.participant_slot) << '\n';
     };
-    if (record.championship) {
-        auto &game = *record.championship;
-        drive_options.versus_objects_rng = &game.objects_rng;
-        for (const auto &row : game.participants) {
+    if (const auto circuit = record.grid()) {
+        drive_options.versus_objects_rng = &circuit->objects_rng;
+        for (const auto &row : circuit->drivers) {
             if (row.cpu) {
-                add_cpu(*row.cpu, game.progress.difficulty, ChampionshipSession::laps, game.starts);
+                add_cpu(*row.cpu, circuit->difficulty, circuit->laps, circuit->starts);
             } else {
                 auto vehicle = load_vehicle(viewer.dat, row.car.model, row.paint, viewer.wheel_texture);
-                add_human(vehicle, row.car, ChampionshipSession::laps, game.starts);
+                add_human(vehicle, row.car, circuit->laps, circuit->starts);
                 drive.fleet.scenes.push_back(std::move(vehicle));
             }
         }
@@ -329,16 +329,25 @@ void OriginalDrive::on_versus_finish(const simulation::RaceDrivers &race) {
     record.circuit_finish.clear();
     const auto table = render::load_pinned_cpu_names(viewer.options.executable_path);
     const auto *names = std::get_if<render::PinnedCpuNames>(&table);
-    const auto rows = record.championship
-        ? race.circuit_results(record.championship->starts)
+    const auto circuit = record.grid();
+    // Every World Tour race starts from the same places.
+    simulation::VersusGridState unused;
+    const auto rows = circuit
+        ? race.circuit_results(record.circuit ? unused : circuit->starts)
         : race.settle_versus(record.versus->roster, record.versus->starts);
+    if (record.circuit) {
+        const auto &player = race.session(0);
+        record.player_finish = {player.driver().laps_started >= player.config().laps,
+                                static_cast<std::uint32_t>(player.driver().total_ticks),
+                                lap_clock.best()};
+    }
     for (const auto &[standing, award] : rows) {
         const auto id = standing.participant;
         std::string name;
         if (standing.computer_controlled) {
             const auto &cpu =
-                record.championship
-                    ? record.championship->participants.at(id).cpu.value()
+                circuit
+                    ? circuit->drivers[id].cpu.value()
                     : record.versus->roster.computers.at(
                           id - (record.network ? record.network->setup.drivers.size() : 1U));
             name = names ? names->at(cpu.profile_id) : "CPU " + std::to_string(id);

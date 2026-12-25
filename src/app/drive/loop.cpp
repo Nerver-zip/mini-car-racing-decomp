@@ -1,5 +1,6 @@
 #include "loop.hpp"
 
+#include "mcr/app/lap_clock.hpp"
 #include "mcr/app/native_original_drive_loop.hpp"
 #include "mcr/app/race_stats.hpp"
 #include "mcr/app/shortcut_warning.hpp"
@@ -165,6 +166,10 @@ void DriveLoop::observe_tick() {
     if (auto *shortcuts = race.options.shortcuts) {
         if (versus) shortcuts->step(*versus);
         else if (trial) shortcuts->step(*trial, race.state);
+    }
+    if (auto *laps = race.options.lap_clock; laps && versus) {
+        const auto &player = versus->session(0).driver();
+        laps->step(player.laps_started, player.total_ticks);
     }
     auto *stats = race.options.stats;
     if (!stats) return;

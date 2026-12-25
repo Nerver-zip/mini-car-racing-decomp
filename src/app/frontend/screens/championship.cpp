@@ -7,7 +7,8 @@
 
 namespace mcr::app::frontend::screens {
 
-void compose_championship_options(Canvas &canvas, const FrontendComposeAssets &assets) {
+void compose_championship_options(Canvas &canvas, const FrontendComposeAssets &assets,
+                                  const FrontendNavigationState &state) {
     const auto &font = *assets.font;
     // Template 0x89.
     constexpr Rect panel{166, 75, 308, 250};
@@ -15,7 +16,9 @@ void compose_championship_options(Canvas &canvas, const FrontendComposeAssets &a
     canvas.frame(assets.widgets, panel);
     constexpr Rect title{170, 99, 299, 35};
     canvas.fill({title.x, title.y, title.width + 1, title.height + 1}, black);
-    canvas.centered_text(font, "Championship Options", title, white);
+    const bool tour =
+        state.single_player_choice == SinglePlayerChoice::new_tour && !state.split_championship;
+    canvas.centered_text(font, tour ? "World Tour Options" : "Championship Options", title, white);
     canvas.label(font, "Difficulty", {224, 150, 192, 19});
 }
 
@@ -58,10 +61,6 @@ void compose_not_qualified(Canvas &canvas, const FrontendComposeAssets &assets,
     const auto name = report.failure_index < report.eliminated.size()
         ? std::string_view(report.eliminated[report.failure_index]) : driver_name(state);
     plate_label(canvas, font, name, {184, 367, 273, 27});
-    // A Tour goes on from the start of the league.
-    if (report.tour)
-        plate_label(canvas, font, "Back to " + championship_league_name(report.league) + "!",
-                    {184, 400, 273, 27});
 }
 
 // Template 0x93 over DAT 154 with the 200x200 DAT 155 title.

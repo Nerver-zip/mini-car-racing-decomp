@@ -1,7 +1,7 @@
 #include "navigation.hpp"
 
-#include "mcr/app/championship_tour.hpp"
 #include "mcr/app/frontend_garage.hpp"
+#include "mcr/app/frontend_tour.hpp"
 #include "mcr/app/frontend_vehicle_tables.hpp"
 
 #include <array>
@@ -112,8 +112,8 @@ FrontendTransitionResult Navigation::vehicle_selector() {
             return changed();
         }
         take_car(state, state.championship_credits - price);
-        return changed(state.tour == TourSession::buying_car ? FrontendEffect::begin_tour
-                                                             : FrontendEffect::none);
+        return changed(state.tour.session == TourSession::buying_car ? FrontendEffect::begin_tour
+                                                                     : FrontendEffect::none);
     }
     if (action == FrontendAction::cancel_vehicle_selector) {
         // Observed for single-player Championship, Time Trial and Versus;

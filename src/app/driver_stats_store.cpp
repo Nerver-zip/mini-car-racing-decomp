@@ -378,6 +378,17 @@ std::string new_stats_id() {
     return id;
 }
 
+namespace {
+bool has_rewards(const StatsFile &file) {
+    const auto paid = [](const Shared &history) {
+        return history && history->stats.settled.rewards != 0;
+    };
+    return std::any_of(file.histories.begin(), file.histories.end(), paid) ||
+           std::any_of(file.unclaimed.begin(), file.unclaimed.end(),
+                       [&](const auto &saved) { return paid(saved.history); });
+}
+} // namespace
+
 std::string format_stats(const StatsFile &file) {
     auto drivers = Json::array();
     for (std::size_t i = 0; i < file.drivers.size(); ++i) {
@@ -393,7 +404,7 @@ std::string format_stats(const StatsFile &file) {
         unclaimed.push_back(
             {{"name", utf8_name(saved.name)}, {"history", write_history(*saved.history)}});
     return Json{{"format", format_name},
-                {"version", stats_file_version},
+                {"version", has_rewards(file) ? stats_file_version : 1},
                 {"commits", file.commits},
                 {"drivers", std::move(drivers)},
                 {"unclaimed", std::move(unclaimed)}}
@@ -532,9 +543,11 @@ StatsFile StatsStore::joined(const StatsFile &present, const StatsProfile &profi
             continue;
         }
         auto history = find(present, known->id);
-        if (!history) history = find(file_, known->id);
         if (!history)
-            history = std::make_shared<const DriverHistory>(DriverHistory{known->id, known->since, {}});
+            history = find(file_, known->id);
+        if (!history)
+            history =
+                std::make_shared<const DriverHistory>(DriverHistory{known->id, known->since, {}});
         file.histories[i] = std::move(history);
     }
     std::erase_if(file.unclaimed,

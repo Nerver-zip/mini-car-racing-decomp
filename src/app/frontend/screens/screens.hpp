@@ -63,7 +63,8 @@ void compose_split_screen(Canvas &canvas, const FrontendComposeAssets &assets,
                           const FrontendNavigationState &state);
 void compose_setup(Canvas &canvas, const FrontendComposeAssets &assets,
                    const FrontendNavigationState &state);
-void compose_championship_options(Canvas &canvas, const FrontendComposeAssets &assets);
+void compose_championship_options(Canvas &canvas, const FrontendComposeAssets &assets,
+                                  const FrontendNavigationState &state);
 void compose_mode_options(Canvas &canvas, const FrontendComposeAssets &assets,
                           const FrontendNavigationState &state,
                           std::span<const FrontendWidget> widgets);
@@ -73,13 +74,18 @@ void compose_vehicle_selector(Canvas &canvas, const FrontendComposeAssets &asset
                               const FrontendNavigationState &state);
 void compose_championship_menu(Canvas &canvas, const FrontendComposeAssets &assets,
                                const FrontendNavigationState &state);
-// Championship Tour, not part of the original.
+// World Tour, not part of the original.
 void compose_tour_map(Canvas &canvas, const FrontendComposeAssets &assets,
                       const FrontendNavigationState &state,
                       std::span<const FrontendWidget> widgets);
 void compose_tour_league(Canvas &canvas, const FrontendComposeAssets &assets,
                          const FrontendNavigationState &state,
                          std::span<const FrontendWidget> widgets);
+void compose_tour_result(Canvas &canvas, const FrontendComposeAssets &assets,
+                         const FrontendNavigationState &state);
+void compose_tour_league_completed(Canvas &canvas, const FrontendComposeAssets &assets,
+                                   const FrontendNavigationState &state,
+                                   std::span<const FrontendWidget> widgets);
 void draw_shadow(Canvas &canvas, Rect area);
 // Driver statistics, not part of the original.
 void compose_stats_drivers(Canvas &canvas, const FrontendComposeAssets &assets,

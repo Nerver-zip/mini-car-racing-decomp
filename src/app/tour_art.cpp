@@ -77,7 +77,7 @@ TourPlaces read_places(const std::filesystem::path &file) {
     if (stages.size() != places.stages.size())
         throw std::runtime_error("places.json has the wrong number of leagues");
     for (std::size_t league = 0; league < places.stages.size(); ++league)
-        places.stages[league] = points<tour_stage_count>(stages[league]);
+        places.stages[league] = points<TourPlaces::worlds>(stages[league]);
     return places;
 }
 

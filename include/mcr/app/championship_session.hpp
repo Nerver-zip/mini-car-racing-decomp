@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mcr/app/circuit_race.hpp"
 #include "mcr/app/frontend_state.hpp"
 #include "mcr/simulation/championship_progress.hpp"
 #include "mcr/simulation/versus_grid.hpp"
@@ -23,12 +24,8 @@ namespace mcr::app {
 
 // Participant order stays fixed even if a local driver is eliminated and
 // the remaining human drivers no longer occupy consecutive participant IDs.
-struct ChampionshipParticipant {
-    std::uint8_t driver_slot{frontend_no_player};
-    std::uint8_t paint{};
-    VehicleLoadout car{};
-    std::optional<simulation::OriginalVersusCpuParticipant> cpu;
-};
+using ChampionshipParticipant = CircuitDriver;
+static_assert(CircuitDriver{}.driver_slot == frontend_no_player);
 
 struct ChampionshipSession {
     static constexpr int laps = 4; // Selector +0x3044 via 0x41ade7.
@@ -54,6 +51,9 @@ struct ChampionshipSession {
     void prepare_cpus();
     [[nodiscard]] std::size_t course() const;
     [[nodiscard]] formats::AsphaltDuellSavedChampionship snapshot() const;
+    [[nodiscard]] CircuitGrid grid() noexcept {
+        return {participants, progress.difficulty, laps, starts, objects_rng};
+    }
     // The eight drivers, cars and starting slots as they are now.
     [[nodiscard]] formats::AsphaltDuellSavedChampionship roster() const;
     [[nodiscard]] simulation::ChampionshipTransition advance();

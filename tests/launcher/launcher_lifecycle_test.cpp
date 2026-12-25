@@ -449,6 +449,16 @@ int main() {
     check(std::distance(fs::directory_iterator(profile_backups(toured)), {}) == 10,
           "retention removes the Tours of old backups too");
 
+    // The World Tour has a file of its own beside the one before it.
+    const auto world = mcr::app::world_tour_file(toured);
+    put(world, "first world");
+    check(back_up_profile(toured, "1.0.0"), "a World Tour is saved");
+    put(world, "second world");
+    restore_backup(toured, list_backups(toured).front(), "1.0.0");
+    check(get(world) == "first world" && get(tours) == "tour 11", "a World Tour is restored");
+    restore_backup(toured, list_backups(toured).back(), "1.0.0");
+    check(get(world) == "first world", "a backup from before it leaves the World Tour alone");
+
     // So do the statistics.
     const auto counted = folder.path / "counted" / profile.filename();
     const auto stats = mcr::app::driver_stats_file(counted);

@@ -30,8 +30,8 @@ enum class StatMode : std::uint8_t {
     versus,
     championship,
     split_championship,
-    tour,
-    tour_unranked,
+    tour,          // a world of the World Tour that was not completed yet
+    tour_unranked, // and one that was; the Championship Tour's unranked races
     lan_versus,
     lan_championship,
     lan_deathmatch,
@@ -53,8 +53,8 @@ inline constexpr std::array<StatModeInfo, stat_mode_count> stat_modes{{
     {"versus", "Versus", true, true},
     {"championship", "Championship", true, true},
     {"split-championship", "Split screen", true, true},
-    {"tour", "Tour", true, true},
-    {"tour-unranked", "Tour unranked", true, true},
+    {"tour", "World Tour", true, true},
+    {"tour-unranked", "World Tour again", true, true},
     {"lan-versus", "LAN Versus", true, true},
     {"lan-championship", "LAN Championship", true, true},
     {"lan-deathmatch", "Deathmatch", false, true},
@@ -223,6 +223,7 @@ inline constexpr std::array stat_total_fields{
 // Money that was earned and spent. Prizes and prices are the original's.
 struct StatLedger {
     StatValue places{}, kills{}, pickups{}, lappings{};
+    StatValue rewards{}; // of the World Tour, for worlds and leagues
     StatValue sold_vehicles{}, sold_equipment{};
     StatValue vehicles{}, upgrades{}, equipment{};
     std::array<StatValue, stat_vehicle_count> bought{}, sold{};
@@ -237,6 +238,7 @@ inline constexpr std::array stat_ledger_fields{
     StatField<StatLedger>{"kills", &StatLedger::kills},
     StatField<StatLedger>{"pickups", &StatLedger::pickups},
     StatField<StatLedger>{"lappings", &StatLedger::lappings},
+    StatField<StatLedger>{"rewards", &StatLedger::rewards},
     StatField<StatLedger>{"sold_vehicles", &StatLedger::sold_vehicles},
     StatField<StatLedger>{"sold_equipment", &StatLedger::sold_equipment},
     StatField<StatLedger>{"vehicles", &StatLedger::vehicles},
@@ -244,8 +246,9 @@ inline constexpr std::array stat_ledger_fields{
     StatField<StatLedger>{"equipment", &StatLedger::equipment},
 };
 
-// The money of a campaign is not settled before its league is qualified from:
-// a failed league takes its money and its purchases back.
+// The money of a Championship is not settled before its league is qualified
+// from: a failed league takes its money and its purchases back. The World Tour
+// never does, so there is nothing to wait for.
 enum class StatCampaign : std::uint8_t { championship, split_screen, tour, lan, count };
 inline constexpr std::size_t stat_campaign_count = static_cast<std::size_t>(StatCampaign::count);
 struct StatCampaignInfo {
@@ -255,7 +258,7 @@ struct StatCampaignInfo {
 inline constexpr std::array<StatCampaignInfo, stat_campaign_count> stat_campaigns{{
     {"championship", "Championship"},
     {"split-screen", "Split screen"},
-    {"tour", "Championship Tour"},
+    {"tour", "World Tour"},
     {"lan", "LAN Championship"},
 }};
 struct StatSeasons {

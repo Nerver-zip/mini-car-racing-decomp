@@ -226,7 +226,12 @@ void RaceStats::collect(bool result) {
     first_kill_ = true;
 }
 
-void RaceStats::restart() { collect(true); }
+void RaceStats::restart() {
+    collect(true);
+    // A World Tour race that was started again never happened.
+    if (race_.mode == StatMode::tour || race_.mode == StatMode::tour_unranked)
+        for (auto &seat : seats_) seat.earlier = {};
+}
 
 std::vector<RaceStats::Result> RaceStats::finish(bool result) {
     collect(result);
@@ -252,11 +257,12 @@ std::optional<RaceStats> make_race_stats(const RaceLaunch &race, std::size_t sel
             what.mode = record.championship ? StatMode::lan_championship : StatMode::lan_versus;
         }
     } else if (record.championship) {
-        what.mode = race.tour_access() == TourAccess::unranked ? StatMode::tour_unranked
-                    : race.tour_access()                       ? StatMode::tour
-                    : record.championship->progress.mode == ChampionshipMode::local
+        what.mode = record.championship->progress.mode == ChampionshipMode::local
                         ? StatMode::split_championship
                         : StatMode::championship;
+    } else if (record.circuit) {
+        what.mode = race.world() == world_tour::WorldState::completed ? StatMode::tour_unranked
+                                                                      : StatMode::tour;
     } else {
         what.mode = record.versus ? StatMode::versus
                     : race.fun()  ? StatMode::practice

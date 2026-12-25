@@ -115,8 +115,9 @@ class Menu {
     // The Tour screens: the sign under the pointer or the focus, which the text
     // and the course map describe, and their picture.
     [[nodiscard]] std::optional<std::uint8_t> described_sign() const;
-    void update_tour_course(std::uint8_t league, std::size_t preview, unsigned phase, bool reverse);
-    void update_tour(const FrontendNavigationState &visible, FrontendComposeAssets &assets);
+    void update_tour_course(std::uint8_t picture, std::size_t preview, unsigned phase, bool reverse);
+    void update_tour(const FrontendNavigationState &visible, FrontendComposeAssets &assets,
+                     bool still);
     void draw();
     void draw_slide(const FrontendComposeAssets &assets,
                     const std::vector<FrontendControl> &controls);

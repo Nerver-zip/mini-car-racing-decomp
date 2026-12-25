@@ -181,7 +181,9 @@ void compose_frontend_screen(render::FrontendCanvas &canvas, const FrontendCompo
         break;
     case S::split_screen: screens::compose_split_screen(canvas, assets, state); break;
     case S::single_player_setup: screens::compose_setup(canvas, assets, state); break;
-    case S::championship_options: screens::compose_championship_options(canvas, assets); break;
+    case S::championship_options:
+        screens::compose_championship_options(canvas, assets, state);
+        break;
     case S::versus_options:
     case S::fun_options: screens::compose_mode_options(canvas, assets, state, widgets); break;
     case S::network_sessions:
@@ -199,6 +201,10 @@ void compose_frontend_screen(render::FrontendCanvas &canvas, const FrontendCompo
     case S::championship_menu: screens::compose_championship_menu(canvas, assets, state); break;
     case S::tour_map: screens::compose_tour_map(canvas, assets, state, widgets); break;
     case S::tour_league: screens::compose_tour_league(canvas, assets, state, widgets); break;
+    case S::tour_result: screens::compose_tour_result(canvas, assets, state); break;
+    case S::tour_league_completed:
+        screens::compose_tour_league_completed(canvas, assets, state, widgets);
+        break;
     case S::championship_garage: screens::compose_garage(canvas, assets, state); break;
     case S::race_results: screens::compose_race_results(canvas, assets, state); break;
     case S::overall_rating: screens::compose_overall_rating(canvas, assets, state); break;
@@ -317,7 +323,7 @@ void compose_frontend_modal(render::FrontendCanvas &canvas, const FrontendCompos
     case S::unsupported_mode_notice: // Native-only boundary notice.
         render::draw_message_box(canvas, assets.widgets, font,
                                  state.notice_return == S::single_player_setup
-                                     ? "Championship Tour is not installed! See the launcher!"
+                                     ? "World Tour is not installed! See the launcher!"
                                      : "Game backend unavailable for this mode",
                                  ok_focused, ok_pressed);
         break;

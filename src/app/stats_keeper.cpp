@@ -23,7 +23,7 @@ StatValue positive(std::int64_t value) noexcept {
     return value > 0 ? static_cast<StatValue>(value) : 0U;
 }
 
-// Only the original Championship and the Tour can be continued after the
+// Only the original Championship and the World Tour can be continued after the
 // game was closed, and the Championship only from the start of a league.
 constexpr std::array kept_in_memory{StatCampaign::championship, StatCampaign::split_screen,
                                     StatCampaign::lan};
@@ -32,7 +32,7 @@ constexpr std::array kept_in_memory{StatCampaign::championship, StatCampaign::sp
 
 std::optional<StatPurse> stat_purse(const FrontendNavigationState &state,
                                     const RaceSession &races) {
-    if (state.tour != TourSession::none) return StatPurse{StatCampaign::tour};
+    if (state.tour.session != TourSession::none) return StatPurse{StatCampaign::tour};
     if (state.lan.live || state.local_mode_session) {
         if (state.split_screen_mode == SplitScreenMode::fun) return std::nullopt;
         if (state.split_screen_mode == SplitScreenMode::versus) return StatPurse{};
@@ -72,12 +72,13 @@ StatPay stat_pay(const RaceLaunch &race, std::span<const RaceStats::Seat> seats,
                  std::int32_t credits) {
     StatPay pay;
     const auto &record = race.record;
-    if ((exit != RaceExit::finished && exit != RaceExit::cancelled) ||
-        race.tour_access() == TourAccess::unranked)
-        return pay;
+    if (record.circuit) pay.campaign = StatCampaign::tour;
+    // A World Tour race also counts when the window is closed after the finish.
+    const bool ended = exit == RaceExit::finished || exit == RaceExit::cancelled ||
+                       (record.circuit && exit == RaceExit::window_closed);
+    if (!ended) return pay;
     if (record.championship)
         pay.campaign = record.network     ? StatCampaign::lan
-                       : race.tour_access() ? StatCampaign::tour
                        : record.championship->progress.mode == simulation::ChampionshipMode::local
                            ? StatCampaign::split_screen
                            : StatCampaign::championship;
@@ -127,6 +128,32 @@ DriverStats stat_reward(const StatPay &pay, const StatPay::Row &row,
         }
         stats.close(campaign, StatClose::settled);
     }
+    return stats;
+}
+
+DriverStats stat_reward(const StatPay::Row &row, const world_tour::Settlement &settled) {
+    DriverStats stats;
+    const auto &fields = row.award.breakdown.fields;
+    const std::int64_t earned = settled.outcome.earnings();
+    // A replay pays a share of everything. Rounding goes to the place.
+    const auto share = [&](std::int32_t part) {
+        return earned > 0 ? positive(std::int64_t{part} * settled.race_money / earned) : 0U;
+    };
+    auto &money = stats.settled;
+    money.pickups = share(fields[4]);
+    money.kills = share(fields[5]);
+    money.lappings = share(fields[6]);
+    money.places = positive(settled.race_money -
+                            static_cast<std::int64_t>(money.pickups + money.kills + money.lappings));
+    money.rewards = positive(std::int64_t{settled.paid()} - settled.race_money);
+    stats.totals.best_reward = money.earned();
+    stats.totals.highest_balance = positive(settled.credits);
+    stats.totals.best_league = settled.world.league + 1U;
+    // What the Championship Tour had not settled belongs to the driver now.
+    stats.close(StatCampaign::tour, StatClose::settled);
+    auto &season = stats.seasons[static_cast<std::size_t>(StatCampaign::tour)];
+    season.qualified = settled.league_completed;
+    season.won = settled.campaign_completed;
     return stats;
 }
 
@@ -221,11 +248,12 @@ void StatsKeeper::acted(FrontendNavigationState &state, const RaceSession &races
     delta.totals.highest_balance = positive(before.credits);
     if (purse->campaign) {
         const auto i = static_cast<std::size_t>(*purse->campaign);
-        if (first_car) {
-            delta.close(*purse->campaign, StatClose::lost);
-            delta.seasons[i].started = 1;
-        }
-        delta.pending[i] = money;
+        // The World Tour takes nothing back, so its money counts at once.
+        const bool kept = *purse->campaign == StatCampaign::tour;
+        if (first_car || kept)
+            delta.close(*purse->campaign, kept ? StatClose::settled : StatClose::lost);
+        if (first_car) delta.seasons[i].started = 1;
+        (kept ? delta.settled : delta.pending[i]) = money;
     } else {
         delta.settled = money;
     }
@@ -248,11 +276,15 @@ void StatsKeeper::close(FrontendNavigationState &state, StatCampaign campaign) {
 }
 
 void StatsKeeper::raced(FrontendNavigationState &state, std::vector<RaceStats::Result> results,
-                        const StatPay &pay, const PostRaceReport &report) {
+                        const StatPay &pay, const PostRaceReport &report,
+                        const world_tour::Settlement *world) {
+    // A World Tour race that was not driven to the end never happened.
+    if (pay.campaign == StatCampaign::tour && !world) return;
     for (auto &[row, driver, stats] : results) {
         if (driver >= state.stats.drivers.size() || !state.stats.drivers[driver]) continue;
         for (const auto &paid : pay.rows)
-            if (paid.row == row) stats.merge(stat_reward(pay, paid, report));
+            if (paid.row == row)
+                stats.merge(world ? stat_reward(paid, *world) : stat_reward(pay, paid, report));
         auto &session = session_[state.stats.drivers[driver]->id];
         stat_add(session, stat_sum(stats).play_ticks);
         if (session != 0) stats.totals.longest_session = session;
