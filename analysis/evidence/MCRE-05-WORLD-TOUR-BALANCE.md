@@ -168,7 +168,8 @@ Median for all players but the weakest, on Easy and Medium:
   with a car worth more than those of the opponents. It leaves the road on some courses, which no money cures.
 - **The last world is a wall for some.** It asks for a win. The lab repeats it with nearly the same
   result until an upgrade changes something. Of the 706 missed goals of the other three drivers, 436 are on
-  the Moon and 239 of those in its last world.
+  the Moon and 239 of those in its last world. On Easy and Medium these drivers won it after 1 to 33 attempts,
+  half of them within 6. They do not learn a course, so a person should need fewer. That is an inference.
 
 The shopper is not clever. It trades a finished car for a bare better one, which costs it half of the
 upgrades, and buys one weapon at most. A player who thinks about it should do better.

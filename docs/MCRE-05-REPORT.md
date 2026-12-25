@@ -82,9 +82,10 @@ its speed, with the same ticks.
 
 | Driver | Difficulty | Races | Outcome |
 | --- | --- | --- | --- |
-| 13, strong | Medium | 44 | All 40 worlds, 4 missed goals |
+| 13, strong, with all opponents armed | Medium | 63 | All 40 worlds, 16 missed goals, 7 replays for money. Nine of the missed goals were in League F, World 5 |
+| 13, strong, before League A had weapons | Medium | 44 | All 40 worlds, 4 missed goals |
 | 13, strong, an earlier build with the same numbers | Medium | 83 | All 40 worlds, 7 replays for money, 36 missed goals. The script kept trying some worlds with the same car |
-| 37, average | Medium | 24 | Stopped as planned in League E, with 23 worlds and 1 missed goal |
+| 37, average, before League A had weapons | Medium | 24 | Stopped as planned in League E, with 23 worlds and 1 missed goal |
 
 - Every reward was what the [table](../analysis/evidence/MCRE-05-WORLD-TOUR-BALANCE.md#the-numbers) says,
   each league bonus came once, and a replay paid a quarter.
@@ -228,8 +229,8 @@ World Tour adds one thing to a race: a clock that compares the player's lap numb
 
 ## Not checked
 
-- **No person has played the campaign to its end.** The owner has raced in League A. How hard the later leagues feel
-  is unknown. Computer drivers do not learn a
+- **No person has played the campaign to its end.** The owner has tried races of League A, and their save holds no
+  finished one. How hard the later leagues feel is unknown. Computer drivers do not learn a
   course and hardly vary.
 - No real controller, and no Windows computer. The Windows build passed its 42 tests of this area in Wine. There it also took over an
   old Tour, showed the map and a league, sold an upgrade, and cancelled a race.
