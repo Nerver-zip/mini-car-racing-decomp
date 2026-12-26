@@ -64,6 +64,10 @@ void layout(Work &w) {
     const auto at = [&](float u, float v) { return road.path.where(uv(u, v)); };
     road.gap.set(at(leap_u, lip), at(leap_u, land_), 1);
     road.level.set(at(leap_u, 1.6F), at(leap_u, -1.75F), 1);
+    // The tabletop, the whoops and the rollers throw the cars up on purpose.
+    t.airs = {{at(-2.1F, front), at(4.4F, front)},
+              {at(1.F, middle), at(-5.2F, middle)},
+              {at(-4.6F, top), at(1.F, top)}};
     t.start = at(-4.4F, front);
     t.checkpoints = {at(4.8F, front), at(4.6F, middle), at(-5.F, middle), at(-5.F, top),
                      at(1.2F, top),   at(0, low),       at(-6.F, low)};
@@ -169,9 +173,7 @@ void dress(Work &w) {
             }
         }
 
-    // ---- barriers: foam blocks with the sponsors' names
-    const std::array<std::pair<std::string, int>, 6> names{
-        {{"VOLT", 0}, {"MUD KING", 1}, {"BIG AIR", 2}, {"TORQUE", 0}, {"THUNDER", 1}, {"GRIT", 2}}};
+    // ---- barriers: plain foam blocks, so that only the road speaks to the driver
     const std::array<int, 3> foam{red, yellow, blue};
     const auto lifted = [&](P2 p) {
         const float a = path.nearest(p).s;
@@ -200,16 +202,9 @@ void dress(Work &w) {
             line_up(
                 part, .78F, .05F,
                 [&](const Frame &f, float l) {
-                    const auto &[name, color] =
-                        names[static_cast<std::size_t>(number) % names.size()];
+                    const int color = number % static_cast<int>(foam.size());
                     m.use(foam[static_cast<std::size_t>(color)])
                         .block(f, {l * .97F, .085F, tall}, .02F);
-                    const bool face = dot(f.y, lift(uv(0, 1), 0)) > 0;
-                    const Frame g = face ? f.moved({0, -.045F, tall * .26F})
-                                         : f.moved({0, .045F, tall * .26F}).turned(pi);
-                    if (std::abs(dot(f.y, lift(uv(0, 1), 0))) > .6F)
-                        letters(m, facing(g.o, std::atan2(g.x.y, g.x.x) + pi / 2), name,
-                                tall * .555F, color == 1 ? black : white, .5F, .004F);
                     ++number;
                 },
                 .16F,
@@ -259,14 +254,6 @@ void dress(Work &w) {
     wall_(uv(west - .05F, back), uv(east + .05F, back), .24F),
         wall_(uv(west, fore), uv(west, back), .2F), wall_(uv(east, fore), uv(east, back), .2F),
         wall_(uv(west, fore), uv(east, fore), .05F);
-    for (float u = west + 1.2F; u < east; u += 2.3F) {
-        const auto &[name, color] = names[static_cast<std::size_t>(number++) % names.size()];
-        letters(m, facing(lift(uv(u, back - .03F), .05F), uv_yaw + pi / 2), name, .12F,
-                color == 1   ? yellow
-                : color == 0 ? red
-                             : white,
-                .5F, .006F);
-    }
     stand(uv(west, back + .05F), uv(east, back + .05F), away, 16, .2F);
     stand(uv(west - .05F, back), uv(west - .05F, fore - 1.2F), uv_yaw + pi, 13, .16F),
         stand(uv(east + .05F, back), uv(east + .05F, fore - 1.2F), uv_yaw, 13, .16F);
@@ -430,8 +417,6 @@ void dress(Work &w) {
             std::array{f.at({-1.22F, -.004F, .52F}), f.at({1.22F, -.004F, .52F}),
                        f.at({1.22F, -.004F, 1.68F}), f.at({-1.22F, -.004F, 1.68F})},
             std::array{V{-1.22F, 0, 0}, V{1.22F, 0, 0}, V{1.22F, 1.16F, 0}, V{-1.22F, 1.16F, 0}});
-        letters(m, facing(f.at({0, -.03F, .16F}), uv_yaw + pi / 2), "THUNDER DOME", .24F,
-                s.add(glowing({1.F, .72F, .16F}, 1.8F)), .5F, .02F);
         for (const float x : {-1.75F, 1.75F})
             for (int i = 0; i < 4; ++i)
                 m.use(black).block(f.moved({x, 0, .3F * static_cast<float>(i)}), {.36F, .3F, .28F},
@@ -474,26 +459,6 @@ void dress(Work &w) {
                 cone(m, f, red, white, .13F), cone(m, f.moved({.17F, .02F, 0}), red, white, .13F);
             }
         });
-    for (const auto &[u, v, color] : {std::tuple{-3.6F, 1.5F, red},
-                                      {-1.2F, 1.55F, yellow},
-                                      {5.3F, -2.9F, blue},
-                                      {7.1F, -2.7F, red}}) { // tents
-        const Frame f = place(lift(uv(u, v), ground.at(uv(u, v)) - .02F), uv_yaw + .1F);
-        for (const float x : {-.42F, .42F})
-            for (const float y : {-.3F, .3F})
-                m.use(steel).rod(f.at({x, y, 0}), f.at({x, y, .4F}), .012F, 6);
-        for (int k = 0; k < 4; ++k) {
-            const auto c = [&](int j) {
-                return f.at({(j == 0 || j == 3 ? -.48F : .48F), (j < 2 ? -.36F : .36F), .38F});
-            };
-            m.use(color).flat({c(k), c((k + 1) % 4), f.at({0, 0, .58F})}),
-                m.flat(
-                    {c(k) - V{0, 0, .06F}, c((k + 1) % 4) - V{0, 0, .06F}, c((k + 1) % 4), c(k)});
-        }
-        person(m, f.moved({-.15F, 0, 0}), crowd, r),
-            person(m, f.moved({.2F, .05F, 0}).turned(1), crowd, r),
-            m.use(black).box(f.moved({0, .15F, 0}), {.5F, .14F, .14F});
-    }
     for (const auto &[u, v] : {std::pair{-7.9F, -.6F}, {8.6F, -.2F}, {8.6F, -5.6F}, {-8.5F, 3.8F}})
         flag(m, place(lift(uv(u, v), ground.at(uv(u, v))), uv_yaw), steel,
              r.chance(.5F) ? red : yellow, .5F, {.26F, .15F});
@@ -503,6 +468,7 @@ void dress(Work &w) {
                    .16F * smooth(.45F, .8F, fbm(q.x * .4F, q.y * .5F + p.z, 4, 19)));
     }; // dust in the light
     start_gantry(w, {.post = steel, .board = red, .checks = checker(w), .lamp = black});
+    mark(w, road, black, {.paint = rgb(0xe8dcc8), .edges = true, .wear = .4F});
     start_marks(w, white, checker(w));
     paint_records(w);
 }

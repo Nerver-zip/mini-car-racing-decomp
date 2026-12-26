@@ -4,32 +4,30 @@
 namespace studio {
 namespace {
 
-// A links course by the sea. The road is a fairway three times as wide as any
-// other, so there is no fixed line: sand slows, ponds and golf balls stand in
-// the way, and a burn can only be crossed by one of its bridges.
+// A links course by the sea. The road is a broad mown fairway with chalk lines.
+// Everything that belongs to golf lies beside it: a car never has to guess what
+// it may drive through.
 struct Hazard {
     float u, v, long_, wide, yaw;
 };
-constexpr std::array<Hazard, 13> bunkers{{{-6.6F, -4.75F, .95F, .48F, .15F},
-                                          {-3.9F, -3.55F, .9F, .42F, .1F},
-                                          {.1F, -3.F, .8F, .45F, -.5F},
-                                          {7.F, -5.F, .85F, .42F, .2F},
-                                          {9.75F, -3.1F, .55F, .8F, .3F},
-                                          {10.6F, 1.5F, .5F, .75F, -.3F},
-                                          {8.7F, 2.4F, .5F, .36F, .6F},
-                                          {5.6F, 3.65F, .95F, .4F, .15F},
-                                          {2.9F, 1.65F, .85F, .4F, -.1F},
-                                          {-3.F, 4.75F, 1.F, .42F, -.05F},
-                                          {-5.7F, 3.1F, .85F, .38F, .1F},
-                                          {-10.F, 2.3F, .5F, .7F, .5F},
-                                          {-11.4F, -.9F, .42F, .85F, 0}}};
+constexpr std::array<Hazard, 11> bunkers{{{-6.2F, -6.25F, .9F, .36F, .15F},
+                                          {-7.2F, -2.95F, .75F, .36F, .1F},
+                                          {-.5F, -4.75F, .9F, .4F, .1F},
+                                          {5.2F, -6.F, .9F, .36F, -.1F},
+                                          {5.5F, -2.9F, .8F, .34F, .1F},
+                                          {12.9F, -.9F, .36F, .8F, 0},
+                                          {7.9F, 3.9F, .8F, .36F, -.2F},
+                                          {5.F, 1.75F, .8F, .34F, -.1F},
+                                          {.1F, 4.5F, .9F, .36F, -.05F},
+                                          {-5.3F, 1.8F, .8F, .34F, .1F},
+                                          {-8.8F, 2.3F, .6F, .4F, .3F}}};
 constexpr std::array<Hazard, 2> ponds{
-    {{4.35F, -4.5F, .95F, .5F, .25F}, {-.3F, 3.F, .85F, .46F, -.35F}}};
-constexpr std::array<Hazard, 5> balls{{{-9.2F, -2.15F, .29F, .29F, 0},
-                                       {7.F, -2.95F, .29F, .29F, 0},
-                                       {10.F, -.6F, .29F, .29F, 0},
-                                       {1.6F, 3.3F, .29F, .29F, 0},
-                                       {-8.3F, 4.35F, .29F, .29F, 0}}};
+    {{-9.3F, -1.35F, .7F, .42F, .25F}, {2.4F, 2.F, .85F, .4F, -.1F}}};
+constexpr std::array<Hazard, 5> balls{{{-7.4F, 6.F, .29F, .29F, 0},
+                                       {11.2F, 3.F, .29F, .29F, 0},
+                                       {-13.4F, 1.4F, .29F, .29F, 0},
+                                       {13.F, -3.7F, .29F, .29F, 0},
+                                       {-2.9F, -7.2F, .29F, .29F, 0}}};
 constexpr float burn = 2.15F; // where the burn crosses the front fairway
 
 std::vector<P2> blob(const Hazard &h, float grow = 0) {
@@ -51,145 +49,29 @@ void layout(Work &w) {
     Track &t = w.track;
     t.theme = 2, t.extent = 15, t.laps = 2;
     std::vector<Knot> k;
-    for (const auto &[u, v, wide] : {std::tuple{-9.F, -3.4F, 2.9F},
-                                     {-6.4F, -4.1F, 3.F},
-                                     {-3.2F, -4.2F, 3.F},
-                                     {0, -3.7F, 3.F},
-                                     {2.6F, -3.45F, 2.9F},
-                                     {5.4F, -3.75F, 3.1F},
-                                     {8.4F, -3.8F, 3.F},
-                                     {10.5F, -2.F, 2.9F},
-                                     {10.6F, .6F, 2.9F},
-                                     {8.8F, 2.7F, 2.9F},
-                                     {6.F, 2.9F, 3.F},
-                                     {3.F, 2.4F, 2.9F},
-                                     {.2F, 3.3F, 3.F},
-                                     {-3.F, 4.F, 3.F},
-                                     {-6.2F, 3.9F, 2.9F},
-                                     {-9.2F, 3.F, 2.9F},
-                                     {-11.F, .8F, 2.8F},
-                                     {-10.9F, -1.6F, 2.8F}})
-        k.push_back(at_uv(u, v, 0, wide));
-    auto &road = t.road("fairway", Path::smooth(k, true, .3F));
+    for (const auto &[u, v] :
+         {std::pair{-9.4F, -3.8F}, {-6.6F, -4.75F}, {-3.5F, -4.3F}, {-.6F, -3.15F},
+          {2.15F, -3.1F},          {5.F, -4.4F},    {8.F, -4.8F},   {10.6F, -3.4F},
+          {11.3F, -.8F},           {9.9F, 1.4F},    {7.4F, 2.2F},   {5.F, 3.3F},
+          {2.4F, 3.75F},           {0.F, 2.7F},     {-2.6F, 2.4F},  {-5.2F, 3.75F},
+          {-8.2F, 4.3F},           {-10.9F, 2.9F},  {-11.8F, .3F},  {-11.2F, -2.2F}})
+        k.push_back(at_uv(u, v, 0, 1.6F));
+    auto &road = t.road("fairway", Path::smooth(k, true));
     const Path &path = road.path;
-    const float whole = path.length();
-    road.no_deck = true;
     const auto find = [&](float u, float v) { return path.where(uv(u, v)); };
-
-    // The fairway is cut across at the burn and through the middle of every
-    // hazard, so that each piece has a simple outline without holes.
-    const float cut = find(burn, -3.5F);
-    const auto side_of = [&](float s, int side) {
-        return flat(road.on(s, static_cast<float>(side) * path.at(s).width / 2));
+    const auto beside_road = [&](const Hazard &h) {
+        for (const P2 &q : blob(h))
+            if (const auto near = path.nearest(q, 4.F); near.distance < near.width / 2 + .12F)
+                throw std::runtime_error("the hazard at " + std::to_string(h.u) + " " +
+                                         std::to_string(h.v) + " touches the fairway");
     };
-    struct Across {
-        float s;
-        std::vector<P2> before, after; // from the right edge to the left
-    };
-    std::vector<Across> cuts{{cut,
-                              {side_of(cut - .24F, -1), side_of(cut - .24F, 1)},
-                              {side_of(cut + .24F, -1), side_of(cut + .24F, 1)}}};
-    std::vector<std::vector<P2>> shapes;
-    for (const auto &h : bunkers) shapes.push_back(blob(h));
-    for (const auto &h : ponds) shapes.push_back(blob(h));
-    for (const auto &h : balls) shapes.push_back(blob(h));
-    std::vector<bool> done(shapes.size());
-    const auto hits = [](const std::vector<P2> &shape, P2 from,
-                         P2 way) { // first and last corner near a line
-        int left = 0;
-        for (const P2 &p : shape) left += cross(way, p - from) > 0;
-        return left > 1 && left + 1 < static_cast<int>(shape.size());
-    };
-    for (std::size_t i = 0; i < shapes.size(); ++i) {
-        if (done[i]) continue;
-        P2 centre{0, 0};
-        for (const P2 &p : shapes[i])
-            centre = centre + p * (1.F / static_cast<float>(shapes[i].size()));
-        const float at = path.where(centre);
-        Across one{at, {side_of(at, -1)}, {side_of(at, -1)}};
-        const P2 right = side_of(at, -1), way = unit(side_of(at, 1) - right);
-        std::vector<std::pair<float, std::size_t>> met;
-        for (std::size_t j = 0; j < shapes.size(); ++j) {
-            P2 middle{0, 0};
-            for (const P2 &p : shapes[j])
-                middle = middle + p * (1.F / static_cast<float>(shapes[j].size()));
-            if (length(middle - centre) < 4 && hits(shapes[j], right, way) && done[j])
-                throw std::runtime_error("hazards " + std::to_string(i) + " and " +
-                                         std::to_string(j) + " are too close along the fairway");
-            if (length(middle - centre) < 4 && hits(shapes[j], right, way))
-                met.push_back({dot(middle - right, way), j}), done[j] = true;
-        }
-        std::sort(met.begin(), met.end());
-        for (const auto &[d, j] : met) {
-            const auto &shape = shapes[j];
-            const auto n = shape.size();
-            std::size_t near = 0, far = 0;
-            float low = 1e9F, high = 1e9F;
-            for (std::size_t q = 0; q < n; ++q) {
-                const float off = std::abs(cross(way, shape[q] - right)),
-                            along = dot(shape[q] - right, way);
-                if (along < d && off < low) low = off, near = q;
-                if (along >= d && off < high) high = off, far = q;
-            }
-            std::vector<P2> up, down; // both ways round, the shape being counterclockwise
-            for (std::size_t q = near;; q = (q + 1) % n) {
-                up.push_back(shape[q]);
-                if (q == far) break;
-            }
-            for (std::size_t q = near;; q = (q + n - 1) % n) {
-                down.push_back(shape[q]);
-                if (q == far) break;
-            }
-            const bool up_ahead = dot(up[up.size() / 2] - centre, polar(path.at(at).yaw())) >
-                                  dot(down[down.size() / 2] - centre, polar(path.at(at).yaw()));
-            for (const P2 &p : up_ahead ? up : down) one.after.push_back(p);
-            for (const P2 &p : up_ahead ? down : up) one.before.push_back(p);
-        }
-        one.before.push_back(side_of(at, 1)), one.after.push_back(side_of(at, 1));
-        cuts.push_back(one);
-    }
-    std::sort(cuts.begin(), cuts.end(), [](const Across &a, const Across &b) { return a.s < b.s; });
-    for (std::size_t i = 0; i < cuts.size(); ++i) {
-        const auto &a = cuts[i], &b = cuts[(i + 1) % cuts.size()];
-        const float from = a.s + (a.s == cut ? .24F : 0),
-                    to = (b.s > a.s ? b.s : b.s + whole) - (b.s == cut ? .24F : 0);
-        const int parts = std::max(1, static_cast<int>((to - from) / .4F));
-        Area grass;
-        grass.name = "fairway", grass.z = [](P2) { return 0.F; }, grass.grain = .6F,
-        grass.reach = .012F;
-        for (int j = 0; j < parts; ++j)
-            grass.outline.push_back(side_of(
-                std::fmod(mix(from, to, static_cast<float>(j) / static_cast<float>(parts)), whole),
-                -1));
-        for (const P2 &p : b.before) grass.outline.push_back(p);
-        for (int j = parts - 1; j > 0; --j)
-            grass.outline.push_back(side_of(
-                std::fmod(mix(from, to, static_cast<float>(j) / static_cast<float>(parts)), whole),
-                1));
-        for (std::size_t j = a.after.size(); j-- > 1;) grass.outline.push_back(a.after[j]);
-        t.areas.push_back(grass);
-    }
-    for (const auto &h : bunkers) {
-        Area sand;
-        sand.name = "sand", sand.outline = blob(h), sand.z = [](P2) { return 0.F; },
-        sand.grain = .6F, sand.reach = .012F, sand.surface = surface_mud;
-        t.areas.push_back(sand);
-    }
-    // Two bridges.
-    for (const float side : {-.72F, .72F}) {
-        std::vector<Knot> way;
-        for (const auto &[d, z] :
-             {std::pair{-.75F, 0.F}, {-.4F, .0F}, {0.F, .035F}, {.4F, .0F}, {.75F, 0.F}}) {
-            const V p = road.on(cut + d, side);
-            way.push_back({p.x, p.y, z, .92F});
-        }
-        t.road(side < 0 ? "bridge" : "plank", Path::smooth(way, false));
-    }
-    t.start = find(-4.8F, -4.2F);
-    t.checkpoints = {find(5.F, -3.7F), find(10.6F, -1.F),  find(7.4F, 2.9F), find(1.4F, 2.9F),
-                     find(-4.4F, 4.F), find(-10.8F, 1.6F), find(-9.8F, -3.F)};
-    t.no_lines = {{cut - 1.1F, cut + 1.1F, 0, 0}};
-    t.boosters(road, find(-6.8F, -3.F), .75F, 2), t.boosters(road, find(4.3F, 2.6F), -.2F, 2);
+    for (const auto &h : bunkers) beside_road(h);
+    for (const auto &h : ponds) beside_road(h);
+    for (const auto &h : balls) beside_road(h);
+    t.start = find(-4.9F, -4.55F);
+    t.checkpoints = {find(5.F, -4.4F),  find(11.3F, -.8F), find(5.F, 3.3F),
+                     find(-2.6F, 2.4F), find(-8.2F, 4.3F), find(-11.8F, .3F)};
+    t.boosters(road, find(-1.2F, -3.35F), 0, 3), t.boosters(road, find(3.7F, 3.6F), 0, 3);
     t.fall = [](P2) { return -.6F; };
     w.margin_y = 300;
 }
@@ -207,7 +89,10 @@ void dress(Work &w) {
         return 6.75F + .5F * std::sin(u * .55F + 1) + .22F * std::sin(u * 1.7F);
     }; // where the beach begins
     // ---- dunes, beach and sea
-    const float stream = find(burn, -3.5F);
+    const float stream = find(burn, -3.1F);
+    std::vector<Hazard> all(bunkers.begin(), bunkers.end());
+    all.insert(all.end(), ponds.begin(), ponds.end());
+    all.insert(all.end(), balls.begin(), balls.end());
     const auto in_burn = [&](P2 p) {
         const P2 q = to_uv(p);
         const float centre =
@@ -227,6 +112,11 @@ void dress(Work &w) {
                     smooth(1.3F, 1.F, std::hypot((q.x + 2.3F) / 1.5F, (q.y + 1.75F) / .3F)));
             z = mix(z, -.32F - .1F * (q.y - shore(q.x)), smooth(-.55F, .35F, q.y - shore(q.x)));
             z = mix(z, -.36F, smooth(.42F, .2F, in_burn(p)));
+            for (const auto &h : all) // level ground for sand, water and balls
+                z = mix(z, -.03F,
+                        smooth(1.55F, 1.2F,
+                               std::hypot((q.x - h.u) / (h.long_ + .1F),
+                                          (q.y - h.v) / (h.wide + .1F))));
             return z;
         },
         .05F, .55F);
@@ -305,8 +195,8 @@ void dress(Work &w) {
                                 ? rgb(0x6a9a3c) * (.7F + .5F * fine)
                                 : mix(rgb(0x6e5434), rgb(0x8f7a48), row) * (.6F + .6F * fine);
               });
-    for (const auto &area : t.areas)
-        if (area.name != "sand") pave(m, area, grass);
+    pave(m, t.route(), grass, {.from = 0, .to = stream - .5F}),
+        pave(m, t.route(), grass, {.from = stream + .5F});
     const auto rim = [](const std::vector<P2> &shape) {
         Line3 line;
         line.closed = true;
@@ -384,31 +274,18 @@ void dress(Work &w) {
                   (.7F + .45F * noise(h.p * 40.F, 23)) *
                   (.45F + .55F * smooth(.03F, .12F, c.edge()));
     });
-    for (const float side : {-1.F, 1.F}) { // walls of the burn where the fairway ends
-        const V a = t.route().on(stream + side * .24F, -1.62F),
-                b = t.route().on(stream + side * .24F, 1.62F);
-        const P2 out = unit(flat(t.route().on(stream, 0) - t.route().on(stream + side * .24F, 0)));
-        const int n = 26;
-        for (int i = 0; i < n; ++i) {
-            const V p = mix(a, b, (static_cast<float>(i) + .5F) / n) + lift(out * .03F, -.12F);
-            m.use(stone).box(
-                place(p - V{0, 0, .12F}, std::atan2(out.y, out.x)).turned(r(-.03F, .03F)),
-                {.08F, length(b - a) / n * .96F, .125F + r(0, .02F) + .12F});
-        }
+    // One bridge, as broad as the fairway.
+    pave(m, t.route(), stone,
+         {.from = stream - .5F, .to = stream + .5F, .beyond = .06F, .thick = .1F});
+    for (const float side : {-1.F, 1.F}) {
+        const Line3 edge = beside(t.route(), stream - .52F, stream + .52F,
+                                  side * (path.at(stream).width / 2 + .045F));
+        sweep(m.use(stone), edge,
+              {{-.035F, -.1F}, {-.035F, .085F}, {.0F, .1F}, {.035F, .085F}, {.035F, -.1F}}, false,
+              true);
     }
-    for (const auto &road : t.roads)
-        if (road.name != "fairway") {
-            pave(m, road, stone, {.lift = .002F, .beyond = .02F, .thick = .06F});
-            for (const float side : {-1.F, 1.F}) {
-                const Line3 edge = beside(road, .32F, road.path.length() - .32F,
-                                          side * (road.path.at(.7F).width / 2 + .035F));
-                sweep(m.use(stone), edge,
-                      {{-.03F, -.05F}, {-.03F, .085F}, {.0F, .1F}, {.03F, .085F}, {.03F, -.05F}},
-                      false, true);
-            }
-        }
 
-    // ---- balls in the way
+    // ---- balls beside the fairway
     for (std::size_t i = 0; i < balls.size(); ++i) {
         const auto &b = balls[i];
         const Frame f = place(lift(uv(b.u, b.v), .27F), uv_yaw + r(-.4F, .4F));
@@ -475,6 +352,7 @@ void dress(Work &w) {
         });
     }
     std::vector<std::pair<P2, float>> kept;
+    for (const auto &h : all) kept.push_back({uv(h.u, h.v), std::max(h.long_, h.wide) + .05F});
     const auto free_at = [&](P2 p, float need) {
         for (const auto &[q, size] : kept)
             if (length(p - q) < need + size) return false;
@@ -725,16 +603,16 @@ void dress(Work &w) {
     start_gantry(
         w,
         {.post = post, .board = s.add(plain(rgb(0x1f4a34))), .checks = checker(w), .lamp = hole});
+    mark(w, t.route(), post, {.paint = rgb(0xf4f2e4), .edges = true, .wear = .15F});
     start_marks(w, white, checker(w));
     paint_records(w);
 }
 
 const Register add{{10, "nineteenth", "Nineteenth Hole", "Golf links by the sea",
-                    "A fairway three cars wider than any road. Find your own line between bunkers, "
-                    "ponds and golf balls, and pick a bridge over the burn.",
-                    2,
-                    "wide open ground, sand that slows, obstacles in the way, two narrow bridges",
-                    layout, dress}};
+                    "A broad fairway that swings between bunkers, ponds and giant golf balls and "
+                    "over the burn on a stone bridge.",
+                    2, "wide road, long flowing bends, one bridge, nothing in the way", layout,
+                    dress}};
 
 } // namespace
 } // namespace studio

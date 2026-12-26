@@ -43,7 +43,7 @@ void layout(Work &w) {
             arched[i].z += .17F * smooth(1.6F, 0.F, off);
         }
     }
-    auto &road = t.road("blossom", Path::smooth(arched, true));
+    auto &road = t.road("blossom", Path::smooth(arched, true).graded());
     const auto at = [&](float degrees, float reach) {
         const P2 q = from_centre(degrees, reach);
         return road.path.where(uv(q.x, q.y));
@@ -675,6 +675,8 @@ void dress(Work &w) {
             m.flat({f.o + b, f.o + a, f.o - b, f.o - a});
     }
     start_gantry(w, {.post = red, .board = black, .checks = checker(w), .lamp = black});
+    mark(w, road, black,
+         {.paint = rgb(0xf4ece0), .board = rgb(0xf2e9dc), .stripes = rgb(0xb3281e), .edges = true});
     start_marks(w, plaster, checker(w));
     paint_records(w);
 }

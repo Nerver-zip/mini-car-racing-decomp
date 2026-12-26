@@ -36,7 +36,9 @@ void layout(Work &w) {
     for (float u = 6; u > -7.5F; u -= 2.2F) put(u, 1.5F, deck);
     put(-7.8F, 1.5F, deck), put(-9.F, 1.45F, deck - .02F);
     bend({-10.1F, -1.35F}, {2.2F, 2.65F}, 102, 250, deck - .12F, 0, 7);
-    auto &road = t.road("strip", Path::smooth(k, true, .35F));
+    auto &road =
+        t.road("strip",
+               Path::smooth(k, true, .35F).graded({.floor = 0, .keep = {{uv(7.4F, -4.F), 1.2F}}}));
     const auto find = [&](float u, float v, float z = 0) {
         float best = 1e9F, found = 0;
         for (float a = 0; a < road.path.length(); a += .02F)
@@ -642,6 +644,7 @@ void dress(Work &w) {
                V{.09F, .03F, .005F} * smooth(2.4F, .0F, std::abs(q.x - 7.4F));
     };
     start_gantry(w, {.post = steel, .board = yellow, .checks = checker(w), .lamp = black});
+    mark(w, road, black, {.paint = rgb(0xe2a92a), .edges = true});
     start_marks(w, white, checker(w));
     paint_records(w);
 }

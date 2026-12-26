@@ -63,7 +63,7 @@ void layout(Work &w) {
     for (float v = -1.F; v <= 5.F; v += 1.2F) way.push_back(k(maze_left(v), v, 1.2F, .9F));
     way.insert(way.end(), {k(-2.5F, 6.F, 1.2F), k(-3.9F, 6.6F), k(-5.6F, 6.4F), k(-7.4F, 5.F),
                            k(-8.2F, 2.2F, 1.3F), k(-8.F, -.6F, 1.3F), k(-7.9F, -3.4F, 1.3F)});
-    auto &lane = t.road("lane", Path::smooth(way, true, .4F));
+    auto &lane = t.road("lane", Path::smooth(way, true, .4F).graded());
     const auto at = [&](float u, float v) { return lane.path.where(uv(u, v)); };
     t.start = at(-6.2F, -6.1F);
     const float leaves = at(maze_right(1.4F), 1.4F), returns = at(maze_left(1.4F), 1.4F);
@@ -84,7 +84,8 @@ void layout(Work &w) {
     auto &cut = t.road(
         "cut", Path::smooth({k(maze_right(1.4F), 1.4F, 1.F), k(1.F, .43F, 1.F), k(0.F, .2F, 1.F),
                              k(-1.F, .43F, 1.F), k(maze_left(1.4F), 1.4F, 1.F)},
-                            false, .4F));
+                            false, .4F)
+                   .joined(lane.path));
     cut.rough.set(0, cut.path.length(), 1);
     t.branches.push_back({1, leaves, returns, {}});
 
@@ -240,22 +241,24 @@ void dress(Work &w) {
             if (part.points.size() < 2 || kind == 3) continue;
             if (kind == 1)
                 wood_fence(m, part, grey_wood, .17F, .36F, 3);
-            else if (kind == 2)
+            else if (kind == 2) {
                 // The near side stays low, or it would hide a car that hugs it.
                 for (const auto &[front, piece] :
                      split(part, [&](P2 p) { return near_side(road, p) ? 1 : 0; }))
                     if (piece.points.size() > 1)
                         stone_wall(m, piece, stone, r, front ? .075F : .13F, front ? .08F : .1F);
-                    else
-                        every(part, .3F, [&](const Frame &f, int i) {
-                            const Frame g = f.turned(r(-.06F, .06F));
-                            m.use(straw).block(g, {.28F, .13F, .14F}, .02F);
-                            for (const float x : {-.07F, .07F})
-                                m.use(string_).box(g.moved({x, 0, 0}), {.008F, .134F, .143F});
-                            if (i % 6 == 2)
-                                m.use(straw).block(g.moved({.02F, .01F, .14F}).turned(.2F),
-                                                   {.27F, .13F, .13F}, .02F);
-                        });
+            } else
+                every(part, .3F, [&](const Frame &f, int i) {
+                    const Frame g = f.turned(r(-.06F, .06F));
+                    const bool front = near_side(road, {f.o.x, f.o.y});
+                    const float tall = front ? .08F : .14F;
+                    m.use(straw).block(g, {.28F, .13F, tall}, .02F);
+                    for (const float x : {-.07F, .07F})
+                        m.use(string_).box(g.moved({x, 0, 0}), {.008F, .134F, tall + .003F});
+                    if (i % 6 == 2 && !front)
+                        m.use(straw).block(g.moved({.02F, .01F, .14F}).turned(.2F),
+                                           {.27F, .13F, .13F}, .02F);
+                });
         }
 
     // ---- what stands in the fields
@@ -748,6 +751,12 @@ void dress(Work &w) {
             m.use(yellow).rod(f.at({.17F, 0, .21F}), f.at({.23F, 0, .2F}), .012F, 5);
     }
     start_gantry(w, {.post = brown_wood, .board = red_boards, .checks = checker(w), .lamp = black});
+    mark(w, road, black,
+         {.paint = rgb(0xe9dfc4),
+          .board = rgb(0xe8dfcb),
+          .stripes = rgb(0xa8322a),
+          .edges = true,
+          .wear = .3F});
     start_marks(w, white, checker(w));
     paint_records(w);
 }

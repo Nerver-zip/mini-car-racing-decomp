@@ -28,17 +28,17 @@ void layout(Work &w) {
     k.push_back(at_uv(11.F, 5.F, 1.2F, deck));
     k.push_back(at_uv(13.6F, 3.6F, 1.25F, deck));
     k.push_back(at_uv(14.4F, 1.F, 1.25F, deck));
-    k.push_back(at_uv(13.F, -1.6F, 1.2F, deck));
-    k.push_back(at_uv(10.4F, -2.3F, 1.1F, deck));
-    k.push_back(at_uv(9.7F, -2.24F, 1.1F, deck));
+    k.push_back(at_uv(13.F, -1.6F, 1.17F, deck));
+    k.push_back(at_uv(10.4F, -2.3F, 1.04F, deck));
+    k.push_back(at_uv(9.7F, -2.24F, 1.02F, deck));
     k.push_back(at_uv(9.F, -2.17F, .78F, deck));
-    k.push_back(at_uv(7.6F, -2.F, .72F, deck)); // on the ship
+    k.push_back(at_uv(7.6F, -2.F, .7F, deck)); // on the ship
     k.push_back(at_uv(4.4F, -1.8F, .7F, deck));
-    k.push_back(at_uv(1.4F, -1.6F, .7F, deck));
-    auto &road = t.road("deck", Path::smooth(k, true));
+    k.push_back(at_uv(1.4F, -1.6F, .73F, deck));
+    auto &road = t.road("deck", Path::smooth(k, true).graded({.keep = {{uv(9.1F, -2.2F), 1.2F}}}));
     const auto at = [&](float u, float v) { return road.path.where(uv(u, v)); };
-    road.gap.set(at(9.8F, -2.25F), at(8.3F, -2.08F), 1);
-    road.gap.set(at(1.28F, -1.6F), at(.14F, -1.6F), 1);
+    road.gap.set(at(9.8F, -2.25F), at(8.6F, -2.12F), 1);
+    road.gap.set(at(1.28F, -1.6F), at(.26F, -1.6F), 1);
     t.no_lines = {{at(13.8F, -.4F), at(7.2F, -2.F), 1, 0},
                   {at(5.2F, -1.85F), at(-.9F, -2.F), 1, 0}};
     t.start = at(-4.F, hub.y - ring), t.laps = 2;
@@ -132,8 +132,8 @@ void dress(Work &w) {
 
     // Where the road lies on what.
     const float ring_end = at(.4F, 2.4F), truss_end = at(9.8F, -2.25F),
-                ship_from = at(8.3F, -2.08F), ship_to = at(1.28F, -1.6F),
-                ring_from = at(.14F, -1.6F);
+                ship_from = at(8.6F, -2.12F), ship_to = at(1.28F, -1.6F),
+                ring_from = at(.26F, -1.6F);
     const auto on_ring = [=, &path](float a) {
         return ring_from < ring_end ? a >= ring_from && a <= ring_end
                                     : a >= ring_from || a <= ring_end;
@@ -710,6 +710,7 @@ void dress(Work &w) {
         }
     }
     start_gantry(w, {.post = white, .board = black, .checks = checker(w), .lamp = black});
+    mark(w, road, black, {.paint = rgb(0xe8a23a), .centre = false});
     start_marks(w, s.add(plain(rgb(0xb9bec4))), checker(w));
     paint_records(w);
 }

@@ -49,12 +49,9 @@ void layout(Work &w) {
     bend(3.6F, -2.65F, 1.5F, 75, -90, 1.42F, 1.14F);
     put(1.8F, -4.4F, .98F), put(-.1F, -4.75F, .84F), put(-2.2F, -4.7F, .7F);
     bend(-4.7F, -6.5F, 1.85F, 75, 265, .52F, .24F);
-    auto &road = t.road("way", Path::smooth(k, true));
+    auto &road = t.road("way", Path::smooth(k, true).graded({.keep = {{uv(-.1F, -1.F), 1.3F}}}));
     const auto at = [&](float u, float v) { return road.path.where(uv(u, v)); };
     road.gap.set(at(-.62F, -.97F), at(.42F, -1.F), 1);
-    // Inside the hairpins the ground is still hot: shorter, but it burns.
-    road.extra_right.set(at(2.9F, -1.2F), at(3.F, -4.1F), .5F, .9F),
-        road.extra_left.set(at(-4.F, -4.75F), at(-5.F, -8.35F), .6F, .7F);
     t.start = at(-3.2F, -8.5F);
     t.checkpoints = {at(5.6F, -8.4F), at(7.4F, .1F),  at(0, 7.4F),
                      at(-4.8F, 1.2F), at(4.9F, -3.F), at(-2.4F, -4.7F)};
@@ -291,14 +288,6 @@ void dress(Work &w) {
         const float side = std::abs(h.t.y) - h.t.z / 2, grain = fbm(h.p.x * 14, h.p.y * 14, 4, 81);
         const Cells crack = cells(h.p.x * 3.1F + grain, h.p.y * 3.1F, 82);
         const float seam = crack.edge();
-        if (side > -.03F * grain) { // the hot ground inside a hairpin
-            const Cells coal = cells(h.p.x * 9 + grain, h.p.y * 9, 83);
-            const float hot = smooth(.22F, .03F, coal.edge()) *
-                              (.45F + .8F * fbm(h.p.x * 2.6F, h.p.y * 2.6F, 3, 84));
-            l.color = mix(rgb(0x1d1615), rgb(0x3d2c28), grain),
-            l.glow = mix(V{.5F, .05F, 0}, V{1.7F, .5F, .06F}, hot) * smooth(.12F, .7F, hot);
-            return;
-        }
         tar_paint(h, l);
         const float along_ =
             smooth(rim_from, rim_from + 3, h.t.x) * smooth(rim_to + 1, rim_to - 2, h.t.x);
@@ -619,20 +608,19 @@ void dress(Work &w) {
 
     start_gantry(w, {.post = trunk, .board = red, .checks = checker(w), .lamp = black});
     start_marks(w, white, checker(w));
-    const int arrow = s.add([](const Hit &h, Look &l) {
-        l.color = fract(h.t.x / .09F + std::abs(h.t.y - .07F) / .07F * .5F) < .5F ? rgb(0xc9c1b6)
-                                                                                  : rgb(0xb8321f);
-    });
-    bend_signs(w, road, at(8.4F, -7.9F), at(8.6F, -5.6F), -1, arrow, black);
-    bend_signs(w, road, at(-5.2F, 5.F), at(-5.1F, 1.7F), -1, arrow, black);
+    mark(w, road, black,
+         {.paint = rgb(0xd9a63a),
+          .board = rgb(0xc9c1b6),
+          .stripes = rgb(0xb8321f),
+          .centre = false,
+          .skip = {{jump - 1.6F, land_ + .4F}}});
     paint_records(w);
 }
 
 const Register add{{16, "caldera", "Caldera Run", "Living volcano",
                     "Climb a volcano, race round the rim of its boiling crater, jump the breach "
                     "and dive down beside the river of lava.",
-                    4, "long climb, crater rim, jump over lava, hairpins, burning ground", layout,
-                    dress}};
+                    4, "long climb, crater rim, jump over lava, hairpins", layout, dress}};
 
 } // namespace
 } // namespace studio

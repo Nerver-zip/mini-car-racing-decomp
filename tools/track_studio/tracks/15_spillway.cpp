@@ -49,7 +49,7 @@ void layout(Work &w) {
     bend(-10.1F, -5.3F, 1.6F, -95, -275, .32F, .62F);
     bend(-8.4F, -1.5F, 1.55F, -80, 85, .92F, 1.16F);
     bend(-11.1F, 2.3F, 1.75F, -95, -250, 1.52F, 1.98F);
-    auto &road = t.road("way", Path::smooth(k, true));
+    auto &road = t.road("way", Path::smooth(k, true).graded());
     const auto at = [&](float u, float v) { return road.path.where(uv(u, v)); };
     t.start = at(-5.F, on_dam(-5.F).y);
     t.checkpoints = {at(7.F, on_dam(7.F).y), at(8.F, -8.F), at(-.6F, 2.3F), at(-9.8F, -3.5F),

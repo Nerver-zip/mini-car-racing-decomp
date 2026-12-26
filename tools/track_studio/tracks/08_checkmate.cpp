@@ -202,7 +202,9 @@ void layout(Work &w) {
             k.push_back(at_uv(-3.5F * cell, (gap_from - 3.5F) * cell, height_of(6.4F), 1.12F)),
                 k.push_back(at_uv(-3.5F * cell, (gap_to - 3.5F) * cell, height_of(4.45F), 1.12F));
     }
-    auto &road = t.road("tour", Path::corners(k, true));
+    auto &road =
+        t.road("tour",
+               Path::corners(k, true).graded({.keep = {{spot(0, (gap_from + gap_to) / 2), 1.1F}}}));
     const auto at = [&](float c, float r) { return road.path.where(spot(c, r)); };
     road.gap.set(at(0, gap_from), at(0, gap_to), 1);
     t.start = at(2.35F, 0);
@@ -618,6 +620,8 @@ void dress(Work &w) {
             m.use(cup).torus(f.moved({.62F, 0, .32F}).rolled(pi / 2), .15F, .04F, 24, 10);
     }
     start_gantry(w, {.post = brass, .board = mahogany, .checks = checker(w), .lamp = black});
+    mark(w, road, black,
+         {.paint = rgb(0xd98a1e), .board = rgb(0xe9dfc8), .stripes = rgb(0x4a2a1c), .wear = .05F});
     start_marks(w, ivory, checker(w));
     paint_records(w);
 }

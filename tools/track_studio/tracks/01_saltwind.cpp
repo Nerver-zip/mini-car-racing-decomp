@@ -18,7 +18,8 @@ void layout(Work &w) {
                                       at_uv(-5.4F, 4.9F, .35F), at_uv(-8.8F, 5.7F, .55F, 1.05F),
                                       at_uv(-10.6F, 3.2F, .6F), at_uv(-9.4F, .2F, .5F, .95F),
                                       at_uv(-9.7F, -3.2F, .4F, .95F), at_uv(-8.9F, -5.6F, .25F)},
-                                     true));
+                                     true)
+                            .graded());
     t.start = road.path.where(uv(-1.6F, -7.1F));
     t.checkpoints = {road.path.where(uv(9.7F, 2.2F)), road.path.where(uv(2.4F, 1.7F)),
                      road.path.where(uv(-8.8F, 5.7F)), road.path.where(uv(-9.7F, -3.2F))};
@@ -742,14 +743,8 @@ void dress(Work &w) {
         });
 
     start_gantry(w, {.post = white, .board = navy, .checks = checker(w), .lamp = dark});
+    mark(w, road, dark, {.centre = false});
     start_marks(w, white, checker(w));
-    const int arrow = s.add([](const Hit &h, Look &l) {
-        l.color = fract(h.t.x / .09F + std::abs(h.t.y - .07F) / .07F * .5F) < .5F ? rgb(0xf5f3ec)
-                                                                                  : rgb(0xc42a22);
-    });
-    bend_signs(w, road, path.where(uv(9.6F, 3.0F)), path.where(uv(7, 4.6F)), -1, arrow, dark),
-        bend_signs(w, road, path.where(uv(-9.8F, 5.2F)), path.where(uv(-10.6F, 2.6F)), -1, arrow,
-                   dark);
     paint_records(w);
 }
 

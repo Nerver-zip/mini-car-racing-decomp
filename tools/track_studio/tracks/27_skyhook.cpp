@@ -52,7 +52,8 @@ void layout(Work &w) {
                                at_uv(-.4F, -2.6F, .34F),         at_uv(-2.9F, -2.4F, .31F, .95F),
                                at_uv(-5.4F, -1.9F, .28F, .95F),  at_uv(-8.4F, -1.5F, .25F),
                                at_uv(-10.8F, -2.6F, .22F, 1.1F), at_uv(-11.1F, -4.7F, .2F, 1.1F)},
-                              true, .4F));
+                              true, .4F)
+                     .graded({.keep = {{uv(4.9F, 6.7F), 1.3F}, {uv(-3.4F, 7.3F), 1.2F}}}));
     const auto at = [&](float u, float v) { return road.path.where(uv(u, v)); };
     road.gap.set(at(5.38F, 6.7F), at(4.25F, 6.7F), 1),
         road.gap.set(at(-2.82F, 7.3F), at(-3.95F, 7.3F), 1);
@@ -72,7 +73,8 @@ void layout(Work &w) {
                               at_uv(-.12F, -.5F, .26F, 1.F), at_uv(-.2F, -1.4F, .27F, 1.F),
                               at_uv(-.8F, -2.15F, .32F, .95F), at_uv(-1.7F, -2.42F, .32F, .9F),
                               at_uv(-2.7F, -2.42F, .31F, .9F)},
-                             false, .4F));
+                             false, .4F)
+                    .joined(road.path));
     const auto on = [&](float u, float v) { return leap.path.where(uv(u, v)); };
     leap.gap.set(on(-.12F, .6F), on(-.12F, -.27F), 1);
     leap.open_left.set(on(-.12F, -.2F), on(-.16F, -1.F), 1),
@@ -578,6 +580,8 @@ void dress(Work &w) {
     start_gantry(
         w,
         {.post = post, .board = board, .checks = checker(w), .lamp = s.add(plain(rgb(0x2c2c30)))});
+    mark(w, road, s.add(plain(rgb(0x5a4632))),
+         {.paint = rgb(0xf4ecdc), .edges = true, .rise = .0165F});
     start_marks(w, s.add(plain(rgb(0xe4ddcc))), checker(w));
     paint_records(w);
 }

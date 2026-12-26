@@ -26,21 +26,22 @@ void layout(Work &w) {
     }
     put(-.35F, -2.9F, 1.02F), put(1.6F, -4.6F, .86F, 1.1F);
     put(4.F, -5.4F, .74F, 1.1F), put(6.4F, -5.6F, .74F, 1.1F), put(7.9F, -5.6F, .9F, 1.1F),
-        put(8.3F, -5.6F, .37F, 1.15F), put(9.7F, -5.5F, .33F, 1.15F);
+        put(8.3F, -5.6F, .24F, 1.15F), put(9.7F, -5.5F, .27F, 1.15F);
     for (int i = 0; i <= 4; ++i) {
         const float a = mix(-75.F, 60.F, static_cast<float>(i) / 4) * pi / 180;
         put(10.9F + 1.7F * std::cos(a), -3.4F + 2.1F * std::sin(a),
             .34F + .03F * static_cast<float>(i));
     }
     put(10.7F, .6F, .5F), put(9.7F, 2.6F, .56F), put(10.F, 4.7F, .58F), put(9.4F, 6.2F, .58F);
-    auto &road = t.road("way", Path::smooth(k, true));
+    auto &road = t.road("way", Path::smooth(k, true).graded({.keep = {{uv(8.3F, -5.6F), 1.2F}}}));
     const auto at = [&](float u, float v) { return road.path.where(uv(u, v)); };
     const float over = at(-.75F, -2.45F);
     road.level.set(over - 1.5F, over + 1.6F, 1);
     road.gap.set(at(7.95F, -5.6F), at(8.85F, -5.6F), 1);
-    t.start = at(4.3F, 5.45F);
-    t.checkpoints = {at(-7.2F, -3.5F), at(-6.F, 3.5F), at(5.6F, -5.6F), at(12.4F, -3.2F),
-                     at(9.7F, 2.9F)};
+    // Far from the arch, so that nothing hides the cars when they set off.
+    t.start = at(10.15F, 1.65F);
+    t.checkpoints = {at(5.2F, 6.F), at(-7.2F, -3.5F), at(-6.F, 3.5F), at(5.6F, -5.6F),
+                     at(12.4F, -3.2F)};
     t.no_lines = {{at(3.6F, -5.3F), at(10.F, -5.4F), 1, 0}, {over - 1.4F, over + 1.4F, 0, 0}};
     t.boosters(road, at(2.3F, 3.5F), 0, 3);
     t.fall = [](P2) { return -1.F; };
@@ -705,6 +706,7 @@ void dress(Work &w) {
         return c + V{.09F, .15F, .14F} * wide;
     };
     start_gantry(w, {.post = marble, .board = gold, .checks = checker(w), .lamp = black});
+    mark(w, road, black, {.paint = rgb(0xfdfbea), .edges = true, .wear = .1F});
     start_marks(w, shell, checker(w));
     paint_records(w);
 }

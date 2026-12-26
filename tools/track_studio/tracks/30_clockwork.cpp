@@ -8,7 +8,7 @@ namespace {
 
 // Inside a great clock. The road runs on the rims of eight wheels that drive
 // each other: right round every large one, left round every small one. Where
-// two wheels meet, the next one lies lower, or the road has to climb.
+// two wheels meet, the road slopes evenly from one height to the next.
 struct Wheel {
     P2 c; // in u and v, like everything here
     float r; // of the middle of the road
@@ -57,7 +57,6 @@ void layout(Work &w) {
     Track &t = w.track;
     t.theme = 4, t.extent = 14;
     std::vector<Knot> k;
-    std::vector<P2> meets; // where one wheel hands over to the next
     for (const Wheel &g : wheels()) {
         const int n = static_cast<int>(std::abs(g.to - g.from) * g.r / .1F);
         for (int i = 0; i < n; ++i) {
@@ -66,17 +65,13 @@ void layout(Work &w) {
             k.push_back(at_uv(g.c.x + g.r * std::cos(a), g.c.y + g.r * std::sin(a),
                               mix(g.z0, g.z1, smooth(0, 1, f)), wide));
         }
-        meets.push_back(g.c + polar(g.to, g.r));
     }
-    auto &road = t.road("rims", Path::points(k, true));
+    auto &road = t.road("rims", Path::points(k, true).graded());
     const auto at = [&](P2 q) { return road.path.where(uv(q.x, q.y)); };
-    for (const std::size_t i : {0U, 1U}) road.gap.set(at(meets[i]) - .27F, at(meets[i]) + .27F, 1);
     const auto all = wheels();
     const auto on = [&](std::size_t i, float f) {
         return at(all[i].c + polar(mix(all[i].from, all[i].to, f), all[i].r));
     };
-    road.open_right.set(on(4, .25F), on(4, .8F), 1);
-    t.no_lines = {{on(0, .72F), on(2, .12F), 1, 0}};
     t.start = on(0, .3F), t.laps = 2;
     t.checkpoints = {on(2, .5F), on(4, .4F), on(6, .5F), on(7, .7F)};
     t.fall = [](P2) { return -.5F; };
@@ -528,19 +523,6 @@ void dress(Work &w) {
                 m.ball(f.moved({0, 0, .125F}), .021F, 9);
         });
     }
-    const int warn = s.add([](const Hit &h, Look &l) {
-        l.color = fract(h.t.x / .2F) < .5F ? rgb(0xb8262a) : rgb(0xb5a98f), l.shine = .5F;
-    });
-    stripe(m, road, warn, on(4, .25F), on(4, .8F), -wide / 2 + .05F, .1F);
-    const int stripes = s.add([](const Hit &h, Look &l) {
-        l.color = fract((h.t.x + h.t.y) / .13F) < .5F ? rgb(0xc99a35) : rgb(0x1f1c1e),
-        l.shine = .4F;
-    });
-    for (const std::size_t i : {0U, 1U})
-        stripe(m, road, stripes, ends[i] - .46F, ends[i] - .3F, 0, .96F),
-            stripe(m, road, stripes, ends[i] + .3F, ends[i] + .4F, 0, .96F);
-    chevrons(m, road, ends[0] - 1.5F, 0, s.add(plain(rgb(0xc9a050), .1F)), .17F, 3, .2F);
-
     // ---- the works below and around: wheels under wheels
     const auto clear = [&](P2 p, float radius,
                            float high) { // may something of this size stand here?
@@ -693,6 +675,11 @@ void dress(Work &w) {
     start_gantry(
         w,
         {.post = metals.steel, .board = metals.blued, .checks = checker(w), .lamp = metals.dark});
+    mark(w, road, metals.gold,
+         {.paint = rgb(0xe8d9a8),
+          .board = rgb(0x2a2320),
+          .stripes = rgb(0xd9a441),
+          .centre = false});
     start_marks(w, metals.gold, checker(w));
     paint_records(w);
 }
@@ -700,7 +687,7 @@ void dress(Work &w) {
 const Register add{{30, "clockwork", "Clockwork", "Inside a great clock",
                     "Two laps on the rims of eight wheels: round the dial, down to the great "
                     "wheel, over the balance and up along the spring.",
-                    5, "narrow rims, constant change of direction, drops between wheels, open edge",
+                    5, "narrow rims, constant change of direction, long slopes from wheel to wheel",
                     layout, dress}};
 
 } // namespace

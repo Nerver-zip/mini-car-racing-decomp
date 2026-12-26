@@ -17,7 +17,7 @@ constexpr std::array<Height, 16> heights{{{0, high},
                                           {23.2F, .44F},
                                           {25.4F, .46F},
                                           {26.15F, .54F},
-                                          {26.95F, .26F},
+                                          {26.95F, .15F},
                                           {29.F, .1F},
                                           {38.F, .1F},
                                           {45.F, .34F},
@@ -64,7 +64,9 @@ void layout(Work &w) {
         dense.push_back(
             {p.x, p.y, mix(all[k].z, all[k + 1].z, smooth(all[k].s, all[k + 1].s, s)), 1.06F});
     }
-    auto &road = t.road("noodle", Path::points(dense, true));
+    const P2 bite = noodle(.2752F); // the middle of the gap
+    auto &road =
+        t.road("noodle", Path::points(dense, true).graded({.keep = {{uv(bite.x, bite.y), .9F}}}));
     const float unit_ = road.path.length() / 96.3F;
     const auto at = [&](float s) { return s * unit_; };
     road.gap.set(at(26.17F), at(26.82F), 1);
@@ -513,6 +515,12 @@ void dress(Work &w) {
                      .board = tomato,
                      .checks = checker(w),
                      .lamp = olive});
+    mark(w, road, s.add(plain(rgb(0x7a5a34))),
+         {.paint = rgb(0x9c2416),
+          .board = rgb(0xf4efe2),
+          .stripes = rgb(0x2f7d3a),
+          .edges = true,
+          .wear = .1F});
     start_marks(w, china, checker(w));
     paint_records(w);
 }

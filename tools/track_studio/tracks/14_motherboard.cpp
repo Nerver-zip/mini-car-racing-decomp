@@ -25,7 +25,10 @@ void layout(Work &w) {
     put(-9.F, 1.7F), put(-9.F, 3.F), put(-7.F, 5.F), put(-2.F, 5.F), put(2.5F, .5F), put(4.7F, .5F),
         put(5.95F, -.7F, .03F, 1.08F, 1.F), put(4.7F, -1.9F), put(-9.F, -1.9F),
         put(-10.45F, -3.35F, .03F, 1.08F, 1.05F);
-    auto &road = t.road("trace", Path::corners(k, true, .35F));
+    auto &road = t.road(
+        "trace",
+        Path::corners(k, true, .35F)
+            .graded({.floor = .03F, .keep = {{uv(-2.1F, -4.8F), 1.1F}, {uv(-5.F, -.4F), 1.2F}}}));
     const auto find = [&](float u, float v, float z = .03F) {
         float best = 1e9F, found = 0;
         for (float a = 0; a < road.path.length(); a += .02F)
@@ -290,7 +293,7 @@ void dress(Work &w) {
             }
         const float word = find(3.2F, 3.6F, card);
         const V p = road.on(word, .54F, -.52F);
-        letters(m, facing(p, uv_yaw + pi / 2), "TURBO 9000", .3F, leds[2].look, .5F, .012F);
+        letters(m, facing(p, uv_yaw + pi / 2), "TURBO 9000", .17F, leds[2].look, .5F, .012F);
         const float cable_mid = (cable + top) / 2;
         for (const float x : {cable + .1F, cable_mid})
             m.use(black).box(place(path.at(x).p, path.at(x).yaw()),
@@ -620,6 +623,7 @@ void dress(Work &w) {
         return mix(c, V{.09F, .2F, .3F}, .3F * smooth(5.8F, 11.F, q.y));
     };
     start_gantry(w, {.post = silver, .board = black, .checks = checker(w), .lamp = grey});
+    mark(w, road, grey, {.board = rgb(0x1b1d22), .stripes = rgb(0x39c8e0), .centre = false});
     start_marks(w, white, checker(w));
     paint_records(w);
 }

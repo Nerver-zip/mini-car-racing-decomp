@@ -28,7 +28,7 @@ void layout(Work &w) {
     put(2.4F, -5.8F, -.28F), put(-.8F, -6.1F, -.18F), put(-4.F, -5.9F, 0.F),
         put(-7.2F, -5.2F, .26F), put(-9.7F, -3.8F, .54F), put(-11.2F, -1.8F, .8F),
         put(-11.6F, .4F, 1.F), put(-11.F, 2.3F, 1.08F), put(-9.9F, 3.3F, 1.1F);
-    auto &road = t.road("haul", Path::smooth(k, true));
+    auto &road = t.road("haul", Path::smooth(k, true).graded());
     const float bridge = length(uv(17.F, -5.3F));
     const auto find = [&](float u, float v, float z) {
         float best = 1e9F, found = 0;
@@ -689,7 +689,7 @@ void dress(Work &w) {
                         smooth(.42F, .62F, fbm(q.x * .5F, q.y * .6F, 3, 51)));
         return c;
     };
-    bend_signs(w, road, to + 1.F, to + 5.2F, -1, white, steel);
+    mark(w, road, steel, {.paint = V{.9F, .86F, .76F}, .edges = true});
     start_gantry(w, {.post = steel, .board = yellow, .checks = checker(w), .lamp = dark});
     start_marks(w, white, checker(w));
     paint_records(w);

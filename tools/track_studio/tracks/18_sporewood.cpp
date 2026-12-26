@@ -31,7 +31,7 @@ void layout(Work &w) {
         const V p = knot(static_cast<float>(i) * 2 * pi / 42);
         k.push_back(at_uv(p.x, p.y, p.z, 1.12F));
     }
-    auto &road = t.road("knot", Path::smooth(k, true));
+    auto &road = t.road("knot", Path::smooth(k, true).graded());
     const auto at = [&](float turn) { return along(road.path, turn); };
     for (const float top : {30.F, 150.F, 270.F})
         road.level.set(at(top) - 1.45F, at(top) + 1.45F, 1),
@@ -589,6 +589,13 @@ void dress(Work &w) {
     };
     const int moss = s.add(plain(rgb(0x53704a), .3F));
     start_gantry(w, {.post = twig, .board = moss, .checks = checker(w), .lamp = black});
+    mark(w, road, black,
+         {.paint = rgb(0xd8fff2),
+          .board = rgb(0x1a2430),
+          .stripes = rgb(0x4ff0d0),
+          .edges = true,
+          .wear = .1F,
+          .glow = .55F});
     start_marks(w, stalk, checker(w));
     paint_records(w);
 }

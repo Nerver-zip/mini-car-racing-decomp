@@ -4,10 +4,10 @@
 namespace studio {
 namespace {
 
-constexpr float jet_u = -12.2F, jet_v = -.6F; // where the wings of the parked jumbo meet
+constexpr float west = -12.2F; // the long bend past the parked jumbo
 
 // Two runways cross on the ground. At one end the road passes the gates, at the
-// other it climbs the wing of a parked jumbo, crosses its back and leaps off.
+// other it sweeps round the grass in front of a parked jumbo.
 void layout(Work &w) {
     Track &t = w.track;
     t.theme = 1, t.extent = 16, w.margin_y = 470;
@@ -20,17 +20,15 @@ void layout(Work &w) {
         put(0, -.85F, 0, run), put(3.2F, .8F, 0, run), put(6.2F, 2.35F, 0, run),
         put(8.4F, 3.4F, 0, 1.5F);
     put(10.3F, 3.95F), put(11.9F, 3.4F), put(12.5F, 2.F), put(11.7F, .85F), put(10.3F, .2F),
-        put(9.5F, -.9F), put(10.F, -2.15F), put(11.5F, -2.75F), put(12.65F, -4.1F),
-        put(11.9F, -5.45F), put(10.1F, -5.7F);
+        put(9.5F, -.9F), put(10.F, -2.15F), put(11.4F, -2.75F), put(12.5F, -3.35F),
+        put(12.85F, -4.2F), put(12.4F, -5.1F), put(11.3F, -5.65F), put(9.9F, -5.75F);
     put(8.2F, -5.F, 0, 1.5F), put(6.4F, -4.15F, 0, run), put(3.2F, -2.5F, 0, run),
         put(0, -.85F, 0, run), put(-3.2F, .8F, 0, run), put(-6.2F, 2.35F, 0, run),
         put(-8.2F, 3.4F, 0, 1.4F);
-    put(-10.F, 4.F), put(-11.5F, 3.7F), put(jet_u, 2.8F, .04F), put(jet_u, 2.F, .2F),
-        put(jet_u, 1.2F, .42F, 1.16F), put(jet_u, .3F, .58F, 1.16F), put(jet_u, jet_v, .66F, 1.16F),
-        put(jet_u, -1.5F, .57F, 1.16F), put(jet_u, -2.35F, .5F, 1.16F),
-        put(jet_u, -2.7F, .52F, 1.16F), put(jet_u, -3.45F, .22F, 1.2F),
-        put(jet_u, -4.4F, .02F, 1.2F), put(-11.4F, -5.5F), put(-9.8F, -5.65F, 0, 1.3F);
-    auto &road = t.road("runway", Path::smooth(k, true, .35F));
+    put(-10.F, 4.F), put(-11.55F, 3.45F), put(west - .1F, 2.F), put(west - .1F, .3F),
+        put(west - .1F, -2.F), put(west - .1F, -3.7F), put(-11.4F, -5.2F),
+        put(-9.8F, -5.65F, 0, 1.3F);
+    auto &road = t.road("runway", Path::smooth(k, true, .35F).graded({.floor = 0}));
     const auto find = [&](float u, float v, float z = 0) {
         float best = 1e9F, found = 0;
         for (float a = 0; a < road.path.length(); a += .02F)
@@ -38,7 +36,6 @@ void layout(Work &w) {
                 best = d, found = a;
         return found;
     };
-    road.gap.set(find(jet_u, -2.72F, .52F), find(jet_u, -3.42F, .23F), 1);
     { // the road crosses itself on the ground: no wall stands on the crossing
         const P2 one = unit(uv(3.2F, .8F) - uv(-3.2F, -2.5F)),
                  two = unit(uv(-3.2F, .8F) - uv(3.2F, -2.5F)), c = uv(0, -.85F);
@@ -53,11 +50,10 @@ void layout(Work &w) {
         if (const auto p = road.path.at(a);
             std::hypot(to_uv(flat(p.p)).x, to_uv(flat(p.p)).y + .85F) < .06F)
             t.no_lines.push_back({a - 2.3F, a + 2.3F, 0, 0});
-    t.no_lines.push_back({find(jet_u, 1.6F, .3F), find(jet_u, -4.2F, .04F), 0, 0});
     t.start = find(-5.6F, -3.75F);
-    t.checkpoints = {find(4.8F, 1.63F), find(12.4F, 2.F),   find(9.5F, -.9F),
-                     find(12.4F, -4.F), find(4.8F, -3.33F), find(-4.8F, 1.63F),
-                     find(-11.F, 3.9F), find(-11.4F, -5.5F)};
+    t.checkpoints = {find(4.8F, 1.63F),     find(12.4F, 2.F),   find(9.5F, -.9F),
+                     find(12.85F, -4.2F),   find(4.8F, -3.33F), find(-4.8F, 1.63F),
+                     find(west - .1F, .3F), find(-11.4F, -5.2F)};
     t.boosters(road, find(-2.6F, -2.2F), 0, 3), t.boosters(road, find(2.6F, -2.2F), 0, 3);
     t.fall = [](P2) { return -.6F; };
 }
@@ -217,15 +213,11 @@ void dress(Work &w) {
     const int runway = s.add(tarmac(rgb(0x5c5a64), rgb(0x47464f), true)),
               taxi = s.add(tarmac(rgb(0x77737a), rgb(0x5f5c66), false));
     const float a0 = find(-7.6F, -4.75F, 0), a1 = find(7.8F, 3.15F, 0), b0 = find(7.6F, -4.75F, 0),
-                b1 = find(-7.6F, 3.05F, 0), up = find(jet_u, 2.6F, .07F),
-                tip = find(jet_u, 1.55F, .32F), leap = find(jet_u, -2.72F, .52F),
-                landed = find(jet_u, -3.42F, .23F), down = find(jet_u, -4.4F, .02F),
-                whole = path.length();
+                b1 = find(-7.6F, 3.05F, 0), whole = path.length();
     pave(m, road, runway, {.from = a0, .to = a1, .lift = .003F}),
         pave(m, road, runway, {.from = b0, .to = b1, .lift = .001F}),
         pave(m, road, taxi, {.from = a1, .to = b0, .lift = .001F}),
-        pave(m, road, taxi, {.from = b1, .to = up, .lift = .001F}),
-        pave(m, road, taxi, {.from = down, .to = whole, .lift = .001F});
+        pave(m, road, taxi, {.from = b1, .to = whole, .lift = .001F});
     if (a0 > .05F) pave(m, road, taxi, {.from = 0, .to = a0, .lift = .001F});
     const int white = s.add(painted_line(rgb(0xf0ece4), .25F)),
               yellow = s.add(painted_line(rgb(0xf0b52c), .15F)),
@@ -249,18 +241,13 @@ void dress(Work &w) {
         for (float x = a; x < b; x += .7F)
             stripe(m, road, white, x, std::min(b, x + .4F), 0, .05F, .005F);
     };
-    for (const auto &[a, b, one, two] :
-         {std::tuple{a0, a1, "06", "24"}, std::tuple{b0, b1, "33", "15"}}) {
+    for (const auto &[a, b] : {std::pair{a0, a1}, std::pair{b0, b1}}) {
         const float cross_ = (a + b) / 2;
-        const auto on = [&](float x) { return path.at(x); };
         for (const bool end : {false, true}) {
             const float from = end ? b - .75F : a + .15F;
             for (int i = 0; i < 8; ++i)
                 stripe(m, road, white, from, from + .6F, -.63F + .18F * static_cast<float>(i), .1F,
                        .005F);
-            const auto p = on(end ? b - 1.25F : a + 1.25F);
-            letters(m, place(p.p + V{0, 0, .006F}, p.yaw() + (end ? pi / 2 : -pi / 2)),
-                    end ? two : one, .42F, white);
             for (const float x : {2.2F, 2.7F, 3.2F})
                 for (const float y : {-1.F, 1.F})
                     for (int i = 0; i < 2; ++i)
@@ -273,7 +260,7 @@ void dress(Work &w) {
             stripe(m, road, white, a + .1F, cross_ - 1.75F, y, .035F, .005F),
                 stripe(m, road, white, cross_ + 1.75F, b - .1F, y, .035F, .005F);
     }
-    for (const auto &[a, b] : {std::pair{a1, b0}, std::pair{b1, up}, std::pair{down, whole}})
+    for (const auto &[a, b] : {std::pair{a1, b0}, std::pair{b1, whole}})
         stripe(m, road, yellow, a, b, 0, .035F, .004F);
 
     // ---- edges: lights on the runways, barriers in the bends
@@ -289,16 +276,8 @@ void dress(Work &w) {
     });
     for (const auto &wall : t.walls)
         for (const auto &[kind, line] : split(beside(wall, .04F), [&](P2 p) {
-                 float z = 0;
-                 for (const auto &q : wall.points)
-                     if (std::hypot(q.x - p.x, q.y - p.y) < .13F) {
-                         z = q.z;
-                         break;
-                     }
-                 const auto n = path.nearest(p, 3.F, &z);
-                 return n.s > up && n.s < down                             ? 2
-                        : (n.s > a0 && n.s < a1) || (n.s > b0 && n.s < b1) ? 1
-                                                                           : 0;
+                 const auto n = path.nearest(p, 3.F);
+                 return (n.s > a0 && n.s < a1) || (n.s > b0 && n.s < b1) ? 1 : 0;
              })) {
             if (line.points.size() < 2) continue;
             if (kind == 1) {
@@ -314,17 +293,6 @@ void dress(Work &w) {
                             {f.at({0, 0, .16F}), V{1.F, .8F, .5F} * .14F, .8F, .04F});
                     },
                     .3F);
-                continue;
-            }
-            if (kind == 2) {
-                every(line, .3F,
-                      [&](const Frame &f, int) { m.use(steel).cylinder(f, .009F, .13F, 6); });
-                for (const float z : {.075F, .13F}) {
-                    Line3 rail = line;
-                    for (auto &q : rail.points) q.z += z;
-                    m.use(z > .1F ? red : steel)
-                        .tube(rail.points, std::vector<float>(rail.points.size(), .009F), 6);
-                }
                 continue;
             }
             sweep(m.use(barrier), line,
@@ -353,61 +321,12 @@ void dress(Work &w) {
             m.use(i < 2 ? lamp_r : lamp_w).ball(place(p + V{0, 0, .085F}), .025F, 8);
     }
 
-    // ---- the jumbo whose wings are the road
+    // ---- a jumbo on the apron beyond the bend, well clear of the road
     std::vector<P2> kept;
     {
-        const Frame f = place(lift(uv(jet_u - .15F, jet_v)), uv_yaw + pi);
-        airliner(w, f, 5.3F, rgb(0x2a58a8), parts_, "", false);
-        letters(m, facing(lift(uv(jet_u - 1.45F, jet_v - .3F), .585F), uv_yaw + pi / 2), "JUMBO",
-                .13F, s.add(gloss(rgb(0x2a58a8), .05F, .5F))),
-            letters(m, facing(lift(uv(jet_u + 1.35F, jet_v - .3F), .585F), uv_yaw + pi / 2),
-                    "SKYWAYS", .13F, s.add(gloss(rgb(0x2a58a8), .05F, .5F)));
-        pave(m, road, steel, {.from = up, .to = tip, .thick = .05F}),
-            pave(m, road, aluminium, {.from = tip, .to = leap, .thick = .07F}),
-            pave(m, road, steel, {.from = landed, .to = down, .thick = .05F});
-        // Leading and trailing edges beyond the road, wider towards the body.
-        for (const float side : {-1.F, 1.F})
-            for (float a = tip; a < leap - .01F; a += .1F) {
-                const auto wide = [&](float x) {
-                    const float v = std::abs(to_uv(flat(path.at(x).p)).y - jet_v) / 2.1F;
-                    return side * (.58F + mix(.42F, .1F, std::min(1.F, v)));
-                };
-                const float b = std::min(leap, a + .1F);
-                const std::array<V, 4> top{
-                    road.on(a, side * .56F, -.012F), road.on(b, side * .56F, -.012F),
-                    road.on(b, wide(b), -.045F), road.on(a, wide(a), -.045F)};
-                m.use(aluminium).flat({top[0], top[1], top[2], top[3]}),
-                    m.flat({top[3], top[2], top[1], top[0]});
-                const V low{0, 0, -.05F};
-                m.flat({top[3], top[2], top[2] + low, top[3] + low}),
-                    m.flat({top[2], top[3], top[3] + low, top[2] + low});
-            }
-        for (const float v : {1.15F, .25F, -1.4F, -2.15F}) { // engines hang forward of the wing
-            const float z = path.at(find(jet_u, v, .5F)).p.z;
-            const Frame g{
-                lift(uv(jet_u - .75F, v), z - .2F), lift(uv(0, 1)), {0, 0, 1}, lift(uv(-1, 0))};
-            m.use(parts_.engine)
-                .lathe(g, {{.08F, -.42F}, {.13F, -.2F}, {.15F, .1F}, {.14F, .2F}, {.115F, .18F}},
-                       24),
-                m.use(dark).cylinder(g.moved({0, 0, .12F}), .118F, .02F, 20),
-                m.use(red).lathe(g.moved({0, 0, .14F}), {{.03F, 0}, {0, .06F}}, 12),
-                m.use(aluminium).box(place(lift(uv(jet_u - .6F, v), z - .1F), uv_yaw),
-                                     {-.2F, -.02F, -.05F}, {.25F, .02F, .07F});
-        }
-        for (const float v : {jet_v + .95F, jet_v - .95F}) {
-            const Frame g = place(lift(uv(jet_u + .1F, v)), uv_yaw);
-            for (const float x : {-.1F, .1F})
-                m.use(tyre).rod(g.at({x, -.07F, .07F}), g.at({x, .07F, .07F}), .07F, 14);
-            m.use(steel).rod(g.at({0, 0, .07F}), g.at({0, 0, .5F}), .025F, 8);
-        }
-        for (const float v : {2.25F, 1.75F, -3.55F, -3.9F})
-            if (const float z = path.at(find(jet_u, v, .2F)).p.z; z > .08F)
-                for (const float x : {-.5F, .5F})
-                    m.use(red).box(place(lift(uv(jet_u + x, v)), uv_yaw), {-.03F, -.03F, 0},
-                                   {.03F, .03F, z - .03F});
-        for (float u = -14.7F; u < -9.4F; u += .5F) kept.push_back(uv(u, jet_v));
-        for (float v = -2.8F; v < 2; v += .6F)
-            kept.push_back(uv(jet_u - .7F, v)), kept.push_back(uv(jet_u + .6F, v));
+        const P2 at = uv(west - 2.5F, .4F);
+        airliner(w, place(lift(at), uv_yaw - pi / 2), 3.1F, rgb(0x2a58a8), parts_, "");
+        for (float v = -1.6F; v < 1.7F; v += .5F) kept.push_back(at + uv(0, v));
     }
 
     // ---- terminal pier, gates, tower
@@ -432,9 +351,6 @@ void dress(Work &w) {
             m.use(wall_).box(f, {-6.15F, 4.5F, .72F}, {6.15F, 5.8F, .8F});
         for (float u = -5.6F; u < 5.7F; u += 1.12F)
             m.use(wall_).box(f, {u - .4F, 4.7F, .8F}, {u + .4F, 5.6F, .86F});
-        letters(m, facing(f.at({-3.F, 4.48F, .82F}), uv_yaw + pi / 2), "SMALLVILLE", .34F, lamp_r),
-            letters(m, facing(f.at({3.F, 4.48F, .82F}), uv_yaw + pi / 2), "INTL AIRPORT", .34F,
-                    lamp_w);
         for (float v = 1.7F; v < 4.6F; v += .6F) kept.push_back(uv(0, v));
         // The tower stands where both runways are seen.
         const Frame g = f.moved({0, .75F, 0});
@@ -611,16 +527,17 @@ void dress(Work &w) {
         return mix(c, V{.86F, .56F, .5F}, .32F * smooth(3.F, 9.F, to_uv(flat(p)).y));
     };
     start_gantry(w, {.post = steel, .board = yellow, .checks = checker(w), .lamp = dark});
+    mark(w, road, dark, {.paint = rgb(0xf0b52c), .centre = false, .sharp = .6F});
     start_marks(w, white, checker(w));
     paint_records(w);
 }
 
 const Register add{
     {24, "approach", "Final Approach", "Airport at sunset",
-     "Two broad runways that cross on the ground, a dance between the gates, and a climb over the "
-     "wings of a parked jumbo.",
-     2, "very wide and fast straights, a level crossing with yourself, a jump off a wing", layout,
-     dress}};
+     "Two broad runways that cross on the ground, a dance between the gates, and a long sweep "
+     "past a parked jumbo.",
+     2, "very wide and fast straights, a level crossing with yourself, one continuous surface",
+     layout, dress}};
 
 } // namespace
 } // namespace studio
