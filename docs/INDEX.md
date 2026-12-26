@@ -32,6 +32,7 @@ tracked `.md` file is listed here, has valid frontmatter, and has working links.
 | [MCRE-02-REPORT.md](MCRE-02-REPORT.md) | Enhanced graphics for the whole game: Classic regression, coverage, quality against the experiment, cost, packages and what was not checked. |
 | [MCRE-04-REPORT.md](MCRE-04-REPORT.md) | Driver Statistics: what is counted, coverage of the goal, checks in real races and on the LAN, saves, performance and limits. |
 | [MCRE-05-REPORT.md](MCRE-05-REPORT.md) | World Tour as a campaign of its own: findings, architecture, rules, economy, whole campaigns in the real game, saves, Championship regression and limits. |
+| [MCRE-06-REPORT.md](MCRE-06-REPORT.md) | Experimental League: the 30 new tracks, how they were checked, engine changes, performance, limits of the engine and open points. |
 | [MCR-16-LAN-REPORT.md](MCR-16-LAN-REPORT.md) | Linux play instructions, validation and platform coverage. |
 | [MCR-15-CHAMPIONSHIP-REPORT.md](MCR-15-CHAMPIONSHIP-REPORT.md) | Campaign coverage, validation and remaining checks. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Find the source files and tests for a change. Follow a race from menu selection through simulation and rendering to results. |
@@ -80,6 +81,8 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [ENHANCED.md](ENHANCED.md) | Choose Classic or Enhanced, set up a controller, tune analog driving and vibration, and assign local players. |
 | [WORLD-TOUR.md](WORLD-TOUR.md) | Play the World Tour: leagues, worlds, goals, money, replays, records, saves, and what happened to the Championship Tour. |
 | [DRIVER-STATISTICS.md](DRIVER-STATISTICS.md) | See what each driver has done: pages, what counts, money, personal bests, drivers and saves. |
+| [EXPERIMENTAL-LEAGUE.md](EXPERIMENTAL-LEAGUE.md) | The 30 new tracks of the Time Trial: build and play them, catalogue with pictures, checks, limits. Experiment, not released. |
+| [TRACK-STUDIO.md](TRACK-STUDIO.md) | Make or change a track of the Experimental League: view, physics limits, tools, and what a track must be. |
 | [tools/tour_art/README.md](../tools/tour_art/README.md) | How the pictures of the World Tour are computed and rebuilt, and their licence. |
 | [RELEASING.md](RELEASING.md) | Version tags, the release and update-feed workflows, signing keys and withdrawal, for the owner. |
 | [third_party/README.md](../third_party/README.md) | Vendored sources with versions, hashes and licenses. |
@@ -111,6 +114,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | --- | --- |
 | [formats/README.md](../formats/README.md) | Format overview. |
 | [formats/LAUNCHER-PACKAGES.md](../formats/LAUNCHER-PACKAGES.md) | Component packages and setup programs. |
+| [formats/EXPERIMENTAL-LEAGUE.md](../formats/EXPERIMENTAL-LEAGUE.md) | Package and records of the Experimental League, and the bits it adds to a course. |
 | [formats/ASSET-PACKAGES.md](../formats/ASSET-PACKAGES.md) | The project's own art and data: folder, manifest, layouts, and the package with the World Tour's pictures. |
 | [formats/LAUNCHER-FEED.md](../formats/LAUNCHER-FEED.md) | Signed release feed, root rotation and threat table. |
 | [formats/NATIVE-LAN.md](../formats/NATIVE-LAN.md) | Native LAN frames, compatibility, game commands and result agreement. |
@@ -314,6 +318,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [decisions/0007-ASSET-PACKAGES.md](decisions/0007-ASSET-PACKAGES.md) | Why new art is released apart from the game, and how released launchers keep working. |
 | [decisions/0008-DRIVER-STATISTICS.md](decisions/0008-DRIVER-STATISTICS.md) | Driver statistics: reading finished ticks, finding a driver without an id, provisional money, LAN results and a file of their own. |
 | [decisions/0009-WORLD-TOUR.md](decisions/0009-WORLD-TOUR.md) | World Tour: separation from the Championship, what a race reports, leagues as data, permanent progress, economy, and how to add a league. |
+| [decisions/0010-EXPERIMENTAL-LEAGUE.md](decisions/0010-EXPERIMENTAL-LEAGUE.md) | New tracks as an experimental league: computed courses, records of their own, two physics extensions, and the boundary to all other modes. |
 
 ## Historical milestones
 

@@ -1,0 +1,103 @@
+{
+ "saltwind": {
+  "place": "Harbour village with the inn on its quay, trawlers and sails in the bay, striped beach huts, a lighthouse on a cape, a causeway where a whale leaps, an arched stone bridge."
+ },
+ "harvest": {
+  "place": "Red barn with silo, farm stall and orchard, corn maze with a scarecrow, windmill, brook with a plank bridge, fields of lavender, sunflowers, wheat and pumpkins."
+ },
+ "sakura": {
+  "place": "Five gardens round a pond: a row of torii, raked sand, bamboo, a tea house, two arched red bridges and a pagoda under cherry trees."
+ },
+ "avalanche": {
+  "place": "Summit station, brick viaduct that winds below itself, the torn slope of the avalanche, a frozen lake with skaters, a snowed-in village."
+ },
+ "thunder": {
+  "place": "Floodlit stadium with full stands, foam barriers of invented sponsors, plywood ramp between flames, two monster trucks, a wall of light.",
+  "limits": "A slow car that leaves the last ramp askew can be lifted by up to 0.12 when it lands."
+ },
+ "paperwork": {
+  "place": "Pencil and domino barriers, a ruler ramp, a dictionary, keyboard, tape roll, cutting mats, letters and paper balls."
+ },
+ "midnight": {
+  "place": "One endless noodle in sauce between meatballs, a fork, gingham cloth, bread and candlelight."
+ },
+ "checkmate": {
+  "place": "Sixty-four wooden blocks, a game one move from its end, rows of pawns as barriers, a clock, books and coffee."
+ },
+ "vinyl": {
+  "place": "Black record with a rainbow sheen, equaliser bars along the groove, dancers and floating notes, tone arm, strobe dots, meters and album covers."
+ },
+ "nineteenth": {
+  "place": "Striped fairway, bunkers, ponds and giant balls as obstacles, a burn with two bridges, gorse, clubhouse and lighthouse."
+ },
+ "dockside": {
+  "place": "Streets between stacks of containers, gantry cranes, forklifts and trucks, a freighter whose deck is part of the road.",
+  "limits": "The leap off the bow can lift one car (car 3) by 0.39 as it lands."
+ },
+ "crucible": {
+  "place": "Casting pit, ladle that pours steel, rolling mill, a glowing strip as a high road, a cooling line under water.",
+  "limits": "Dark by design; the edge of the road is told by its lights and hazard stripes."
+ },
+ "deepcut": {
+  "place": "Conveyor bridge over a stepped pit, haul road below it, giant excavators, coloured terraces, a green lake at the bottom."
+ },
+ "motherboard": {
+  "place": "Gold trace with solder points, chips and capacitors like a town, ribbon cable, graphics card with fans, a via."
+ },
+ "spillway": {
+  "place": "Curved dam with reservoir and sailing boats, spillway chute, three outlets, power house, flowering pine valley with tents, and canoes on the river."
+ },
+ "caldera": {
+  "place": "Boiling crater, breach with a fall of lava, glowing river down to a smoking sea, palm beach with huts.",
+  "limits": "The ground beside the road burns, as on the original's own lava course."
+ },
+ "fossil": {
+  "place": "Skeleton of a long-necked dinosaur in a dig: tail, ribs, neck and skull are the road; grid strings, tents, tarpaulins."
+ },
+ "sporewood": {
+  "place": "Giant glowing mushrooms, fallen trunks as bridges, spores in the air, roots and a dark glade."
+ },
+ "bayou": {
+  "place": "Boardwalks between six islands, cypress and moss, a paddle steamer aground, shacks, fireflies.",
+  "limits": "Ways without rails are meant to be fallen from: test drives count these falls as crashes."
+ },
+ "coral": {
+  "place": "Blue hole with an octopus, rock arch, wreck with a deck to drive on, coral, fish and shafts of light.",
+  "limits": "One landing (car 1, off the wreck) can lift the car by 0.25."
+ },
+ "cloverleaf": {
+  "place": "Four-leaf interchange, each leaf in its own neon, wet asphalt, a town of lit windows, diner, pond and depot."
+ },
+ "rooftop": {
+  "place": "Pastel houses with shutters and washing lines, tiled terrace, glasshouse, ball court, pool deck and roof garden, painters' scaffold.",
+  "limits": "The roof garden is scenery: no way leads there."
+ },
+ "hedgerow": {
+  "place": "Clipped hedge maze, canal with cascade and swans, fountain on a bastion, a palace whose roof is a promenade."
+ },
+ "approach": {
+  "place": "Two crossing runways, gates with airliners, control tower, taxiway maze, a jumbo whose wings are ramps."
+ },
+ "dipper": {
+  "place": "Twin wooden coaster on white trestles, tents, a helter-skelter, lake and crowds."
+ },
+ "orbital": {
+  "place": "Ring station over a planet, solar wings, truss, docked shuttle that is part of the road, asteroids.",
+  "limits": "Theme 5 is the original's Moon: cars float. A leap taken askew at the bend before it misses the ship."
+ },
+ "skyhook": {
+  "place": "Six islands on chains, rope bridges, waterfalls into the clouds, windmill, balloons.",
+  "limits": "Landing on the ring can lift a car by up to 0.16."
+ },
+ "penrose": {
+  "place": "A palace whose roof walk always climbs, towers with teal domes, arcades, an impossible triangle in the court.",
+  "limits": "The seam that closes the climb works in the game, not in `mcr_race_viewer`."
+ },
+ "blueprint": {
+  "place": "Blue plan with chalk lines, a model of white card, a finished town in the middle, a crane, wet concrete."
+ },
+ "clockwork": {
+  "place": "Eight geared wheels, a dial with roman figures, balance, springs, screws and jewels.",
+  "limits": "The hardest track: rims are narrow and partly open."
+ }
+}

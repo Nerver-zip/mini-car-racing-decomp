@@ -24,6 +24,7 @@ later, both choices run the same game. The launcher remembers your choice.
 | Progress | Your existing drivers, records and Championships | Separate drivers, records and Championships |
 | Picture | The original 640x480 picture | [Sharper and wider](GRAPHICS.md), or the original look |
 | Campaign | The original Championship | The original Championship and the [World Tour](WORLD-TOUR.md) |
+| Time Trial | The original's 35 courses | The same, and the [Experimental League](EXPERIMENTAL-LEAGUE.md) where its package is built |
 | Statistics | None | [Career and personal bests](DRIVER-STATISTICS.md) of each driver |
 | Shortcuts that do not count | You are not told | [*Illegal Shortcut! Go Back!*](SHORTCUT-WARNING.md) on the screen |
 | Keyboard and mouse | Original game controls | Same controls |
