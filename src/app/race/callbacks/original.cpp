@@ -57,7 +57,7 @@ int OriginalDrive::run() {
     };
     callbacks.review_occlusion = [this]() {
         return std::pair<bool, std::uint8_t>{drive.hud.indicator.hidden,
-                                             drive.hud.indicator.alpha};
+                                             drive.hud.indicator.opacity()};
     };
     wire_presentation();
     if (viewer.options.frontend_session) wire_dialogs();
