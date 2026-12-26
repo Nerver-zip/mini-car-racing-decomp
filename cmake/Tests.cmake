@@ -477,6 +477,8 @@ foreach(case IN ITEMS qualification rewards moon flight progress input session r
   target_link_libraries(mcr_championship_${case}_tests PRIVATE mcr_race_session)
   add_test(NAME championship-${case} COMMAND mcr_championship_${case}_tests)
 endforeach()
+# The Experimental League, with a small package of its own.
+mcr_unit_test(app/experimental_league mcr_race_session mcr_tour_package)
 # The parts of the Track Studio that know the course format. No track is built.
 mcr_unit_test(tools/track_studio mcr_hd_art mcr_vehicle_render_data mcr_vehicle_simulation Threads::Threads)
 foreach(part IN ITEMS check course_file mesh render tracer track)

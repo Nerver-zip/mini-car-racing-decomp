@@ -152,7 +152,8 @@ bool Menu::controller_activate(bool cancel) {
         const auto &control = controls[static_cast<std::size_t>(focused)];
         if (frontend_list_row(state, control)) {
             if (state.screen == FrontendScreen::stats) return true;
-            focused = state.screen == FrontendScreen::driver_picker ||
+            focused = state.screen == FrontendScreen::course_selector ||
+                              state.screen == FrontendScreen::driver_picker ||
                               state.screen == FrontendScreen::stats_drivers
                           ? frontend_default_focus(state, controls)
                           : step_frontend_control_focus(controls, focused, 1);
@@ -479,6 +480,13 @@ void Menu::key_down(const SDL_KeyboardEvent &event) {
         const auto step = step_frontend_stats(state, controls, focused, key);
         focused = step.focused;
         if (step.action) (void)apply_frontend_action(state, *step.action);
+    } else if (state.screen == FrontendScreen::course_selector && on_control &&
+               controls[static_cast<std::size_t>(focused)].kind == FrontendWidgetKind::list &&
+               (key == FrontendKey::up || key == FrontendKey::down)) {
+        // In the list of the Experimental League these keys move the choice.
+        (void)apply_frontend_action(state, key == FrontendKey::up
+                                               ? FrontendAction::course_previous_stage
+                                               : FrontendAction::course_next_stage);
     } else if (const int direction = frontend_focus_direction(key); direction != 0) {
         focused = step_frontend_control_focus(controls, focused, direction);
     } else if (key == FrontendKey::enter && on_control) {

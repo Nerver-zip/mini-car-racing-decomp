@@ -32,6 +32,8 @@ struct LoadedCourse {
 };
 
 [[nodiscard]] LoadedCourse load_course(DatFile &dat, std::size_t resource_id);
+// From a file of the Experimental League. `number` names it in messages.
+[[nodiscard]] LoadedCourse load_course(const std::filesystem::path &file, std::size_t number);
 [[nodiscard]] render::AsphaltDuellCourseTileMapImage
 render_course_raster_at(const formats::AsphaltDuellCoursePayloadView &payload,
                         std::array<std::int32_t, 2U> camera,

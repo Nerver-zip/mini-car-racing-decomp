@@ -27,6 +27,9 @@ inline constexpr std::string_view classic_progress_capability = "classic-progres
 inline constexpr std::string_view championship_tour_assets = "assets-championship-tour-1";
 inline constexpr std::array launch_capabilities{classic_progress_capability,
                                                 championship_tour_assets};
+// Not a capability: every one of those needs a published package, and the
+// Experimental League is no release. The game shows it when the package is there.
+inline constexpr std::string_view experimental_league_assets = "assets-experimental-league-1";
 enum class Feature : std::uint8_t {
     gamepad,
     steering,
@@ -39,6 +42,7 @@ enum class Feature : std::uint8_t {
     championship_tour,
     driver_stats,
     shortcut_warning,
+    experimental_league,
     count
 };
 
@@ -86,6 +90,8 @@ inline constexpr std::array feature_definitions{
                       "See \"Illegal Shortcut!\" when a shortcut does not count and you should go "
                       "back.",
                       std::nullopt, true},
+    FeatureDefinition{Feature::experimental_league, "experimental-league", "Experimental League",
+                      "Race 30 new tracks in the Time Trial, after League G.", std::nullopt, true},
 };
 
 // The picture of an Enhanced session. Classic never uses any of it.

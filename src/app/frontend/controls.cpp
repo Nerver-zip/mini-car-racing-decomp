@@ -1,5 +1,6 @@
 #include "mcr/app/frontend_controls.hpp"
 
+#include "mcr/app/experimental_league.hpp"
 #include "mcr/app/frontend_tour.hpp"
 #include "mcr/app/stats_view.hpp"
 #include "mcr/app/tour_layout.hpp"
@@ -259,6 +260,14 @@ void add_stats(const FrontendNavigationState &state, std::vector<FrontendControl
         add("Ok", 387, 438, 112, 22, A::confirm_selected_course);
         add("Cancel", 511, 438, 112, 22, A::cancel_course_selector);
         add("Random", 426, 260, 116, 22, A::course_random);
+        if (const auto *league = frontend_experimental_league(state))
+            for (std::size_t i = 0; i < league->tracks.size(); ++i) {
+                const auto at = experimental_row(i);
+                add(league->tracks[i].name, at.x, at.y, at.width, at.height,
+                    static_cast<A>(static_cast<std::size_t>(A::experimental_track_1) + i),
+                    i == 0 ? K::list : K::hidden);
+                controls.back().tab_stop = i == 0;
+            }
     } else if (state.screen == S::exit_confirmation ||
                state.screen == S::savegame_lost_confirmation ||
                state.screen == S::binding_cancel_confirmation) {

@@ -206,6 +206,9 @@ enum class FrontendAction : std::uint8_t {
     stats_take_over,
     stats_take_over_yes,
     stats_take_over_no,
+    // The list of the Experimental League.
+    experimental_track_1,
+    experimental_track_30 = experimental_track_1 + 29,
 };
 
 inline constexpr std::size_t tour_sign_count = 16;

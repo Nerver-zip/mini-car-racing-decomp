@@ -1,9 +1,13 @@
 #include "screens.hpp"
 
+#include "mcr/app/experimental_league.hpp"
 #include "mcr/app/frontend_navigation.hpp"
 #include "mcr/app/frontend_tour.hpp"
 #include "mcr/formats/asphalt_duell_system_font.hpp"
 #include "mcr/simulation/time_trial_session.hpp"
+
+#include <algorithm>
+#include <string>
 
 namespace mcr::app::frontend::screens {
 
@@ -97,11 +101,90 @@ void compose_mode_options(Canvas &canvas, const FrontendComposeAssets &assets,
     }
 }
 
+namespace {
+
+// The Experimental League uses the plates of the screen for the record, and
+// the free part of it for the list of all tracks and a few words about one.
+void compose_experimental_league(Canvas &canvas, const FrontendComposeAssets &assets,
+                                 const FrontendNavigationState &state,
+                                 const ExperimentalLeague &league,
+                                 std::span<const FrontendWidget> widgets) {
+    constexpr std::uint16_t pale = 0xbdf7U, gold = 0xfe60U, grey = 0x9cd3U;
+    const auto &font = *assets.font;
+    const auto &fine = small(assets);
+    const auto chosen = std::min<std::size_t>(state.experimental.track, league.tracks.size() - 1U);
+    const auto &track = league.tracks[chosen];
+    const auto left = [&](std::string_view text, int x, int y, std::uint16_t color) {
+        canvas.text(fine, text, x + 1, y + 1, black);
+        canvas.text(fine, text, x, y, color);
+    };
+    canvas.label(font, league.name, {427, 64, 118, 18});
+    canvas.label(font, "Best Driver:", {37, 118, 96, 17});
+    canvas.label(font, "Best Time:", {37, 143, 96, 17});
+    const auto record = [&](std::size_t i) {
+        return i < state.experimental.records.size() ? state.experimental.records[i]
+                                                     : ExperimentalRecord{};
+    };
+    const auto best = record(chosen);
+    canvas.label(font, best.ticks > 0 ? best.driver : std::string{"---"}, {170, 118, 96, 17});
+    canvas.label(font,
+                 best.ticks > 0 ? simulation::format_original_race_time(best.ticks).data()
+                                : "--:--:--",
+                 {170, 143, 96, 17});
+
+    const bool focused = std::any_of(widgets.begin(), widgets.end(), [](const auto &widget) {
+        return widget.kind == FrontendWidgetKind::list && widget.focused;
+    });
+    for (std::size_t s = 0; s < league.series.size(); ++s) {
+        const auto head = experimental_heading(s);
+        const Rect box{head.x - 3, head.y - 2, head.width + 5,
+                       experimental_heading_height +
+                           experimental_row_height * static_cast<int>(experimental_series_size) +
+                           3};
+        canvas.darken(box, 2U, 2U, 2U);
+        left(league.series[s], head.x + 2, head.y,
+             s == chosen / experimental_series_size ? gold : pale);
+        canvas.fill({head.x, head.y + head.height - 2, head.width, 1}, 0x4208U);
+        for (std::size_t i = s * experimental_series_size;
+             i < std::min(league.tracks.size(), (s + 1U) * experimental_series_size); ++i) {
+            const auto row = experimental_row(i);
+            if (i == chosen) canvas.fill(row, focused ? 0xf800U : 0xa000U);
+            const auto time = record(i);
+            left((i < 9U ? "0" : "") + std::to_string(i + 1U), row.x + 2, row.y + 1, grey);
+            left(league.tracks[i].name, row.x + 20, row.y + 1, white);
+            if (time.ticks > 0) {
+                // Beside the name there is no room for minutes that are zero.
+                const auto text = simulation::format_original_race_time(time.ticks);
+                std::string_view shown(text.data());
+                shown.remove_prefix(std::min(shown.find_first_not_of("0:"), shown.size() - 4U));
+                left(shown, row.x + row.width - 3 - Canvas::text_width(fine, shown), row.y + 1,
+                     gold);
+            }
+        }
+    }
+
+    canvas.blit(assets.course_preview, 256, 128, 354, 87);
+    canvas.plate({354, 292, 256, 20});
+    canvas.label(font, track.name, {354, 293, 256, 18}, white, 1);
+    const Rect about{354, 316, 256, 20 + 14 * static_cast<int>(track.about.size())};
+    canvas.darken(about, 2U, 2U, 2U);
+    left(track.note, about.x + 8, about.y + 4, gold);
+    for (std::size_t i = 0; i < track.about.size(); ++i)
+        left(track.about[i], about.x + 8, about.y + 18 + 14 * static_cast<int>(i), white);
+}
+
+} // namespace
+
 void compose_course_selector(Canvas &canvas, const FrontendComposeAssets &assets,
-                             const FrontendNavigationState &state) {
+                             const FrontendNavigationState &state,
+                             std::span<const FrontendWidget> widgets) {
     const auto &font = *assets.font;
     // Template 0x7A.
     canvas.label(font, "Select a course", {380, 23, 253, 24});
+    if (const auto *league = frontend_experimental_league(state)) {
+        compose_experimental_league(canvas, assets, state, *league, widgets);
+        return;
+    }
     if (frontend_fun_course_selector(state)) {
         // String 0x150; the record captions are hidden and no record drawn.
         canvas.label(font, "Fun tracks", {427, 64, 118, 18});

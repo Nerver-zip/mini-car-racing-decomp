@@ -4,6 +4,7 @@
 #include "mcr/app/enhancements.hpp"
 #include "mcr/render/presentation.hpp"
 #include "mcr/render/sample_grid.hpp"
+#include "mcr/simulation/time_trial_session.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -43,6 +44,10 @@ struct Options {
     bool championship_course{};
     bool course_explicit{};
     std::size_t initial_course{canonical_course_resource};
+    // A course in the original's format that is not in the archive. Its number is
+    // initial_course, from experimental_course_base on.
+    std::optional<std::filesystem::path> course_file;
+    std::vector<simulation::RouteSeam> seams; // of that course
     std::size_t initial_model{canonical_vehicle_model};
     std::int32_t initial_variant{canonical_vehicle_variant};
     std::optional<std::filesystem::path> capture_path;

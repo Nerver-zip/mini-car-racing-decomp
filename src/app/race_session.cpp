@@ -1,6 +1,7 @@
 #include "championship_results.hpp"
 
 #include "mcr/app/championship_ending.hpp"
+#include "mcr/app/experimental_league.hpp"
 #include "mcr/app/frontend_navigation.hpp"
 #include "mcr/app/frontend_tour.hpp"
 #include "mcr/app/world_tour/opponents.hpp"
@@ -287,6 +288,15 @@ RaceLaunch RaceSession::prepare(const FrontendNavigationState &state) {
             state.fun_limit, 1U};
         record.fun_loadout = state.loadout;
         record.fun_equipment = fun_front_refill_state(state.loadout);
+    } else if (const auto *league = frontend_experimental_league(state)) {
+        const auto index =
+            std::min<std::size_t>(state.experimental.track, league->tracks.size() - 1U);
+        const auto &track = league->tracks[index];
+        race.course = experimental_course_base + index;
+        race.experimental = RaceLaunch::Experimental{track.course, track.laps, index, track.seams};
+        if (index < state.experimental.records.size() &&
+            state.experimental.records[index].ticks > 0)
+            record.best_ticks = state.experimental.records[index].ticks;
     } else if (state.course_record_ticks.at(race.course) > 0) {
         record.best_ticks = state.course_record_ticks.at(race.course);
     }
@@ -367,7 +377,13 @@ RaceReturn RaceSession::complete(FrontendNavigationState &state, RaceLaunch race
         return outcome;
     }
     const bool save = race.time_trial() && record.improved && record.best_ticks;
-    if (save) {
+    if (save && race.experimental) {
+        auto &records = state.experimental.records;
+        if (records.size() <= race.experimental->track)
+            records.resize(race.experimental->track + 1U);
+        records[race.experimental->track] = {*record.best_ticks,
+                                             state.driver_names.at(state.selected_driver_slot)};
+    } else if (save) {
         state.course_record_ticks.at(race.course) = *record.best_ticks;
         state.course_record_drivers.at(race.course) =
             state.driver_names.at(state.selected_driver_slot);

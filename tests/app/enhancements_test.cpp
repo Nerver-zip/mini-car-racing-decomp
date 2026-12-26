@@ -69,7 +69,7 @@ void matrix() {
     assert(resolve_enhancements(settings).effective == FeatureSet{});
     settings.experience = Experience::enhanced;
     settings.requested[Feature::gamepad] = false;
-    assert(resolve_enhancements(settings).effective == mask(0x7f0));
+    assert(resolve_enhancements(settings).effective == mask(0xff0));
     settings.requested[Feature::gamepad] = true;
     const auto frozen = resolve_enhancements(settings);
     settings.requested = {};
@@ -206,7 +206,7 @@ void progress(const fs::path &dir) {
         save_enhancements(dir, preferences);
         const auto current = resolve_enhancements(load_enhancements(dir).settings);
         assert(current.experience == experience &&
-               current.effective == mask(experience == Experience::enhanced ? 0x7f0 : 0));
+               current.effective == mask(experience == Experience::enhanced ? 0xff0 : 0));
         const bool first = experience == Experience::classic;
         const auto file = read_frontend_profile(game_profile(dir, current.experience));
         assert(file && file->bytes() == (first ? before : second));
