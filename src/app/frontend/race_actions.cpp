@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <iterator>
 
 namespace mcr::app::frontend {
 
@@ -22,13 +23,15 @@ std::uint32_t draw_course_random(FrontendNavigationState &state) noexcept {
 
 } // namespace
 
-// "<" and ">" walk through all tracks, "<<" and ">>" through the series. Before
-// the first series comes League G.
+// "<" and ">" walk through all tracks, "<<" and ">>" through the blocks of the
+// list. Before the first block comes League G.
 FrontendTransitionResult Navigation::experimental_league(const ExperimentalLeague &league) {
     auto &view = state.experimental;
     const auto count = league.tracks.size();
     const std::size_t current = std::min<std::size_t>(view.track, count - 1U);
-    const auto series = current / experimental_series_size;
+    const auto blocks = experimental_blocks(league);
+    const auto block =
+        std::ranges::find_if(blocks, [&](const auto &part) { return part.has(current); });
     std::size_t next = current;
     if (action >= FrontendAction::experimental_track_1 &&
         action <= FrontendAction::experimental_track_30) {
@@ -40,17 +43,17 @@ FrontendTransitionResult Navigation::experimental_league(const ExperimentalLeagu
         case FrontendAction::course_previous_stage: next = current > 0U ? current - 1U : 0U; break;
         case FrontendAction::course_next_stage: next = std::min(current + 1U, count - 1U); break;
         case FrontendAction::course_previous_league:
-            if (series == 0U) {
+            if (block == blocks.begin() || block == blocks.end()) {
                 view.open = false;
                 state.selected_course = frontend_course_count - frontend_courses_per_league;
                 ++state.course_preview_restarts;
                 return result(FrontendTransitionStatus::selection_updated);
             }
-            next = (series - 1U) * experimental_series_size;
+            next = std::prev(block)->first;
             break;
         case FrontendAction::course_next_league:
-            next = (series + 1U) * experimental_series_size;
-            if (next >= count) next = series * experimental_series_size;
+            if (block != blocks.end())
+                next = (std::next(block) == blocks.end() ? block : std::next(block))->first;
             break;
         case FrontendAction::course_random: next = draw_course_random(state) % count; break;
         case FrontendAction::confirm_selected_course:

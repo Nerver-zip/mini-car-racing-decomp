@@ -26,20 +26,23 @@ Tests: `experimental-league`, `league-extensions`.
 ## league.json
 
 ```json
-{"name": "Experimental", "series": [{"name": "Grand Tour", "tracks": [
+{"name": "Off the Road", "series": [{"name": "Off the Road", "tracks": [
   {"id": "saltwind", "name": "Saltwind Causeway", "note": "Harbour islands - Easy",
    "about": ["Up to five lines of text."], "laps": 1,
    "route": [[0.61, 0.72], [0.60, 0.72]],
    "seams": [[0, 0, 1, 0, 3, -5.8, 5.8, -3]]}]}]}
 ```
 
-- A series has exactly 5 tracks, the league at most 30.
+- A series is a heading in the game's list with the tracks below it. There may be one or several, of any
+  size but not empty. The league has at most 30 tracks, and the list must fit in two columns of 19 rows,
+  headings included. The studio writes one series.
 - `id`: small letters, digits and hyphens, at most 32, unique. It is permanent, because
   the records use it. It also names the two files.
 - Text is printable ASCII: `name` up to 24 characters, `note` up to 48, a line of `about` up to 64.
 - `route`: the way of the race on the preview from (0, 0) to (1, 1), for the moving light.
 - `seams`, optional: x and y of two points, a height, and a move. A car that crosses from
-  the right of the first-to-second line to its left, within 0.8 of the height, is moved.
+  the right of the first-to-second line to its left, within 0.8 of the height, is moved. No
+  track uses one now.
 
 A package with an error is not used. The game reports it in its log and tries the
 next older one.

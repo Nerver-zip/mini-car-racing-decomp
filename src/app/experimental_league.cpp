@@ -43,10 +43,9 @@ ExperimentalLeague read(const std::filesystem::path &package, const Json &json) 
     league.name = line(json.at("name"), 24);
     std::set<std::string> ids;
     for (const auto &series : json.at("series")) {
-        league.series.push_back(line(series.at("name"), 24));
         const auto &tracks = series.at("tracks");
-        if (tracks.size() != experimental_series_size)
-            throw std::runtime_error("league.json has a series of the wrong size");
+        if (tracks.empty()) throw std::runtime_error("league.json has a series without tracks");
+        league.series.push_back({line(series.at("name"), 24), league.tracks.size(), tracks.size()});
         for (const auto &entry : tracks) {
             ExperimentalTrack track;
             track.id = line(entry.at("id"), 32);
@@ -76,6 +75,8 @@ ExperimentalLeague read(const std::filesystem::path &package, const Json &json) 
     }
     if (league.tracks.empty() || league.tracks.size() > experimental_track_limit)
         throw std::runtime_error("league.json has the wrong number of tracks");
+    if (experimental_blocks(league).empty())
+        throw std::runtime_error("league.json has more series than the list can show");
     return league;
 }
 

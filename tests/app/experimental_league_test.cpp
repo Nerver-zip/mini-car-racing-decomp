@@ -11,8 +11,10 @@
 #include <fstream>
 #include <functional>
 #include <iostream>
+#include <numeric>
 #include <set>
 #include <string>
+#include <vector>
 
 namespace fs = std::filesystem;
 using namespace mcr::app;
@@ -35,13 +37,18 @@ void write(const fs::path &file, const std::string &text) {
 
 std::string id_of(int track) { return "track-" + std::to_string(track); }
 
-std::string league_text(int series) {
+// A league with series of these sizes; tracks are numbered from 1 through all.
+using Sizes = std::vector<int>;
+const Sizes one_list{21}, six_series{5, 5, 5, 5, 5, 5};
+
+std::string league_text(const Sizes &sizes) {
     std::string text = R"({"name": "Test League", "series": [)";
-    for (int s = 0; s < series; ++s) {
+    int n = 0;
+    for (std::size_t s = 0; s < sizes.size(); ++s) {
         text += (s ? "," : "") + std::string(R"({"name": "Series )") + std::to_string(s + 1) +
                 R"(", "tracks": [)";
-        for (int t = 0; t < 5; ++t) {
-            const int n = s * 5 + t + 1;
+        for (int t = 0; t < sizes[s]; ++t) {
+            ++n;
             text += (t ? "," : "") + std::string(R"({"id": ")") + id_of(n) +
                     R"(", "name": "Track )" + std::to_string(n) +
                     R"(", "note": "A note", "about": ["One line."], "laps": )" +
@@ -54,13 +61,13 @@ std::string league_text(int series) {
     return text + "]}";
 }
 
-void package(const fs::path &folder, int series, const std::string &version = "1.0.0") {
+void package(const fs::path &folder, const Sizes &sizes, const std::string &version = "1.0.0") {
     write(
         folder / "manifest.json",
         R"({"format": 1, "component": "assets", "name": "experimental-league", "layout": 1, "title": "Tracks", "version": ")" +
             version + R"(", "files": []})");
-    write(folder / "league.json", league_text(series));
-    for (int n = 1; n <= series * 5; ++n)
+    write(folder / "league.json", league_text(sizes));
+    for (int n = 1; n <= std::accumulate(sizes.begin(), sizes.end(), 0); ++n)
         write(folder / (id_of(n) + ".course"), "x"), write(folder / (id_of(n) + ".rgb565"), "x");
 }
 
@@ -78,13 +85,13 @@ void reading(const fs::path &root) {
     check(!find_experimental_league(root / "nothing", problem) && problem.empty(),
           "no package is no problem");
     const auto good = root / "assets" / "experimental-league" / "1.0.0";
-    package(good, 6);
+    package(good, one_list);
     const auto league = find_experimental_league(root / "assets", problem);
     check(league && problem.empty(), "the package is found");
     if (!league) return;
-    check(league->name == "Test League" && league->series.size() == 6 &&
-              league->tracks.size() == 30,
-          "30 tracks in six series");
+    check(league->name == "Test League" && league->series.size() == 1 &&
+              league->tracks.size() == 21 && league->series[0].count == 21,
+          "21 tracks in one list");
     check(league->tracks[3].seams.size() == 1 && league->tracks[3].seams[0].move[0] == -2.F &&
               league->tracks[4].seams.empty(),
           "seams");
@@ -93,7 +100,7 @@ void reading(const fs::path &root) {
           "a track");
 
     // A newer package that does not work leaves the older one in use.
-    package(root / "assets" / "experimental-league" / "1.1.0", 6, "1.1.0");
+    package(root / "assets" / "experimental-league" / "1.1.0", one_list, "1.1.0");
     fs::remove(root / "assets" / "experimental-league" / "1.1.0" / "track-9.course");
     const auto older = find_experimental_league(root / "assets", problem);
     check(older && older->tracks[0].course == good / "track-1.course" && !problem.empty(),
@@ -101,8 +108,8 @@ void reading(const fs::path &root) {
 
     const auto bad = root / "bad";
     const auto with = [&](const std::string &from, const std::string &to) {
-        package(bad, 6);
-        auto text = league_text(6);
+        package(bad, one_list);
+        auto text = league_text(one_list);
         const auto at = text.find(from);
         check(at != std::string::npos, "the test changes something");
         write(bad / "league.json", text.replace(at, from.size(), to));
@@ -116,8 +123,17 @@ void reading(const fs::path &root) {
     check(with("Series 1", ""), "a series without a name");
     check(with("[[0, 0, 1, 0, 0.5, -2, 2, -1]]", "[[0, 0]]"), "half a seam");
     check(with("{\"name\": \"Test", "{\"name\": Test"), "broken JSON");
-    package(bad, 7);
-    check(refused(bad), "more tracks than the menu shows");
+    for (const Sizes &sizes :
+         {Sizes{31}, Sizes{5, 5, 5, 5, 5, 5, 5}, Sizes{5, 0, 5}, Sizes{}, Sizes(20, 1)}) {
+        package(bad, sizes);
+        check(refused(bad), "more than the menu shows, or nothing to show");
+    }
+    package(bad, {3, 11, 1, 6});
+    const auto uneven = read_experimental_league(bad);
+    check(uneven.series.size() == 4 && uneven.tracks.size() == 21 && uneven.series[2].first == 14 &&
+              uneven.series_of(13) == "Series 2" && uneven.series_of(14) == "Series 3" &&
+              uneven.series_of(20) == "Series 4" && uneven.series_of(21).empty(),
+          "series of any size");
     check(read_experimental_picture(good / "track-1.rgb565").empty(),
           "a picture of the wrong size");
     write(good / "track-1.rgb565", std::string(2U * 1024U * 512U, '\x21'));
@@ -134,25 +150,25 @@ void records(const fs::path &root) {
           "a file beside the profile");
     std::vector<ExperimentalRecord> records;
     ExperimentalRecords store(file);
-    check(store.load(league, records) && records.size() == 30 && records[0].ticks == 0,
+    check(store.load(league, records) && records.size() == 21 && records[0].ticks == 0,
           "no records yet");
     store.save(league, records);
     check(!fs::exists(file), "nothing to keep, nothing written");
-    records[4] = {2345, "Zo\xEB"}, records[29] = {999, "Pilot"};
+    records[4] = {2345, "Zo\xEB"}, records[20] = {999, "Pilot"};
     store.save(league, records);
 
-    // The next start, with a league that has lost its last series.
+    // The next start, with a league that has lost its last tracks.
     auto smaller = league;
-    smaller.tracks.resize(25), smaller.series.resize(5);
+    smaller.tracks.resize(15), smaller.series[0].count = 15;
     std::vector<ExperimentalRecord> again;
     ExperimentalRecords second(file);
-    check(second.load(smaller, again) && again.size() == 25 && again[4].ticks == 2345 &&
+    check(second.load(smaller, again) && again.size() == 15 && again[4].ticks == 2345 &&
               again[4].driver == "Zo\xEB",
           "records come back");
     again[0] = {500, "Pilot"};
     second.save(smaller, again);
     ExperimentalRecords third(file);
-    check(third.load(league, records) && records[29].ticks == 999 && records[0].ticks == 500,
+    check(third.load(league, records) && records[20].ticks == 999 && records[0].ticks == 500,
           "records of absent tracks are kept");
     auto moved = league;
     std::swap(moved.tracks[0], moved.tracks[9]);
@@ -165,7 +181,7 @@ void records(const fs::path &root) {
           R"({"schema": 1, "records": {"track-1": {"ticks": -5, "driver": []}}})"}) {
         write(file, text);
         ExperimentalRecords other(file);
-        check(!other.load(league, records) && records.size() == 30 && records[0].ticks == 0,
+        check(!other.load(league, records) && records.size() == 21 && records[0].ticks == 0,
               "a file that cannot be used");
         records[0] = {1, "x"};
         other.save(league, records);
@@ -182,7 +198,8 @@ FrontendNavigationState at_selector(std::shared_ptr<const ExperimentalLeague> le
     state.screen = S::course_selector;
     state.selected_course = 0;
     state.experimental.league = std::move(league);
-    state.experimental.records.resize(30);
+    state.experimental.records.resize(
+        state.experimental.league ? state.experimental.league->tracks.size() : 0);
     return state;
 }
 void press(FrontendNavigationState &state, A action, int times = 1) {
@@ -190,6 +207,8 @@ void press(FrontendNavigationState &state, A action, int times = 1) {
 }
 
 void menu(const std::shared_ptr<const ExperimentalLeague> &league) {
+    const int count = static_cast<int>(league->tracks.size());
+    const auto blocks = experimental_blocks(*league);
     auto state = at_selector(league);
     press(state, A::course_next_league, 6);
     check(!state.experimental.open && state.selected_course == 30, "League G comes first");
@@ -199,21 +218,29 @@ void menu(const std::shared_ptr<const ExperimentalLeague> &league) {
     std::set<int> seen;
     for (int i = 0; i < 40; ++i)
         seen.insert(state.experimental.track), press(state, A::course_next_stage);
-    check(seen.size() == 30 && state.experimental.track == 29,
-          "the arrows reach all 30, nothing is locked");
+    check(static_cast<int>(seen.size()) == count && state.experimental.track == count - 1,
+          "the arrows reach all tracks, nothing is locked");
     press(state, A::course_next_league);
-    check(state.experimental.track == 25 || state.experimental.track == 29,
-          "the last series is the end");
-    press(state, A::course_previous_league, 2);
-    check(state.experimental.open && state.experimental.track % 5 == 0, "series by series");
-    for (int i = 0; i < 30; ++i) {
+    check(state.experimental.track == blocks.back().first, "the last block is the end");
+    for (std::size_t i = blocks.size(); i-- > 1;) {
+        press(state, A::course_previous_league);
+        check(state.experimental.open && state.experimental.track == blocks[i - 1].first,
+              "block by block");
+    }
+    for (std::size_t i = 1; i < blocks.size(); ++i) {
+        press(state, A::course_next_league);
+        check(state.experimental.track == blocks[i].first, "and forward again");
+    }
+    for (int i = 0; i < count; ++i) {
         press(state, static_cast<A>(static_cast<int>(A::experimental_track_1) + i));
         check(state.experimental.track == i, "a click on a name");
     }
+    press(state, A::experimental_track_30);
+    check(state.experimental.track == (count == 30 ? 29 : count - 1), "no track, no choice");
     std::set<int> drawn;
     for (int i = 0; i < 400; ++i)
         press(state, A::course_random), drawn.insert(state.experimental.track);
-    check(drawn.size() > 25, "Random draws from all");
+    check(static_cast<int>(drawn.size()) == count, "Random draws from all");
     press(state, A::experimental_track_1);
     press(state, A::course_previous_league);
     check(!state.experimental.open && state.selected_course == 30, "back to League G");
@@ -283,17 +310,42 @@ void race(const std::shared_ptr<const ExperimentalLeague> &league) {
     (void)session.complete(state, std::move(original), RaceExit::cancelled);
 }
 
-void layout() {
-    for (std::size_t a = 0; a < 30; ++a) {
-        const auto r = experimental_row(a);
-        check(r.x >= 0 && r.x + r.width <= 348 && r.y >= 0 && r.y + r.height <= 440,
-              "a row on the left part of the page");
-        for (std::size_t b = 0; b < a; ++b) {
-            const auto q = experimental_row(b);
-            check(r.x >= q.x + q.width || q.x >= r.x + r.width || r.y >= q.y + q.height ||
-                      q.y >= r.y + r.height,
-                  "rows do not overlap");
+void layout(const fs::path &root) {
+    for (const Sizes &sizes : {one_list, six_series, Sizes{30}, Sizes{1}, Sizes{3, 11, 1, 6},
+                               Sizes{12, 12}, Sizes{20, 1}, Sizes(12, 2)}) {
+        fs::remove_all(root / "list");
+        package(root / "list", sizes);
+        const auto league = read_experimental_league(root / "list");
+        const auto blocks = experimental_blocks(league);
+        std::vector<mcr::render::FrontendRect> all;
+        std::size_t next = 0;
+        for (const auto &block : blocks) {
+            check(block.first == next && block.count > 0, "every track once, in order");
+            next += block.count;
+            check(block.has(block.first) && !block.has(next), "the tracks of a block");
+            all.push_back(block.heading);
+            for (std::size_t i = block.first; i < next; ++i) all.push_back(block.row(i));
         }
+        check(next == league.tracks.size(), "all tracks are in the list");
+        for (std::size_t a = 0; a < all.size(); ++a) {
+            const auto &r = all[a];
+            check(r.x >= 0 && r.x + r.width <= 348 && r.y >= 168 && r.y + r.height <= 440,
+                  "a row on the left part of the page");
+            for (std::size_t b = 0; b < a; ++b) {
+                const auto &q = all[b];
+                check(r.x >= q.x + q.width || q.x >= r.x + r.width || r.y >= q.y + q.height ||
+                          q.y >= r.y + r.height,
+                      "rows do not overlap");
+            }
+        }
+        if (sizes == one_list)
+            check(blocks.size() == 2 && blocks[0].count - blocks[1].count <= 1 &&
+                      blocks[0].heading.y == blocks[1].heading.y,
+                  "one long list fills both columns evenly");
+        if (sizes == six_series)
+            check(blocks.size() == 6 && blocks[3].heading.y == blocks[0].heading.y &&
+                      blocks[3].heading.x > blocks[0].heading.x,
+                  "a series stays in one column where it can");
     }
 }
 
@@ -307,7 +359,9 @@ int main() {
         reading(root), records(root);
         const auto league = std::make_shared<const ExperimentalLeague>(
             read_experimental_league(root / "assets" / "experimental-league" / "1.0.0"));
-        menu(league), race(league), layout();
+        menu(league), race(league), layout(root);
+        package(root / "six", six_series);
+        menu(std::make_shared<const ExperimentalLeague>(read_experimental_league(root / "six")));
     } catch (const std::exception &error) {
         check(false, error.what());
     }

@@ -83,8 +83,7 @@ void Menu::report_review_menu() {
         const auto &t = league->tracks[state.experimental.track];
         info.track_id = t.id;
         info.track_name = t.name;
-        const std::size_t sidx = state.experimental.track / experimental_series_size;
-        if (sidx < league->series.size()) info.series_name = league->series[sidx];
+        info.series_name = league->series_of(state.experimental.track);
     }
     info.selected_model = state.selected_vehicle;
     info.selected_variant = state.player_emblems[0];

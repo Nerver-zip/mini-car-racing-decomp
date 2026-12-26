@@ -9,19 +9,19 @@
 namespace studio {
 
 struct Entry {
-    int number{};
+    int number{}; // of the source file; players never see it
     std::string id, name, theme, concept_;
     int difficulty{}; // 1 easy to 5 hard
     std::string features;
     void (*layout)(Work &){}; // roads and rules
     void (*dress)(Work &){}; // everything that is seen
 };
-const std::vector<Entry> &catalogue(); // by number; five for each series
+const std::vector<Entry> &catalogue(); // by number, which may have gaps
 // Puts a track in the catalogue: `const Register add{{...}};` in its own file.
 struct Register {
     explicit Register(Entry entry);
 };
-const char *series_name(std::size_t series);
+inline constexpr const char *league_name = "Off the Road";
 
 // Places by where they are in the picture: u to the right, v away from the
 // viewer, both in world units.

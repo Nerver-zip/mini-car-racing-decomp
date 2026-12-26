@@ -135,19 +135,17 @@ void compose_experimental_league(Canvas &canvas, const FrontendComposeAssets &as
     const bool focused = std::any_of(widgets.begin(), widgets.end(), [](const auto &widget) {
         return widget.kind == FrontendWidgetKind::list && widget.focused;
     });
-    for (std::size_t s = 0; s < league.series.size(); ++s) {
-        const auto head = experimental_heading(s);
-        const Rect box{head.x - 3, head.y - 2, head.width + 5,
-                       experimental_heading_height +
-                           experimental_row_height * static_cast<int>(experimental_series_size) +
-                           3};
-        canvas.darken(box, 2U, 2U, 2U);
-        left(league.series[s], head.x + 2, head.y,
-             s == chosen / experimental_series_size ? gold : pale);
+    for (const auto &block : experimental_blocks(league)) {
+        const auto &head = block.heading;
+        const auto &series = league.series[block.series];
+        canvas.darken({head.x - 3, head.y - 2, head.width + 5,
+                       experimental_row_height * static_cast<int>(block.count + 1U) + 3},
+                      2U, 2U, 2U);
+        if (block.first == series.first)
+            left(series.name, head.x + 2, head.y, block.has(chosen) ? gold : pale);
         canvas.fill({head.x, head.y + head.height - 2, head.width, 1}, 0x4208U);
-        for (std::size_t i = s * experimental_series_size;
-             i < std::min(league.tracks.size(), (s + 1U) * experimental_series_size); ++i) {
-            const auto row = experimental_row(i);
+        for (std::size_t i = block.first; i < block.first + block.count; ++i) {
+            const auto row = block.row(i);
             if (i == chosen) canvas.fill(row, focused ? 0xf800U : 0xa000U);
             const auto time = record(i);
             left((i < 9U ? "0" : "") + std::to_string(i + 1U), row.x + 2, row.y + 1, grey);

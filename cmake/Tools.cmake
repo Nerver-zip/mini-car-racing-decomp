@@ -40,7 +40,7 @@ mcr_enable_warnings(mcr_world_tour_lab)
 # The Track Studio makes the courses of the Experimental League from code alone:
 #   cmake --build DIR --target experimental-league
 # renders those whose sources have changed and puts the asset package beside
-# the game of this build. All 30 take a while; see docs/TRACK-STUDIO.md.
+# the game of this build. All of them take a while; see docs/TRACK-STUDIO.md.
 set(MCR_TRACK_SAMPLES 12 CACHE STRING "Eye rays for each pixel of the Experimental League's pictures")
 set(mcr_league_version 0.1.0)
 file(GLOB mcr_studio_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tools/track_studio/*.[ch]pp")

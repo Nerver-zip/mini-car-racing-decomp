@@ -293,11 +293,13 @@ RaceLaunch RaceSession::prepare(const FrontendNavigationState &state) {
             std::min<std::size_t>(state.experimental.track, league->tracks.size() - 1U);
         const auto &track = league->tracks[index];
         race.course = experimental_course_base + index;
-        const std::size_t series_index = index / experimental_series_size;
-        const std::string series_name =
-            series_index < league->series.size() ? league->series[series_index] : std::string{};
-        race.experimental = RaceLaunch::Experimental{
-            track.course, track.laps, index, track.seams, track.id, track.name, series_name};
+        race.experimental = RaceLaunch::Experimental{track.course,
+                                                     track.laps,
+                                                     index,
+                                                     track.seams,
+                                                     track.id,
+                                                     track.name,
+                                                     league->series_of(index)};
         if (index < state.experimental.records.size() &&
             state.experimental.records[index].ticks > 0)
             record.best_ticks = state.experimental.records[index].ticks;

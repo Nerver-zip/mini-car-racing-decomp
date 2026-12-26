@@ -21,10 +21,4 @@ Register::Register(Entry entry) {
 
 const std::vector<Entry> &catalogue() { return entries(); }
 
-const char *series_name(std::size_t series) {
-    constexpr std::array names{"Grand Tour",  "Small World", "Heavy Industry",
-                               "Wild Places", "City Lights", "Beyond"};
-    return names.at(series);
-}
-
 } // namespace studio

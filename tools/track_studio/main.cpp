@@ -346,14 +346,14 @@ void package(const std::filesystem::path &from, const std::filesystem::path &to,
              const std::filesystem::path &license) {
     namespace fs = std::filesystem;
     fs::create_directories(to);
-    std::string league = "{\"name\": \"Experimental\", \"series\": [";
+    // One list of all tracks. The game would also take several series.
+    const std::string title = league_name;
+    std::string league =
+        "{\"name\": \"" + title + "\", \"series\": [\n {\"name\": \"" + title + "\", \"tracks\": [";
     std::vector<fs::path> files;
     const auto &tracks = catalogue();
     for (std::size_t i = 0; i < tracks.size(); ++i) {
-        if (i % 5 == 0)
-            league += std::string(i ? "]}, " : "") + "\n {\"name\": \"" + series_name(i / 5) +
-                      "\", \"tracks\": [";
-        league += (i % 5 ? ",\n  " : "\n  ") + text_of(from / (tracks[i].id + ".json"));
+        league += (i ? ",\n  " : "\n  ") + text_of(from / (tracks[i].id + ".json"));
         for (const char *kind : {".course", ".rgb565"}) {
             const auto name = tracks[i].id + kind;
             fs::copy_file(from / name, to / name, fs::copy_options::overwrite_existing);
@@ -365,6 +365,14 @@ void package(const std::filesystem::path &from, const std::filesystem::path &to,
     fs::copy_file(license, to / "LICENSE.txt", fs::copy_options::overwrite_existing);
     files.emplace_back("league.json"), files.emplace_back("LICENSE.txt");
     std::sort(files.begin(), files.end());
+    // Tracks that have left the catalogue since the last run.
+    std::vector<fs::path> old;
+    for (const auto &entry : fs::directory_iterator(to))
+        if (const auto kind = entry.path().extension();
+            (kind == ".course" || kind == ".rgb565") &&
+            !std::ranges::binary_search(files, entry.path().filename()))
+            old.push_back(entry.path());
+    for (const auto &path : old) fs::remove(path);
     std::string manifest = "{\n  \"component\": \"assets\",\n  \"files\": [";
     for (std::size_t i = 0; i < files.size(); ++i) {
         const auto text = text_of(to / files[i]);
@@ -375,8 +383,8 @@ void package(const std::filesystem::path &from, const std::filesystem::path &to,
     }
     manifest +=
         "\n  ],\n  \"format\": 1,\n  \"layout\": 1,\n  \"name\": \"experimental-league\",\n  "
-        "\"title\": \"Experimental League\",\n  \"version\": \"" +
-        to.filename().string() + "\"\n}\n";
+        "\"title\": \"" +
+        title + "\",\n  \"version\": \"" + to.filename().string() + "\"\n}\n";
     save(to / "manifest.json", std::vector<char>(manifest.begin(), manifest.end()));
 }
 
@@ -443,10 +451,9 @@ int run(int argc, char **argv) {
                           e.number, e.difficulty, t.laps, static_cast<double>(once),
                           static_cast<double>(high - low), t.branches.size() + 1, t.required);
             text += (text.empty() ? "[\n {" : ",\n {") + std::string(numbers) + ", \"id\": \"" +
-                    e.id + "\", \"name\": \"" + e.name + "\", \"series\": \"" +
-                    series_name(static_cast<std::size_t>(e.number - 1) / 5) + "\", \"theme\": \"" +
-                    e.theme + "\", \"concept\": \"" + e.concept_ + "\", \"features\": \"" +
-                    e.features + "\"}";
+                    e.id + "\", \"name\": \"" + e.name + "\", \"theme\": \"" + e.theme +
+                    "\", \"concept\": \"" + e.concept_ + "\", \"features\": \"" + e.features +
+                    "\"}";
         }
         std::puts((text + "\n]").c_str());
         return 0;

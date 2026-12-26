@@ -90,8 +90,8 @@ inline constexpr std::array feature_definitions{
                       "See \"Illegal Shortcut!\" when a shortcut does not count and you should go "
                       "back.",
                       std::nullopt, true},
-    FeatureDefinition{Feature::experimental_league, "experimental-league", "Experimental League",
-                      "Race 30 new tracks in the Time Trial, after League G.", std::nullopt, true},
+    FeatureDefinition{Feature::experimental_league, "experimental-league", "Off the Road",
+                      "Race 21 new tracks in the Time Trial, after League G.", std::nullopt, true},
 };
 
 // The picture of an Enhanced session. Classic never uses any of it.
