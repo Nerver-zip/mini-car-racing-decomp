@@ -195,18 +195,6 @@ void put_grid(Bytes &out, int dim, float extent, std::size_t items, const Bounds
 
 float map_scale(const Track &track) { return 77.5F / track.extent; }
 
-// The way that a seam moves a car: a dotted line on the small map.
-bool on_seam(const Track &track, P2 p) {
-    for (const auto &seam : track.seams) {
-        const P2 from = (seam.a + seam.b) * .5F, way{seam.move.x, seam.move.y}, out = p - from;
-        const float whole = std::hypot(way.x, way.y),
-                    along = (out.x * way.x + out.y * way.y) / whole;
-        const float aside = std::abs(out.x * way.y - out.y * way.x) / whole;
-        if (aside < .16F && along > 0 && along < whole && std::fmod(along, .9F) < .45F) return true;
-    }
-    return false;
-}
-
 std::vector<std::byte> small_map(const Track &track) {
     constexpr int size = 155, fine = 4;
     const float scale = map_scale(track);
@@ -224,7 +212,7 @@ std::vector<std::byte> small_map(const Track &track) {
                     scale;
                 const float c = std::sqrt(.5F);
                 const P2 p{mx * c - my * c, mx * c + my * c};
-                many += !track.floors(p).empty() || on_seam(track, p);
+                many += !track.floors(p).empty();
             }
             cover[static_cast<std::size_t>(y * size + x)] =
                 static_cast<float>(many) / (fine * fine);
@@ -245,8 +233,9 @@ std::vector<std::byte> small_map(const Track &track) {
             int run = 1;
             while (x + run < size && run < 32 && level(x + run) == value) ++run;
             if (value > 0) {
+                // How much of the pixel is road, in eighths; 0 stands for all of it.
                 out.put(static_cast<std::uint8_t>(x));
-                out.put(static_cast<std::uint8_t>((8 - value) << 5 | (run - 1)));
+                out.put(static_cast<std::uint8_t>((value & 7) << 5 | (run - 1)));
             }
             x += run;
         }
@@ -284,6 +273,9 @@ Cover find_cover(const Scene &scene, const Tracer &tracer, const Track &track, c
         const float w = 1 - u - v;
         return !m.hole(a.p * w + b.p * u + c.p * v, a.t * w + b.t * u + c.t * v);
     };
+    std::array<V, 8> reaches; // to the sides, up and down on the picture; low and high
+    for (std::size_t i = 0; i < reaches.size(); ++i)
+        reaches[i] = {i & 1U ? .11F : -.11F, i & 2U ? .11F : -.11F, i & 4U ? .13F : 0.F};
     std::atomic<int> conflicts{0};
     parallel(coverage.height, [&](int row) {
         for (int column = 0; column < coverage.width; ++column) {
@@ -305,21 +297,37 @@ Cover find_cover(const Scene &scene, const Tracer &tracer, const Track &track, c
                                 near[level] = s.distance,
                                 ground[level] = low.o + low.d * s.distance;
                         }
-                    if (near[0] > 1e8F && near[1] > 1e8F) continue;
+                    // A car reaches over the edge of its road, by half its width and its
+                    // height. Its wheels there are behind the barrier on the viewer's side.
+                    // Its roof is in front of the one on the other side, so for that only
+                    // what stands well before the car counts, such as a bridge.
+                    std::array<float, 2> edge{1e9F, 1e9F};
+                    for (std::size_t level = 0; level < 2; ++level)
+                        if (near[level] > 1e8F)
+                            for (const V &reach : reaches) {
+                                const auto s = floors[level].first({ray.o - reach, ray.d}, 0, 1e9F);
+                                const float before = reach.z > 0 ? .3F : .08F;
+                                if (s.any())
+                                    edge[level] = std::min(edge[level], s.distance - before);
+                            }
+                    if (std::min({near[0], near[1], edge[0], edge[1]}) > 1e8F) continue;
                     const auto seen = tracer.first(ray, 0, 1e9F, &solid);
                     // The road itself lies behind the car, by up to its height.
                     const auto hidden = [&](std::size_t level) {
-                        return near[level] < 1e8F && seen.distance < near[level] - .03F;
+                        return near[level] < 1e8F
+                                   ? seen.distance < near[level] - .03F
+                                   : edge[level] < 1e8F && seen.distance < edge[level];
                     };
                     int code = 0;
                     if (hidden(1)) {
                         code = 4;
-                        if (near[0] < 1e8F && !hidden(0)) ++conflicts, code = 0;
+                        // Beside the bridge that is only the road going on, not a fault.
+                        if (near[0] < 1e8F && !hidden(0)) conflicts += near[1] < 1e8F, code = 0;
                     } else if (hidden(0)) {
                         code = 2;
                     }
                     const std::size_t top = near[1] < near[0] ? 1 : 0;
-                    if (!hidden(top) && luminance(scene.sky.sun_color) > .3F) {
+                    if (near[top] < 1e8F && !hidden(top) && luminance(scene.sky.sun_color) > .3F) {
                         const V start = ground[top] + V{0, 0, .05F};
                         if (tracer.blocked({start, scene.sky.sun}, 1e-3F, 1e9F, &solid)) code |= 1;
                     }
@@ -418,15 +426,15 @@ std::vector<std::byte> write_course(const CourseParts &parts) {
             for (int y = 0; y < 32; ++y)
                 for (int x = 0; x < 32;) {
                     const int code = code_at(cx * 32 + x, cy * 32 + y);
-                    int end = x;
-                    while (end + 1 < 32 && code_at(cx * 32 + end + 1, cy * 32 + y) == code) ++end;
+                    int end = x + 1; // the first pixel after the run, 32 at the edge of the square
+                    while (end < 32 && code_at(cx * 32 + end, cy * 32 + y) == code) ++end;
                     if (code) {
                         out.put(static_cast<std::uint8_t>(y));
                         out.put(static_cast<std::uint8_t>(x | code << 5));
                         last = out.size();
                         out.put(static_cast<std::uint8_t>(end));
                     }
-                    x = end + 1;
+                    x = end;
                 }
             out.data[last] |= std::byte{0x80};
         }
@@ -473,7 +481,9 @@ std::vector<std::byte> write_course(const CourseParts &parts) {
     out.u32(static_cast<std::size_t>(parts.shadow_color)),
         out.u32(static_cast<std::size_t>(track.theme));
     out.align();
-    constexpr int dim = 32;
+    // Small cells: one query of the game returns at most 400 faces, and roads
+    // that bend and climb consist of many.
+    constexpr int dim = 128;
     out.u32(0x7202), out.u32(dim), out.f32(2 * track.extent / dim), out.f32(track.extent);
     out.u32(track.vertices.size());
     for (const V p : track.vertices) out.vec(p);

@@ -1,10 +1,13 @@
 // The Track Studio without any track of the league and without game data: a
 // small course with a bridge goes through the writer and the game's decoders,
-// and a car stands on both of its roads.
+// and a car stands on both of its roads and is hidden below the bridge.
 #include "check.hpp"
+#include "screen.hpp"
 #include "tracer.hpp"
 
 #include "mcr/formats/asphalt_duell_course.hpp"
+#include "mcr/formats/asphalt_duell_minimap.hpp"
+#include "mcr/hd/course_art.hpp"
 #include "mcr/simulation/original_physics.hpp"
 
 #include <cmath>
@@ -28,7 +31,8 @@ void paths() {
     const auto square =
         Path::corners({{0, 0, 0, 1, 1}, {8, 0, 0, 1, 1}, {8, 8, 1, 1, 1}, {0, 8, 0, 1, 1}}, true);
     // Four sides of 8 lose two radii each and gain a quarter of a circle.
-    check(near(square.length(), 32 - 8 + 2 * pi, .1F), "a square with round corners has its length");
+    check(near(square.length(), 32 - 8 + 2 * pi, .1F),
+          "a square with round corners has its length");
     check(near(square.nearest({4, .3F}).side, .3F), "left of the way is positive");
     check(near(square.nearest({4, .3F}).distance, .3F), "the distance to the way");
     Along gap;
@@ -44,6 +48,125 @@ void rays() {
     const auto down = tracer.first({{0, 0, 5}, {0, 0, -1}}, 0, 100);
     check(down.any() && near(down.distance, 4), "a ray meets the top of a box");
     check(!tracer.blocked({{3, 0, 5}, {0, 0, -1}}, 0, 100), "a ray passes beside it");
+}
+
+// How much sharper than a plane a road falls away anywhere: what lifts a car.
+float sharpest_crest(const Path &path) {
+    float crest = 0;
+    for (float s = .2F; s < path.length() - .2F; s += .05F) {
+        const auto p = path.at(s);
+        crest = std::max(crest,
+                         (path.at(s - .1F).climb - path.at(s + .1F).climb) / .2F + p.bend * p.bank);
+    }
+    return crest;
+}
+
+void grades() {
+    // A hill road with steps in its heights and a bend at the top.
+    const std::vector<Knot> hill{{0, 0, 0, 1, 0},   {4, 0, .1F, 1, 0}, {5, 0, .7F, 1, 0},
+                                 {8, 1, .8F, 1, 0}, {9, 4, .3F, 1, 0}, {8, 7, .2F, 1, 0},
+                                 {4, 8, 0, 1, 0},   {0, 8, 0, 1, 0}};
+    const Path drawn = Path::smooth(hill, false), even = drawn.graded();
+    check(sharpest_crest(even) < .5F * sharpest_crest(drawn) && sharpest_crest(even) < .1F,
+          "a graded road has no crest that lifts a car");
+    check(near(drawn.at(9).p.x, even.at(9).p.x, .05F), "its course over the land stays");
+    const Path held = drawn.graded({.keep = {{{5, 0}, .6F}}});
+    const float jump = drawn.where({5, 0});
+    check(near(held.at(jump).p.z, drawn.at(jump).p.z, .01F), "a place to keep keeps its height");
+    const Path floored = drawn.graded({.floor = 0});
+    bool above = true;
+    for (float s = 0; s < floored.length(); s += .1F) above &= floored.at(s).p.z > -.002F;
+    check(above, "a road never sinks below its floor");
+}
+
+// A yard with four blocks in it, as one surface.
+void yard() {
+    const auto box = [](float x, float y, float half) {
+        return std::vector<P2>{
+            {x - half, y - half}, {x + half, y - half}, {x + half, y + half}, {x - half, y + half}};
+    };
+    Track track;
+    track.extent = 8;
+    auto &road = track.road("round", Path::corners({{-3.2F, -3.2F, 0, 1, 1},
+                                                    {3.2F, -3.2F, 0, 1, 1},
+                                                    {3.2F, 3.2F, 0, 1, 1},
+                                                    {-3.2F, 3.2F, 0, 1, 1}},
+                                                   true));
+    road.no_deck = true;
+    Area ground;
+    ground.name = "yard", ground.outline = box(0, 0, 4), ground.z = [](P2) { return 0.F; };
+    for (const float x : {-1.3F, 1.3F})
+        for (const float y : {-1.3F, 1.3F}) ground.holes.push_back(box(x, y, .8F));
+    track.areas.push_back(ground);
+    track.start = road.path.where({0, -3.2F});
+    track.checkpoints = {road.path.where({3.2F, 0}), road.path.where({-3.2F, 0})};
+    track.fall = [](P2) { return -2.F; };
+    track.build();
+    float whole = 0;
+    for (const auto &f : track.faces) {
+        const auto at = [&](std::size_t i) {
+            return flat(track.vertices[static_cast<std::size_t>(f.v[i])]);
+        };
+        whole += cross(at(1) - at(0), at(2) - at(0)) / 2;
+    }
+    check(near(std::abs(whole), 64 - 4 * 1.6F * 1.6F, .05F),
+          "faces cover the yard and nothing else");
+    check(track.floors({-1.3F, 1.3F}).empty() && !track.floors({.03F, .07F}).empty() &&
+              !track.floors({.03F, 1.3F}).empty(),
+          "blocks are holes, the lanes between them are ground");
+    check(track.walls.size() == 5, "a wall around the yard and one around every block");
+}
+
+// A loop with a jump. The game puts a lost car on the last line that it passed.
+void lines() {
+    Track track;
+    track.extent = 10;
+    auto &road = track.road(
+        "loop",
+        Path::corners(
+            {{-6, -4, 0, 1, 1.5F}, {6, -4, 0, 1, 1.5F}, {6, 4, 0, 1, 1.5F}, {-6, 4, 0, 1, 1.5F}},
+            true));
+    const float leap = road.path.where({0, 4});
+    road.gap.set(leap - .4F, leap + .4F, 1);
+    track.start = road.path.where({0, -4});
+    track.checkpoints = {road.path.where({6, 0}), road.path.where({-6, 0})};
+    track.fall = [](P2) { return -2.F; };
+    track.build();
+    check(track.floors({0, 4}).empty(), "a gap has no floor");
+    bool firm = true;
+    for (const auto &line : track.lines)
+        for (const float t : {.1F, .5F, .9F})
+            firm &= !track.floors(flat(mix(line.a, line.b, t))).empty();
+    check(firm && track.lines.size() > 20, "every line lies on road that a car can go on from");
+    check(track.flight(road, leap) && !track.flight(road, track.start), "a jump is no fault");
+}
+
+// The small map as the game blends it: how much of each pixel is white.
+void small_map(const Track &track, const mcr::formats::AsphaltDuellCoursePayloadView &payload) {
+    const auto mask = mcr::formats::decode_course_minimap_mask(payload.minimap_rle_bytes());
+    check(mask && mask->width == 155 && mask->height == 155, "a small map");
+    if (!mask) return;
+    int edges = 0, wrong = 0;
+    for (std::uint32_t y = 0; y < 155; ++y)
+        for (std::uint32_t x = 0; x < 155; ++x) {
+            const int stored = mask->pixels[std::size_t{y} * 155 + x];
+            const int white = stored == 0 || stored == 8 ? stored : 8 - stored;
+            if (white == 0 || white == 8) continue;
+            const double scale = payload.minimap_world_scale();
+            int road = 0;
+            for (int s = 0; s < 64; ++s) {
+                const double a = (x + (s % 8 + .5) / 8 - 75.5) / scale,
+                             b = (y + (s / 8 + .5) / 8 - 75.5) / scale, c = std::sqrt(.5);
+                road +=
+                    !track
+                         .floors({static_cast<float>((a + b) * c), static_cast<float>((a - b) * c)})
+                         .empty();
+            }
+            ++edges, wrong += std::abs(road / 8.0 - white) > 1.6;
+        }
+    check(edges > 200 && wrong * 20 < edges,
+          "the edges of the small map fade out: " + std::to_string(wrong) + " of " +
+              std::to_string(edges) + " are wrong");
 }
 
 // An eight: one road that crosses itself on a bridge.
@@ -90,12 +213,6 @@ void eight() {
     Cover cover;
     cover.width = width, cover.height = height, cover.code.assign(pixels, 0);
     const auto bytes = write_course({track, camera, coverage, picture, cover, {}, 0x404040, 64});
-    try {
-        check_course(bytes, picture, coverage);
-    } catch (const std::exception &error) {
-        check(false, std::string("the game reads the course: ") + error.what());
-        return;
-    }
     const auto decoded = mcr::formats::decode_asphalt_duell_course_payload(bytes);
     const auto &payload = std::get<mcr::formats::AsphaltDuellCoursePayloadView>(decoded);
     const auto world = mcr::simulation::CourseCollisionWorld::from_course_payload(payload);
@@ -104,6 +221,124 @@ void eight() {
     check(found.size() >= 2, "the game finds the faces of both roads");
     check(write_course({track, camera, coverage, picture, cover, {}, 0x404040, 64}) == bytes,
           "the same track gives the same bytes");
+    small_map(track, payload);
+
+    // The game hides what the studio wants, to the pixel: also at the last pixel
+    // of a square of 32 and where one code follows another without a gap.
+    Cover pattern = cover;
+    for (int y = 0; y < height; ++y)
+        for (int x = 0; x < width; ++x)
+            pattern.code[static_cast<std::size_t>(y) * static_cast<std::size_t>(width) +
+                         static_cast<std::size_t>(x)] = static_cast<std::uint8_t>(std::array{
+                0, 4, 4, 2, 6,
+                1}[static_cast<std::size_t>((x / 37 + y / 41 + (x % 64 == 9 ? 1 : 0)) % 6)]);
+    const auto masked = write_course({track, camera, coverage, picture, pattern, {}, 0x404040, 64});
+    const auto again = mcr::formats::decode_asphalt_duell_course_payload(masked);
+    const auto mask =
+        mcr::hd::CourseArt(std::get<mcr::formats::AsphaltDuellCoursePayloadView>(again), masked)
+            .mask();
+    const Screen screen(masked);
+    int differ = 0;
+    for (int y = 0; y < height; ++y)
+        for (int x = 0; x < width; ++x) {
+            const int code =
+                pattern.code[static_cast<std::size_t>(y) * static_cast<std::size_t>(width) +
+                             static_cast<std::size_t>(x)];
+            const auto bits = mask.at(x, y);
+            differ += ((code & 6) != 0) != ((bits & mcr::hd::CourseMask::hides_ground) != 0) ||
+                      ((code & 4) != 0) != ((bits & mcr::hd::CourseMask::hides_bridge) != 0) ||
+                      ((code & 1) != 0) != ((bits & mcr::hd::CourseMask::shaded) != 0) ||
+                      screen.code({static_cast<float>(x), static_cast<float>(y)}) != code;
+        }
+    check(differ == 0, "the game hides other places: " + std::to_string(differ) + " pixels");
+
+    // Nothing hides a car in that course. With the hidden places it is right.
+    const auto open = overpasses(world, bytes);
+    check(open.under > 5 && open.shown == open.under && !open.good(),
+          "a car that shows through a bridge is found");
+    const auto problem = [&](const std::vector<std::byte> &course) -> std::string {
+        try {
+            check_course(course, picture, coverage);
+            return {};
+        } catch (const std::exception &error) {
+            return error.what();
+        }
+    };
+    check(!problem(bytes).empty(), "and such a course is refused");
+    Scene scene;
+    scene.mesh.use(scene.add(V{.5F, .5F, .5F}));
+    for (const auto &f : track.faces) {
+        const auto at = [&](std::size_t i) {
+            return track.vertices[static_cast<std::size_t>(f.v[i])];
+        };
+        scene.mesh.flat({at(0), at(1), at(2)});
+    }
+    const Tracer tracer(scene.mesh);
+    const auto real = find_cover(scene, tracer, track, camera, coverage);
+    const auto hidden = write_course({track, camera, coverage, picture, real, {}, 0x404040, 64});
+    const auto roads = overpasses(world, hidden);
+    check(roads.under == open.under && roads.shown == 0 && roads.over > 5 && roads.lost == 0,
+          "the bridge hides cars below it and none on it: " + std::to_string(roads.shown) + " of " +
+              std::to_string(roads.under) + ", " + std::to_string(roads.lost) + " of " +
+              std::to_string(roads.over));
+    check(problem(hidden).empty(), "the game reads the course: " + problem(hidden));
+    // A car at the very edge of the lower road reaches over it, wheels and roof too.
+    const Screen seen(hidden);
+    const float low_road = 0, under = road.path.nearest({0, 0}, 3, &low_road).s;
+    int parts = 0, shown = 0;
+    for (float along = -3; along < 3; along += .05F)
+        for (const float side : {-.5F, .5F}) {
+            const auto stand = road.path.at(under + along);
+            const Frame car = place(road.on(under + along, side), stand.yaw());
+            for (const float x : {-.18F, 0.F, .18F})
+                for (const float y : {-.08F, .08F})
+                    for (const float z : {.01F, .06F, .12F}) {
+                        const V at = car.at({x, y, z}), up{0, 0, .04F};
+                        const auto covered = [&](V from) {
+                            return tracer.first({from, Camera::direction() * -1.F}, .4F, 1e9F)
+                                .any();
+                        };
+                        if (!covered(at) || !covered(at + up) || !covered(at - up)) continue;
+                        ++parts, shown += !seen.hides(at, 0);
+                    }
+        }
+    check(parts > 200 && shown == 0, "a car at the edge shows below the bridge: " +
+                                         std::to_string(shown) + " of " + std::to_string(parts));
+
+    // A low barrier on both sides: it hides the wheels beside the edge nearer to the
+    // viewer, and nothing of a car in front of the one behind the road.
+    for (float along = 2.6F; along < 4.4F; along += .05F)
+        for (const float side : {-1.F, 1.F}) {
+            const auto stand = road.path.at(under + along);
+            scene.mesh.box(place(road.on(under + along, side * .71F), stand.yaw()),
+                           {.06F, .2F, .1F});
+        }
+    const Tracer walled(scene.mesh);
+    const auto fenced = find_cover(scene, walled, track, camera, coverage);
+    const Screen between(
+        write_course({track, camera, coverage, picture, fenced, {}, 0x404040, 64}));
+    int behind = 0, poking = 0, before = 0, cut = 0;
+    for (float along = 2.9F; along < 4.1F; along += .05F)
+        for (const float side : {-.5F, .5F}) {
+            const auto stand = road.path.at(under + along);
+            const Frame car = place(road.on(under + along, side), stand.yaw());
+            for (const float x : {-.18F, 0.F, .18F})
+                for (const float y : {-.09F, 0.F, .09F})
+                    for (const float z : {.01F, .05F, .12F}) {
+                        const V at = car.at({x, y, z}), up{0, 0, .012F};
+                        const auto covered = [&](V from) {
+                            return walled.first({from, Camera::direction() * -1.F}, .02F, 1e9F)
+                                .any();
+                        };
+                        const int many = covered(at) + covered(at + up) + covered(at - up);
+                        if (many == 3) ++behind, poking += !between.hides(at, 0);
+                        if (many == 0) ++before, cut += between.hides(at, 0);
+                    }
+        }
+    check(behind > 50 && poking == 0, "a car shows through a barrier: " + std::to_string(poking) +
+                                          " of " + std::to_string(behind));
+    check(before > 300 && cut == 0, "a barrier hides a car in front of it: " + std::to_string(cut) +
+                                        " of " + std::to_string(before));
 }
 
 } // namespace
@@ -111,6 +346,9 @@ void eight() {
 int main() {
     paths();
     rays();
+    grades();
+    yard();
+    lines();
     eight();
     if (!failures) std::cout << "track studio tests passed\n";
     return failures ? 1 : 0;

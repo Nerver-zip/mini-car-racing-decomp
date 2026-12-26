@@ -197,6 +197,8 @@ std::vector<int> triangulate(std::span<const P2> outline) {
         bool ear = cross(b - a, c - b) > 1e-12F;
         for (std::size_t j = 2; ear && j + 1 < n; ++j) {
             const P2 p = at(i + j);
+            // The ends of a bridge to a hole occur twice in the outline.
+            if (length(p - a) < 1e-6F || length(p - b) < 1e-6F || length(p - c) < 1e-6F) continue;
             if (cross(b - a, p - a) > -1e-9F && cross(c - b, p - b) > -1e-9F &&
                 cross(a - c, p - c) > -1e-9F)
                 ear = false;

@@ -2,82 +2,142 @@
 #include "kit.hpp"
 
 #include <cctype>
+#include <cstdlib>
+#include <map>
 
 namespace studio {
 namespace {
 
-// Seven rows of five points, top row first.
+// Strokes of a pen with a round tip on a sheet of 4 by 6. A stroke is a list of
+// corners "x,y"; a third number rounds the corner. A bar starts a new stroke.
 struct Glyph {
     char c;
-    std::array<const char *, 7> rows;
+    const char *strokes;
 };
-constexpr Glyph glyphs[] = {{'A', {".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"}},
-                            {'B', {"####.", "#...#", "#...#", "####.", "#...#", "#...#", "####."}},
-                            {'C', {".####", "#....", "#....", "#....", "#....", "#....", ".####"}},
-                            {'D', {"####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####."}},
-                            {'E', {"#####", "#....", "#....", "####.", "#....", "#....", "#####"}},
-                            {'F', {"#####", "#....", "#....", "####.", "#....", "#....", "#...."}},
-                            {'G', {".####", "#....", "#....", "#.###", "#...#", "#...#", ".####"}},
-                            {'H', {"#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"}},
-                            {'I', {".###.", "..#..", "..#..", "..#..", "..#..", "..#..", ".###."}},
-                            {'J', {"..###", "...#.", "...#.", "...#.", "...#.", "#..#.", ".##.."}},
-                            {'K', {"#...#", "#..#.", "#.#..", "##...", "#.#..", "#..#.", "#...#"}},
-                            {'L', {"#....", "#....", "#....", "#....", "#....", "#....", "#####"}},
-                            {'M', {"#...#", "##.##", "#.#.#", "#.#.#", "#...#", "#...#", "#...#"}},
-                            {'N', {"#...#", "##..#", "#.#.#", "#.#.#", "#..##", "#...#", "#...#"}},
-                            {'O', {".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."}},
-                            {'P', {"####.", "#...#", "#...#", "####.", "#....", "#....", "#...."}},
-                            {'Q', {".###.", "#...#", "#...#", "#...#", "#.#.#", "#..#.", ".##.#"}},
-                            {'R', {"####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"}},
-                            {'S', {".####", "#....", "#....", ".###.", "....#", "....#", "####."}},
-                            {'T', {"#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."}},
-                            {'U', {"#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."}},
-                            {'V', {"#...#", "#...#", "#...#", "#...#", "#...#", ".#.#.", "..#.."}},
-                            {'W', {"#...#", "#...#", "#...#", "#.#.#", "#.#.#", "##.##", "#...#"}},
-                            {'X', {"#...#", "#...#", ".#.#.", "..#..", ".#.#.", "#...#", "#...#"}},
-                            {'Y', {"#...#", "#...#", ".#.#.", "..#..", "..#..", "..#..", "..#.."}},
-                            {'Z', {"#####", "....#", "...#.", "..#..", ".#...", "#....", "#####"}},
-                            {'0', {".###.", "#...#", "#..##", "#.#.#", "##..#", "#...#", ".###."}},
-                            {'1', {"..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."}},
-                            {'2', {".###.", "#...#", "....#", "...#.", "..#..", ".#...", "#####"}},
-                            {'3', {"####.", "....#", "....#", ".###.", "....#", "....#", "####."}},
-                            {'4', {"...#.", "..##.", ".#.#.", "#..#.", "#####", "...#.", "...#."}},
-                            {'5', {"#####", "#....", "####.", "....#", "....#", "#...#", ".###."}},
-                            {'6', {".###.", "#....", "#....", "####.", "#...#", "#...#", ".###."}},
-                            {'7', {"#####", "....#", "...#.", "..#..", "..#..", ".#...", ".#..."}},
-                            {'8', {".###.", "#...#", "#...#", ".###.", "#...#", "#...#", ".###."}},
-                            {'9', {".###.", "#...#", "#...#", ".####", "....#", "....#", ".###."}},
-                            {'.', {".....", ".....", ".....", ".....", ".....", "..#..", "..#.."}},
-                            {',', {".....", ".....", ".....", ".....", "..#..", "..#..", ".#..."}},
-                            {'!', {"..#..", "..#..", "..#..", "..#..", "..#..", ".....", "..#.."}},
-                            {'?', {".###.", "#...#", "....#", "...#.", "..#..", ".....", "..#.."}},
-                            {'-', {".....", ".....", ".....", ".###.", ".....", ".....", "....."}},
-                            {'+', {".....", "..#..", "..#..", "#####", "..#..", "..#..", "....."}},
-                            {'/', {"....#", "....#", "...#.", "..#..", ".#...", "#....", "#...."}},
-                            {':', {".....", "..#..", "..#..", ".....", "..#..", "..#..", "....."}},
-                            {'=', {".....", ".....", "#####", ".....", "#####", ".....", "....."}},
-                            {'<', {"...#.", "..#..", ".#...", "#....", ".#...", "..#..", "...#."}},
-                            {'>', {".#...", "..#..", "...#.", "....#", "...#.", "..#..", ".#..."}},
-                            {'%', {"##..#", "##.#.", "...#.", "..#..", ".#...", ".#.##", "#..##"}},
-                            {'*', {".....", "#.#.#", ".###.", "#####", ".###.", "#.#.#", "....."}},
-                            {'(', {"...#.", "..#..", ".#...", ".#...", ".#...", "..#..", "...#."}},
-                            {')', {".#...", "..#..", "...#.", "...#.", "...#.", "..#..", ".#..."}},
-                            {'^', {"..#..", ".###.", "#.#.#", "..#..", "..#..", "..#..", "..#.."}}};
+constexpr Glyph glyphs[] = {
+    {'A', "0,0 2,6 4,0|0.8,2 3.2,2"},
+    {'B', "0,3.1 0,6 3.6,6,1.4 3.6,3.1,1.4 0,3.1 0,0 4,0,1.5 4,3.1,1.5 2,3.1"},
+    {'C', "4,4.5 4,6,1.9 0,6,1.9 0,0,1.9 4,0,1.9 4,1.5"},
+    {'D', "0,3 0,6 4,6,2.3 4,0,2.3 0,0 0,3"},
+    {'E', "4,6 0,6 0,0 4,0|0,3.1 3.3,3.1"},
+    {'F', "4,6 0,6 0,0|0,3 3.3,3"},
+    {'G', "4,4.6 4,6,1.9 0,6,1.9 0,0,1.9 4,0,1.7 4,2.8 2.3,2.8"},
+    {'H', "0,0 0,6|4,0 4,6|0,3 4,3"},
+    {'I', "2,0 2,6"},
+    {'J', "3.5,6 3.5,0,1.7 0,0,1.7 0,1.7"},
+    {'K', "0,0 0,6|4,6 0,2.3|1.5,3.7 4,0"},
+    {'L', "0,6 0,0 3.8,0"},
+    {'M', "0,0 0,6 2,2.6 4,6 4,0"},
+    {'N', "0,0 0,6 4,0 4,6"},
+    {'O', "0,3 0,6,1.9 4,6,1.9 4,0,1.9 0,0,1.9 0,3"},
+    {'P', "0,0 0,6 4,6,1.6 4,2.7,1.6 0,2.7"},
+    {'Q', "0,3 0,6,1.9 4,6,1.9 4,0,1.9 0,0,1.9 0,3|2.5,1.6 4.2,-.3"},
+    {'R', "0,0 0,6 4,6,1.6 4,2.8,1.6 0,2.8|2,2.8 4,0"},
+    {'S', "3.8,4.8 3.8,6,1.3 0.1,6,1.45 0.1,3.1,1.4 4,3.1,1.4 4,0,1.45 0,0,1.3 0,1.2"},
+    {'T', "0,6 4,6|2,6 2,0"},
+    {'U', "0,6 0,0,1.9 4,0,1.9 4,6"},
+    {'V', "0,6 2,0 4,6"},
+    {'W', "0,6 0.9,0 2,4 3.1,0 4,6"},
+    {'X', "0,6 4,0|0,0 4,6"},
+    {'Y', "0,6 2,2.9 4,6|2,2.9 2,0"},
+    {'Z', "0,6 4,6 0,0 4,0"},
+    {'0', "0.1,3 0.1,6,1.85 3.9,6,1.85 3.9,0,1.85 0.1,0,1.85 0.1,3"},
+    {'1', "0.8,4.8 2.3,6 2.3,0"},
+    {'2', "0,4.7 0,6,1.6 4,6,1.7 4,3.6,1.4 0,0 4,0"},
+    {'3', "0.1,4.9 0.1,6,1.2 3.7,6,1.4 3.7,3.1,1.4 1.6,3.1|2,3.1 4,3.1,1.5 4,0,1.5 0,0,1.3 0,1.2"},
+    {'4', "3,0 3,6 0,1.8 4.1,1.8"},
+    {'5', "3.7,6 0.5,6 0.3,3.6 4,3.6,1.7 4,0,1.7 0,0,1.4 0,1.1"},
+    {'6', "3.7,5 3.7,6,1.2 0,6,1.9 0,0,1.8 4,0,1.7 4,3.5,1.7 0,3.5,1.6 0,2.2"},
+    {'7', "0,6 4,6 1.5,0"},
+    {'8', "0.2,4.6 0.2,6,1.4 3.8,6,1.4 3.8,3.2,1.4 0.2,3.2,1.4 0.2,4.6|0,1.6 0,3.2,1.5 4,3.2,1.5 "
+          "4,0,1.55 0,0,1.55 0,1.6"},
+    {'9', "0.3,1 0.3,0,1.2 4,0,1.9 4,6,1.8 0,6,1.7 0,2.5,1.7 4,2.5,1.6 4,3.8"},
+    {'.', "2,0 2,0.1"},
+    {',', "2,0.2 1.5,-0.9"},
+    {'!', "2,6 2,2|2,0 2,0.1"},
+    {'?', "0,4.7 0,6,1.6 4,6,1.7 4,3.4,1.3 2,3,.8 2,1.9|2,0 2,0.1"},
+    {'-', "0.9,3 3.1,3"},
+    {'+', "0,3 4,3|2,1 2,5"},
+    {'/', "0,0 4,6"},
+    {':', "2,1 2,1.1|2,4.2 2,4.3"},
+    {'=', "0,2 4,2|0,4 4,4"},
+    {'<', "3.4,5.4 0.6,3 3.4,0.6"},
+    {'>', "0.6,5.4 3.4,3 0.6,0.6"},
+    {'%', "0,0 4,6|0.4,5.4 0.4,5.5|3.6,0.5 3.6,0.6"},
+    {'*', "2,1 2,5|0.3,2 3.7,4|0.3,4 3.7,2"},
+    {'(', "3,6.3 1.5,5,1.4 1.5,1,1.4 3,-.3"},
+    {')', "1,6.3 2.5,5,1.4 2.5,1,1.4 1,-.3"},
+    {'^', "2,0 2,6|0.4,4.3 2,6 3.6,4.3"}};
 
-const Glyph *glyph(char c) {
-    c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-    for (const auto &g : glyphs)
-        if (g.c == c) return &g;
-    return nullptr;
+using Stroke = std::vector<P2>;
+std::vector<Stroke> drawn(const char *text) {
+    struct Corner {
+        P2 p;
+        float round{};
+    };
+    std::vector<Stroke> all;
+    std::vector<Corner> corners;
+    const auto finish = [&] {
+        Stroke stroke;
+        for (std::size_t i = 0; i < corners.size(); ++i) {
+            const auto &c = corners[i];
+            if (c.round <= 0 || i == 0 || i + 1 == corners.size()) {
+                stroke.push_back(c.p);
+                continue;
+            }
+            const P2 before = corners[i - 1].p - c.p, after = corners[i + 1].p - c.p;
+            const P2 a = c.p + unit(before) * std::min(c.round, length(before)),
+                     b = c.p + unit(after) * std::min(c.round, length(after));
+            constexpr int steps = 9; // near enough to an arc
+            for (int j = 0; j <= steps; ++j) {
+                const float t = static_cast<float>(j) / steps, u = 1 - t, k = 1.42F;
+                const float whole = u * u + k * u * t + t * t;
+                stroke.push_back((a * (u * u) + c.p * (k * u * t) + b * (t * t)) * (1 / whole));
+            }
+        }
+        all.push_back(std::move(stroke)), corners.clear();
+    };
+    for (const char *at = text; *at;) {
+        if (*at == '|') {
+            finish(), ++at;
+            continue;
+        }
+        std::array<float, 3> number{};
+        for (std::size_t i = 0; i < 3; ++i) {
+            char *next{};
+            number[i] = std::strtof(at, &next);
+            at = next;
+            if (*at != ',') break;
+            ++at;
+        }
+        corners.push_back({{number[0], number[1]}, number[2]});
+        while (*at == ' ') ++at;
+    }
+    finish();
+    return all;
 }
+
+const std::vector<Stroke> *glyph(char c) {
+    static const auto all = [] {
+        std::map<char, std::vector<Stroke>> known;
+        for (const auto &g : glyphs) known[g.c] = drawn(g.strokes);
+        return known;
+    }();
+    const auto found = all.find(static_cast<char>(std::toupper(static_cast<unsigned char>(c))));
+    return found == all.end() ? nullptr : &found->second;
+}
+constexpr float pen = .47F; // half the width of a stroke
 
 } // namespace
 
 bool ink(char c, float x, float y) {
-    const auto *g = glyph(c);
-    if (!g || x < 0 || x >= 1 || y < 0 || y >= 1) return false;
-    return g->rows[static_cast<std::size_t>((1 - y) * 6.999F)][static_cast<std::size_t>(x * 5)] ==
-           '#';
+    const auto *strokes = glyph(c);
+    if (!strokes) return false;
+    const P2 p{x * 5 - .5F, y * 7 - .5F};
+    for (const auto &stroke : *strokes)
+        for (std::size_t i = 0; i + 1 < stroke.size(); ++i)
+            if (to_segment(p, stroke[i], stroke[i + 1]) < pen) return true;
+    return false;
 }
 
 float text_width(const std::string &text, float height) {
@@ -87,26 +147,55 @@ float text_width(const std::string &text, float height) {
 void letters(Mesh &mesh, const Frame &f, const std::string &text, float height, int material,
              float place, float thick) {
     mesh.use(material);
-    const float dot = height / 7;
+    const float unit_ = height / 7;
     float x = -text_width(text, height) * place;
+    const auto fill = [&](const std::vector<P2> &outline) {
+        if (thick > 0) {
+            mesh.prism(f, outline, thick);
+            return;
+        }
+        std::vector<V> corners;
+        for (const P2 &p : outline) corners.push_back(f.at({p.x, p.y, .002F}));
+        mesh.flat(corners);
+    };
     for (const char c : text) {
-        if (const auto *g = glyph(c))
-            for (int row = 0; row < 7; ++row)
-                for (int from = 0; from < 5; ++from) {
-                    if (g->rows[static_cast<std::size_t>(row)][from] != '#') continue;
-                    int to = from;
-                    while (to < 5 && g->rows[static_cast<std::size_t>(row)][to] == '#') ++to;
-                    const float x0 = x + static_cast<float>(from) * dot,
-                                x1 = x + static_cast<float>(to) * dot;
-                    const float y1 = height - static_cast<float>(row) * dot, y0 = y1 - dot;
-                    if (thick > 0)
-                        mesh.box(f, {x0, y0, 0}, {x1, y1, thick});
-                    else
-                        mesh.flat({f.at({x0, y0, .002F}), f.at({x1, y0, .002F}),
-                                   f.at({x1, y1, .002F}), f.at({x0, y1, .002F})});
-                    from = to;
+        if (const auto *strokes = glyph(c))
+            for (const auto &stroke : *strokes) {
+                const auto at = [&](P2 p) {
+                    return P2{x + (p.x + .5F) * unit_, (p.y + .5F) * unit_};
+                };
+                const float r = pen * unit_;
+                for (std::size_t i = 0; i < stroke.size(); ++i) {
+                    const P2 a = at(stroke[i]);
+                    // A round tip at both ends and at every sharp corner.
+                    bool tip = i == 0 || i + 1 == stroke.size();
+                    if (!tip) {
+                        const P2 u = unit(stroke[i] - stroke[i - 1]),
+                                 v = unit(stroke[i + 1] - stroke[i]);
+                        tip = dot(u, v) < .8F;
+                    }
+                    if (tip) {
+                        std::vector<P2> round;
+                        for (int k = 0; k < 12; ++k)
+                            round.push_back(a + polar(static_cast<float>(k) * pi / 6, r));
+                        fill(round);
+                    }
+                    if (i + 1 == stroke.size()) continue;
+                    const P2 b = at(stroke[i + 1]);
+                    // The sides of neighbours meet where the stroke bends gently.
+                    const auto side = [&](std::size_t k) {
+                        const P2 before = k ? unit(stroke[k] - stroke[k - 1])
+                                            : unit(stroke[k + 1] - stroke[k]),
+                                 after = k + 1 < stroke.size() ? unit(stroke[k + 1] - stroke[k])
+                                                               : before;
+                        return dot(before, after) < .8F ? left_of(unit(b - a))
+                                                        : left_of(unit(before + after));
+                    };
+                    const P2 p = side(i) * r, q = side(i + 1) * r;
+                    fill({a - p, b - q, b + q, a + p});
                 }
-        x += 6 * dot;
+            }
+        x += 6 * unit_;
     }
 }
 

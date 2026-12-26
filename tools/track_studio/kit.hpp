@@ -221,7 +221,48 @@ void chevrons(Mesh &mesh, const Road &road, float s, float side, int material, f
 int checker(Work &work, float size = .0625F);
 // A sign with a chevron pattern for the outside of a sharp bend.
 void bend_signs(Work &work, const Road &road, float from, float to, int side, int board, int post,
-                float out = .22F, float step = .5F);
+                float out = .22F, float step = .5F, float size = 1);
+
+// Lines that show the way at speed: dashes in the middle and a line along each
+// edge. A material below 0 leaves its lines out.
+struct Lane {
+    int centre{-1}, edge{-1};
+    float dash{.34F}, gap{.36F}, width{.034F};
+    float edge_width{.028F}, edge_in{.07F};
+    std::vector<Span> skip{}; // places without lines
+    float rise{.0045F};
+};
+void lane(Work &work, const Road &road, const Lane &look);
+// The bends of a road that are sharper than `sharp`, each with its side: the
+// outside is to the left for 1 and to the right for -1.
+struct Bend {
+    float from{}, to{};
+    int outside{};
+};
+std::vector<Bend> bends(const Road &road, float sharp = .36F, float turn = .7F);
+// Shows every such bend: an arrow on the road before it and, where they hide
+// nothing, boards with chevrons along its outside.
+struct Guide {
+    int arrow{-1}, board{-1}, post{-1};
+    float sharp{.36F};
+    float before{.55F}; // of the arrow
+    std::vector<Span> skip{};
+    float rise{.005F};
+};
+void guide(Work &work, const Road &road, const Guide &look);
+// The usual paint of chevron boards.
+int chevron_board(Work &work, V color, V stripes);
+// All of it at once: dashes, lines at the edges, arrows and boards.
+struct Marks {
+    V paint{.86F, .85F, .8F};
+    V board{.85F, .62F, .09F}, stripes{.03F, .03F, .035F};
+    bool centre{true}, edges{false}, boards{true};
+    float wear{.25F}, glow{};
+    float sharp{.36F};
+    std::vector<Span> skip{};
+    float rise{.0045F};
+};
+void mark(Work &work, const Road &road, int post, const Marks &look = {});
 
 // ---- light ----------------------------------------------------------------------------
 

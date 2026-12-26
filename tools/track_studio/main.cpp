@@ -7,6 +7,7 @@
 //   track_studio build TRACK DIR [SAMPLES]               course, menu picture and report
 //   track_studio drive TRACK DATFILE DIR [CAR ROUGH]     drives it with every car, headless
 //   track_studio check DATFILE DIR                       the same for all, after a build
+//   track_studio overpasses COURSE...                    whether cars show through roads
 //   track_studio package DIR ASSETS/VERSION LICENSE      the asset package from all of DIR
 //   track_studio catalogue                               what docs/EXPERIMENTAL-LEAGUE.md lists
 //
@@ -16,6 +17,7 @@
 #include "drive.hpp"
 
 #include "mcr/core/sha256.hpp"
+#include "mcr/formats/asphalt_duell_course.hpp"
 
 #include <cctype>
 #include <chrono>
@@ -419,8 +421,23 @@ bool drive(const Entry &entry, const std::filesystem::path &data, const std::fil
     save(dir / (entry.id + ".drive.json"), std::vector<char>(report.begin(), report.end()));
     return report.find("\"finished\": false") == std::string::npos &&
            report.find("\"unseen\": true") == std::string::npos &&
+           report.find("\"bumpy\": true") == std::string::npos &&
            report.find("\"wild_recovered\": 0") == std::string::npos &&
            report.find("\"wild_recovered\": 1") == std::string::npos;
+}
+
+// Whether cars below a road are hidden and those on it are not.
+bool layers_of(const std::filesystem::path &file) {
+    const auto text = text_of(file);
+    const auto course = std::as_bytes(std::span(text));
+    const auto decoded = mcr::formats::decode_asphalt_duell_course_payload(course);
+    const auto &payload = std::get<mcr::formats::AsphaltDuellCoursePayloadView>(decoded);
+    const auto roads =
+        overpasses(mcr::simulation::CourseCollisionWorld::from_course_payload(payload), course);
+    std::printf("%s: shows at %d of %d places below, vanishes at %d of %d above%s\n",
+                file.string().c_str(), roads.shown, roads.under, roads.lost, roads.over,
+                roads.good() ? "" : "  WRONG");
+    return roads.good();
 }
 
 } // namespace
@@ -464,10 +481,18 @@ int run(int argc, char **argv) {
     }
     if (command == "check" && argc == 4) {
         int bad = 0;
-        for (const auto &e : catalogue())
-            if (!drive(e, argv[2], argv[3], -1, true))
+        for (const auto &e : catalogue()) {
+            const auto file = std::filesystem::path(argv[3]) / (e.id + ".course");
+            const bool layers = !std::filesystem::exists(file) || layers_of(file);
+            if (!drive(e, argv[2], argv[3], -1, true) || !layers)
                 ++bad, std::printf("%s FAILED\n", e.id.c_str());
+        }
         std::printf("%zu tracks, %d with problems\n", catalogue().size(), bad);
+        return bad ? 1 : 0;
+    }
+    if (command == "overpasses") { // also for courses that this program did not build
+        int bad = 0;
+        for (int i = 2; i < argc; ++i) bad += !layers_of(argv[i]);
         return bad ? 1 : 0;
     }
     if (argc < 4) {
@@ -483,6 +508,8 @@ int run(int argc, char **argv) {
                "description\n"
                "       track_studio drive TRACK DATFILE DIR [CAR WILD]       drive it with one car "
                "or all\n"
+               "       track_studio overpasses COURSE...                    whether cars show "
+               "through a road above them\n"
                "       track_studio check DATFILE DIR                        drive all tracks with "
                "all cars\n"
                "       track_studio package DIR ASSETS/VERSION LICENSE        the asset package\n";
@@ -507,6 +534,30 @@ int run(int argc, char **argv) {
         std::printf("route %.1f, %zu faces, %zu walls, %zu lines\n",
                     static_cast<double>(r.work.track.lines.front().left), r.work.track.faces.size(),
                     r.work.track.walls.size(), r.work.track.lines.size());
+        for (const V p : r.work.track.stacks)
+            std::printf("  three roads behind each other at u %.2f v %.2f z %.2f\n",
+                        static_cast<double>(to_uv(flat(p)).x),
+                        static_cast<double>(to_uv(flat(p)).y), static_cast<double>(p.z));
+        // The sharpest crest and the steepest place, besides the jumps.
+        for (const Road &road : r.work.track.roads) {
+            float crest = 0, steep = 0, lean = 0;
+            P2 crest_at, steep_at;
+            for (float a = road.from + .1F; a < road.to - .1F; a += .05F) {
+                const auto p = road.path.at(a);
+                steep_at = std::abs(p.climb) > steep ? to_uv(flat(p.p)) : steep_at;
+                steep = std::max(steep, std::abs(p.climb)), lean = std::max(lean, std::abs(p.bank));
+                if (r.work.track.flight(road, a)) continue;
+                const float bend_down =
+                    (road.path.at(a - .1F).climb - road.path.at(a + .1F).climb) / .2F +
+                    p.bend * p.bank;
+                if (bend_down > crest) crest = bend_down, crest_at = to_uv(flat(p.p));
+            }
+            std::printf("  %s: crest %.2f at %.1f %.1f, slope %.2f at %.1f %.1f, lean %.2f\n",
+                        road.name.c_str(), static_cast<double>(crest),
+                        static_cast<double>(crest_at.x), static_cast<double>(crest_at.y),
+                        static_cast<double>(steep), static_cast<double>(steep_at.x),
+                        static_cast<double>(steep_at.y), static_cast<double>(lean));
+        }
         // A bend tighter than half the road folds its inner edge; a climbing
         // one becomes a ramp that throws the cars into the air.
         for (const Road &road : r.work.track.roads) {

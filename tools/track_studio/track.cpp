@@ -1,4 +1,6 @@
 #include "track.hpp"
+#include "scene.hpp"
+#include "tracer.hpp"
 
 #include <map>
 #include <set>
@@ -198,7 +200,163 @@ Path::Place Path::at(float s) const {
     const float ds = 2 * span * length_ / static_cast<float>(steps);
     place.bend = std::atan2(cross(before.way, after.way), dot(before.way, after.way)) / ds;
     place.climb = (after.p.z - before.p.z) / ds;
+    place.bank = mix(a.bank, b.bank, t);
     return place;
+}
+
+Path Path::graded(const Grade &grade) const {
+    // Heights z and banks b at even places, so that the ground turns its slope
+    // as little as possible: on one plane, along a bend k, z'' = k b and
+    // b' = -k z'. The squares of both errors and of the distance to the drawing
+    // are least where a linear system holds, which has few entries off its
+    // diagonal if places from both ends of the way take turns.
+    const int steps = std::max(8, static_cast<int>(length_ / .09F));
+    const int n = closed_ ? steps : steps + 1;
+    const double d = static_cast<double>(length_) / steps;
+    const auto wrap = [&](int i) { return closed_ ? (i % n + n) % n : i; };
+    std::vector<Place> at_;
+    for (int i = 0; i < n; ++i) at_.push_back(at(static_cast<float>(i * d)));
+    std::vector<double> hold(static_cast<std::size_t>(n), grade.hold),
+        upright(static_cast<std::size_t>(n), grade.upright);
+    for (int i = 0; i < n; ++i) {
+        const auto &a = at_[static_cast<std::size_t>(i)];
+        for (const auto &keep : grade.keep)
+            if (studio::length(flat(a.p) - keep.p) < keep.reach)
+                hold[static_cast<std::size_t>(i)] = upright[static_cast<std::size_t>(i)] = 1e5;
+        for (int j = 0; j < n; ++j) {
+            const auto &b = at_[static_cast<std::size_t>(j)];
+            if (std::abs(a.p.z - b.p.z) > .15F &&
+                studio::length(flat(a.p - b.p)) < (a.width + b.width) / 2 + .1F &&
+                std::min(std::abs(i - j), closed_ ? n - std::abs(i - j) : n) * d > 1.8)
+                hold[static_cast<std::size_t>(i)] =
+                    std::max(hold[static_cast<std::size_t>(i)], 20.);
+        }
+    }
+    constexpr int band = 13;
+    const int many = 2 * n;
+    std::vector<double> right;
+    const auto row = [&](int i, int what) {
+        const int folded = i < (n + 1) / 2 ? 2 * i : 2 * (n - 1 - i) + 1;
+        return 2 * folded + what;
+    };
+    struct Term {
+        int at;
+        double by;
+    };
+    std::vector<double> goal_(static_cast<std::size_t>(n));
+    for (int i = 0; i < n; ++i)
+        goal_[static_cast<std::size_t>(i)] = at_[static_cast<std::size_t>(i)].p.z;
+    const auto solve = [&] {
+        std::vector<std::array<double, band + 1>> m(static_cast<std::size_t>(many));
+        right.assign(static_cast<std::size_t>(many), 0);
+        const auto least = [&](std::initializer_list<Term> terms, double goal, double weight) {
+            for (const auto &a : terms) {
+                right[static_cast<std::size_t>(a.at)] += weight * a.by * goal;
+                for (const auto &b : terms)
+                    if (b.at <= a.at)
+                        m[static_cast<std::size_t>(a.at)][static_cast<std::size_t>(a.at - b.at)] +=
+                            weight * a.by * b.by;
+            }
+        };
+        for (int i = 0; i < n; ++i) {
+            const auto here = static_cast<std::size_t>(i);
+            const double k = at_[here].bend;
+            least({{row(i, 0), 1.}}, goal_[here], d * hold[here]);
+            least({{row(i, 1), 1.}}, 0, d * upright[here]);
+            if (closed_ || (i > 0 && i + 1 < n))
+                least({{row(wrap(i - 1), 0), 1 / (d * d)},
+                       {row(i, 0), -2 / (d * d)},
+                       {row(wrap(i + 1), 0), 1 / (d * d)},
+                       {row(i, 1), -k}},
+                      0, d);
+            if (closed_ || i + 1 < n) {
+                const int next = wrap(i + 1);
+                const double turn = (k + at_[static_cast<std::size_t>(next)].bend) / 2;
+                least({{row(next, 1), 1 / d},
+                       {row(i, 1), -1 / d},
+                       {row(next, 0), turn / d},
+                       {row(i, 0), -turn / d}},
+                      0, d);
+            }
+        }
+        for (int i = 0; i < many; ++i) { // Cholesky, within the band
+            auto &mine = m[static_cast<std::size_t>(i)];
+            for (int o = std::min(i, band); o >= 0; --o) {
+                const auto &other = m[static_cast<std::size_t>(i - o)];
+                double sum = mine[static_cast<std::size_t>(o)];
+                for (int e = 1; e + o <= band && e <= i - o; ++e)
+                    sum -=
+                        mine[static_cast<std::size_t>(o + e)] * other[static_cast<std::size_t>(e)];
+                mine[static_cast<std::size_t>(o)] =
+                    o ? sum / other[0] : std::sqrt(std::max(1e-12, sum));
+            }
+        }
+        for (int i = 0; i < many; ++i) {
+            auto &v = right[static_cast<std::size_t>(i)];
+            for (int o = 1; o <= std::min(i, band); ++o)
+                v -= m[static_cast<std::size_t>(i)][static_cast<std::size_t>(o)] *
+                     right[static_cast<std::size_t>(i - o)];
+            v /= m[static_cast<std::size_t>(i)][0];
+        }
+        for (int i = many; i-- > 0;) {
+            auto &v = right[static_cast<std::size_t>(i)];
+            for (int o = 1; o <= band && i + o < many; ++o)
+                v -= m[static_cast<std::size_t>(i + o)][static_cast<std::size_t>(o)] *
+                     right[static_cast<std::size_t>(i + o)];
+            v /= m[static_cast<std::size_t>(i)][0];
+        }
+    };
+    solve();
+    // Where the road would sink into the floor it lies flat on it instead.
+    for (int pass = 0; pass < 12; ++pass) {
+        bool sunk = false;
+        for (int i = 0; i < n; ++i) {
+            const auto here = static_cast<std::size_t>(i);
+            const double lean = std::abs(right[static_cast<std::size_t>(row(i, 1))]) *
+                                static_cast<double>(at_[here].width) / 2;
+            if (hold[here] < 1e3 && right[static_cast<std::size_t>(row(i, 0))] - lean <
+                                        static_cast<double>(grade.floor) - 1e-3)
+                goal_[here] = static_cast<double>(grade.floor), sunk = true,
+                hold[here] = upright[here] = 1e3;
+        }
+        if (!sunk) break;
+        solve();
+    }
+    Path path = *this;
+    for (auto &dot_ : path.dots_) {
+        // A curve through four places keeps the slope free of corners.
+        const double f = dot_.s / d;
+        const int i = std::min(static_cast<int>(f), steps - 1);
+        const auto t = static_cast<float>(f - i);
+        const auto value = [&](int what) {
+            const auto v = [&](int k) {
+                return static_cast<float>(right[static_cast<std::size_t>(
+                    row(closed_ ? wrap(k) : std::clamp(k, 0, n - 1), what))]);
+            };
+            const float a = v(i - 1), b = v(i), c = v(i + 1), e = v(i + 2);
+            return b +
+                   .5F * t * (c - a + t * (2 * a - 5 * b + 4 * c - e + t * (3 * (b - c) + e - a)));
+        };
+        dot_.p.z = value(0), dot_.bank = value(1);
+    }
+    return path;
+}
+
+Path Path::joined(const Path &other) const {
+    Path path = *this;
+    for (auto &dot_ : path.dots_) {
+        const auto near = other.nearest(flat(dot_.p), 4.F, &dot_.p.z);
+        if (near.distance > 1e8F) continue;
+        const float apart = near.distance - (dot_.w + near.width) / 2;
+        const float w = studio::smooth(.7F, .02F, apart);
+        if (w <= 0) continue;
+        const auto place = other.at(near.s);
+        const P2 slope = place.way * place.climb + place.left() * place.bank;
+        const float z = place.p.z + dot(slope, flat(dot_.p) - flat(place.p));
+        dot_.p.z = mix(dot_.p.z, z, w),
+        dot_.bank = mix(dot_.bank, dot(slope, left_of(dot_.way)), w);
+    }
+    return path;
 }
 
 Path::Near Path::nearest(P2 p, float reach, const float *z) const {
@@ -326,7 +484,22 @@ bool Track::drivable(P2 p, float z, int but, float tolerance) const {
 void Track::lay(const Road &road, Sheet &sheet, int number) const {
     if (road.no_deck) return;
     const float length = road.path.length();
-    // Stations: close together in bends and where the height changes, and
+    // How much the slope under a wheel changes per unit of the way, and how
+    // much it differs between the sides beyond what a plane would.
+    struct Shape {
+        float turn{}, twist{};
+    };
+    const auto shape = [&](float s) {
+        constexpr float reach = .08F;
+        const auto a = road.path.at(s - reach), b = road.path.at(s + reach), c = road.path.at(s);
+        const float bank_a = a.bank + road.bank.at(a.s, length),
+                    bank_b = b.bank + road.bank.at(b.s, length);
+        const P2 change =
+            (b.way * b.climb + b.left() * bank_b) - (a.way * a.climb + a.left() * bank_a);
+        return Shape{studio::length(change) / (2 * reach),
+                     std::abs((bank_b - bank_a) / (2 * reach) + c.bend * c.climb)};
+    };
+    // Stations: close together in bends and where the slope changes, and
     // exactly where an edge meets another surface or anything changes.
     std::vector<float> stations;
     const auto add_run = [&](float from, float to) {
@@ -339,11 +512,16 @@ void Track::lay(const Road &road, Sheet &sheet, int number) const {
             const float bend =
                 std::max(std::abs(p.bend), std::abs(road.path.at(std::min(to, s + .2F)).bend));
             if (bend > .02F)
-                ahead = std::min(ahead, std::sqrt(8 * .006F / bend / (1 + half * bend)));
-            const float turn = std::abs(road.path.at(std::min(to, s + ahead)).climb - p.climb);
-            if (turn > .03F) ahead = std::min(ahead, .16F);
-            s = std::min(to, s + std::max(.09F, ahead));
-            if (to - s < .05F) s = to;
+                ahead = std::max(.09F,
+                                 std::min(ahead, std::sqrt(8 * .006F / bend / (1 + half * bend))));
+            // No corner between two faces that a wheel would notice.
+            for (float look = 0; look < ahead && s + look < to; look += .05F)
+                if (const float fine =
+                        std::max(.05F, .004F / std::max(1e-6F, shape(s + look).turn));
+                    fine < ahead)
+                    ahead = std::max({.05F, fine, look});
+            s = std::min(to, s + ahead);
+            if (to - s < .04F) s = to;
             stations.push_back(s);
         }
     };
@@ -387,7 +565,7 @@ void Track::lay(const Road &road, Sheet &sheet, int number) const {
             }
         }
         for (const Along *value :
-             {&road.level, &road.open_left, &road.open_right, &road.rough, &road.surface})
+             {&road.layer, &road.open_left, &road.open_right, &road.rough, &road.surface})
             for (const auto &span : value->spans())
                 for (const float turn : {-length, 0.F, length})
                     for (const float s : {span.from + turn, span.to + turn})
@@ -395,7 +573,7 @@ void Track::lay(const Road &road, Sheet &sheet, int number) const {
         for (const float c : cuts) stations.push_back(c);
         std::sort(stations.begin(), stations.end());
         for (std::size_t i = 1; i < stations.size();) { // no slivers, but keep the cuts
-            if (stations[i] - stations[i - 1] < .03F && stations.size() > 2) {
+            if (stations[i] - stations[i - 1] < .025F && stations.size() > 2) {
                 const bool cut = std::find(cuts.begin(), cuts.end(), stations[i]) != cuts.end();
                 const std::size_t drop = cut && i > 1 ? i - 1 : i;
                 if (drop + 1 == stations.size())
@@ -407,9 +585,22 @@ void Track::lay(const Road &road, Sheet &sheet, int number) const {
             }
         }
         const auto first = sheet.v.size();
+        // Strips along the road, more of them where it is twisted: then the two
+        // halves of each face slope alike.
+        int strips = 1;
+        for (float s = a; s < b; s += .05F)
+            strips = std::max(strips, static_cast<int>(std::ceil(road.path.at(s).width *
+                                                                 shape(s).twist / .006F)));
+        strips = std::min(strips, 6);
+        const auto across = static_cast<std::size_t>(strips) + 3;
         const auto columns_at = [&](float s) {
             const float half = road.path.at(s).width / 2;
-            return std::array<float, 4>{-road.half(s, -1), -half, half, road.half(s, 1)};
+            std::vector<float> sides{-road.half(s, -1)};
+            for (int i = 0; i <= strips; ++i)
+                sides.push_back(
+                    mix(-half, half, static_cast<float>(i) / static_cast<float>(strips)));
+            sides.push_back(road.half(s, 1));
+            return sides;
         };
         for (const float s : stations)
             for (const float side : columns_at(s)) sheet.v.push_back(road.on(s, side));
@@ -417,20 +608,19 @@ void Track::lay(const Road &road, Sheet &sheet, int number) const {
         for (std::size_t i = 0; i < rows; ++i) {
             const float middle = (stations[i] + stations[i + 1]) / 2;
             const auto a4 = columns_at(stations[i]), b4 = columns_at(stations[i + 1]);
-            const int level = static_cast<int>(road.level.at(middle, length) + .5F);
-            for (int column = 0; column < 3; ++column) {
-                const auto c = static_cast<std::size_t>(column);
+            const int level = static_cast<int>(road.layer.at(middle, length) + .5F);
+            for (std::size_t c = 0; c + 1 < across; ++c) {
                 const bool narrow_a = a4[c + 1] - a4[c] < 1e-3F,
                            narrow_b = b4[c + 1] - b4[c] < 1e-3F;
                 if (narrow_a && narrow_b) continue;
-                const bool beside = column != 1;
+                const bool beside = c == 0 || c + 2 == across;
                 int flags = beside || road.rough.at(middle, length) > .5F ? 1 : 0;
                 const int special = beside
                                         ? road.extra_surface
                                         : static_cast<int>(road.surface.at(middle, length) + .5F);
                 if (special) flags = special << 2;
-                const std::size_t next = whole && i + 1 == rows ? first : first + (i + 1) * 4;
-                const int v00 = static_cast<int>(first + i * 4 + c), v01 = v00 + 1;
+                const std::size_t next = whole && i + 1 == rows ? first : first + (i + 1) * across;
+                const int v00 = static_cast<int>(first + i * across + c), v01 = v00 + 1;
                 const int v10 = static_cast<int>(next + c), v11 = v10 + 1;
                 // Seen from above clockwise: back right, back left, front left.
                 const auto put = [&](int p, int q, int r) {
@@ -450,7 +640,8 @@ void Track::lay(const Road &road, Sheet &sheet, int number) const {
             for (std::size_t e = 0; e < 3; ++e) {
                 const auto p = static_cast<std::size_t>(f.v[e]) - first,
                            q = static_cast<std::size_t>(f.v[(e + 1) % 3]) - first;
-                const auto row_p = p / 4, row_q = q / 4, col_p = p % 4, col_q = q % 4;
+                const auto row_p = p / across, row_q = q / across, col_p = p % across,
+                           col_q = q % across;
                 const float s =
                     (stations[row_p] +
                      (whole && row_q == 0 && row_p + 1 == rows ? length : stations[row_q])) /
@@ -458,7 +649,7 @@ void Track::lay(const Road &road, Sheet &sheet, int number) const {
                 if (row_p == row_q && !whole && (row_p == 0 || row_p == rows) && road.open_ends)
                     sheet.open[i][e] = true;
                 if (row_p != row_q && col_p == col_q) {
-                    const bool right = col_p <= 1, left = col_p >= 2;
+                    const bool right = col_p <= 1, left = col_p + 2 >= across;
                     if ((right && road.open_right.at(s, length) > .5F) ||
                         (left && road.open_left.at(s, length) > .5F))
                         sheet.open[i][e] = true;
@@ -531,6 +722,12 @@ void Track::lay(const Area &area, Sheet &sheet, int number) const {
         const auto side = [](P2 p, P2 q, P2 r) { return cross(q - p, r - p); };
         return side(a, b, c) * side(a, b, d) < -1e-12F && side(c, d, a) * side(c, d, b) < -1e-12F;
     };
+    // Whether the way from corner `i` to `p` begins inside the outline.
+    const auto inward = [](const std::vector<P2> &p, std::size_t i, P2 to) {
+        const P2 a = p[(i + p.size() - 1) % p.size()], b = p[i], c = p[(i + 1) % p.size()];
+        const bool left_ = cross(b - a, to - b) > 1e-7F, right_ = cross(c - b, to - b) > 1e-7F;
+        return cross(b - a, c - b) >= 0 ? left_ && right_ : left_ || right_;
+    };
     for (std::size_t h = 0; h < holes.size(); ++h) {
         const auto &hole = holes[h];
         float best = 1e9F;
@@ -539,16 +736,20 @@ void Track::lay(const Area &area, Sheet &sheet, int number) const {
             for (std::size_t j = 0; j < hole.size(); ++j) {
                 const float d = length(loop[i] - hole[j]);
                 if (d >= best) continue;
-                bool clear = true;
+                bool clear = inward(loop, i, hole[j]) && inward(hole, j, loop[i]);
                 const auto test = [&](const std::vector<P2> &other) {
                     for (std::size_t k = 0; clear && k < other.size(); ++k)
-                        if (crosses(loop[i], hole[j], other[k], other[(k + 1) % other.size()]))
+                        if (crosses(loop[i], hole[j], other[k], other[(k + 1) % other.size()]) ||
+                            (length(other[k] - loop[i]) > 1e-5F &&
+                             length(other[k] - hole[j]) > 1e-5F &&
+                             to_segment(other[k], loop[i], hole[j]) < 1e-4F))
                             clear = false;
                 };
                 test(loop);
                 for (std::size_t k = h; clear && k < holes.size(); ++k) test(holes[k]);
                 if (clear) best = d, from = i, to = j;
             }
+        if (best > 1e8F) throw std::runtime_error("no way to a hole in " + area.name);
         std::vector<P2> bridge;
         for (std::size_t j = 0; j <= hole.size(); ++j)
             bridge.push_back(hole[(to + j) % hole.size()]);
@@ -558,17 +759,250 @@ void Track::lay(const Area &area, Sheet &sheet, int number) const {
     }
     for (const P2 p : loop) sheet.v.push_back(lift(p, area.z(p)));
     const auto pieces = triangulate(loop);
+    float whole = turn(loop);
+    for (std::size_t i = 0; i + 2 < pieces.size(); i += 3) {
+        const P2 a = loop[static_cast<std::size_t>(pieces[i])],
+                 b = loop[static_cast<std::size_t>(pieces[i + 1])],
+                 c = loop[static_cast<std::size_t>(pieces[i + 2])];
+        whole -= cross(b - a, c - a);
+    }
+    if (std::abs(whole) > .001F * turn(loop))
+        throw std::runtime_error("the surface of " + area.name + " has a hole");
     for (std::size_t i = 0; i + 2 < pieces.size(); i += 3) {
         Face f;
         f.v = {pieces[i], pieces[i + 2], pieces[i + 1]}; // clockwise
-        f.level = area.level, f.flags = area.surface ? area.surface << 2 : area.rough ? 1 : 0;
+        f.level = area.layer, f.flags = area.surface ? area.surface << 2 : area.rough ? 1 : 0;
         sheet.f.push_back(f);
         sheet.open.push_back({!area.walls, !area.walls, !area.walls});
     }
 }
 
 void Track::build() {
-    vertices.clear(), faces.clear(), walls.clear(), lines.clear();
+    for (auto &road : roads) road.layer = Along{};
+    for (auto &area : areas) area.layer = 0;
+    raise();
+    arrange();
+    raise();
+    for (auto &r : records) // on the layer of the road below it
+        for (const auto &floor : floors(flat(r.p)))
+            if (std::abs(floor.z - r.p.z) < .06F) r.level = floor.level;
+    lines.clear();
+    draw_lines();
+    check_returns();
+}
+
+// The game puts a destroyed car back on the last line it crossed, as far from
+// its ends as it was then, but at least a tenth of the line from each.
+bool Track::can_return(V left, V right) const {
+    for (const float t : {.1F, .3F, .5F, .7F, .9F}) {
+        const V p = mix(left, right, t), across = unit(right - left);
+        const P2 ahead{-across.y, across.x};
+        for (const float way : {-.1F, 0.F, .15F}) {
+            const P2 q = flat(p) + ahead * way;
+            bool floor_ = false;
+            for (const auto &floor : floors(q)) floor_ |= std::abs(floor.z - p.z) < .1F;
+            if (!floor_) return false;
+            for (const auto &wall : walls)
+                for (std::size_t i = 0; i + (wall.closed ? 0 : 1) < wall.points.size(); ++i) {
+                    const V a = wall.points[i], b = wall.points[(i + 1) % wall.points.size()];
+                    if (std::abs(a.z - p.z) < .3F && to_segment(q, flat(a), flat(b)) < .045F)
+                        return false;
+                }
+        }
+    }
+    return true;
+}
+
+void Track::check_returns() const {
+    for (const auto &line : lines) {
+        if (can_return(line.a, line.b)) continue;
+        const V p = (line.a + line.b) * .5F;
+        const P2 q{(p.x + p.y) * std::sqrt(.5F), (p.y - p.x) * std::sqrt(.5F)};
+        throw std::runtime_error("a car could not go on from the line at u " + std::to_string(q.x) +
+                                 " v " + std::to_string(q.y));
+    }
+}
+
+bool Track::flight(const Road &road, float s) const {
+    const float length = road.path.length();
+    const auto within = [&](float from, float to) {
+        for (const float turn : {-length, 0.F, length})
+            if (s >= from + turn && s <= to + turn) return true;
+        return false;
+    };
+    for (const auto &span : road.gap.spans())
+        if (within(span.from - .4F, span.to + 2.2F)) return true;
+    if (&road == &route())
+        for (const auto &span : airs)
+            if (within(span.from, span.to)) return true;
+    return false;
+}
+
+bool Track::flight(V p) const {
+    for (const auto &road : roads) {
+        const auto near = road.path.nearest(flat(p), 2.F, &p.z);
+        if (near.distance < near.width / 2 + .4F && std::abs(near.z - p.z) < .4F &&
+            flight(road, near.s))
+            return true;
+    }
+    return false;
+}
+
+void Track::arrange() {
+    stacks.clear();
+    if (faces.empty()) return;
+    Mesh mesh;
+    for (const auto &f : faces) {
+        std::array<std::uint32_t, 3> v;
+        for (std::size_t i = 0; i < 3; ++i)
+            v[i] = mesh.vertex(vertices[static_cast<std::size_t>(f.v[i])], {0, 0, 1}, {});
+        mesh.face(v[0], v[1], v[2]);
+    }
+    const Tracer tracer(mesh);
+    constexpr float grid_step = .05F;
+    const std::size_t sheets = roads.size() + areas.size();
+    struct Side {
+        bool front{}, behind{};
+    };
+    std::vector<std::vector<Side>> found(sheets);
+    for (std::size_t i = 0; i < sheets; ++i)
+        found[i].resize(i < roads.size()
+                            ? static_cast<std::size_t>(roads[i].path.length() / grid_step) + 1
+                            : 1);
+    const auto spot = [&](int sheet, V p) {
+        if (sheet >= static_cast<int>(roads.size())) return std::size_t{0};
+        const auto s = roads[static_cast<std::size_t>(sheet)].path.nearest(flat(p), 4.F, &p.z).s;
+        return std::min(static_cast<std::size_t>(std::max(0.F, s) / grid_step),
+                        found[static_cast<std::size_t>(sheet)].size() - 1);
+    };
+    // Places of one road that lie next to each other never hide each other.
+    const auto apart = [&](int sheet, std::size_t a, int other, std::size_t b) {
+        if (sheet != other) return true;
+        if (sheet >= static_cast<int>(roads.size())) return false;
+        const auto &road = roads[static_cast<std::size_t>(sheet)];
+        float far = std::abs(static_cast<float>(a) - static_cast<float>(b)) * grid_step;
+        if (road.path.closed()) far = std::min(far, road.path.length() - far);
+        return far > 1.6F;
+    };
+    struct Sample {
+        int sheet;
+        std::size_t at;
+        V p;
+    };
+    std::vector<Sample> samples;
+    for (std::size_t i = 0; i < roads.size(); ++i) {
+        const Road &road = roads[i];
+        if (road.no_deck) continue;
+        for (std::size_t k = 0; k < found[i].size(); ++k) {
+            const float s = static_cast<float>(k) * grid_step;
+            if (!road.exists(s)) continue;
+            for (int c = 0; c <= 8; ++c)
+                samples.push_back({static_cast<int>(i), k,
+                                   road.on(s, mix(-road.half(s, -1) + .01F, road.half(s, 1) - .01F,
+                                                  static_cast<float>(c) / 8))});
+        }
+    }
+    for (std::size_t f = 0; f < faces.size(); ++f)
+        if (sheets_[f] >= static_cast<int>(roads.size())) {
+            const auto &v = faces[f].v;
+            const V a = vertices[static_cast<std::size_t>(v[0])],
+                    b = vertices[static_cast<std::size_t>(v[1])],
+                    c = vertices[static_cast<std::size_t>(v[2])];
+            for (int i = 1; i < 8; ++i)
+                for (int j = 1; i + j < 8; ++j)
+                    samples.push_back({sheets_[f], 0,
+                                       a + (b - a) * (static_cast<float>(i) / 8) +
+                                           (c - a) * (static_cast<float>(j) / 8)});
+        }
+    const V view = Camera::direction();
+    // The parts of other surfaces that a line from `p` meets.
+    const auto met = [&](const Sample &from, V p, V way,
+                         const std::function<bool(int, std::size_t)> &put) {
+        for (float t = .03F; t < 40;) {
+            const auto hit = tracer.first({p, way}, t, 40);
+            if (!hit.any()) return;
+            const int sheet = sheets_[hit.triangle];
+            const auto at = spot(sheet, p + way * hit.distance);
+            if (apart(from.sheet, from.at, sheet, at) && !put(sheet, at)) return;
+            t = hit.distance + .03F;
+        }
+    };
+    const auto side = [&](int sheet, std::size_t at) -> Side & {
+        return found[static_cast<std::size_t>(sheet)][at];
+    };
+    for (const auto &sample : samples) {
+        met(sample, sample.p, view * -1.F, [&](int sheet, std::size_t at) {
+            side(sheet, at).front = side(sample.sheet, sample.at).behind = true;
+            return true;
+        });
+        // Above each other, also where the view passes between them.
+        for (const auto &floor : floors(flat(sample.p))) {
+            const int sheet = sheets_[static_cast<std::size_t>(floor.face)];
+            const auto at = spot(sheet, lift(flat(sample.p), floor.z));
+            if (std::abs(floor.z - sample.p.z) < .1F || !apart(sample.sheet, sample.at, sheet, at))
+                continue;
+            const bool above = floor.z > sample.p.z;
+            (above ? side(sheet, at).front : side(sheet, at).behind) = true;
+            (above ? side(sample.sheet, sample.at).behind : side(sample.sheet, sample.at).front) =
+                true;
+        }
+    }
+    // A car stands higher than the road and shows in front of a bridge farther
+    // away: there the game must not take it for one below that bridge.
+    const auto first = found;
+    for (const auto &sample : samples) {
+        if (side(sample.sheet, sample.at).front || side(sample.sheet, sample.at).behind) continue;
+        for (const float up : {.05F, .1F, .15F})
+            met(sample, sample.p + V{0, 0, up}, view, [&](int sheet, std::size_t at) {
+                if (first[static_cast<std::size_t>(sheet)][at].front)
+                    side(sample.sheet, sample.at).front = true;
+                return false;
+            });
+    }
+    for (std::size_t i = 0; i < areas.size(); ++i) {
+        const auto &one = found[roads.size() + i][0];
+        areas[i].layer = one.front;
+        if (one.front && one.behind) stacks.push_back(lift(areas[i].outline[0]));
+    }
+    for (std::size_t i = 0; i < roads.size(); ++i) {
+        auto &all = found[i];
+        const int n = static_cast<int>(all.size());
+        const bool closed = roads[i].path.closed();
+        const auto wide = [&](bool Side::*which, int k, int reach) {
+            for (int d = -reach; d <= reach; ++d) {
+                const int j = closed ? ((k + d) % n + n) % n : std::clamp(k + d, 0, n - 1);
+                if (all[static_cast<std::size_t>(j)].*which) return true;
+            }
+            return false;
+        };
+        // Cars reach over the edges of both roads. So the upper one keeps its layer
+        // until even that no longer meets on the picture.
+        constexpr int car = 14;
+        std::vector<bool> high;
+        bool told = false;
+        for (int k = 0; k < n; ++k) {
+            const auto &one = all[static_cast<std::size_t>(k)];
+            const bool clash = one.front && one.behind;
+            if (clash && !told)
+                stacks.push_back(roads[i].path.at(static_cast<float>(k) * grid_step).p);
+            told = clash;
+            high.push_back(one.front || (!one.behind && wide(&Side::front, k, car)));
+        }
+        for (int k = 0; k < n;) {
+            int end = k;
+            while (end < n &&
+                   high[static_cast<std::size_t>(end)] == high[static_cast<std::size_t>(k)])
+                ++end;
+            if (high[static_cast<std::size_t>(k)])
+                roads[i].layer.set((static_cast<float>(k) - .5F) * grid_step,
+                                   (static_cast<float>(end) - .5F) * grid_step, 1);
+            k = end;
+        }
+    }
+}
+
+void Track::raise() {
+    vertices.clear(), faces.clear(), walls.clear(), sheets_.clear();
     const int count = static_cast<int>(roads.size() + areas.size());
     struct Side {
         int face, edge;
@@ -601,7 +1035,7 @@ void Track::build() {
                     c = vertices[static_cast<std::size_t>(f.v[2])];
             if (cross(flat(b - a), flat(c - a)) > -1e-7F) continue; // empty or folded
             f.beside = {-1, -1, -1};
-            faces.push_back(f), open.push_back(sheet.open[i]);
+            faces.push_back(f), open.push_back(sheet.open[i]), sheets_.push_back(number);
         }
         std::map<std::pair<int, int>, Side> half;
         for (int i = base; i < static_cast<int>(faces.size()); ++i)
@@ -674,7 +1108,6 @@ void Track::build() {
                  ++x)
                 cells_[static_cast<std::size_t>(y * side_ + x)].push_back(static_cast<int>(i));
     }
-    draw_lines();
 }
 
 std::vector<Track::Floor> Track::floors(P2 p) const {
@@ -716,7 +1149,7 @@ void Track::draw_lines() {
                     if (std::abs(floor.z - p.z) > .06F) return false;
             }
         }
-        return true;
+        return can_return(road.on(s, road.half(s, 1) + .02F), road.on(s, -road.half(s, -1) - .02F));
     };
     const auto line = [&](const Road &road, float s, int kind, int checkpoint, float left) {
         // Out to the walls, so that no car can pass beside it.
@@ -759,11 +1192,20 @@ void Track::draw_lines() {
         float leaves = branch.leaves, returns = branch.returns;
         while (loop && leaves < start) leaves += length;
         while (loop && returns < leaves) returns += length;
+        // A checkpoint beside a gap moves on to the nearest firm road.
+        const auto solid = [&](float s) {
+            for (float off = 0; off < 3; off += .05F)
+                for (const float place : {s + off, s - off})
+                    if (place > road.from + .4F && place < road.to - .4F && good(road, place))
+                        return place;
+            return s;
+        };
         std::vector<std::pair<float, int>> gates;
         for (std::size_t i = 0; i < places.size(); ++i)
             if (places[i] > leaves && places[i] < returns)
-                gates.push_back({mix(road.from, road.to, (places[i] - leaves) / (returns - leaves)),
-                                 static_cast<int>(i) + 1});
+                gates.push_back(
+                    {solid(mix(road.from, road.to, (places[i] - leaves) / (returns - leaves))),
+                     static_cast<int>(i) + 1});
         const auto remaining = [&](float s) {
             return end - mix(leaves, returns, (s - road.from) / (road.to - road.from));
         };
@@ -786,6 +1228,8 @@ void Track::draw_lines() {
         const float side = std::clamp(across[i % 4], -way.path.at(back).width / 2 + .16F,
                                       way.path.at(back).width / 2 - .16F);
         grid[i] = way.on(back, side), grid_yaw[i] = way.path.at(back).yaw();
+        for (const auto &floor : floors(flat(grid[i]))) // on the face, not a hair above it
+            if (std::abs(floor.z - grid[i].z) < .02F) grid[i].z = floor.z;
     }
 }
 

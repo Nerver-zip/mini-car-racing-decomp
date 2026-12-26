@@ -1,19 +1,18 @@
 #include "drive.hpp"
+#include "check.hpp"
 #include "scene.hpp"
+#include "screen.hpp"
 
 #include "mcr/formats/asphalt_duell_course.hpp"
 #include "mcr/formats/asphalt_duell_mesh_payload.hpp"
 #include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
 #include "mcr/formats/datfile_index.hpp"
-#include "mcr/render/native_visibility_runs.hpp"
 #include "mcr/simulation/original_physics.hpp"
 #include "mcr/simulation/time_trial_session.hpp"
 
 #include <algorithm>
 #include <array>
-#include <bit>
 #include <cstdio>
-#include <cstring>
 #include <fstream>
 #include <future>
 #include <limits>
@@ -44,58 +43,12 @@ std::vector<std::byte> resource(const std::filesystem::path &path, std::size_t i
     return bytes;
 }
 
-// Where the course hides cars from the viewer, read from the finished file.
-class Screen {
-  public:
-    explicit Screen(std::span<const std::byte> course) {
-        auto map = mcr::render::decode_native_visibility_map(course);
-        if (!map) throw std::runtime_error("the game cannot read the hidden places");
-        map_ = std::move(*map);
-        const auto word = [&](std::size_t at) {
-            std::uint32_t v{};
-            std::memcpy(&v, course.subspan(at, 4).data(), 4);
-            return v;
-        };
-        const std::size_t tables = word(20) + std::size_t{4} * word(24);
-        const std::size_t geometry = tables - 0xf8 + word(tables + 4);
-        const std::size_t heights = geometry + 0x104 + std::size_t{28} * word(geometry + 0x100);
-        const std::size_t end = heights + 4 + std::size_t{4} * word(heights) * word(heights);
-        camera_.origin = {-std::bit_cast<float>(word(end)), std::bit_cast<float>(word(end + 4))};
-    }
-    // Little or nothing of a car can be seen.
-    [[nodiscard]] bool hides(const sim::OriginalVehicleState &car) const {
-        const Frame f = place({static_cast<float>(car.pos_x), static_cast<float>(car.pos_y),
-                               static_cast<float>(car.pos_z)},
-                              static_cast<float>(car.yaw));
-        const int mask = car.current_layer > 0 ? 4 : 6;
-        int covered = 0;
-        for (const float along : {-.18F, -.09F, 0.F, .09F, .18F})
-            for (const float up : {.02F, .06F, .1F})
-                covered += (code(camera_.pixel(f.at({along, 0, up}))) & mask) != 0;
-        return covered >= 10; // of 15
-    }
-
-  private:
-    [[nodiscard]] int code(P2 pixel) const {
-        const int x = static_cast<int>(pixel.x), y = static_cast<int>(pixel.y);
-        const int column = x / 32 - map_.min_x, row = y / 32 - map_.origin_y;
-        if (column < 0 || row < 0 || static_cast<std::size_t>(column) >= map_.stride) return 0;
-        const auto i =
-            static_cast<std::size_t>(row) * map_.stride + static_cast<std::size_t>(column);
-        if (i >= map_.cells.size()) return 0;
-        const auto &cell = map_.cells[i];
-        if (cell.code != -1) return cell.code;
-        for (const auto &span : cell.spans)
-            if (span.row == y % 32 && (span.start_and_code & 31) <= x % 32 &&
-                x % 32 <= (span.end_and_final & 127))
-                return span.start_and_code >> 5;
-        return 0;
-    }
-    mcr::render::NativeVisibilityMap map_;
-    Camera camera_;
-};
+// A car may leave the ground so often in a lap without a jump, for a few
+// ticks at a joint. More of it and the road feels as if it had no grip.
+constexpr double most_hops = 6;
 
 struct Rules {
+    const Track &track;
     const sim::CourseCollisionWorld &world;
     const sim::OriginalVehicleParameters &car;
     const Screen &screen;
@@ -191,6 +144,7 @@ struct Result {
     float top{}, reached{}, longest_air{};
     P2 last, flight; // where it ended, and where the longest flight began
     std::vector<std::array<float, 2>> crash_places;
+    std::vector<P2> hops; // where the car left a road that should hold it
     std::vector<std::array<float, 3>> snaps; // where a landing lifted the car, and how far
     std::vector<std::array<float, 3>> hidden; // where nobody could see the car, and how long
     std::vector<std::array<unsigned, 3>> keys; // start, end and mask
@@ -333,10 +287,17 @@ Result race(const Rules &rules, const Driver &driver, Run run, int model, int wi
                     {static_cast<float>(run.state.pos_x + run.state.pos_y) * std::sqrt(.5F),
                      static_cast<float>(run.state.pos_y - run.state.pos_x) * std::sqrt(.5F), 0});
             if (unseen) result.hidden.back()[2] = static_cast<float>(unseen) / 120.F;
-            if (air == 1)
+            if (air == 1) {
                 rise = P2{static_cast<float>(run.state.pos_x + run.state.pos_y),
                           static_cast<float>(run.state.pos_y - run.state.pos_x)} *
                        std::sqrt(.5F);
+                // Not while the car settles on its place at the start.
+                if (run.session.driver().total_ticks > 12 &&
+                    !rules.track.flight({static_cast<float>(run.state.pos_x),
+                                         static_cast<float>(run.state.pos_y),
+                                         static_cast<float>(run.state.pos_z)}))
+                    result.hops.push_back(rise);
+            }
             if (const float seconds = static_cast<float>(air) / 120.F; seconds > result.longest_air)
                 result.longest_air = seconds, result.flight = rise;
         }
@@ -389,6 +350,7 @@ std::string drive_course(const std::string &id, const Track &track,
     const auto *view = std::get_if<formats::AsphaltDuellCoursePayloadView>(&decoded);
     if (!view) throw std::runtime_error("the game cannot read the course " + id);
     const auto world = sim::CourseCollisionWorld::from_course_payload(*view);
+    (void)most_faces(world, view->world_half_extent());
     const Screen screen(course);
     std::vector<Path> ways;
     std::vector<Driver> drivers;
@@ -428,7 +390,7 @@ std::string drive_course(const std::string &id, const Track &track,
         auto config = sim::make_time_trial_config(
             *view, sim::original_model_start_half_extent(body), track.laps, car.max_health);
         config.seams = seams;
-        const Rules rules{world, car, screen};
+        const Rules rules{track, world, car, screen};
         const Run fresh{state, sim::TimeTrialSession(config)};
         const auto clean = race(rules, driver, fresh, model, 0, Random(1), 120 * 400);
         Report report;
@@ -468,6 +430,21 @@ std::string drive_course(const std::string &id, const Track &track,
                       static_cast<double>(unseen), static_cast<double>(covered),
                       unseen > 1 ? "true" : "false"),
             report.json += line;
+        const auto hops = static_cast<double>(clean.hops.size()) / track.laps;
+        std::snprintf(line, sizeof line, ", \"hops\": %.1f, \"bumpy\": %s", hops,
+                      hops > most_hops ? "true" : "false"),
+            report.json += line;
+        if (!clean.hops.empty()) {
+            std::snprintf(line, sizeof line, "  %.1f hops a lap%s:", hops,
+                          hops > most_hops ? ", TOO MANY" : "");
+            report.words += line;
+            for (std::size_t i = 0; i < std::min<std::size_t>(clean.hops.size(), 12); ++i)
+                std::snprintf(line, sizeof line, " (%.1f %.1f)",
+                              static_cast<double>(clean.hops[i].x),
+                              static_cast<double>(clean.hops[i].y)),
+                    report.words += line;
+            report.words += "\n";
+        }
         for (const auto &p : clean.snaps)
             std::snprintf(line, sizeof line, "  landing too high at u %.2f v %.2f by %.2f\n",
                           static_cast<double>(p[0]), static_cast<double>(p[1]),

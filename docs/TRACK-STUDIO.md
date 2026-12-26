@@ -27,9 +27,11 @@ start lamps and records. No picture, model or sound comes from elsewhere.
 - `const Register add{{number, id, name, theme, text, difficulty, features, layout, dress}};`
 
 `06_paperwork.cpp` (objects on a flat table, a jump), `01_saltwind.cpp`
-(landscape with water) and `21_cloverleaf.cpp` (night, bridges, many lights)
+(landscape with water) and `13_deepcut.cpp` (a road that passes over itself)
 are good examples. The text appears in the menu, five lines of about 40
-letters at most. The id is permanent: records are kept under it.
+letters at most. The id is permanent: records are kept under it. The number
+only orders the files and may leave gaps: the game counts the tracks itself.
+All tracks form one list, *Off the Road*.
 
 ## The view
 
@@ -70,6 +72,11 @@ picture" into a yaw; `uv_yaw + pi / 2` looks away from the viewer.
   return before a jump at least 4 units before the ramp (`track.no_lines`), or
   a slow car can never make it.
 - Usual climbs are up to .16 per unit, short ramps up to .3.
+- A car rests on one point. Where the road falls away faster than it can follow, it leaves the
+  ground, the engine howls and the wheels do not steer. Many small crests feel like driving on air. So
+  every road goes through `Path::graded()`, which evens out slopes and leans a climbing bend like a
+  plane. `plan` prints the sharpest crest of each road: .1 is the limit. `drive` counts the hops and
+  fails a track with more than six in a lap. Ramps meant for jumping go in `Grade::keep` and `track.airs`.
 - A car sinks as soon as it is over a gap, and a landing edge above it lifts it
   at once. Lay every landing lower than the take-off. `drive` names the others
   ("landing too high"); above .1 a player sees the jerk.
@@ -92,6 +99,8 @@ picture" into a yaw; `uv_yaw + pi / 2` looks away from the viewer.
 - Things on the road: `track.boosters(road, s, side, count)` for green arrows
   and `track.thing(road, Thing::oil, s, side)`; glue stops a car, oil and mines
   spin it, water damages it (20 of 80 to 140 health), `Thing::brake` pushes back.
+- One query of the game returns at most 400 faces. More around a car, and it falls through the
+  road. `build` refuses such a course.
 
 ## Layout tools
 
@@ -99,7 +108,7 @@ picture" into a yaw; `uv_yaw + pi / 2` looks away from the viewer.
   straight lines and round corners of radius `r`, `Path::points` takes a dense
   list, for circles and other exact shapes (closed: do not repeat the first).
 - `Road` values along the way, each with `set(from, to, value, ease)`: `gap`
-  (no road, for jumps), `level` (1 on a bridge that crosses over a road),
+  (no road, for jumps), `level` (1 on a bridge: the land stays below it),
   `open_left`/`open_right` (no wall), `extra_left`/`extra_right` (rough ground
   beside the road), `rough`, `surface`, `bank`. `road.path.where(uv(u, v))` finds the place
   nearest to a point; near a crossing pick a point well away from the other road.
@@ -108,21 +117,34 @@ picture" into a yaw; `uv_yaw + pi / 2` looks away from the viewer.
   little inside the area). A main road must still lead through it: checkpoints
   and lines belong to `track.main`. A line there reaches only as wide as that
   road, so make a gate as wide as the way through, or use a wide main road.
-- `Area::reach` joins areas whose edges only come near each other, so that a
-  field can be cut into simple pieces around its obstacles. An outline with many
-  holes cannot be divided into faces. `Road::no_deck` is for a course over such
-  ground: the areas carry the cars, the road only says where the race goes.
+- `Area::holes` cuts blocks out of a surface, as many as needed; `11_dockside.cpp` has a yard with
+  four. `Area::reach` joins areas whose edges only come near each other. `Road::no_deck` is for a course
+  over such ground: the areas carry the cars, the road only says where the race goes.
 - Where two roads cross on one level, lay an `Area` over the crossing.
 - `track.branches.push_back({road, leaves, returns})` adds another way: a road
   that starts and ends inside the main road. Checkpoints between are doubled. A
   fourth value lists places on it without lines, for jumps. `drive` tests every
   branch too.
-- `track.finish = s` makes a track with two ends (`closed` false). `laps` is for
-  short circuits. A race should last 20 to 60 seconds.
+- A track is a closed loop. `laps` is for short circuits. A race should last 20 to 60 seconds.
+- `build` finds out which road passes in front of which on the picture and gives every face its layer.
+  A car below is then hidden and the game shows its arrow instead. Two layers are all there is: `plan`
+  names places where three roads lie behind each other.
+- The game puts a lost car on the last line that it crossed, as far to the side as it was, between a
+  tenth and nine tenths of the line. `build` tries every line and refuses the track if a car could not
+  drive on from there.
+- The studio and the game can also do tracks with two ends (`track.finish`) and seams that move a car
+  along the view (`track.joined`). Players took both for faults, so no track uses them any more.
 
-- `track.joined` with a `Seam` closes a road whose end only looks like its
-  start: `28_penrose.cpp` climbs all the way round. The seam must lie where the
-  road runs away from the viewer or to the left, so that no end face shows.
+## Road markings and signs
+
+Every road needs them, or a player cannot read the next bend. `06_paperwork.cpp` and `15_spillway.cpp`
+set the standard. `mark(work, road, post, {...})` does all of it for one road:
+
+- a dashed line in the middle, on request lines along the edges, worn as much as `wear` says;
+- an arrow on the road before each sharp bend;
+- boards with chevrons outside the bend, only where they hide no road.
+
+Its colours belong to the track. `skip` leaves out places such as gaps, `sharp` says which bends count.
 
 ## Dressing tools
 
@@ -159,6 +181,8 @@ behind everything, `bloom` makes bright things glow.
 5. **Whole.** Every place that a race can show is dressed: about 2.5 units
    beyond the road at the sides and in front, 3.5 behind. Nothing floats,
    nothing pokes through the road.
+   Nothing lies on the road that a car could take for an obstacle, and nothing solid looks as if one
+   could drive through it. Writing is small and belongs to a thing in the scene: no big words.
 6. **Original.** No brands, no characters or places from other games or films.
 
 ## Build
@@ -168,7 +192,7 @@ cmake --preset release && cmake --build --preset release --target experimental-l
 ```
 
 renders every track whose files have changed and puts the asset package beside the
-game of that build. All 30 take about half an hour on eight cores; a change in a
+game of that build. All 21 take about half an hour on eight cores; a change in a
 shared file of the studio renders all of them again. `MCR_TRACK_SAMPLES` sets the quality
 (12). The target `experimental-league-check` drives all tracks with all cars and
 needs the owner's copy of the game. For one track:
@@ -192,5 +216,7 @@ Without arguments the tool lists its commands.
   and .08 is high enough there.
 - `preview` at a small scale for the composition, then `crop` at full size at
   the start, at every landmark and at every jump, crossing or fork.
+- `overpasses COURSE...`: whether cars are hidden below every bridge and seen on it. `build` and
+  `check` ask the same.
 - `build` reads the result back with the game's own decoders. "Unclear
   pixels" are places where a car would have to be hidden and seen at once.

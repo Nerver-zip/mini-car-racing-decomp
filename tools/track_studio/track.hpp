@@ -18,6 +18,20 @@ struct Knot {
     float r{.8F}; // corner radius, for Path::corners
 };
 
+// How a road rises. A car rests on one point and leaves the ground wherever the
+// slope falls away faster than it can follow, so a road needs even slopes: in a
+// bend that climbs, it must lean the way a plane would.
+struct Grade {
+    float hold{.12F}; // how firmly heights keep to the drawing
+    float upright{.04F}; // how firmly the road stays level from side to side
+    struct Keep {
+        P2 p;
+        float reach{};
+    };
+    float floor{-1e9F}; // the road never sinks below this height
+    std::vector<Keep> keep{}; // places that stay exactly as drawn, such as jumps
+};
+
 // A curve through the world with a height and a width.
 class Path {
   public:
@@ -27,6 +41,11 @@ class Path {
     static Path corners(std::vector<Knot> knots, bool closed, float ease = .5F);
     // Any finely stepped points; x, y, z and w count.
     static Path points(std::vector<Knot> dense, bool closed, float ease = 0.F);
+    // The same way with even slopes. Where it crosses itself, the heights stay.
+    [[nodiscard]] Path graded(const Grade &grade = {}) const;
+    // The same way, level with `other` wherever both cover the same ground, so
+    // that no step remains where a branch leaves it.
+    [[nodiscard]] Path joined(const Path &other) const;
 
     struct Place {
         V p;
@@ -34,10 +53,12 @@ class Path {
         float width{};
         float bend{}; // 1 / radius, positive to the left
         float climb{};
+        float bank{}; // rise per unit to the left
         float s{};
         [[nodiscard]] P2 left() const { return left_of(way); }
         [[nodiscard]] V beside(float side, float up = 0.F) const { // positive to the left
-            return {p.x + left().x * side, p.y + left().y * side, p.z + up};
+            return {p.x + left().x * side, p.y + left().y * side,
+                    p.z + up + bank * std::clamp(side, -1.2F, 1.2F)};
         }
         [[nodiscard]] float yaw() const { return std::atan2(way.y, way.x); }
         [[nodiscard]] Frame frame(float side = 0.F, float up = 0.F) const {
@@ -63,6 +84,7 @@ class Path {
         V p;
         float w, s;
         P2 way;
+        float bank{};
     };
     void finish(std::vector<Knot> dense, bool closed, float ease);
     std::vector<Dot> dots_;
@@ -99,13 +121,16 @@ struct Road {
     std::string name;
     Path path;
     float from{}, to{}; // the part that exists; all of it by default
-    Along level; // layer: 0 on the ground, 1 on a bridge
+    Along level; // 1 on a bridge, which does not lift the land below it
     Along gap; // 1 where there is no road
     Along open_left, open_right; // 1 where nothing stops a car at the edge
     Along extra_left, extra_right; // rough ground beside the road
     Along rough; // 1 where the road itself is rough
     Along surface; // special surface number, 0 for none
-    Along bank; // rise per unit towards the left
+    Along bank; // rise per unit towards the left, besides that of the path
+    // Filled by Track::build. 1 where the road passes in front of another one,
+    // as the viewer sees it, or above it: cars there show over what lies behind.
+    Along layer;
     bool open_ends{true};
     bool no_deck{}; // areas are the ground, the road only shows the way
     int extra_surface{}; // special surface of the ground beside
@@ -127,7 +152,8 @@ struct Area {
     std::vector<P2> outline;
     std::vector<std::vector<P2>> holes;
     std::function<float(P2)> z;
-    int level{};
+    int level{}; // like that of a road; `build` finds the layer
+    int layer{};
     bool rough{};
     int surface{};
     bool walls{true};
@@ -180,6 +206,11 @@ class Track {
     std::vector<Record> records;
     float line_step{.6F};
     std::vector<Span> no_lines; // places on the main road where no car may return
+    // Places on the main road made to throw cars into the air, besides gaps.
+    std::vector<Span> airs;
+    // Whether a car is meant to fly at a place: near a gap or in one of `airs`.
+    [[nodiscard]] bool flight(const Road &road, float s) const;
+    [[nodiscard]] bool flight(V p) const;
     int theme{4};
     float extent{15};
     std::function<float(P2)> fall; // height at which a falling car is lost
@@ -216,6 +247,8 @@ class Track {
     void build();
     std::vector<V> vertices;
     std::vector<Face> faces;
+    // Places where three roads lie behind each other: two layers cannot show that.
+    std::vector<V> stacks;
     std::vector<Wall> walls;
     std::vector<Line> lines;
     std::array<V, 8> grid;
@@ -237,10 +270,15 @@ class Track {
         std::vector<std::array<bool, 3>> open; // edges the author opened
         std::vector<std::array<P2, 3>> corners;
     };
+    [[nodiscard]] bool can_return(V left, V right) const; // and go on from this line
+    void check_returns() const;
+    void raise(); // vertices, faces and walls from roads and areas
+    void arrange(); // layers, from what the viewer sees
     void lay(const Road &road, Sheet &sheet, int number) const;
     void lay(const Area &area, Sheet &sheet, int number) const;
     [[nodiscard]] bool covers(int sheet, P2 p, float z, float tolerance) const;
     void draw_lines();
+    std::vector<int> sheets_; // the road or area of every face
     std::vector<std::vector<int>> cells_;
     static constexpr float cell_ = .5F;
     static constexpr int side_ = 200;

@@ -376,7 +376,7 @@ void pave(Mesh &mesh, const Road &road, int material, const Pave &how) {
         const bool on = road.gap.at(p.s, length) < .5F;
         const float left = (how.shoulders ? road.half(s, 1) : p.width / 2) + how.beyond;
         const float right = -(how.shoulders ? road.half(s, -1) : p.width / 2) - how.beyond;
-        const float bank = road.bank.at(p.s, length);
+        const float bank = p.bank + road.bank.at(p.s, length);
         const V up = unit(V{-p.climb * p.way.x, -p.climb * p.way.y, 1} - lift(p.left()) * bank);
         Row row{static_cast<std::uint32_t>(mesh.vertices.size()), on};
         for (int c = 0; c < columns; ++c) {
@@ -953,27 +953,168 @@ void paint_records(Work &work) {
 }
 
 void bend_signs(Work &work, const Road &road, float from, float to, int side, int board, int post,
-                float out, float step) {
+                float out, float step, float size) {
     Mesh &mesh = work.mesh();
     for (float s = from; s <= to; s += step) {
         const auto p = road.path.at(s);
         const float edge = static_cast<float>(side) * (road.half(s, side) + out);
-        // The face looks back at the driver, a little turned to the viewer.
         const Frame f = place(road.on(s, edge), p.yaw() + pi);
+        const float wide = .09F * size, low = .1F, high = low + .14F * size;
         mesh.use(post);
-        mesh.box(f, {-.01F, -.01F, -.1F}, {.01F, .01F, .2F});
+        mesh.box(f, {-.01F, -.01F, -.1F}, {.01F, .01F, high - .04F});
         mesh.use(board);
-        const std::array<V, 4> corners{f.at({.014F, -.09F, .1F}), f.at({.014F, .09F, .1F}),
-                                       f.at({.014F, .09F, .24F}), f.at({.014F, -.09F, .24F})};
-        const float flip = side > 0 ? 1.F : -1.F;
-        const std::array<V, 4> texture{V{-.09F * flip, 0, 0}, V{.09F * flip, 0, 0},
-                                       V{.09F * flip, .14F, 0}, V{-.09F * flip, .14F, 0}};
-        mesh.flat(corners, texture);
-        // Behind the face, or the two would mix.
-        std::array<V, 4> back{f.at({.011F, .09F, .1F}), f.at({.011F, -.09F, .1F}),
-                              f.at({.011F, -.09F, .24F}), f.at({.011F, .09F, .24F})};
-        mesh.use(post), mesh.flat(back);
+        // The chevrons point into the bend, for the driver and, on the back,
+        // for someone who looks on.
+        const float flip = side > 0 ? .09F : -.09F;
+        const auto face = [&](float x, float turn) {
+            const std::array<V, 4> corners{
+                f.at({x, -wide * turn, low}), f.at({x, wide * turn, low}),
+                f.at({x, wide * turn, high}), f.at({x, -wide * turn, high})};
+            const std::array<V, 4> texture{V{-flip * turn, 0, 0}, V{flip * turn, 0, 0},
+                                           V{flip * turn, .14F, 0}, V{-flip * turn, .14F, 0}};
+            mesh.flat(corners, texture);
+        };
+        face(.014F, 1), face(-.014F, -1);
     }
+}
+
+namespace {
+bool within(const std::vector<Span> &spans, float s, float length) {
+    for (const auto &span : spans)
+        for (const float turn : {-length, 0.F, length})
+            if (s >= span.from + turn && s <= span.to + turn) return true;
+    return false;
+}
+} // namespace
+
+void lane(Work &work, const Road &road, const Lane &look) {
+    Mesh &mesh = work.mesh();
+    const float length = road.path.length(), pitch = look.dash + look.gap;
+    const auto free = [&](float s) { return road.exists(s) && !within(look.skip, s, length); };
+    if (look.centre >= 0) {
+        const int many = std::max(1, static_cast<int>(std::round((road.to - road.from) / pitch)));
+        const float even = (road.to - road.from) / static_cast<float>(many);
+        for (int i = 0; i < many; ++i) {
+            const float a = road.from + even * static_cast<float>(i), b = a + look.dash;
+            if (free(a) && free(b) && free((a + b) / 2))
+                stripe(mesh, road, look.centre, a, b, 0, look.width, look.rise);
+        }
+    }
+    if (look.edge < 0) return;
+    constexpr float step = .1F;
+    float begin = -1;
+    for (float s = road.from; s < road.to + step; s += step) {
+        const bool on = s < road.to && free(s) && free(std::min(road.to, s + step));
+        if (on && begin < 0) begin = s;
+        if (on || begin < 0) continue;
+        const float end = std::min(s, road.to);
+        const int steps = std::max(1, static_cast<int>((end - begin) / .06F));
+        for (const float side : {-1.F, 1.F}) {
+            mesh.use(look.edge);
+            std::uint32_t last = 0;
+            for (int i = 0; i <= steps; ++i) {
+                const float a = mix(begin, end, static_cast<float>(i) / static_cast<float>(steps));
+                const float out = side * (road.path.at(a).width / 2 - look.edge_in);
+                const auto v = mesh.vertex(road.on(a, out - look.edge_width / 2, look.rise),
+                                           {0, 0, 1}, {a, 0, look.edge_width});
+                mesh.vertex(road.on(a, out + look.edge_width / 2, look.rise), {0, 0, 1},
+                            {a, look.edge_width, look.edge_width});
+                if (i) mesh.quad(last, v, v + 1, last + 1);
+                last = v;
+            }
+        }
+        begin = -1;
+    }
+}
+
+std::vector<Bend> bends(const Road &road, float sharp, float turn) {
+    std::vector<Bend> all;
+    constexpr float step = .06F;
+    float sum = 0;
+    int quiet = 0;
+    Bend now;
+    const auto finish = [&] {
+        if (now.outside && std::abs(sum) > turn) all.push_back(now);
+        now = {}, sum = 0, quiet = 0;
+    };
+    for (float s = road.from; s < road.to; s += step) {
+        const float bend = road.path.at(s).bend;
+        const int outside = bend > sharp ? -1 : bend < -sharp ? 1 : 0;
+        if (now.outside && (outside == -now.outside || (outside == 0 && ++quiet > 6))) finish();
+        if (!outside) continue;
+        if (!now.outside) now = {s, s, outside};
+        now.to = s, sum += bend * step, quiet = 0;
+    }
+    finish();
+    return all;
+}
+
+void guide(Work &work, const Road &road, const Guide &look) {
+    Mesh &mesh = work.mesh();
+    const float length = road.path.length();
+    for (const auto &bend : bends(road, look.sharp)) {
+        const float middle = (bend.from + bend.to) / 2;
+        const float at = bend.from - look.before;
+        if (look.arrow >= 0 && !within(look.skip, at, length) && road.exists(at - .3F) &&
+            road.exists(at + .3F)) {
+            // A shaft that turns into the bend, and its head.
+            const auto inside = static_cast<float>(-bend.outside);
+            const auto spot = [&](float ahead, float side) {
+                return road.on(at + ahead, side * inside, look.rise);
+            };
+            mesh.use(look.arrow);
+            const auto flat_ = [&](std::vector<V> corners) {
+                if (inside < 0) std::reverse(corners.begin(), corners.end());
+                mesh.flat(corners);
+            };
+            flat_({spot(-.3F, -.13F), spot(.04F, -.13F), spot(.04F, -.08F), spot(-.3F, -.08F)});
+            flat_({spot(.04F, -.13F), spot(.1F, -.1F), spot(.06F, -.06F), spot(.04F, -.08F)});
+            flat_({spot(.1F, -.1F), spot(.12F, .02F), spot(.07F, .02F), spot(.06F, -.06F)});
+            flat_({spot(.19F, .02F), spot(.095F, .17F), spot(0.F, .02F)});
+        }
+        if (look.board < 0) continue;
+        const float reach = std::max(.45F, (bend.to - bend.from) / 2);
+        for (float s = middle - reach * .85F; s <= middle + reach * .85F; s += .5F) {
+            if (within(look.skip, s, length) || !road.exists(s)) continue;
+            const float out = static_cast<float>(bend.outside) * (road.half(s, bend.outside) + .2F);
+            const V foot = road.on(s, out);
+            // On no road, and in front of none for the viewer.
+            bool free = true;
+            for (const float up : {.02F, .16F, .31F})
+                for (float t = 0; free && t < 5; t += .1F) {
+                    const V p = foot + V{0, 0, up} + Camera::direction() * t;
+                    for (const auto &other : work.track.roads)
+                        if (const auto near = other.path.nearest(flat(p), 2.F, &p.z);
+                            near.distance < near.width / 2 + .05F && std::abs(near.z - p.z) < .06F)
+                            free = false;
+                }
+            if (free)
+                bend_signs(work, road, s, s, bend.outside, look.board, look.post, .2F, 1, 1.5F);
+        }
+    }
+}
+
+int chevron_board(Work &work, V color, V stripes) {
+    return work.scene.add([=](const Hit &h, Look &l) {
+        const float v = std::abs(h.t.y - .07F), at = fract((h.t.x + v) / .09F);
+        l.color = at < .5F ? color : stripes, l.glow = l.color * .12F;
+    });
+}
+
+void mark(Work &work, const Road &road, int post, const Marks &look) {
+    const int paint = work.scene.add(painted_line(look.paint, look.wear, look.glow));
+    lane(work, road,
+         {.centre = look.centre ? paint : -1,
+          .edge = look.edges ? paint : -1,
+          .skip = look.skip,
+          .rise = look.rise});
+    guide(work, road,
+          {.arrow = paint,
+           .board = look.boards ? chevron_board(work, look.board, look.stripes) : -1,
+           .post = post,
+           .sharp = look.sharp,
+           .skip = look.skip,
+           .rise = look.rise + .001F});
 }
 
 // ---- light ----------------------------------------------------------------------------
