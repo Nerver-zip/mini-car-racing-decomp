@@ -119,6 +119,7 @@ mcr_unit_test(render/sample_grid mcr_vehicle_render_data)
 mcr_unit_test(render/destruction_effect mcr_vehicle_render_data)
 mcr_unit_test(simulation/time_trial_session mcr_vehicle_simulation)
 mcr_unit_test(simulation/course_segment_crossing mcr_vehicle_simulation)
+mcr_unit_test(simulation/league_extensions mcr_vehicle_simulation)
 
 # Fun and combat
 mcr_unit_test(fun/fun_mode_limit mcr_vehicle_simulation)

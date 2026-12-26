@@ -162,6 +162,7 @@ void TimeTrialSession::post_step(OriginalVehicleState& car, CheckpointQuery& que
     if (driver_.explosion_age >= 0) ++driver_.explosion_age;
     // Destroyed pass, 0x420512..0x420537: `+0x795 != 0 && health < 0`.
     if (car.car_active && car.current_health < 0) on_destroyed(car);
+    if (!config_.seams.empty()) cross_seams(car);
     update_probes(car);           // FUN_0040c8a0 (0x420666)
     // 0x420676 queries even for a destroyed car.
     const auto candidates = config_.checkpoint_grid
@@ -203,6 +204,34 @@ void TimeTrialSession::post_step(OriginalVehicleState& car, CheckpointQuery& que
     }
     driver_.hud_health = car.current_health;
     driver_.hud_max_health = car.max_health;
+}
+
+void TimeTrialSession::cross_seams(OriginalVehicleState& car) {
+    const auto from = std::exchange(seam_from_, std::array<double, 2U>{car.pos_x, car.pos_y});
+    if (!car.car_active || !from) {
+        if (!car.car_active) seam_from_.reset();
+        return;
+    }
+    for (const auto& seam : config_.seams) {
+        const double dx = seam.x1 - seam.x0, dy = seam.y1 - seam.y0;
+        const auto side = [&](double x, double y) {
+            return dx * (y - seam.y0) - dy * (x - seam.x0);
+        };
+        const double before = side((*from)[0], (*from)[1]), now = side(car.pos_x, car.pos_y);
+        const double along =
+            ((car.pos_x - seam.x0) * dx + (car.pos_y - seam.y0) * dy) / (dx * dx + dy * dy);
+        if (!(before <= 0 && now > 0) || along < 0 || along > 1 ||
+            std::abs(car.pos_z - seam.z) > 0.8)
+            continue;
+        car.pos_x += seam.move[0];
+        car.pos_y += seam.move[1];
+        car.pos_z += seam.move[2];
+        car.ground_z += seam.move[2];
+        car.prev_ground_z += seam.move[2];
+        seam_from_ = {car.pos_x, car.pos_y};
+        driver_.probes_valid = false; // the way there crosses no line
+        return;
+    }
 }
 
 void TimeTrialSession::update_probes(const OriginalVehicleState& car) {
