@@ -100,7 +100,7 @@ are gone; names stay where a thing carries one, such as a pub or a ship. Nothing
 | FB-0017 | crucible | Jumps feel forced | S5: the approach is graded, the landing lies below the take-off |
 | FB-0018 | crucible | No markings | S4: amber lines, arrows, boards |
 | FB-0019 | deepcut | Car jumps from the lower road to the upper | S2: it was drawn on the upper road while it drove on the lower; the recording shows no step in its position (at most 0.026 in a tick, its speed) |
-| FB-0020 | deepcut | Hidden car without arrow | S2: the course did not say that the car was hidden, and gaps in what it said kept the arrow away |
+| FB-0020 | deepcut | Hidden car without arrow | S2: the old course left a gap of one pixel in every 32, so a car under the bridge always showed somewhere and the arrow, which waits until nothing shows, never came. See *The arrow in the game* |
 | FB-0021 | motherboard | Car drawn on top of the trace above | S2 |
 | FB-0022 | spillway | Praise; slopes | S1: graded; markings kept |
 | FB-0023 | caldera | Endless wrecks after a wreck | A shoulder folded into a spur in the bend. The game put the car back on it, as far to the side as it had been. Shoulders removed; `build` tries every such place (`check_returns`) |
@@ -174,6 +174,28 @@ anyway. *Vanishes above* counts places on the upper road where scenery in front,
 | crucible | 80 of 362 → 0 of 316 | 25 of 298 → 32 of 580 |
 | coral | 30 of 161 → 0 of 188 | 0 of 277 → 6 of 92 |
 | penrose | 0 of 0 → 0 of 219 | 0 of 80 → 22 of 216 |
+
+## The arrow in the game
+
+The rule is the original's: the arrow comes when no pixel of the car is drawn. `overpasses` looks at the
+courses only, so the races were also recorded in the game with `--review-dir` (car 5, 1280x720), as the owner's were.
+A spell is a time without a visible pixel; the number is the highest opacity of the arrow, of 255.
+
+| Track | Owner's drive, old course | Race, new course | Spells at the reported places |
+| --- | --- | --- | --- |
+| deepcut | none in 31,248 ticks | 1 spell, 223 | FB-0019 |
+| midnight | 4 spells, 83 | 5 spells, 143 | FB-0009, FB-0010 |
+| motherboard | 3 spells, 251 | 2 spells, 255 | FB-0021 |
+| sporewood | 3 spells, 227 | 3 spells, 235 | FB-0025 |
+
+FB-0020 was a car that stood still under the edge of the Deepcut bridge. With a box of the size of a car on the
+lower road of Deepcut, at eight headings, 67 poses were wholly hidden and 2,047 nearly (85 % or more); now 3,935 and
+1,790. Within 0.35 of the reported place it was 29 and 545, and is 148 and 239. **Limit:** a car that stops exactly
+there still has a few pixels of its wheels below the deck, so the arrow stays away, as in the original. Whoever
+drives on passes that strip at once.
+
+The recordings of the first round say `indicator_alpha` 255 or 251 where no arrow was shown: the resting value -1 or -5
+was written as a byte. Read those as 0. New recordings are right.
 
 ## Replaying the owner's drives
 
