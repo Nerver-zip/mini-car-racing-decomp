@@ -4,7 +4,8 @@
 //
 //   drivers                        how good each of the 64 drivers is
 //   matrix [difficulty driver]     places by the money in both sides' cars
-//   campaign [players]             whole campaigns, race by race
+//   combat [difficulty]            what the opponents shoot, beside the Championship
+//   campaign [players worlds]      whole campaigns, race by race, or their start
 //
 // analysis/evidence/MCRE-05-WORLD-TOUR-BALANCE.md has the results.
 #include "mcr/app/fun_loadout.hpp"
@@ -94,6 +95,7 @@ struct Race {
     std::size_t course{};
     int laps{4};
     Opponents opponents;
+    std::vector<simulation::OriginalVersusCpuParticipant> rivals{}; // instead of those
     CpuDifficulty difficulty{CpuDifficulty::medium};
     std::uint32_t profile{}; // the driver at the player's wheel
     VehicleLoadout car;
@@ -103,6 +105,9 @@ struct Finish {
     int place{8};
     std::uint32_t ticks{};
     std::int32_t place_money{}, extra_money{};
+    std::uint32_t shots{}; // of all opponents
+    int damage{};          // to the player, falls included
+    std::array<std::int32_t, 8> earned{};
 };
 
 Finish drive(const Files &files, const Race &race) {
@@ -122,7 +127,8 @@ Finish drive(const Files &files, const Race &race) {
     player.inventory.rear_remaining = player.inventory.extra_remaining = 0;
     fun_apply_ram_booster(player.car, race.car);
     grid.push_back(std::move(player));
-    for (const auto &row : make_opponents(race.opponents, 0))
+    const auto rivals = race.rivals.empty() ? make_opponents(race.opponents, 0) : race.rivals;
+    for (const auto &row : rivals)
         grid.push_back(simulation::make_versus_cpu(course.payload,
                                                    files.meshes[row.model_index].payload, row,
                                                    race.difficulty, race.laps, starts));
@@ -135,6 +141,12 @@ Finish drive(const Files &files, const Race &race) {
         grid.front().parameters);
     std::array<simulation::RaceRequest, 8> requests{};
     std::array<simulation::CpuVehicle, 8> cars{};
+    Finish finish;
+    const auto ammunition = [&](std::size_t i) {
+        std::uint32_t sum = 0;
+        for (const auto &slot : drivers.inventory(i).front) sum += slot.remaining;
+        return sum;
+    };
     for (int tick = -1; tick < 120 * 60 * 15; ++tick) {
         for (std::size_t i = 0; i < 8; ++i)
             cars[i] = simulation::cpu_vehicle(drivers.car(i), drivers.parameters(i));
@@ -152,17 +164,27 @@ Finish drive(const Files &files, const Race &race) {
             }
             if (wheel.state().contact_latch_consumed) car.original_contact_latched = false;
         }
+        std::array<std::uint32_t, 8> before{};
+        for (std::size_t i = 1; i < 8; ++i) before[i] = ammunition(i);
+        const auto health = std::max(drivers.car(0).current_health, 0);
         (void)drivers.step(requests);
         drivers.publish_render_anchors();
+        for (std::size_t i = 1; i < 8; ++i)
+            finish.shots += before[i] - std::min(before[i], ammunition(i));
+        finish.damage += std::max(health - std::max(drivers.car(0).current_health, 0), 0);
         if (!drivers.results().race_finished()) continue;
         simulation::VersusGridState next;
-        for (const auto &row : drivers.circuit_results(next))
-            if (row.standing.participant == 0)
-                return {static_cast<int>(row.standing.place) + 1,
-                        static_cast<std::uint32_t>(drivers.session(0).driver().total_ticks),
-                        row.award.rank_credit, row.award.extras};
+        for (const auto &row : drivers.circuit_results(next)) {
+            finish.earned.at(row.standing.participant) = row.award.credits();
+            if (row.standing.participant != 0) continue;
+            finish.place = static_cast<int>(row.standing.place) + 1;
+            finish.ticks = static_cast<std::uint32_t>(drivers.session(0).driver().total_ticks);
+            finish.place_money = row.award.rank_credit;
+            finish.extra_money = row.award.extras;
+        }
+        break;
     }
-    return {};
+    return finish;
 }
 
 // What somebody would do who wants to win: grip and power first, a weapon and
@@ -273,6 +295,66 @@ void matrix(const Files &files, int argc, char **argv) {
                   << ',' << cell.finish.place_money << ',' << cell.finish.extra_money << '\n';
 }
 
+// The five courses of League A in both campaigns, with the player's first car
+// and a weapon. In the Championship the rivals earn and buy from race to race.
+void combat(const Files &files, int argc, char **argv) {
+    constexpr std::size_t games = 8, courses = 5;
+    const auto difficulty = static_cast<CpuDifficulty>(argc > 3 ? std::atoi(argv[3]) : 1);
+    struct Sum {
+        int armed{}, shots{}, damage{};
+    };
+    std::array<std::array<std::array<Sum, courses>, games>, 2> sums{};
+    in_parallel(games * (courses + 1U), [&](std::size_t job) {
+        const auto game = job % games, part = job / games;
+        Race race;
+        race.difficulty = difficulty;
+        race.profile = 37;
+        race.car = with_money(12500).car;
+        race.seed = static_cast<std::uint32_t>(1 + game * 50);
+        const auto run = [&](std::size_t campaign, std::size_t course) {
+            race.course = course;
+            auto finish = drive(files, race);
+            int armed = 0;
+            for (const auto &rival : race.rivals) armed += rival.front_ids[0] >= 0;
+            sums[campaign][game][course] = {armed, static_cast<int>(finish.shots), finish.damage};
+            return finish;
+        };
+        if (part < courses) {
+            race.rivals = make_opponents(content().leagues[0].worlds.at(part).opponents, 0);
+            (void)run(1, part);
+            return;
+        }
+        constexpr std::array<std::uint32_t, 7> slots{1, 2, 3, 4, 5, 6, 7};
+        std::array<std::int32_t, 8> paints{0, -1, -1, -1, -1, -1, -1, -1};
+        race.rivals = simulation::original_championship_cpu_roster(
+                          {simulation::OriginalCpuSetupMode::championship_single_player, slots,
+                           paints, static_cast<std::uint32_t>(difficulty), 0,
+                           static_cast<std::uint32_t>(content().starting_money),
+                           static_cast<std::uint32_t>(77 + game * 1013)})
+                          .value()
+                          .computers;
+        for (auto &rival : race.rivals) simulation::advance_versus_cpu(rival, 0);
+        for (std::size_t course = 0; course < courses; ++course) {
+            const auto finish = run(0, course);
+            for (std::size_t i = 0; i < race.rivals.size(); ++i)
+                simulation::advance_versus_cpu(race.rivals[i], finish.earned[i + 1U]);
+        }
+    });
+    std::cout << "campaign,course,armed,shots,damage\n";
+    for (std::size_t campaign = 0; campaign < 2; ++campaign)
+        for (std::size_t course = 0; course < courses; ++course) {
+            Sum all;
+            for (const auto &game : sums[campaign]) {
+                all.armed += game[course].armed;
+                all.shots += game[course].shots;
+                all.damage += game[course].damage;
+            }
+            const auto mean = [](int sum) { return static_cast<double>(sum) / games; };
+            std::cout << (campaign ? "World Tour," : "Championship,") << course + 1U << ','
+                      << mean(all.armed) << ',' << mean(all.shots) << ',' << mean(all.damage) << '\n';
+        }
+}
+
 // How well each of the original's 64 drivers does at the player's wheel, with
 // the same money as the opponents.
 void drivers(const Files &files) {
@@ -309,14 +391,14 @@ struct Step {
 };
 template <class Report>
 void play(const Files &files, const Content &content, CpuDifficulty difficulty,
-          std::uint32_t profile, std::uint32_t player, Report report) {
+          std::uint32_t profile, std::uint32_t player, std::size_t worlds, Report report) {
     auto shopper = with_money(content.starting_money);
     auto campaign = begin(content, difficulty, shopper.car, 0, shopper.credits);
     int attempts = 0;
     std::uint32_t seed = player * 1000U;
     for (int race_number = 0; race_number < 160; ++race_number) {
         const auto target = next(content, campaign);
-        if (!target) break;
+        if (!target || target->league * 5U + target->world >= worlds) break;
         // Two attempts, then one race for money, and so on.
         auto ref = *target;
         const bool for_money = attempts != 0 && attempts % 3 == 2 && (ref.league || ref.world);
@@ -357,6 +439,7 @@ void play(const Files &files, const Content &content, CpuDifficulty difficulty,
 
 void campaigns(const Files &files, int argc, char **argv) {
     const auto players = argc > 3 ? std::atoi(argv[3]) : 1;
+    const auto worlds = argc > 4 ? static_cast<std::size_t>(std::atoi(argv[4])) : std::size_t{40};
     // `drivers` says how good they are: with the same car as their opponents
     // they finish 6th, 5th, 4th and 1st on average.
     constexpr std::array<std::uint32_t, 4> profiles{26, 55, 37, 13};
@@ -377,7 +460,7 @@ void campaigns(const Files &files, int argc, char **argv) {
     in_parallel(runs.size(), [&](std::size_t i) {
         auto &run = runs[i];
         play(files, content(), static_cast<CpuDifficulty>(run.difficulty), profiles[run.skill],
-             static_cast<std::uint32_t>(run.player), [&](const Step &step) {
+             static_cast<std::uint32_t>(run.player), worlds, [&](const Step &step) {
                  const std::scoped_lock lock(output);
                  run.worlds += step.completed;
                  run.replays += step.replays;
@@ -400,10 +483,11 @@ void campaigns(const Files &files, int argc, char **argv) {
 
 int main(int argc, char **argv) try {
     if (argc < 3)
-        throw std::runtime_error("usage: mcr_world_tour_lab DATFILE drivers|matrix|campaign");
+        throw std::runtime_error("usage: mcr_world_tour_lab DATFILE drivers|matrix|combat|campaign");
     const Files files(argv[1]);
     if (std::string(argv[2]) == "matrix") matrix(files, argc, argv);
     if (std::string(argv[2]) == "drivers") drivers(files);
+    if (std::string(argv[2]) == "combat") combat(files, argc, argv);
     if (std::string(argv[2]) == "campaign") campaigns(files, argc, argv);
     return 0;
 } catch (const std::exception &error) {

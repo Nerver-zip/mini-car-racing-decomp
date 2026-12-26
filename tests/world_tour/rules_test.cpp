@@ -289,6 +289,9 @@ void opponents() {
             CHECK(one[i].participant_slot == i + 1U && one[i].model_index == two[i].model_index);
             CHECK(one[i].profile_id == two[i].profile_id && one[i].front_ids == two[i].front_ids);
             CHECK(one[i].motor == two[i].motor);
+            // Everybody can shoot, as nearly everybody in the Championship.
+            CHECK(one[i].front_ids[0] >= 0 && one[i].front_levels[0] >= 1);
+            CHECK(one[i].initial_money >= static_cast<std::uint32_t>(content().starting_money));
             paints.insert(one[i].paint_variant);
             names.insert(one[i].profile_id);
             cars += static_cast<std::int64_t>(one[i].model_index);

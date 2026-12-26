@@ -75,7 +75,7 @@ destroyed cars, lapping and collected money.
 
 If a world is too hard, race an earlier one again, buy something better and come
 back. Your opponents have a fixed car and driver in every world. They do not get stronger
-when you do.
+when you do. All of them have a front weapon from the first race on, and use it.
 
 ## Leaving a race
 

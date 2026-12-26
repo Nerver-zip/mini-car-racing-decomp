@@ -82,9 +82,10 @@ its speed, with the same ticks.
 
 | Driver | Difficulty | Races | Outcome |
 | --- | --- | --- | --- |
-| 13, strong | Medium | 44 | All 40 worlds, 4 missed goals |
+| 13, strong, with all opponents armed | Medium | 63 | All 40 worlds, 16 missed goals, 7 replays for money. Nine of the missed goals were in League F, World 5 |
+| 13, strong, before League A had weapons | Medium | 44 | All 40 worlds, 4 missed goals |
 | 13, strong, an earlier build with the same numbers | Medium | 83 | All 40 worlds, 7 replays for money, 36 missed goals. The script kept trying some worlds with the same car |
-| 37, average | Medium | 24 | Stopped as planned in League E, with 23 worlds and 1 missed goal |
+| 37, average, before League A had weapons | Medium | 24 | Stopped as planned in League E, with 23 worlds and 1 missed goal |
 
 - Every reward was what the [table](../analysis/evidence/MCRE-05-WORLD-TOUR-BALANCE.md#the-numbers) says,
   each league bonus came once, and a replay paid a quarter.
@@ -94,16 +95,39 @@ its speed, with the same ticks.
 
 ## Economy
 
-The [simulation of 24 campaigns](../analysis/evidence/MCRE-05-WORLD-TOUR-BALANCE.md#results) (2,654 races)
+The [simulation of 24 campaigns](../analysis/evidence/MCRE-05-WORLD-TOUR-BALANCE.md#results) (2,638 races)
 led to these results:
 
-- The average and the strong driver complete the World Tour on Easy and Medium in 48 to 128 races,
-  mostly 50 to 80. That is two to three hours of racing.
+- The average and the strong driver complete the World Tour on Easy and Medium in 41 to 108 races,
+  mostly 55 to 85. That is one and a half to three hours of racing.
 - A replay earns an upgrade in three to seven races. A first completion pays four to five times as much.
 - **There is always a way to earn.** The first world only asks to finish, a completed world stays
   open, and a missed goal costs nothing.
-- The weakest of the four drivers completed 37 and 39 worlds on Easy within 160 races, and about 20 on Hard. It leaves
-  the road where money does not help.
+- The weakest of the four drivers completes all worlds on Easy, 34 and 35 on Medium and 18 on Hard within 160 races.
+  It leaves the road where money does not help.
+
+## What playing it showed
+
+The owner tried the World Tour on their own computer and reported two things that no test had shown.
+
+**The opponents did not shoot.** In World 1 none of the seven had a weapon, and one in World 2, because the budgets
+of League A began at the price of a car. Now no opponent has less than the Championship gives, and all 280 are armed. On Hard,
+those of League A fire 65 to 121 shots a race, and in the Championship it is 95 to 103 on the same courses. The
+[evidence note](../analysis/evidence/MCRE-05-WORLD-TOUR-BALANCE.md#opponents-that-shoot) has the comparison. The
+owner confirmed that it feels right.
+
+**The race appeared late after Start.** Time stamps showed the same steps with the same cost as in the Championship. The time
+went into reading the enhanced pictures of the course, 30 MB and more, from a hard disk. Every world is a course that has
+not been driven lately. The menus now read these files while the player is still choosing. Time from the click to the first
+picture on that computer, on a hidden screen, with the files dropped from memory before each visit to the menu
+and about two seconds spent there:
+
+| Race | Before | Now |
+| --- | --- | --- |
+| World 2 | 1.2, 1.3 and 1.7 s | 0.7, 0.7 and 0.7 s |
+| Championship, first race | 1.4 s | 0.6 and 0.6 s |
+
+Who presses Start at once still waits for what has not been read yet. Without enhanced pictures nothing is read ahead.
 
 ## Awkward moments
 
@@ -205,7 +229,8 @@ World Tour adds one thing to a race: a clock that compares the player's lap numb
 
 ## Not checked
 
-- **No person has played the campaign.** How hard it feels is unknown. Computer drivers do not learn a
+- **No person has played the campaign to its end.** The owner has tried races of League A, and their save holds no
+  finished one. How hard the later leagues feel is unknown. Computer drivers do not learn a
   course and hardly vary.
 - No real controller, and no Windows computer. The Windows build passed its 42 tests of this area in Wine. There it also took over an
   old Tour, showed the map and a league, sold an upgrade, and cancelled a race.

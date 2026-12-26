@@ -251,7 +251,7 @@ executable locations and CTest working directories at the build root.
 
 | Registration | Responsibility |
 | --- | --- |
-| [Portable.cmake](../cmake/Portable.cmake) | `mcr_core` provides formats, audio logic and menu state. `mcr_vehicle_simulation` provides race rules. `mcr_race_session`, `mcr_race_options`, `mcr_frontend_compose` and `mcr_vehicle_render_data` also build without SDL or OpenGL. |
+| [Portable.cmake](../cmake/Portable.cmake) | `mcr_core` provides formats, audio logic and menu state. `mcr_vehicle_simulation` provides race rules. `mcr_race_session`, `mcr_race_options`, `mcr_frontend_compose` and `mcr_vehicle_render_data` also build without SDL or OpenGL. `mcr_race_read_ahead` reads the enhanced pictures of the next race in the background while a menu is open. |
 | [Native.cmake](../cmake/Native.cmake) | `MCR_BUILD_VIEWER` adds SDL3, OpenGL, device adapters, the native frontend and viewers. |
 | [Tools.cmake](../cmake/Tools.cmake) | CLI, replay, inspection and comparison producers. |
 | [Tests.cmake](../cmake/Tests.cmake) | C++ test targets and registrations. The `mcr_unit_test` helper covers the conventional one-source case. |

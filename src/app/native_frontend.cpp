@@ -7,6 +7,7 @@
 
 #include "mcr/app/build_info.hpp"
 #include "mcr/app/frontend_profile.hpp"
+#include "mcr/app/race_read_ahead.hpp"
 #include "mcr/app/stats_keeper.hpp"
 #include "mcr/app/tour_art.hpp"
 #include "mcr/app/world_tour/save.hpp"
@@ -157,9 +158,11 @@ int run_native_frontend(const GameFiles &files, const std::filesystem::path &pro
     screen.show();
     if (ready) screen.on_first_picture([&] { ready(screen.placement()); });
     trace.log(window, "renderer-created");
+    RaceReadAhead read_ahead(enhancements.graphics);
     const auto show_menu = [&](bool intro, const render::FrontendBackdrop &scene = {}) {
         return frontend::Menu(screen, media, state, races, network, stats ? &*stats : nullptr,
-                              capture_sequence_index, persist, enhancements, gamepad_service)
+                              capture_sequence_index, persist, enhancements, read_ahead,
+                              gamepad_service)
             .run(intro, scene);
     };
     const auto panel = [&](const render::FrontendBackdrop &scene) {

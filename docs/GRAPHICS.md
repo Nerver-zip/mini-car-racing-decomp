@@ -79,7 +79,9 @@ on Windows, `$XDG_DATA_HOME/mini-car-racing` (normally
 the original archive and names the entry, the recipe and the size it was made
 for. A file that is damaged, or made from other game data or by an older
 recipe, is not used: the original artwork appears and the launcher offers to
-make it again. Please do not share these files. They are derived from the
+make it again. While you choose a world or open the Championship menu, the game
+already reads the files of the race that comes next, so that it starts sooner
+from a hard disk. Please do not share these files. They are derived from the
 original game, which is not free to copy.
 
 ## Without the launcher

@@ -12,17 +12,19 @@
 #include <fstream>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 namespace mcr::app::frontend {
 
 Menu::Menu(Screen &screen, const MenuAssets &media,
            FrontendNavigationState &state, RaceSession &races, NetworkGame &network,
            StatsKeeper *stats, std::size_t &capture_sequence_index, std::function<void()> persist,
-           const RuntimeEnhancements &runtime, mcr::platform::SdlGamepads *gamepads)
+           const RuntimeEnhancements &runtime, RaceReadAhead &read_ahead,
+           mcr::platform::SdlGamepads *gamepads)
     : screen(screen), window(screen.window()), media(media), state(state), races(races), network(network),
       stats(stats),
       capture_sequence_index(capture_sequence_index), persist(std::move(persist)),
-      runtime(runtime), gamepads(gamepads) {
+      runtime(runtime), read_ahead(read_ahead), gamepads(gamepads) {
     // The game hides the system pointer and draws its own on top of every
     // screen. Captures leave it out unless a QA frame is fixed.
     (void)SDL_HideCursor();
@@ -65,6 +67,10 @@ void Menu::update_stinger() {
                                      : -1;
 }
 
+void Menu::prepare_next_race() {
+    if (auto pictures = next_race_pictures(state, races)) read_ahead.want(std::move(*pictures));
+}
+
 Menu::Result Menu::run(bool play_intro, const render::FrontendBackdrop &scene) {
     race_background = scene.pixels;
     if (auto *picture = screen.enhanced()) picture->backdrop(scene);
@@ -91,6 +97,7 @@ Menu::Result Menu::run(bool play_intro, const render::FrontendBackdrop &scene) {
     }
     (void)poll_gamepad_navigation(); // prime held buttons before the menu opens
     draw();
+    prepare_next_race();
     if (!capture_sequence && !capture_requested && capture_env != nullptr && *capture_env != '\0') {
         return Result::quit;
     }
@@ -189,7 +196,10 @@ Menu::Result Menu::run(bool play_intro, const render::FrontendBackdrop &scene) {
         if (quit_process) return Result::quit;
         if (network_pause && (!state.lan.live || network.session.phase() != lan::Phase::paused))
             return Result::resume;
-        if (launch_race) return Result::race;
+        if (launch_race) {
+            read_ahead.stop();
+            return Result::race;
+        }
         if (draw_pending && (due || (received && !motion))) {
             draw();
             draw_pending = pointer_pending = false;
