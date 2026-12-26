@@ -1,103 +1,133 @@
 {
  "saltwind": {
-  "place": "Harbour village with the inn on its quay, trawlers and sails in the bay, striped beach huts, a lighthouse on a cape, a causeway where a whale leaps, an arched stone bridge."
+  "place": "Harbour village with the inn on its quay, trawlers and sails in the bay, striped beach huts, a lighthouse on a cape, a causeway where a whale leaps, an arched stone bridge.",
+  "picture": "https://github.com/user-attachments/assets/3c8f87f2-90d0-4762-a3eb-e95448bffa98"
  },
  "harvest": {
-  "place": "Red barn with silo, farm stall and orchard, corn maze with a scarecrow, windmill, brook with a plank bridge, fields of lavender, sunflowers, wheat and pumpkins."
+  "place": "Red barn with silo, farm stall and orchard, corn maze with a scarecrow, windmill, brook with a plank bridge, fields of lavender, sunflowers, wheat and pumpkins.",
+  "picture": "https://github.com/user-attachments/assets/2317be8c-618a-4f2d-bc57-78356b069c6c"
  },
  "sakura": {
-  "place": "Five gardens round a pond: a row of torii, raked sand, bamboo, a tea house, two arched red bridges and a pagoda under cherry trees."
+  "place": "Five gardens round a pond: a row of torii, raked sand, bamboo, a tea house, two arched red bridges and a pagoda under cherry trees.",
+  "picture": "https://github.com/user-attachments/assets/6481c8d2-96f2-4d26-b2e2-95940e20f47e"
  },
  "avalanche": {
-  "place": "Summit station, brick viaduct that winds below itself, the torn slope of the avalanche, a frozen lake with skaters, a snowed-in village."
+  "place": "Summit station, brick viaduct that winds below itself, the torn slope of the avalanche, a frozen lake with skaters, a snowed-in village.",
+  "picture": "https://github.com/user-attachments/assets/9eabf603-2e2e-4b66-957d-94731ec6be94"
  },
  "thunder": {
   "place": "Floodlit stadium with full stands, foam barriers of invented sponsors, plywood ramp between flames, two monster trucks, a wall of light.",
-  "limits": "A slow car that leaves the last ramp askew can be lifted by up to 0.12 when it lands."
+  "limits": "A slow car that leaves the last ramp askew can be lifted by up to 0.12 when it lands.",
+  "picture": "https://github.com/user-attachments/assets/34a8435e-8525-44ef-940e-41ef26c59cb8"
  },
  "paperwork": {
-  "place": "Pencil and domino barriers, a ruler ramp, a dictionary, keyboard, tape roll, cutting mats, letters and paper balls."
+  "place": "Pencil and domino barriers, a ruler ramp, a dictionary, keyboard, tape roll, cutting mats, letters and paper balls.",
+  "picture": "https://github.com/user-attachments/assets/6f6bf631-fe5b-4be0-8d82-3cdc10630734"
  },
  "midnight": {
-  "place": "One endless noodle in sauce between meatballs, a fork, gingham cloth, bread and candlelight."
+  "place": "One endless noodle in sauce between meatballs, a fork, gingham cloth, bread and candlelight.",
+  "picture": "https://github.com/user-attachments/assets/b0c40c8b-73ad-4226-b824-61d1af692794"
  },
  "checkmate": {
-  "place": "Sixty-four wooden blocks, a game one move from its end, rows of pawns as barriers, a clock, books and coffee."
+  "place": "Sixty-four wooden blocks, a game one move from its end, rows of pawns as barriers, a clock, books and coffee.",
+  "picture": "https://github.com/user-attachments/assets/b2e35f43-ef86-4eb7-a93a-9c540a1102ad"
  },
  "vinyl": {
-  "place": "Black record with a rainbow sheen, equaliser bars along the groove, dancers and floating notes, tone arm, strobe dots, meters and album covers."
+  "place": "Black record with a rainbow sheen, equaliser bars along the groove, dancers and floating notes, tone arm, strobe dots, meters and album covers.",
+  "picture": "https://github.com/user-attachments/assets/bcc5685a-01c3-422f-a900-773a47b4dfb1"
  },
  "nineteenth": {
-  "place": "Striped fairway, bunkers, ponds and giant balls as obstacles, a burn with two bridges, gorse, clubhouse and lighthouse."
+  "place": "Striped fairway, bunkers, ponds and giant balls as obstacles, a burn with two bridges, gorse, clubhouse and lighthouse.",
+  "picture": "https://github.com/user-attachments/assets/4e71e872-99c3-4af6-9854-650981a656d8"
  },
  "dockside": {
   "place": "Streets between stacks of containers, gantry cranes, forklifts and trucks, a freighter whose deck is part of the road.",
-  "limits": "The leap off the bow can lift one car (car 3) by 0.39 as it lands."
+  "limits": "The leap off the bow can lift one car (car 3) by 0.39 as it lands.",
+  "picture": "https://github.com/user-attachments/assets/0b554f9b-feb6-4ae2-b122-b711c36b735d"
  },
  "crucible": {
   "place": "Casting pit, ladle that pours steel, rolling mill, a glowing strip as a high road, a cooling line under water.",
-  "limits": "Dark by design; the edge of the road is told by its lights and hazard stripes."
+  "limits": "Dark by design; the edge of the road is told by its lights and hazard stripes.",
+  "picture": "https://github.com/user-attachments/assets/0ae5fb3b-2461-428d-bc71-2f45beb82269"
  },
  "deepcut": {
-  "place": "Conveyor bridge over a stepped pit, haul road below it, giant excavators, coloured terraces, a green lake at the bottom."
+  "place": "Conveyor bridge over a stepped pit, haul road below it, giant excavators, coloured terraces, a green lake at the bottom.",
+  "picture": "https://github.com/user-attachments/assets/3b094772-d567-49e8-a334-2c23cd636475"
  },
  "motherboard": {
-  "place": "Gold trace with solder points, chips and capacitors like a town, ribbon cable, graphics card with fans, a via."
+  "place": "Gold trace with solder points, chips and capacitors like a town, ribbon cable, graphics card with fans, a via.",
+  "picture": "https://github.com/user-attachments/assets/2ba0bac5-691f-4f27-a942-873c980ebba3"
  },
  "spillway": {
-  "place": "Curved dam with reservoir and sailing boats, spillway chute, three outlets, power house, flowering pine valley with tents, and canoes on the river."
+  "place": "Curved dam with reservoir and sailing boats, spillway chute, three outlets, power house, flowering pine valley with tents, and canoes on the river.",
+  "picture": "https://github.com/user-attachments/assets/64e7f1bf-1532-4eb3-93aa-bc44789853eb"
  },
  "caldera": {
   "place": "Boiling crater, breach with a fall of lava, glowing river down to a smoking sea, palm beach with huts.",
-  "limits": "The ground beside the road burns, as on the original's own lava course."
+  "limits": "The ground beside the road burns, as on the original's own lava course.",
+  "picture": "https://github.com/user-attachments/assets/83b44ab6-5af7-491d-bd95-0df803a5dd9e"
  },
  "fossil": {
-  "place": "Skeleton of a long-necked dinosaur in a dig: tail, ribs, neck and skull are the road; grid strings, tents, tarpaulins."
+  "place": "Skeleton of a long-necked dinosaur in a dig: tail, ribs, neck and skull are the road; grid strings, tents, tarpaulins.",
+  "picture": "https://github.com/user-attachments/assets/4b95c4a8-45f5-4e0e-946d-431fc7700f40"
  },
  "sporewood": {
-  "place": "Giant glowing mushrooms, fallen trunks as bridges, spores in the air, roots and a dark glade."
+  "place": "Giant glowing mushrooms, fallen trunks as bridges, spores in the air, roots and a dark glade.",
+  "picture": "https://github.com/user-attachments/assets/501bfa49-c6c3-4e8b-ab84-a58341e24ec0"
  },
  "bayou": {
   "place": "Boardwalks between six islands, cypress and moss, a paddle steamer aground, shacks, fireflies.",
-  "limits": "Ways without rails are meant to be fallen from: test drives count these falls as crashes."
+  "limits": "Ways without rails are meant to be fallen from: test drives count these falls as crashes.",
+  "picture": "https://github.com/user-attachments/assets/0c9fff7e-e6c5-4aec-9d58-3d57f2bbaf2b"
  },
  "coral": {
   "place": "Blue hole with an octopus, rock arch, wreck with a deck to drive on, coral, fish and shafts of light.",
-  "limits": "One landing (car 1, off the wreck) can lift the car by 0.25."
+  "limits": "One landing (car 1, off the wreck) can lift the car by 0.25.",
+  "picture": "https://github.com/user-attachments/assets/917ab87f-3600-46c2-b5f1-c96a56679d8f"
  },
  "cloverleaf": {
-  "place": "Four-leaf interchange, each leaf in its own neon, wet asphalt, a town of lit windows, diner, pond and depot."
+  "place": "Four-leaf interchange, each leaf in its own neon, wet asphalt, a town of lit windows, diner, pond and depot.",
+  "picture": "https://github.com/user-attachments/assets/fa2b7c4c-4491-4289-8158-18137f56a58e"
  },
  "rooftop": {
   "place": "Pastel houses with shutters and washing lines, tiled terrace, glasshouse, ball court, pool deck and roof garden, painters' scaffold.",
-  "limits": "The roof garden is scenery: no way leads there."
+  "limits": "The roof garden is scenery: no way leads there.",
+  "picture": "https://github.com/user-attachments/assets/f0606bb6-837c-4c93-ad3b-0a916ddacab1"
  },
  "hedgerow": {
-  "place": "Clipped hedge maze, canal with cascade and swans, fountain on a bastion, a palace whose roof is a promenade."
+  "place": "Clipped hedge maze, canal with cascade and swans, fountain on a bastion, a palace whose roof is a promenade.",
+  "picture": "https://github.com/user-attachments/assets/9cd5a745-e950-4470-affc-fe8779b992d0"
  },
  "approach": {
-  "place": "Two crossing runways, gates with airliners, control tower, taxiway maze, a jumbo whose wings are ramps."
+  "place": "Two crossing runways, gates with airliners, control tower, taxiway maze, a jumbo whose wings are ramps.",
+  "picture": "https://github.com/user-attachments/assets/5eb4e928-0cb7-4bc5-a3f5-a52e7ed886e9"
  },
  "dipper": {
-  "place": "Twin wooden coaster on white trestles, tents, a helter-skelter, lake and crowds."
+  "place": "Twin wooden coaster on white trestles, tents, a helter-skelter, lake and crowds.",
+  "picture": "https://github.com/user-attachments/assets/867c79ed-8245-47bf-8443-0da061e1f473"
  },
  "orbital": {
   "place": "Ring station over a planet, solar wings, truss, docked shuttle that is part of the road, asteroids.",
-  "limits": "Theme 5 is the original's Moon: cars float. A leap taken askew at the bend before it misses the ship."
+  "limits": "Theme 5 is the original's Moon: cars float. A leap taken askew at the bend before it misses the ship.",
+  "picture": "https://github.com/user-attachments/assets/b6ad50eb-4dc7-4424-9d82-72f010ca8abb"
  },
  "skyhook": {
   "place": "Six islands on chains, rope bridges, waterfalls into the clouds, windmill, balloons.",
-  "limits": "Landing on the ring can lift a car by up to 0.16."
+  "limits": "Landing on the ring can lift a car by up to 0.16.",
+  "picture": "https://github.com/user-attachments/assets/4316f8c2-547d-4199-a6e9-c9253d7368f0"
  },
  "penrose": {
   "place": "A palace whose roof walk always climbs, towers with teal domes, arcades, an impossible triangle in the court.",
-  "limits": "The seam that closes the climb works in the game, not in `mcr_race_viewer`."
+  "limits": "The seam that closes the climb works in the game, not in `mcr_race_viewer`.",
+  "picture": "https://github.com/user-attachments/assets/fd3375ca-a617-44d6-8fd5-01be84497b50"
  },
  "blueprint": {
-  "place": "Blue plan with chalk lines, a model of white card, a finished town in the middle, a crane, wet concrete."
+  "place": "Blue plan with chalk lines, a model of white card, a finished town in the middle, a crane, wet concrete.",
+  "picture": "https://github.com/user-attachments/assets/f3a825ce-2acf-401a-9191-e65b20c32149"
  },
  "clockwork": {
   "place": "Eight geared wheels, a dial with roman figures, balance, springs, screws and jewels.",
-  "limits": "The hardest track: rims are narrow and partly open."
+  "limits": "The hardest track: rims are narrow and partly open.",
+  "picture": "https://github.com/user-attachments/assets/7dfb3ac1-dcf5-4ba4-b4cf-9e5f4bbde4a4"
  }
 }

@@ -95,6 +95,8 @@ the Track Studio. No person has set a time yet. *Road* is in the game's units: a
 
 ### 1. Saltwind Causeway
 
+![Saltwind Causeway: the whole map and a moment of a race](https://github.com/user-attachments/assets/3c8f87f2-90d0-4762-a3eb-e95448bffa98)
+
 A holiday road around a bay: village quay, lighthouse cape, a causeway through the shallows and an arched bridge home.
 
 - **Theme:** Harbour islands. **Difficulty:** Easy. **Id:** `saltwind`.
@@ -104,6 +106,8 @@ A holiday road around a bay: village quay, lighthouse cape, a causeway through t
 - **Limits:** None known.
 
 ### 2. Harvest Run
+
+![Harvest Run: the whole map and a moment of a race](https://github.com/user-attachments/assets/2317be8c-618a-4f2d-bc57-78356b069c6c)
 
 Farm lanes wander past pumpkins, sunflowers and wheat and dive into the corn. A rough cut through the stalks saves a few lengths.
 
@@ -115,6 +119,8 @@ Farm lanes wander past pumpkins, sunflowers and wheat and dive into the corn. A 
 
 ### 3. Sakura Garden
 
+![Sakura Garden: the whole map and a moment of a race](https://github.com/user-attachments/assets/6481c8d2-96f2-4d26-b2e2-95940e20f47e)
+
 Seen from above the road is a cherry blossom. Every petal holds another garden: torii, raked sand, bamboo, a tea house and a pond with koi.
 
 - **Theme:** Five gardens in blossom. **Difficulty:** Medium. **Id:** `sakura`.
@@ -125,6 +131,8 @@ Seen from above the road is a cherry blossom. Every petal holds another garden: 
 
 ### 4. Avalanche Alley
 
+![Avalanche Alley: the whole map and a moment of a race](https://github.com/user-attachments/assets/9eabf603-2e2e-4b66-957d-94731ec6be94)
+
 From the summit down a viaduct that winds below itself, over the gap an avalanche has torn, and across the frozen lake.
 
 - **Theme:** Mountain in deep snow. **Difficulty:** Demanding. **Id:** `avalanche`.
@@ -134,6 +142,8 @@ From the summit down a viaduct that winds below itself, over the gap an avalanch
 - **Limits:** None known.
 
 ### 5. Thunder Dome
+
+![Thunder Dome: the whole map and a moment of a race](https://github.com/user-attachments/assets/34a8435e-8525-44ef-940e-41ef26c59cb8)
 
 Clay, noise and big air. A tabletop, whoops and rollers fold into one arena, and the last ramp throws you across the lane you have just left.
 
@@ -147,6 +157,8 @@ Clay, noise and big air. A tabletop, whoops and rollers fold into one arena, and
 
 ### 6. Paperwork
 
+![Paperwork: the whole map and a moment of a race](https://github.com/user-attachments/assets/6f6bf631-fe5b-4be0-8d82-3cdc10630734)
+
 Black tape between pencils and dominoes. A ruler climbs to the dictionary; from its cover you fly back to the desk.
 
 - **Theme:** A desk after hours. **Difficulty:** Medium. **Id:** `paperwork`.
@@ -156,6 +168,8 @@ Black tape between pencils and dominoes. A ruler climbs to the dictionary; from 
 - **Limits:** None known.
 
 ### 7. Midnight Snack
+
+![Midnight Snack: the whole map and a moment of a race](https://github.com/user-attachments/assets/b0c40c8b-73ad-4226-b824-61d1af692794)
 
 The road is one endless noodle. It winds over and under itself through sauce and meatballs, and somebody has already had a bite.
 
@@ -167,6 +181,8 @@ The road is one endless noodle. It winds over and under itself through sauce and
 
 ### 8. Checkmate
 
+![Checkmate: the whole map and a moment of a race](https://github.com/user-attachments/assets/b2e35f43-ef86-4eb7-a93a-9c540a1102ad)
+
 Sixty-four blocks at different heights, and the road crosses them like a knight: two squares on, one to the side. One block has slipped out of line.
 
 - **Theme:** A chess board come apart. **Difficulty:** Hard. **Id:** `checkmate`.
@@ -177,6 +193,8 @@ Sixty-four blocks at different heights, and the road crosses them like a knight:
 
 ### 9. 33 RPM
 
+![33 RPM: the whole map and a moment of a race](https://github.com/user-attachments/assets/bcc5685a-01c3-422f-a900-773a47b4dfb1)
+
 The road is the groove of a record, a spiral from the rim to the paper label. Each turn is tighter than the last, and the tone arm passes over the outer turn.
 
 - **Theme:** A record on a turntable. **Difficulty:** Demanding. **Id:** `vinyl`.
@@ -186,6 +204,8 @@ The road is the groove of a record, a spiral from the rim to the paper label. Ea
 - **Limits:** None known.
 
 ### 10. Nineteenth Hole
+
+![Nineteenth Hole: the whole map and a moment of a race](https://github.com/user-attachments/assets/4e71e872-99c3-4af6-9854-650981a656d8)
 
 A fairway three cars wider than any road. Find your own line between bunkers, ponds and golf balls, and pick a bridge over the burn.
 
@@ -199,6 +219,8 @@ A fairway three cars wider than any road. Find your own line between bunkers, po
 
 ### 11. Dockside Shuffle
 
+![Dockside Shuffle: the whole map and a moment of a race](https://github.com/user-attachments/assets/0b554f9b-feb6-4ae2-b122-b711c36b735d)
+
 Pick your own way through the streets of a container yard: all are equally long. Then up the ramp and over the deck of a ship.
 
 - **Theme:** Container port. **Difficulty:** Medium. **Id:** `dockside`.
@@ -208,6 +230,8 @@ Pick your own way through the streets of a container yard: all are equally long.
 - **Limits:** The leap off the bow can lift one car (car 3) by 0.39 as it lands.
 
 ### 12. Crucible
+
+![Crucible: the whole map and a moment of a race](https://github.com/user-attachments/assets/0ae5fb3b-2461-428d-bc71-2f45beb82269)
 
 Round the casting pit, over the molten runner, through the rolling mill and back on a strip of steel that still glows.
 
@@ -219,6 +243,8 @@ Round the casting pit, over the molten runner, through the rolling mill and back
 
 ### 13. Deepcut
 
+![Deepcut: the whole map and a moment of a race](https://github.com/user-attachments/assets/3b094772-d567-49e8-a334-2c23cd636475)
+
 Flat out over the conveyor bridge, then down the haul road that winds back under it three times.
 
 - **Theme:** Open-cast copper mine. **Difficulty:** Demanding. **Id:** `deepcut`.
@@ -229,6 +255,8 @@ Flat out over the conveyor bridge, then down the haul road that winds back under
 
 ### 14. Motherboard
 
+![Motherboard: the whole map and a moment of a race](https://github.com/user-attachments/assets/2ba0bac5-691f-4f27-a942-873c980ebba3)
+
 Follow the gold trace: over a via, up the ribbon cable, along the graphics card and back under it.
 
 - **Theme:** Inside a computer. **Difficulty:** Demanding. **Id:** `motherboard`.
@@ -238,6 +266,8 @@ Follow the gold trace: over a via, up the ribbon cable, along the graphics card 
 - **Limits:** None known.
 
 ### 15. Spillway
+
+![Spillway: the whole map and a moment of a race](https://github.com/user-attachments/assets/64e7f1bf-1532-4eb3-93aa-bc44789853eb)
 
 Over the crest of the dam, down the spillway with the water, across the river below the outlets, and all the way up again.
 
@@ -251,6 +281,8 @@ Over the crest of the dam, down the spillway with the water, across the river be
 
 ### 16. Caldera Run
 
+![Caldera Run: the whole map and a moment of a race](https://github.com/user-attachments/assets/83b44ab6-5af7-491d-bd95-0df803a5dd9e)
+
 Climb a volcano, race round the rim of its boiling crater, jump the breach and dive down beside the river of lava.
 
 - **Theme:** Living volcano. **Difficulty:** Hard. **Id:** `caldera`.
@@ -260,6 +292,8 @@ Climb a volcano, race round the rim of its boiling crater, jump the breach and d
 - **Limits:** The ground beside the road burns, as on the original's own lava course.
 
 ### 17. Fossil Run
+
+![Fossil Run: the whole map and a moment of a race](https://github.com/user-attachments/assets/4b95c4a8-45f5-4e0e-946d-431fc7700f40)
 
 One sprint along the spine of a giant: out of the curled tail, over the ribs, back down the long neck and out between the teeth.
 
@@ -271,6 +305,8 @@ One sprint along the spine of a giant: out of the curled tail, over the ribs, ba
 
 ### 18. Sporewood
 
+![Sporewood: the whole map and a moment of a race](https://github.com/user-attachments/assets/501bfa49-c6c3-4e8b-ab84-a58341e24ec0)
+
 A road tied in a knot under giant mushrooms: three times over a fallen trunk, three times under it.
 
 - **Theme:** Glowing forest at night. **Difficulty:** Demanding. **Id:** `sporewood`.
@@ -281,6 +317,8 @@ A road tied in a knot under giant mushrooms: three times over a fallen trunk, th
 
 ### 19. Bayou Boards
 
+![Bayou Boards: the whole map and a moment of a race](https://github.com/user-attachments/assets/0c9fff7e-e6c5-4aec-9d58-3d57f2bbaf2b)
+
 Six islands on one ring of boardwalks, each with a safe side and a quick side. You choose, twelve times a race.
 
 - **Theme:** Boardwalks over a swamp. **Difficulty:** Demanding. **Id:** `bayou`.
@@ -290,6 +328,8 @@ Six islands on one ring of boardwalks, each with a safe side and a quick side. Y
 - **Limits:** Ways without rails are meant to be fallen from: test drives count these falls as crashes.
 
 ### 20. Coral Deep
+
+![Coral Deep: the whole map and a moment of a race](https://github.com/user-attachments/assets/917ab87f-3600-46c2-b5f1-c96a56679d8f)
 
 Follow a sunken road round the blue hole of the octopus, over a rock arch, along the deck of a wreck and off its broken end.
 
@@ -303,6 +343,8 @@ Follow a sunken road round the blue hole of the octopus, over a rock arch, along
 
 ### 21. Neon Cloverleaf
 
+![Neon Cloverleaf: the whole map and a moment of a race](https://github.com/user-attachments/assets/fa2b7c4c-4491-4289-8158-18137f56a58e)
+
 One lap takes in all four leaves of the interchange, twice over the bridge and twice below it. The light tells you which leaf you are in.
 
 - **Theme:** Motorway at midnight. **Difficulty:** Demanding. **Id:** `cloverleaf`.
@@ -312,6 +354,8 @@ One lap takes in all four leaves of the interchange, twice over the bridge and t
 - **Limits:** None known.
 
 ### 22. Rooftop Relay
+
+![Rooftop Relay: the whole map and a moment of a race](https://github.com/user-attachments/assets/f0606bb6-837c-4c93-ad3b-0a916ddacab1)
 
 Over the roofs of an old town on washing day: three drops from house to house, past the terrace, the ball court and the pool, and a scaffold back up.
 
@@ -323,6 +367,8 @@ Over the roofs of an old town on washing day: three drops from house to house, p
 
 ### 23. Hedgerow Royale
 
+![Hedgerow Royale: the whole map and a moment of a race](https://github.com/user-attachments/assets/9cd5a745-e950-4470-affc-fe8779b992d0)
+
 Through a clipped hedge maze, over a canal, round the great fountain and across the roof of the palace. A gap in the first hedge is the false way.
 
 - **Theme:** Palace garden in the morning. **Difficulty:** Demanding. **Id:** `hedgerow`.
@@ -333,6 +379,8 @@ Through a clipped hedge maze, over a canal, round the great fountain and across 
 
 ### 24. Final Approach
 
+![Final Approach: the whole map and a moment of a race](https://github.com/user-attachments/assets/5eb4e928-0cb7-4bc5-a3f5-a52e7ed886e9)
+
 Two broad runways that cross on the ground, a dance between the gates, and a climb over the wings of a parked jumbo.
 
 - **Theme:** Airport at sunset. **Difficulty:** Medium. **Id:** `approach`.
@@ -342,6 +390,8 @@ Two broad runways that cross on the ground, a dance between the gates, and a cli
 - **Limits:** None known.
 
 ### 25. Double Dipper
+
+![Double Dipper: the whole map and a moment of a race](https://github.com/user-attachments/assets/867c79ed-8245-47bf-8443-0da061e1f473)
 
 Two wooden coasters race round the park in opposite waves. But are there two? One lap brings you over both.
 
@@ -355,6 +405,8 @@ Two wooden coasters race round the park in opposite waves. But are there two? On
 
 ### 26. Orbital
 
+![Orbital: the whole map and a moment of a race](https://github.com/user-attachments/assets/b6ad50eb-4dc7-4424-9d82-72f010ca8abb)
+
 Weight is a rumour up here. Round the ring, out past the solar wings, and two long leaps by way of the docked ship.
 
 - **Theme:** A station above the clouds. **Difficulty:** Hard. **Id:** `orbital`.
@@ -364,6 +416,8 @@ Weight is a rumour up here. Round the ring, out past the solar wings, and two lo
 - **Limits:** Theme 5 is the original's Moon: cars float. A leap taken askew at the bend before it misses the ship.
 
 ### 27. Skyhook Isles
+
+![Skyhook Isles: the whole map and a moment of a race](https://github.com/user-attachments/assets/4316f8c2-547d-4199-a6e9-c9253d7368f0)
 
 Six islands hang on chains above the clouds. Two leaps, four rope bridges, and a hole in the ring that the brave cut straight across.
 
@@ -375,6 +429,8 @@ Six islands hang on chains above the clouds. Two leaps, four rope bridges, and a
 
 ### 28. Penrose
 
+![Penrose: the whole map and a moment of a race](https://github.com/user-attachments/assets/fd3375ca-a617-44d6-8fd5-01be84497b50)
+
 The roof walk climbs all the way round, and after one lap you are back where you began. Do not think about it. Drive.
 
 - **Theme:** An impossible palace. **Difficulty:** Demanding. **Id:** `penrose`.
@@ -385,6 +441,8 @@ The roof walk climbs all the way round, and after one lap you are back where you
 
 ### 29. Drawing Board
 
+![Drawing Board: the whole map and a moment of a race](https://github.com/user-attachments/assets/f3a825ce-2acf-401a-9191-e65b20c32149)
+
 Start on the drawing, race through the white card model and arrive in the finished town. Mind the part that is not built yet.
 
 - **Theme:** Inside an architect's plan. **Difficulty:** Demanding. **Id:** `blueprint`.
@@ -394,6 +452,8 @@ Start on the drawing, race through the white card model and arrive in the finish
 - **Limits:** None known.
 
 ### 30. Clockwork
+
+![Clockwork: the whole map and a moment of a race](https://github.com/user-attachments/assets/7dfb3ac1-dcf5-4ba4-b4cf-9e5f4bbde4a4)
 
 Two laps on the rims of eight wheels: round the dial, down to the great wheel, over the balance and up along the spring.
 
