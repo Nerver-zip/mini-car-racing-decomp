@@ -18,7 +18,7 @@ import time
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from analysis.qa_harness.experimental_league import choose_car, first_driver, open_cars, open_league, row
+from analysis.qa_harness.experimental_league import choose_car, first_driver, league_of, open_cars, open_league, rows
 from analysis.qa_harness.menu_driver import ROOT, game
 
 LINE = re.compile(r"frame_times=(\w+) \w+=(\d+) median_ms=([\d.]+) mean_ms=[\d.]+ p99_ms=([\d.]+)")
@@ -50,7 +50,7 @@ def main():
     parser.add_argument("--data", type=Path, default=ROOT / "extracted/asphalt-duell")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--original", nargs="*", type=int, default=[], help="original courses, 1 to 35")
-    parser.add_argument("--tracks", nargs="*", type=int, default=[], help="new tracks, 1 to 30")
+    parser.add_argument("--tracks", nargs="*", type=int, default=[], help="new tracks, from 1")
     parser.add_argument("--car", type=int, default=4)
     parser.add_argument("--seconds", type=float, default=20)
     parser.add_argument("--size", nargs=2, type=int, default=(1280, 720))
@@ -66,8 +66,10 @@ def main():
                 desk.click(512, 241), time.sleep(.35)
         return choose
 
+    places = rows(league_of(args.game.parent / "assets"))
+
     def track(number: int):
-        return lambda desk: (open_league(desk), desk.click(*row(number - 1)))
+        return lambda desk: (open_league(desk), desk.click(*places[number - 1]))
 
     for number in args.original:
         print(json.dumps(measure(args, f"original-{number}", original(number))), flush=True)

@@ -31,7 +31,8 @@ def collect(folder: Path, races: Path | None):
         if line.startswith("{"):
             race = json.loads(line)
             games.setdefault(race["track"], []).append(race)
-    for track in tracks:
+    for number, track in enumerate(tracks, 1):
+        track["number"] = number  # as the game counts; source files keep their own
         drives = json.loads((folder / f"{track['id']}.drive.json").read_text())["cars"]
         track["drives"] = [{k: d[k] for k in ("model", "way", "finished", "seconds", "crashes", "longest_air", "top",
                                               "longest_hidden", "hidden_share", "wild", "wild_recovered") if k in d}
@@ -75,12 +76,9 @@ def catalogue(tracks: list, notes: dict) -> str:
                    f"| {time_of(t['drives'], t['laps']) if t['laps'] > 1 else 'the same'} | {way} |")
     out += ["", "*Race* and *Lap* go from the fastest to the slowest of the eight cars, driven by the test driver of",
             "the Track Studio. No person has set a time yet. *Road* is in the game's units: a car is 0.42 long.", ""]
-    series = None
+    out += ["## The tracks", ""]
     for t in tracks:
         note = notes.get(t["id"], {})
-        if t["series"] != series:
-            series = t["series"]
-            out += [f"## {series}", ""]
         out += [f"### {t['number']}. {t['name']}", ""]
         if picture := note.get("picture"):
             out += [f"![{t['name']}: the whole map and a moment of a race]({picture})", ""]

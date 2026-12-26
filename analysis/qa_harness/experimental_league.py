@@ -49,19 +49,33 @@ def open_league(desk):
         desk.click(582, 238), time.sleep(.25)
 
 
-def row(index: int):
-    """Where the list shows a track, from 0."""
-    series, place = divmod(index, 5)
-    return (88 if series < 3 else 260), 189 + series % 3 * 88 + place * 14
+def rows(league: dict):
+    """Where the list shows every track: `experimental_blocks` in experimental_league.hpp."""
+    sizes = [len(series["tracks"]) for series in league["series"]]
+    best = None
+    for cut in range(sum(sizes), 0, -1):
+        bottom, places, split, first = [168, 168], [], False, 0
+        for size in sizes:
+            middle = min(max(cut, first), first + size)
+            split |= first < middle < first + size
+            for start, end in ((first, middle), (middle, first + size)):
+                if start < end:
+                    column = int(start >= cut)
+                    places += [((88, 260)[column], bottom[column] + 21 + 14 * i) for i in range(end - start)]
+                    bottom[column] += 14 * (end - start + 1) + 4
+            first += size
+        cost = max(bottom) - 4 + 42 * split
+        if max(bottom) - 4 <= 440 and (best is None or cost < best[0]):
+            best = cost, places
+    return best[1]
 
 
-def league_ids(assets: Path):
+def league_of(assets: Path) -> dict:
     package = sorted((assets / "experimental-league").iterdir())[-1]
-    league = json.loads((package / "league.json").read_text())
-    return [track for series in league["series"] for track in series["tracks"]]
+    return json.loads((package / "league.json").read_text())
 
 
-def play(args, index: int, track: dict, car: int):
+def play(args, place: tuple, track: dict, car: int):
     out = args.out / track["id"]
     out.mkdir(parents=True, exist_ok=True)
     keys = args.keys / f"{track['id']}-{car}.keys"
@@ -81,7 +95,7 @@ def play(args, index: int, track: dict, car: int):
         open_cars(desk)
         choose_car(desk, car)
         open_league(desk)
-        desk.click(*row(index)), time.sleep(.8)
+        desk.click(*place), time.sleep(.8)
         desk.picture().save(out / "menu.png")
         desk.click(440, 449)
         file = home / "mini-car-racing/enhanced/ExperimentalLeague.json"
@@ -118,12 +132,14 @@ def main():
     parser.add_argument("--option", action="append", default=[], help="passed on to the game")
     args = parser.parse_args()
     args.game, args.data, args.keys, args.out = (p.resolve() for p in (args.game, args.data, args.keys, args.out))
-    tracks = league_ids(args.assets or args.game.parent / "assets")
+    league = league_of(args.assets or args.game.parent / "assets")
+    tracks = [track for series in league["series"] for track in series["tracks"]]
+    places = rows(league)
     failures = 0
     for number in args.tracks or range(1, len(tracks) + 1):
         for left in (2, 1, 0):
             try:
-                result = play(args, number - 1, tracks[number - 1], args.car)
+                result = play(args, places[number - 1], tracks[number - 1], args.car)
                 break
             except RuntimeError as error:
                 # A busy computer can miss a click in the menu. Once more, with a new profile.
