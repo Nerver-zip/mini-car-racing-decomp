@@ -477,6 +477,13 @@ foreach(case IN ITEMS qualification rewards moon flight progress input session r
   target_link_libraries(mcr_championship_${case}_tests PRIVATE mcr_race_session)
   add_test(NAME championship-${case} COMMAND mcr_championship_${case}_tests)
 endforeach()
+# The parts of the Track Studio that know the course format. No track is built.
+mcr_unit_test(tools/track_studio mcr_hd_art mcr_vehicle_render_data mcr_vehicle_simulation Threads::Threads)
+foreach(part IN ITEMS check course_file mesh render tracer track)
+  target_sources(mcr_track_studio_tests PRIVATE tools/track_studio/${part}.cpp)
+endforeach()
+target_include_directories(mcr_track_studio_tests PRIVATE tools/track_studio)
+
 mcr_unit_test(app/race_read_ahead mcr_race_read_ahead)
 # World Tour: rules, saves, the way through the menus, and the screens.
 foreach(case IN ITEMS rules save flow screens)

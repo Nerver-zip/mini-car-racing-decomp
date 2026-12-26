@@ -1,0 +1,1048 @@
+#include "kit.hpp"
+
+namespace studio {
+
+// ---- surfaces ---------------------------------------------------------------
+
+Paint plain(V color, float variation, float scale) {
+    return [=](const Hit &h, Look &l) {
+        l.color = color * (1 + variation * 2 * (fbm(h.p * scale, 3) - .5F));
+    };
+}
+Paint gloss(V color, float mirror, float shine, float size) {
+    return [=](const Hit &h, Look &l) {
+        l.color = color;
+        const float edge = std::pow(1 - clamp01(dot(h.view, l.n)), 5.F);
+        l.mirror = mirror + (1 - mirror) * edge * .5F, l.shine = shine, l.shine_size = size;
+    };
+}
+Paint glowing(V color, float strength, V body) {
+    return [=](const Hit &, Look &l) { l.color = body, l.glow = color * strength; };
+}
+Paint metal(V color, float mirror, float rough) {
+    return [=](const Hit &h, Look &l) {
+        l.color = color * (.8F + .4F * fbm(h.p * 14.F, 2, 5));
+        l.mirror = mirror, l.rough = rough, l.shine = .6F, l.shine_size = 30;
+    };
+}
+Paint planks(V color, float width, float length_, float gap, int axis) {
+    return [=](const Hit &h, Look &l) {
+        const float u = axis ? h.t.y : h.t.x, v = axis ? h.t.x : h.t.y;
+        const int row = static_cast<int>(std::floor(v / width));
+        const float shift = hash(row, 3) * length_;
+        const int piece = static_cast<int>(std::floor((u + shift) / length_));
+        const float grain = fbm(u * 9.F + hash(row, piece) * 50.F, v * 90.F, 3);
+        l.color = color * (.72F + .5F * hash(row, piece, 7)) * (.75F + .5F * grain);
+        const float dv = to_line(v, width), du = to_line(u + shift, length_);
+        if (dv < gap * .5F || du < gap * .5F)
+            l.color *= .22F;
+        else if (dv < gap * 1.4F)
+            l.color *= .75F;
+        l.shine = .06F, l.shine_size = 20;
+    };
+}
+Paint bricks(V color, V mortar, float width, float height, float gap) {
+    return [=](const Hit &h, Look &l) {
+        // Walls use the running length and the height; floors use both lengths.
+        const bool floor = std::abs(h.g.z) > .7F;
+        const float u = floor                               ? h.t.x
+                        : std::abs(h.g.x) > std::abs(h.g.y) ? h.p.y
+                                                            : h.p.x,
+                    v = floor ? h.t.y : h.p.z;
+        const int row = static_cast<int>(std::floor(v / height));
+        const float shifted = u / width + (row & 1 ? .5F : 0.F);
+        const int column = static_cast<int>(std::floor(shifted));
+        const float fu = fract(shifted), fv = fract(v / height);
+        const float edge = std::min(std::min(fu, 1 - fu) * width / height, std::min(fv, 1 - fv));
+        const float body = smooth(gap * .4F, gap, edge);
+        l.color = mix(
+            mortar, color * (.7F + .55F * hash(row, column, 9)) * (.85F + .3F * fbm(h.p * 30.F, 2)),
+            body);
+    };
+}
+Paint concrete(V color, float joints) {
+    return [=](const Hit &h, Look &l) {
+        const float stain = fbm(h.p * 1.7F, 4, 21), fine = fbm(h.p * 26.F, 3, 4);
+        l.color = color * (.72F + .34F * stain) * (.86F + .28F * fine);
+        if (joints > 0) {
+            const float d = std::min(to_line(h.t.x, joints), to_line(h.t.y, joints));
+            if (d < .008F) l.color *= .5F;
+        }
+    };
+}
+Paint rock(V light, V dark, float scale) {
+    return [=](const Hit &h, Look &l) {
+        const V p = h.p * scale;
+        const float layers = noise(p.z * 9.F + fbm(p * 1.5F, 3) * 3.F, 0, 3);
+        const float n = fbm(p * 5.F, 4, 8);
+        l.color = mix(dark, light, clamp01(.2F + .5F * n + .45F * (layers - .3F)));
+        bump(l, h.p, .012F / scale, .09F / scale,
+             [&](V q) { return fbm(q * (scale * 7.F), 4, 2); });
+    };
+}
+Paint bark(V color) {
+    return [=](const Hit &h, Look &l) {
+        l.color = color * (.55F + .9F * fbm(V{h.p.x * 40.F, h.p.y * 40.F, h.p.z * 7.F}, 3));
+    };
+}
+Paint leaves(V color, V other, float glow) {
+    return [=](const Hit &h, Look &l) {
+        const float pick = hash(static_cast<int>(h.t.z), 5);
+        l.color = mix(color, other, pick) * (.75F + .5F * hash(static_cast<int>(h.t.z), 9));
+        l.glow = l.color * glow * .25F;
+    };
+}
+Paint checks(V a, V b, float size) {
+    return [=](const Hit &h, Look &l) {
+        const int i = static_cast<int>(std::floor(h.t.x / size + .001F)) +
+                      static_cast<int>(std::floor(h.t.y / size + .001F));
+        l.color = i & 1 ? a : b;
+    };
+}
+Paint glass(V tint, float mirror) {
+    return [=](const Hit &h, Look &l) {
+        const float edge = std::pow(1 - clamp01(std::abs(dot(h.view, l.n))), 4.F);
+        l.color = {}, l.mirror = clamp01(mirror + edge * .6F), l.through = tint * (1 - l.mirror),
+        l.shine = 1.2F, l.shine_size = 120;
+    };
+}
+
+float marking(const Hit &hit, const Markings &m) {
+    const float s = hit.t.x, side = hit.t.y, half = hit.t.z / 2;
+    float paint = 0;
+    if (m.edge > 0 && std::abs(half - std::abs(side) - m.edge_in) < m.edge / 2) paint = 1;
+    if (m.centre > 0 && std::abs(side) < m.centre / 2 + .004F &&
+        fract(s / (m.dash + m.gap)) < m.dash / (m.dash + m.gap))
+        paint = 1;
+    if (paint > 0) paint = clamp01(1.25F - m.wear * 1.6F * fbm(hit.p * 16.F, 3, 77));
+    return paint;
+}
+
+Paint asphalt(const Asphalt &look) {
+    return [=](const Hit &h, Look &l) {
+        const P2 p = flat(h.p);
+        const float fine =
+            noise(p.x * 70.F, p.y * 70.F, 1) * .6F + noise(p.x * 33.F, p.y * 33.F, 2) * .4F;
+        const float broad = fbm(p.x * .9F, p.y * .9F, 4, 5);
+        V c = look.color * (.82F + .3F * fine * look.grain) * (.8F + .4F * broad);
+        // Where wheels run the road is darker and smoother.
+        const float lane = h.t.z * .25F, track = std::abs(std::abs(std::abs(h.t.y) - lane) - .09F);
+        c *= 1 - .12F * smooth(.06F, 0, track);
+        if (look.patches > 0) { // repairs with sealed borders
+            const Cells patch = cells(h.t.x * .42F, h.t.y * 1.1F, 31);
+            if (hash(patch.id, 1) < look.patches * .35F) {
+                const float a = std::abs(h.t.x * .42F - patch.centre.x) * 2.4F,
+                            b = std::abs(h.t.y * 1.1F - patch.centre.y) * .9F;
+                const float box = std::max(a / (.35F + .5F * hash(patch.id, 2)),
+                                           b / (.12F + .16F * hash(patch.id, 3)));
+                if (box < 1) c *= box > .95F ? .45F : .74F + .1F * fine;
+            }
+        }
+        if (look.cracks > 0) {
+            const float wander = fbm(p.x * 3.F, p.y * 3.F, 3, 9) * .8F;
+            const Cells crack = cells(p.x * .8F + wander, p.y * .8F + wander, 12);
+            if (crack.edge() < .012F && fbm(p.x * .7F, p.y * .7F, 2, 40) > 1 - look.cracks * .55F)
+                c *= .45F;
+        }
+        const float paint = marking(h, look.marks);
+        if (paint > 0) {
+            const bool middle = std::abs(h.t.y) < look.marks.centre;
+            c = mix(c, middle ? look.marks.centre_paint : look.marks.paint, paint * .92F);
+        }
+        l.color = c;
+        if (look.mirror > 0) {
+            const float wet = smooth(.35F, .62F, broad);
+            l.mirror = look.mirror * (.25F + .75F * wet), l.rough = .05F + .1F * (1 - wet);
+        }
+        l.shine = look.shine, l.shine_size = 25;
+    };
+}
+
+Paint dirt(V color, V dark, float ruts) {
+    return [=](const Hit &h, Look &l) {
+        const P2 p = flat(h.p);
+        const float n = fbm(p.x * 2.2F, p.y * 2.2F, 5, 14),
+                    fine = fbm(p.x * 24.F, p.y * 24.F, 3, 6);
+        const float lane = h.t.z * .2F;
+        const float rut =
+            smooth(.13F, .03F, std::abs(std::abs(h.t.y + .05F * std::sin(h.t.x * 1.3F)) - lane)) *
+            ruts;
+        V c = mix(dark, color, clamp01(.25F + .75F * n));
+        c *= .78F + .44F * fine;
+        c = mix(c, dark * .8F, rut * .55F);
+        const Cells stones = cells(p.x * 15.F, p.y * 15.F, 3);
+        if (hash(stones.id, 2) < .22F && stones.near < .28F) c = c * 1.35F + V{.02F, .02F, .02F};
+        l.color = c;
+        bump(l, h.p, .01F, .035F, [&](V q) { return fbm(q.x * 14.F, q.y * 14.F, 3, 6); });
+    };
+}
+Paint painted_line(V color, float wear, float glow) {
+    return [=](const Hit &h, Look &l) {
+        l.color = color * (1 - wear * fbm(h.p * 18.F, 3, 50));
+        l.glow = color * glow;
+    };
+}
+
+// ---- land -------------------------------------------------------------------
+
+Land::Land(const Track &track, Base base, float margin, float fade)
+    : track_(track), base_(std::move(base)), margin_(margin), fade_(fade) {
+    look();
+}
+
+namespace {
+constexpr int view_size = 480;
+constexpr float view_extent = 24, view_cell = 2 * view_extent / view_size;
+} // namespace
+
+void Land::look() {
+    // Heights of the lowest road in each cell, then a march away from the viewer.
+    constexpr float none = 1e6F;
+    std::vector<float> road(view_size * view_size, none);
+    view_.assign(view_size * view_size, none);
+    for (const auto &f : track_.faces) {
+        const V a = track_.vertices[static_cast<std::size_t>(f.v[0])],
+                b = track_.vertices[static_cast<std::size_t>(f.v[1])],
+                c = track_.vertices[static_cast<std::size_t>(f.v[2])];
+        const int steps =
+            2 + static_cast<int>(std::max({length(b - a), length(c - a), length(c - b)}) /
+                                 (view_cell * .6F));
+        for (int i = 0; i <= steps; ++i)
+            for (int j = 0; i + j <= steps; ++j) {
+                const V p = a + (b - a) * (static_cast<float>(i) / static_cast<float>(steps)) +
+                            (c - a) * (static_cast<float>(j) / static_cast<float>(steps));
+                const int x = static_cast<int>((p.x + view_extent) / view_cell),
+                          y = static_cast<int>((p.y + view_extent) / view_cell);
+                if (x < 0 || y < 0 || x >= view_size || y >= view_size) continue;
+                auto &z = road[static_cast<std::size_t>(y * view_size + x)];
+                z = std::min(z, p.z);
+            }
+    }
+    // Height of the view ray per step along the ground.
+    const V d = Camera::direction();
+    const float rise = -d.z / std::hypot(d.x, d.y);
+    parallel(view_size, [&](int y) {
+        for (int x = 0; x < view_size; ++x) {
+            float best = none;
+            for (int side = -1; side <= 1; ++side)
+                for (int i = 0; i < 260; ++i) { // one diagonal cell at a time
+                    const int px = x - i + side, py = y + i + side;
+                    if (px < 0 || py < 0 || px >= view_size || py >= view_size) continue;
+                    const float z = road[static_cast<std::size_t>(py * view_size + px)];
+                    if (z < none)
+                        best = std::min(best,
+                                        z + rise * std::max(0.F, static_cast<float>(i) * view_cell *
+                                                                         std::sqrt(2.F) -
+                                                                     .12F));
+                }
+            view_[static_cast<std::size_t>(y * view_size + x)] = best;
+        }
+    });
+}
+float Land::view(P2 p) const {
+    const float x = std::clamp((p.x + view_extent) / view_cell - .5F, 0.F, view_size - 1.01F),
+                y = std::clamp((p.y + view_extent) / view_cell - .5F, 0.F, view_size - 1.01F);
+    const auto i = static_cast<std::size_t>(y) * view_size + static_cast<std::size_t>(x);
+    return mix(mix(view_[i], view_[i + 1], fract(x)),
+               mix(view_[i + view_size], view_[i + view_size + 1], fract(x)), fract(y));
+}
+
+bool Land::passes(const Road &road, float s) const {
+    for (const auto &name : skipped_)
+        if (road.name == name) return false;
+    for (const auto &[name, span] : spans_)
+        if (road.name == name)
+            for (const float turn : {-road.path.length(), 0.F, road.path.length()})
+                if (s >= span.from + turn && s <= span.to + turn) return false;
+    return road.level.at(s, road.path.length()) < .5F && s >= road.from - .2F &&
+           s <= road.to + .2F && road.gap.at(s, road.path.length()) < .5F;
+}
+float Land::at(P2 p) const {
+    float z = base_(p);
+    if (keeps_view_) {
+        const float top = view(p) - .02F; // a soft minimum
+        if (z > top - .15F)
+            z = z > top + .15F ? top : top - (top + .15F - z) * (top + .15F - z) / .6F;
+    }
+    struct Pull {
+        float weight, z;
+    };
+    std::array<Pull, 12> pulls;
+    std::size_t many = 0;
+    const auto pull = [&](float gap, float height) {
+        const float w = 1 - smooth(margin_, margin_ + fade_, gap);
+        if (w > 0 && many < pulls.size()) pulls[many++] = {w, height};
+    };
+    for (const auto &road : track_.roads) {
+        const float reach = margin_ + fade_ + 2.2F;
+        auto near = road.path.nearest(p, reach);
+        if (near.distance > 1e8F) continue;
+        // A road that crosses itself: also ask for the lower strand.
+        for (int pass = 0; pass < 2; ++pass) {
+            if (passes(road, near.s)) {
+                const int side = near.side > 0 ? 1 : -1;
+                const float half = road.half(near.s, side);
+                const float over = std::clamp(near.side, -half, half);
+                pull(near.distance - half, road.on(near.s, over).z - .014F);
+            }
+            const float low = near.z - .5F;
+            if (pass == 0) near = road.path.nearest(p, reach, &low);
+        }
+    }
+    for (const auto &area : track_.areas) {
+        if (area.level > 0) continue;
+        float gap = 1e9F;
+        if (inside(p, area.outline))
+            gap = 0;
+        else
+            for (std::size_t i = 0; i < area.outline.size(); ++i)
+                gap = std::min(gap, to_segment(p, area.outline[i],
+                                               area.outline[(i + 1) % area.outline.size()]));
+        if (gap < margin_ + fade_) pull(gap, area.z(p) - .014F);
+    }
+    std::sort(pulls.begin(), pulls.begin() + static_cast<std::ptrdiff_t>(many),
+              [](const Pull &a, const Pull &b) { return a.weight < b.weight; });
+    for (std::size_t i = 0; i < many; ++i) z = mix(z, pulls[i].z, pulls[i].weight);
+    return z;
+}
+namespace {
+constexpr int quick_size = 1600;
+}
+float Land::quick(P2 p) const {
+    std::call_once(table_->made, [&] {
+        table_->heights.resize(static_cast<std::size_t>(quick_size) * quick_size);
+        parallel(quick_size, [&](int y) {
+            for (int x = 0; x < quick_size; ++x)
+                table_->heights[static_cast<std::size_t>(y) * quick_size +
+                                static_cast<std::size_t>(x)] =
+                    at({(static_cast<float>(x) / quick_size * 2 - 1) * view_extent,
+                        (static_cast<float>(y) / quick_size * 2 - 1) * view_extent});
+        });
+    });
+    const auto &t = table_->heights;
+    const auto place_of = [](float v) {
+        return std::clamp((v / view_extent + 1) * .5F * quick_size, 0.F, quick_size - 1.01F);
+    };
+    const float x = place_of(p.x), y = place_of(p.y);
+    const auto i = static_cast<std::size_t>(y) * quick_size + static_cast<std::size_t>(x);
+    return mix(mix(t[i], t[i + 1], fract(x)),
+               mix(t[i + quick_size], t[i + quick_size + 1], fract(x)), fract(y));
+}
+V Land::normal(P2 p, float step) const {
+    return unit({at(p - P2{step, 0}) - at(p + P2{step, 0}),
+                 at(p - P2{0, step}) - at(p + P2{0, step}), 2 * step});
+}
+float Land::gap(P2 p, float reach) const {
+    float best = reach;
+    for (const auto &road : track_.roads) {
+        const auto near = road.path.nearest(p, reach + 1.5F);
+        if (near.distance > 1e8F || near.s < road.from - .1F || near.s > road.to + .1F) continue;
+        best = std::min(best, near.distance - road.half(near.s, near.side > 0 ? 1 : -1));
+    }
+    for (const auto &area : track_.areas) {
+        if (inside(p, area.outline)) return -1;
+        for (std::size_t i = 0; i < area.outline.size(); ++i)
+            best = std::min(
+                best, to_segment(p, area.outline[i], area.outline[(i + 1) % area.outline.size()]));
+    }
+    return best;
+}
+void Land::lay(Mesh &mesh, int material, P2 low, P2 high, float cell,
+               const std::function<bool(P2)> &keep) const {
+    mesh.use(material);
+    mesh.sheet(
+        low, high, static_cast<int>((high.x - low.x) / cell),
+        static_cast<int>((high.y - low.y) / cell), [&](float x, float y) { return at({x, y}); },
+        keep ? std::function<bool(float, float)>([&](float x, float y) { return keep({x, y}); })
+             : std::function<bool(float, float)>{});
+}
+
+// ---- roads ------------------------------------------------------------------
+
+void pave(Mesh &mesh, const Road &road, int material, const Pave &how) {
+    mesh.use(material);
+    const float length = road.path.length();
+    const float from = std::max(how.from, road.from), to = how.to < 0 ? road.to : how.to;
+    const int steps = std::max(2, static_cast<int>((to - from) / .05F));
+    constexpr int columns = 7;
+    struct Row {
+        std::uint32_t first{};
+        bool on{};
+    };
+    std::vector<Row> rows;
+    for (int i = 0; i <= steps; ++i) {
+        const float s = mix(from, to, static_cast<float>(i) / static_cast<float>(steps));
+        const auto p = road.path.at(s);
+        const bool on = road.gap.at(p.s, length) < .5F;
+        const float left = (how.shoulders ? road.half(s, 1) : p.width / 2) + how.beyond;
+        const float right = -(how.shoulders ? road.half(s, -1) : p.width / 2) - how.beyond;
+        const float bank = road.bank.at(p.s, length);
+        const V up = unit(V{-p.climb * p.way.x, -p.climb * p.way.y, 1} - lift(p.left()) * bank);
+        Row row{static_cast<std::uint32_t>(mesh.vertices.size()), on};
+        for (int c = 0; c < columns; ++c) {
+            const float side = mix(right, left, static_cast<float>(c) / (columns - 1));
+            mesh.vertex(road.on(s, side, how.lift), up, {s, side, p.width});
+        }
+        if (how.thick > 0)
+            for (const float side : {right, left})
+                for (const bool low : {false, true}) {
+                    const V out = lift(p.left()) * (side > 0 ? 1.F : -1.F);
+                    mesh.vertex(road.on(s, side, how.lift - (low ? how.thick : 0)), out,
+                                {s, side + (low ? 9.F : 8.F), p.width});
+                }
+        rows.push_back(row);
+    }
+    for (std::size_t i = 0; i + 1 < rows.size(); ++i) {
+        const auto a = rows[i].first, b = rows[i + 1].first;
+        if (!rows[i].on && !rows[i + 1].on) continue;
+        for (std::uint32_t c = 0; c + 1 < columns; ++c)
+            mesh.quad(a + c, b + c, b + c + 1, a + c + 1);
+        if (how.thick <= 0) continue;
+        const auto k = static_cast<std::uint32_t>(columns);
+        mesh.quad(a + k + 1, b + k + 1, b + k, a + k);
+        mesh.quad(a + k + 2, b + k + 2, b + k + 3, a + k + 3);
+        mesh.quad(a + k + 3, b + k + 3, b + k + 1, a + k + 1);
+        if (rows[i].on != (i > 0 && rows[i - 1].on))
+            mesh.quad(a, a + columns - 1, a + k + 3, a + k + 1);
+        if (rows[i + 1].on != (i + 2 < rows.size() && rows[i + 2].on))
+            mesh.quad(b + columns - 1, b, b + k + 1, b + k + 3);
+    }
+}
+
+void pave(Mesh &mesh, const Area &area, int material, float thick, float rise) {
+    mesh.use(material);
+    Track piece;
+    // The same cut into triangles as the drivable surface, by its corners.
+    std::vector<P2> loop = area.outline;
+    float turn = 0;
+    for (std::size_t i = 0; i < loop.size(); ++i)
+        turn += cross(loop[i], loop[(i + 1) % loop.size()]);
+    if (turn < 0) std::reverse(loop.begin(), loop.end());
+    P2 low{1e9F, 1e9F}, high{-1e9F, -1e9F};
+    for (const P2 p : loop)
+        low = {std::min(low.x, p.x), std::min(low.y, p.y)},
+        high = {std::max(high.x, p.x), std::max(high.y, p.y)};
+    const auto pieces = triangulate(loop);
+    const auto first = static_cast<std::uint32_t>(mesh.vertices.size());
+    for (const P2 p : loop) mesh.vertex(lift(p, area.z(p) + rise), {0, 0, 1}, lift(p));
+    for (std::size_t i = 0; i + 2 < pieces.size(); i += 3)
+        mesh.face(first + static_cast<std::uint32_t>(pieces[i]),
+                  first + static_cast<std::uint32_t>(pieces[i + 1]),
+                  first + static_cast<std::uint32_t>(pieces[i + 2]));
+    if (thick > 0)
+        for (std::size_t i = 0; i < loop.size(); ++i) {
+            const P2 a = loop[i], b = loop[(i + 1) % loop.size()];
+            const V p = lift(a, area.z(a) + rise), q = lift(b, area.z(b) + rise);
+            const float l = length(b - a);
+            const std::array<V, 4> corners{p - V{0, 0, thick}, q - V{0, 0, thick}, q, p},
+                texture{V{0, 0, 0}, V{l, 0, 0}, V{l, thick, 0}, V{0, thick, 0}};
+            mesh.flat(corners, texture);
+        }
+}
+
+void stripe(Mesh &mesh, const Road &road, int material, float from, float to, float side,
+            float width, float rise) {
+    mesh.use(material);
+    const int steps = std::max(1, static_cast<int>(std::abs(to - from) / .05F));
+    std::uint32_t last = 0;
+    for (int i = 0; i <= steps; ++i) {
+        const float s = mix(from, to, static_cast<float>(i) / static_cast<float>(steps));
+        const auto a = mesh.vertex(road.on(s, side - width / 2, rise), {0, 0, 1}, {s, 0, width});
+        mesh.vertex(road.on(s, side + width / 2, rise), {0, 0, 1}, {s, width, width});
+        if (i) mesh.quad(last, a, a + 1, last + 1);
+        last = a;
+    }
+}
+
+// ---- lines and fences ---------------------------------------------------------
+
+Line3 beside(const Wall &wall, float out, float up) {
+    Line3 line;
+    line.closed = wall.closed;
+    const auto n = wall.points.size();
+    for (std::size_t i = 0; i < n; ++i) {
+        const V p = wall.points[i];
+        const V a = wall.closed ? wall.points[(i + n - 1) % n] : wall.points[i ? i - 1 : 0];
+        const V b = wall.closed ? wall.points[(i + 1) % n] : wall.points[std::min(i + 1, n - 1)];
+        const P2 u = unit(flat(p - a)), v = unit(flat(b - p));
+        P2 way = length(flat(p - a)) < 1e-6F ? v : length(flat(b - p)) < 1e-6F ? u : unit(u + v);
+        const float stretch = 1.F / std::max(.5F, dot(way, v));
+        line.points.push_back(p - lift(left_of(way)) * (out * stretch) + V{0, 0, up});
+    }
+    return line;
+}
+Line3 beside(const Road &road, float from, float to, float side, float up, float step) {
+    Line3 line;
+    const int steps = std::max(2, static_cast<int>((to - from) / step));
+    for (int i = 0; i <= steps; ++i)
+        line.points.push_back(
+            road.on(mix(from, to, static_cast<float>(i) / static_cast<float>(steps)), side, up));
+    return line;
+}
+float length(const Line3 &line) {
+    float sum = 0;
+    for (std::size_t i = 0; i + (line.closed ? 0 : 1) < line.points.size(); ++i)
+        sum += length(line.points[(i + 1) % line.points.size()] - line.points[i]);
+    return sum;
+}
+void every(const Line3 &line, float step, const std::function<void(const Frame &, int)> &put,
+           float start) {
+    const float whole = length(line);
+    if (whole < 1e-4F) return;
+    const int many = std::max(1, static_cast<int>(std::round((whole - start) / step)));
+    const float even = (whole - start) / static_cast<float>(many);
+    float walked = 0;
+    int next = 0;
+    const int last = line.closed ? many - 1 : many;
+    for (std::size_t i = 0; i + (line.closed ? 0 : 1) < line.points.size(); ++i) {
+        const V a = line.points[i], b = line.points[(i + 1) % line.points.size()];
+        const float l = length(b - a);
+        while (next <= last && start + even * static_cast<float>(next) <= walked + l + 1e-4F) {
+            const float t =
+                l > 0 ? clamp01((start + even * static_cast<float>(next) - walked) / l) : 0;
+            const P2 way = unit(flat(b - a));
+            put(place(mix(a, b, t), std::atan2(way.y, way.x)), next), ++next;
+        }
+        walked += l;
+    }
+}
+void sweep(Mesh &mesh, const Line3 &line, std::span<const P2> profile, bool round,
+           bool closed_profile) {
+    const auto n = line.points.size();
+    if (n < 2) return;
+    const auto rings = n + (line.closed ? 1 : 0);
+    const auto pieces = profile.size() - (closed_profile ? 0 : 1);
+    std::vector<P2> normal(profile.size());
+    for (std::size_t i = 0; i < pieces; ++i) {
+        const P2 d = unit(profile[(i + 1) % profile.size()] - profile[i]), out{-d.y, d.x};
+        normal[i] = normal[i] + out,
+        normal[(i + 1) % profile.size()] = normal[(i + 1) % profile.size()] + out;
+    }
+    for (std::size_t j = 0; j < pieces; ++j) {
+        const P2 a = profile[j], b = profile[(j + 1) % profile.size()];
+        const P2 d = unit(b - a), own{-d.y, d.x};
+        const P2 na = round ? unit(normal[j]) : own,
+                 nb = round ? unit(normal[(j + 1) % profile.size()]) : own;
+        const auto first = static_cast<std::uint32_t>(mesh.vertices.size());
+        float s = 0;
+        for (std::size_t i = 0; i < rings; ++i) {
+            const V p = line.points[i % n];
+            const V before =
+                line.closed ? line.points[(i + n - 1) % n] : line.points[i ? i - 1 : 0];
+            const V after =
+                line.closed ? line.points[(i + 1) % n] : line.points[std::min(i + 1, n - 1)];
+            const P2 u = unit(flat(p - before)), v = unit(flat(after - p));
+            const P2 way = length(flat(p - before)) < 1e-6F  ? v
+                           : length(flat(after - p)) < 1e-6F ? u
+                                                             : unit(u + v);
+            const V out = lift(left_of(way)) * -(1.F / std::max(.5F, dot(way, v)));
+            if (i) s += length(p - line.points[(i - 1) % n]);
+            mesh.vertex(p + out * a.x + V{0, 0, a.y}, unit(out * na.x + V{0, 0, na.y}),
+                        {s, a.y, a.x});
+            mesh.vertex(p + out * b.x + V{0, 0, b.y}, unit(out * nb.x + V{0, 0, nb.y}),
+                        {s, b.y, b.x});
+        }
+        for (std::uint32_t i = 0; i + 1 < rings; ++i) {
+            const auto v = first + i * 2;
+            mesh.quad(v, v + 2, v + 3, v + 1);
+        }
+    }
+}
+
+void guard_rail(Mesh &mesh, const Line3 &line, int rail, int post, float height) {
+    mesh.use(rail);
+    const float h = height;
+    sweep(mesh, line,
+          {{0, h * .45F},
+           {-.012F, h * .56F},
+           {0, h * .7F},
+           {-.012F, h * .86F},
+           {0, h},
+           {.012F, h},
+           {.012F, h * .45F}},
+          false);
+    mesh.use(post);
+    every(line, .4F, [&](const Frame &f, int) {
+        mesh.box(f, {-.012F, -.045F, -.06F}, {.012F, -.02F, h * .95F});
+    });
+}
+void wood_fence(Mesh &mesh, const Line3 &line, int wood, float height, float spacing, int rails) {
+    mesh.use(wood);
+    for (int i = 0; i < rails; ++i) {
+        const float h = height * (1 - .42F * static_cast<float>(i));
+        sweep(mesh, line, {{-.008F, h - .025F}, {-.008F, h}, {.008F, h}, {.008F, h - .025F}}, false,
+              true);
+    }
+    every(line, spacing, [&](const Frame &f, int i) {
+        const float tall = height * (1.12F + .1F * hash(i, 5));
+        mesh.box(f.turned((hash(i, 2) - .5F) * .2F), {-.014F, -.03F, -.08F}, {.014F, -.006F, tall});
+    });
+}
+void kerb(Mesh &mesh, const Line3 &line, int material, float width, float height) {
+    mesh.use(material);
+    sweep(mesh, line,
+          {{0, -.02F}, {0, height * .6F}, {width * .2F, height}, {width, height}, {width, -.05F}},
+          false);
+}
+void stone_wall(Mesh &mesh, const Line3 &line, int material, Random &random, float height,
+                float size) {
+    mesh.use(material);
+    for (float z = 0; z < height; z += size * .62F)
+        every(
+            line, size * .95F,
+            [&](const Frame &f, int) {
+                const float s = size * random(.85F, 1.15F);
+                boulder(mesh,
+                        f.at({random(-.01F, .01F), -.045F + random(-.01F, .01F), z + size * .3F}),
+                        {s * .62F, s * .5F, s * .42F}, random, 3, .2F);
+            },
+            random(0, size * .5F));
+}
+void rope_fence(Mesh &mesh, const Line3 &line, int post, int rope, float height, float spacing) {
+    std::vector<V> tops;
+    mesh.use(post);
+    every(line, spacing, [&](const Frame &f, int) {
+        mesh.cylinder(f.moved({0, -.02F, -.08F}), .016F, height + .1F, 8);
+        tops.push_back(f.at({0, -.02F, height}));
+    });
+    if (line.closed && !tops.empty()) tops.push_back(tops.front());
+    mesh.use(rope);
+    for (const float low : {.0F, .45F})
+        for (std::size_t i = 0; i + 1 < tops.size(); ++i) {
+            std::array<V, 7> bow;
+            for (std::size_t j = 0; j < 7; ++j) {
+                const float t = static_cast<float>(j) / 6;
+                bow[j] = mix(tops[i], tops[i + 1], t) -
+                         V{0, 0, height * low + .1F * spacing * 4 * t * (1 - t)};
+            }
+            mesh.tube(bow, .006F, 5);
+        }
+}
+void tyre_wall(Mesh &mesh, const Line3 &line, int tyre, int stripe) {
+    every(line, .1F, [&](const Frame &f, int i) {
+        mesh.use(i / 6 % 2 ? stripe : tyre);
+        for (int k = 0; k < 2; ++k)
+            mesh.torus(f.moved({0, -.05F, .022F + .042F * static_cast<float>(k)}), .03F, .021F, 12,
+                       7);
+    });
+}
+
+// ---- plants and rocks -----------------------------------------------------------
+
+void foliage(Mesh &mesh, V centre, V size, int leaves, float leaf, Random &random) {
+    for (int i = 0; i < leaves; ++i) {
+        const float z = random(-1, 1), a = random(0, 2 * pi), r = std::sqrt(1 - z * z);
+        const V d{r * std::cos(a), r * std::sin(a), z};
+        const float deep = std::pow(random(), .35F);
+        const V p = centre + V{d.x * size.x, d.y * size.y, d.z * size.z} * deep;
+        // Leaves lie like shingles, with some disorder.
+        const V n = unit(d + V{random(-.7F, .7F), random(-.7F, .7F), random(-.2F, .9F)});
+        const Frame f = along(p, n);
+        const float turn = random(0, 2 * pi), s = leaf * random(.6F, 1.3F);
+        const V u = f.x * std::cos(turn) + f.y * std::sin(turn), v = cross(n, u);
+        const V shade = unit(d * .8F + n * .5F);
+        const float id = static_cast<float>(random.pick(4000));
+        const auto q = mesh.vertex(p - u * s, shade, {0, 0, id});
+        mesh.vertex(p - v * (s * .5F), shade, {0, 0, id}),
+            mesh.vertex(p + u * s, shade, {0, 0, id}),
+            mesh.vertex(p + v * (s * .5F), shade, {0, 0, id});
+        mesh.quad(q, q + 1, q + 2, q + 3);
+    }
+}
+void broadleaf(Mesh &mesh, const Frame &f, int bark, int leaf, float height, Random &random,
+               float dense) {
+    mesh.use(bark);
+    const float trunk = height * random(.32F, .42F);
+    const V foot = f.at({0, 0, -.05F}),
+            fork = f.at({random(-.05F, .05F) * height, random(-.05F, .05F) * height, trunk});
+    mesh.rod(foot, fork, height * .035F, 7, height * .022F);
+    const int crowns = 5 + random.pick(3);
+    std::vector<std::pair<V, float>> balls;
+    for (int i = 0; i < crowns; ++i) {
+        const float a =
+            2 * pi * (static_cast<float>(i) + random(-.3F, .3F)) / static_cast<float>(crowns);
+        const float out = i == 0 ? 0.F : height * random(.12F, .24F);
+        const V c = f.at(
+            {std::cos(a) * out, std::sin(a) * out, height * (i == 0 ? .8F : random(.5F, .74F))});
+        mesh.rod(fork, c, height * .016F, 5, height * .006F);
+        balls.push_back({c, height * random(.15F, .22F)});
+    }
+    mesh.use(leaf);
+    for (const auto &[c, r] : balls)
+        foliage(mesh, c, {r, r, r * .8F}, static_cast<int>(230 * dense), height * .032F, random);
+}
+void pine(Mesh &mesh, const Frame &f, int bark, int leaf, float height, Random &random,
+          int layers) {
+    mesh.use(bark);
+    mesh.rod(f.at({0, 0, -.05F}), f.at({0, 0, height * .95F}), height * .025F, 6, height * .004F);
+    mesh.use(leaf);
+    for (int i = 0; i < layers; ++i) {
+        const float t = static_cast<float>(i) / static_cast<float>(layers);
+        const float z = height * (.16F + .8F * t), r = height * .24F * (1 - t * .92F);
+        const int fingers = 9 + static_cast<int>(6 * (1 - t));
+        const float turn = random(0, 6);
+        for (int k = 0; k < fingers; ++k) {
+            const float a = turn + 2 * pi * static_cast<float>(k) / static_cast<float>(fingers),
+                        l = r * random(.8F, 1.12F);
+            const float w = pi * r / static_cast<float>(fingers) * 1.5F,
+                        drop = l * random(.42F, .6F);
+            const V top = f.at({0, 0, z + height * .1F}),
+                    tip = f.at({std::cos(a) * l, std::sin(a) * l, z - drop * .5F});
+            const V side = f.dir({-std::sin(a), std::cos(a), 0}) * w;
+            const V middle = f.at({std::cos(a) * l * .6F, std::sin(a) * l * .6F, z - drop * .05F});
+            const V n = unit(f.dir({std::cos(a), std::sin(a), 1.1F}));
+            const float id = static_cast<float>(random.pick(4000));
+            const auto v = mesh.vertex(top, n, {0, 0, id});
+            mesh.vertex(middle - side, unit(n - side * (.6F / w)), {0, 0, id}),
+                mesh.vertex(tip, n, {0, 0, id});
+            mesh.vertex(middle + side, unit(n + side * (.6F / w)), {0, 0, id});
+            mesh.face(v, v + 1, v + 2), mesh.face(v, v + 2, v + 3);
+        }
+    }
+}
+void palm(Mesh &mesh, const Frame &f, int bark, int leaf, float height, Random &random) {
+    std::vector<V> stem;
+    std::vector<float> radii;
+    const float lean = random(-.18F, .18F) * height, over = random(-.18F, .18F) * height;
+    for (int i = 0; i <= 10; ++i) {
+        const float t = static_cast<float>(i) / 10;
+        stem.push_back(f.at({lean * t * t, over * t * t, height * t - .04F}));
+        radii.push_back(height * mix(.034F, .02F, t) * (i % 2 ? 1.08F : .95F));
+    }
+    mesh.use(bark);
+    mesh.tube(stem, radii, 7);
+    mesh.use(leaf);
+    const V crown = stem.back();
+    const int fronds = 11 + random.pick(4);
+    for (int k = 0; k < fronds; ++k) {
+        const float a =
+            2 * pi * (static_cast<float>(k) + random(-.3F, .3F)) / static_cast<float>(fronds);
+        const float l = height * random(.42F, .56F), rise = random(.1F, .5F);
+        const V out{std::cos(a), std::sin(a), 0}, side{-std::sin(a), std::cos(a), 0};
+        const float id = static_cast<float>(random.pick(4000));
+        constexpr int parts = 9;
+        for (int j = 0; j < parts; ++j) {
+            const auto at = [&](float t) {
+                return crown + out * (l * t) + V{0, 0, l * (rise * t * 1.6F - 1.15F * t * t)};
+            };
+            const float t0 = static_cast<float>(j) / parts,
+                        t1 = static_cast<float>(j + 1) / parts - .02F;
+            const float w = l * .15F * std::sin(pi * clamp01(t0 * .85F + .14F));
+            for (const float s : {-1.F, 1.F}) {
+                const V a0 = at(t0), a1 = at(t1),
+                        tip = at(clamp01(t1 + .06F)) + side * (s * w) - V{0, 0, w * .5F};
+                const V tip0 = at(clamp01(t0 + .05F)) + side * (s * w) - V{0, 0, w * .5F};
+                const V n = unit(V{0, 0, 1} + side * (s * .5F) + out * .3F);
+                const auto v = mesh.vertex(a0, n, {0, 0, id});
+                mesh.vertex(a1, n, {0, 0, id}), mesh.vertex(tip, n, {0, 0, id}),
+                    mesh.vertex(tip0, n, {0, 0, id});
+                mesh.quad(v, v + 1, v + 2, v + 3);
+            }
+        }
+    }
+}
+void cactus(Mesh &mesh, const Frame &f, int material, float height, Random &random) {
+    mesh.use(material);
+    const float r = height * .085F;
+    const auto arm = [&](std::vector<V> points, float radius) {
+        std::vector<float> radii(points.size(), radius);
+        const V end = points.back(), way = unit(end - points[points.size() - 2]);
+        for (const float t : {.5F, .8F, 1.F})
+            points.push_back(end + way * (radius * t)),
+                radii.push_back(radius * std::sqrt(std::max(.0F, 1 - t * t)));
+        mesh.tube(points, radii, 10);
+    };
+    arm({f.at({0, 0, -.03F}), f.at({0, 0, height * .5F}), f.at({0, 0, height})}, r);
+    const int arms = 1 + random.pick(3);
+    for (int i = 0; i < arms; ++i) {
+        const float a = random(0, 2 * pi), z = height * random(.3F, .55F),
+                    out = height * random(.2F, .27F), up = height * random(.2F, .38F);
+        std::vector<V> p;
+        for (const auto &[o, h] : {std::pair{0.F, 0.F},
+                                   {out * .7F, .02F * height},
+                                   {out * .95F, .07F * height},
+                                   {out, .16F * height},
+                                   {out, up}})
+            p.push_back(f.at({std::cos(a) * o, std::sin(a) * o, z + h}));
+        arm(p, r * .72F);
+    }
+}
+void tuft(Mesh &mesh, V foot, int blades, float height, Random &random, float spread) {
+    for (int i = 0; i < blades; ++i) {
+        const float a = random(0, 2 * pi), out = random(0, spread), l = height * random(.6F, 1.2F),
+                    w = height * .06F;
+        const V p = foot + V{std::cos(a) * out, std::sin(a) * out, -.01F};
+        const V side{-std::sin(a) * w, std::cos(a) * w, 0},
+            tip = p + V{std::cos(a) * l * .45F, std::sin(a) * l * .45F, l};
+        const V n = unit(V{std::cos(a) * .4F, std::sin(a) * .4F, 1});
+        const float id = static_cast<float>(random.pick(4000));
+        const auto v = mesh.vertex(p - side, n, {0, 0, id});
+        mesh.vertex(p + side, n, {0, 0, id}), mesh.vertex(tip, n, {0, 0, id});
+        mesh.face(v, v + 1, v + 2);
+    }
+}
+void boulder(Mesh &mesh, V centre, V size, Random &random, int detail, float rough) {
+    const auto seed = static_cast<std::uint32_t>(random.pick(100000));
+    const Frame f = place(centre, random(0, 6)).pitched(random(-.3F, .3F));
+    mesh.blob(Frame{f.o, f.x * size.x, f.y * size.y, f.z * size.z}, 1.F, detail, [&](V d) {
+        // Flat cuts make it a stone and not a potato.
+        float cut = 1;
+        for (int i = 0; i < 7; ++i) {
+            const V n = unit(
+                {hash(i, 1, 0, seed) - .5F, hash(i, 2, 0, seed) - .5F, hash(i, 3, 0, seed) - .5F});
+            const float facing = dot(d, n);
+            if (facing > .1F) cut = std::min(cut, (.7F + .3F * hash(i, 4, 0, seed)) / facing);
+        }
+        return (std::min(cut, 1.F) - 1) +
+               rough * (fbm(d * 2.3F + V{static_cast<float>(seed % 97U), 0, 0}, 4, seed) - .5F);
+    });
+}
+void scatter(Random &random, int tries, P2 low, P2 high, float apart,
+             const std::function<bool(P2)> &fits, const std::function<void(P2)> &put) {
+    std::vector<P2> taken;
+    for (int i = 0; i < tries; ++i) {
+        const P2 p{random(low.x, high.x), random(low.y, high.y)};
+        if (!fits(p)) continue;
+        bool free = true;
+        for (auto t = taken.rbegin(); free && apart > 0 && t != taken.rend(); ++t)
+            free = length(*t - p) > apart;
+        if (!free) continue;
+        if (apart > 0) taken.push_back(p);
+        put(p);
+    }
+}
+
+// ---- race furniture ---------------------------------------------------------------
+
+int checker(Work &work, float size) {
+    return work.scene.add(checks(rgb(0xf2f2ee), rgb(0x161616), size));
+}
+
+void lamp_row(Work &work, V first, V step, int box, int count) {
+    Mesh &mesh = work.mesh();
+    for (int i = 0; i < std::min(count, 4); ++i) {
+        const V p = first + step * static_cast<float>(i);
+        mesh.use(box);
+        // Facing the viewer and the waiting car.
+        mesh.box(place(p), {-.03F, -.03F, -.06F}, {.03F, .03F, .16F});
+        const V out = -Camera::direction() * .05F;
+        work.lamps.push_back(
+            {p + V{0, 0, .115F} + out, p + V{0, 0, .05F} + out, p + V{0, 0, -.015F} + out});
+    }
+}
+
+void start_gantry(Work &work, const Gantry &look) {
+    Mesh &mesh = work.mesh();
+    const Road &road = work.track.route();
+    const auto at = road.path.at(work.track.start);
+    const float half = std::max(road.half(at.s, 1), road.half(at.s, -1)) + look.beyond;
+    const Frame f = at.frame();
+    mesh.use(look.post);
+    constexpr float leg = .05F;
+    for (const float side : {-half, half}) {
+        // An open tower of four bars with crosses.
+        for (const float x : {-leg, leg})
+            for (const float y : {-leg, leg})
+                mesh.beam(f.at({x, side + y, -.1F}), f.at({x, side + y, look.height}), .014F,
+                          .014F);
+        const int parts = std::max(3, static_cast<int>(look.height / .12F));
+        for (int i = 0; i < parts; ++i) {
+            const float a = look.height * static_cast<float>(i) / static_cast<float>(parts),
+                        b = look.height * static_cast<float>(i + 1) / static_cast<float>(parts);
+            for (const float y : {-leg, leg})
+                mesh.beam(f.at({-leg, side + y, a}), f.at({leg, side + y, b}), .008F, .008F);
+            for (const float x : {-leg, leg})
+                mesh.beam(f.at({x, side - leg, a}), f.at({x, side + leg, b}), .008F, .008F);
+        }
+    }
+    mesh.use(look.board);
+    mesh.box(f, {-leg - .01F, -half - leg, look.height},
+             {leg + .01F, half + leg, look.height + .16F});
+    mesh.use(look.checks);
+    for (const float x : {-leg - .013F, leg + .013F}) {
+        const float dir = x < 0 ? -1.F : 1.F;
+        const std::array<V, 4> corners{f.at({x, dir * half, look.height + .015F}),
+                                       f.at({x, -dir * half, look.height + .015F}),
+                                       f.at({x, -dir * half, look.height + .145F}),
+                                       f.at({x, dir * half, look.height + .145F})};
+        const std::array<V, 4> texture{V{0, 0, 0}, V{2 * half, 0, 0}, V{2 * half, .13F, 0},
+                                       V{0, .13F, 0}};
+        mesh.flat(corners, texture);
+    }
+    const V middle = f.at({0, 0, look.height + .23F}), along_ = f.dir({0, .16F, 0});
+    lamp_row(work, middle - along_ * 1.5F, along_, look.lamp);
+}
+
+void start_marks(Work &work, int white, int checks_) {
+    Mesh &mesh = work.mesh();
+    const Road &road = work.track.route();
+    const float s = work.track.start, width = road.path.at(s).width;
+    stripe(mesh, road, checks_, s, s + .125F, 0, width);
+    // Brackets where the cars wait.
+    for (std::size_t i = 0; i < 8; ++i) {
+        const Frame f = place(work.track.grid[i], work.track.grid_yaw[i]);
+        const auto near = road.path.nearest(flat(work.track.grid[i]));
+        if (std::abs(near.side) > near.width / 2 - .12F) continue;
+        mesh.use(white);
+        const auto bar = [&](float x0, float y0, float x1, float y1) {
+            mesh.flat({f.at({x0, y0, .003F}), f.at({x1, y0, .003F}), f.at({x1, y1, .003F}),
+                       f.at({x0, y1, .003F})});
+        };
+        bar(.21F, -.09F, .225F, .09F), bar(.13F, -.09F, .21F, -.078F), bar(.13F, .078F, .21F, .09F);
+    }
+}
+void finish_line(Work &work, int white, int checks_) {
+    const Road &road = work.track.route();
+    const float s = work.track.finish >= 0 ? work.track.finish : work.track.start;
+    stripe(work.mesh(), road, checks_, s, s + .25F, 0, road.path.at(s).width);
+    stripe(work.mesh(), road, white, s - .05F, s - .02F, 0, road.path.at(s).width);
+}
+
+void chevrons(Mesh &mesh, const Road &road, float s, float side, int material, float size,
+              int count, float step) {
+    mesh.use(material);
+    for (int i = 0; i < count; ++i) {
+        const float a = s + step * static_cast<float>(i);
+        const auto at = [&](float ahead, float over) {
+            return road.on(a + ahead, side + over, .004F);
+        };
+        const float t = size * .45F;
+        mesh.flat({at(0, -size), at(t, -size), at(size + t, 0), at(size, 0)});
+        mesh.flat({at(size, 0), at(size + t, 0), at(t, size), at(0, size)});
+    }
+}
+
+void paint_records(Work &work) {
+    Mesh &mesh = work.mesh();
+    const int green = work.scene.add(painted_line(rgb(0x28e060), .1F, .55F));
+    const int red = work.scene.add(painted_line(rgb(0xff3020), .1F, .55F));
+    const int oil = work.scene.add([](const Hit &h, Look &l) {
+        l.color = V{.006F, .006F, .009F}, l.mirror = .25F, l.rough = .06F;
+        l.glow = hsv(fract(h.t.x * 3 + fbm(h.p * 9.F, 2)), .6F, .12F) * .4F;
+    });
+    const int glue = work.scene.add(gloss(rgb(0xd9b93a), .06F, .8F));
+    const int water = work.scene.add(gloss(rgb(0x3a6f8f), .25F, .8F));
+    for (const int m : {green, red, oil, glue, water}) work.scene.material(m).ghost = true;
+    for (const auto &r : work.track.records) {
+        const float yaw = std::atan2(r.way.y, r.way.x);
+        const Frame f = Frame{r.p}.turned(yaw).pitched(std::atan(r.way.z));
+        if (r.thing == Thing::booster || r.thing == Thing::brake) {
+            mesh.use(r.thing == Thing::booster ? green : red);
+            const float d = r.thing == Thing::booster ? 1.F : -1.F;
+            for (const float x : {-.13F, -.05F, .03F}) {
+                const auto at = [&](float ahead, float over) {
+                    return f.at({(x + ahead) * d, over * d, .005F});
+                };
+                mesh.flat({at(0, -.075F), at(.045F, -.075F), at(.105F, 0), at(.06F, 0)});
+                mesh.flat({at(.06F, 0), at(.105F, 0), at(.045F, .075F), at(0, .075F)});
+            }
+        } else {
+            mesh.use(r.thing == Thing::glue ? glue : r.thing == Thing::water ? water : oil);
+            std::vector<V> corners;
+            const int seed = static_cast<int>(r.p.x * 100 + r.p.y * 37);
+            for (int i = 0; i < 22; ++i) {
+                const float a = 2 * pi * static_cast<float>(i) / 22;
+                const float size =
+                    .13F * (.75F + .5F * noise(std::cos(a) * 1.7F + 9, std::sin(a) * 1.7F + 9,
+                                               static_cast<std::uint32_t>(seed)));
+                corners.push_back(f.at({std::cos(a) * size * 1.25F, std::sin(a) * size, .004F}));
+            }
+            mesh.flat(corners);
+        }
+    }
+}
+
+void bend_signs(Work &work, const Road &road, float from, float to, int side, int board, int post,
+                float out, float step) {
+    Mesh &mesh = work.mesh();
+    for (float s = from; s <= to; s += step) {
+        const auto p = road.path.at(s);
+        const float edge = static_cast<float>(side) * (road.half(s, side) + out);
+        // The face looks back at the driver, a little turned to the viewer.
+        const Frame f = place(road.on(s, edge), p.yaw() + pi);
+        mesh.use(post);
+        mesh.box(f, {-.01F, -.01F, -.1F}, {.01F, .01F, .2F});
+        mesh.use(board);
+        const std::array<V, 4> corners{f.at({.014F, -.09F, .1F}), f.at({.014F, .09F, .1F}),
+                                       f.at({.014F, .09F, .24F}), f.at({.014F, -.09F, .24F})};
+        const float flip = side > 0 ? 1.F : -1.F;
+        const std::array<V, 4> texture{V{-.09F * flip, 0, 0}, V{.09F * flip, 0, 0},
+                                       V{.09F * flip, .14F, 0}, V{-.09F * flip, .14F, 0}};
+        mesh.flat(corners, texture);
+        // Behind the face, or the two would mix.
+        std::array<V, 4> back{f.at({.011F, .09F, .1F}), f.at({.011F, -.09F, .1F}),
+                              f.at({.011F, -.09F, .24F}), f.at({.011F, .09F, .24F})};
+        mesh.use(post), mesh.flat(back);
+    }
+}
+
+// ---- light ----------------------------------------------------------------------------
+
+void sun(Scene &scene, float azimuth, float height, V color, V zenith, V horizon, float softness) {
+    const float a = degrees(azimuth), h = degrees(height);
+    scene.sky.sun = {std::cos(a) * std::cos(h), std::sin(a) * std::cos(h), std::sin(h)};
+    scene.sky.sun_color = color, scene.sky.sun_size = softness;
+    scene.sky.glow = [=](V d) { return mix(horizon, zenith, clamp01(d.z * 1.3F)); };
+}
+void lamp_post(Work &work, V foot, float yaw, int metal_, int bulb, V color, float strength,
+               float height, float reach) {
+    Mesh &mesh = work.mesh();
+    const Frame f = place(foot, yaw);
+    mesh.use(metal_);
+    std::vector<V> p{f.at({0, 0, -.05F}), f.at({0, 0, height * .8F}),
+                     f.at({.02F, 0, height * .93F}), f.at({.09F, 0, height}),
+                     f.at({.24F, 0, height * 1.01F})};
+    mesh.tube(p, .011F, 7);
+    mesh.box(f.moved({.27F, 0, height}), {-.06F, -.025F, 0}, {.06F, .025F, .022F});
+    mesh.use(bulb);
+    mesh.box(f.moved({.27F, 0, height}), {-.05F, -.02F, -.008F}, {.05F, .02F, 0});
+    Light light;
+    light.p = f.at({.27F, 0, height - .05F}), light.color = color * strength, light.reach = reach,
+    light.size = .03F;
+    work.scene.lights.push_back(light);
+}
+
+bool near_side(const Road &road, P2 p) {
+    const P2 away = flat(road.path.at(road.path.nearest(p).s).p) - p;
+    return away.y - away.x > .2F; // the viewer looks along -x, +y
+}
+bool near_side(const Road &road, const Wall &wall, P2 p) {
+    float z = 0, best = 1e9F;
+    for (const V q : wall.points)
+        if (const float d = length(flat(q) - p); d < best) best = d, z = q.z;
+    const P2 away = flat(road.path.at(road.path.nearest(p, 3.F, &z).s).p) - p;
+    return away.y - away.x > .2F;
+}
+
+std::vector<std::pair<int, Line3>> split(const Line3 &line, const std::function<int(P2)> &kind) {
+    std::vector<std::pair<int, Line3>> parts;
+    for (const V p : line.points) {
+        const int now = kind(flat(p));
+        if (parts.empty() || parts.back().first != now) {
+            if (!parts.empty()) parts.back().second.points.push_back(p);
+            parts.push_back({now, {}});
+        }
+        parts.back().second.points.push_back(p);
+    }
+    if (line.closed && parts.size() == 1)
+        parts[0].second.closed = true;
+    else if (line.closed && !line.points.empty())
+        parts.back().second.points.push_back(line.points.front());
+    return parts;
+}
+
+void neon(Work &work, const Line3 &line, V color, float strength, float radius, float step,
+          float reach) {
+    Mesh &mesh = work.mesh();
+    mesh.use(work.scene.add(glowing(mix(color, V{1, 1, 1}, .25F), 3.2F, color * .3F)));
+    if (line.points.size() > 1) mesh.tube(line.points, radius, 6, line.closed);
+    if (strength <= 0) return;
+    every(line, step, [&](const Frame &f, int) {
+        Light light;
+        light.p = f.at({0, 0, .03F}), light.color = color * strength, light.reach = reach,
+        light.size = .04F;
+        work.scene.lights.push_back(light);
+    });
+}
+
+} // namespace studio
