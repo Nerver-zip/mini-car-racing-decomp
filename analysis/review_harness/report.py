@@ -34,8 +34,8 @@ def generate_review_report(session_dir: Path, catalogue: list[TrackInfo]) -> Pat
         "",
         "## Progress Summary",
         "",
-        "| # | Track | Series | Status | Fun | Vis | Diff | Best | Crashes | Wall | Jerks | Notes |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| # | Track | Status | Fun | Vis | Diff | Best | Crashes | Wall | Jerks | Notes |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for t in catalogue:
         r = reviews.get(t.id, {})
@@ -46,7 +46,7 @@ def generate_review_report(session_dir: Path, catalogue: list[TrackInfo]) -> Pat
         else:
             status = str(r.get("status", "driven"))
         lines.append(
-            f"| {t.number} | {t.name} (`{t.id}`) | {t.series} | {status} | "
+            f"| {t.number} | {t.name} (`{t.id}`) | {status} | "
             f"{r.get('fun', '-')} | {r.get('visuals', '-')} | {r.get('difficulty', '-')} | "
             f"{_fmt_time(a.get('best_finish_ticks'))} | {a.get('total_crashes', 0)} | "
             f"{a.get('total_wall_hits', 0)} | {a.get('total_landing_jerks', 0)} | {n_notes} |"

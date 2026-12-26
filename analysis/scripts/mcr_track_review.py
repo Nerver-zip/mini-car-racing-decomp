@@ -470,10 +470,10 @@ def cmd_progress(args: argparse.Namespace) -> int:
     print(f"Reviewed: {done}/{len(rows)} tracks | Active notes: {len(items)}")
     if pending:
         p = pending[0]
-        print(f"Next unreviewed: #{p['number']} {p['name']} ({p['id']}, {p['series']})")
+        print(f"Next unreviewed: #{p['number']} {p['name']} ({p['id']})")
     for row in rows:
         mark = "x" if row["status"] != "pending" else " "
-        print(f"  [{mark}] {row['number']:2d}. {row['name']:<20s} ({row['series']:<14s}) notes={row['notes']} attempts={row['attempts']}")
+        print(f"  [{mark}] {row['number']:2d}. {row['name']:<20s} notes={row['notes']} attempts={row['attempts']}")
     return 0
 
 
@@ -697,7 +697,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--json", action="store_true")
     sp.set_defaults(func=cmd_rate)
 
-    sp = sub.add_parser("progress", help="Show progress across all 30 Experimental League tracks")
+    sp = sub.add_parser("progress", help="Show progress across all Experimental League tracks")
     sp.add_argument("--json", action="store_true")
     sp.set_defaults(func=cmd_progress)
 

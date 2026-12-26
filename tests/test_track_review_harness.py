@@ -19,6 +19,7 @@ sys.path.insert(0, str(REPO_ROOT / "analysis"))
 from review_harness.catalogue import load_catalogue, resolve_track
 from review_harness.correlator import freeze_evidence, resolve_anchor
 from review_harness.ipc import send_command
+from review_harness.replay import rebuilt_course
 from review_harness.report import export_backlog, generate_review_report
 from review_harness.store import (
     append_feedback_record,
@@ -41,12 +42,25 @@ def _write_ppm(path: Path, color: tuple[int, int, int] = (40, 120, 200)) -> None
 class TestTrackReviewHarness(unittest.TestCase):
     def test_catalogue_and_resolver(self) -> None:
         cat = load_catalogue(REPO_ROOT)
-        self.assertEqual(len(cat), 30)
+        self.assertEqual(len(cat), 21)
+        self.assertEqual([t.number for t in cat], list(range(1, 22)))
+        for track in cat:
+            self.assertTrue((REPO_ROOT / track.source_file).is_file(), track.id)
         self.assertEqual(resolve_track("1", cat).id, "saltwind")
-        self.assertEqual(resolve_track("penrose", cat).number, 28)
-        self.assertEqual(resolve_track("33 RPM", cat).id, "vinyl")
+        self.assertEqual(resolve_track("penrose", cat).number, 20)
+        self.assertTrue(resolve_track("penrose", cat).source_file.endswith("28_penrose.cpp"))
+        self.assertEqual(resolve_track("Nineteenth Hole", cat).id, "nineteenth")
         self.assertEqual(resolve_track("Saltwind", cat).number, 1)
         self.assertIsNone(resolve_track("nonexistent-track-xyz", cat))
+
+    def test_a_fix_is_checked_on_the_rebuilt_course(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            league = Path(tmp) / "league.json"
+            (Path(tmp) / "saltwind.course").touch()
+            self.assertEqual(rebuilt_course(league, "saltwind"), Path(tmp) / "saltwind.course")
+            self.assertIsNone(rebuilt_course(None, "saltwind"))
+            with self.assertRaisesRegex(RuntimeError, "left the league"):
+                rebuilt_course(league, "avalanche")
 
     def test_voice_latency_correlation_and_evidence_freeze(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

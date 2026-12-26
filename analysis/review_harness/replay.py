@@ -31,6 +31,16 @@ def find_league_json(repo_root: Path = REPO_ROOT) -> Path | None:
     return None
 
 
+def rebuilt_course(league_json: Path | None, track_id: str) -> Path | None:
+    """The course of a track in this build's package. A recording names the one it was made with."""
+    if league_json is None or not track_id:
+        return None
+    course = league_json.parent / f"{track_id}.course"
+    if not course.is_file():
+        raise RuntimeError(f"{track_id} is not in the package {league_json.parent}: it has left the league or is not built")
+    return course
+
+
 def run_replay(
     attempt_dir: Path,
     *,
@@ -89,10 +99,11 @@ def verify_fix(
     orig_events = read_jsonl(attempt_dir / "events.jsonl")
     orig_summary = orig_meta.get("summary", {})
 
+    league_json = league_json or find_league_json()
     new_result = run_replay(
         attempt_dir,
-        course_file=course_file,
-        league_json=league_json or find_league_json(),
+        course_file=course_file or rebuilt_course(league_json, str(orig_meta.get("track", {}).get("track_id", ""))),
+        league_json=league_json,
         dat_path=dat_path,
         replay_bin=replay_bin,
     )

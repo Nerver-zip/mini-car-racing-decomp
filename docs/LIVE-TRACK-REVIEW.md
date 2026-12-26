@@ -1,6 +1,6 @@
 ---
 title: "Live track review harness"
-summary: "Opt-in read-only telemetry, anomaly detection, lossless input recording, file IPC, voice-latency feedback correlation, and headless replay verification for reviewing the 30 Experimental League tracks."
+summary: "Opt-in read-only telemetry, anomaly detection, lossless input recording, file IPC, voice-latency feedback correlation, and headless replay verification for reviewing the Experimental League tracks."
 category: guide
 status: current
 tags:
@@ -13,7 +13,7 @@ tags:
 
 # Live track review harness
 
-An opt-in, strictly read-only harness for driving the 30 Experimental League
+An opt-in, strictly read-only harness for driving the Experimental League
 tracks while talking naturally in **Antigravity Voice Mode**. The game does not
 capture audio; instead it records structured telemetry, anomalies, lossless input
 transitions, and rolling frames in the background so Antigravity can pin each
@@ -57,7 +57,7 @@ and later replay the exact attempt headlessly to verify track fixes.
      `ReviewAnomalyDetector` against either the original or a rebuilt `.course`.
 
 4. **Python orchestrator (`analysis/review_harness/`, `analysis/scripts/mcr_track_review.py`)**
-   - Loads the 30-track catalogue and baseline metrics from
+   - Loads the catalogue and baseline metrics from
      `analysis/evidence/experimental-league/` and `league.json`.
    - Resolves spoken feedback with `auto` voice-latency anchoring: unconsumed
      `F9` bookmark → PT/EN keyword match against recent anomalies → pause tick →
@@ -119,6 +119,11 @@ python3 analysis/scripts/mcr_track_review.py replay FB-0001 --json
 python3 analysis/scripts/mcr_track_review.py verify-fix FB-0001 \
   --course-file build/release/assets/experimental-league/0.1.0/saltwind.course --json
 ```
+
+A replay repeats the recorded input tick by tick. On the recorded course it gives the recorded race again.
+On a course whose road has moved nobody steers back, so the car soon drifts off, and anomalies after that say
+nothing about the fix. It also has no detector for a car that is drawn on top of a bridge. For such changes use
+`mcr_track_studio overpasses` and [league_drive_metrics.py](QA-HARNESS.md#experimental-league) as well.
 
 See also the workspace skill [live-track-review](../.agents/skills/live-track-review/SKILL.md)
 and the league guide [EXPERIMENTAL-LEAGUE.md](EXPERIMENTAL-LEAGUE.md).

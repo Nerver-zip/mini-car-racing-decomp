@@ -1,4 +1,8 @@
-"""Catalogue loader and fuzzy track resolver for the 30 Experimental League tracks."""
+"""Catalogue loader and fuzzy track resolver for the tracks of the Experimental League.
+
+Players know the league as "Off the Road". A number is a place in the game's
+list, from 1; source files keep numbers of their own.
+"""
 
 from __future__ import annotations
 
@@ -43,12 +47,11 @@ class TrackInfo:
         return asdict(self)
 
 
-def _find_source_file(number: int, track_id: str, tracks_dir: Path) -> str:
+def _find_source_file(track_id: str, tracks_dir: Path) -> str:
     if not tracks_dir.is_dir():
         return ""
-    prefix = f"{number:02d}_"
     for path in sorted(tracks_dir.glob("*.cpp")):
-        if path.name.startswith(prefix) or path.stem.endswith(f"_{track_id}"):
+        if re.fullmatch(rf"\d+_{re.escape(track_id)}", path.stem):
             try:
                 return str(path.relative_to(REPO_ROOT))
             except ValueError:
@@ -92,7 +95,7 @@ def load_catalogue(
     repo_root: Path = REPO_ROOT,
     league_json: Path | None = None,
 ) -> list[TrackInfo]:
-    """Load the 30-track catalogue from evidence JSONs, source paths, and league.json."""
+    """Load the catalogue from evidence JSONs, source paths, and league.json."""
     ev_dir = repo_root / "analysis" / "evidence" / "experimental-league"
     results_path = ev_dir / "results.json"
     notes_path = ev_dir / "notes.json"
@@ -128,7 +131,7 @@ def load_catalogue(
             climb=float(row.get("climb", 0.0)),
             ways=int(row.get("ways", 1)),
             checkpoints=int(row.get("checkpoints", 0)),
-            source_file=_find_source_file(number, tid, tracks_dir),
+            source_file=_find_source_file(tid, tracks_dir),
             known_limits=str(note.get("limits", "")),
             baseline_min_s=min(secs) if secs else 0.0,
             baseline_max_s=max(secs) if secs else 0.0,
@@ -150,7 +153,7 @@ def load_catalogue(
                     name=str(lrow.get("name", tid)),
                     series=str(lrow.get("series", "")),
                     laps=int(lrow.get("laps", 1)),
-                    source_file=_find_source_file(idx, tid, tracks_dir),
+                    source_file=_find_source_file(tid, tracks_dir),
                     seams=list(lrow.get("seams", [])),
                 )
             )
@@ -163,7 +166,7 @@ def _norm(text: str) -> str:
 
 
 def resolve_track(query: str | int, catalogue: list[TrackInfo]) -> TrackInfo | None:
-    """Resolve a track by number (1..30), exact id, exact name, or fuzzy substring."""
+    """Resolve a track by its number in the game, exact id, exact name, or fuzzy substring."""
     if isinstance(query, int):
         for t in catalogue:
             if t.number == query:
