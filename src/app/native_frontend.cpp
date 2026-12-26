@@ -6,6 +6,7 @@
 #include "mcr/app/lan_drive.hpp"
 
 #include "mcr/app/build_info.hpp"
+#include "mcr/app/experimental_league.hpp"
 #include "mcr/app/frontend_profile.hpp"
 #include "mcr/app/race_read_ahead.hpp"
 #include "mcr/app/stats_keeper.hpp"
@@ -94,6 +95,23 @@ int run_native_frontend(const GameFiles &files, const std::filesystem::path &pro
             }
         }
     }
+    // And the Experimental League with its records.
+    std::optional<ExperimentalRecords> experimental_records;
+    if (enhancements.effective[Feature::experimental_league]) {
+        std::string problem;
+        auto &view = state.experimental;
+        view.league = find_experimental_league(files.assets, problem);
+        if (!view.league)
+            std::cerr << "mini-car-racing: the Experimental League needs its asset package in "
+                      << platform::utf8(files.assets) << (problem.empty() ? "" : "; " + problem)
+                      << '\n';
+        else if (!profile_path.empty()) {
+            experimental_records.emplace(experimental_records_file(profile_path));
+            if (!experimental_records->load(*view.league, view.records))
+                std::cerr << "mini-car-racing: the records of the Experimental League cannot be "
+                             "read; nothing was changed\n";
+        }
+    }
     // So are the statistics.
     std::optional<StatsKeeper> stats;
     if (enhancements.effective[Feature::driver_stats] && !profile_path.empty()) {
@@ -124,6 +142,13 @@ int run_native_frontend(const GameFiles &files, const std::filesystem::path &pro
                 tours->save(state.driver_names, state.tour.campaigns);
             } catch (const std::exception &error) {
                 std::cerr << "could not write the World Tour: " << error.what() << '\n';
+            }
+        }
+        if (experimental_records) {
+            try {
+                experimental_records->save(*state.experimental.league, state.experimental.records);
+            } catch (const std::exception &error) {
+                std::cerr << "could not write the Experimental League: " << error.what() << '\n';
             }
         }
         store_frontend_profile(state, save);

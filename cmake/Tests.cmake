@@ -119,6 +119,7 @@ mcr_unit_test(render/sample_grid mcr_vehicle_render_data)
 mcr_unit_test(render/destruction_effect mcr_vehicle_render_data)
 mcr_unit_test(simulation/time_trial_session mcr_vehicle_simulation)
 mcr_unit_test(simulation/course_segment_crossing mcr_vehicle_simulation)
+mcr_unit_test(simulation/league_extensions mcr_vehicle_simulation)
 
 # Fun and combat
 mcr_unit_test(fun/fun_mode_limit mcr_vehicle_simulation)
@@ -476,6 +477,15 @@ foreach(case IN ITEMS qualification rewards moon flight progress input session r
   target_link_libraries(mcr_championship_${case}_tests PRIVATE mcr_race_session)
   add_test(NAME championship-${case} COMMAND mcr_championship_${case}_tests)
 endforeach()
+# The Experimental League, with a small package of its own.
+mcr_unit_test(app/experimental_league mcr_race_session mcr_tour_package)
+# The parts of the Track Studio that know the course format. No track is built.
+mcr_unit_test(tools/track_studio mcr_hd_art mcr_vehicle_render_data mcr_vehicle_simulation Threads::Threads)
+foreach(part IN ITEMS check course_file mesh render tracer track)
+  target_sources(mcr_track_studio_tests PRIVATE tools/track_studio/${part}.cpp)
+endforeach()
+target_include_directories(mcr_track_studio_tests PRIVATE tools/track_studio)
+
 mcr_unit_test(app/race_read_ahead mcr_race_read_ahead)
 # World Tour: rules, saves, the way through the menus, and the screens.
 foreach(case IN ITEMS rules save flow screens)

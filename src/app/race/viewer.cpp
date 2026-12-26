@@ -79,9 +79,10 @@ render::SceneState initial_scene(const Options &options, const LoadedCourse &cou
     auto scene = render::SceneState::canonical_a1();
     // The Championship dispatcher also owns the five lunar resources.
     // Keep the ordinary course selector restricted to the first 35 stages.
-    const bool course_selected = options.sandbox_course || options.championship_course
-                                     ? (scene.course_resource_id = options.initial_course, true)
-                                     : scene.select_course(options.initial_course);
+    const bool course_selected =
+        options.sandbox_course || options.championship_course || options.course_file
+            ? (scene.course_resource_id = options.initial_course, true)
+            : scene.select_course(options.initial_course);
     if (!course_selected || !scene.select_vehicle_model(options.initial_model) ||
         !scene.vehicle.select_variant(options.initial_variant))
         throw std::runtime_error("initial scene selection is outside verified support");
@@ -136,7 +137,8 @@ Viewer::Viewer(const Options &options, FrontendRaceRecord *record, SDL_Window *w
       weapon_lookup(std::get_if<render::OriginalWeaponVisualLookup>(&weapon_lookup_result)),
       weapon_palettes(render::make_original_weapon_visual_palettes_rgb565()),
       destruction_assets(load_destruction_assets(options)), sprites(dat),
-      course(load_course(dat, options.initial_course)),
+      course(options.course_file ? load_course(*options.course_file, options.initial_course)
+                                 : load_course(dat, options.initial_course)),
       vehicle(load_vehicle(dat, options.initial_model, options.initial_variant, wheel_texture)),
       qa_emp_target_vehicle(load_qa_target(dat, vehicle, wheel_texture)),
       destruction_geometry(load_geometry(destruction_assets, vehicle, grid_session)),

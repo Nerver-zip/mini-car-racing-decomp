@@ -238,7 +238,8 @@ StatsStep step_frontend_stats(const FrontendNavigationState &state,
            (state.screen == FrontendScreen::drivers ||
             state.screen == FrontendScreen::driver_picker ||
             state.screen == FrontendScreen::stats_drivers ||
-            state.screen == FrontendScreen::stats);
+            state.screen == FrontendScreen::stats ||
+            state.screen == FrontendScreen::course_selector);
 }
 
 namespace {

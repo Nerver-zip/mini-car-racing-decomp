@@ -4,6 +4,10 @@ mcr_enable_warnings(mcr_vehicle_replay)
 
 add_executable(mcr_hazard_planner tools/hazard_planner.cpp)
 target_link_libraries(mcr_hazard_planner PRIVATE mcr_vehicle_simulation)
+# Compares the physics of two builds on the original courses.
+add_executable(mcr_physics_digest EXCLUDE_FROM_ALL tools/physics_digest.cpp)
+target_link_libraries(mcr_physics_digest PRIVATE mcr_vehicle_simulation)
+mcr_enable_warnings(mcr_physics_digest)
 add_executable(mcr_datfile_catalog tools/datfile_catalog.cpp)
 target_link_libraries(mcr_datfile_catalog PRIVATE mcr_core)
 mcr_enable_warnings(mcr_datfile_catalog)
@@ -28,3 +32,39 @@ target_link_libraries(mcr_tour_art PRIVATE Threads::Threads)
 add_executable(mcr_world_tour_lab EXCLUDE_FROM_ALL tools/world_tour_lab.cpp)
 target_link_libraries(mcr_world_tour_lab PRIVATE mcr_race_session Threads::Threads)
 mcr_enable_warnings(mcr_world_tour_lab)
+
+# The Track Studio makes the courses of the Experimental League from code alone:
+#   cmake --build DIR --target experimental-league
+# renders those whose sources have changed and puts the asset package beside
+# the game of this build. All 30 take a while; see docs/TRACK-STUDIO.md.
+set(MCR_TRACK_SAMPLES 12 CACHE STRING "Eye rays for each pixel of the Experimental League's pictures")
+set(mcr_league_version 0.1.0)
+file(GLOB mcr_studio_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tools/track_studio/*.[ch]pp")
+file(GLOB mcr_studio_tracks CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tools/track_studio/tracks/*.cpp")
+add_executable(mcr_track_studio EXCLUDE_FROM_ALL ${mcr_studio_sources} ${mcr_studio_tracks})
+target_link_libraries(mcr_track_studio PRIVATE mcr_hd_art mcr_vehicle_render_data mcr_vehicle_simulation Threads::Threads)
+mcr_enable_warnings(mcr_track_studio)
+if(NOT MSVC) # a renderer is of no use without optimization
+  target_compile_options(mcr_track_studio PRIVATE -O3 -fno-trapping-math -Wno-missing-field-initializers)
+endif()
+set(mcr_league_work "${CMAKE_BINARY_DIR}/experimental-league")
+set(mcr_league_files)
+foreach(source IN LISTS mcr_studio_tracks)
+  get_filename_component(stem "${source}" NAME_WE)
+  string(REGEX REPLACE "^[0-9]+_" "" id "${stem}")
+  string(REGEX MATCH "^[0-9]+" number "${stem}")
+  add_custom_command(OUTPUT "${mcr_league_work}/${id}.course" "${mcr_league_work}/${id}.rgb565" "${mcr_league_work}/${id}.json"
+    COMMAND mcr_track_studio build ${number} "${mcr_league_work}" ${MCR_TRACK_SAMPLES}
+    DEPENDS "${source}" ${mcr_studio_sources}
+    COMMENT "Building track ${stem}" VERBATIM)
+  list(APPEND mcr_league_files "${mcr_league_work}/${id}.course")
+endforeach()
+set(mcr_league_package "${CMAKE_BINARY_DIR}/assets/experimental-league/${mcr_league_version}")
+add_custom_command(OUTPUT "${mcr_league_package}/manifest.json"
+  COMMAND mcr_track_studio package "${mcr_league_work}" "${mcr_league_package}" "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE"
+  DEPENDS ${mcr_league_files} COMMENT "Packing the Experimental League" VERBATIM)
+add_custom_target(experimental-league DEPENDS "${mcr_league_package}/manifest.json")
+# Drives every track with every car, without a window. Needs the owner's game.
+add_custom_target(experimental-league-check
+  COMMAND mcr_track_studio check "${CMAKE_CURRENT_SOURCE_DIR}/extracted/asphalt-duell/datfile.dat" "${mcr_league_work}"
+  DEPENDS "${mcr_league_package}/manifest.json" USES_TERMINAL VERBATIM)

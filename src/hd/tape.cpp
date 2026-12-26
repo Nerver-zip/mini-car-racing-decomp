@@ -218,6 +218,7 @@ Tape MenuArt::tape(std::span<const render::FrontendStep> steps) const {
                     ground.art = preview.landscape;
                 }
                 result.steps.push_back(std::move(ground));
+                if (preview.route == formats::ArtId{}) continue; // the picture has it all
                 out.kind = Tape::Kind::route;
                 out.art = preview.route;
                 out.color = {preview.phase, preview.reverse ? 1.0F : 0.0F, 0, 1};

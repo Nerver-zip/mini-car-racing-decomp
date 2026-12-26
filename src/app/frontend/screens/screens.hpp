@@ -69,7 +69,8 @@ void compose_mode_options(Canvas &canvas, const FrontendComposeAssets &assets,
                           const FrontendNavigationState &state,
                           std::span<const FrontendWidget> widgets);
 void compose_course_selector(Canvas &canvas, const FrontendComposeAssets &assets,
-                             const FrontendNavigationState &state);
+                             const FrontendNavigationState &state,
+                             std::span<const FrontendWidget> widgets);
 void compose_vehicle_selector(Canvas &canvas, const FrontendComposeAssets &assets,
                               const FrontendNavigationState &state);
 void compose_championship_menu(Canvas &canvas, const FrontendComposeAssets &assets,

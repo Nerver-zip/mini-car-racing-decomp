@@ -17,6 +17,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <optional>
 #include <span>
 #include <string>
@@ -124,6 +125,14 @@ struct RaceLaunch {
     bool realistic_car_shadow{};
     RuntimeEnhancements runtime{};
     FrontendRaceRecord record;
+    // A track of the Experimental League. Its course is not one of the original's.
+    struct Experimental {
+        std::filesystem::path file;
+        std::size_t laps{1};
+        std::size_t track{};
+        std::vector<simulation::RouteSeam> seams{};
+    };
+    std::optional<Experimental> experimental;
 
     [[nodiscard]] bool fun() const noexcept { return record.fun_session.has_value(); }
     [[nodiscard]] bool time_trial() const noexcept {

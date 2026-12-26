@@ -37,6 +37,25 @@ struct OriginalSurfaceParameters {
     float drag_factor{1.0F};
 };
 
+// Extension of this port for the experimental league, not of the original: a
+// face may name a surface in flag bits 2 to 5. Bit 0 (rough ground) and bit 1
+// (barrier) keep their meaning. The original courses leave these bits empty,
+// so their cars never get here.
+enum class ExtraSurface : std::uint8_t { none, ice, mud, grip };
+[[nodiscard]] constexpr ExtraSurface extra_surface(std::uint8_t face_flags) noexcept {
+    return static_cast<ExtraSurface>((face_flags >> 2U) & 0xFU);
+}
+[[nodiscard]] constexpr OriginalSurfaceParameters
+extra_surface_parameters(ExtraSurface surface, OriginalSurfaceParameters otherwise) noexcept {
+    switch (surface) {
+    case ExtraSurface::ice: return {0.7F, 0.3F, 0.7F};
+    case ExtraSurface::mud: return {0.9F, 0.65F, 3.5F};
+    case ExtraSurface::grip: return {1.0F, 1.6F, 1.0F};
+    case ExtraSurface::none: break;
+    }
+    return otherwise;
+}
+
 // Four local anchor points recovered from FUN_00417950, FUN_00408110, and
 // FUN_00408230. The original uses these for candidate-face bounds and skid
 // emission; their exact visual interpretation as wheel centers is unresolved.

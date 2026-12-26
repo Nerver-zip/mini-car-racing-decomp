@@ -1,0 +1,109 @@
+// What a picture is made of: shapes, how they look, light, and the camera of
+// the game.
+#pragma once
+
+#include "mesh.hpp"
+#include "tracer.hpp"
+
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace studio {
+
+// The race camera: a parallel projection that never turns. A world place lands
+// at (x + y) * across, and lower on the picture the nearer and lower it is.
+struct Camera {
+    static constexpr float across = 199.12127F, down = 68.10348F, up = 264.61744F;
+    P2 origin; // added to every place, so that the picture starts near (0, 0)
+    [[nodiscard]] P2 pixel(V p) const {
+        return {across * (p.x + p.y) + origin.x, origin.y - down * (p.y - p.x) - up * p.z};
+    }
+    // Away from the viewer.
+    [[nodiscard]] static V direction() { return {-.664463F, .664463F, -.342020F}; }
+    [[nodiscard]] V on_ground(P2 pixel, float z = 0.F) const {
+        const float sum = (pixel.x - origin.x) / across,
+                    difference = (origin.y - pixel.y - up * z) / down;
+        return {(sum - difference) / 2, (sum + difference) / 2, z};
+    }
+    [[nodiscard]] Ray ray(P2 pixel) const {
+        return {on_ground(pixel) - direction() * 120.F, direction()};
+    }
+};
+
+struct Hit {
+    V p, n, g, t; // place, smooth normal, flat normal, texture place
+    V view; // towards the viewer
+    int object{};
+};
+// How a surface looks at one place.
+struct Look {
+    V color{.5F, .5F, .5F};
+    V glow{};
+    float mirror{}; // part that is reflected
+    float rough{}; // blurs the reflection
+    float shine{}; // a soft highlight of the sun
+    float shine_size{40};
+    V through{}; // part of the light that passes, for glass and water
+    V n{}; // starts as the smooth normal
+};
+using Paint = std::function<void(const Hit &, Look &)>;
+struct Material {
+    Paint paint;
+    std::function<bool(V p, V t)> hole; // true where the surface is missing
+    bool glass{}; // light passes on its way to other things
+    bool ghost{}; // casts no shadow at all, for painted lines
+};
+
+struct Light {
+    V p, color;
+    float reach{4}; // no light beyond
+    float size{.05F}; // softness of the shadows
+    V aim{}; // with a length: a cone in this direction
+    float cone{-1}; // cosine where it ends
+};
+
+struct Sky {
+    V sun{unit({.62F, .50F, .78F})}; // towards the sun
+    V sun_color{2.6F, 2.4F, 2.05F};
+    float sun_size{.02F};
+    std::function<V(V direction)> glow = [](V d) {
+        return mix(V{.62F, .70F, .80F}, V{.26F, .44F, .80F}, clamp01(d.z * 1.4F));
+    };
+};
+
+struct Scene {
+    Mesh mesh;
+    std::vector<Material> materials;
+    std::vector<Light> lights;
+    Sky sky;
+    float exposure{1};
+    float saturation{1.08F}, contrast{1.06F};
+    float bloom{}, bloom_from{1.1F};
+    // Mist and the like: the colour of a place after the air before it.
+    std::function<V(V p, V color)> air;
+    // What lies behind everything, per pixel of the picture.
+    std::function<V(P2 pixel, const Camera &)> backdrop;
+
+    int add(Paint paint) {
+        materials.push_back({std::move(paint), {}, false, false});
+        return static_cast<int>(materials.size() - 1);
+    }
+    int add(V color) {
+        return add([color](const Hit &, Look &l) { l.color = color; });
+    }
+    Material &material(int index) { return materials[static_cast<std::size_t>(index)]; }
+};
+
+// Bends the normal of `look` by a height field over places.
+template <typename Height>
+void bump(Look &look, V p, float step, float strength, const Height &height) {
+    const float here = height(p);
+    const V slope{(height(p + V{step, 0, 0}) - here) / step,
+                  (height(p + V{0, step, 0}) - here) / step,
+                  (height(p + V{0, 0, step}) - here) / step};
+    look.n = unit(look.n - (slope - look.n * dot(slope, look.n)) * strength);
+}
+
+} // namespace studio

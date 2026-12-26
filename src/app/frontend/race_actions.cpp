@@ -1,3 +1,4 @@
+#include "mcr/app/experimental_league.hpp"
 #include "mcr/app/frontend_profile.hpp"
 #include "navigation.hpp"
 
@@ -21,7 +22,57 @@ std::uint32_t draw_course_random(FrontendNavigationState &state) noexcept {
 
 } // namespace
 
+// "<" and ">" walk through all tracks, "<<" and ">>" through the series. Before
+// the first series comes League G.
+FrontendTransitionResult Navigation::experimental_league(const ExperimentalLeague &league) {
+    auto &view = state.experimental;
+    const auto count = league.tracks.size();
+    const std::size_t current = std::min<std::size_t>(view.track, count - 1U);
+    const auto series = current / experimental_series_size;
+    std::size_t next = current;
+    if (action >= FrontendAction::experimental_track_1 &&
+        action <= FrontendAction::experimental_track_30) {
+        next = static_cast<std::size_t>(action) -
+               static_cast<std::size_t>(FrontendAction::experimental_track_1);
+        if (next >= count) return result(FrontendTransitionStatus::ignored);
+    } else {
+        switch (action) {
+        case FrontendAction::course_previous_stage: next = current > 0U ? current - 1U : 0U; break;
+        case FrontendAction::course_next_stage: next = std::min(current + 1U, count - 1U); break;
+        case FrontendAction::course_previous_league:
+            if (series == 0U) {
+                view.open = false;
+                state.selected_course = frontend_course_count - frontend_courses_per_league;
+                ++state.course_preview_restarts;
+                return result(FrontendTransitionStatus::selection_updated);
+            }
+            next = (series - 1U) * experimental_series_size;
+            break;
+        case FrontendAction::course_next_league:
+            next = (series + 1U) * experimental_series_size;
+            if (next >= count) next = series * experimental_series_size;
+            break;
+        case FrontendAction::course_random: next = draw_course_random(state) % count; break;
+        case FrontendAction::confirm_selected_course:
+            view.track = static_cast<std::uint8_t>(current);
+            state.screen = FrontendScreen::time_trial_race;
+            return changed(FrontendEffect::launch_time_trial);
+        case FrontendAction::cancel_course_selector:
+            state.confirmation_return = FrontendScreen::course_selector;
+            state.screen = FrontendScreen::exit_confirmation;
+            return changed();
+        default: return result(FrontendTransitionStatus::not_modelled);
+        }
+    }
+    if (next == current) return result(FrontendTransitionStatus::ignored);
+    view.track = static_cast<std::uint8_t>(next);
+    ++state.course_preview_restarts;
+    return result(FrontendTransitionStatus::selection_updated);
+}
+
 FrontendTransitionResult Navigation::course_selector() {
+    if (const auto *league = frontend_experimental_league(state))
+        return experimental_league(*league);
     if (frontend_fun_course_selector(state)) {
         // RVA 0x4fdd..0x4505c, 0x51c7..0x5247: "<" and ">" stop at the
         // ends without restarting the preview. The league arrows are
@@ -72,6 +123,13 @@ FrontendTransitionResult Navigation::course_selector() {
         } else if (action == FrontendAction::course_next_league) {
             // Original: 0x40510b..0x405156. Normal seven-league mode.
             const auto last_league = frontend_course_count / frontend_courses_per_league - 1U;
+            if (league == last_league && state.experimental.league && !state.local_mode_session &&
+                !state.network_session) {
+                state.experimental.open = true;
+                state.experimental.track = 0U;
+                ++state.course_preview_restarts;
+                return result(FrontendTransitionStatus::selection_updated);
+            }
             next = static_cast<std::uint8_t>((league < last_league ? league + 1U : last_league) *
                                              frontend_courses_per_league);
         }

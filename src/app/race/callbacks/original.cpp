@@ -151,6 +151,7 @@ OriginalDrive::make_options(OriginalVehicleDriveContext &original_context) {
         drive_options.time_trial->start_stage =
             static_cast<std::int32_t>(viewer.options.time_trial_start_stage);
         drive_options.time_trial->best_record_ticks = viewer.record_ticks;
+        drive_options.time_trial->seams = viewer.options.seams;
     }
     // Garage Ram-Booster becomes the local vehicle's collision source flag.
     // Only the car-to-car routine reads it; the solo loop never calls it.

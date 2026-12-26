@@ -162,8 +162,8 @@ add_library(mcr_frontend_compose STATIC
 )
 target_link_libraries(mcr_frontend_compose PUBLIC mcr_vehicle_simulation)
 
-# Reads the asset package of the World Tour.
-add_library(mcr_tour_package STATIC src/app/tour_art.cpp)
+# Read the asset packages of the World Tour and the Experimental League.
+add_library(mcr_tour_package STATIC src/app/tour_art.cpp src/app/experimental_league.cpp)
 target_include_directories(mcr_tour_package SYSTEM PRIVATE third_party)
 target_link_libraries(mcr_tour_package PUBLIC mcr_core)
 mcr_enable_warnings(mcr_tour_package)

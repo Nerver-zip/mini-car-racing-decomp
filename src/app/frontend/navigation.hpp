@@ -24,6 +24,7 @@ class Navigation {
     FrontendTransitionResult dispatch();
 
   private:
+    FrontendTransitionResult experimental_league(const ExperimentalLeague &league);
     FrontendNavigationState &state;
     const FrontendAction action;
     const FrontendScreen from;

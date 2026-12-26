@@ -37,12 +37,16 @@ int main() {
     none.report(StartupState::ready); // optional
     check(!none.active(), "inactive");
     const auto info = build_info();
-    check(info.starts_with("{\"component\":\"game\"") && info.ends_with("\"}}") &&
-              info.find("\"profile_schema\":1") != std::string::npos &&
-              info.find("\"features\":[\"gamepad\",\"steering\",\"pedals\",\"vibration\",\"hd-rendering\","
-                        "\"widescreen\",\"enhanced-textures\",\"texture-filtering\","
-                        "\"championship-tour\",\"driver-stats\",\"shortcut-warning\",\"classic-progress\",\"assets-championship-tour-1\"]") != std::string::npos &&
-              info.find("\"protocol\":4") != std::string::npos,
-          "build info");
+    check(
+        info.starts_with("{\"component\":\"game\"") && info.ends_with("\"}}") &&
+            info.find("\"profile_schema\":1") != std::string::npos &&
+            info.find(
+                "\"features\":[\"gamepad\",\"steering\",\"pedals\",\"vibration\",\"hd-rendering\","
+                "\"widescreen\",\"enhanced-textures\",\"texture-filtering\","
+                "\"championship-tour\",\"driver-stats\",\"shortcut-warning\",\"experimental-"
+                "league\",\"classic-progress\",\"assets-championship-tour-1\"]") !=
+                std::string::npos &&
+            info.find("\"protocol\":4") != std::string::npos,
+        "build info");
     return failures;
 }

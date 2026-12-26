@@ -193,7 +193,9 @@ void compose_frontend_screen(render::FrontendCanvas &canvas, const FrontendCompo
     case S::network_lobby: screens::compose_network_lobby(canvas, assets, state); break;
     case S::network_race_panel:
     case S::network_status_panel: screens::compose_network_panel(canvas, assets, state); break;
-    case S::course_selector: screens::compose_course_selector(canvas, assets, state); break;
+    case S::course_selector:
+        screens::compose_course_selector(canvas, assets, state, widgets);
+        break;
     case S::vehicle_selector:
     case S::championship_car_selector:
         screens::compose_vehicle_selector(canvas, assets, state);
