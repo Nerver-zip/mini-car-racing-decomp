@@ -23,8 +23,10 @@ the statistics modes keep their old names, since players' files refer to them. T
 ([RELEASING.md](RELEASING.md#asset-packages)). New maps, cars and skins are meant to follow the same way.
 
 **MCRE-06 (Experimental League)** is an experiment on the branch `experiment/original-track-expansion`,
-not meant for a release. It adds 30 new tracks to the Time Trial of Enhanced, all of them computed by
-`tools/track_studio`. Read the [guide and catalogue](EXPERIMENTAL-LEAGUE.md), the
+not meant for a release. It adds 21 new tracks, *Off the Road*, to the Time Trial of Enhanced, all of them
+computed by `tools/track_studio`. The owner has driven the first version, with 30 tracks; the branch
+`feat/off-the-road-review-fixes` holds what came of it
+([review](../analysis/evidence/OFF-THE-ROAD-REVIEW.md)). The next step is a second drive by the owner. Read the [guide and catalogue](EXPERIMENTAL-LEAGUE.md), the
 [decisions](decisions/0010-EXPERIMENTAL-LEAGUE.md) and the [report](MCRE-06-REPORT.md). The asset package
 is optional and not published; a release would first have to publish it.
 

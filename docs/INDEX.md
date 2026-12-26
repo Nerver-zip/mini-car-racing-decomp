@@ -32,7 +32,7 @@ tracked `.md` file is listed here, has valid frontmatter, and has working links.
 | [MCRE-02-REPORT.md](MCRE-02-REPORT.md) | Enhanced graphics for the whole game: Classic regression, coverage, quality against the experiment, cost, packages and what was not checked. |
 | [MCRE-04-REPORT.md](MCRE-04-REPORT.md) | Driver Statistics: what is counted, coverage of the goal, checks in real races and on the LAN, saves, performance and limits. |
 | [MCRE-05-REPORT.md](MCRE-05-REPORT.md) | World Tour as a campaign of its own: findings, architecture, rules, economy, whole campaigns in the real game, saves, Championship regression and limits. |
-| [MCRE-06-REPORT.md](MCRE-06-REPORT.md) | Experimental League: the 30 new tracks, how they were checked, engine changes, performance, limits of the engine and open points. |
+| [MCRE-06-REPORT.md](MCRE-06-REPORT.md) | Experimental League (Off the Road): the 21 new tracks, how they were checked, engine changes, performance, limits of the engine and open points. |
 | [MCR-16-LAN-REPORT.md](MCR-16-LAN-REPORT.md) | Linux play instructions, validation and platform coverage. |
 | [MCR-15-CHAMPIONSHIP-REPORT.md](MCR-15-CHAMPIONSHIP-REPORT.md) | Campaign coverage, validation and remaining checks. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Find the source files and tests for a change. Follow a race from menu selection through simulation and rendering to results. |
@@ -81,7 +81,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [ENHANCED.md](ENHANCED.md) | Choose Classic or Enhanced, set up a controller, tune analog driving and vibration, and assign local players. |
 | [WORLD-TOUR.md](WORLD-TOUR.md) | Play the World Tour: leagues, worlds, goals, money, replays, records, saves, and what happened to the Championship Tour. |
 | [DRIVER-STATISTICS.md](DRIVER-STATISTICS.md) | See what each driver has done: pages, what counts, money, personal bests, drivers and saves. |
-| [EXPERIMENTAL-LEAGUE.md](EXPERIMENTAL-LEAGUE.md) | The 30 new tracks of the Time Trial: build and play them, catalogue with pictures, checks, limits. Experiment, not released. |
+| [EXPERIMENTAL-LEAGUE.md](EXPERIMENTAL-LEAGUE.md) | Off the Road, the 21 new tracks of the Time Trial: build and play them, catalogue, checks, limits. Experiment, not released. |
 | [LIVE-TRACK-REVIEW.md](LIVE-TRACK-REVIEW.md) | Live driving telemetry, voice-latency feedback correlation, and headless replay verification harness for the Experimental League. |
 | [TRACK-STUDIO.md](TRACK-STUDIO.md) | Make or change a track of the Experimental League: view, physics limits, tools, and what a track must be. |
 | [tools/tour_art/README.md](../tools/tour_art/README.md) | How the pictures of the World Tour are computed and rebuilt, and their licence. |
@@ -306,6 +306,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/MCRE-01-DRIVING.md](../analysis/evidence/MCRE-01-DRIVING.md) | Measured steering, throttle, braking and CPU behavior with the Enhanced player input adapter. |
 | [analysis/evidence/CHAMPIONSHIP-LAPPING-BONUS.md](../analysis/evidence/CHAMPIONSHIP-LAPPING-BONUS.md) | Exact x86 reconstruction and Unicorn verification of the circuit Lapping Bonus, retired guard, audio 422 and DAT 237 HUD banner. |
 | [analysis/evidence/INDICATOR-ARROW-FIDELITY.md](../analysis/evidence/INDICATOR-ARROW-FIDELITY.md) | Exact x86 reconstruction and 22-pose Unicorn verification of the 3D hidden-vehicle indicator arrow across all race modes. |
+| [analysis/evidence/OFF-THE-ROAD-REVIEW.md](../analysis/evidence/OFF-THE-ROAD-REVIEW.md) | The owner's 42 notes on the first 30 league tracks: causes, changes, checks, and the driving before and after. |
 
 ## Architecture decisions
 
