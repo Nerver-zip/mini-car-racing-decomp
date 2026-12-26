@@ -11,6 +11,10 @@
 
 namespace mcr::app {
 enum class NativeDrivePauseChoice;
+class ReviewSession;
+namespace race {
+class ReviewFrameWriter;
+}
 }
 
 namespace mcr::platform { class SdlGamepads; }
@@ -31,6 +35,8 @@ play_network(FrontendNavigationState &state, RaceSession &races, NetworkGame &ne
 [[nodiscard]] RaceReturn play_race(FrontendNavigationState &state, RaceSession &races,
                                    StatsKeeper *stats, const GameFiles &files, const Screen &screen,
                                    const RuntimeEnhancements &runtime,
-                                   mcr::platform::SdlGamepads *gamepads);
+                                   mcr::platform::SdlGamepads *gamepads,
+                                   ReviewSession *review = nullptr,
+                                   race::ReviewFrameWriter *review_writer = nullptr);
 
 } // namespace mcr::app::frontend

@@ -230,6 +230,7 @@ void TimeTrialSession::cross_seams(OriginalVehicleState& car) {
         car.prev_ground_z += seam.move[2];
         seam_from_ = {car.pos_x, car.pos_y};
         driver_.probes_valid = false; // the way there crosses no line
+        ++seam_crossings_;
         return;
     }
 }

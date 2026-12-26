@@ -276,6 +276,7 @@ public:
         return post_finish_ticks_ >= kPostFinishTicks;
     }
     [[nodiscard]] const TimeTrialConfig& config() const noexcept { return config_; }
+    [[nodiscard]] std::uint32_t seam_crossings() const noexcept { return seam_crossings_; }
 
 private:
     void update_probes(const OriginalVehicleState& car);
@@ -291,6 +292,7 @@ private:
     TimeTrialConfig config_;
     CheckpointQuery solo_query_;
     std::optional<std::array<double, 2U>> seam_from_; // where the car was a tick ago
+    std::uint32_t seam_crossings_{};
     TimeTrialDriverState driver_{};
     bool retired_{};
     std::int32_t timer_{};

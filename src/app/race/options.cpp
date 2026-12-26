@@ -80,6 +80,8 @@ void print_usage(std::ostream &out, const char *executable) {
         << " [--time-trial] [--time-trial-laps N] [--time-trial-start-stage 0..3]"
         << " [--drive-diagnostics] [--drive-diagnostic-trace PATH.csv]"
         << " [--drive-capture-at TICK PATH.ppm]... [--no-audio] [--master-volume 0..100]\n"
+        << " [--review-dir DIR] [--review-inputs PATH.jsonl] [--review-start-tick N]"
+        << " [--review-stop-ticks N] [--track-id ID] [--laps N] [--seam x0,y0,x1,y1,z,mx,my,mz]\n"
         << " [--graphics native,wide,textures,filter] [--art-cache DIR --art RECIPE/SCALE]\n"
         << "Displays the decoded original course raster with an original DAT vehicle.\n"
         << "Default reference: A1 resource 0, vehicle row 2 variant 8 (DAT 261).\n"
@@ -242,6 +244,10 @@ Options frontend_options(const RaceLaunch &race, const GameFiles &files) {
         options.course_file = race.experimental->file;
         options.time_trial_laps = race.experimental->laps;
         options.seams = race.experimental->seams;
+        options.track_id = race.experimental->id;
+        options.track_name = race.experimental->name;
+        options.series_name = race.experimental->series;
+        options.experimental_track_index = race.experimental->track;
     } else if (options.championship_course) {
         if (race.record.championship && race.course != race.record.championship->course())
             throw std::invalid_argument("Championship course does not match the active race");
@@ -322,6 +328,46 @@ Options frontend_options(const RaceLaunch &race, const GameFiles &files) {
         } else if (arg == "--drive-diagnostic-trace") {
             options.drive_diagnostic_trace_path =
                 std::filesystem::path(take("--drive-diagnostic-trace"));
+        } else if (arg == "--review-dir") {
+            options.review_dir = std::filesystem::path(take("--review-dir"));
+        } else if (arg == "--review-inputs") {
+            options.review_inputs_path = std::filesystem::path(take("--review-inputs"));
+        } else if (arg == "--review-start-tick") {
+            std::size_t val{};
+            if (!parse_size(take("--review-start-tick"), val))
+                throw std::runtime_error("--review-start-tick must be an unsigned integer");
+            options.review_start_sim_tick = static_cast<std::uint64_t>(val);
+        } else if (arg == "--review-stop-ticks") {
+            std::size_t val{};
+            if (!parse_size(take("--review-stop-ticks"), val))
+                throw std::runtime_error("--review-stop-ticks must be an unsigned integer");
+            options.review_stop_ticks = static_cast<std::uint64_t>(val);
+        } else if (arg == "--track-id") {
+            options.track_id = std::string(take("--track-id"));
+        } else if (arg == "--laps") {
+            std::size_t laps{};
+            if (!parse_size(take("--laps"), laps) || laps == 0U || laps > 99U)
+                throw std::runtime_error("--laps must be 1..99");
+            options.time_trial_laps = laps;
+        } else if (arg == "--seam") {
+            const std::string text(take("--seam"));
+            std::array<float, 8U> n{};
+            std::size_t start = 0U;
+            for (std::size_t k = 0U; k < 8U; ++k) {
+                const std::size_t comma = text.find(',', start);
+                if (k < 7U && comma == std::string::npos)
+                    throw std::runtime_error("--seam expects 8 comma-separated floats");
+                const std::string part =
+                    text.substr(start, comma == std::string::npos ? text.size() - start : comma - start);
+                char *end = nullptr;
+                n[k] = std::strtof(part.c_str(), &end);
+                if (!end || *end != '\0')
+                    throw std::runtime_error("--seam expects 8 comma-separated floats");
+                start = comma == std::string::npos ? text.size() : comma + 1U;
+            }
+            if (start != text.size())
+                throw std::runtime_error("--seam expects exactly 8 comma-separated floats");
+            options.seams.push_back({n[0], n[1], n[2], n[3], n[4], {n[5], n[6], n[7]}});
         } else if (arg == "--drive-capture-at") {
             std::size_t tick{};
             if (!parse_size(take("--drive-capture-at"), tick))

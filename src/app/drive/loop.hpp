@@ -44,6 +44,14 @@ class DriveLoop {
     FrameTime start_time;
     std::uint64_t scene_updates{};
     std::uint64_t rendered_frames{};
+    std::uint64_t review_attempt_tick{};
+    std::size_t review_input_cursor{};
+    simulation::OriginalVehicleInput review_playback_input{};
+    bool review_attempt_open{};
+    bool review_has_gamepad_input{};
+    double review_last_frame_ms{};
+    void review_begin_attempt();
+    void review_end_attempt(const char *outcome, std::int32_t finish_ticks = 0);
     NativeOriginalDriveLoopExit drive_exit = NativeOriginalDriveLoopExit::window_closed;
     bool running = true;
     bool context_changes_allowed{};

@@ -48,6 +48,14 @@ struct Options {
     // initial_course, from experimental_course_base on.
     std::optional<std::filesystem::path> course_file;
     std::vector<simulation::RouteSeam> seams; // of that course
+    std::string track_id;
+    std::string track_name;
+    std::string series_name;
+    std::size_t experimental_track_index{};
+    std::optional<std::filesystem::path> review_dir;
+    std::optional<std::filesystem::path> review_inputs_path;
+    std::optional<std::uint64_t> review_start_sim_tick;
+    std::optional<std::uint64_t> review_stop_ticks;
     std::size_t initial_model{canonical_vehicle_model};
     std::int32_t initial_variant{canonical_vehicle_variant};
     std::optional<std::filesystem::path> capture_path;

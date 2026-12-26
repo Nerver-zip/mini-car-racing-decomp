@@ -131,6 +131,9 @@ struct RaceLaunch {
         std::size_t laps{1};
         std::size_t track{};
         std::vector<simulation::RouteSeam> seams{};
+        std::string id;
+        std::string name;
+        std::string series;
     };
     std::optional<Experimental> experimental;
 

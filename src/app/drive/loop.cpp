@@ -27,6 +27,9 @@ DriveLoop::DriveLoop(SDL_Window *window, Runtime &race)
         start_arena();
     else if (!race.options.versus_grid.empty())
         start_versus();
+    if (race.options.review_start_sim_tick) {
+        race.state.tick = *race.options.review_start_sim_tick;
+    }
     replay.begin(trial.has_value());
     if (!race.options.network_race)
         race.script.load((race.options.time_trial || race.options.fun_session || versus) &&
@@ -36,6 +39,25 @@ DriveLoop::DriveLoop(SDL_Window *window, Runtime &race)
     start_time = previous_frame;
     context_changes_allowed = !race.options.record_trace_path && !race.options.playback_replay &&
                               !race.options.diagnostic_trace_path && !versus;
+}
+
+void DriveLoop::review_begin_attempt() {
+    if (!race.options.review) return;
+    review_attempt_tick = 0U;
+    review_input_cursor = 0U;
+    review_playback_input = {};
+    auto meta = race.options.review_track;
+    meta.start_sim_tick = race.state.tick;
+    meta.initial_state_digest = simulation::original_vehicle_state_digest(race.state);
+    race.options.review->begin_attempt(meta);
+    review_attempt_open = true;
+}
+
+void DriveLoop::review_end_attempt(const char *outcome, std::int32_t finish_ticks) {
+    if (!race.options.review || !review_attempt_open) return;
+    race.options.review->end_attempt(outcome, simulation::original_vehicle_state_digest(race.state),
+                                     finish_ticks);
+    review_attempt_open = false;
 }
 
 NativeOriginalDriveLoopExit DriveLoop::run() {
@@ -49,6 +71,7 @@ NativeOriginalDriveLoopExit DriveLoop::run() {
         race.callbacks.on_fun_qa_target(fun.qa_participants->car(0));
     race.callbacks.update_scene(race.state, race.skidmarks, race.smoke_pool);
     ++scene_updates;
+    review_begin_attempt();
     if (race.options.playback_replay) {
         std::cout << "original_replay=mode="
                   << (race.options.playback_live_clock ? "live_clocked" : "trace_paced")
@@ -70,6 +93,9 @@ NativeOriginalDriveLoopExit DriveLoop::run() {
     }
 
     while (running) {
+        if (race.options.review) {
+            (void)race.options.review->poll_command(false);
+        }
         poll_events();
         if (!running) break;
         replay.reset_at_current_tick();
@@ -78,6 +104,10 @@ NativeOriginalDriveLoopExit DriveLoop::run() {
             break;
 
         const auto frame_time = std::chrono::steady_clock::now();
+        if (rendered_frames > 0U) {
+            review_last_frame_ms =
+                std::chrono::duration<double, std::milli>(frame_time - previous_frame).count();
+        }
         advance_frame(frame_time);
         // The isolated original can compose only at requested ticks.
         // FUN_004392d0 ages skid records at composition, so even an
@@ -88,12 +118,21 @@ NativeOriginalDriveLoopExit DriveLoop::run() {
             render();
         }
         if (finish_race()) break;
+        if (race.options.review_playback_stop_ticks > 0U &&
+            review_attempt_tick >= race.options.review_playback_stop_ticks) {
+            drive_exit = NativeOriginalDriveLoopExit::race_finished;
+            break;
+        }
         ++rendered_frames;
         int swap_interval{};
         if (!SDL_GL_GetSwapInterval(&swap_interval) || swap_interval == 0) {
             SDL_Delay(1);
         }
     }
+    review_end_attempt(drive_exit == NativeOriginalDriveLoopExit::race_finished   ? "finished"
+                       : drive_exit == NativeOriginalDriveLoopExit::race_cancelled ? "cancelled"
+                                                                                   : "window_closed",
+                       trial ? trial->driver().total_ticks : 0);
     replay.finish();
     if (race.options.collect_diagnostics) {
         std::cout << "original_drive_perf=frames=" << rendered_frames
@@ -143,6 +182,11 @@ void DriveLoop::advance_frame(FrameTime frame_time) {
         }
     }
 
+    if (!race.options.review_playback_inputs.empty() &&
+        std::getenv("MCR_QA_INPUT_PACED") == nullptr) {
+        step_count = simulation::FixedStepClock::maximum_steps_per_frame;
+    }
+
     if (!race.script.inputs.empty() && std::getenv("MCR_QA_INPUT_PACED") == nullptr) {
         // Run ahead of real time; results depend only on the tick index.
         // MCR_QA_INPUT_PACED keeps real time for audio recordings.
@@ -182,7 +226,17 @@ void DriveLoop::observe_tick() {
 
 bool DriveLoop::step_once(simulation::OriginalVehicleInput input) {
     const auto timed = times.tick();
+    if (!race.options.review_playback_inputs.empty()) {
+        const auto &transitions = race.options.review_playback_inputs;
+        while (review_input_cursor < transitions.size() &&
+               transitions[review_input_cursor].attempt_tick <= review_attempt_tick) {
+            const auto &tr = transitions[review_input_cursor++];
+            review_playback_input = {tr.steering, tr.throttle, tr.buttons};
+        }
+        input = review_playback_input;
+    }
     race.script.advance(input);
+    const auto review_raw_input = input;
     if (race.callbacks.on_input)
         race.callbacks.on_input(input, race.state, trial ? &*trial : nullptr);
     replay.apply_input(input);
@@ -235,6 +289,18 @@ bool DriveLoop::step_once(simulation::OriginalVehicleInput input) {
     if (trial) update_trial(input);
     if (fun.session) fun.step(input, run_physics);
     observe_tick();
+    if (race.options.review && review_attempt_open) {
+        const bool illegal_shortcut = race.options.shortcuts && race.options.shortcuts->visible(0);
+        const auto occ = race.callbacks.review_occlusion
+                             ? race.callbacks.review_occlusion()
+                             : std::pair<bool, std::uint8_t>{false, 0U};
+        const auto sample = make_review_tick_sample(
+            presentation_state(), review_raw_input, trial ? &*trial : nullptr, illegal_shortcut,
+            occ.first, occ.second, review_has_gamepad_input, review_attempt_tick, "racing",
+            review_last_frame_ms);
+        race.options.review->observe_tick(sample);
+    }
+    ++review_attempt_tick;
 
     // A grid advances every car in RaceDrivers, including the local one.
     if (!fleet()) {
@@ -259,7 +325,9 @@ bool DriveLoop::step_once(simulation::OriginalVehicleInput input) {
     }
     if ((arena && arena->ready_for_results()) || (versus && versus->results().race_finished()) ||
         (fun.session && fun.session->ready_for_results()) || race.script.capture_due ||
-        race.script.pause_due)
+        race.script.pause_due ||
+        (race.options.review_playback_stop_ticks > 0U &&
+         review_attempt_tick >= race.options.review_playback_stop_ticks))
         return true;
     return false;
 }

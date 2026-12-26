@@ -70,6 +70,7 @@ bool DriveLoop::finish_race() {
     if (trial && race.callbacks.on_finish && !race.options.playback_replay &&
         trial->post_finish_elapsed()) {
         stop_haptics();
+        review_end_attempt("finished", trial->driver().total_ticks);
         const auto result = race.callbacks.on_finish(trial->driver().total_ticks);
         if (result.choice != NativeDriveFinishChoice::race_again) {
             if (result.choice == NativeDriveFinishChoice::leave) {

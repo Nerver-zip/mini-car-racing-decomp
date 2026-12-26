@@ -363,6 +363,9 @@ add_test(NAME asphalt-duell-vehicle-resource-map
 mcr_unit_test(render/vehicle_mesh_obj_export mcr_vehicle_mesh_obj_export Threads::Threads)
 mcr_unit_test(render/vehicle_render_data mcr_vehicle_render_data)
 
+mcr_unit_test(app/review_telemetry mcr_race_session)
+target_include_directories(mcr_review_telemetry_tests SYSTEM PRIVATE third_party)
+
 mcr_unit_test(render/scene_state mcr_vehicle_render_data)
 
 if(MCR_BUILD_VIEWER)
@@ -379,6 +382,14 @@ if(MCR_BUILD_VIEWER)
     MCR_QA_FUN_RNG_SEED=42
     "$<TARGET_FILE:mcr_native_drive_loop_tests>")
   set_tests_properties(native-drive-loop PROPERTIES TIMEOUT 15)
+
+  add_executable(mcr_native_review_loop_tests tests/app/native_review_loop_test.cpp)
+  target_link_libraries(mcr_native_review_loop_tests PRIVATE mcr_native_race_app)
+  mcr_enable_warnings(mcr_native_review_loop_tests)
+  add_test(NAME native-review-loop COMMAND "${CMAKE_COMMAND}" -E env
+    SDL_VIDEO_DRIVER=dummy --unset=MCR_QA_INPUT_PACED
+    "$<TARGET_FILE:mcr_native_review_loop_tests>")
+  set_tests_properties(native-review-loop PROPERTIES TIMEOUT 15)
 
   # Versus draws the HUD after the per-frame compositor has gone out of scope.
   mcr_unit_test(app/native_race_hud mcr_native_race_app)

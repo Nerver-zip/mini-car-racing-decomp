@@ -6,6 +6,7 @@
 
 #include <filesystem>
 #include <functional>
+#include <optional>
 #include <string>
 
 namespace mcr::app {
@@ -21,7 +22,8 @@ using FrontendReady = std::function<void(const std::string& placement)>;
     const std::filesystem::path& profile_path = {},
     const DisplaySettings& display = {},
     const FrontendReady& ready = {},
-    const RuntimeEnhancements& enhancements = {});
+    const RuntimeEnhancements& enhancements = {},
+    const std::optional<std::filesystem::path>& review_dir = std::nullopt);
 
 // A modal message box for problems before or outside the frontend window,
 // such as missing game data. Falls back silently without a display.

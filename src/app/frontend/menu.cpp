@@ -2,6 +2,7 @@
 #include "hd/menu_picture.hpp"
 #include "intro.hpp"
 
+#include "mcr/app/experimental_league.hpp"
 #include "mcr/app/frontend_navigation.hpp"
 #include "mcr/audio/audio_clip.hpp"
 #include "mcr/audio/audio_mixer.hpp"
@@ -20,11 +21,11 @@ Menu::Menu(Screen &screen, const MenuAssets &media,
            FrontendNavigationState &state, RaceSession &races, NetworkGame &network,
            StatsKeeper *stats, std::size_t &capture_sequence_index, std::function<void()> persist,
            const RuntimeEnhancements &runtime, RaceReadAhead &read_ahead,
-           mcr::platform::SdlGamepads *gamepads)
+           mcr::platform::SdlGamepads *gamepads, ReviewSession *review)
     : screen(screen), window(screen.window()), media(media), state(state), races(races), network(network),
       stats(stats),
       capture_sequence_index(capture_sequence_index), persist(std::move(persist)),
-      runtime(runtime), read_ahead(read_ahead), gamepads(gamepads) {
+      runtime(runtime), read_ahead(read_ahead), gamepads(gamepads), review(review) {
     // The game hides the system pointer and draws its own on top of every
     // screen. Captures leave it out unless a QA frame is fixed.
     (void)SDL_HideCursor();
@@ -71,6 +72,33 @@ void Menu::prepare_next_race() {
     if (auto pictures = next_race_pictures(state, races)) read_ahead.want(std::move(*pictures));
 }
 
+void Menu::report_review_menu() {
+    if (!review) return;
+    ReviewMenuState info;
+    info.screen = frontend_screen_name(state.screen);
+    info.experimental_open = state.experimental.open && state.experimental.league != nullptr;
+    info.track_index = state.experimental.track;
+    if (const auto *league = state.experimental.league.get();
+        league && state.experimental.track < league->tracks.size()) {
+        const auto &t = league->tracks[state.experimental.track];
+        info.track_id = t.id;
+        info.track_name = t.name;
+        const std::size_t sidx = state.experimental.track / experimental_series_size;
+        if (sidx < league->series.size()) info.series_name = league->series[sidx];
+    }
+    info.selected_model = state.selected_vehicle;
+    info.selected_variant = state.player_emblems[0];
+    info.enhanced_graphics = runtime.graphics.any();
+    SDL_GetWindowSizeInPixels(window, &info.resolution_w, &info.resolution_h);
+    const std::string key = info.screen + "|" + (info.experimental_open ? "1" : "0") + "|" +
+                            std::to_string(info.track_index) + "|" + info.track_id + "|" +
+                            std::to_string(info.selected_model) + "|" +
+                            std::to_string(info.selected_variant);
+    if (key == last_review_menu_key_) return;
+    last_review_menu_key_ = key;
+    review->update_menu_state(info);
+}
+
 Menu::Result Menu::run(bool play_intro, const render::FrontendBackdrop &scene) {
     race_background = scene.pixels;
     if (auto *picture = screen.enhanced()) picture->backdrop(scene);
@@ -97,6 +125,7 @@ Menu::Result Menu::run(bool play_intro, const render::FrontendBackdrop &scene) {
     }
     (void)poll_gamepad_navigation(); // prime held buttons before the menu opens
     draw();
+    report_review_menu();
     prepare_next_race();
     if (!capture_sequence && !capture_requested && capture_env != nullptr && *capture_env != '\0') {
         return Result::quit;
@@ -208,6 +237,22 @@ Menu::Result Menu::run(bool play_intro, const render::FrontendBackdrop &scene) {
             present_with_pointer(std::nullopt);
             pointer_pending = false;
             last_frame = std::chrono::steady_clock::now();
+        }
+        if (review) {
+            report_review_menu();
+            if (auto req = review->poll_command(true)) {
+                req->output_path.replace_extension(".bmp");
+                try {
+                    std::error_code ec;
+                    std::filesystem::create_directories(req->output_path.parent_path(), ec);
+                    present_with_pointer(req->output_path);
+                    int cap_w = 0, cap_h = 0;
+                    SDL_GetWindowSizeInPixels(window, &cap_w, &cap_h);
+                    review->record_captured_frame(*req, cap_w, cap_h, true);
+                } catch (const std::exception &error) {
+                    review->record_captured_frame(*req, 0, 0, false, error.what());
+                }
+            }
         }
     }
 }

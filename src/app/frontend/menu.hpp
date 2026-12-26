@@ -8,6 +8,7 @@
 #include "mcr/app/native_vehicle_preview.hpp"
 #include "mcr/app/race_read_ahead.hpp"
 #include "mcr/app/race_session.hpp"
+#include "mcr/app/review_telemetry.hpp"
 #include "mcr/app/stats_keeper.hpp"
 #include "mcr/platform/sdl_audio_backend.hpp"
 #include "network.hpp"
@@ -40,7 +41,7 @@ class Menu {
          FrontendNavigationState &state, RaceSession &races, NetworkGame &network,
          StatsKeeper *stats, std::size_t &capture_sequence_index, std::function<void()> persist,
          const RuntimeEnhancements &runtime, RaceReadAhead &read_ahead,
-         mcr::platform::SdlGamepads *gamepads);
+         mcr::platform::SdlGamepads *gamepads, ReviewSession *review = nullptr);
     ~Menu();
 
     enum class Result { quit, race, resume };
@@ -59,7 +60,10 @@ class Menu {
     const RuntimeEnhancements &runtime;
     RaceReadAhead &read_ahead;
     mcr::platform::SdlGamepads *gamepads{};
+    ReviewSession *review{};
     platform::SdlAudioBackend audio_backend;
+    void report_review_menu();
+    std::string last_review_menu_key_;
 
     int play_sound(const audio::AudioClip &clip);
     void update_stinger();

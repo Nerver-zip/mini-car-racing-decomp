@@ -82,6 +82,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [WORLD-TOUR.md](WORLD-TOUR.md) | Play the World Tour: leagues, worlds, goals, money, replays, records, saves, and what happened to the Championship Tour. |
 | [DRIVER-STATISTICS.md](DRIVER-STATISTICS.md) | See what each driver has done: pages, what counts, money, personal bests, drivers and saves. |
 | [EXPERIMENTAL-LEAGUE.md](EXPERIMENTAL-LEAGUE.md) | The 30 new tracks of the Time Trial: build and play them, catalogue with pictures, checks, limits. Experiment, not released. |
+| [LIVE-TRACK-REVIEW.md](LIVE-TRACK-REVIEW.md) | Live driving telemetry, voice-latency feedback correlation, and headless replay verification harness for the Experimental League. |
 | [TRACK-STUDIO.md](TRACK-STUDIO.md) | Make or change a track of the Experimental League: view, physics limits, tools, and what a track must be. |
 | [tools/tour_art/README.md](../tools/tour_art/README.md) | How the pictures of the World Tour are computed and rebuilt, and their licence. |
 | [RELEASING.md](RELEASING.md) | Version tags, the release and update-feed workflows, signing keys and withdrawal, for the owner. |
@@ -105,6 +106,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | Skill | Purpose |
 | --- | --- |
 | [qa-differential-harness](../.agents/skills/qa-differential-harness/SKILL.md) | Batch Original-vs-Native comparison and fast `<5s` cached re-comparison ([schema](../.agents/skills/qa-differential-harness/references/TELEMETRY-SCHEMA.md)). |
+| [live-track-review](../.agents/skills/live-track-review/SKILL.md) | Live Voice Mode track review: monitor telemetry, correlate spoken notes, freeze PNGs, export backlogs, and verify fixes. |
 | [agent-race-play](../.agents/skills/agent-race-play/SKILL.md) | Paused 120 Hz chunked interactive Wine play and live inspection. |
 | [reconstruct-subsystem](../.agents/skills/reconstruct-subsystem/SKILL.md) | End-to-end subsystem reconstruction loop using differential QA. |
 

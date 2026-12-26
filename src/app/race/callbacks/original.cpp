@@ -55,6 +55,10 @@ int OriginalDrive::run() {
     callbacks.on_session = [this](const simulation::TimeTrialSession &session) {
         update_session(session);
     };
+    callbacks.review_occlusion = [this]() {
+        return std::pair<bool, std::uint8_t>{drive.hud.indicator.hidden,
+                                             drive.hud.indicator.alpha};
+    };
     wire_presentation();
     if (viewer.options.frontend_session) wire_dialogs();
 
@@ -152,6 +156,38 @@ OriginalDrive::make_options(OriginalVehicleDriveContext &original_context) {
             static_cast<std::int32_t>(viewer.options.time_trial_start_stage);
         drive_options.time_trial->best_record_ticks = viewer.record_ticks;
         drive_options.time_trial->seams = viewer.options.seams;
+    }
+    if (viewer.review_session) {
+        drive_options.review = viewer.review_session;
+        ReviewTrackMeta meta;
+        meta.course_resource = viewer.course.resource_id;
+        meta.experimental = viewer.options.course_file.has_value();
+        meta.track_index = viewer.options.experimental_track_index;
+        meta.track_number = meta.experimental ? meta.track_index + 1U : 0U;
+        meta.track_id = viewer.options.track_id;
+        meta.track_name = viewer.options.track_name;
+        meta.series_name = viewer.options.series_name;
+        if (viewer.options.course_file) meta.course_file = *viewer.options.course_file;
+        meta.laps = viewer.options.time_trial_laps;
+        meta.car_model = viewer.vehicle.model;
+        meta.car_variant = viewer.vehicle.variant;
+        if (const auto attrs = simulation::original_vehicle_attributes(viewer.vehicle.model))
+            meta.car_name = attrs->name_en;
+        meta.seams = viewer.options.seams;
+        meta.enhanced_graphics = viewer.options.runtime.graphics.any();
+        meta.resolution_w = viewer.frame.width;
+        meta.resolution_h = viewer.frame.height;
+        meta.car_graphics = viewer.options.car_graphics;
+        meta.realistic_car_shadow = viewer.options.realistic_car_shadow;
+        meta.time_trial = viewer.options.time_trial;
+        drive_options.review_track = std::move(meta);
+    }
+    if (viewer.options.review_inputs_path) {
+        drive_options.review_playback_inputs =
+            load_review_inputs_file(*viewer.options.review_inputs_path);
+        drive_options.review_start_sim_tick = viewer.options.review_start_sim_tick;
+        drive_options.review_playback_stop_ticks =
+            viewer.options.review_stop_ticks.value_or(0U);
     }
     // Garage Ram-Booster becomes the local vehicle's collision source flag.
     // Only the car-to-car routine reads it; the solo loop never calls it.
