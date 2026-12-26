@@ -4309,6 +4309,11 @@ compiler or checkout. Real pointer and key events press the controls that the
 launcher lists in `MCR_UI_TRACE`. The container gets disposable copies of the
 two original files and the check deletes them after the import.
 
+The controller fixture restores its virtual devices when SDL's gamepad
+subsystem restarts after a race. The controller suite checks that restoration
+and separately checks device replacement. The virtual device is a test fixture;
+this does not establish behavior for physical controllers.
+
 ```sh
 for base in ubuntu:24.04 debian:13; do
   docker build -f packaging/docker/desktop-test.Dockerfile --build-arg BASE=$base \

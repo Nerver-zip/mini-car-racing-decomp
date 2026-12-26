@@ -1744,6 +1744,8 @@ def controller(player: Player, publisher: Publisher) -> None:
     time.sleep(0.5)
     player.quit_game()
     trace.page("play", 30)
+    trace.wait(lambda *_: log.read_text().count("launcher connected 0 ") >= 2,
+               "virtual controller restored after the game")
     time.sleep(1.0)
     os.write(commands, b"B 0 0 0\n")
     time.sleep(0.5)
@@ -1752,8 +1754,9 @@ def controller(player: Player, publisher: Publisher) -> None:
     press("A")
     trace.page("racing", 90)
     # Change hardware while the launcher is hidden and its UI is asleep.
+    connections = log.read_text().count("launcher connected 0 ")
     os.write(commands, b"- 0\n+ 0\n")
-    trace.wait(lambda *_: log.read_text().count("launcher connected 0 ") == 2,
+    trace.wait(lambda *_: log.read_text().count("launcher connected 0 ") > connections,
                "replacement controller while playing")
     time.sleep(0.5)
     player.quit_game()
