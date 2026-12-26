@@ -4,6 +4,10 @@ mcr_enable_warnings(mcr_vehicle_replay)
 
 add_executable(mcr_hazard_planner tools/hazard_planner.cpp)
 target_link_libraries(mcr_hazard_planner PRIVATE mcr_vehicle_simulation)
+# Compares the physics of two builds on the original courses.
+add_executable(mcr_physics_digest EXCLUDE_FROM_ALL tools/physics_digest.cpp)
+target_link_libraries(mcr_physics_digest PRIVATE mcr_vehicle_simulation)
+mcr_enable_warnings(mcr_physics_digest)
 add_executable(mcr_datfile_catalog tools/datfile_catalog.cpp)
 target_link_libraries(mcr_datfile_catalog PRIVATE mcr_core)
 mcr_enable_warnings(mcr_datfile_catalog)
