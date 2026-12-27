@@ -36,8 +36,15 @@ graphics* and *Gamepad support*, each with one main switch
 ([player guide](ENHANCED.md#the-original-game-with-a-better-picture)). While World Tour is on, Single
 Player asks for the mode first and then shows what it offers
 ([decision](decisions/0009-WORLD-TOUR.md#the-way-in-single-player)). Classic, and Enhanced without
-World Tour, keep the original's screen. Open when this was written: the Docker end-to-end suites of the
-launcher with both changes, which must pass before the tag of 0.4.0-beta.6.
+World Tour, keep the original's screen.
+
+**0.4.0-beta.6 was released on 2026-12-27** from `761c986`, with both packages and
+[feed 7](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/60). Checked for it: all 157 comparisons with
+recordings of the original, in two parts, so no single run is `certified`; the launcher suites *main*, *enhanced*,
+*controller* and *standalone-update* on Linux, and *standalone-update* with the Windows programs under
+Wine; the published setup programs, installed and started; and the live feed, which the tools of 0.3.0, beta.4 and
+beta.5 accept. Open: an installed beta.5 that updates itself from the live feed, and the new tracks on native
+Windows. The owner does the first.
 
 **Two release checks and a message** are released with 0.4.0-beta.4. Cars were not darkened in shade with
 *Enhanced texture filtering*; the shader is fixed ([car shade](../analysis/evidence/CAR-SHADE.md)).
