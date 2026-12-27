@@ -12,9 +12,10 @@ tags:
 
 # MCRE-06 Experimental League report
 
-21 new tracks, playable in the Time Trial of the Enhanced experience as *Off the Road*. An experiment on a
-branch: not merged, not released. The first version had 30 tracks; the owner drove them, nine left and the
-others were reworked ([review](../analysis/evidence/OFF-THE-ROAD-REVIEW.md)). Measured times of every track are in the
+21 new tracks, playable in the Time Trial of the Enhanced experience as *Off the Road*, also in high
+definition. The first version had 30 tracks; the owner drove them, nine left and the
+others were reworked ([review](../analysis/evidence/OFF-THE-ROAD-REVIEW.md)). The owner has driven the result and
+approved it for 0.4.0-beta.6 on 2026-12-27. Measured times of every track are in the
 [catalogue](EXPERIMENTAL-LEAGUE.md#catalogue), which also explains how to build and start.
 Design: [ADR-0010](decisions/0010-EXPERIMENTAL-LEAGUE.md). Making tracks:
 [TRACK-STUDIO.md](TRACK-STUDIO.md).
@@ -30,7 +31,8 @@ Design: [ADR-0010](decisions/0010-EXPERIMENTAL-LEAGUE.md). Making tracks:
 | Cars stay on the road between the jumps | `experimental-league-check` counts hops and fails a track with more than six a lap | simulated, headless |
 | All 21 can be chosen, raced to the finish and left again | `experimental_league.py`: the real game in a private window, menu clicks, recorded keys, finish, back to the menu | automated, in the real game |
 | The pictures look right during a race | pictures from those races, looked at one by one | observed in captures |
-| The tracks are fun | the owner drove the first version; nobody has driven this one by hand | **unverified** |
+| The pictures in high definition show the same places | each one, halved, against the normal picture: 28.8 to 34.3 dB, and no square of 16 pixels differs by more than 20 of 255 | computed, headless |
+| The tracks are fun | the owner drove the first version, asked for changes, and approved this one | one person's judgment |
 
 The keys of a race in the game come from the headless drive. Both reach the finish after the same
 number of ticks, so the headless result holds for the game.
@@ -45,6 +47,8 @@ Results of the last run:
   Penrose.
 - Such a race shows the place at the start, the countdown, laps and checkpoints, the finish, the
   message *Best time!*, the saved record and the way back to the page of the league.
+- **In the game, in high definition:** with the finished packages of 2026-12-27, car 5 finished all 21 tracks at 1280x720
+  with the time of the headless drive, and one picture of every race was looked at.
 - **Reproducible:** a fresh clone of the first version, built with the commands of the guide, gave the same
   package byte for byte on the same computer and compiler. Not repeated for this version.
 
@@ -97,6 +101,23 @@ Loading: from the start of `mcr_race_viewer` to its first picture it takes 0.20 
 A new track costs what an original course costs. The original courses take one more test of a
 bit per car and tick. `analysis/qa_harness/experimental_league_times.py` repeats this.
 
+### In high definition
+
+The same measurement on 2026-12-27 with the finished packages, on Saltwind Causeway, Spillway (the largest
+picture) and Clockwork, each with *Enhanced textures* off and on:
+
+| | Normal | High definition |
+| --- | --- | --- |
+| Drawing, median | 0.85 to 1.27 ms | 1.21 to 1.23 ms |
+| Drawing, slowest percent | 2.08 to 2.87 ms | 3.57 to 4.32 ms |
+| Slowest frame after the first | 2.75 to 3.66 ms | 5.48 to 6.11 ms |
+| First frame of the race | 57 to 76 ms | 222 to 392 ms |
+| Peak memory | 366 to 382 MB | 439 to 455 MB |
+
+The first frame waits for the pages around the start; the others are read ahead of the car. A screen with
+60 pictures a second leaves 16.7 ms for each. The cars and the race display had no enhanced artwork here.
+On the owner's graphics card nobody has measured it; the owner saw nothing to object to.
+
 ## Limits of the engine
 
 - **One direction of view.** What lies behind something high is hidden. Loops and walls of death would
@@ -115,10 +136,9 @@ bit per car and tick. `analysis/qa_harness/experimental_league_times.py` repeats
 
 ## Open points
 
-- A person has to drive all 21 again: difficulty grades come from the layout and the test driver.
+- Difficulty grades come from the layout and the test driver, not from many people.
 - Ice changes how a car feels in one place of Crucible. Its factors were set by calculation.
 - The package holds about 122 MB. The game's format for pictures has no compression that keeps this quality.
-- For a release: an entry in the launch capabilities, a package tag, and the Windows and Android
-  builds, which were not tried with this package.
+- The tracks have not been driven on Windows, and there is no Android build with them.
 - Not done, but close: a ghost of the test driver as a rival, a menu for the best times,
   mirrored or reversed runs.

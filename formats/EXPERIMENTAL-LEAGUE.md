@@ -1,8 +1,8 @@
 ---
 title: "Experimental League: package and records"
-summary: "Files of the experimental-league asset package, the fields of league.json, the bits this port adds to a course, and the file with the best times."
+summary: "Files of the experimental-league asset package and of its pictures in high definition, the fields of league.json, the bits this port adds to a course, and the file with the best times."
 category: specification
-status: in-progress
+status: current
 tags:
   - experimental-league
   - formats
@@ -43,6 +43,35 @@ Tests: `experimental-league`, `league-extensions`.
 - `seams`, optional: x and y of two points, a height, and a move. A car that crosses from
   the right of the first-to-second line to its left, within 0.8 of the height, is moved. No
   track uses one now.
+
+## In high definition
+
+A second [asset package](ASSET-PACKAGES.md), `experimental-league-hd`, layout 1, holds the ground of the
+tracks at twice the size: one `ID.art` for each track, and `LICENSE.txt`. The game takes the
+newest complete version. It works with any version of the first package, because each file says which
+course it was made for.
+
+An `.art` file is what the game also keeps enhanced artwork in ([`art_file.hpp`](../include/mcr/hd/art_file.hpp)).
+Numbers are little endian.
+
+| Part | Contents |
+| --- | --- |
+| 8 bytes | `MCRART1` and a line feed |
+| `u32` resource | 1001: a course that is not from the archive |
+| `u32` scale | 2 |
+| 32 bytes | SHA-256 of the `ID.course` file |
+| `u32` length, text | `studio-1`, how the pictures were made |
+| `u32` count | One entry for each page of `CourseArt::pages()`, in that order |
+| 36 bytes an entry | `u32` format, width, height, levels and CRC-32, `u64` offset and size |
+| `u32` | CRC-32 of everything before it |
+
+The format is 5, JPEG: baseline, 1056x1056 pixels, which is a page of 512 game pixels with a margin of 8 on
+each side. `levels` is 3, the smaller sizes that the game makes for the texture. Where the course has no
+picture, a page continues as the game continues the small one. A file for another course, or
+with another number of pages, is not used, and the track shows its normal picture. The same
+happens to a single page that is damaged. Test: `hd-art-file`, `track-studio`.
+
+## Errors in a package
 
 A package with an error is not used. The game reports it in its log and tries the
 next older one.

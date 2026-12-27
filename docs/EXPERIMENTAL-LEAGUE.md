@@ -1,6 +1,6 @@
 ---
 title: "Off the Road: the 21 tracks of the Experimental League"
-summary: "Build, open and play Off the Road, the 21 new tracks that the Experimental League adds to the Time Trial, with a catalogue of all of them: difficulty, times, what was checked and what is known to be imperfect."
+summary: "Get, open and play Off the Road, the 21 new tracks that the Experimental League adds to the Time Trial, with a catalogue of all of them: difficulty, times, what was checked and what is known to be imperfect."
 category: guide
 status: current
 tags:
@@ -15,8 +15,7 @@ tags:
 Twenty-one tracks that the original never had, each a place of its own and a closed loop. Players see
 them as one list with the name *Off the Road*. In code, files and settings the feature keeps its
 working name, Experimental League. The tracks belong to the Time Trial of the Enhanced experience and to
-nothing else: not to the Championship, the World Tour, Versus, Fun modes or LAN. This is an experiment on a
-branch, not a release.
+nothing else: not to the Championship, the World Tour, Versus, Fun modes or LAN.
 
 The first version had 30 tracks. After the owner had driven all of them, nine left the league and the
 others were reworked: [review and what came of it](../analysis/evidence/OFF-THE-ROAD-REVIEW.md).
@@ -26,25 +25,16 @@ others were reworked: [review and what came of it](../analysis/evidence/OFF-THE-
 - Files: [formats/EXPERIMENTAL-LEAGUE.md](../formats/EXPERIMENTAL-LEAGUE.md)
 - What was measured, and how: [MCRE-06-REPORT.md](MCRE-06-REPORT.md)
 
-## Build and start
+## Play
 
 You need your own copy of the game, as for everything here ([README](../README.md)).
 
-```bash
-cmake --preset release
-cmake --build --preset release                              # the game
-cmake --build --preset release --target experimental-league # the 21 tracks
-build/release/mini-car-racing --experience enhanced --data /path/to/asphalt-duell
-```
-
-The presets use Ninja. Without it, add `-G "Unix Makefiles"` to the first line and `-j8` to the
-other two.
-
-The second build computes every picture from code, which takes about half an hour on eight cores. It
-puts the tracks beside the game, and the game finds them there. Without them the league does not appear, and a line in the log says why.
-
-In the game: **Single Player**, choose a driver, **Time Trial**, choose a car. On the page with the
-courses press `>>` until after League G. Everything is open from the start.
+1. In the [launcher](LAUNCHER.md) choose **Experience > Enhanced**.
+2. Under **Off the Road** select **Download** (about 80 MB, 120 MB on the disk).
+3. If you like, open **Graphics and artwork** and get the tracks
+   [in high definition](GRAPHICS.md#off-the-road-in-high-definition) as well.
+4. In the game: **Single Player**, choose a driver, **Time Trial**, choose a car. On the page with the
+   courses press `>>` until after League G. Everything is open from the start.
 
 | Control | Does |
 | --- | --- |
@@ -55,7 +45,25 @@ courses press `>>` until after League G. Everything is open from the start.
 
 The best times are kept in `ExperimentalLeague.json` beside the driver profiles. The original's
 records, profiles and statistics do not change. Times on tracks that have left the league stay in the
-file. The switch *Off the Road* in the launcher turns the whole thing off.
+file. The switch *Off the Road* in the launcher turns the whole thing off, and so does
+[*Custom modes*](ENHANCED.md#the-original-game-with-a-better-picture).
+
+## Build the tracks yourself
+
+```bash
+cmake --preset release
+cmake --build --preset release                                 # the game
+cmake --build --preset release --target experimental-league    # the 21 tracks
+cmake --build --preset release --target experimental-league-hd # and in high definition
+build/release/mini-car-racing --experience enhanced --data /path/to/asphalt-duell
+```
+
+The presets use Ninja. Without it, add `-G "Unix Makefiles"` to the first line and `-j8` to the
+next three.
+
+Every picture is computed from code. That takes about half an hour on eight cores, and about two
+hours more in high definition. The tracks lie beside the game afterwards, and the game finds them there. Without them the league does not
+appear, and a line in the log says why.
 
 ## Catalogue
 

@@ -32,6 +32,10 @@ def measure(args, name: str, choose) -> dict:
     extra = dict(MCR_QA_INPUT_SCRIPT=str(keys), MCR_QA_INPUT_RACES="1", MCR_QA_INPUT_PACED="1", MCR_QA_FRAME_TIMES="1")
     command = [args.game, "--experience", "enhanced", "--data", args.data, "--resolution", "{}x{}".format(*args.size)]
     with tempfile.TemporaryDirectory(prefix="mcr-times-") as home:
+        if args.plain:
+            settings = Path(home) / "mini-car-racing/enhancements.json"
+            settings.parent.mkdir()
+            settings.write_text(json.dumps({"schema": 1, "experience": "enhanced", "features": {"enhanced-textures": False}}))
         with game(command, Path(home), tuple(args.size), extra, out / "game.log") as (desk, process):
             time.sleep(2.5), desk.focus(), desk.tap("Escape"), time.sleep(1.8)
             first_driver(desk), open_cars(desk), choose_car(desk, args.car), choose(desk)
@@ -51,6 +55,7 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--original", nargs="*", type=int, default=[], help="original courses, 1 to 35")
     parser.add_argument("--tracks", nargs="*", type=int, default=[], help="new tracks, from 1")
+    parser.add_argument("--plain", action="store_true", help="switch the pictures in high definition off")
     parser.add_argument("--car", type=int, default=4)
     parser.add_argument("--seconds", type=float, default=20)
     parser.add_argument("--size", nargs=2, type=int, default=(1280, 720))

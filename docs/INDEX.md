@@ -76,12 +76,13 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [MCR-07-TRACK-WORLD-VIEWER.md](MCR-07-TRACK-WORLD-VIEWER.md) | Source-derived course raster, textured free-camera surface, controls, and headless capture. |
 | [LEGAL.md](LEGAL.md) | Copyright and distribution boundary. |
 | [assets/README.md](../assets/README.md) | The project's own asset packages: rules, and how to change or add one. |
+| [packaging/computed/README.md](../packaging/computed/README.md) | The manifests of asset packages that are too large for git, and what checks the published copies. |
 | [LAUNCHER.md](LAUNCHER.md) | Launcher, installation, updates, recovery, file ownership, troubleshooting and uninstall. |
 | [GRAPHICS.md](GRAPHICS.md) | Choose sharper and wider Enhanced pictures, make the enhanced artwork on your computer, and find help with both. |
 | [ENHANCED.md](ENHANCED.md) | Choose Classic or Enhanced, set up a controller, tune analog driving and vibration, and assign local players. |
 | [WORLD-TOUR.md](WORLD-TOUR.md) | Play the World Tour: leagues, worlds, goals, money, replays, records, saves, and what happened to the Championship Tour. |
 | [DRIVER-STATISTICS.md](DRIVER-STATISTICS.md) | See what each driver has done: pages, what counts, money, personal bests, drivers and saves. |
-| [EXPERIMENTAL-LEAGUE.md](EXPERIMENTAL-LEAGUE.md) | Off the Road, the 21 new tracks of the Time Trial: build and play them, catalogue, checks, limits. Experiment, not released. |
+| [EXPERIMENTAL-LEAGUE.md](EXPERIMENTAL-LEAGUE.md) | Off the Road, the 21 new tracks of the Time Trial: get and play them, build them, catalogue, checks, limits. |
 | [LIVE-TRACK-REVIEW.md](LIVE-TRACK-REVIEW.md) | Live driving telemetry, voice-latency feedback correlation, and headless replay verification harness for the Experimental League. |
 | [TRACK-STUDIO.md](TRACK-STUDIO.md) | Make or change a track of the Experimental League: view, physics limits, tools, and what a track must be. |
 | [tools/tour_art/README.md](../tools/tour_art/README.md) | How the pictures of the World Tour are computed and rebuilt, and their licence. |
@@ -116,7 +117,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | --- | --- |
 | [formats/README.md](../formats/README.md) | Format overview. |
 | [formats/LAUNCHER-PACKAGES.md](../formats/LAUNCHER-PACKAGES.md) | Component packages and setup programs. |
-| [formats/EXPERIMENTAL-LEAGUE.md](../formats/EXPERIMENTAL-LEAGUE.md) | Package and records of the Experimental League, and the bits it adds to a course. |
+| [formats/EXPERIMENTAL-LEAGUE.md](../formats/EXPERIMENTAL-LEAGUE.md) | Packages and records of the Experimental League, its pictures in high definition, and the bits it adds to a course. |
 | [formats/ASSET-PACKAGES.md](../formats/ASSET-PACKAGES.md) | The project's own art and data: folder, manifest, layouts, and the package with the World Tour's pictures. |
 | [formats/LAUNCHER-FEED.md](../formats/LAUNCHER-FEED.md) | Signed release feed, root rotation and threat table. |
 | [formats/NATIVE-LAN.md](../formats/NATIVE-LAN.md) | Native LAN frames, compatibility, game commands and result agreement. |

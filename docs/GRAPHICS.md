@@ -48,7 +48,7 @@ on; otherwise there are bars at the sides.
 
 ## Making the enhanced artwork
 
-The artwork is not part of the download. Your computer makes it from your own
+The artwork of the original game is not part of the download. Your computer makes it from your own
 game files, without internet. It stays on this computer. The original files are
 only read.
 
@@ -71,6 +71,17 @@ continues with the next picture, also after a crash or power loss.
   about three and a half on a laptop's Intel Iris Xe.
 - **Removing** artwork frees its space. The game then shows the original
   artwork and you can make it again at any time.
+
+## Off the Road in high definition
+
+The tracks of [Off the Road](EXPERIMENTAL-LEAGUE.md) are this project's own, so nothing has to be enlarged:
+every scene was drawn a second time with four pixels for one. These pictures are a download. Under
+**Off the Road in high definition** on the **Graphics** page, select **Download**; the button names the
+size. They appear with **Enhanced textures** switched on, at 2x also when you
+chose *Large (4x)*. Without them the tracks show their normal picture. Cars and the race display in these
+races are the original's and use the artwork that your computer makes.
+
+**Remove these pictures** frees the space again.
 
 ## Files
 

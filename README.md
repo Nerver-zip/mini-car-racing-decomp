@@ -43,6 +43,8 @@ an ISO image of it, or a folder with its files.
 - **Fun modes**: Deathmatch, Capture the Flag and Keep the Flag on 11 arenas,
   against other people on a LAN or alone for practice.
 - **Time Trial** with saved course records.
+- **[Off the Road](#off-the-road)**: 21 new tracks for the Time Trial, made for this
+  project (starting with 0.4.0).
 - **LAN play** for Versus, the Fun modes and Championship. Windows and Linux
   computers can race each other.
 - **Optional Enhanced mode** (starting with 0.4.0): high-resolution rendering,
@@ -136,11 +138,38 @@ presets:
   analog pads. Enhanced uses separate saves by default, or can share your
   Classic progress.
 
+**Want only the original game, but sharp?** Choose Enhanced, switch **Custom modes** off, and pick
+*Share Classic* to keep your drivers. World Tour and Off the Road then stay out of the menus.
+
 See the [graphics guide](docs/GRAPHICS.md) and the
 [controller and save guide](docs/ENHANCED.md) for details. Enhanced also has a
 campaign of its own around the Earth and to the Moon: see [World Tour](docs/WORLD-TOUR.md).
 It also keeps [statistics and personal bests](docs/DRIVER-STATISTICS.md) for each
 driver.
+
+## Off the Road
+
+Twenty-one tracks that the original never had, each a place of its own: a dish of pasta by
+candlelight, a chess board come apart, a container port, a steelworks. They were modelled and
+rendered from code in this repository, in the same view as the original's courses, and drive with
+the same physics.
+
+| | | |
+| :---: | :---: | :---: |
+| ![Checkmate: a road over the squares of a wooden chess board](docs/images/off-the-road/checkmate.jpg) | ![Midnight Snack: pasta roads between meatballs](docs/images/off-the-road/midnight.jpg) | ![Orbital: a road around a space station with a garden under glass](docs/images/off-the-road/orbital.jpg) |
+| ![Caldera Run: a road along the rim of a lava lake](docs/images/off-the-road/caldera.jpg) | ![Coral Deep: a road under water around an octopus](docs/images/off-the-road/coral.jpg) | ![Clockwork: a road around the face of a clock among gears](docs/images/off-the-road/clockwork.jpg) |
+
+*Sections of the tracks in high definition, without the cars.*
+
+They belong to the **Time Trial** of Enhanced, are all open from the start, and keep best times of
+their own.
+
+1. In the launcher choose **Experience > Enhanced**, and **Download** under *Off the Road* (about 80 MB).
+2. For the picture above, open **Graphics and artwork** and download them in high definition as well (about 330 MB).
+3. In the game: **Single Player**, your driver, **Time Trial**, a car, then `>>` until after League G.
+
+The [guide](docs/EXPERIMENTAL-LEAGUE.md) describes every track with its times, and shows how to build
+them yourself. The [track studio](docs/TRACK-STUDIO.md) is where they are made.
 
 ## How faithful is it?
 
@@ -179,9 +208,9 @@ attach files from the game.
 This is an unofficial project. It is not affiliated with or endorsed by the
 developers, publishers or rights holders of Asphalt Duell or Mini Car Racing,
 whose names belong to their owners. The repository and the downloads contain no
-original program, artwork, sound or track data, and the pictures above show the
-engine running with the files of an original disc. See
-[LEGAL.md](docs/LEGAL.md).
+original program, artwork, sound or track data, and the pictures at the top show the
+engine running with the files of an original disc. The tracks of Off the Road are this
+project's own work. See [LEGAL.md](docs/LEGAL.md).
 
 The project's own code and notes are under the [MIT license](LICENSE). It does
 not cover the original game. Libraries in `third_party/` keep their own licenses.

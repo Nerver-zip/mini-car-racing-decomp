@@ -28,8 +28,8 @@ MCRE-01 introduces gamepads, analog driving and haptics. MCRE-02 adds
 [high definition graphics](MCRE-02-REPORT.md). MCRE-03 adds the
 [Championship Tour](MCRE-03-REPORT.md). MCRE-04 adds
 [Driver Statistics](MCRE-04-REPORT.md). MCRE-05 turns the Tour into the
-[World Tour](MCRE-05-REPORT.md), a campaign of its own. MCRE-06 is an
-experiment on a branch with [21 new tracks](MCRE-06-REPORT.md), *Off the Road*, for the Time Trial. Future extensions
+[World Tour](MCRE-05-REPORT.md), a campaign of its own. MCRE-06 adds
+[21 new tracks](MCRE-06-REPORT.md), *Off the Road*, to the Time Trial, as an optional download. Future extensions
 share the [feature registry](decisions/0005-ENHANCED.md) and preserve the
 Classic simulation and save namespace.
 
