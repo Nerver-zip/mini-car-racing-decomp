@@ -2,15 +2,20 @@
 // small course with a bridge goes through the writer and the game's decoders,
 // and a car stands on both of its roads and is hidden below the bridge.
 #include "check.hpp"
+#include "large.hpp"
 #include "screen.hpp"
 #include "tracer.hpp"
 
 #include "mcr/formats/asphalt_duell_course.hpp"
 #include "mcr/formats/asphalt_duell_minimap.hpp"
+#include "mcr/hd/art_catalog.hpp"
+#include "mcr/hd/art_file.hpp"
 #include "mcr/hd/course_art.hpp"
+#include "mcr/hd/jpeg.hpp"
 #include "mcr/simulation/original_physics.hpp"
 
 #include <cmath>
+#include <filesystem>
 #include <iostream>
 #include <string>
 #include <variant>
@@ -191,6 +196,80 @@ void small_map(const Track &track, const mcr::formats::AsphaltDuellCoursePayload
 }
 
 // An eight: one road that crosses itself on a bridge.
+// A large picture is drawn in strips. Nobody may see where they meet.
+void strips() {
+    Scene scene;
+    scene.sky.sun = unit({.3F, -.5F, .8F});
+    scene.mesh.use(scene.add(V{.7F, .4F, .2F})).box(Frame{}, {-3, -3, -.2F}, {3, 3, 0});
+    scene.mesh.use(scene.add(V{.2F, .5F, .8F})).box(Frame{}, {-1, -1, 0}, {1, 1, 1.5F});
+    const Tracer tracer(scene.mesh);
+    Camera camera;
+    camera.origin = {200, 320};
+    RenderSettings settings;
+    settings.samples = 4, settings.scale = 2;
+    settings.wanted = [](int x, int) { return x > 1; };
+    const int width = 800, height = 1100;
+    const auto whole = render(scene, tracer, camera, width, height, settings);
+    const auto parts = render_strips(scene, tracer, camera, width, height, settings);
+    std::size_t differ = 0, lit = 0;
+    for (std::size_t i = 0; i < whole.color.size(); ++i) {
+        const V a = whole.color[i], b = parts.color[i];
+        differ += a.x != b.x || a.y != b.y || a.z != b.z;
+        lit += a.x > 0;
+    }
+    check(lit > 100000 && differ == 0,
+          "strips differ from the whole picture in " + std::to_string(differ) + " pixels");
+}
+
+// The pages at twice the size show the large picture where the course has one,
+// and go on with the small one's colours elsewhere.
+void large_pages(std::span<const std::byte> course, const Coverage &coverage) {
+    Rgb8 picture{coverage.width * 32, coverage.height * 32, {}};
+    const auto colour = [](int x, int y, int c) { // of this place in the large picture
+        return (c == 0 ? x / 64 * 37 : c == 1 ? y / 64 * 53 : (x + y) / 256 * 29) % 200 + 28;
+    };
+    for (int y = 0; y < picture.height; ++y)
+        for (int x = 0; x < picture.width; ++x)
+            for (int c = 0; c < 3; ++c)
+                picture.rgb.push_back(static_cast<std::uint8_t>(colour(x, y, c)));
+    const auto file = std::filesystem::temp_directory_path() / "mcr-track-studio-large.art";
+    write_large(file, course, picture);
+    const auto decoded = mcr::formats::decode_asphalt_duell_course_payload(course);
+    const mcr::hd::CourseArt art(std::get<mcr::formats::AsphaltDuellCoursePayloadView>(decoded),
+                                 course);
+    mcr::hd::ArtFile large(file);
+    check(large.stamp() == mcr::hd::ArtStamp{mcr::hd::own_course_art, 2, mcr::sha256(course),
+                                             std::string(mcr::hd::own_course_recipe)},
+          "the file names the course it was made for");
+    check(large.entries().size() == art.pages().size(), "one picture for each page");
+    int wrong = 0, outside = 0, seen = 0;
+    for (std::size_t i = 0; i < art.pages().size(); ++i) {
+        const auto page = large.read(i);
+        const auto image = mcr::hd::read_jpeg(page.bytes, 1056, 1056);
+        const auto area = art.pages()[i];
+        for (int y = 56; y < 1056; y += 64) // inside a tile, whose edges JPEG blurs
+            for (int x = 56; x < 1056; x += 64) {
+                const int u = (area.x - 8) * 2 + x, v = (area.y - 8) * 2 + y;
+                const auto *found = &image.rgb[static_cast<std::size_t>((y * 1056 + x) * 3)];
+                const bool drawn = art.covers(static_cast<int>(std::floor(u / 2.0)),
+                                              static_cast<int>(std::floor(v / 2.0)));
+                // Not beside an edge of the pattern, where JPEG rings.
+                const auto calm = [](int at) { return at % 64 > 16 && at % 64 < 48; };
+                if (drawn && calm(u) && calm(v) && (u + v) % 256 > 48 && (u + v) % 256 < 208) {
+                    ++seen;
+                    for (int c = 0; c < 3; ++c) wrong += std::abs(found[c] - colour(u, v, c)) > 12;
+                } else if (!drawn) {
+                    ++outside;
+                    for (int c = 0; c < 3; ++c) wrong += std::abs(found[c] - 120) > 12;
+                }
+            }
+    }
+    check(seen > 100 && outside > 100 && wrong == 0,
+          "the pages show another place: " + std::to_string(wrong) + " colours of " +
+              std::to_string(seen) + " places inside and " + std::to_string(outside) + " outside");
+    std::filesystem::remove(file);
+}
+
 void eight() {
     Track track;
     track.extent = 12;
@@ -243,6 +322,7 @@ void eight() {
     check(write_course({track, camera, coverage, picture, cover, {}, 0x404040, 64}) == bytes,
           "the same track gives the same bytes");
     small_map(track, payload);
+    large_pages(bytes, coverage);
 
     // The game hides what the studio wants, to the pixel: also at the last pixel
     // of a square of 32 and where one code follows another without a gap.
@@ -371,6 +451,7 @@ int main() {
     grades();
     yard();
     lines();
+    strips();
     eight();
     if (!failures) std::cout << "track studio tests passed\n";
     return failures ? 1 : 0;

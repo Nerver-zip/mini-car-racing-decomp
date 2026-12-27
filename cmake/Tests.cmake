@@ -492,7 +492,7 @@ endforeach()
 mcr_unit_test(app/experimental_league mcr_race_session mcr_tour_package)
 # The parts of the Track Studio that know the course format. No track is built.
 mcr_unit_test(tools/track_studio mcr_hd_art mcr_vehicle_render_data mcr_vehicle_simulation Threads::Threads)
-foreach(part IN ITEMS check course_file mesh render tracer track)
+foreach(part IN ITEMS check course_file large mesh render tracer track)
   target_sources(mcr_track_studio_tests PRIVATE tools/track_studio/${part}.cpp)
 endforeach()
 target_include_directories(mcr_track_studio_tests PRIVATE tools/track_studio)

@@ -274,8 +274,9 @@ Picture render(const Scene &scene, const Tracer &tracer, const Camera &camera, i
             for (int y = row * 16; y < std::min(height, row * 16 + 16); ++y)
                 for (int x = column * 16; x < std::min(width, column * 16 + 16); ++x) {
                     const auto i = p.at(x, y);
-                    auto inner = sequence(x, y, 0), light = sequence(x, y, 1),
-                         bounce = sequence(x, y, 2);
+                    const int whole = settings.top + y;
+                    auto inner = sequence(x, whole, 0), light = sequence(x, whole, 1),
+                         bounce = sequence(x, whole, 2);
                     V done{}, color{}, in{}, n{};
                     float in_weight = 0, first = 0, second = 0;
                     int taken = 0;
@@ -290,7 +291,7 @@ Picture render(const Scene &scene, const Tracer &tracer, const Camera &camera, i
                         }
                         const P2 at = inner.next();
                         const P2 pixel{(static_cast<float>(x) + at.x) / settings.scale,
-                                       (static_cast<float>(y) + at.y) / settings.scale};
+                                       (static_cast<float>(whole) + at.y) / settings.scale};
                         const Ray ray = camera.ray(pixel);
                         auto seen = shader.eye(ray, light, bounce, 2, s % 3 == 0);
                         if (seen.depth > 1e8F && scene.backdrop)
@@ -323,6 +324,29 @@ Picture render(const Scene &scene, const Tracer &tracer, const Camera &camera, i
         }
     });
     return p;
+}
+
+Picture render_strips(const Scene &scene, const Tracer &tracer, const Camera &camera, int width,
+                      int height, const RenderSettings &settings) {
+    // Smoothing reads 14 pixels around each one: a block of 16 above and below
+    // makes a strip the same as that part of the whole.
+    constexpr int strip = 512, around = 16;
+    Picture whole;
+    whole.width = width, whole.height = height;
+    whole.color.resize(static_cast<std::size_t>(width) * static_cast<std::size_t>(height));
+    for (int top = 0; top < height; top += strip) {
+        const int from = std::max(0, top - around), to = std::min(height, top + strip + around);
+        auto part = settings;
+        part.top = settings.top + from;
+        if (settings.wanted)
+            part.wanted = [&](int x, int y) { return settings.wanted(x, y + from / 16); };
+        const auto picture = render(scene, tracer, camera, width, to - from, part);
+        const auto rows = static_cast<std::size_t>(std::min(height, top + strip) - top);
+        std::copy_n(picture.color.begin() + static_cast<std::ptrdiff_t>(picture.at(0, top - from)),
+                    rows * static_cast<std::size_t>(width),
+                    whole.color.begin() + static_cast<std::ptrdiff_t>(whole.at(0, top)));
+    }
+    return whole;
 }
 
 Rgb8 develop(const Scene &scene, const Picture &picture, float scale) {

@@ -24,6 +24,7 @@ struct Picture {
 struct RenderSettings {
     int samples{16};
     float scale{1}; // pixels per game pixel
+    int top{};      // of this strip in the whole picture, in pixels of the output
     std::function<bool(int x, int y)> wanted; // in 16-pixel blocks of the output
 };
 
@@ -40,6 +41,10 @@ struct Rgb8 {
 
 Picture render(const Scene &scene, const Tracer &tracer, const Camera &camera, int width,
                int height, const RenderSettings &settings);
+// The finished light of a picture that is too large to render at once. Only
+// `color` is there.
+Picture render_strips(const Scene &scene, const Tracer &tracer, const Camera &camera, int width,
+                      int height, const RenderSettings &settings);
 // Exposure, tone curve, glow around bright things, and display values.
 Rgb8 develop(const Scene &scene, const Picture &picture, float scale = 1);
 

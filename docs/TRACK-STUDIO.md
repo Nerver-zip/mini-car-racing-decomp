@@ -196,7 +196,10 @@ cmake --preset release && cmake --build --preset release --target experimental-l
 renders every track whose files have changed and puts the asset package beside the
 game of that build. All 21 take about half an hour on eight cores; a change in a
 shared file of the studio renders all of them again. `MCR_TRACK_SAMPLES` sets the quality
-(12). The target `experimental-league-check` drives all tracks with all cars and
+(12). The target `experimental-league-hd` then draws every scene again at twice the size, with
+`MCR_TRACK_HD_SAMPLES` (16) rays for a pixel, in strips so that memory stays small, and packs the
+[pictures in high definition](../formats/EXPERIMENTAL-LEAGUE.md#in-high-definition). They belong to one exact
+course file, so a changed track needs new ones. The target `experimental-league-check` drives all tracks with all cars and
 needs the owner's copy of the game. For one track:
 
 ```bash

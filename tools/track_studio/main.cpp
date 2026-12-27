@@ -8,13 +8,16 @@
 //   track_studio drive TRACK DATFILE DIR [CAR ROUGH]     drives it with every car, headless
 //   track_studio check DATFILE DIR                       the same for all, after a build
 //   track_studio overpasses COURSE...                    whether cars show through roads
+//   track_studio large TRACK DIR TO [SAMPLES]            the ground at twice the size, after a build
 //   track_studio package DIR ASSETS/VERSION LICENSE      the asset package from all of DIR
+//   track_studio package-hd DIR ASSETS/VERSION LICENSE   the same from the results of `large`
 //   track_studio catalogue                               what docs/EXPERIMENTAL-LEAGUE.md lists
 //
 // TRACK is a number or the short name from `list`.
 #include "catalogue.hpp"
 #include "check.hpp"
 #include "drive.hpp"
+#include "large.hpp"
 
 #include "mcr/core/sha256.hpp"
 #include "mcr/formats/asphalt_duell_course.hpp"
@@ -335,14 +338,80 @@ void build(const Entry &entry, const std::filesystem::path &dir, int samples) {
     check_course(course, picture, r.coverage);
 }
 
-} // namespace
-
-namespace {
-
 std::string text_of(const std::filesystem::path &path) {
     std::ifstream file(path, std::ios::binary);
     if (!file) throw std::runtime_error("cannot read " + path.string());
     return {std::istreambuf_iterator<char>(file), {}};
+}
+
+// The same scene and view once more, with four pixels for each one of the course.
+void build_large(const Entry &entry, const std::filesystem::path &dir,
+                 const std::filesystem::path &to, int samples) {
+    const auto start = std::chrono::steady_clock::now();
+    std::filesystem::create_directories(to);
+    const Turn turn(dir);
+    const auto text = text_of(dir / (entry.id + ".course"));
+    Ready r;
+    make(entry, r);
+    const Tracer tracer = trace(r.work.scene);
+    RenderSettings settings;
+    settings.samples = samples, settings.scale = large_scale;
+    settings.wanted = [&](int x, int y) {
+        return r.coverage.at(x / large_scale, y / large_scale);
+    };
+    const int width = r.coverage.width * 16 * large_scale,
+              height = r.coverage.height * 16 * large_scale;
+    const auto file = to / (entry.id + ".art");
+    write_large(file, std::as_bytes(std::span(text)),
+                develop(r.work.scene,
+                        render_strips(r.work.scene, tracer, r.camera, width, height, settings),
+                        large_scale));
+    std::printf("%s: %dx%d, %.1f MB, %.1f s\n", entry.id.c_str(), width, height,
+                static_cast<double>(std::filesystem::file_size(file)) / 1e6,
+                std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count());
+}
+
+// Completes the package in `to`, whose name is its version, and leaves no file
+// of these kinds from an earlier run.
+void write_manifest(const std::filesystem::path &to, std::vector<std::filesystem::path> files,
+                    const std::filesystem::path &license, const std::string &name,
+                    const std::string &title, const std::vector<std::string> &kinds) {
+    namespace fs = std::filesystem;
+    fs::copy_file(license, to / "LICENSE.txt", fs::copy_options::overwrite_existing);
+    files.emplace_back("LICENSE.txt");
+    std::sort(files.begin(), files.end());
+    std::vector<fs::path> old;
+    for (const auto &entry : fs::directory_iterator(to))
+        if (std::ranges::find(kinds, entry.path().extension().string()) != kinds.end() &&
+            !std::ranges::binary_search(files, entry.path().filename()))
+            old.push_back(entry.path());
+    for (const auto &path : old) fs::remove(path);
+    std::string manifest = "{\n  \"component\": \"assets\",\n  \"files\": [";
+    for (std::size_t i = 0; i < files.size(); ++i) {
+        const auto text = text_of(to / files[i]);
+        const auto hash = mcr::sha256_hex(std::as_bytes(std::span(text)));
+        manifest += std::string(i ? "," : "") + "\n    {\"path\": \"" + files[i].string() +
+                    "\", \"sha256\": \"" + hash + "\", \"size\": " + std::to_string(text.size()) +
+                    "}";
+    }
+    manifest += "\n  ],\n  \"format\": 1,\n  \"layout\": 1,\n  \"name\": \"" + name +
+                "\",\n  \"title\": \"" + title + "\",\n  \"version\": \"" +
+                to.filename().string() + "\"\n}\n";
+    save(to / "manifest.json", std::vector<char>(manifest.begin(), manifest.end()));
+}
+
+void package_large(const std::filesystem::path &from, const std::filesystem::path &to,
+                   const std::filesystem::path &license) {
+    namespace fs = std::filesystem;
+    fs::create_directories(to);
+    std::vector<fs::path> files;
+    for (const auto &track : catalogue()) {
+        const auto name = track.id + ".art";
+        fs::copy_file(from / name, to / name, fs::copy_options::overwrite_existing);
+        files.emplace_back(name);
+    }
+    write_manifest(to, std::move(files), license, "experimental-league-hd",
+                   std::string(league_name) + " in high definition", {".art"});
 }
 
 // The asset package that the game reads, from the results of `build`.
@@ -366,35 +435,10 @@ void package(const std::filesystem::path &from, const std::filesystem::path &to,
     }
     league += "]}\n]}\n";
     save(to / "league.json", std::vector<char>(league.begin(), league.end()));
-    fs::copy_file(license, to / "LICENSE.txt", fs::copy_options::overwrite_existing);
-    files.emplace_back("league.json"), files.emplace_back("LICENSE.txt");
-    std::sort(files.begin(), files.end());
-    // Tracks that have left the catalogue since the last run.
-    std::vector<fs::path> old;
-    for (const auto &entry : fs::directory_iterator(to))
-        if (const auto kind = entry.path().extension();
-            (kind == ".course" || kind == ".rgb565") &&
-            !std::ranges::binary_search(files, entry.path().filename()))
-            old.push_back(entry.path());
-    for (const auto &path : old) fs::remove(path);
-    std::string manifest = "{\n  \"component\": \"assets\",\n  \"files\": [";
-    for (std::size_t i = 0; i < files.size(); ++i) {
-        const auto text = text_of(to / files[i]);
-        const auto hash = mcr::sha256_hex(std::as_bytes(std::span(text)));
-        manifest += std::string(i ? "," : "") + "\n    {\"path\": \"" + files[i].string() +
-                    "\", \"sha256\": \"" + hash + "\", \"size\": " + std::to_string(text.size()) +
-                    "}";
-    }
-    manifest +=
-        "\n  ],\n  \"format\": 1,\n  \"layout\": 1,\n  \"name\": \"experimental-league\",\n  "
-        "\"title\": \"" +
-        title + "\",\n  \"version\": \"" + to.filename().string() + "\"\n}\n";
-    save(to / "manifest.json", std::vector<char>(manifest.begin(), manifest.end()));
+    files.emplace_back("league.json");
+    write_manifest(to, std::move(files), license, "experimental-league", title,
+                   {".course", ".rgb565"});
 }
-
-} // namespace
-
-namespace {
 
 // The built course, or without a build one that has a grey picture.
 std::vector<std::byte> course_of(const Entry &entry, const Ready &r,
@@ -481,6 +525,10 @@ int run(int argc, char **argv) {
         package(argv[2], argv[3], argv[4]);
         return 0;
     }
+    if (command == "package-hd" && argc == 5) {
+        package_large(argv[2], argv[3], argv[4]);
+        return 0;
+    }
     if (command == "check" && argc == 4) {
         int bad = 0;
         for (const auto &e : catalogue()) {
@@ -516,13 +564,20 @@ int run(int argc, char **argv) {
                "through a road above them\n"
                "       track_studio check DATFILE DIR                        drive all tracks with "
                "all cars\n"
-               "       track_studio package DIR ASSETS/VERSION LICENSE        the asset package\n";
+               "       track_studio package DIR ASSETS/VERSION LICENSE        the asset package\n"
+               "       track_studio large TRACK DIR TO [SAMPLES]             the ground at twice "
+               "the size\n"
+               "       track_studio package-hd DIR ASSETS/VERSION LICENSE     its asset package\n";
         return 2;
     }
     const std::string wanted = argv[2];
     const Entry &entry = find(wanted);
     if (command == "build") {
         build(entry, argv[3], static_cast<int>(number(4, 16)));
+        return 0;
+    }
+    if (command == "large" && argc > 4) {
+        build_large(entry, argv[3], argv[4], static_cast<int>(number(5, 16)));
         return 0;
     }
     if (command == "drive") {
