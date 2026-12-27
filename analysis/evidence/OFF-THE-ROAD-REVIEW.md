@@ -62,9 +62,16 @@ Nobody has driven the new version by hand. Whether it *feels* right is **unverif
 
 ### S4. Missing road markings and signs
 
-`mark()` in the kit gives a road a dashed middle line, an arrow before each sharp bend and boards with chevrons
-outside it, in colours of the track. All 21 tracks have them; Paperwork and Spillway keep the ones that
-the owner praised.
+`mark()` in the kit gives a road its lines, arrows and boards with chevrons, in colours of the track. All 21 tracks
+have them; Paperwork and Spillway keep the ones that the owner praised.
+
+The first version was rejected by the owner: its arrows lay across the middle line, and its paint cast a shadow like
+a slab. It now follows the original, whose 35 course pictures were looked at for this. **Observed** there: arrows
+stand in pairs, one in the middle of each lane, on the straight before a bend; dashes are thin and short, and become
+one line through a bend; paint is flat. Six tracks keep a middle line of their own: dashes also
+through bends (Saltwind, Motherboard, Caldera, Orbital, Clockwork) and the lines of an airport (Approach). On roads that run across the screen the arrow of
+the near lane is partly behind the barrier. Of the 21 tracks, three have no straight long enough for an arrow
+(Nineteenth Hole, Sporewood, Orbital) and show their bends with lines and boards.
 
 ### S5. Jumps
 
@@ -96,7 +103,7 @@ are gone; names stay where a thing carries one, such as a pub or a ship. Nothing
 | FB-0013 | vinyl | Two ends, no loop | Left the league |
 | FB-0014 | nineteenth | Holes, balls and brooks on the road | New: one clean striped fairway; bunkers, ponds and balls stand beside it. The studio stops if a hazard touches the fairway |
 | FB-0015 | dockside | Car falls through a road that looks whole | The yard was many pieces with joints between them; it is now one surface with four holes (`Area::holes`) |
-| FB-0016 | dockside | Something lies across the road and hides the car | The yard and the way to the ship are new and free of anything overhead |
+| FB-0016 | dockside | Something lies across the road and hides the car | The deck of the ship covered 2.4 units of road behind the ramp (deck at 0.51, road from 0.33). An earlier version of this note called the place clear, which was wrong: the smoother ramp had made it worse. The deck now follows the road, and `build` refuses a track with scenery on its road (`obstacles`). A gull that flew in front of the road, and so looked painted on it, is gone as well |
 | FB-0017 | crucible | Jumps feel forced | S5: the approach is graded, the landing lies below the take-off |
 | FB-0018 | crucible | No markings | S4: amber lines, arrows, boards |
 | FB-0019 | deepcut | Car jumps from the lower road to the upper | S2: it was drawn on the upper road while it drove on the lower; the recording shows no step in its position (at most 0.026 in a tick, its speed) |
@@ -108,7 +115,7 @@ are gone; names stay where a thing carries one, such as a pub or a ship. Nothing
 | FB-0025 | sporewood | Car drawn on top of the road above | S2 |
 | FB-0026 | sporewood | No markings | S4: faintly glowing lines, arrows, boards |
 | FB-0027 | bayou | Mud and things on the road | Left the league |
-| FB-0028 | coral | Hidden right after the start | The start lies on the open straight by the reef, away from the arch |
+| FB-0028 | coral | Hidden right after the start | The start lies on the open straight by the reef, away from the arch. Two feet of the arch, which stood on the road below it, are gone |
 | FB-0029 | cloverleaf | Disliked | Left the league |
 | FB-0030 | rooftop | Disliked | Left the league |
 | FB-0031 | hedgerow | Disliked | Left the league |

@@ -140,8 +140,10 @@ picture" into a yaw; `uv_yaw + pi / 2` looks away from the viewer.
 Every road needs them, or a player cannot read the next bend. `06_paperwork.cpp` and `15_spillway.cpp`
 set the standard. `mark(work, road, post, {...})` does all of it for one road:
 
-- a dashed line in the middle, on request lines along the edges, worn as much as `wear` says;
-- an arrow on the road before each sharp bend;
+- thin dashes in the middle that become one line through a bend, on request lines along the edges, worn as
+  much as `wear` says. Six tracks have a middle line of their own in the material of the road and turn this
+  one off with `centre = false`;
+- on the straight before each sharp bend an arrow in each lane, as on the roads of the original;
 - boards with chevrons outside the bend, only where they hide no road.
 
 Its colours belong to the track. `skip` leaves out places such as gaps, `sharp` says which bends count.
@@ -216,6 +218,10 @@ Without arguments the tool lists its commands.
   and .08 is high enough there.
 - `preview` at a small scale for the composition, then `crop` at full size at
   the start, at every landmark and at every jump, crossing or fork.
+- `obstacles TRACK`: scenery that stands on a road or covers it, a second or two per track. `build` stops at
+  the first. Barriers do not count, and neither does paint: use `road_paint` or `on_road` for it, since
+  other materials cast a shadow and look like a plate on the road.
+  It looks no higher than a car. Whatever flies is painted on the road behind it, so ask `Land::room` first.
 - `overpasses COURSE...`: whether cars are hidden below every bridge and seen on it. `build` and
   `check` ask the same.
 - `build` reads the result back with the game's own decoders. "Unclear
