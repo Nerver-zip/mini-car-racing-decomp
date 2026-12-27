@@ -17,7 +17,9 @@
 #include <cmath>
 #include <filesystem>
 #include <iostream>
+#include <optional>
 #include <string>
+#include <utility>
 #include <variant>
 
 using namespace studio;
@@ -237,14 +239,14 @@ void large_pages(std::span<const std::byte> course, const Coverage &coverage) {
     const auto decoded = mcr::formats::decode_asphalt_duell_course_payload(course);
     const mcr::hd::CourseArt art(std::get<mcr::formats::AsphaltDuellCoursePayloadView>(decoded),
                                  course);
-    mcr::hd::ArtFile large(file);
-    check(large.stamp() == mcr::hd::ArtStamp{mcr::hd::own_course_art, 2, mcr::sha256(course),
+    std::optional<mcr::hd::ArtFile> large(std::in_place, file);
+    check(large->stamp() == mcr::hd::ArtStamp{mcr::hd::own_course_art, 2, mcr::sha256(course),
                                              std::string(mcr::hd::own_course_recipe)},
           "the file names the course it was made for");
-    check(large.entries().size() == art.pages().size(), "one picture for each page");
+    check(large->entries().size() == art.pages().size(), "one picture for each page");
     int wrong = 0, outside = 0, seen = 0;
     for (std::size_t i = 0; i < art.pages().size(); ++i) {
-        const auto page = large.read(i);
+        const auto page = large->read(i);
         const auto image = mcr::hd::read_jpeg(page.bytes, 1056, 1056);
         const auto area = art.pages()[i];
         for (int y = 56; y < 1056; y += 64) // inside a tile, whose edges JPEG blurs
@@ -267,6 +269,7 @@ void large_pages(std::span<const std::byte> course, const Coverage &coverage) {
     check(seen > 100 && outside > 100 && wrong == 0,
           "the pages show another place: " + std::to_string(wrong) + " colours of " +
               std::to_string(seen) + " places inside and " + std::to_string(outside) + " outside");
+    large.reset(); // Windows does not remove an open file
     std::filesystem::remove(file);
 }
 
