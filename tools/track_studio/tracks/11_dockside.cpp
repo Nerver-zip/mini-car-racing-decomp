@@ -203,8 +203,7 @@ void dress(Work &w) {
         for (const P2 &p : block) corners.push_back(lift(p, .004F));
         m.use(ground).flat(corners);
     }
-    const int paint = s.add(painted_line(rgb(0xe8b92e), .35F)),
-              white = s.add(painted_line(rgb(0xe6e2d8), .3F)),
+    const int paint = road_paint(s, rgb(0xe8b92e), .35F), white = road_paint(s, rgb(0xe6e2d8), .3F),
               white_ = s.add(gloss(rgb(0xe4e2da), .04F, .5F)),
               red = s.add(gloss(rgb(0xc8382a), .04F, .5F)),
               yellow = s.add(gloss(rgb(0xe0a51c), .04F, .5F)),
@@ -365,27 +364,39 @@ void dress(Work &w) {
     });
     {
         const Frame f = place(lift(uv(0, 0)), uv_yaw);
-        // Both ends are open for cars: a flat stern with a ramp, and the bow.
-        std::vector<P2> shape{{-5.62F, 5.5F}, {stern, 5.5F}, {stern, 8.4F}, {-5.62F, 8.4F}};
-        constexpr float top = deck - .012F;
-        for (std::size_t i = 0; i < shape.size(); ++i) {
-            const P2 a = shape[i], b = shape[(i + 1) % shape.size()];
-            m.use(hull);
-            const int parts = std::max(1, static_cast<int>(length(b - a) / 1.F));
-            for (int j = 0; j < parts; ++j) {
-                const P2 p = a + (b - a) * (static_cast<float>(j) / static_cast<float>(parts)),
-                         q = a + (b - a) * (static_cast<float>(j + 1) / static_cast<float>(parts));
-                m.flat({f.at({p.x, p.y, -.4F}), f.at({q.x, q.y, -.4F}), f.at({q.x, q.y, top}),
-                        f.at({p.x, p.y, top})});
-            }
+        // Both ends are open for cars: a stern as low as the ramp that leads aboard, and
+        // the bow. The deck rises and falls with the road, so that it never covers it.
+        constexpr float bow = -5.62F, near_ = 5.5F, far_ = 8.4F;
+        constexpr int parts = 96;
+        std::array<P2, parts + 1> top; // along the ship, and up
+        for (int i = 0; i <= parts; ++i) {
+            const float u = mix(bow, stern, static_cast<float>(i) / parts);
+            const float on = std::clamp(u, -5.5F, stern);
+            top[static_cast<std::size_t>(i)] = {u, path.at(find(uv(on, 6.3F), deck)).p.z - .012F};
         }
-        std::vector<V> lid;
-        for (const P2 &p : shape) lid.push_back(f.at({p.x, p.y, top}));
-        for (std::size_t i = 1; i + 1 < lid.size(); ++i)
-            m.use(floor_).flat({lid[0], lid[i], lid[i + 1]});
+        const auto deck_at = [&](float u) {
+            const auto i = static_cast<std::size_t>(
+                std::clamp((u - bow) / (stern - bow), 0.F, 1.F) * parts + .5F);
+            return top[i].y;
+        };
+        for (std::size_t i = 0; i < parts; ++i) {
+            const P2 a = top[i], b = top[i + 1];
+            m.use(hull).flat({f.at({a.x, near_, -.4F}), f.at({b.x, near_, -.4F}),
+                              f.at({b.x, near_, b.y}), f.at({a.x, near_, a.y})}),
+                m.flat({f.at({b.x, far_, -.4F}), f.at({a.x, far_, -.4F}), f.at({a.x, far_, a.y}),
+                        f.at({b.x, far_, b.y})});
+            m.use(floor_).flat({f.at({a.x, near_, a.y}), f.at({b.x, near_, b.y}),
+                                f.at({b.x, far_, b.y}), f.at({a.x, far_, a.y})});
+        }
+        for (const auto &[from, to, end] :
+             {std::tuple{near_, far_, top.back()}, std::tuple{far_, near_, top.front()}})
+            m.use(hull).flat({f.at({end.x, from, -.4F}), f.at({end.x, to, -.4F}),
+                              f.at({end.x, to, end.y}), f.at({end.x, from, end.y})});
         Line3 rim;
-        for (const P2 &p : {P2{stern - .02F, 7.05F}, P2{stern - .02F, 8.38F}, P2{-5.6F, 8.38F}})
-            rim.points.push_back(f.at({p.x, p.y, top}));
+        rim.points.push_back(f.at({stern - .02F, 7.05F, deck_at(stern)}));
+        for (std::size_t i = parts; i > 0; i -= 4)
+            rim.points.push_back(f.at({top[i].x - .02F, far_ - .02F, top[i].y}));
+        rim.points.push_back(f.at({bow + .02F, far_ - .02F, top[0].y}));
         sweep(m.use(white_), rim, {{-.02F, 0}, {-.02F, .13F}, {.02F, .13F}, {.02F, 0}}, false);
         letters(m, facing(f.at({-2.9F, 5.49F, .31F}), uv_yaw + pi / 2), "LITTLE GIANT", .14F,
                 white_);
@@ -401,11 +412,11 @@ void dress(Work &w) {
                 stack(uv(u, v),
                       1 + j / 2 + (hash(i / 2, j, 35) > .4F ? 1 : 0) +
                           (hash(i / 2, j, 36) > .6F ? 1 : 0),
-                      uv_yaw, top);
+                      uv_yaw, std::min(deck_at(u - long_ / 2), deck_at(u + long_ / 2)));
             }
         // The bridge.
-        const Frame g = f.moved({7.F, 7.65F, top});
-        m.use(white_).box(g, {-.95F, -.62F, 0}, {.95F, .62F, .5F}),
+        const Frame g = f.moved({7.F, 7.65F, deck_at(6.F)});
+        m.use(white_).box(g, {-.95F, -.62F, -.3F}, {.95F, .62F, .5F}),
             m.box(g, {-.85F, -.6F, .5F}, {.85F, .56F, .86F}),
             m.box(g, {-1.1F, -.66F, .86F}, {1.1F, .5F, 1.2F}),
             m.use(blue).box(g, {-1.12F, -.68F, 1.2F}, {1.12F, .52F, 1.25F});
@@ -564,10 +575,15 @@ void dress(Work &w) {
                         {{.06F, 0}, {.12F, 0}, {.125F, .015F}, {.12F, .03F}, {.06F, .03F}}, 16);
             }
         });
-    // Gulls above the quay.
-    for (int i = 0; i < 16; ++i) {
-        const V p = lift(uv(r(-11, 11), r(2, 8)), r(1.F, 1.7F));
+    // Gulls above the quay and the sea, but none between the viewer and a road.
+    for (int i = 0; i < 70; ++i) {
+        const V p = lift(uv(r(-12, 12), r(1, 9.5F)), r(.8F, 1.7F));
         const float yaw = r(0, 6.3F);
+        bool clear = true;
+        for (const float side_ : {-.15F, 0.F, .15F})
+            clear = clear && quay.room(flat(p) + P2{side_, side_}) > p.z + .1F &&
+                    quay.room(flat(p) + P2{side_, -side_}) > p.z + .1F;
+        if (!clear) continue;
         const Frame f = place(p, yaw);
         for (const float y : {-1.F, 1.F})
             m.use(white_).flat({f.at({.02F, 0, 0}), f.at({.01F, y * .07F, .03F}),
