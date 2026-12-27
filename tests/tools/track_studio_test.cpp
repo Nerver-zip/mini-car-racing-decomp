@@ -50,6 +50,27 @@ void rays() {
     check(!tracer.blocked({{3, 0, 5}, {0, 0, -1}}, 0, 100), "a ray passes beside it");
 }
 
+// Scenery on a road is found; paint, a low kerb and what stands beside are not.
+void clear_roads() {
+    Track track;
+    track.road("way", Path::corners({{0, 0, 0, 1, 1}, {8, 0, 0, 1, 1}}, false));
+    const auto found = [&](V from, V to, bool paint = false) {
+        Scene scene;
+        const int material = scene.add(V{1, 1, 1});
+        scene.material(material).ghost = paint;
+        scene.mesh.use(material).box(Frame{}, from, to);
+        Tracer tracer(scene.mesh);
+        tracer.set_special(std::vector<std::uint8_t>(scene.mesh.triangles.size(), paint));
+        return obstacles(track, scene, tracer).size();
+    };
+    check(found({3, -.2F, 0}, {4, .2F, .3F}) == 1, "a box on the road is found");
+    check(found({-1, -2, .02F}, {5, 2, .1F}) == 1, "a deck that covers the road is found");
+    check(found({3, .6F, 0}, {4, 1, .3F}) == 0, "a box beside the road is fine");
+    check(found({3, -.2F, 0}, {4, .2F, .03F}) == 0, "a thin plate on the road is fine");
+    check(found({3, -.2F, 0}, {4, .2F, .3F}, true) == 0, "paint is no obstacle");
+    check(found({3, -.2F, .5F}, {4, .2F, .8F}) == 0, "a bridge above the road is fine");
+}
+
 // How much sharper than a plane a road falls away anywhere: what lifts a car.
 float sharpest_crest(const Path &path) {
     float crest = 0;
@@ -346,6 +367,7 @@ void eight() {
 int main() {
     paths();
     rays();
+    clear_roads();
     grades();
     yard();
     lines();

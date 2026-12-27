@@ -1,4 +1,5 @@
 #include "check.hpp"
+#include "catalogue.hpp"
 #include "screen.hpp"
 
 #include "mcr/formats/asphalt_duell_course.hpp"
@@ -72,6 +73,71 @@ Overpasses overpasses(const mcr::simulation::CourseCollisionWorld &world,
                     ++all.over, all.lost += screen.hides(p, layer);
                 }
             }
+    }
+    return all;
+}
+
+std::vector<std::string> obstacles(const Track &track, const Scene &scene, const Tracer &tracer) {
+    constexpr float step = .08F, roof = .13F, above = .035F, border = .13F;
+    const auto solid = solid_only(scene);
+    // A barrier stops cars, so what stands at one is no surprise, as where roads part.
+    const auto at_barrier = [&](V p) {
+        for (const Wall &wall : track.walls)
+            for (std::size_t i = 0; i + (wall.closed ? 0 : 1) < wall.points.size(); ++i) {
+                const V a = wall.points[i], d = wall.points[(i + 1) % wall.points.size()] - a;
+                const float t = clamp01(dot(p - a, d) / std::max(1e-6F, dot(d, d)));
+                const V away = p - a - d * t;
+                if (std::abs(away.z) < .3F && studio::length(flat(away)) < .26F) return true;
+            }
+        return false;
+    };
+    std::vector<std::string> all;
+    for (const Road &road : track.roads) {
+        int hits = 0, quiet = 0;
+        float most = 0;
+        V place;
+        const auto finish = [&] {
+            if (hits > 3 && most > .06F) { // not a pebble, nor the thickness of a ruler
+                const P2 q = to_uv(flat(place));
+                std::array<char, 128> line{};
+                std::snprintf(line.data(), line.size(),
+                              "%s at u %.2f v %.2f: %d places, up to %.2f high", road.name.c_str(),
+                              static_cast<double>(q.x), static_cast<double>(q.y), hits,
+                              static_cast<double>(most));
+                all.emplace_back(line.data());
+            }
+            hits = 0, most = 0;
+        };
+        for (float s = road.from; s < road.to; s += step) {
+            bool any = false;
+            const float half = road.path.at(s).width / 2 - border, next = s + step,
+                        inner = half - .1F;
+            const auto found = [&](V at, float height) {
+                if (at_barrier(at)) return;
+                if (!hits) place = at;
+                any = true, ++hits, most = std::max(most, height);
+            };
+            const auto between = [&](V a, V b) {
+                return tracer.first({a, unit(b - a)}, 0, length(b - a), &solid).any();
+            };
+            for (float side = -half; road.exists(s) && side <= half; side += .06F) {
+                // From above: what covers the road.
+                const V top = road.on(s, side, roof);
+                const auto hit = tracer.first({top, {0, 0, -1}}, 0, roof - above, &solid);
+                if (hit.any()) found(top, roof - hit.distance);
+                // Along it: what stands on it, also when it is higher than a car.
+                for (const float up : {.07F, .11F})
+                    if (std::abs(side) < inner && road.exists(next) && next < road.to &&
+                        between(road.on(s, side, up), road.on(next, side, up)))
+                        found(top, up);
+            }
+            for (const float up : {.07F, .11F}) // and across
+                if (road.exists(s) && between(road.on(s, -inner, up), road.on(s, inner, up)))
+                    found(road.on(s, 0, up), up);
+            quiet = any ? 0 : quiet + 1;
+            if (quiet == 4) finish();
+        }
+        finish();
     }
     return all;
 }

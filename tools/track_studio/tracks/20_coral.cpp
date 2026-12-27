@@ -122,7 +122,7 @@ void dress(Work &w) {
         const float joint = std::min(to_line(h.t.x, .34F), to_line(h.t.y + shift, .3F)),
                     edge = h.t.z / 2 - std::abs(h.t.y);
         l.color = l.color * (.45F + .55F * smooth(.004F, .02F, joint));
-        // A band of mosaic on both sides, and a wave in the middle.
+        // A band of mosaic on both sides.
         if (edge < .13F && edge > .03F) {
             const int x = static_cast<int>(std::floor(h.t.x / .045F)),
                       y = static_cast<int>(std::floor(edge / .045F));
@@ -131,8 +131,6 @@ void dress(Work &w) {
                                             : rgb(0xa9b0a4);
             l.color = l.color * (.7F + .4F * hash(x, y, 25));
         }
-        if (std::abs(h.t.y - .035F * std::sin(h.t.x * 2 * pi / .5F)) < .014F)
-            l.color = rgb(0xb98a3a) * (.8F + .4F * fine);
         const float drift =
             smooth(.55F, .7F, wear + .25F * smooth(.25F, .0F, edge) + .12F * (fine - .5F));
         l.color = mix(l.color, rgb(0xbba97f) * (.8F + .3F * fine), .85F * drift);
@@ -168,10 +166,14 @@ void dress(Work &w) {
         for (const float side : {-1.F, 1.F}) {
             const auto p = path.at(a);
             const V q = p.beside(side * (p.width / 2 + .14F), -.13F);
-            if (std::abs(a - over) > .85F)
-                boulder(m.use(rock_), q - V{0, 0, .3F},
-                        {r(.16F, .24F), r(.16F, .24F), r(.3F, .55F)}, r, 8);
-            else
+            if (std::abs(a - over) > .85F) { // its legs, but none on the road below
+                V foot = q - V{0, 0, .3F}, size{r(.16F, .24F), r(.16F, .24F), r(.3F, .55F)};
+                for (float o = 0; o < path.length(); o += .1F)
+                    if (const auto low = path.at(o);
+                        low.p.z < p.p.z - .3F && length(flat(low.p - q)) < low.width / 2 + .22F)
+                        foot = q, size = {.15F, .13F, .11F};
+                boulder(m.use(rock_), foot, size, r, 8);
+            } else
                 boulder(m.use(rock_), q, {.14F, .12F, r(.08F, .13F)}, r, 7);
         }
 

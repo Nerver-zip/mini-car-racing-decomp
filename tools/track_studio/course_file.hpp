@@ -28,6 +28,8 @@ struct Cover {
     std::vector<std::uint8_t> code;
     int conflicts{}; // pixels where a car should be both hidden and seen
 };
+// Whether something hit by a ray stops light and sight: no glass, no paint.
+Tracer::Accept solid_only(const Scene &scene);
 Cover find_cover(const Scene &scene, const Tracer &tracer, const Track &track, const Camera &camera,
                  const Coverage &coverage);
 

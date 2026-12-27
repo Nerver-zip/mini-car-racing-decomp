@@ -248,6 +248,19 @@ std::vector<std::byte> small_map(const Track &track) {
 
 // ---- hidden places --------------------------------------------------------------
 
+Tracer::Accept solid_only(const Scene &scene) {
+    return [&scene](std::uint32_t t, float u, float v) {
+        const auto &tri = scene.mesh.triangles[t];
+        const auto &m = scene.materials[tri.material];
+        if (m.ghost || m.glass) return false;
+        if (!m.hole) return true;
+        const auto &a = scene.mesh.vertices[tri.a], &b = scene.mesh.vertices[tri.b],
+                   &c = scene.mesh.vertices[tri.c];
+        const float w = 1 - u - v;
+        return !m.hole(a.p * w + b.p * u + c.p * v, a.t * w + b.t * u + c.t * v);
+    };
+}
+
 Cover find_cover(const Scene &scene, const Tracer &tracer, const Track &track, const Camera &camera,
                  const Coverage &coverage) {
     Cover cover{coverage.width * 16, coverage.height * 16, {}, 0};
@@ -263,16 +276,7 @@ Cover find_cover(const Scene &scene, const Tracer &tracer, const Track &track, c
         mesh.face(v[0], v[1], v[2]);
     }
     const std::array<Tracer, 2> floors{Tracer(meshes[0]), Tracer(meshes[1])};
-    const Tracer::Accept solid = [&](std::uint32_t t, float u, float v) {
-        const auto &tri = scene.mesh.triangles[t];
-        const auto &m = scene.materials[tri.material];
-        if (m.ghost || m.glass) return false;
-        if (!m.hole) return true;
-        const auto &a = scene.mesh.vertices[tri.a], &b = scene.mesh.vertices[tri.b],
-                   &c = scene.mesh.vertices[tri.c];
-        const float w = 1 - u - v;
-        return !m.hole(a.p * w + b.p * u + c.p * v, a.t * w + b.t * u + c.t * v);
-    };
+    const Tracer::Accept solid = solid_only(scene);
     std::array<V, 8> reaches; // to the sides, up and down on the picture; low and high
     for (std::size_t i = 0; i < reaches.size(); ++i)
         reaches[i] = {i & 1U ? .11F : -.11F, i & 2U ? .11F : -.11F, i & 4U ? .13F : 0.F};

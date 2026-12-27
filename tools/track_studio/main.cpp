@@ -305,6 +305,8 @@ void build(const Entry &entry, const std::filesystem::path &dir, int samples) {
     Ready r;
     make(entry, r);
     const Tracer tracer = trace(r.work.scene);
+    if (const auto found = obstacles(r.work.track, r.work.scene, tracer); !found.empty())
+        throw std::runtime_error("something stands on the road: " + found.front());
     const int width = r.coverage.width * 16, height = r.coverage.height * 16;
     std::printf("%s: %zu triangles, %zu lights, picture %dx%d, %.1f s\n", entry.id.c_str(),
                 r.work.scene.mesh.triangles.size(), r.work.scene.lights.size(), width, height,
@@ -495,7 +497,7 @@ int run(int argc, char **argv) {
         for (int i = 2; i < argc; ++i) bad += !layers_of(argv[i]);
         return bad ? 1 : 0;
     }
-    if (argc < 4) {
+    if (argc < (command == "obstacles" ? 3 : 4)) {
         std::cerr
             << "usage: track_studio list\n"
                "       track_studio preview TRACK OUT.ppm [SCALE SAMPLES]    the whole picture, "
@@ -508,6 +510,8 @@ int run(int argc, char **argv) {
                "description\n"
                "       track_studio drive TRACK DATFILE DIR [CAR WILD]       drive it with one car "
                "or all\n"
+               "       track_studio obstacles TRACK                          what stands on its "
+               "roads\n"
                "       track_studio overpasses COURSE...                    whether cars show "
                "through a road above them\n"
                "       track_studio check DATFILE DIR                        drive all tracks with "
@@ -581,6 +585,11 @@ int run(int argc, char **argv) {
         return 0;
     }
     const Tracer tracer = trace(r.work.scene);
+    if (command == "obstacles") {
+        for (const auto &line : obstacles(r.work.track, r.work.scene, tracer))
+            std::printf("%s: %s\n", argv[2], line.c_str());
+        return 0;
+    }
     if (command == "crop") { // preview at full size around a place given in u and v
         const V p = r.camera.on_ground(r.camera.pixel(lift(uv(number(4, 0), number(5, 0)))));
         Camera camera = r.camera;

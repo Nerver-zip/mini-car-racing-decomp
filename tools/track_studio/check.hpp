@@ -6,6 +6,8 @@
 #include "mcr/simulation/original_physics.hpp"
 
 #include <span>
+#include <string>
+#include <vector>
 
 namespace studio {
 
@@ -21,6 +23,10 @@ struct Overpasses {
 };
 Overpasses overpasses(const mcr::simulation::CourseCollisionWorld &world,
                       std::span<const std::byte> course);
+
+// Places where scenery stands on a road or covers it, up to the height of a car:
+// the game lets cars drive through it, and hides them behind it.
+std::vector<std::string> obstacles(const Track &track, const Scene &scene, const Tracer &tracer);
 
 // Throws when the game could not load the course, and prints how close the
 // stored picture is to the one that was rendered.
