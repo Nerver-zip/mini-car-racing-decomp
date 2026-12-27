@@ -1,6 +1,50 @@
 {
   "releases": [
     {
+      "package": "launcher-0.4.0-beta.6-windows-x86_64.zip",
+      "channel": "experimental",
+      "date": "2026-12-27",
+      "notes": "Off the Road: 21 new tracks for the Time Trial, also in high definition, made for this project. The Single Player screen and the Experience page of the launcher are easier to find your way in.",
+      "notes_url": "https://github.com/Nerver-zip/mini-car-racing-decomp/releases/tag/v0.4.0-beta.6"
+    },
+    {
+      "package": "launcher-0.4.0-beta.6-linux-x86_64.zip",
+      "channel": "experimental",
+      "date": "2026-12-27",
+      "notes": "Off the Road: 21 new tracks for the Time Trial, also in high definition, made for this project. The Single Player screen and the Experience page of the launcher are easier to find your way in.",
+      "notes_url": "https://github.com/Nerver-zip/mini-car-racing-decomp/releases/tag/v0.4.0-beta.6"
+    },
+    {
+      "package": "game-0.4.0-beta.6-windows-x86_64.zip",
+      "channel": "experimental",
+      "date": "2026-12-27",
+      "notes": "Off the Road: 21 new tracks for the Time Trial, also in high definition, made for this project. The Single Player screen and the Experience page of the launcher are easier to find your way in.",
+      "notes_url": "https://github.com/Nerver-zip/mini-car-racing-decomp/releases/tag/v0.4.0-beta.6"
+    },
+    {
+      "package": "game-0.4.0-beta.6-linux-x86_64.zip",
+      "channel": "experimental",
+      "date": "2026-12-27",
+      "notes": "Off the Road: 21 new tracks for the Time Trial, also in high definition, made for this project. The Single Player screen and the Experience page of the launcher are easier to find your way in.",
+      "notes_url": "https://github.com/Nerver-zip/mini-car-racing-decomp/releases/tag/v0.4.0-beta.6"
+    },
+    {
+      "package": "assets-experimental-league-hd-1.0.0.zip",
+      "channel": "stable",
+      "date": "2026-12-27",
+      "url": "https://github.com/Nerver-zip/mini-car-racing-decomp/releases/download/assets-experimental-league-hd-1.0.0/assets-experimental-league-hd-1.0.0.zip",
+      "notes": "The 21 tracks of Off the Road in high definition. Every scene was drawn again with four pixels for one, not enlarged. Get them in the launcher under Experience > Graphics and artwork. They need the tracks themselves, and appear with Enhanced textures switched on.",
+      "notes_url": "https://github.com/Nerver-zip/mini-car-racing-decomp/releases/tag/assets-experimental-league-hd-1.0.0"
+    },
+    {
+      "package": "assets-experimental-league-1.0.0.zip",
+      "channel": "stable",
+      "date": "2026-12-27",
+      "url": "https://github.com/Nerver-zip/mini-car-racing-decomp/releases/download/assets-experimental-league-1.0.0/assets-experimental-league-1.0.0.zip",
+      "notes": "Off the Road: 21 new tracks for the Time Trial in Enhanced, each a place of its own, from a harbour causeway and a desk after hours to a chess board that has come apart. All of them are open from the start and keep their own best times. Get them in the launcher under Experience > Off the Road, then press >> after League G in the Time Trial. They need version 0.4.0 of the game.",
+      "notes_url": "https://github.com/Nerver-zip/mini-car-racing-decomp/releases/tag/assets-experimental-league-1.0.0"
+    },
+    {
       "package": "launcher-0.4.0-beta.5-windows-x86_64.zip",
       "channel": "experimental",
       "date": "2026-12-26",
