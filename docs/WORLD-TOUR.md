@@ -120,7 +120,7 @@ The game saves after every race and every purchase, in `WorldTour.json` beside t
 profile that Enhanced uses. **Share Classic** shares it too, and the launcher includes it
 in its backups.
 
-Switching **World Tour** off under **Experience** removes the two choices from the menu and
+Switching **World Tour** or **Custom modes** off under **Experience** removes the two choices from the menu and
 touches nothing else. If the file is damaged, the game keeps it under another name.
 
 ## Not included

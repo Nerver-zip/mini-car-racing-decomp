@@ -35,7 +35,11 @@ constexpr std::array presets{
            "Sharp and wide, with enhanced artwork that this computer makes from your own game."},
 };
 
-int current_preset(const app::FeatureSet &features) {
+// The original look is the category switched off. A game without the category
+// has the four features only.
+int current_preset(app::FeatureSet features, bool category) {
+    if (category && !features[Feature::graphics])
+        for (const auto id : picture_features) features[id] = false;
     for (std::size_t i = 0; i < presets.size(); ++i) {
         bool same = true;
         for (std::size_t f = 0; f < picture_features.size(); ++f)
@@ -281,6 +285,11 @@ void Pages::track_pictures(bool enabled) {
         tracks(app::parse_asset_need(app::experimental_league_assets)->name);
     const auto *large = model_.optional_package(name), *base = model_.optional_package(tracks);
     if (!large || !base) return;
+    // Nothing to offer to someone who plays the original's courses only.
+    const auto on = app::compatible_features(
+        model_.enhancements.requested,
+        app::compatible_features(app::supported_features(), model_.supported_features()));
+    if (!on[app::Feature::experimental_league] && large->installed.empty()) return;
     subtitle("Off the Road in high definition");
     paragraph("The 21 tracks of Off the Road, drawn at twice the size by this project. They are "
               "downloaded instead of made on this computer, and shown with Enhanced textures.",
@@ -317,24 +326,29 @@ void Pages::graphics() {
     const bool writable = !model_.enhancements_read_only();
     const auto supported =
         app::compatible_features(app::supported_features(), model_.supported_features());
-    if (settings.experience == app::Experience::classic)
-        paragraph("Classic always shows the original picture. These settings are for Enhanced.",
-                  colors().warn);
 
     subtitle("Quality");
-    int preset = current_preset(settings.requested);
+    const bool category = supported[Feature::graphics];
+    int preset = current_preset(settings.requested, category);
     std::vector<const char *> names;
     for (const auto &entry : presets) names.push_back(entry.name);
     ImGui::BeginDisabled(!writable);
-    if (choices("quality", names.data(), static_cast<int>(names.size()), &preset))
-        for (std::size_t i = 0; i < picture_features.size(); ++i)
-            settings.requested[picture_features[i]] = presets[static_cast<std::size_t>(preset)].on[i];
+    if (choices("quality", names.data(), static_cast<int>(names.size()), &preset)) {
+        const auto &on = presets[static_cast<std::size_t>(preset)].on;
+        const bool any = std::ranges::find(on, true) != on.end();
+        if (category) settings.requested[Feature::graphics] = any;
+        if (any || !category)
+            for (std::size_t i = 0; i < picture_features.size(); ++i)
+                settings.requested[picture_features[i]] = on[i];
+    }
     ImGui::EndDisabled();
     paragraph(preset < 0 ? "Your own choice of features."
                          : presets[static_cast<std::size_t>(preset)].text,
               colors().muted);
     ImGui::Dummy({0, px(4)});
+    const bool open = !category || settings.requested[Feature::graphics];
     for (const auto id : picture_features) {
+        if (!open) break;
         const auto &feature = app::feature_definitions[static_cast<std::size_t>(id)];
         ImGui::BeginDisabled(!writable || !supported[id]);
         (void)toggle(feature.name.data(), &settings.requested[id], feature.description.data());

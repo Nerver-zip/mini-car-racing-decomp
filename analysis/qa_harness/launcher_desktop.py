@@ -164,6 +164,22 @@ class Desktop:
             self._display.sync()
             time.sleep(0.05)
 
+    def wheel(self, x: float, y: float, clicks: int) -> None:
+        """Turn the wheel over this place, down for positive numbers."""
+        x, y, button = int(x), int(y), 5 if clicks > 0 else 4
+        if self._xdotool:
+            self._tool("mousemove", str(x), str(y), "click", "--repeat", str(abs(clicks)),
+                       "--delay", "40", str(button))
+            return
+        from Xlib import X
+        from Xlib.ext import xtest
+        xtest.fake_input(self._display, X.MotionNotify, x=x, y=y)
+        for _ in range(abs(clicks)):
+            for kind in (X.ButtonPress, X.ButtonRelease):
+                xtest.fake_input(self._display, kind, button)
+                self._display.sync()
+                time.sleep(0.02)
+
     def key(self, name: str) -> None:
         if self._xdotool:
             keys = name.split("+")
@@ -260,6 +276,16 @@ class Desktop:
         place = self._find(title).translate_coords(self._display.screen().root, 0, 0)
         return -place.x, -place.y
 
+    def window_size(self, title: str) -> tuple[int, int]:
+        if self._xdotool:
+            text = subprocess.run(["xwininfo", "-id", self._window(title)], env=self.env,
+                                  capture_output=True, text=True, check=True).stdout
+            size = [int(line.split(":")[1]) for line in text.splitlines()
+                    if line.strip().startswith(("Width:", "Height:"))]
+            return size[0], size[1]
+        place = self._find(title).get_geometry()
+        return place.width, place.height
+
     def _find(self, title: str):
         found = []
 
@@ -323,6 +349,15 @@ class WaylandPointer:
 
     def end_frame(self) -> None:
         self._send(5, 4, b"")
+
+    def wheel(self, clicks: int) -> None:
+        for _ in range(abs(clicks)):
+            step = 1 if clicks > 0 else -1
+            self._send(5, 5, struct.pack("=I", 0))  # axis_source: a wheel
+            # axis_discrete: vertical, 15 units in 24.8 fixed point, one click
+            self._send(5, 7, struct.pack("=IIii", self._now(), 0, step * 15 * 256, step))
+            self._send(5, 4, b"")
+            time.sleep(0.02)
 
     def button(self, down: bool) -> None:
         self._send(5, 2, struct.pack("=III", self._now(), 0x110, down))  # BTN_LEFT
@@ -395,6 +430,15 @@ class SwayDesktop:
         return (view["rect"]["x"] + view["window_rect"]["x"],
                 view["rect"]["y"] + view["window_rect"]["y"])
 
+    def window_size(self, title: str) -> tuple[int, int]:
+        inner = self._view(title)["window_rect"]
+        return inner["width"], inner["height"]
+
+    def wheel(self, x: float, y: float, clicks: int) -> None:
+        self.pointer.move(int(x), int(y), *self.size)
+        time.sleep(0.05)
+        self.pointer.wheel(clicks)
+
     def click(self, x: float, y: float) -> None:
         # Sway 1.9 sometimes drops the frame event of a virtual movement. SDL then
         # applies the movement after the click, so end it once more.
@@ -466,7 +510,8 @@ class Launcher:
             [*prefix, str(program), *arguments], cwd="/", env=self.env,
             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
 
-    def press(self, label: str, timeout: float = 30.0, kind: str = "") -> None:
+    def reveal(self, label: str, timeout: float = 30.0, kind: str = "") -> Control:
+        """Scroll until this control can be clicked, as a player does, and let it settle."""
         def find(_, controls):
             return next((c for c in controls
                          if c.enabled and c.kind not in ("text", "fact", "title", "opened") and
@@ -474,12 +519,28 @@ class Launcher:
                          (c.label == label or (label.endswith("*") and
                                                c.label.startswith(label[:-1])))), None)
         control, _ = self.trace.wait(find, f"control {label!r}", timeout)
-        while True:  # let the page settle
+        for _ in range(80):
             time.sleep(0.15)
             again, _ = self.trace.wait(find, f"control {label!r}", timeout)
-            if again.box == control.box:
-                break
-            control = again
+            if again.box != control.box:  # let the page settle
+                control = again
+                continue
+            width, height = self.desktop.window_size(self.title)
+            middle = (control.box[1] + control.box[3]) / 2
+            if 24 < middle < height - 24 or control.kind == "tab":
+                return control
+            left, top = self.origin()
+            self.desktop.wheel(left + width * 0.65, top + height * 0.5,
+                               2 if middle > height / 2 else -2)
+            # A busy computer draws late. Another turn before that would move the
+            # page once more after it seems to have settled.
+            before = control.box
+            moved = lambda _, controls: (c := find(_, controls)) is not None and c.box != before
+            self.trace.wait(moved, f"the page to scroll to {label!r}", timeout)
+        raise AssertionError(f"could not scroll to {label!r}")
+
+    def press(self, label: str, timeout: float = 30.0, kind: str = "") -> None:
+        control = self.reveal(label, timeout, kind)
         left, top = self.origin()
         x = left + (control.box[0] + control.box[2]) / 2
         y = top + (control.box[1] + control.box[3]) / 2

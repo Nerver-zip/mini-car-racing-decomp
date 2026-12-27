@@ -41,9 +41,9 @@ int main() {
         info.starts_with("{\"component\":\"game\"") && info.ends_with("\"}}") &&
             info.find("\"profile_schema\":1") != std::string::npos &&
             info.find(
-                "\"features\":[\"gamepad\",\"steering\",\"pedals\",\"vibration\",\"hd-rendering\","
+                "\"features\":[\"gamepad\",\"steering\",\"pedals\",\"vibration\",\"graphics\",\"hd-rendering\","
                 "\"widescreen\",\"enhanced-textures\",\"texture-filtering\","
-                "\"championship-tour\",\"driver-stats\",\"shortcut-warning\",\"experimental-"
+                "\"custom-modes\",\"championship-tour\",\"driver-stats\",\"shortcut-warning\",\"experimental-"
                 "league\",\"classic-progress\",\"assets-championship-tour-1\","
                 "\"optional-assets-experimental-league-1\","
                 "\"optional-assets-experimental-league-hd-1\"]") !=

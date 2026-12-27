@@ -17,13 +17,14 @@ sharper artwork. **Classic always keeps the original 640x480 picture.** None of
 these settings changes how cars drive, how opponents think, or what counts in a
 race or a save.
 
-Open **Experience > Graphics and artwork** in the [launcher](LAUNCHER.md).
+Open **Experience > Graphics and artwork** in the [launcher](LAUNCHER.md). The button is part of
+**Enhanced graphics**, the main switch for everything here.
 
 ## Choosing a look
 
 | Look | What you see |
 | --- | --- |
-| **Original look** | The original picture and artwork, with your other Enhanced features |
+| **Original look** | The original picture and artwork, with your other Enhanced features. The same as **Enhanced graphics** off |
 | **Sharp** | Every pixel of your screen, wide on a wide screen, original artwork |
 | **Full** (default) | The same with enhanced artwork, where it has been made |
 

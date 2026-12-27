@@ -24,7 +24,7 @@ later, both choices run the same game. The launcher remembers your choice.
 | Progress | Your existing drivers, records and Championships | Separate drivers, records and Championships |
 | Picture | The original 640x480 picture | [Sharper and wider](GRAPHICS.md), or the original look |
 | Campaign | The original Championship | The original Championship and the [World Tour](WORLD-TOUR.md) |
-| Time Trial | The original's 35 courses | The same, and [Off the Road](EXPERIMENTAL-LEAGUE.md) where its package is built |
+| Time Trial | The original's 35 courses | The same, and the 21 tracks of [Off the Road](EXPERIMENTAL-LEAGUE.md), an optional download |
 | Statistics | None | [Career and personal bests](DRIVER-STATISTICS.md) of each driver |
 | Shortcuts that do not count | You are not told | [*Illegal Shortcut! Go Back!*](SHORTCUT-WARNING.md) on the screen |
 | Keyboard and mouse | Original game controls | Same controls |
@@ -35,6 +35,29 @@ later, both choices run the same game. The launcher remembers your choice.
 a save or starts a new Championship in the other experience. On your first
 Enhanced run, create a driver. You can accept the supplied name with the
 controller or use a keyboard to type a different name.
+
+## Choosing what you want
+
+Select **Enhanced** to see its options; with **Classic** selected, the page compares the two. The features
+come in three categories. Each has a main switch, and shows its options while it is on.
+
+| Category | Options |
+| --- | --- |
+| **Custom modes** | [World Tour](WORLD-TOUR.md) and [Off the Road](EXPERIMENTAL-LEAGUE.md) |
+| **Enhanced graphics** | High resolution, widescreen, enhanced textures and texture filtering, see the [graphics guide](GRAPHICS.md) |
+| **Gamepad support** | Steering, throttle and brake, vibration, see [Tuning the controls](#tuning-the-controls) |
+
+[Driver Statistics](DRIVER-STATISTICS.md) and the [shortcut warning](SHORTCUT-WARNING.md) have a switch each.
+A category that is off stays off when an update adds something to it, and its options stay as you left
+them for when you switch it on again.
+
+### The original game with a better picture
+
+1. Under **Experience** select **Enhanced**, and switch **Custom modes** off.
+2. Select **Share Classic** if you want to go on with your Classic drivers, records and Championships.
+
+The menus then offer the original's modes and courses and nothing else. Everything you did in the new modes
+is still there when you switch them on again.
 
 ## Playing with one controller
 

@@ -88,6 +88,14 @@ keys and the installed list. The game calculates the result from its own
 build and takes one snapshot at startup. Device absence never changes the
 saved preferences.
 
+A prerequisite is also a category in the launcher: `custom-modes` for everything
+that adds something to play, `graphics` for the picture and `gamepad` for
+controllers. Its options are shown while it is on. New features start on, so
+without such a switch a player who wants the original modes would have to
+switch off every later one. The graphics features and the World Tour were
+released before their categories. Their definitions say so
+(`older_than_dependency`), and a game without the category keeps them.
+
 The launcher writes `enhancements.json` durably. Schema 1 accepts missing
 fields, uses named keys and retains unknown feature choices on edits. Future
 incompatible versions are read-only. Decode calibration and bindings with
@@ -171,7 +179,8 @@ are the boundaries other work must keep:
 
 1. Give the feature an enum value before `Feature::count` and one
    `feature_definitions` entry. Choose a stable, unique lowercase key.
-   Place any prerequisite earlier. Keep existing keys stable across UI
+   Place any prerequisite earlier. It is the category that shows the feature:
+   a new mode or track depends on `custom_modes`. Keep existing keys stable across UI
    renames. Decide whether an existing Enhanced user should get it by default.
 2. Register only capabilities the build implements. The build-info feature
    list and launcher switches come from these entries. Check availability

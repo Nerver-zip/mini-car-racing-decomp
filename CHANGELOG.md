@@ -51,6 +51,11 @@ or shares your Classic progress if you choose.
   drivers has done, alone and over the LAN: places, wins, cars destroyed and lost, weapons, money,
   cars, all 40 tracks and 11 Fun tracks, and personal bests with car, mode and day. Counting
   starts with this version. Records you already hold are taken over.
+- **Enhanced features in categories** under Experience: *Custom modes*, *Enhanced graphics* and *Gamepad
+  support*. Each has one main switch, and shows its options while it is on. Switch *Custom modes* off to play
+  the original game, its modes and its tracks, with high resolution, sharper artwork and controllers.
+  Choose *Share Classic* as well to do so with your Classic drivers. Your options and everything you
+  did in the new modes are kept. With Classic selected, the page compares the two instead.
 - **Shortcut warning** in Enhanced: *Illegal Shortcut! Go Back!* appears when you take a
   shortcut that does not count, in every race and Time Trial. Before, your place just
   got worse without a word. It changes no rule. Switch it off under Experience.

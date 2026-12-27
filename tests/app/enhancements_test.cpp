@@ -20,12 +20,22 @@ FeatureSet mask(unsigned bits) {
     return result;
 }
 
-// The controller features need the first one. Graphics stand alone.
-unsigned possible(unsigned bits) { return bits & 1U ? bits : bits & ~15U; }
+constexpr unsigned gamepad = 1U, graphics = 1U << 4U, custom = 1U << 9U, tour = 1U << 10U,
+                   league = 1U << 13U;
+constexpr unsigned gamepad_options = 7U << 1U, graphics_options = 15U << 5U;
 
-// Nothing depends on the last three features. The last two have the opposite
-// state of an earlier one here, so that nine bits are enough for all eleven.
-unsigned with_last(unsigned bits) { return bits | (~bits & 256U) << 1U | (~bits & 128U) << 3U; }
+// The options of a category need its main switch. The graphics options and the
+// World Tour are older than theirs, so a game without the switch can have them.
+unsigned possible(unsigned bits, unsigned support) {
+    if (!(bits & gamepad)) bits &= ~gamepad_options;
+    if (!(bits & graphics) && support & graphics) bits &= ~graphics_options;
+    if (!(bits & custom)) bits &= support & custom ? ~(tour | league) : ~league;
+    return bits;
+}
+
+// The last five features have the opposite state of the graphics features
+// here, so that nine bits are enough for all fourteen.
+unsigned with_last(unsigned bits) { return bits | (~bits & (graphics | graphics_options)) << 5U; }
 
 void matrix() {
     // Exercise imported subsets, including impossible requests (a child
@@ -46,21 +56,22 @@ void matrix() {
                 const unsigned common = choices & support;
                 const bool enhanced = mode == Experience::enhanced;
                 const bool enabled = enhanced && (common & 1);
+                const unsigned effective = enhanced ? possible(common, support) : 0;
                 const auto available = compatible_features(supported_features(), mask(support));
-                assert(available == mask(possible(support)));
+                assert(available == mask(possible(support, support)));
                 assert(compatible_features(mask(choices), available) ==
-                       mask(possible(common)));
+                       mask(possible(common, support)));
                 assert(runtime.experience == mode);
-                assert(runtime.effective == mask(enhanced ? possible(common) : 0));
+                assert(runtime.effective == mask(effective));
                 assert(runtime.vibration_strength == (enabled && (common & 8) ? 80 : 0));
                 if (enabled)
                     assert(runtime.players == settings.players);
-                const auto &graphics = runtime.graphics;
-                assert(graphics.native == (enhanced && (common & 16)));
-                assert(graphics.wide == (enhanced && (common & 32)));
-                assert(graphics.art == (enhanced && (common & 64)));
-                assert(graphics.filtered == (enhanced && (common & 128)));
-                assert(graphics.any() == (enhanced && (common & 0xf0)));
+                const auto &picture = runtime.graphics;
+                assert(picture.native == ((effective & 32) != 0));
+                assert(picture.wide == ((effective & 64) != 0));
+                assert(picture.art == ((effective & 128) != 0));
+                assert(picture.filtered == ((effective & 256) != 0));
+                assert(picture.any() == ((effective & graphics_options) != 0));
                 assert(file.settings == settings);
             }
         }
@@ -69,12 +80,56 @@ void matrix() {
     assert(resolve_enhancements(settings).effective == FeatureSet{});
     settings.experience = Experience::enhanced;
     settings.requested[Feature::gamepad] = false;
-    assert(resolve_enhancements(settings).effective == mask(0xff0));
+    assert(resolve_enhancements(settings).effective == mask(0x3ff0));
     settings.requested[Feature::gamepad] = true;
     const auto frozen = resolve_enhancements(settings);
     settings.requested = {};
     assert(frozen.effective == supported_features());
     assert(resolve_enhancements(settings).effective == FeatureSet{});
+}
+
+FeatureSet without(Feature category) {
+    auto result = supported_features();
+    // Every definition, so that an option added later is covered as well.
+    for (const auto &feature : feature_definitions)
+        if (feature.id == category || feature.dependency == category) result[feature.id] = false;
+    return result;
+}
+
+void categories() {
+    // The original game with a better picture: everything but the new modes.
+    auto file = parse_enhancements(
+        R"({"experience":"enhanced","features":{"custom-modes":false}})");
+    assert(file.problem.empty());
+    auto runtime = resolve_enhancements(file.settings);
+    assert(runtime.effective == without(Feature::custom_modes) && runtime.graphics.native &&
+           runtime.graphics.art && !runtime.effective[Feature::championship_tour] &&
+           !runtime.effective[Feature::experimental_league]);
+    // The new modes with the original picture.
+    file.settings.requested[Feature::graphics] = false;
+    file.settings.requested[Feature::custom_modes] = true;
+    runtime = resolve_enhancements(file.settings);
+    assert(runtime.effective == without(Feature::graphics) && !runtime.graphics.any());
+    // Each option keeps its own choice for when the category comes back.
+    file.settings.requested[Feature::widescreen] = false;
+    file.settings.requested[Feature::graphics] = true;
+    runtime = resolve_enhancements(file.settings);
+    assert(runtime.graphics.native && runtime.graphics.art && !runtime.graphics.wide);
+    // Settings from before the categories mean what they meant.
+    const auto older = parse_enhancements(
+        R"({"experience":"enhanced","features":{"widescreen":false,"championship-tour":true}})");
+    runtime = resolve_enhancements(older.settings);
+    assert(!runtime.graphics.wide && runtime.graphics.native &&
+           runtime.effective[Feature::championship_tour]);
+    // The launcher shows a beta that knows no such categories as it is, whatever
+    // they are set to: that game does not read them.
+    auto beta = supported_features();
+    beta[Feature::graphics] = beta[Feature::custom_modes] = beta[Feature::experimental_league] =
+        false;
+    assert(compatible_features(supported_features(), beta) == beta);
+    auto off = supported_features();
+    off[Feature::graphics] = off[Feature::custom_modes] = false;
+    assert(compatible_features(off, beta) == beta);
 }
 
 void configuration(const fs::path &dir) {
@@ -206,7 +261,7 @@ void progress(const fs::path &dir) {
         save_enhancements(dir, preferences);
         const auto current = resolve_enhancements(load_enhancements(dir).settings);
         assert(current.experience == experience &&
-               current.effective == mask(experience == Experience::enhanced ? 0xff0 : 0));
+               current.effective == mask(experience == Experience::enhanced ? 0x3ff0 : 0));
         const bool first = experience == Experience::classic;
         const auto file = read_frontend_profile(game_profile(dir, current.experience));
         assert(file && file->bytes() == (first ? before : second));
@@ -278,6 +333,7 @@ int main() {
                      ("mcr-enhancements-" + std::to_string(mcr::platform::process_id()));
     assert(fs::create_directory(dir));
     matrix();
+    categories();
     configuration(dir);
     progress(dir);
     save_choice(dir);
