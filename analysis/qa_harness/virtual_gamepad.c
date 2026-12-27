@@ -19,11 +19,16 @@ struct Pad {
     int slot;
     SDL_JoystickID id;
     SDL_Joystick *stick;
+    bool initialized;
+    bool buttons[SDL_GAMEPAD_BUTTON_COUNT];
+    Sint16 axes[SDL_GAMEPAD_AXIS_COUNT];
 };
 
 static struct Pad pads[max_pads];
 static int commands = -1, report = -1;
 static const char *program;
+static bool ready;
+static bool restore[max_pads];
 
 static bool SDLCALL rumble(void *data, Uint16 low, Uint16 high) {
     struct Pad *pad = data;
@@ -55,9 +60,16 @@ static void connect_pad(int slot) {
     pad->stick = SDL_OpenJoystick(pad->id);
     if (!pad->stick)
         return;
-    // At the virtual joystick API a released trigger is the minimum.
-    SDL_SetJoystickVirtualAxis(pad->stick, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, SDL_JOYSTICK_AXIS_MIN);
-    SDL_SetJoystickVirtualAxis(pad->stick, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, SDL_JOYSTICK_AXIS_MIN);
+    // Keep physical state through subsystem restarts, including held buttons.
+    if (!pad->initialized) {
+        pad->axes[SDL_GAMEPAD_AXIS_LEFT_TRIGGER] = SDL_JOYSTICK_AXIS_MIN;
+        pad->axes[SDL_GAMEPAD_AXIS_RIGHT_TRIGGER] = SDL_JOYSTICK_AXIS_MIN;
+        pad->initialized = true;
+    }
+    for (int i = 0; i < SDL_GAMEPAD_AXIS_COUNT; ++i)
+        SDL_SetJoystickVirtualAxis(pad->stick, i, pad->axes[i]);
+    for (int i = 0; i < SDL_GAMEPAD_BUTTON_COUNT; ++i)
+        SDL_SetJoystickVirtualButton(pad->stick, i, pad->buttons[i]);
     if (report >= 0)
         dprintf(report, "%s connected %d %u\n", program, slot, pad->id);
 }
@@ -83,10 +95,16 @@ static void setup(void) {
 }
 
 static void next_command(void) {
-    static bool ready;
     if (!ready && SDL_WasInit(SDL_INIT_GAMEPAD)) {
         ready = true;
-        setup();
+        if (commands < 0) {
+            setup();
+        } else {
+            for (int i = 0; i < max_pads; ++i) {
+                if (restore[i]) connect_pad(i);
+                restore[i] = false;
+            }
+        }
     }
     if (commands < 0)
         return;
@@ -116,16 +134,42 @@ static void next_command(void) {
             SDL_CloseJoystick(pad->stick);
             SDL_DetachVirtualJoystick(pad->id);
             pad->stick = NULL;
+            pad->initialized = false;
+            memset(pad->buttons, 0, sizeof(pad->buttons));
+            memset(pad->axes, 0, sizeof(pad->axes));
             if (report >= 0)
                 dprintf(report, "%s disconnected %d\n", program, slot);
         } else if (fields == 4 && pad->stick) {
-            if (op == 'B')
-                SDL_SetJoystickVirtualButton(pad->stick, index, value != 0);
-            if (op == 'A' && value >= -32768 && value <= 32767)
-                SDL_SetJoystickVirtualAxis(pad->stick, index, (Sint16)value);
+            if (op == 'B' && index >= 0 && index < SDL_GAMEPAD_BUTTON_COUNT) {
+                pad->buttons[index] = value != 0;
+                SDL_SetJoystickVirtualButton(pad->stick, index, pad->buttons[index]);
+            }
+            if (op == 'A' && index >= 0 && index < SDL_GAMEPAD_AXIS_COUNT &&
+                value >= -32768 && value <= 32767) {
+                pad->axes[index] = (Sint16)value;
+                SDL_SetJoystickVirtualAxis(pad->stick, index, pad->axes[index]);
+            }
         }
         return;
     }
+}
+
+void SDL_QuitSubSystem(SDL_InitFlags flags) {
+    static void (*quit)(SDL_InitFlags);
+    if (!quit)
+        quit = (void (*)(SDL_InitFlags))dlsym(RTLD_NEXT, "SDL_QuitSubSystem");
+    if (ready && (flags & (SDL_INIT_GAMEPAD | SDL_INIT_JOYSTICK))) {
+        for (int i = 0; i < max_pads; ++i) {
+            restore[i] = pads[i].stick != NULL;
+            if (pads[i].stick) {
+                SDL_CloseJoystick(pads[i].stick);
+                SDL_DetachVirtualJoystick(pads[i].id);
+                pads[i].stick = NULL;
+            }
+        }
+        ready = false;
+    }
+    quit(flags);
 }
 
 bool SDL_PollEvent(SDL_Event *event) {

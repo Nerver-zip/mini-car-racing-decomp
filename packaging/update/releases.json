@@ -1,6 +1,34 @@
 {
   "releases": [
     {
+      "package": "launcher-0.4.0-beta.5-windows-x86_64.zip",
+      "channel": "experimental",
+      "date": "2026-12-26",
+      "notes": "launcher: keep the menu entry of another installation; world-tour: make World Tour a campaign of its own; world-tour: arm every opponent and start races sooner.",
+      "notes_url": "https://github.com/Nerver-zip/mini-car-racing-decomp/releases/tag/v0.4.0-beta.5"
+    },
+    {
+      "package": "launcher-0.4.0-beta.5-linux-x86_64.zip",
+      "channel": "experimental",
+      "date": "2026-12-26",
+      "notes": "launcher: keep the menu entry of another installation; world-tour: make World Tour a campaign of its own; world-tour: arm every opponent and start races sooner.",
+      "notes_url": "https://github.com/Nerver-zip/mini-car-racing-decomp/releases/tag/v0.4.0-beta.5"
+    },
+    {
+      "package": "game-0.4.0-beta.5-windows-x86_64.zip",
+      "channel": "experimental",
+      "date": "2026-12-26",
+      "notes": "launcher: keep the menu entry of another installation; world-tour: make World Tour a campaign of its own; world-tour: arm every opponent and start races sooner.",
+      "notes_url": "https://github.com/Nerver-zip/mini-car-racing-decomp/releases/tag/v0.4.0-beta.5"
+    },
+    {
+      "package": "game-0.4.0-beta.5-linux-x86_64.zip",
+      "channel": "experimental",
+      "date": "2026-12-26",
+      "notes": "launcher: keep the menu entry of another installation; world-tour: make World Tour a campaign of its own; world-tour: arm every opponent and start races sooner.",
+      "notes_url": "https://github.com/Nerver-zip/mini-car-racing-decomp/releases/tag/v0.4.0-beta.5"
+    },
+    {
       "package": "launcher-0.4.0-beta.4-windows-x86_64.zip",
       "channel": "experimental",
       "date": "2026-12-24",
