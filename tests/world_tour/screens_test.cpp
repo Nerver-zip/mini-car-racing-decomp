@@ -3,9 +3,11 @@
 // arrow keys at every stage of the campaign.
 #include "check.hpp"
 #include "extra_league.hpp"
+#include "mcr/app/experimental_league.hpp"
 #include "mcr/app/frontend_compose.hpp"
 #include "mcr/app/frontend_controls.hpp"
 #include "mcr/app/frontend_tour.hpp"
+#include "mcr/app/mode_menu.hpp"
 #include "mcr/app/tour_art.hpp"
 #include "mcr/app/tour_layout.hpp"
 #include "mcr/render/frontend_course_preview.hpp"
@@ -18,6 +20,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -328,7 +331,197 @@ void course_map() {
     CHECK(small == before);
 }
 
-// The setup screen of the original only changes while the World Tour is on.
+// The keys of Single Player: up and down always change the mode, right and
+// Enter lead to its buttons, and every control is reached.
+void mode_keys(const FrontendNavigationState &start) {
+    const auto first = frontend_controls(start);
+    const int focus = frontend_default_focus(start, first);
+    CHECK(first.at(static_cast<std::size_t>(focus)).action == frontend_mode_start(start));
+    struct Place {
+        FrontendNavigationState state;
+        int focus;
+    };
+    std::set<std::pair<SinglePlayerMode, int>> seen;
+    std::vector<Place> open{{start, focus}};
+    while (!open.empty()) {
+        const auto place = std::move(open.back());
+        open.pop_back();
+        const auto controls = frontend_controls(place.state);
+        const auto mode = frontend_mode(place.state);
+        CHECK(place.focus >= 0 && place.focus < static_cast<int>(controls.size()));
+        if (!seen.insert({mode, place.focus}).second) continue;
+        const auto widgets = frontend_widgets(place.state, controls, place.focus);
+        CHECK(std::ranges::count(widgets, true, &FrontendWidget::selected) == 1);
+        CHECK(widgets.at(1U + static_cast<std::size_t>(mode)).selected);
+        for (const auto key :
+             {FrontendKey::left, FrontendKey::right, FrontendKey::up, FrontendKey::down}) {
+            auto next = place;
+            const auto step = step_frontend_modes(place.state, controls, place.focus, key);
+            next.focus = step.focused;
+            CHECK(!step.action || key == FrontendKey::up || key == FrontendKey::down);
+            if (step.action)
+                CHECK(apply_frontend_action(next.state, *step.action).status ==
+                          FrontendTransitionStatus::selection_updated &&
+                      frontend_mode(next.state) != mode);
+            open.push_back(std::move(next));
+        }
+    }
+    auto state = start;
+    for (int i = 0; i < static_cast<int>(SinglePlayerMode::count); ++i) {
+        const auto mode = static_cast<SinglePlayerMode>(i);
+        (void)apply_frontend_action(state, frontend_mode_choice(state, mode));
+        CHECK(frontend_mode(state) == mode);
+        const auto controls = frontend_controls(state);
+        CHECK(controls.size() == (frontend_can_continue(state, mode) ? 7U : 6U));
+        for (std::size_t c = 0; c < controls.size(); ++c) {
+            // The emblem is above the first mode, and Cancel below the last.
+            const bool cancel = controls[c].action == A::cancel_single_player_setup;
+            const auto from = c == 0   ? SinglePlayerMode::championship
+                              : cancel ? SinglePlayerMode::time_trial
+                              : c <= static_cast<std::size_t>(SinglePlayerMode::count)
+                                  ? static_cast<SinglePlayerMode>(c - 1U)
+                                  : mode;
+            CHECK(controls[c].enabled && seen.contains({from, static_cast<int>(c)}));
+            for (std::size_t other = c + 1U; other < controls.size(); ++other)
+                CHECK(!overlap(controls[c].bounds, controls[other].bounds));
+            auto copy = state;
+            const auto done = apply_frontend_action(copy, controls[c].action).status;
+            CHECK(done == FrontendTransitionStatus::transitioned ||
+                  done == FrontendTransitionStatus::selection_updated);
+        }
+    }
+}
+
+// With the World Tour, Single Player asks for the mode first.
+void modes() {
+    const auto label = [](const FrontendNavigationState &state, std::size_t control) {
+        const auto controls = frontend_controls(state);
+        return control < controls.size() ? controls[control].label : std::string{};
+    };
+    const auto begin = [](FrontendNavigationState state, SinglePlayerMode mode, A button) {
+        (void)apply_frontend_action(state, frontend_mode_choice(state, mode));
+        (void)apply_frontend_action(state, button);
+        return state;
+    };
+    using M = SinglePlayerMode;
+    FrontendNavigationState fresh;
+    fresh.driver_names[0] = "Alpha";
+    fresh.tour.enabled = true;
+    fresh.tour.places = places;
+    fresh.screen = S::driver_picker;
+    CHECK(apply_frontend_action(fresh, A::confirm_selected_driver).to == S::single_player_setup);
+    mode_keys(fresh);
+    CHECK(frontend_mode(fresh) == M::championship && label(fresh, 5) == "New Championship");
+    // Without a saved game nothing goes on, and nothing is asked.
+    auto refused = fresh;
+    CHECK(apply_frontend_action(refused, A::continue_single_player).status ==
+          FrontendTransitionStatus::ignored);
+    for (const auto mode : {M::championship, M::tour})
+        CHECK(begin(fresh, mode, A::start_new_single_player).screen == S::championship_options);
+    CHECK(begin(fresh, M::time_trial, A::confirm_single_player_setup).screen == S::vehicle_selector);
+
+    auto saved = at_stage(content(), 12, S::driver_picker);
+    saved.tour.session = TourSession::none;
+    auto &championship = saved.saved_championships[0];
+    championship.present = championship.usable = true;
+    championship.league = 2;
+    championship.credits = 18250;
+    championship.loadout.model = 1;
+    CHECK(apply_frontend_action(saved, A::confirm_selected_driver).to == S::single_player_setup);
+    mode_keys(saved);
+    CHECK(frontend_mode(saved) == M::tour && label(saved, 5) == "Continue" &&
+          label(saved, 6) == "New World Tour");
+    CHECK(begin(saved, M::tour, A::continue_single_player).screen == S::tour_map);
+    const auto loaded = begin(saved, M::championship, A::continue_single_player);
+    CHECK(loaded.screen == S::championship_menu && loaded.championship_league == 2 &&
+          loaded.championship_credits == 18250);
+    // Starting over asks. "No" leads back to the same mode, where Continue
+    // still means the saved game.
+    for (const auto mode : {M::championship, M::tour}) {
+        auto asked = begin(saved, mode, A::start_new_single_player);
+        CHECK(asked.screen == S::savegame_lost_confirmation);
+        CHECK(apply_frontend_action(asked, A::confirm_prompt_no).to == S::single_player_setup);
+        CHECK(frontend_mode(asked) == mode && frontend_can_continue(asked, mode));
+        mode_keys(asked);
+        (void)apply_frontend_action(asked, frontend_mode_start(asked));
+        CHECK(asked.screen == (mode == M::tour ? S::tour_map : S::championship_menu));
+    }
+    // A save that cannot be read is no reason to go on, but still asks.
+    saved.saved_championships[0].usable = false;
+    (void)apply_frontend_action(saved, frontend_mode_choice(saved, M::championship));
+    CHECK(label(saved, 5) == "New Championship" && label(saved, 6).empty());
+    CHECK(begin(saved, M::championship, A::start_new_single_player).screen ==
+          S::savegame_lost_confirmation);
+}
+
+// The words on the card of a mode and in the line at the bottom, and that all of
+// them fit. The font is as wide as the original's on average.
+void mode_texts() {
+    mcr::formats::SystemFont font;
+    font.line_height = 14;
+    for (auto &glyph : font.glyphs) glyph.width = 7;
+    FrontendComposeAssets assets;
+    assets.font = &font;
+    // Without its art a button has no caption either.
+    const std::vector<std::uint16_t> metal(mcr::render::frontend_button_art_pixels, 0x7befU);
+    assets.widgets.button = assets.widgets.button_focused = metal;
+    using M = SinglePlayerMode;
+    const auto texts = [&](FrontendNavigationState state, M mode, std::size_t button) {
+        (void)apply_frontend_action(state, frontend_mode_choice(state, mode));
+        const auto controls = frontend_controls(state);
+        mcr::render::FrontendCanvas canvas;
+        canvas.record(true);
+        compose_frontend_screen(canvas, assets, state,
+                                frontend_widgets(state, controls, static_cast<int>(button)));
+        std::set<std::string> result;
+        for (const auto &step : canvas.steps()) {
+            if (step.kind != mcr::render::FrontendStep::Kind::text) continue;
+            const int end = step.to.x + 7 * static_cast<int>(step.text.size());
+            const bool card = step.to.x >= mode_panel.x && step.to.y > mode_picture.y &&
+                              step.to.y < mode_panel.y + mode_panel.height;
+            CHECK(step.to.x >= 0 && end <= (card ? mode_panel.x + mode_panel.width - 5 : 640));
+            result.insert(step.text);
+        }
+        return result;
+    };
+    auto state = at_stage(content(), 12, S::single_player_setup);
+    const auto saved = texts(state, M::tour, 5);
+    CHECK(saved.contains("12/40") && saved.contains("League C") && saved.contains("Continue"));
+    CHECK(saved.contains("Next: League C, " + content().leagues[2].worlds[2].name + "."));
+    CHECK(texts(state, M::tour, 6).contains(
+        "Starts over in League A. The game asks before your save is lost."));
+    CHECK(texts(state, M::tour, 4).contains("Back to the main menu."));
+    CHECK(texts(state, M::tour, 0).contains("Change your emblem and the paint of your car."));
+    const auto fresh = texts(state, M::championship, 5);
+    CHECK(fresh.contains("Rivals") && fresh.contains("11500") && fresh.contains("New Championship"));
+    CHECK(fresh.contains("Choose the difficulty, then buy your first car."));
+    auto &championship = state.saved_championships[0];
+    championship.present = championship.usable = true;
+    championship.league = 7;
+    championship.difficulty = ChampionshipDifficulty::hard;
+    championship.credits = 4925;
+    const auto loaded = texts(state, M::championship, 5);
+    CHECK(loaded.contains("Hard") && loaded.contains("4925") && loaded.contains("Next: Moon."));
+    state.course_record_ticks[3] = 5000;
+    const auto alone = texts(state, M::time_trial, 5);
+    CHECK(alone.contains("1/35") && alone.contains("Laps") && alone.contains("1"));
+    auto package = std::make_shared<ExperimentalLeague>();
+    package->name = "Off the Road";
+    package->tracks.resize(21);
+    state.experimental.league = package;
+    state.experimental.records.resize(21);
+    state.experimental.records[20].ticks = 7000;
+    const auto trial = texts(state, M::time_trial, 5);
+    CHECK(trial.contains("Off the Road") && trial.contains("21") && trial.contains("2/56"));
+    state.driver_names[0] = "WWWWWWWWWWWWWWWW";
+    CHECK(texts(state, M::time_trial, 5).contains("WWWWWWWWWWW..."));
+    state.tour.places.reset();
+    CHECK(texts(state, M::tour, 5).contains("World Tour is not installed! See the launcher!"));
+    const auto done = texts(at_stage(content(), 40, S::single_player_setup), M::tour, 5);
+    CHECK(done.contains("Completed") && done.contains("World Tour completed! Every world stays open."));
+}
+
+// The setup screen of the original stays as it was without the World Tour.
 void setup() {
     FrontendNavigationState state;
     state.driver_names[0] = "Alpha";
@@ -344,15 +537,8 @@ void setup() {
     CHECK(apply_frontend_action(state, A::select_new_tour).status !=
           FrontendTransitionStatus::selection_updated);
     CHECK(state.single_player_choice != SinglePlayerChoice::new_tour);
-    state.tour.enabled = true;
-    CHECK(labels().size() == original.size() + 2U);
-    const auto controls = frontend_controls(state);
-    for (std::size_t i = 0; i < controls.size(); ++i)
-        for (std::size_t j = i + 1U; j < controls.size(); ++j)
-            CHECK(!overlap(controls[i].bounds, controls[j].bounds));
-    const auto resume = std::ranges::find(controls, A::select_continue_tour,
-                                          &FrontendControl::action);
-    CHECK(resume != controls.end() && !resume->enabled);
+    for (const auto action : {A::continue_single_player, A::start_new_single_player})
+        CHECK(apply_frontend_action(state, action).status == FrontendTransitionStatus::not_modelled);
 }
 
 // Composing must not fail without art, without a campaign or without a result.
@@ -397,6 +583,8 @@ void compose() {
     CHECK(picture(map) == road);
     FrontendNavigationState none;
     none.tour.enabled = true;
+    none.screen = S::single_player_setup;
+    (void)picture(none);
     for (const auto screen : screens) {
         none.screen = screen;
         (void)picture(none);
@@ -422,6 +610,8 @@ int main(int argc, char **argv) {
         results();
         course_map();
         setup();
+        modes();
+        mode_texts();
         compose();
     });
 }

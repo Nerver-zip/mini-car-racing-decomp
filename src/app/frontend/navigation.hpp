@@ -63,6 +63,7 @@ class Navigation {
 
     // setup_actions.cpp
     FrontendTransitionResult single_player_setup();
+    FrontendTransitionResult begin_single_player();
     FrontendTransitionResult championship_options();
     FrontendTransitionResult savegame_lost_confirmation();
 

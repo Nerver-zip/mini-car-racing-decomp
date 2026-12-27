@@ -5,6 +5,7 @@
 #include "mcr/app/experimental_league.hpp"
 #include "mcr/app/frontend_compose.hpp"
 #include "mcr/app/frontend_tour.hpp"
+#include "mcr/app/mode_menu.hpp"
 #include "mcr/app/stats_view.hpp"
 #include "mcr/render/frontend_canvas.hpp"
 #include "mcr/render/frontend_course_preview.hpp"
@@ -93,7 +94,7 @@ namespace {
     case FrontendScreen::network_lobby: return 21U; // DAT 147.
     case FrontendScreen::network_status_panel:
         return 22U; // DAT 150.
-    case FrontendScreen::single_player_setup: return 5U;
+    case FrontendScreen::single_player_setup: return frontend_mode_menu(state) ? 3U : 5U;
     case FrontendScreen::split_screen: return 6U;
     case FrontendScreen::course_selector: return 7U;
     case FrontendScreen::championship_menu: return 8U;
@@ -392,6 +393,29 @@ void Menu::update_course(const FrontendNavigationState &visible) {
     }
 }
 
+// Every mode has one of the pictures that the menus show anyway.
+void Menu::update_modes(const FrontendNavigationState &visible,
+                        FrontendComposeAssets &assets) const {
+    const auto show = [&](render::FrontendRect part, std::span<const std::uint16_t> picture) {
+        assets.mode_picture = picture;
+        assets.mode_picture_part = part;
+    };
+    constexpr int width = mode_picture.width, height = mode_picture.height;
+    assets.course_page = media.scenes[7].rgb565; // DAT 148
+    switch (frontend_mode(visible)) {
+    case SinglePlayerMode::tour:
+        // The Earth and the Moon, else the sunset of a new league (DAT 154).
+        if (media.tour_pictures.empty()) show({150, 90, width, height}, media.scenes[20].rgb565);
+        else show({8, 12, width, height}, media.tour_pictures[0]);
+        break;
+    // A car on its own (DAT 142), and the full grid (DAT 150).
+    case SinglePlayerMode::time_trial:
+        show({140, 150, width, height}, media.scenes[2].rgb565);
+        break;
+    default: show({70, 158, width, height}, media.scenes[22].rgb565); break;
+    }
+}
+
 void Menu::draw_slide(const FrontendComposeAssets &assets,
                       const std::vector<FrontendControl> &controls) {
     slide_pending = false;
@@ -472,6 +496,8 @@ void Menu::draw() {
         visible.screen == FrontendScreen::tour_result ||
         visible.screen == FrontendScreen::tour_league_completed)
         update_tour(visible, assets, capture_sequence || capture_requested);
+    if (visible.screen == FrontendScreen::single_player_setup && frontend_mode_menu(visible))
+        update_modes(visible, assets);
     if (visible.screen == FrontendScreen::network_race_panel && !race_background.empty())
         assets.scene = race_background;
     assets.course_preview = course_preview_pixels;

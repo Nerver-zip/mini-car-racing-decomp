@@ -18,17 +18,31 @@ The original Championship is still there, unchanged, with its own save.
 ## Start
 
 1. In the launcher, choose **Enhanced**. **World Tour** is on by default.
-2. In the game, choose **Single player** and your driver, then **New World Tour**
-   and **Ok**.
+2. In the game, choose **Single Player** and your driver. On the left, choose
+   **World Tour**, and on the right **New World Tour**.
 3. Choose the difficulty and buy your first car.
 
-Next time, choose **Continue World Tour**. Each driver has one World Tour. A new one
-replaces the old one only after you have bought its first car.
+Next time, World Tour is already chosen, with your league, worlds and credits:
+**Continue** goes on. Each driver has one World Tour. A new one replaces the old one only
+after you have bought its first car.
 
 If the game says **World Tour is not installed**, its pictures are missing. They are a
 download of 4 MB of their own: open **Versions** in the launcher, look for updates and
 install **Championship Tour**, the name under which they were published. Your progress
 is not affected.
+
+### The Single Player screen
+
+While World Tour is on, Single Player asks for the mode first: **Championship**, **World
+Tour** or **Time Trial**. The right side shows what you have reached in it, and only the
+buttons that it offers. With a saved game that is **Continue** and a new game, else only the
+new game. Starting over asks before a save is lost.
+
+With the keyboard or a controller, up and down change the mode, and Enter or the confirm
+button goes on. Left leads to the modes, the emblem and **Cancel**.
+
+The game modes work as before. Without World Tour, and in Classic, you see the screen of
+the original.
 
 ## Leagues and worlds
 
@@ -120,8 +134,8 @@ The game saves after every race and every purchase, in `WorldTour.json` beside t
 profile that Enhanced uses. **Share Classic** shares it too, and the launcher includes it
 in its backups.
 
-Switching **World Tour** or **Custom modes** off under **Experience** removes the two choices from the menu and
-touches nothing else. If the file is damaged, the game keeps it under another name.
+Switching **World Tour** or **Custom modes** off under **Experience** brings the original's Single
+Player screen back and touches nothing else. If the file is damaged, the game keeps it under another name.
 
 ## Not included
 

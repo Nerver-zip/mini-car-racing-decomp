@@ -186,6 +186,9 @@ enum class FrontendAction : std::uint8_t {
     // World Tour.
     select_new_tour,
     select_continue_tour,
+    // The buttons of the chosen mode (mode_menu.hpp).
+    continue_single_player,
+    start_new_single_player,
     tour_start,
     tour_continue,
     tour_open_map,

@@ -117,7 +117,7 @@ def worker(out):
             settings.parent.mkdir(parents=True, exist_ok=True)
             settings.write_text(json.dumps({"schema": 1, "experience": "enhanced", "features": {
                 name: False for name in ("hd-rendering", "widescreen", "enhanced-textures",
-                                         "texture-filtering")}}))
+                                         "texture-filtering", "championship-tour")}}))
     if spec.get("ending"):
         options["MCR_FRONTEND_INTRO_LOG"] = str(out / "ending.log")
     if spec.get("fast"):
@@ -137,11 +137,13 @@ def worker(out):
     if spec.get("gamepad"):
         if spec.get("analog") == "off":
             # Digital controller settings for this player; the game reads
-            # the same preference file the launcher writes.
+            # the same preference file the launcher writes. The offline race
+            # afterwards starts from the original's Single Player screen.
             settings = out / "mini-car-racing/enhancements.json"
             settings.parent.mkdir(parents=True, exist_ok=True)
             settings.write_text(json.dumps({"schema": 1, "experience": "enhanced", "features": {
-                "gamepad": True, "steering": False, "pedals": False, "vibration": True}}))
+                "gamepad": True, "steering": False, "pedals": False, "vibration": True,
+                "championship-tour": False}}))
         os.mkfifo(out / "gamepad")
         options.update(LD_PRELOAD=spec["gamepad"], MCR_VIRTUAL_GAMEPAD_GAME=str(out / "gamepad"),
                        MCR_VIRTUAL_GAMEPAD_LOG=str(out / "devices.txt"), MCR_QA_GAMEPAD_LOG="1",

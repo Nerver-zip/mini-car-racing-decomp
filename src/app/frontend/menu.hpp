@@ -128,6 +128,7 @@ class Menu {
     void update_tour_course(std::uint8_t picture, std::size_t preview, unsigned phase, bool reverse);
     void update_tour(const FrontendNavigationState &visible, FrontendComposeAssets &assets,
                      bool still);
+    void update_modes(const FrontendNavigationState &visible, FrontendComposeAssets &assets) const;
     void draw();
     void draw_slide(const FrontendComposeAssets &assets,
                     const std::vector<FrontendControl> &controls);

@@ -160,6 +160,30 @@ std::string fitted(const formats::SystemFont &font, std::string_view text, int w
     return cut + "...";
 }
 
+void screen_title(Canvas &canvas, const FrontendComposeAssets &assets, std::string_view text,
+                  int left) {
+    const Rect plate{left, 15, render::frontend_width - left, 37};
+    // The original centres its titles a little right of its long plate.
+    const int middle = left < 300 ? 474 : left + plate.width / 2;
+    draw_shadow(canvas, plate);
+    canvas.plate(plate);
+    canvas.label(*assets.font, text, {middle - 160, 23, 320, 19});
+}
+
+// Text that begins at a line instead of standing in the middle.
+void left_text(Canvas &canvas, const formats::SystemFont &font, std::string_view text, int x, int y,
+               std::uint16_t color) {
+    canvas.text(font, text, x + 1, y + 1, black);
+    canvas.text(font, text, x, y, color);
+}
+
+// The line at the bottom, where the car selector describes its cars.
+void bottom_line(Canvas &canvas, const FrontendComposeAssets &assets, std::string_view text) {
+    constexpr Rect plate{7, 458, 626, 17};
+    canvas.plate(plate);
+    canvas.label(*assets.font, text, plate);
+}
+
 // Driver list box (templates 0x69 and 0xD4).
 void driver_list(Canvas &canvas, const FrontendComposeAssets &assets,
                  const FrontendNavigationState &state, Rect area, int selected,

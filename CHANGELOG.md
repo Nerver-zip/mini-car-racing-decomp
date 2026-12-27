@@ -51,6 +51,9 @@ or shares your Classic progress if you choose.
   drivers has done, alone and over the LAN: places, wins, cars destroyed and lost, weapons, money,
   cars, all 40 tracks and 11 Fun tracks, and personal bests with car, mode and day. Counting
   starts with this version. Records you already hold are taken over.
+- **A clearer Single Player screen** in Enhanced: choose Championship, World Tour or Time Trial on the
+  left, and see your progress and the buttons of that mode on the right. *Continue* is there whenever
+  you have a saved game. With World Tour switched off, and in Classic, the original's screen stays.
 - **Enhanced features in categories** under Experience: *Custom modes*, *Enhanced graphics* and *Gamepad
   support*. Each has one main switch, and shows its options while it is on. Switch *Custom modes* off to play
   the original game, its modes and its tracks, with high resolution, sharper artwork and controllers.

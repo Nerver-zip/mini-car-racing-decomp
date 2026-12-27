@@ -1,12 +1,56 @@
 #include "navigation.hpp"
 
 #include "mcr/app/frontend_tour.hpp"
+#include "mcr/app/mode_menu.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
+
+namespace mcr::app {
+
+bool frontend_mode_menu(const FrontendNavigationState &state) noexcept {
+    return state.tour.enabled;
+}
+
+SinglePlayerMode frontend_mode(const FrontendNavigationState &state) noexcept {
+    switch (state.single_player_choice) {
+    case SinglePlayerChoice::new_tour:
+    case SinglePlayerChoice::continue_tour: return SinglePlayerMode::tour;
+    case SinglePlayerChoice::time_trial: return SinglePlayerMode::time_trial;
+    default: return SinglePlayerMode::championship;
+    }
+}
+
+bool frontend_can_continue(const FrontendNavigationState &state, SinglePlayerMode mode) noexcept {
+    return mode == SinglePlayerMode::tour           ? frontend_can_continue_tour(state)
+           : mode == SinglePlayerMode::championship ? frontend_can_load_championship(state)
+                                                    : false;
+}
+
+FrontendAction frontend_mode_choice(const FrontendNavigationState &state,
+                                    SinglePlayerMode mode) noexcept {
+    const bool saved = frontend_can_continue(state, mode);
+    switch (mode) {
+    case SinglePlayerMode::tour:
+        return saved ? FrontendAction::select_continue_tour : FrontendAction::select_new_tour;
+    case SinglePlayerMode::time_trial: return FrontendAction::select_time_trial;
+    default:
+        return saved ? FrontendAction::select_load_championship
+                     : FrontendAction::select_new_championship;
+    }
+}
+
+FrontendAction frontend_mode_start(const FrontendNavigationState &state) noexcept {
+    const auto mode = frontend_mode(state);
+    return mode == SinglePlayerMode::time_trial  ? FrontendAction::confirm_single_player_setup
+           : frontend_can_continue(state, mode) ? FrontendAction::continue_single_player
+                                                : FrontendAction::start_new_single_player;
+}
+
+} // namespace mcr::app
 
 namespace mcr::app::frontend {
 
@@ -138,70 +182,86 @@ FrontendTransitionResult Navigation::single_player_setup() {
         state.single_player_choice = SinglePlayerChoice::continue_tour;
         return result(FrontendTransitionStatus::selection_updated);
     }
-    if (action == FrontendAction::confirm_single_player_setup) {
-        state.tour.session = TourSession::none;
-        if (!state.tour.places && (state.single_player_choice == SinglePlayerChoice::new_tour ||
-                                   state.single_player_choice == SinglePlayerChoice::continue_tour)) {
-            state.notice_return = FrontendScreen::single_player_setup;
-            state.screen = FrontendScreen::unsupported_mode_notice;
-            return changed();
-        }
-        if (state.single_player_choice == SinglePlayerChoice::new_tour && state.tour.enabled) {
-            state.split_championship = false;
-            state.championship_difficulty = ChampionshipDifficulty::medium;
-            state.screen = frontend_can_continue_tour(state)
-                               ? FrontendScreen::savegame_lost_confirmation
-                               : FrontendScreen::championship_options;
-            return changed();
-        }
-        if (state.single_player_choice == SinglePlayerChoice::continue_tour &&
-            frontend_can_continue_tour(state)) {
-            store_emblems(state);
-            state.local_mode_session = false;
-            state.split_championship = false;
-            reset_session(state, 0);
-            state.garage_line = {};
-            show_frontend_campaign(state);
-            mark_next_world(state);
-            state.tour.session = TourSession::running;
-            state.tour.home = state.screen = FrontendScreen::tour_map;
-            return changed(FrontendEffect::resume_tour);
-        }
-        if (state.single_player_choice == SinglePlayerChoice::time_trial) {
-            store_emblems(state);
-            state.vehicle_purchase_return = FrontendScreen::course_selector;
-            state.local_mode_session = false;
-            // Observed to open on the Micro after a Championship; after an
-            // earlier Time Trial this is assumed, not observed.
-            state.selected_vehicle = 0U;
-            state.screen = FrontendScreen::vehicle_selector;
-            return changed();
-        }
-        if (state.single_player_choice == SinglePlayerChoice::new_championship) {
-            // RVA 0x2f8e6..0x2f9ad: starting over a save asks first.
-            state.split_championship = false;
-            state.championship_difficulty = ChampionshipDifficulty::medium;
-            state.screen = state.saved_championships.at(state.selected_driver_slot).present
-                               ? FrontendScreen::savegame_lost_confirmation
-                               : FrontendScreen::championship_options;
-            return changed();
-        }
-        if (state.single_player_choice == SinglePlayerChoice::load_championship &&
-            frontend_can_load_championship(state)) {
-            // The setup emblem is stored first; the load then restores the
-            // saved one (RVA 0x2faac, 0x1c220).
-            store_emblems(state);
-            load_championship(state);
-            return changed();
-        }
-        return result(FrontendTransitionStatus::unresolved);
+    if (frontend_mode_menu(state) && (action == FrontendAction::continue_single_player ||
+                                      action == FrontendAction::start_new_single_player)) {
+        const bool saved = action == FrontendAction::continue_single_player;
+        const auto mode = frontend_mode(state);
+        if (mode == SinglePlayerMode::time_trial || (saved && !frontend_can_continue(state, mode)))
+            return result(FrontendTransitionStatus::ignored);
+        state.single_player_choice = mode == SinglePlayerMode::tour
+                                         ? saved ? SinglePlayerChoice::continue_tour
+                                                 : SinglePlayerChoice::new_tour
+                                     : saved ? SinglePlayerChoice::load_championship
+                                             : SinglePlayerChoice::new_championship;
+        return begin_single_player();
     }
+    if (action == FrontendAction::confirm_single_player_setup) return begin_single_player();
     if (action == FrontendAction::cancel_single_player_setup) {
         state.confirmation_return = FrontendScreen::single_player_setup;
         state.screen = FrontendScreen::exit_confirmation;
         return changed();
     }
     return result(FrontendTransitionStatus::not_modelled);
+}
+
+// Goes on with the choice.
+FrontendTransitionResult Navigation::begin_single_player() {
+    state.tour.session = TourSession::none;
+    if (!state.tour.places && (state.single_player_choice == SinglePlayerChoice::new_tour ||
+                               state.single_player_choice == SinglePlayerChoice::continue_tour)) {
+        state.notice_return = FrontendScreen::single_player_setup;
+        state.screen = FrontendScreen::unsupported_mode_notice;
+        return changed();
+    }
+    if (state.single_player_choice == SinglePlayerChoice::new_tour && state.tour.enabled) {
+        state.split_championship = false;
+        state.championship_difficulty = ChampionshipDifficulty::medium;
+        state.screen = frontend_can_continue_tour(state)
+                           ? FrontendScreen::savegame_lost_confirmation
+                           : FrontendScreen::championship_options;
+        return changed();
+    }
+    if (state.single_player_choice == SinglePlayerChoice::continue_tour &&
+        frontend_can_continue_tour(state)) {
+        store_emblems(state);
+        state.local_mode_session = false;
+        state.split_championship = false;
+        reset_session(state, 0);
+        state.garage_line = {};
+        show_frontend_campaign(state);
+        mark_next_world(state);
+        state.tour.session = TourSession::running;
+        state.tour.home = state.screen = FrontendScreen::tour_map;
+        return changed(FrontendEffect::resume_tour);
+    }
+    if (state.single_player_choice == SinglePlayerChoice::time_trial) {
+        store_emblems(state);
+        state.vehicle_purchase_return = FrontendScreen::course_selector;
+        state.local_mode_session = false;
+        // Observed to open on the Micro after a Championship; after an
+        // earlier Time Trial this is assumed, not observed.
+        state.selected_vehicle = 0U;
+        state.screen = FrontendScreen::vehicle_selector;
+        return changed();
+    }
+    if (state.single_player_choice == SinglePlayerChoice::new_championship) {
+        // RVA 0x2f8e6..0x2f9ad: starting over a save asks first.
+        state.split_championship = false;
+        state.championship_difficulty = ChampionshipDifficulty::medium;
+        state.screen = state.saved_championships.at(state.selected_driver_slot).present
+                           ? FrontendScreen::savegame_lost_confirmation
+                           : FrontendScreen::championship_options;
+        return changed();
+    }
+    if (state.single_player_choice == SinglePlayerChoice::load_championship &&
+        frontend_can_load_championship(state)) {
+        // The setup emblem is stored first; the load then restores the
+        // saved one (RVA 0x2faac, 0x1c220).
+        store_emblems(state);
+        load_championship(state);
+        return changed();
+    }
+    return result(FrontendTransitionStatus::unresolved);
 }
 
 FrontendTransitionResult Navigation::championship_options() {

@@ -4,6 +4,7 @@
 
 #include "mcr/app/frontend_compose.hpp"
 #include "mcr/app/frontend_navigation.hpp"
+#include "mcr/app/mode_menu.hpp"
 #include "mcr/render/frontend_canvas.hpp"
 #include "mcr/platform/sdl_gamepads.hpp"
 
@@ -281,6 +282,10 @@ void Menu::activate_control(const FrontendControl &control, std::optional<float>
     if (state.screen == FrontendScreen::tour_league && transition.from == state.screen &&
         control.kind == FrontendWidgetKind::sign && !pointer_x)
         focused = frontend_default_focus(state, frontend_controls(state));
+    // Neither does a mode of Single Player.
+    if (state.screen == FrontendScreen::single_player_setup && frontend_mode_menu(state) &&
+        control.kind == FrontendWidgetKind::radio && !pointer_x)
+        focused = frontend_default_focus(state, frontend_controls(state));
     // Keep focus on the same control when the list of controls
     // changes under it (garage). The four tires share an action.
     if (state.screen == FrontendScreen::championship_garage && !state.funds_dialog_open) {
@@ -478,6 +483,11 @@ void Menu::key_down(const SDL_KeyboardEvent &event) {
     } else if (state.screen == FrontendScreen::stats && !state.stats.take_over &&
                key != FrontendKey::tab && frontend_focus_direction(key) != 0) {
         const auto step = step_frontend_stats(state, controls, focused, key);
+        focused = step.focused;
+        if (step.action) (void)apply_frontend_action(state, *step.action);
+    } else if (state.screen == FrontendScreen::single_player_setup && frontend_mode_menu(state) &&
+               key != FrontendKey::tab && frontend_focus_direction(key) != 0) {
+        const auto step = step_frontend_modes(state, controls, focused, key);
         focused = step.focused;
         if (step.action) (void)apply_frontend_action(state, *step.action);
     } else if (state.screen == FrontendScreen::course_selector && on_control &&

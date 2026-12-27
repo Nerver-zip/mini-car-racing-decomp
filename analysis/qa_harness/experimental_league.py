@@ -34,8 +34,8 @@ def open_cars(desk):
     """From the main menu to the choice of a car for a time trial."""
     desk.turn_page(lambda: desk.click(80, 110))
     desk.turn_page(lambda: desk.click(95, 400))
-    desk.click(530, 410), time.sleep(.5)
-    desk.turn_page(lambda: desk.click(440, 449))
+    desk.click(95, 244), time.sleep(.5)  # include/mcr/app/mode_menu.hpp
+    desk.turn_page(lambda: desk.click(430, 411))
 
 
 def choose_car(desk, car: int):

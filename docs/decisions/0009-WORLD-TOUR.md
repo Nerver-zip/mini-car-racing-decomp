@@ -135,6 +135,33 @@ so that older versions can read all others.
 The finish time and best lap come from a [clock](../../include/mcr/app/lap_clock.hpp) that
 looks at the player's lap number once per tick. It reads the simulation and changes nothing.
 
+## The way in: Single Player
+
+The original's Single Player screen has three buttons in a row. World Tour first added two more
+above them. The row then asked two questions at once, which mode and whether to go on, and every further
+mode would have added two buttons.
+
+While World Tour is on, the game shows [a screen of its own](../../include/mcr/app/mode_menu.hpp)
+instead:
+
+- **The left asks for the mode**, in the window of the driver picker that comes before it. There is room
+  for six.
+- **The right belongs to the mode**: a picture, what it is, the progress in it, and only the buttons it
+  offers. *Continue* appears with a saved game, and has the focus when the screen opens.
+- **There is no Ok.** A button says what it does, and the line at the bottom adds the rest.
+- **Up and down always change the mode**, also from the buttons on the right, so that one key and Enter
+  reach every mode.
+
+The pictures are parts of the original's own menu backgrounds (DAT 142 and 150) and of the World Tour's Earth.
+They are cut out of files the player has, and none is stored here.
+
+The screen changes no rule. Its buttons set the same choice as before and go through the same code
+as the original's Ok, so saves, questions and races stay the same. Without World Tour, and in Classic, the
+original's screen appears as before, now without any addition.
+
+A new mode needs an entry in `SinglePlayerMode`, its name in `add_modes`, a card in
+[`modes.cpp`](../../src/app/frontend/screens/modes.cpp) and a picture in `Menu::update_modes`.
+
 ## Names that stayed
 
 | Name | Why |

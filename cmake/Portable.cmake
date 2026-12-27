@@ -155,6 +155,7 @@ add_library(mcr_frontend_compose STATIC
   src/app/frontend/screens/multiplayer.cpp
   src/app/frontend/screens/results.cpp
   src/app/frontend/screens/settings.cpp
+  src/app/frontend/screens/modes.cpp
   src/app/frontend/screens/setup.cpp
   src/app/frontend/screens/tour.cpp
   src/app/frontend/screens/stats.cpp

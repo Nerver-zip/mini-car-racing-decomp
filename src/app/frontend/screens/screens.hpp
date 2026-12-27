@@ -33,6 +33,13 @@ void plate_label(Canvas &canvas, const formats::SystemFont &font, std::string_vi
 void draw_widget(Canvas &canvas, const FrontendComposeAssets &assets, const FrontendWidget &widget);
 void text_field(Canvas &canvas, const FrontendComposeAssets &assets, std::string_view value,
                 Rect area);
+// For the screens that are not part of the original: a title on a plate from
+// `left` to the edge, text that begins at x, and the line at the bottom.
+void screen_title(Canvas &canvas, const FrontendComposeAssets &assets, std::string_view text,
+                  int left);
+void left_text(Canvas &canvas, const formats::SystemFont &font, std::string_view text, int x, int y,
+               std::uint16_t color = white);
+void bottom_line(Canvas &canvas, const FrontendComposeAssets &assets, std::string_view text);
 void driver_list(Canvas &canvas, const FrontendComposeAssets &assets,
                  const FrontendNavigationState &state, Rect area, int selected,
                  std::span<const FrontendWidget> widgets);
@@ -63,6 +70,9 @@ void compose_split_screen(Canvas &canvas, const FrontendComposeAssets &assets,
                           const FrontendNavigationState &state);
 void compose_setup(Canvas &canvas, const FrontendComposeAssets &assets,
                    const FrontendNavigationState &state);
+// Single Player with the World Tour, not part of the original (mode_menu.hpp).
+void compose_modes(Canvas &canvas, const FrontendComposeAssets &assets,
+                   const FrontendNavigationState &state, std::span<const FrontendWidget> widgets);
 void compose_championship_options(Canvas &canvas, const FrontendComposeAssets &assets,
                                   const FrontendNavigationState &state);
 void compose_mode_options(Canvas &canvas, const FrontendComposeAssets &assets,
