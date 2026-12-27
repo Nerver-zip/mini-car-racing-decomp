@@ -70,6 +70,21 @@ is checked against the files each time.
 A player who comes from such a launcher gets the new launcher and the new game
 first. The new launcher then offers the package.
 
+## Later: optional and computed packages
+
+The tracks of [Off the Road](0010-EXPERIMENTAL-LEAGUE.md) did not fit two of the rules above.
+
+- **Optional.** They are far larger than the game, and most of a player's time is spent elsewhere. A game
+  names such a package `optional-assets-NAME-LAYOUT`. The launcher offers it where its feature is
+  switched on, downloads it when asked, keeps it up to date once it is there, and can remove
+  it. The setup program does not contain it. Launchers that do not know the longer name
+  treat it like any unknown feature: they do not offer it, and nothing else changes.
+- **Computed.** The files come from code in this repository and are too large for git. The repository
+  holds the package's manifest instead, `packaging/computed/NAME.json`, with the hash of each
+  file. The owner builds and uploads the zip; `update-feed.py sign` refuses one with other files.
+- **Served by GitHub Releases.** The feed names the address of the release's own file. The
+  site of the feed has room for 1 GB in all, and every launcher since 0.3.0 accepts such an address.
+
 ## Considered and not chosen
 
 - **Keep the pictures in the program** and separate later. It works for the Tour

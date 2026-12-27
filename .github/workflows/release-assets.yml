@@ -3,6 +3,8 @@ name: Release assets
 # A pushed tag assets-NAME-X.Y.Z packs assets/NAME from that commit and prepares
 # a draft GitHub release. The owner publishes it and signs the feed
 # (docs/RELEASING.md). A new version of the art needs no new game.
+# A package that is described in packaging/computed is too large for the
+# repository: its draft has no file, and the owner adds the one that was tested.
 on:
   push:
     tags: ["assets-*"]
@@ -32,15 +34,17 @@ jobs:
           if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
             echo "::error::the tagged commit is not on main"; exit 1
           fi
-          for manifest in assets/*/manifest.json; do
+          for manifest in assets/*/manifest.json packaging/computed/*.json; do
             if [ "$(jq -r '"assets-" + .name + "-" + .version' "$manifest")" = "$GITHUB_REF_NAME" ]; then
-              echo "FOLDER=$(dirname "$manifest")" >> "$GITHUB_ENV"
+              echo "MANIFEST=$manifest" >> "$GITHUB_ENV"
+              case "$manifest" in assets/*) echo "FOLDER=$(dirname "$manifest")" >> "$GITHUB_ENV" ;; esac
               python3 packaging/update-feed.py notes "$GITHUB_REF_NAME" > notes.md
               exit 0
             fi
           done
-          echo "::error::no manifest.json in assets/ describes $GITHUB_REF_NAME"; exit 1
+          echo "::error::no manifest in assets/ or packaging/computed/ describes $GITHUB_REF_NAME"; exit 1
       - name: Pack
+        if: env.FOLDER != ''
         run: |
           cmake -S . -B build/tool -DCMAKE_BUILD_TYPE=Release \
             -DMCR_BUILD_TESTS=OFF -DMCR_BUILD_VIEWER=OFF
@@ -50,7 +54,7 @@ jobs:
             --out "dist/$GITHUB_REF_NAME.zip" "$FOLDER"
           (cd dist && sha256sum -- *.zip | tee SHA256SUMS)
       - name: Attest where the file was built
-        if: ${{ !github.event.repository.private }}
+        if: ${{ env.FOLDER != '' && !github.event.repository.private }}
         uses: actions/attest@v4
         with:
           subject-checksums: dist/SHA256SUMS
@@ -60,8 +64,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           prerelease=()
-          case "$(jq -r .version "$FOLDER/manifest.json")" in *-*) prerelease=(--prerelease) ;; esac
-          title=$(jq -r '.title + " " + .version' "$FOLDER/manifest.json")
+          case "$(jq -r .version "$MANIFEST")" in *-*) prerelease=(--prerelease) ;; esac
+          title=$(jq -r '.title + " " + .version' "$MANIFEST")
+          files=()
+          if [ -n "${FOLDER:-}" ]; then files=(dist/*); fi
           # --latest=false: the newest release of the game keeps that mark.
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag --latest=false \
-            "${prerelease[@]}" --title "$title" --notes-file notes.md dist/*
+            "${prerelease[@]}" --title "$title" --notes-file notes.md "${files[@]}"

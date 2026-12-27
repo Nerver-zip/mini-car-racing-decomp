@@ -22,6 +22,11 @@ its own and players download it apart from the game
 | --- | --- |
 | `championship-tour/` | The Earth with the Moon and eight landscapes, computed by [tools/tour_art](../tools/tour_art/README.md), under the project's MIT license. |
 
+Two packages are not here, because their files are computed and too large for git:
+`experimental-league` and `experimental-league-hd`, the tracks of
+[Off the Road](../docs/EXPERIMENTAL-LEAGUE.md). [Their manifests](../packaging/computed/README.md) are in the
+repository.
+
 ## Change a package
 
 1. Change the files, and raise `version` in `manifest.json`. Raise `layout` too if
@@ -44,5 +49,6 @@ Make `assets/NAME/` with the files, `LICENSE.txt` and a `manifest.json` like the
 `championship-tour` with an empty `files` list. Then follow the steps above. The
 build, the setup program and the tests find it by its manifest. The game also needs a
 reader for it, and `assets-NAME-1` in its feature list: the setup program contains
-exactly the packages that its game reads.
+exactly the packages that its game reads. For something large, use `optional-assets-NAME-1`: players
+then get it when they ask for it.
 

@@ -150,6 +150,36 @@ The zip has the same bytes on every computer, so `mcr_release package --componen
 repository. The game's own release attaches the packages too, but only so that
 they can be used with a portable copy: the feed takes them from their own release.
 
+### Computed packages
+
+The packages in [packaging/computed](../packaging/computed/README.md) are too large for git, and their pictures take
+hours to compute. So the owner publishes the files that were built and driven, not a second build.
+
+1. Raise the version in `cmake/Tools.cmake`, build the target, play the result, and commit the manifest:
+
+   ```sh
+   cmake --build --preset release --target experimental-league-hd
+   cp build/release/assets/experimental-league-hd/1.0.0/manifest.json \
+     packaging/computed/experimental-league-hd.json
+   ```
+
+   Add the section `assets-experimental-league-hd-1.0.0` to CHANGELOG.md, and merge.
+2. Tag and push as above. The workflow checks the tag and drafts a release *without* a file.
+3. Pack the folder that you played and add it to the draft:
+
+   ```sh
+   build/release/mcr_release package --component assets \
+     --out assets-experimental-league-hd-1.0.0.zip \
+     build/release/assets/experimental-league-hd/1.0.0
+   gh release upload assets-experimental-league-hd-1.0.0 assets-experimental-league-hd-1.0.0.zip
+   ```
+
+4. Publish the draft, then sign the feed with `--add`. Signing downloads the published file and refuses it
+   if it is not what the committed manifest describes.
+
+Keep a package below 512 MB: launchers refuse larger ones, and an entry above that makes them refuse the
+whole feed. Publish both packages before a game that names them, because the feed is not signed without them.
+
 ## Updates from the previous release
 
 Installed launchers update themselves, so every release must also install
