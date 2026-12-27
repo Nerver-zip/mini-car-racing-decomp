@@ -5,13 +5,14 @@
 
 #include <algorithm>
 #include <array>
+#include <functional>
 #include <string>
 #include <vector>
 
 namespace mcr::launcher::ui {
 namespace {
 void feature_grid(app::EnhancementSettings &settings, app::FeatureSet supported,
-                  const std::vector<std::string> &missing, bool writable) {
+                  bool writable, const std::function<void(const std::string &)> &missing) {
     auto enabled = app::compatible_features(settings.requested, supported);
     // Let cells grow with translated descriptions, dependency messages and text size.
     const int columns = ImGui::GetContentRegionAvail().x >= px(620) ? 2 : 1;
@@ -37,9 +38,8 @@ void feature_grid(app::EnhancementSettings &settings, app::FeatureSet supported,
                 const auto &parent =
                     app::feature_definitions[static_cast<std::size_t>(*feature.dependency)];
                 paragraph("Requires " + std::string(parent.name) + ".", colors().warn);
-            } else if (settings.requested[feature.id] &&
-                       std::ranges::find(missing, feature.key) != missing.end()) {
-                paragraph("Not downloaded yet. Look for updates under Versions.", colors().warn);
+            } else if (settings.requested[feature.id]) {
+                missing(std::string(feature.key));
             }
         }
         ImGui::EndTable();
@@ -102,6 +102,7 @@ void Pages::experience() {
                   colors().muted);
         return;
     }
+    notice();
     if (!writable)
         paragraph("A newer launcher saved these settings. Open that version to change them.",
                   colors().warn);
@@ -193,7 +194,16 @@ void Pages::experience() {
                       "missing.",
                       colors().warn);
     }
-    feature_grid(settings, supported, model_.missing_assets(), writable);
+    // What a feature needs besides the game. A package has the feature's name.
+    feature_grid(settings, supported, writable, [&](const std::string &name) {
+        if (std::ranges::find(model_.missing_assets(), name) != model_.missing_assets().end()) {
+            paragraph("Not downloaded yet. Look for updates under Versions.", colors().warn);
+        } else if (const auto *package = model_.optional_package(name);
+                   package && package->installed.empty()) {
+            paragraph("A download of its own, not on this computer yet.", colors().warn);
+            package_offer("Download", {name});
+        }
+    });
     // The player can test rumble at this strength with race vibration off.
     if (supported[Feature::vibration]) {
         ImGui::BeginDisabled(!writable);

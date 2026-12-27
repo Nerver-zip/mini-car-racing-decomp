@@ -1,6 +1,7 @@
 #include "app.hpp"
 #include "theme.hpp"
 
+#include "mcr/app/asset_package.hpp"
 #include "mcr/app/enhancements.hpp"
 #include "mcr/platform/files.hpp"
 
@@ -240,6 +241,65 @@ void Pages::artwork_groups(Artwork &artwork, bool enabled) {
         artwork.remove(present);
 }
 
+void Pages::package_offer(const char *label, const std::vector<std::string> &names) {
+    std::uint64_t size = 0;
+    for (const auto &name : names)
+        if (const auto *package = model_.optional_package(name); package && package->offer)
+            size += package->offer->size;
+    const auto name = std::string(label) + " (" + megabytes(size) + ")";
+    if (size) {
+        if (button(name.c_str(), Kind::secondary,
+                   model_.work() == Work::none && !model_.playing()))
+            model_.get_packages(names);
+        return;
+    }
+    switch (model_.update_state()) {
+    case UpdateState::unavailable:
+        paragraph("This build has no download service.", colors().muted);
+        break;
+    case UpdateState::checking:
+        paragraph("Looking for the download...", colors().muted);
+        break;
+    case UpdateState::current:
+    case UpdateState::available:
+    case UpdateState::blocked:
+        paragraph("There is no download for this game version yet.", colors().muted);
+        break;
+    case UpdateState::unknown:
+    case UpdateState::stale:
+    case UpdateState::failed:
+        paragraph(model_.update_detail(), colors().warn);
+        if (button("Look for the download", Kind::secondary, model_.work() == Work::none))
+            model_.check_updates();
+        break;
+    }
+}
+
+// The project's own tracks need no artwork made here: it is drawn already.
+void Pages::track_pictures(bool enabled) {
+    const std::string name(app::parse_asset_need(app::experimental_league_hd_assets)->name),
+        tracks(app::parse_asset_need(app::experimental_league_assets)->name);
+    const auto *large = model_.optional_package(name), *base = model_.optional_package(tracks);
+    if (!large || !base) return;
+    subtitle("Off the Road in high definition");
+    paragraph("The 21 tracks of Off the Road, drawn at twice the size by this project. They are "
+              "downloaded instead of made on this computer, and shown with Enhanced textures.",
+              colors().muted);
+    if (large->installed.empty()) {
+        if (base->installed.empty()) package_offer("Download tracks and pictures", {tracks, name});
+        else package_offer("Download the pictures", {name});
+        return;
+    }
+    fact("Pictures", "Ready, " + megabytes(large->installed_size), colors().good);
+    if (base->installed.empty()) {
+        paragraph("The tracks themselves are not here yet.", colors().warn);
+        package_offer("Download the tracks", {tracks});
+    }
+    if (confirmed_button("Remove these pictures", "remove-" + name,
+                         enabled && model_.work() == Work::none && !model_.playing()))
+        model_.remove_package(name);
+}
+
 void Pages::graphics() {
     title("GRAPHICS");
     const char *back = "Back to experience";
@@ -251,6 +311,7 @@ void Pages::graphics() {
         focus_graphics_link_ = reset_scroll_ = true;
         return;
     }
+    notice();
     auto &settings = model_.enhancements;
     const auto before = settings;
     const bool writable = !model_.enhancements_read_only();
@@ -328,6 +389,7 @@ void Pages::graphics() {
             paragraph("Looking at the artwork that exists...", colors().muted);
         else if (button("Try again")) artwork.look();
     }
+    track_pictures(writable);
     if (settings != before) model_.save_enhancements();
 }
 

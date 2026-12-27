@@ -51,6 +51,9 @@ class Pages {
     void compare_samples(Artwork &artwork);
     void artwork_groups(Artwork &artwork, bool enabled);
     void release_samples() noexcept;
+    void track_pictures(bool enabled);
+    // A button that downloads the named optional packages, or why there is none.
+    void package_offer(const char *label, const std::vector<std::string> &names);
     // Asks once more in place before it returns true.
     bool confirmed_button(const char *label, const std::string &key, bool enabled);
     void stop_controller_preview() noexcept;

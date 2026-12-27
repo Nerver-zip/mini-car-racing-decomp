@@ -195,6 +195,53 @@ const Release *find_release(const Feed &feed, Component component, std::string_v
     return nullptr;
 }
 
+namespace {
+
+// What takes the place of the installed version, if anything has to.
+const Release *better_assets(const Feed &feed, const app::AssetNeed &need,
+                             const std::vector<app::AssetPackage> &installed) {
+    const Release *newest = nullptr;
+    for (const auto &release : feed.assets)
+        if (release.asset == need && release.revoked.empty() &&
+            (!newest || older(newest->version, release.version)))
+            newest = &release;
+    if (!newest || installed.empty() || older(installed.front().version, newest->version))
+        return newest;
+    // A withdrawn package gives way to the newest good one, even an older.
+    const bool withdrawn = std::ranges::any_of(feed.assets, [&](const Release &release) {
+        return release.asset == need && release.version == installed.front().version &&
+               !release.revoked.empty();
+    });
+    return withdrawn ? newest : nullptr;
+}
+
+} // namespace
+
+std::vector<OptionalPackage> optional_packages(const Feed *feed,
+                                               const Installation &installation) {
+    std::vector<OptionalPackage> result;
+    const auto &record = installation.record();
+    const auto *active = record.find(Component::game, record.game.active);
+    if (!active)
+        return result;
+    const auto folder = installation.paths().assets();
+    const auto manifests = installation.assets();
+    for (auto &need : app::optional_asset_needs(active->features)) {
+        const auto installed = app::find_asset_packages(folder, need);
+        OptionalPackage package{std::move(need), {}, 0, {}};
+        if (!installed.empty()) {
+            package.installed = installed.front().version;
+            for (const auto &manifest : manifests)
+                if (manifest.asset == package.need && manifest.version == package.installed)
+                    package.installed_size = manifest.installed_size();
+        }
+        if (const auto *release = feed ? better_assets(*feed, package.need, installed) : nullptr)
+            package.offer = *release;
+        result.push_back(std::move(package));
+    }
+    return result;
+}
+
 void plan_assets(UpdatePlan &plan, const Feed &feed, const Record &record,
                  const fs::path &folder) {
     plan.assets.clear();
@@ -202,25 +249,14 @@ void plan_assets(UpdatePlan &plan, const Feed &feed, const Record &record,
     const auto features = plan.game ? plan.game->features
                           : active  ? active->features
                                     : std::vector<std::string>{};
-    for (const auto &need : app::asset_needs(features)) {
-        const Release *newest = nullptr;
-        for (const auto &release : feed.assets)
-            if (release.asset == need && release.revoked.empty() &&
-                (!newest || older(newest->version, release.version)))
-                newest = &release;
-        if (!newest)
-            continue;
-        const auto installed = app::find_asset_packages(folder, need);
-        // A withdrawn package gives way to the newest good one, even an older.
-        const bool keep =
-            !installed.empty() && !older(installed.front().version, newest->version) &&
-            std::ranges::none_of(feed.assets, [&](const Release &release) {
-                return release.asset == need && release.version == installed.front().version &&
-                       !release.revoked.empty();
-            });
-        if (!keep)
-            plan.assets.push_back(*newest);
-    }
+    for (const auto &need : app::asset_needs(features))
+        if (const auto *release =
+                better_assets(feed, need, app::find_asset_packages(folder, need)))
+            plan.assets.push_back(*release);
+    for (const auto &need : app::optional_asset_needs(features))
+        if (const auto installed = app::find_asset_packages(folder, need); !installed.empty())
+            if (const auto *release = better_assets(feed, need, installed))
+                plan.assets.push_back(*release);
 }
 
 void fetch_plan(Installation &installation, const UpdatePlan &plan, const UpdateContext &context,

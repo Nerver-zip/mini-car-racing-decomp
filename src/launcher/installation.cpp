@@ -560,8 +560,9 @@ void Installation::prune(std::size_t keep) {
     }
     std::vector<app::AssetNeed> needs;
     for (const auto &version : record_.versions)
-        for (auto &need : app::asset_needs(version.features))
-            needs.push_back(std::move(need));
+        for (auto *read : {&app::asset_needs, &app::optional_asset_needs})
+            for (auto &need : read(version.features))
+                needs.push_back(std::move(need));
     std::optional<platform::FileLock> idle;
     for (const auto &manifest : assets()) {
         if (std::ranges::find(needs, manifest.asset) != needs.end())
@@ -634,6 +635,15 @@ void Installation::add_assets(const PackageSource &source, ProgressSink &progres
     platform::rename_durable(package, paths_.packages() / manifest.archive());
     for (const auto &other : others)
         remove_assets(other);
+}
+
+void Installation::remove_assets(const app::AssetNeed &unwanted) {
+    const auto idle = try_lock_game();
+    if (!idle)
+        throw LauncherError(Kind::busy, "Close the game before removing its files.");
+    for (const auto &manifest : assets())
+        if (manifest.asset == unwanted)
+            remove_assets(manifest);
 }
 
 void Installation::remove_assets(const Manifest &manifest) const {

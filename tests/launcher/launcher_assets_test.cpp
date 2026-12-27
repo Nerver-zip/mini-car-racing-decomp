@@ -320,6 +320,63 @@ int main(int argc, char **argv) {
           "a package that no game reads is removed");
     check(idle() && wait(model, [&] { return model.update_state() != UpdateState::checking; }),
           "settled");
+
+    // A large package that the game reads only comes when the player asks.
+    const auto large = [&](const std::string &version) {
+        const auto content = packages / ("maps " + version);
+        put(content / "map.txt", "map of " + version);
+        Manifest maps;
+        maps.component = Component::assets;
+        maps.version = version, maps.title = "Many maps", maps.asset = {"maps", 1};
+        const auto file = packages / maps.archive();
+        write_package(content, maps, file);
+        return file;
+    };
+    feed.releases.push_back(offer(pack(Component::game, "1.2.0",
+                                       {"gamepad", "assets-paint-2", "optional-assets-maps-1"}),
+                                  server, base));
+    feed.assets.push_back(offer(large("1.0.0"), server, base));
+    feed.assets.back().url = "https://elsewhere.test/files/assets-maps-1.0.0.zip";
+    server.files[feed.assets.back().url] = server.files[base + "packages/assets-maps-1.0.0.zip"];
+    server.files.erase(base + "packages/assets-maps-1.0.0.zip");
+    publish();
+    check(look() && model.plan().game && model.plan().assets.empty(), "not part of an update");
+    model.update_now();
+    const OptionalPackage *maps = nullptr;
+    check(idle() && (maps = model.optional_package("maps")) && maps->installed.empty() &&
+              maps->offer && maps->offer->version == "1.0.0" && model.missing_assets().empty() &&
+              model.update_state() == UpdateState::current,
+          "offered beside the updates: " + said());
+    model.get_packages({"maps", "unknown"});
+    check(idle() && (maps = model.optional_package("maps")) && maps->installed == "1.0.0" &&
+              maps->installed_size > 0 && !maps->offer && said() == "Many maps is ready.",
+          "downloaded from another address: " + said());
+    model.presented();
+    check(wait(model, [&] { return model.update_state() != UpdateState::checking; }) &&
+              installed(*model.installation(), {"maps", 1}) == "1.0.0 ",
+          "kept, because an installed game reads it");
+    feed.assets.push_back(offer(large("1.1.0"), server, base));
+    publish();
+    check(look() && !model.plan().game && model.plan().assets.size() == 1 &&
+              model.plan().assets[0].version == "1.1.0",
+          "once there, it is kept up to date");
+    model.update_now();
+    check(idle() && installed(*model.installation(), {"maps", 1}) == "1.1.0 ", "updated");
+    {
+        const auto playing = mcr::platform::FileLock::try_lock(
+            model.installation()->paths().game_lock(), mcr::platform::FileLock::Mode::shared);
+        model.remove_package("maps");
+        check(playing && installed(*model.installation(), {"maps", 1}) == "1.1.0 ",
+              "not removed under a running game");
+    }
+    model.remove_package("maps");
+    maps = model.optional_package("maps");
+    check(installed(*model.installation(), {"maps", 1}).empty() && maps && maps->offer &&
+              model.update_state() == UpdateState::current &&
+              !fs::exists(root / "packages" / "assets-maps-1.1.0.zip"),
+          "removed, and not offered as an update again: " + said());
+    check(model.can_play(), "the game does not need it");
+
     // A game that reads none leaves the feed's packages alone.
     UpdatePlan plan;
     Record record;

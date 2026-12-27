@@ -75,9 +75,19 @@ struct UpdatePlan {
 [[nodiscard]] UpdatePlan plan_version(const Feed &feed, const Record &record,
                                       const UpdateContext &context, const std::string &version);
 // Complete a plan with the asset packages that its game reads, or else the
-// active game: those that are missing in `folder`, outdated or withdrawn.
+// active game: those that are missing in `folder`, outdated or withdrawn. An
+// optional package is only kept up to date, never added.
 void plan_assets(UpdatePlan &plan, const Feed &feed, const Record &record,
                  const std::filesystem::path &folder);
+// A large package that the active game can use and the player may ask for.
+struct OptionalPackage {
+    app::AssetNeed need;
+    std::string installed; // its version, or empty
+    std::uint64_t installed_size{};
+    std::optional<Release> offer; // what the feed has instead of nothing or an old one
+};
+[[nodiscard]] std::vector<OptionalPackage> optional_packages(const Feed *feed,
+                                                             const Installation &installation);
 // Releases for this target, newest first; revoked ones are included, marked.
 [[nodiscard]] std::vector<Release> releases_for(const Feed &feed, Component component,
                                                 std::string_view target);
