@@ -13,6 +13,14 @@ namespace {
 constexpr std::array<char, 8> magic{'M', 'C', 'R', 'A', 'R', 'T', '1', '\n'};
 constexpr std::uint32_t longest_recipe = 256U, most_pictures = 4096U, largest_side = 16384U;
 
+bool possible(PixelFormat format, std::uint32_t width, std::uint32_t height, std::uint32_t levels,
+              std::uint64_t size) {
+    if (format != PixelFormat::jpeg)
+        return art_picture_size(format, width, height, levels) == size;
+    const auto most = art_picture_size(PixelFormat::rgba8, width, height, levels);
+    return most && size > 0U && size <= *most;
+}
+
 struct Writer {
     std::vector<std::byte> bytes;
     void number(std::uint64_t value, std::size_t size) {
@@ -120,8 +128,8 @@ ArtFile::ArtFile(const std::filesystem::path &path, bool unfinished)
             entry.checksum = in.word();
             entry.offset = in.number(8U), entry.size = in.number(8U);
             if (unfinished && entry.size == 0U) continue; // pictures are added in order
-            const auto size = art_picture_size(entry.format, entry.width, entry.height, entry.levels);
-            if (!size || *size != entry.size || entry.offset > file_size ||
+            if (!possible(entry.format, entry.width, entry.height, entry.levels, entry.size) ||
+                entry.offset > file_size ||
                 entry.size > file_size - entry.offset)
                 throw std::runtime_error("damaged");
             entries_.push_back(entry);
@@ -218,8 +226,8 @@ std::vector<std::byte> ArtWriter::head() const {
 
 void ArtWriter::add(const ArtPicture &picture) {
     if (entries_.size() == pictures_ ||
-        art_picture_size(picture.format, picture.width, picture.height, picture.levels) !=
-            picture.bytes.size())
+        !possible(picture.format, picture.width, picture.height, picture.levels,
+                  picture.bytes.size()))
         throw std::invalid_argument("enhanced picture has the wrong size");
     entries_.push_back({picture.format, picture.width, picture.height, picture.levels,
                         crc32(picture.bytes), end_, picture.bytes.size()});

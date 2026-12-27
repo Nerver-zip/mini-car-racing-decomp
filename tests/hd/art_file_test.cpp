@@ -1,9 +1,12 @@
 // Generated art must be read back exactly, and a damaged, cut off or foreign
 // file must be refused with a reason.
 #include "mcr/hd/art_file.hpp"
+#include "mcr/hd/art_maker.hpp"
+#include "mcr/hd/jpeg.hpp"
 
 #include "mcr/platform/files.hpp"
 
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -106,6 +109,47 @@ void files(const fs::path &dir) {
     check(refused([&] { hd::ArtFile file(path); }), "opened a missing file");
 }
 
+// The project's own pictures come as JPEG and become a texture when they are shown.
+void downloaded(const fs::path &dir) {
+    hd::Rgb8Image image{40, 24, {}};
+    for (int y = 0; y < image.height; ++y)
+        for (int x = 0; x < image.width; ++x)
+            for (const int value : {40 + x * 4, 60 + y * 6, 128})
+                image.rgb.push_back(static_cast<std::uint8_t>(value));
+    const auto bytes = hd::write_jpeg(image, 95);
+    const auto near = [](int a, int b) { return std::abs(a - b) <= 8; };
+    const auto back = hd::read_jpeg(bytes, 40, 24);
+    for (std::size_t i = 0; i < image.rgb.size(); ++i)
+        check(near(back.rgb.at(i), image.rgb[i]), "JPEG shows another colour");
+    check(refused([&] { (void)hd::read_jpeg(bytes, 24, 40); }), "a JPEG picture of another size");
+    check(refused([&] { (void)hd::read_jpeg(std::span(bytes).first(20), 40, 24); }),
+          "a cut off JPEG picture");
+    check(refused([&] { (void)hd::read_jpeg(noise(500, 3), 40, 24); }), "noise as JPEG");
+
+    const hd::ArtStamp stamp{1001, 2, {}, "studio-1"};
+    const auto path = dir / "track.art";
+    const hd::ArtPicture stored{hd::PixelFormat::jpeg, 40, 24, 3, bytes};
+    hd::write_art_file(path, stamp, std::span(&stored, 1));
+    const auto texture = hd::as_texture(hd::ArtFile(path).read(0));
+    check(texture.format == hd::PixelFormat::bc7 && texture.levels == 3 &&
+              hd::art_picture_size(texture.format, 40, 24, 3) == texture.bytes.size(),
+          "the texture has every level");
+    const auto blocks = std::span(texture.bytes).first(10U * 6U * 16U);
+    const auto shown = hd::decompress_bc7(blocks, 40, 24);
+    for (std::size_t i = 0; i < image.rgb.size(); ++i)
+        check(near(static_cast<int>(shown.data[i] * 255), image.rgb[i]), "the texture's colour");
+    // A size that no texture can have is refused before anything is unpacked.
+    auto wrong = stored;
+    wrong.width = 100000;
+    bool bad = false;
+    try {
+        hd::write_art_file(path, stamp, std::span(&wrong, 1));
+    } catch (const std::invalid_argument &) {
+        bad = true;
+    }
+    check(bad, "an impossible JPEG picture");
+}
+
 // An interrupted run is continued after its last good picture.
 void continued(const fs::path &dir) {
     const hd::ArtStamp stamp{7, 2, {}, "mix-1"};
@@ -173,6 +217,7 @@ int main() {
         sizes();
         files(dir);
         continued(dir);
+        downloaded(dir);
     } catch (const std::exception &error) {
         std::cerr << "FAIL: " << error.what() << '\n';
         result = 1;

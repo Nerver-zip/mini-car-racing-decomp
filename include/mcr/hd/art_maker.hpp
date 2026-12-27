@@ -33,6 +33,10 @@ enum class Resample { box, bilinear, bicubic, lanczos };
 void compress_bc7(const Raster &rgb, std::vector<std::byte> &to);
 [[nodiscard]] Raster decompress_bc7(std::span<const std::byte> blocks, int width, int height);
 
+// What the graphics card takes: a JPEG picture becomes BC7 blocks with all its
+// levels, any other stays as it is.
+[[nodiscard]] ArtPicture as_texture(ArtPicture picture);
+
 // Makes enhanced pictures from original ones. Every picture keeps its
 // placement and becomes `scale` times as wide and high.
 class ArtMaker {

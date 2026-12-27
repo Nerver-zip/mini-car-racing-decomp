@@ -214,7 +214,10 @@ add_library(mcr_hd_art STATIC
   src/hd/art_file.cpp
   src/hd/tape.cpp
   src/hd/course_art.cpp
+  src/hd/jpeg_reader.cpp
+  src/hd/jpeg_writer.cpp
 )
+target_include_directories(mcr_hd_art SYSTEM PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/third_party")
 target_link_libraries(mcr_hd_art PUBLIC mcr_vehicle_render_data)
 mcr_enable_warnings(mcr_hd_art)
 
