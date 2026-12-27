@@ -88,3 +88,34 @@ add_custom_target(experimental-league-hd DEPENDS "${mcr_league_hd_package}/manif
 add_custom_target(experimental-league-check
   COMMAND mcr_track_studio check "${CMAKE_CURRENT_SOURCE_DIR}/extracted/asphalt-duell/datfile.dat" "${mcr_league_work}"
   DEPENDS "${mcr_league_package}/manifest.json" USES_TERMINAL VERBATIM)
+
+# Standalone authoring tools. Do not register these circuits in a game catalogue.
+add_executable(mcr_classic EXCLUDE_FROM_ALL ${mcr_studio_sources}
+  tools/classic/circuits.cpp tools/classic/scenery.cpp)
+target_include_directories(mcr_classic PRIVATE tools/track_studio)
+target_link_libraries(mcr_classic PRIVATE mcr_hd_art mcr_vehicle_render_data mcr_vehicle_simulation Threads::Threads)
+mcr_enable_warnings(mcr_classic)
+if(NOT MSVC)
+  target_compile_options(mcr_classic PRIVATE -O3 -fno-trapping-math -Wno-missing-field-initializers)
+endif()
+set(mcr_trial_dir "${CMAKE_CURRENT_SOURCE_DIR}/out/trials")
+set(mcr_trial_files)
+foreach(number RANGE 1 5)
+  set(mcr_trial_course "${mcr_trial_dir}/classic0${number}.course")
+  add_custom_command(OUTPUT "${mcr_trial_course}"
+    COMMAND "${CMAKE_COMMAND}" -E env --unset=MCR_CLASSIC_LIGHTING
+      "$<TARGET_FILE:mcr_classic>" build ${number} "${CMAKE_CURRENT_BINARY_DIR}/trial-stage" 12
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${mcr_trial_dir}"
+    COMMAND "${CMAKE_COMMAND}" -E rename
+      "${CMAKE_CURRENT_BINARY_DIR}/trial-stage/classic0${number}.course" "${mcr_trial_course}"
+    DEPENDS mcr_classic
+    COMMENT "Rendering classic circuit 0${number}" VERBATIM)
+  list(APPEND mcr_trial_files "${mcr_trial_course}")
+endforeach()
+add_custom_target(classic-trials DEPENDS ${mcr_trial_files})
+
+# Explicit local check with all eight cars and the owner's collision meshes.
+add_custom_target(classic-trials-check
+  COMMAND mcr_classic check "${CMAKE_CURRENT_SOURCE_DIR}/extracted/asphalt-duell/datfile.dat" "${mcr_trial_dir}"
+  COMMAND "${CMAKE_COMMAND}" "-DTRIAL_DIR=${mcr_trial_dir}" -P "${CMAKE_CURRENT_SOURCE_DIR}/tools/classic/check.cmake"
+  DEPENDS ${mcr_trial_files} USES_TERMINAL VERBATIM)

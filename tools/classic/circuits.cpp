@@ -1,0 +1,252 @@
+#include "circuits.hpp"
+
+#include <cmath>
+#include <initializer_list>
+#include <utility>
+#include <vector>
+
+namespace studio::classic {
+// The car samples a triangle by cutting its edges at the car's world Y.
+// Exactly on a vertex row the sampler can average three edge heights.
+// Put each rolling circuit on a gentle hillside with a single height on
+// each such row. Turning across the hill gives a natural change in camber.
+// Red Mesa has the shallowest slope so a slow car stays on the boost pad.
+float height(int number, float s, float y) {
+    const float slope[] = {.012F, .010F, 0.F, -.014F, .022F};
+    if (number != 3)
+        return slope[number - 1] * y;
+    // Three Viaducts revisits the same location at two heights. The west
+    // ramp climbs to the three decks. Descend in two stages, with a shelf
+    // at the bottom of the last diamond, then pass under C, B and A.
+    if (s < 22 || s > 89)
+        return 0;
+    if (s < 60)
+        return .50F * smooth(-16.F, -6.4F, y);
+    if (s < 80.5F)
+        return .13F + .37F * smooth(2.43F, 8.35F, y);
+    return .13F * (1.F - smooth(2.41F, 5.62F, y));
+}
+
+// Refine the studio's linear cross sections after tessellation. The same
+// profile drives the visible asphalt, including the wide recovery areas.
+void fit_surface(Track &track, int number) {
+    const auto fit = [&](V &p) {
+        const auto sample = track.route().path.nearest(flat(p), 2, &p.z);
+        const float z = height(number, sample.s, p.y);
+        if (std::abs(p.z - z) > .016F)
+            throw std::runtime_error("surface left the intended deck");
+        p.z = z;
+    };
+    for (auto &p : track.vertices)
+        fit(p);
+    for (auto &wall : track.walls)
+        for (auto &p : wall.points)
+            fit(p);
+    for (auto &record : track.records)
+        fit(record.p);
+    for (auto &line : track.lines) {
+        fit(line.a);
+        fit(line.b);
+    }
+}
+
+namespace {
+// Coordinates on the 2048 x 1489 reference. Each list begins at ST.
+struct Circuit {
+    Track &t;
+    Map map;
+    Road &r;
+    Path trace(int number, std::initializer_list<P2> dots) const {
+        std::vector<Knot> knots;
+        for (auto [x, y] : dots) {
+            const auto p = map.point(x, y);
+            knots.push_back({p.x, p.y, 0, map.width});
+        }
+        const auto ink = Path::smooth(knots, true);
+        // Ease steering into the small hook apexes while preserving the straights.
+        std::vector<Knot> ribbon;
+        for (float s = 0; s < ink.length(); s += .04F) {
+            V p{};
+            float total = 0;
+            for (int i = -30; i <= 30; ++i) {
+                const float u = .1F * static_cast<float>(i);
+                const float weight = std::exp(-.5F * u * u);
+                p += ink.at(s + .43F * u).p * weight;
+                total += weight;
+            }
+            p = p / total;
+            p.z = height(number, s, p.y);
+            ribbon.push_back({p.x, p.y, p.z, map.width});
+        }
+        const auto path = Path::points(std::move(ribbon), true);
+        return number == 3 ? path : path.graded({.upright = 0.F});
+    }
+    Circuit(Work &w, int number, std::initializer_list<P2> dots)
+        : t(w.track), map(maps[number - 1]), r(t.road("circuit", trace(number, dots))) {
+        if (number == 3) {
+            // Follow the same gradient across the width of the bridge ramps.
+            // The studio uses these slopes when choosing its mesh density.
+            constexpr float d = .10F;
+            for (float s = 20; s <= 91; s += d) {
+                const auto a = r.path.at(s);
+                const auto y = a.p.y;
+                const auto dz = (height(3, s, y + .008F) - height(3, s, y - .008F)) / .016F;
+                if (std::abs(dz) > 1e-5F)
+                    r.bank.set(s, s + d, dz * a.left().y, d);
+            }
+        }
+        t.extent = number == 4 ? 23 : 21;
+        t.laps = 2;
+        t.fall = [](P2) { return -1.6F; };
+        t.start = at(dots.begin()->x, dots.begin()->y);
+        r.extra_left.base(.11F);
+        r.extra_right.base(.11F);
+        w.margin_x = 465;
+    }
+    float at(float x, float y) const { return r.path.where(map.point(x, y)); }
+    void gates(std::initializer_list<P2> list) const {
+        for (auto p : list)
+            t.checkpoints.push_back(at(p.x, p.y));
+    }
+    void pocket(float x, float y, int side, float radius, float width) const {
+        const float s = at(x, y);
+        (side > 0 ? r.extra_left : r.extra_right).set(s - radius, s + radius, width, 1.35F);
+    }
+};
+
+void orchard(Work &w) {
+    Circuit c(w, 1,
+              {{339, 205}, {408, 143}, {452, 118}, {484, 124}, {517, 153}, {520, 167}, {510, 183},
+               {448, 235}, {402, 279}, {390, 319}, {389, 401}, {392, 468}, {412, 492}, {471, 527},
+               {499, 560}, {502, 601}, {481, 635}, {436, 661}, {386, 663}, {346, 644}, {325, 608},
+               {330, 566}, {348, 520}, {334, 491}, {278, 446}, {214, 380}, {163, 349}, {87, 345},
+               {48, 340},  {27, 312},  {26, 254},  {38, 185},  {59, 156},  {111, 154}, {155, 164},
+               {178, 196}, {187, 256}, {209, 278}, {248, 281}, {278, 264}});
+    c.gates({{461, 117}, {390, 330}, {498, 584}, {328, 576}, {167, 350}, {55, 158}, {215, 280}});
+    c.pocket(412, 664, 1, 2.2F, .84F);
+    c.pocket(29, 242, 1, 2, .76F);
+    c.pocket(390, 415, -1, 2.12F, .80F);
+    c.pocket(195, 269, -1, 1.4F, .25F);
+    c.t.thing(c.r, Thing::oil, c.at(389, 385), -.40F);
+}
+
+void mesa(Work &w) {
+    Circuit c(w, 2,
+              {{793, 278},
+               {880, 216},
+               {944, 193},
+               {1048, 177},
+               {1092, 184},
+               {1137, 221},
+               {1156, 280},
+               {1171, 347},
+               {1154, 385},
+               {1098, 435},
+               {979, 518},
+               {858, 565},
+               {781, 588},
+               {729, 576},
+               {679, 539},
+               {642, 490},
+               {646, 441},
+               {685, 387},
+               {734, 320}});
+    c.gates({{981, 188}, {1168, 347}, {982, 520}, {734, 579}, {674, 398}});
+    c.pocket(673, 533, 1, 3, .96F);
+    c.pocket(940, 536, 1, 1.48F, .56F);
+    c.pocket(1167, 341, 1, 2.1F, .62F);
+    c.t.boosters(c.r, c.at(1106, 431), .37F, 1);
+    c.t.thing(c.r, Thing::glue, c.at(1014, 182), -.42F);
+}
+
+void viaduct(Work &w) {
+    // The pen leaves two three-way joins. Double back inside the second
+    // ribbon to connect them, threading below the first west bridge.
+    Circuit c(w, 3, {{1764, 616}, {1590, 617}, {1450, 616}, {1401, 610}, {1383, 588}, {1380, 513},
+                     {1379, 424}, {1381, 372}, {1405, 348}, {1451, 336}, {1500, 351}, {1559, 358},
+                     {1593, 337}, {1642, 288}, {1683, 284}, {1749, 305}, {1784, 334}, {1835, 387},
+                     {1837, 412}, {1799, 454}, {1761, 496}, {1760, 519}, {1791, 546}, {1820, 551},
+                     {1851, 531}, {1856, 505}, {1834, 482}, {1799, 454}, {1748, 407}, {1745, 383},
+                     {1784, 334}, {1799, 298}, {1787, 273}, {1749, 252}, {1666, 216}, {1634, 218},
+                     {1590, 252}, {1561, 271}, {1524, 275}, {1483, 301}, {1451, 336}, {1445, 365},
+                     {1466, 381}, {1552, 394}, {1596, 384}, {1653, 325}, {1688, 325}, {1713, 352},
+                     {1711, 403}, {1743, 456}, {1726, 504}, {1734, 544}, {1783, 578}, {1830, 579},
+                     {1851, 594}, {1845, 610}, {1817, 616}});
+    // A narrow gravel band beyond the kerbs keeps passing room through the
+    // two diamonds. Allow a little more at the outside of the last turn.
+    c.r.extra_left.base(.12F);
+    c.r.extra_right.base(.12F);
+    c.pocket(1782, 540, -1, 1.3F, .21F);
+    c.pocket(1838, 486, -1, .85F, .21F);
+    c.pocket(1834, 615, 1, 1.95F, .31F);
+    c.gates({{1445, 616},
+             {1380, 431},
+             {1555, 358},
+             {1671, 283},
+             {1837, 399},
+             {1810, 550},
+             {1745, 391},
+             {1638, 218},
+             {1526, 400},
+             {1722, 505}});
+    for (auto p : {P2{1451, 336}, P2{1784, 334}, P2{1799, 454}}) {
+        const float z = .51F;
+        const float s = c.r.path.nearest(c.map.point(p.x, p.y), 2, &z).s;
+        c.r.level.set(s - 1.68F, s + 1.68F, 1);
+    }
+    c.pocket(1381, 479, -1, 2.93F, 1.02F);
+    c.pocket(1512, 617, -1, 3, .55F);
+    c.t.boosters(c.r, c.at(1680, 616), -.32F, 1);
+}
+
+void switchback(Work &w) {
+    Circuit c(w, 4, {{468, 785},  {497, 790},  {515, 811},  {518, 851},  {498, 890},  {460, 906},
+                     {425, 897},  {403, 903},  {399, 923},  {415, 940},  {458, 946},  {545, 941},
+                     {580, 950},  {589, 974},  {563, 1009}, {522, 1036}, {461, 1061}, {436, 1079},
+                     {437, 1098}, {454, 1108}, {515, 1103}, {556, 1115}, {582, 1143}, {584, 1174},
+                     {561, 1200}, {520, 1213}, {466, 1202}, {437, 1172}, {417, 1163}, {398, 1176},
+                     {398, 1197}, {416, 1215}, {448, 1232}, {456, 1259}, {435, 1290}, {402, 1304},
+                     {348, 1289}, {320, 1256}, {310, 1216}, {286, 1194}, {262, 1201}, {215, 1232},
+                     {155, 1240}, {104, 1223}, {70, 1170},  {64, 1102},  {84, 1048},  {129, 1021},
+                     {184, 1030}, {243, 1046}, {269, 1032}, {274, 991},  {253, 924},  {250, 872},
+                     {278, 849},  {319, 848},  {355, 852},  {395, 819},  {432, 794}});
+    c.gates({{515, 851},
+             {458, 946},
+             {553, 1016},
+             {515, 1103},
+             {518, 1213},
+             {445, 1231},
+             {316, 1240},
+             {168, 1237},
+             {93, 1040},
+             {273, 996},
+             {305, 848}});
+    // Keep the narrow centre island clear while giving the long cars room.
+    c.pocket(406, 928, -1, .85F, .24F);
+    c.pocket(583, 986, 1, .85F, .24F);
+    c.pocket(450, 1106, -1, 1.15F, .35F);
+    c.pocket(398, 1186, -1, 1.2F, .28F);
+    c.pocket(451, 1270, 1, 1.6F, .32F);
+    c.pocket(65, 1120, 1, 3.6F, .77F);
+    c.pocket(163, 1239, 1, 2, .48F);
+    c.t.thing(c.r, Thing::glue, c.at(67, 1106), .35F);
+}
+
+void caldera(Work &w) {
+    Circuit c(w, 5, {{779, 1008}, {841, 883},  {882, 841},  {970, 801},   {1040, 777}, {1083, 792},
+                     {1121, 846}, {1129, 908}, {1110, 949}, {1042, 1022}, {952, 1110}, {915, 1173},
+                     {875, 1271}, {862, 1293}, {840, 1300}, {767, 1302},  {736, 1299}, {714, 1283},
+                     {708, 1262}, {711, 1184}, {738, 1106}});
+    c.gates({{901, 830}, {1127, 897}, {964, 1097}, {853, 1290}, {714, 1170}});
+    c.pocket(751, 1299, 1, 1.8F, .72F);
+    c.pocket(1096, 804, 1, 3, .6F);
+    c.t.thing(c.r, Thing::oil, c.at(1006, 1056), .4F);
+}
+template <int N> void dress(Work &w) { scenery(w, N); }
+const Register one{{1, "classic01", "Orchard Park", "Country", "", 2, "", orchard, dress<1>}};
+const Register two{{2, "classic02", "Red Mesa", "Desert", "", 1, "", mesa, dress<2>}};
+const Register three{{3, "classic03", "Three Viaducts", "Mountains", "", 4, "", viaduct, dress<3>}};
+const Register four{{4, "classic04", "Fir Hollow", "Mountains", "", 5, "", switchback, dress<4>}};
+const Register five{{5, "classic05", "Caldera", "High desert", "", 2, "", caldera, dress<5>}};
+} // namespace
+} // namespace studio::classic
