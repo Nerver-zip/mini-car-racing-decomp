@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -507,6 +508,13 @@ int main() {
         std::vector<std::uint16_t> canvas(640U * 480U, 0x1234U);
         split_ind.composite(canvas, 640U, quadrant, 0U, 0x047fU);
         CHECK(!split_ind.hidden);
+
+        // An arrow that is not shown has no opacity, though its state rests at -1 or below.
+        for (const auto [alpha, seen] : {std::pair{-1, 0}, {-5, 0}, {0, 0}, {3, 3}, {255, 255}}) {
+            VehicleIndicator shown;
+            shown.alpha = alpha;
+            CHECK(shown.opacity() == seen);
+        }
 
         // Full-screen single-view draw with arbitrary paint color and exact RGB565 blend.
         VehicleIndicator full_ind;

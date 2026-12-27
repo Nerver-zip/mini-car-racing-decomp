@@ -23,22 +23,37 @@ enum class EnhancedProgress : std::uint8_t { separate, classic };
 // package's feature list alongside the feature keys, without a switch of
 // their own. "classic-progress": the game accepts `--progress classic`.
 // "assets-<name>-<layout>": the game reads this asset package.
+// "optional-assets-<name>-<layout>": the same, but the package is large, so it
+// comes only when the player asks the launcher for it.
 inline constexpr std::string_view classic_progress_capability = "classic-progress";
 inline constexpr std::string_view championship_tour_assets = "assets-championship-tour-1";
-inline constexpr std::array launch_capabilities{classic_progress_capability,
-                                                championship_tour_assets};
+inline constexpr std::string_view optional_assets = "optional-";
+inline constexpr std::string_view experimental_league_capability =
+    "optional-assets-experimental-league-1";
+inline constexpr std::string_view experimental_league_hd_capability =
+    "optional-assets-experimental-league-hd-1";
+inline constexpr std::string_view experimental_league_assets =
+    experimental_league_capability.substr(optional_assets.size());
+inline constexpr std::string_view experimental_league_hd_assets =
+    experimental_league_hd_capability.substr(optional_assets.size());
+inline constexpr std::array launch_capabilities{
+    classic_progress_capability, championship_tour_assets, experimental_league_capability,
+    experimental_league_hd_capability};
 enum class Feature : std::uint8_t {
     gamepad,
     steering,
     pedals,
     vibration,
+    graphics,
     native_rendering,
     widescreen,
     enhanced_textures,
     texture_filtering,
+    custom_modes,
     championship_tour,
     driver_stats,
     shortcut_warning,
+    experimental_league,
     count
 };
 
@@ -49,9 +64,14 @@ struct FeatureDefinition {
     std::string_view description;
     std::optional<Feature> dependency;
     bool default_on;
+    // Released games had this feature before the one it now depends on.
+    bool older_than_dependency{};
 };
 
-// Put prerequisites first. The resolver visits each definition once.
+// Put prerequisites first. The resolver visits each definition once. A feature
+// that others depend on is a category: the launcher shows the others below it
+// while it is on. New features start on, so a category that is off is also how
+// a player says no to what later versions add to it.
 inline constexpr std::array feature_definitions{
     FeatureDefinition{Feature::gamepad, "gamepad", "Gamepad support",
                       "Drive and navigate menus with a controller.", std::nullopt, true},
@@ -63,22 +83,33 @@ inline constexpr std::array feature_definitions{
     FeatureDefinition{Feature::vibration, "vibration", "Controller vibration",
                       "Feel impacts and other race events on supported controllers.",
                       Feature::gamepad, true},
-    FeatureDefinition{Feature::native_rendering, "hd-rendering", "High resolution rendering",
-                      "Draw cars, text and menus with every pixel of your screen.", std::nullopt,
-                      true},
-    FeatureDefinition{Feature::widescreen, "widescreen", "Widescreen",
-                      "Show more of the course on wide screens.", std::nullopt, true},
-    FeatureDefinition{Feature::enhanced_textures, "enhanced-textures", "Enhanced textures",
-                      "Use sharper artwork made on this computer from your own game.",
+    FeatureDefinition{Feature::graphics, "graphics", "Enhanced graphics",
+                      "Use the whole screen and finer artwork. Switched off, you see the "
+                      "original's 640x480 picture.",
                       std::nullopt, true},
+    FeatureDefinition{Feature::native_rendering, "hd-rendering", "High resolution rendering",
+                      "Draw cars, text and menus with every pixel of your screen.",
+                      Feature::graphics, true, true},
+    FeatureDefinition{Feature::widescreen, "widescreen", "Widescreen",
+                      "Show more of the course on wide screens.", Feature::graphics, true, true},
+    FeatureDefinition{Feature::enhanced_textures, "enhanced-textures", "Enhanced textures",
+                      "Use sharper artwork: made on this computer from your own game, or "
+                      "downloaded for Off the Road.",
+                      Feature::graphics, true, true},
     FeatureDefinition{Feature::texture_filtering, "texture-filtering",
                       "Enhanced texture filtering",
                       "Keep artwork smooth and steady when it is enlarged or seen at an angle.",
+                      Feature::graphics, true, true},
+    // Everything to play that the original game did not have.
+    FeatureDefinition{Feature::custom_modes, "custom-modes", "Custom modes",
+                      "Play what the original never had. Switched off, Enhanced is the original "
+                      "game with your picture and controller features. Nothing you did in the new "
+                      "modes is lost.",
                       std::nullopt, true},
     FeatureDefinition{Feature::championship_tour, "championship-tour", "World Tour",
                       "Race around the world and to the Moon at your own pace. Every world you "
                       "complete stays open.",
-                      std::nullopt, true},
+                      Feature::custom_modes, true, true},
     FeatureDefinition{Feature::driver_stats, "driver-stats", "Driver Statistics",
                       "Keep a career history and personal records for each of your drivers.",
                       std::nullopt, true},
@@ -86,6 +117,9 @@ inline constexpr std::array feature_definitions{
                       "See \"Illegal Shortcut!\" when a shortcut does not count and you should go "
                       "back.",
                       std::nullopt, true},
+    FeatureDefinition{Feature::experimental_league, "experimental-league", "Off the Road",
+                      "Race 21 new tracks in the Time Trial, after League G.",
+                      Feature::custom_modes, true},
 };
 
 // The picture of an Enhanced session. Classic never uses any of it.
@@ -130,8 +164,10 @@ struct FeatureSet {
                                                        FeatureSet supported) noexcept {
     FeatureSet result;
     for (const auto &feature : feature_definitions)
-        result[feature.id] = requested[feature.id] && supported[feature.id] &&
-                             (!feature.dependency || result[*feature.dependency]);
+        result[feature.id] =
+            requested[feature.id] && supported[feature.id] &&
+            (!feature.dependency || result[*feature.dependency] ||
+             (feature.older_than_dependency && !supported[*feature.dependency]));
     return result;
 }
 

@@ -2,8 +2,10 @@
 #include "hd/menu_picture.hpp"
 #include "menu.hpp"
 
+#include "mcr/app/experimental_league.hpp"
 #include "mcr/app/frontend_compose.hpp"
 #include "mcr/app/frontend_tour.hpp"
+#include "mcr/app/mode_menu.hpp"
 #include "mcr/app/stats_view.hpp"
 #include "mcr/render/frontend_canvas.hpp"
 #include "mcr/render/frontend_course_preview.hpp"
@@ -12,6 +14,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <stdexcept>
 #include <string>
 
@@ -91,7 +94,7 @@ namespace {
     case FrontendScreen::network_lobby: return 21U; // DAT 147.
     case FrontendScreen::network_status_panel:
         return 22U; // DAT 150.
-    case FrontendScreen::single_player_setup: return 5U;
+    case FrontendScreen::single_player_setup: return frontend_mode_menu(state) ? 3U : 5U;
     case FrontendScreen::split_screen: return 6U;
     case FrontendScreen::course_selector: return 7U;
     case FrontendScreen::championship_menu: return 8U;
@@ -248,7 +251,78 @@ void Menu::update_vehicle(std::uint8_t model, std::uint8_t paint) {
     vehicle_pixels = vehicle_preview->frame(model, paint, angle);
 }
 
+// The picture of the whole map, with a light that runs along the road from the
+// start in the direction of the race.
+void Menu::update_experimental_course(const ExperimentalLeague &league, std::size_t index) {
+    constexpr int width = experimental_picture_width, height = experimental_picture_height;
+    const auto &track = league.tracks.at(index);
+    const auto now = std::chrono::steady_clock::now();
+    if (experimental_shown != index || experimental_picture.empty() ||
+        preview_restarts != state.course_preview_restarts) {
+        if (experimental_shown != index)
+            experimental_picture = read_experimental_picture(track.picture);
+        if (experimental_picture.empty())
+            experimental_picture.assign(static_cast<std::size_t>(width * height), 0U);
+        experimental_shown = index;
+        preview_restarts = state.course_preview_restarts;
+        preview_epoch = now;
+    }
+    auto pixels = experimental_picture;
+    const auto elapsed = std::chrono::duration<float>(now - preview_epoch).count();
+    constexpr float seconds = 5.0F, tail = 0.16F;
+    const float head = std::fmod(elapsed / seconds, 1.0F + tail);
+    const auto count = track.route.size();
+    for (std::size_t i = 0; i < count; ++i) {
+        const float behind = head - static_cast<float>(i) / static_cast<float>(count);
+        if (behind < 0.0F || behind > tail) continue;
+        const float strength = 1.0F - behind / tail;
+        const float cx = track.route[i].first * width, cy = track.route[i].second * height;
+        const float radius = 3.0F + 4.0F * strength;
+        for (int y = static_cast<int>(cy - radius); y <= static_cast<int>(cy + radius); ++y)
+            for (int x = static_cast<int>(cx - radius * 1.4F);
+                 x <= static_cast<int>(cx + radius * 1.4F); ++x) {
+                if (x < 0 || y < 0 || x >= width || y >= height) continue;
+                const float dx = (static_cast<float>(x) - cx) / 1.4F,
+                            dy = static_cast<float>(y) - cy;
+                const float near = 1.0F - (dx * dx + dy * dy) / (radius * radius);
+                if (near <= 0.0F) continue;
+                auto &pixel =
+                    pixels[static_cast<std::size_t>(y) * width + static_cast<std::size_t>(x)];
+                pixel = render::frontend_course_pixel_rgb565(
+                    pixel, 0xffe8U,
+                    static_cast<unsigned>(128.0F * strength * std::min(1.0F, 1.5F * near)));
+            }
+    }
+    // The canvas has a quarter of the size.
+    course_preview_pixels.resize(256U * 128U);
+    for (std::size_t y = 0; y < 128U; ++y)
+        for (std::size_t x = 0; x < 256U; ++x) {
+            unsigned r = 0, g = 0, b = 0;
+            for (std::size_t i = 0; i < 16U; ++i) {
+                const unsigned c = pixels[(y * 4U + i / 4U) * width + x * 4U + i % 4U];
+                r += c >> 11U, g += c >> 5U & 63U, b += c & 31U;
+            }
+            course_preview_pixels[y * 256U + x] = static_cast<std::uint16_t>(
+                (r + 8U) / 16U << 11U | (g + 8U) / 16U << 5U | (b + 8U) / 16U);
+        }
+    if (auto *picture = screen.enhanced())
+        picture->art.preview = {course_preview_pixels.data(),
+                                {},
+                                {},
+                                0.0F,
+                                false,
+                                std::make_shared<const hd::Tape::Pixels>(
+                                    hd::Tape::Pixels{width, height, std::move(pixels)}),
+                                {}};
+}
+
 void Menu::update_course(const FrontendNavigationState &visible) {
+    if (const auto *league = frontend_experimental_league(visible);
+        league && visible.screen == FrontendScreen::course_selector) {
+        update_experimental_course(
+            *league, std::min<std::size_t>(visible.experimental.track, league->tracks.size() - 1U));
+        return;
+    }
     const std::size_t preview_index =
         visible.screen == FrontendScreen::course_selector && frontend_fun_course_selector(visible)
             ? render::frontend_league_course_count + visible.selected_fun_track
@@ -316,6 +390,29 @@ void Menu::update_course(const FrontendNavigationState &visible) {
                 {static_cast<std::uint16_t>(render::frontend_course_sprite_id(shown_preview)), 0},
                 (static_cast<float>(phase) + 0.5F) / 255.0F,
                 reverse, nullptr, {}};
+    }
+}
+
+// Every mode has one of the pictures that the menus show anyway.
+void Menu::update_modes(const FrontendNavigationState &visible,
+                        FrontendComposeAssets &assets) const {
+    const auto show = [&](render::FrontendRect part, std::span<const std::uint16_t> picture) {
+        assets.mode_picture = picture;
+        assets.mode_picture_part = part;
+    };
+    constexpr int width = mode_picture.width, height = mode_picture.height;
+    assets.course_page = media.scenes[7].rgb565; // DAT 148
+    switch (frontend_mode(visible)) {
+    case SinglePlayerMode::tour:
+        // The Earth and the Moon, else the sunset of a new league (DAT 154).
+        if (media.tour_pictures.empty()) show({150, 90, width, height}, media.scenes[20].rgb565);
+        else show({8, 12, width, height}, media.tour_pictures[0]);
+        break;
+    // A car on its own (DAT 142), and the full grid (DAT 150).
+    case SinglePlayerMode::time_trial:
+        show({140, 150, width, height}, media.scenes[2].rgb565);
+        break;
+    default: show({70, 158, width, height}, media.scenes[22].rgb565); break;
     }
 }
 
@@ -399,6 +496,8 @@ void Menu::draw() {
         visible.screen == FrontendScreen::tour_result ||
         visible.screen == FrontendScreen::tour_league_completed)
         update_tour(visible, assets, capture_sequence || capture_requested);
+    if (visible.screen == FrontendScreen::single_player_setup && frontend_mode_menu(visible))
+        update_modes(visible, assets);
     if (visible.screen == FrontendScreen::network_race_panel && !race_background.empty())
         assets.scene = race_background;
     assets.course_preview = course_preview_pixels;

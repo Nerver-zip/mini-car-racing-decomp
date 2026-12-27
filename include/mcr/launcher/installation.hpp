@@ -143,6 +143,9 @@ class Installation {
     // Unpack a verified package. It takes the place of every other version
     // with the same layout. Throws LauncherError{busy} if that is in use.
     void add_assets(const PackageSource &source, ProgressSink &progress);
+    // Removes every version of a package that the player no longer wants.
+    // Throws LauncherError{busy} while a game runs.
+    void remove_assets(const app::AssetNeed &unwanted);
 
   private:
     explicit Installation(app::InstallationPaths paths) : paths_(std::move(paths)) {}

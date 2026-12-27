@@ -114,7 +114,19 @@ struct CheckpointGrid {
     std::vector<std::uint8_t> initial_marks;
 };
 
+// Extension of this port for the experimental league, not of the original. A
+// car that crosses the line from its right to its left side is moved. The
+// league moves it straight along the view, so that the picture does not change:
+// this closes a road that climbs all the way round. Original courses have none.
+struct RouteSeam {
+    float x0{}, y0{}, x1{}, y1{};
+    float z{}; // only at about this height
+    std::array<float, 3U> move{};
+    friend bool operator==(const RouteSeam&, const RouteSeam&) = default;
+};
+
 struct TimeTrialConfig {
+    std::vector<RouteSeam> seams;
     std::vector<TimeTrialSegment> segments;
     // `[+0x8424]` seeds both `+0xad4` (progress) and `+0xad8` (required).
     std::int32_t required_checkpoints{};
@@ -264,9 +276,11 @@ public:
         return post_finish_ticks_ >= kPostFinishTicks;
     }
     [[nodiscard]] const TimeTrialConfig& config() const noexcept { return config_; }
+    [[nodiscard]] std::uint32_t seam_crossings() const noexcept { return seam_crossings_; }
 
 private:
     void update_probes(const OriginalVehicleState& car);
+    void cross_seams(OriginalVehicleState& car);
     void test_checkpoint_crossings(std::span<const std::uint16_t> candidates);
     void on_segment_crossed(std::size_t segment_index);
     void update_countdown(OriginalVehicleState& car);
@@ -277,6 +291,8 @@ private:
 
     TimeTrialConfig config_;
     CheckpointQuery solo_query_;
+    std::optional<std::array<double, 2U>> seam_from_; // where the car was a tick ago
+    std::uint32_t seam_crossings_{};
     TimeTrialDriverState driver_{};
     bool retired_{};
     std::int32_t timer_{};

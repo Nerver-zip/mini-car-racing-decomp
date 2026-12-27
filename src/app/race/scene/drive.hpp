@@ -99,6 +99,8 @@ struct DriveScene {
     // Draws the race in Enhanced graphics. Null in Classic.
     std::unique_ptr<RacePicture> picture;
     FrameTimes frame_times;
+    void maybe_capture_review_frame(bool allow_periodic, bool force_pause = false,
+                                    bool force_finish = false);
 
     // QA targets use the same mesh as the local car. This is a controlled
     // fixture, not original multiplayer rendering or destruction effects.

@@ -1892,6 +1892,39 @@ road at 12 places of a lap towards 24 others and drives back if it is told to. I
 with 1 after a wrong message. `enhanced_graphics game warning,...` starts the game with
 the message. Without that name the picture comparisons leave it out.
 
+### Experimental League
+
+Two checks cover the [21 new tracks](EXPERIMENTAL-LEAGUE.md). Both need the owner's game data.
+
+```bash
+cmake --build --preset release --target experimental-league-check
+python3 analysis/qa_harness/experimental_league.py --keys build/release/experimental-league/keys \
+    --out build/evidence/league --car 4
+```
+
+The first drives every track with all eight cars, without a window: once well, on every way
+that a track offers, and twice recklessly to see whether a car can be lost for good. It runs the
+simulation of the game with a driver that plans ahead by trying out key presses. It fails if a car
+does not finish, leaves the ground more than six times a lap besides the jumps, or if the picture hides
+one for more than a second. It also fails if a car shows through a road above it
+(`mcr_track_studio overpasses COURSE...` checks that alone).
+
+The second plays the found key presses in the real game on a private display. It starts from the
+main menu, picks each track with the mouse, and waits for the game's own message at the finish. It keeps
+pictures of the menu, the race and the result, and prints the record that the game has saved. `--car`
+chooses one of the eight, `--every N` takes a picture every N ticks for a recording, and
+`--option` passes options to the game.
+
+`league_drive_metrics.py OLD NEW` replays the found key presses of all eight cars on two builds of the
+tracks with the detector of the [live review](LIVE-TRACK-REVIEW.md). It prints side by side how often and how
+long the cars leave the ground, how long they are over nothing or hidden, and how often they crash.
+`--at TRACK:U:V:HEIGHT` does it for one place. This compares tracks whose shape has changed; the recorded
+input of a player no longer fits those, since nobody steers.
+
+`experimental_league_times.py --out DIR --original 1 9 --tracks 1 5` compares what a frame costs on
+original courses and new tracks. `mcr_physics_digest DATFILE` prints one hash for each original
+course and car after 90 s of random driving. Two builds with the same output have the same physics there.
+
 ### Frame times
 
 With `MCR_QA_FRAME_TIMES=1` a race reports its frame times when it ends:

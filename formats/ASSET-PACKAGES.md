@@ -28,7 +28,10 @@ Implementation: `src/app/asset_package.cpp` (what a game accepts),
 | Repository | `assets/NAME/` |
 | Installation | `assets/NAME/VERSION/` |
 | Portable copy, build folder | `assets/NAME/VERSION/` beside the game |
-| Published | `assets-NAME-VERSION.zip`, a zip as in [LAUNCHER-PACKAGES.md](LAUNCHER-PACKAGES.md) |
+| Published | `assets-NAME-VERSION.zip`, a zip as in [LAUNCHER-PACKAGES.md](LAUNCHER-PACKAGES.md), on the GitHub release of that name |
+
+A package whose files are computed and too large for git has no folder in the repository.
+`packaging/computed/NAME.json` is its manifest, a copy of the published one.
 
 A game inside an installation looks only in that installation. CMake copies the
 packages of the repository into the build folder.
@@ -65,6 +68,9 @@ A game names each package that it reads among the features of `--build-info`, as
 `assets-NAME-LAYOUT`, for example `assets-championship-tour-1`. Launchers that do
 not know this form keep it like any other unknown feature.
 
+`optional-assets-NAME-LAYOUT` means the same for a package that players only get when they
+ask for it. Setup programs leave it out, and a game without it is complete.
+
 The game takes the newest version of that name and layout whose files are all there
 with the right size. The manifest's `version` must be the name of the folder. The
 game does not compute hashes: the launcher does that when a package arrives and
@@ -76,11 +82,13 @@ unusable, the game tries the next older version, and then goes on without the pa
 - **Offer.** The newest version of the needed name and layout that is not withdrawn. If
   the installed one is withdrawn, the newest good one replaces it, even if it is
   older.
+- **Optional.** Offered beside its feature under **Experience** or **Graphics**. Once it is
+  installed, newer versions come with other updates.
 - **Install.** The zip is verified against the feed, unpacked and checked in a
   private folder and then moved into place. Older versions of the same layout are
   removed afterwards. This needs the game to be closed.
 - **Remove.** A package that no installed game reads goes when a game version is
-  removed.
+  removed. The player can remove an optional one at any time.
 - **Record.** `installation.json` does not mention packages, since launchers before
   0.4.0 refuse a record with another component.
 
@@ -109,3 +117,8 @@ bytes.
 A place outside the picture or below y = 399, where the buttons are, or another
 count, makes the package unusable.
 [tools/tour_art](../tools/tour_art/README.md) writes these files.
+
+## `experimental-league` and `experimental-league-hd`, layout 1
+
+The 21 tracks of Off the Road, and their ground at twice the size. Both are optional and
+computed. Files: [EXPERIMENTAL-LEAGUE.md](EXPERIMENTAL-LEAGUE.md).

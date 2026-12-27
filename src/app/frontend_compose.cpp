@@ -2,6 +2,7 @@
 
 #include "mcr/app/frontend_compose.hpp"
 #include "mcr/app/frontend_profile.hpp"
+#include "mcr/app/mode_menu.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -180,7 +181,10 @@ void compose_frontend_screen(render::FrontendCanvas &canvas, const FrontendCompo
         screens::compose_multiplayer(canvas, assets, state);
         break;
     case S::split_screen: screens::compose_split_screen(canvas, assets, state); break;
-    case S::single_player_setup: screens::compose_setup(canvas, assets, state); break;
+    case S::single_player_setup:
+        if (frontend_mode_menu(state)) screens::compose_modes(canvas, assets, state, widgets);
+        else screens::compose_setup(canvas, assets, state);
+        break;
     case S::championship_options:
         screens::compose_championship_options(canvas, assets, state);
         break;
@@ -193,7 +197,9 @@ void compose_frontend_screen(render::FrontendCanvas &canvas, const FrontendCompo
     case S::network_lobby: screens::compose_network_lobby(canvas, assets, state); break;
     case S::network_race_panel:
     case S::network_status_panel: screens::compose_network_panel(canvas, assets, state); break;
-    case S::course_selector: screens::compose_course_selector(canvas, assets, state); break;
+    case S::course_selector:
+        screens::compose_course_selector(canvas, assets, state, widgets);
+        break;
     case S::vehicle_selector:
     case S::championship_car_selector:
         screens::compose_vehicle_selector(canvas, assets, state);

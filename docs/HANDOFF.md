@@ -11,7 +11,7 @@ tags:
 
 # Project handoff
 
-**MCRE-05 (World Tour) is ready for review.** The Championship Tour of the 0.4.0 betas has become a
+**MCRE-05 (World Tour)** is released with 0.4.0-beta.5. The Championship Tour of the 0.4.0 betas has become a
 campaign of its own: eight leagues of five worlds, a goal for each world, progress that is never
 lost, and its own money. It shares the race with the Championship and nothing above it. Read the
 [player guide](WORLD-TOUR.md), the [decisions](decisions/0009-WORLD-TOUR.md) and the
@@ -21,6 +21,23 @@ lost, and its own money. It shares the race with the Championship and nothing ab
 the statistics modes keep their old names, since players' files refer to them. The pictures are an
 [asset package](../formats/ASSET-PACKAGES.md) with a release of its own
 ([RELEASING.md](RELEASING.md#asset-packages)). New maps, cars and skins are meant to follow the same way.
+
+**MCRE-06 (Off the Road)** adds 21 new tracks to the Time Trial of Enhanced, all of them computed by
+`tools/track_studio`. The owner has driven them, also in high definition, and approved them for
+0.4.0-beta.6 on 2026-12-27. They come as two optional [asset packages](../formats/ASSET-PACKAGES.md), the
+tracks (84 MB) and their pictures in high definition (330 MB), which the launcher downloads when asked.
+Both are too large for git: `packaging/computed` holds their manifests, and
+[RELEASING.md](RELEASING.md#computed-packages) says how to publish one. Read the
+[guide and catalogue](EXPERIMENTAL-LEAGUE.md), the [decisions](decisions/0010-EXPERIMENTAL-LEAGUE.md) and
+the [report](MCRE-06-REPORT.md).
+
+**Two menus changed with it.** The launcher groups the Enhanced features under *Custom modes*, *Enhanced
+graphics* and *Gamepad support*, each with one main switch
+([player guide](ENHANCED.md#the-original-game-with-a-better-picture)). While World Tour is on, Single
+Player asks for the mode first and then shows what it offers
+([decision](decisions/0009-WORLD-TOUR.md#the-way-in-single-player)). Classic, and Enhanced without
+World Tour, keep the original's screen. Open when this was written: the Docker end-to-end suites of the
+launcher with both changes, which must pass before the tag of 0.4.0-beta.6.
 
 **Two release checks and a message** are released with 0.4.0-beta.4. Cars were not darkened in shade with
 *Enhanced texture filtering*; the shader is fixed ([car shade](../analysis/evidence/CAR-SHADE.md)).

@@ -266,6 +266,7 @@ void Model::assess() {
         start_ = StartState::damaged_data;
     else
         start_ = StartState::ready;
+    list_optional();
     log("state " + std::to_string(static_cast<int>(start_)) + ", game " + record.game.active);
 }
 
@@ -1060,8 +1061,47 @@ void Model::finish_check() {
     }
 }
 
+void Model::list_optional() {
+    optional_.clear();
+    if (installation_)
+        optional_ = launcher::optional_packages(feed_ && !feed_->expired ? &feed_->feed : nullptr,
+                                                *installation_);
+}
+
+const OptionalPackage *Model::optional_package(std::string_view name) const noexcept {
+    const auto found = std::ranges::find(optional_, name,
+                                         [](const auto &package) { return package.need.name; });
+    return found == optional_.end() ? nullptr : &*found;
+}
+
+void Model::get_packages(std::vector<std::string> names) {
+    if (!installation_ || !env_.updates || playing() || work_ != Work::none)
+        return;
+    UpdatePlan plan;
+    for (const auto &name : names)
+        if (const auto *package = optional_package(name); package && package->offer)
+            plan.assets.push_back(*package->offer);
+    if (plan.empty())
+        return;
+    retry_ = [this, names] { get_packages(names); };
+    install_plan(plan);
+}
+
+void Model::remove_package(std::string name) {
+    const auto *package = optional_package(name);
+    if (!package || package->installed.empty() || playing() || work_ != Work::none)
+        return;
+    notice_.reset();
+    if (change([&, need = package->need](Installation &installation) {
+            installation.remove_assets(need);
+        }))
+        tell(Notice::Kind::success, "The files were removed. You can download them again.");
+    replan();
+}
+
 void Model::replan() {
     plan_ = {};
+    list_optional();
     if (!feed_ || !installation_)
         return;
     update_detail_.clear();
@@ -1106,7 +1146,11 @@ void Model::install_plan(const UpdatePlan &plan) {
             switch (outcome->next) {
             case NextStep::done:
                 if (!plan.game && !plan.assets.empty()) {
-                    tell(Notice::Kind::success, plan.assets.front().title + " is ready.");
+                    std::string titles;
+                    for (const auto &package : plan.assets)
+                        titles += (titles.empty() ? "" : " and ") + package.title;
+                    tell(Notice::Kind::success,
+                         titles + (plan.assets.size() > 1 ? " are ready." : " is ready."));
                     break;
                 }
                 tell(Notice::Kind::success, "Version " + installation_->record().game.active +

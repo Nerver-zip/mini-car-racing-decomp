@@ -32,6 +32,7 @@ tracked `.md` file is listed here, has valid frontmatter, and has working links.
 | [MCRE-02-REPORT.md](MCRE-02-REPORT.md) | Enhanced graphics for the whole game: Classic regression, coverage, quality against the experiment, cost, packages and what was not checked. |
 | [MCRE-04-REPORT.md](MCRE-04-REPORT.md) | Driver Statistics: what is counted, coverage of the goal, checks in real races and on the LAN, saves, performance and limits. |
 | [MCRE-05-REPORT.md](MCRE-05-REPORT.md) | World Tour as a campaign of its own: findings, architecture, rules, economy, whole campaigns in the real game, saves, Championship regression and limits. |
+| [MCRE-06-REPORT.md](MCRE-06-REPORT.md) | Experimental League (Off the Road): the 21 new tracks, how they were checked, engine changes, performance, limits of the engine and open points. |
 | [MCR-16-LAN-REPORT.md](MCR-16-LAN-REPORT.md) | Linux play instructions, validation and platform coverage. |
 | [MCR-15-CHAMPIONSHIP-REPORT.md](MCR-15-CHAMPIONSHIP-REPORT.md) | Campaign coverage, validation and remaining checks. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Find the source files and tests for a change. Follow a race from menu selection through simulation and rendering to results. |
@@ -75,11 +76,15 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [MCR-07-TRACK-WORLD-VIEWER.md](MCR-07-TRACK-WORLD-VIEWER.md) | Source-derived course raster, textured free-camera surface, controls, and headless capture. |
 | [LEGAL.md](LEGAL.md) | Copyright and distribution boundary. |
 | [assets/README.md](../assets/README.md) | The project's own asset packages: rules, and how to change or add one. |
+| [packaging/computed/README.md](../packaging/computed/README.md) | The manifests of asset packages that are too large for git, and what checks the published copies. |
 | [LAUNCHER.md](LAUNCHER.md) | Launcher, installation, updates, recovery, file ownership, troubleshooting and uninstall. |
 | [GRAPHICS.md](GRAPHICS.md) | Choose sharper and wider Enhanced pictures, make the enhanced artwork on your computer, and find help with both. |
 | [ENHANCED.md](ENHANCED.md) | Choose Classic or Enhanced, set up a controller, tune analog driving and vibration, and assign local players. |
 | [WORLD-TOUR.md](WORLD-TOUR.md) | Play the World Tour: leagues, worlds, goals, money, replays, records, saves, and what happened to the Championship Tour. |
 | [DRIVER-STATISTICS.md](DRIVER-STATISTICS.md) | See what each driver has done: pages, what counts, money, personal bests, drivers and saves. |
+| [EXPERIMENTAL-LEAGUE.md](EXPERIMENTAL-LEAGUE.md) | Off the Road, the 21 new tracks of the Time Trial: get and play them, build them, catalogue, checks, limits. |
+| [LIVE-TRACK-REVIEW.md](LIVE-TRACK-REVIEW.md) | Live driving telemetry, voice-latency feedback correlation, and headless replay verification harness for the Experimental League. |
+| [TRACK-STUDIO.md](TRACK-STUDIO.md) | Make or change a track of the Experimental League: view, physics limits, tools, and what a track must be. |
 | [tools/tour_art/README.md](../tools/tour_art/README.md) | How the pictures of the World Tour are computed and rebuilt, and their licence. |
 | [RELEASING.md](RELEASING.md) | Version tags, the release and update-feed workflows, signing keys and withdrawal, for the owner. |
 | [third_party/README.md](../third_party/README.md) | Vendored sources with versions, hashes and licenses. |
@@ -102,6 +107,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | Skill | Purpose |
 | --- | --- |
 | [qa-differential-harness](../.agents/skills/qa-differential-harness/SKILL.md) | Batch Original-vs-Native comparison and fast `<5s` cached re-comparison ([schema](../.agents/skills/qa-differential-harness/references/TELEMETRY-SCHEMA.md)). |
+| [live-track-review](../.agents/skills/live-track-review/SKILL.md) | Live Voice Mode track review: monitor telemetry, correlate spoken notes, freeze PNGs, export backlogs, and verify fixes. |
 | [agent-race-play](../.agents/skills/agent-race-play/SKILL.md) | Paused 120 Hz chunked interactive Wine play and live inspection. |
 | [reconstruct-subsystem](../.agents/skills/reconstruct-subsystem/SKILL.md) | End-to-end subsystem reconstruction loop using differential QA. |
 
@@ -111,6 +117,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | --- | --- |
 | [formats/README.md](../formats/README.md) | Format overview. |
 | [formats/LAUNCHER-PACKAGES.md](../formats/LAUNCHER-PACKAGES.md) | Component packages and setup programs. |
+| [formats/EXPERIMENTAL-LEAGUE.md](../formats/EXPERIMENTAL-LEAGUE.md) | Packages and records of the Experimental League, its pictures in high definition, and the bits it adds to a course. |
 | [formats/ASSET-PACKAGES.md](../formats/ASSET-PACKAGES.md) | The project's own art and data: folder, manifest, layouts, and the package with the World Tour's pictures. |
 | [formats/LAUNCHER-FEED.md](../formats/LAUNCHER-FEED.md) | Signed release feed, root rotation and threat table. |
 | [formats/NATIVE-LAN.md](../formats/NATIVE-LAN.md) | Native LAN frames, compatibility, game commands and result agreement. |
@@ -300,6 +307,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/MCRE-01-DRIVING.md](../analysis/evidence/MCRE-01-DRIVING.md) | Measured steering, throttle, braking and CPU behavior with the Enhanced player input adapter. |
 | [analysis/evidence/CHAMPIONSHIP-LAPPING-BONUS.md](../analysis/evidence/CHAMPIONSHIP-LAPPING-BONUS.md) | Exact x86 reconstruction and Unicorn verification of the circuit Lapping Bonus, retired guard, audio 422 and DAT 237 HUD banner. |
 | [analysis/evidence/INDICATOR-ARROW-FIDELITY.md](../analysis/evidence/INDICATOR-ARROW-FIDELITY.md) | Exact x86 reconstruction and 22-pose Unicorn verification of the 3D hidden-vehicle indicator arrow across all race modes. |
+| [analysis/evidence/OFF-THE-ROAD-REVIEW.md](../analysis/evidence/OFF-THE-ROAD-REVIEW.md) | The owner's 42 notes on the first 30 league tracks: causes, changes, checks, and the driving before and after. |
 
 ## Architecture decisions
 
@@ -314,6 +322,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [decisions/0007-ASSET-PACKAGES.md](decisions/0007-ASSET-PACKAGES.md) | Why new art is released apart from the game, and how released launchers keep working. |
 | [decisions/0008-DRIVER-STATISTICS.md](decisions/0008-DRIVER-STATISTICS.md) | Driver statistics: reading finished ticks, finding a driver without an id, provisional money, LAN results and a file of their own. |
 | [decisions/0009-WORLD-TOUR.md](decisions/0009-WORLD-TOUR.md) | World Tour: separation from the Championship, what a race reports, leagues as data, permanent progress, economy, and how to add a league. |
+| [decisions/0010-EXPERIMENTAL-LEAGUE.md](decisions/0010-EXPERIMENTAL-LEAGUE.md) | New tracks as an experimental league: computed courses, records of their own, two physics extensions, and the boundary to all other modes. |
 
 ## Historical milestones
 

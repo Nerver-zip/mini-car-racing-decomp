@@ -26,15 +26,6 @@ void part(Canvas &canvas, const FrontendComposeAssets &assets, Rect from, int x,
     canvas.blit_part(assets.game_menu, render::frontend_width, from, x, y);
 }
 
-void title(Canvas &canvas, const FrontendComposeAssets &assets, std::string_view text, int left) {
-    const Rect plate{left, 15, render::frontend_width - left, 37};
-    // The original centres its titles a little right of its long plate.
-    const int middle = left < 300 ? 474 : left + plate.width / 2;
-    draw_shadow(canvas, plate);
-    canvas.plate(plate);
-    canvas.label(*assets.font, text, {middle - 160, 23, 320, 19});
-}
-
 void driver(Canvas &canvas, const FrontendComposeAssets &assets,
             const FrontendNavigationState &state, int x, int y) {
     part(canvas, assets, driver_plate, x, y);
@@ -66,22 +57,10 @@ void row(Canvas &canvas, const FrontendComposeAssets &assets, std::string_view c
     return std::to_string(done) + "/" + std::to_string(all);
 }
 
-// Text that ends or begins at a line instead of standing in the middle.
-void left_text(Canvas &canvas, const formats::SystemFont &font, std::string_view text, int x, int y,
-               std::uint16_t color = white) {
-    canvas.text(font, text, x + 1, y + 1, black);
-    canvas.text(font, text, x, y, color);
-}
+// Text that ends at a line instead of standing in the middle.
 void right_text(Canvas &canvas, const formats::SystemFont &font, std::string_view text, int end,
                 int y, std::uint16_t color = white) {
     left_text(canvas, font, text, end - Canvas::text_width(font, text), y, color);
-}
-
-// The line at the bottom, where the car selector describes its cars.
-void line(Canvas &canvas, const FrontendComposeAssets &assets, std::string_view text) {
-    constexpr Rect plate{7, 458, 626, 17};
-    canvas.plate(plate);
-    canvas.label(*assets.font, text, plate);
 }
 
 void shadows(Canvas &canvas, std::span<const FrontendWidget> widgets) {
@@ -200,7 +179,7 @@ void compose_tour_map(Canvas &canvas, const FrontendComposeAssets &assets,
     if (!campaign || !state.tour.places) return;
     const auto &content = *state.tour.content;
     const auto &places = *state.tour.places;
-    title(canvas, assets, "World Tour", 377);
+    screen_title(canvas, assets, "World Tour", 377);
     driver(canvas, assets, state, 467, 48);
     row(canvas, assets, "Credits", money(state.championship_credits), 430, 84);
     row(canvas, assets, "Worlds",
@@ -217,11 +196,11 @@ void compose_tour_map(Canvas &canvas, const FrontendComposeAssets &assets,
                      plate, white, 1);
     }
     const auto ref = next(content, *campaign);
-    line(canvas, assets,
-         assets.tour_sign && *assets.tour_sign < content.leagues.size()
-             ? league_text(content, *campaign, *assets.tour_sign)
-         : ref ? league_text(content, *campaign, ref->league)
-               : "World Tour completed! Every world stays open.");
+    bottom_line(canvas, assets,
+                assets.tour_sign && *assets.tour_sign < content.leagues.size()
+                    ? league_text(content, *campaign, *assets.tour_sign)
+                : ref ? league_text(content, *campaign, ref->league)
+                      : "World Tour completed! Every world stays open.");
 }
 
 void compose_tour_league(Canvas &canvas, const FrontendComposeAssets &assets,
@@ -233,7 +212,7 @@ void compose_tour_league(Canvas &canvas, const FrontendComposeAssets &assets,
     const auto &places = *state.tour.places;
     const auto league = state.tour.world.league;
     const auto &definition = content.leagues[league];
-    title(canvas, assets, definition.name, 292);
+    screen_title(canvas, assets, definition.name, 292);
     driver(canvas, assets, state, 14, 48);
     row(canvas, assets, "Credits", money(state.championship_credits), 14, 86);
     row(canvas, assets, "Worlds",
@@ -260,7 +239,7 @@ void compose_tour_league(Canvas &canvas, const FrontendComposeAssets &assets,
                                                          : "Done",
                      plate, state.tour.world.world == i ? white : faded, 1);
     }
-    line(canvas, assets, world_text(state, shown));
+    bottom_line(canvas, assets, world_text(state, shown));
 }
 
 // One screen for the three ways a race can end. It says first what was

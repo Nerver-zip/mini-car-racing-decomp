@@ -6,6 +6,7 @@
 #include "mcr/core/semver.hpp"
 #include "mcr/core/sha256.hpp"
 #include "mcr/launcher/bundle.hpp"
+#include "mcr/launcher/http.hpp"
 #include "mcr/launcher/trust.hpp"
 #include "mcr/launcher/version.hpp"
 #include "mcr/platform/files.hpp"
@@ -305,10 +306,16 @@ int make_feed(const Options &options) {
         release.asset = manifest.asset;
         release.title = manifest.title;
         const auto file = manifest.archive();
-        release.url = "packages/" + file;
+        // A package may stay where it is, for example on its GitHub release.
+        release.url = field_or<std::string>(entry, "url", "packages/" + file);
+        const bool elsewhere = release.url != "packages/" + file;
+        if (elsewhere && (!acceptable_url(release.url, false) || !release.url.ends_with('/' + file)))
+            throw std::runtime_error("url must be the https:// address of " + file);
         const auto published = site / "packages" / file;
         std::error_code error;
-        if (fs::exists(published, error)) {
+        if (elsewhere) {
+            // Only the signed hash says what it holds.
+        } else if (fs::exists(published, error)) {
             // A published version never changes.
             if (platform::hash_file(published) != release.sha256)
                 throw std::runtime_error(file + " was already published with other contents");

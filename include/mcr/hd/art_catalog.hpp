@@ -46,6 +46,10 @@ struct ArtRange {
 // Pictures inside the program file instead of the archive: the textures of
 // wreck parts and of the wreck sphere.
 inline constexpr std::size_t program_art = 1000;
+// The ground of a course of this project. The SHA-256 of the course says which.
+inline constexpr std::size_t own_course_art = 1001;
+// How the Track Studio makes it: from the scene itself, not from a small picture.
+inline constexpr std::string_view own_course_recipe = "studio-1";
 
 // One original picture with premultiplied colour. Its placement is the offset
 // from its anchor in game pixels.

@@ -62,6 +62,15 @@ std::vector<AssetNeed> asset_needs(const std::vector<std::string> &features) {
     return needs;
 }
 
+std::vector<AssetNeed> optional_asset_needs(const std::vector<std::string> &features) {
+    std::vector<AssetNeed> needs;
+    for (const std::string_view feature : features)
+        if (feature.starts_with(optional_assets) && valid_feature_key(feature))
+            if (auto need = parse_asset_need(feature.substr(optional_assets.size())))
+                needs.push_back(std::move(*need));
+    return needs;
+}
+
 std::vector<AssetPackage> find_asset_packages(const fs::path &assets, const AssetNeed &need) {
     std::vector<AssetPackage> found;
     std::error_code error;

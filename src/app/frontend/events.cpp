@@ -4,6 +4,7 @@
 
 #include "mcr/app/frontend_compose.hpp"
 #include "mcr/app/frontend_navigation.hpp"
+#include "mcr/app/mode_menu.hpp"
 #include "mcr/render/frontend_canvas.hpp"
 #include "mcr/platform/sdl_gamepads.hpp"
 
@@ -152,7 +153,8 @@ bool Menu::controller_activate(bool cancel) {
         const auto &control = controls[static_cast<std::size_t>(focused)];
         if (frontend_list_row(state, control)) {
             if (state.screen == FrontendScreen::stats) return true;
-            focused = state.screen == FrontendScreen::driver_picker ||
+            focused = state.screen == FrontendScreen::course_selector ||
+                              state.screen == FrontendScreen::driver_picker ||
                               state.screen == FrontendScreen::stats_drivers
                           ? frontend_default_focus(state, controls)
                           : step_frontend_control_focus(controls, focused, 1);
@@ -279,6 +281,10 @@ void Menu::activate_control(const FrontendControl &control, std::optional<float>
     // A sign on the road only chooses the world. Start is the next step.
     if (state.screen == FrontendScreen::tour_league && transition.from == state.screen &&
         control.kind == FrontendWidgetKind::sign && !pointer_x)
+        focused = frontend_default_focus(state, frontend_controls(state));
+    // Neither does a mode of Single Player.
+    if (state.screen == FrontendScreen::single_player_setup && frontend_mode_menu(state) &&
+        control.kind == FrontendWidgetKind::radio && !pointer_x)
         focused = frontend_default_focus(state, frontend_controls(state));
     // Keep focus on the same control when the list of controls
     // changes under it (garage). The four tires share an action.
@@ -479,6 +485,18 @@ void Menu::key_down(const SDL_KeyboardEvent &event) {
         const auto step = step_frontend_stats(state, controls, focused, key);
         focused = step.focused;
         if (step.action) (void)apply_frontend_action(state, *step.action);
+    } else if (state.screen == FrontendScreen::single_player_setup && frontend_mode_menu(state) &&
+               key != FrontendKey::tab && frontend_focus_direction(key) != 0) {
+        const auto step = step_frontend_modes(state, controls, focused, key);
+        focused = step.focused;
+        if (step.action) (void)apply_frontend_action(state, *step.action);
+    } else if (state.screen == FrontendScreen::course_selector && on_control &&
+               controls[static_cast<std::size_t>(focused)].kind == FrontendWidgetKind::list &&
+               (key == FrontendKey::up || key == FrontendKey::down)) {
+        // In the list of the Experimental League these keys move the choice.
+        (void)apply_frontend_action(state, key == FrontendKey::up
+                                               ? FrontendAction::course_previous_stage
+                                               : FrontendAction::course_next_stage);
     } else if (const int direction = frontend_focus_direction(key); direction != 0) {
         focused = step_frontend_control_focus(controls, focused, direction);
     } else if (key == FrontendKey::enter && on_control) {

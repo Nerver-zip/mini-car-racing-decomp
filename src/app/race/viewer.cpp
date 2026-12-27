@@ -79,9 +79,10 @@ render::SceneState initial_scene(const Options &options, const LoadedCourse &cou
     auto scene = render::SceneState::canonical_a1();
     // The Championship dispatcher also owns the five lunar resources.
     // Keep the ordinary course selector restricted to the first 35 stages.
-    const bool course_selected = options.sandbox_course || options.championship_course
-                                     ? (scene.course_resource_id = options.initial_course, true)
-                                     : scene.select_course(options.initial_course);
+    const bool course_selected =
+        options.sandbox_course || options.championship_course || options.course_file
+            ? (scene.course_resource_id = options.initial_course, true)
+            : scene.select_course(options.initial_course);
     if (!course_selected || !scene.select_vehicle_model(options.initial_model) ||
         !scene.vehicle.select_variant(options.initial_variant))
         throw std::runtime_error("initial scene selection is outside verified support");
@@ -122,7 +123,8 @@ Playbacks::Playbacks(const Options &options) {
     }
 }
 
-Viewer::Viewer(const Options &options, FrontendRaceRecord *record, SDL_Window *window)
+Viewer::Viewer(const Options &options, FrontendRaceRecord *record, SDL_Window *window,
+               ReviewSession *borrowed_review, ReviewFrameWriter *borrowed_review_writer)
     : options(options), frontend_record(record),
       grid_session(record && (record->versus || record->championship || record->circuit ||
                               record->network)),
@@ -136,7 +138,8 @@ Viewer::Viewer(const Options &options, FrontendRaceRecord *record, SDL_Window *w
       weapon_lookup(std::get_if<render::OriginalWeaponVisualLookup>(&weapon_lookup_result)),
       weapon_palettes(render::make_original_weapon_visual_palettes_rgb565()),
       destruction_assets(load_destruction_assets(options)), sprites(dat),
-      course(load_course(dat, options.initial_course)),
+      course(options.course_file ? load_course(*options.course_file, options.initial_course)
+                                 : load_course(dat, options.initial_course)),
       vehicle(load_vehicle(dat, options.initial_model, options.initial_variant, wheel_texture)),
       qa_emp_target_vehicle(load_qa_target(dat, vehicle, wheel_texture)),
       destruction_geometry(load_geometry(destruction_assets, vehicle, grid_session)),
@@ -146,6 +149,15 @@ Viewer::Viewer(const Options &options, FrontendRaceRecord *record, SDL_Window *w
           (options.drive_mode || options.legacy_drive_mode) &&
           (options.drive_diagnostics || options.drive_diagnostic_trace_path.has_value())),
       projected_culling_mode(options.projected_culling_mode) {
+    if (borrowed_review && borrowed_review_writer) {
+        review_session = borrowed_review;
+        review_writer = borrowed_review_writer;
+    } else if (auto cfg = ReviewConfig::from_env_or_path(options.review_dir)) {
+        owned_review_session = std::make_unique<ReviewSession>(std::move(*cfg));
+        owned_review_writer = std::make_unique<ReviewFrameWriter>(*owned_review_session);
+        review_session = owned_review_session.get();
+        review_writer = owned_review_writer.get();
+    }
     if (frontend_record != nullptr && frontend_record->best_ticks) {
         record_ticks = frontend_record->best_ticks;
         record_centis = static_cast<int>(static_cast<std::int64_t>(*record_ticks) * 100 / 120);

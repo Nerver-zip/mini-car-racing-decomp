@@ -109,8 +109,9 @@ class GamepadDriver:
     def time_trial(self):
         self.screen("driver_picker", *(["UP"] * 6 + ["A"]))
         self.screen("single_player_setup", "A")
-        self.screen("single_player_setup", "UP", "UP", "A", choice=2)
-        self.screen("vehicle_selector", "DOWN", "DOWN", "A")
+        # The last mode. Its button has the focus all the time.
+        self.screen("single_player_setup", "DOWN", "DOWN", choice=2)
+        self.screen("vehicle_selector", "A")
         self.screen("course_selector", "A")
         self.press("A")
         return self.sample(lambda s: s.instance > 0 and s.tick > 480, timeout=40)

@@ -72,6 +72,11 @@ struct FrontendComposeAssets {
     // from a league has, in dots. Without a value everything is lit.
     std::size_t tour_lights{world_tour::world_limit + world_tour::league_limit};
     std::optional<std::pair<std::uint8_t, std::size_t>> tour_road;
+    // Single Player with the World Tour: a part of a 640 pixels wide picture.
+    // DAT 148 lends the plate of its league.
+    FrontendPixels course_page;
+    FrontendPixels mode_picture;
+    render::FrontendRect mode_picture_part;
     // Driver statistics: which of the lines at the bottom is shown.
     std::size_t stats_fact{};
     // Set by compose_frontend_slide_panel.

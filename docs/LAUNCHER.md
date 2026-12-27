@@ -160,6 +160,11 @@ without a new game, and lists the installed ones under **Versions > Extra conten
 Older ones are replaced, so close the game first. Without them the game runs and only
 that feature is missing. The setup program already contains them.
 
+Large extras come only when you ask for them. The 21 tracks of [Off the Road](EXPERIMENTAL-LEAGUE.md) have
+a **Download** button beside their switch under **Experience**, and their pictures in high definition
+have one under **Experience > Graphics and artwork**. The button names the size. Once they are there, newer versions come
+with the updates. **Remove** is under **Versions > Extra content**.
+
 A launcher that was killed in the middle continues at the next start: the old
 version stays selected until the new one is complete, and a verified download
 is not fetched twice.
@@ -228,6 +233,7 @@ a different game version."
 | *This disc image is incomplete* | The file ends before the two game files do | Copy it again, or make a new one from the disc |
 | *This kind of disc image cannot be read here* | An unusual layout, for example without Joliet names | Open the image with the system, then choose the disc that appears |
 | *No file chooser* | The Linux desktop has neither a portal nor Zenity | Type the path of the image or folder |
+| *A download of its own, not on this computer yet* under Experience | The tracks of Off the Road are optional | Select **Download** there. If it says that there is no download, the game version is newer than the published tracks: look again later |
 | *World Tour is not installed!* in the game, *Not downloaded yet* under Experience | Its pictures are missing, for example after an update by an older launcher | Look for updates under **Versions**, or *Repair* |
 | A version does not work on this computer | Its first start failed | Nothing; the previous version is already selected |
 | Updates: offline | The feed could not be reached | Play on |

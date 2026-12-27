@@ -23,6 +23,10 @@ struct AssetNeed {
 };
 [[nodiscard]] std::optional<AssetNeed> parse_asset_need(std::string_view feature);
 [[nodiscard]] std::vector<AssetNeed> asset_needs(const std::vector<std::string> &features);
+// The packages that a game reads but that nobody gets without asking, named
+// "optional-assets-<name>-<layout>". Launchers before 0.4.0 ignore that form.
+[[nodiscard]] std::vector<AssetNeed>
+optional_asset_needs(const std::vector<std::string> &features);
 
 struct AssetPackage {
     AssetNeed kind;

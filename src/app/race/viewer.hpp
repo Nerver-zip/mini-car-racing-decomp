@@ -4,6 +4,7 @@
 #include "diagnostics.hpp"
 #include "dialogs.hpp"
 #include "options.hpp"
+#include "review_capture.hpp"
 #include "race/assets/course.hpp"
 #include "race/assets/dat.hpp"
 #include "race/assets/destruction.hpp"
@@ -30,7 +31,9 @@ struct Playbacks {
 // One viewer invocation. Loading, selection, the raster and the renderer
 // are shared by interactive diagnostics and the two drive loops.
 struct Viewer {
-    Viewer(const Options &options, FrontendRaceRecord *record, SDL_Window *window);
+    Viewer(const Options &options, FrontendRaceRecord *record, SDL_Window *window,
+           ReviewSession *borrowed_review = nullptr,
+           ReviewFrameWriter *borrowed_review_writer = nullptr);
     Viewer(const Viewer &) = delete;
     Viewer &operator=(const Viewer &) = delete;
 
@@ -61,6 +64,10 @@ struct Viewer {
     render::NativeRenderer renderer;
     RaceAudio sound;
     const bool drive_profile_enabled;
+    std::unique_ptr<ReviewSession> owned_review_session;
+    std::unique_ptr<ReviewFrameWriter> owned_review_writer;
+    ReviewSession *review_session{};
+    ReviewFrameWriter *review_writer{};
     render::OrbitCamera camera;
     std::optional<render::NativePickerProjection> active_race_projection;
     render::NativeFrameOptions frame;

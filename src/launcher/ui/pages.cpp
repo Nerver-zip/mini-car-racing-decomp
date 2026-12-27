@@ -959,6 +959,12 @@ void Pages::versions() {
             fact(package.title.c_str(),
                  package.version + ", " + megabytes(package.installed_size()));
             release_notes(Component::assets, package.version, package.asset.name);
+            // Only what the player asked for can go again.
+            if (const auto *optional = model_.optional_package(package.asset.name);
+                optional && optional->need == package.asset &&
+                confirmed_button("Remove", "remove-" + package.asset.name,
+                                 model_.work() == Work::none && !model_.playing()))
+                model_.remove_package(package.asset.name);
             ImGui::PopID();
         }
     }

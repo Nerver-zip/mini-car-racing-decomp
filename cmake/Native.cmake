@@ -64,6 +64,7 @@ add_library(mcr_native_race_app STATIC
   src/app/race/hd/world.cpp
   src/app/race/loop.cpp
   src/app/race/random.cpp
+  src/app/race/review_capture.cpp
   src/app/race/viewer.cpp
 
   src/app/race/assets/course.cpp

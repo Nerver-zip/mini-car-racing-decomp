@@ -46,6 +46,7 @@ void print_usage(std::ostream &output) {
     output << "Usage: mini-car-racing [display options] [--data DIR] [--dat PATH] [--font8 PATH]\n"
            << "       [--exe PATH] [--profile PATH | --no-profile] [--ready-signal PATH]\n"
            << "       [--experience classic|enhanced] [--progress separate|classic]\n"
+           << "       [--review-dir DIR]\n"
            << "       mini-car-racing --version | --build-info | --check-data | --help\n"
            << "       mini-car-racing --art make|status|remove|device [--art-groups LIST]\n"
            << "       [--art-scale 2|4] [--art-backend auto|graphics|processor]\n"
@@ -207,6 +208,7 @@ int main(int argc, char **argv) {
     mcr::app::Experience experience = mcr::app::Experience::classic;
     std::optional<mcr::app::EnhancedProgress> progress;
     std::optional<fs::path> custom_profile;
+    std::optional<fs::path> review_dir;
     const auto installation = mcr::app::managed_installation(request.executable_dir);
     if (installation) request.installed_dir = installation->original();
     auto display = mcr::app::read_display_file(mcr::app::display_file(request.user_dir));
@@ -242,7 +244,8 @@ int main(int argc, char **argv) {
         const bool display_option = mcr::app::is_display_option(argument);
         if (display_option || argument == "--exe" || argument == "--ready-signal" ||
             argument == "--dat" || argument == "--font8" || argument == "--profile" ||
-            argument == "--data" || argument == "--experience" || argument == "--progress") {
+            argument == "--data" || argument == "--experience" || argument == "--progress" ||
+            argument == "--review-dir") {
             if (i + 1 >= args.text.size()) {
                 std::cerr << "missing value for " << argument << '\n';
                 print_usage(std::cerr);
@@ -283,6 +286,8 @@ int main(int argc, char **argv) {
                 request.font8 = value;
             else if (argument == "--data")
                 request.data_dir = value;
+            else if (argument == "--review-dir")
+                review_dir = value;
             else
                 custom_profile = value;
             continue;
@@ -366,7 +371,7 @@ int main(int argc, char **argv) {
         const int code = mcr::app::run_native_frontend(
             data, profile_path, display.settings, [&](const std::string &placement) {
                 signal.report(mcr::app::StartupState::ready, placement);
-            }, runtime);
+            }, runtime, review_dir);
         signal.report(mcr::app::StartupState::exited, std::to_string(code));
         return code;
     } catch (const std::exception &error) {

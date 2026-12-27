@@ -21,8 +21,14 @@ which are converted. They are committed so that a build needs no downloads. Repl
 | `miniz` | 3.1.2 | `github.com/richgel999/miniz`, release zip | `f0446d863f9c19926ad9483c523fdc42e42b8d4a6a431d27e09d49c79a140d9a` | MIT | packages |
 | `monocypher` | 4.0.3 | `monocypher.org`, release tarball | `8cc9bc341a66249016db9bd70e9142d8d0aef9945973744b1ac05dbc55d8ee66` | CC0 or BSD-2 | Ed25519 signatures |
 | `nlohmann` | 3.12.0 | `github.com/nlohmann/json`, single header | `aaf127c04cb31c406e5b04a63f1ae89369fccde6d8fa7cdda1ed4f32dfc5de63` | MIT | launcher records, game art generator |
+| `stb` | `stb_image` 2.34, `stb_image_write` 1.19, commit `21866938dc82` | `github.com/nothings/stb`, single headers | per file, below | MIT or public domain | pictures of Off the Road |
 | `real-esrgan` | 0.2.5.0 | `github.com/xinntao/Real-ESRGAN`, release files | per file, below | BSD-3-Clause | game art generator |
 | `barlow` | commit `dc2940e2e04e` | `github.com/jpt/barlow` | per file, below | OFL 1.1 | launcher text |
+
+| Header of `stb` | SHA-256 |
+| --- | --- |
+| `stb_image.h` | `dfc2aadda6295f67f677587773f25e5bf8c8ad427ed0db7c518525c91e72e020` |
+| `stb_image_write.h` | `5d89edc8bffd848f3e138b2a1dbec67aadbed591894bde16ade7c83dc233af9b` |
 
 | Font | SHA-256 |
 | --- | --- |
@@ -42,7 +48,7 @@ game has its own code to run them.
 | `nature.net` | `realesr-general-wdn-x4v3.pth` | `1641f8c4464b9f097c9fdda5589273713f67cf59f3d909e0bd688f0cee269dca` |
 | `LICENSE` | `LICENSE` | `4a699ec4863d96a91fc265948a0c90033f7e8735d515524dcf3444736406e0c2` |
 
-The game links the Khronos headers, `nlohmann` and the converted weights. The
+The game links the Khronos headers, `nlohmann`, `stb_image` and the converted weights. The
 headless simulation links none of these. libcurl and, on Linux, Mbed TLS are
 built from hash-pinned releases in `packaging/docker/`; a development build
 uses the system's libcurl. Every player package carries the license texts in

@@ -119,6 +119,7 @@ mcr_unit_test(render/sample_grid mcr_vehicle_render_data)
 mcr_unit_test(render/destruction_effect mcr_vehicle_render_data)
 mcr_unit_test(simulation/time_trial_session mcr_vehicle_simulation)
 mcr_unit_test(simulation/course_segment_crossing mcr_vehicle_simulation)
+mcr_unit_test(simulation/league_extensions mcr_vehicle_simulation)
 
 # Fun and combat
 mcr_unit_test(fun/fun_mode_limit mcr_vehicle_simulation)
@@ -362,6 +363,9 @@ add_test(NAME asphalt-duell-vehicle-resource-map
 mcr_unit_test(render/vehicle_mesh_obj_export mcr_vehicle_mesh_obj_export Threads::Threads)
 mcr_unit_test(render/vehicle_render_data mcr_vehicle_render_data)
 
+mcr_unit_test(app/review_telemetry mcr_race_session)
+target_include_directories(mcr_review_telemetry_tests SYSTEM PRIVATE third_party)
+
 mcr_unit_test(render/scene_state mcr_vehicle_render_data)
 
 if(MCR_BUILD_VIEWER)
@@ -378,6 +382,14 @@ if(MCR_BUILD_VIEWER)
     MCR_QA_FUN_RNG_SEED=42
     "$<TARGET_FILE:mcr_native_drive_loop_tests>")
   set_tests_properties(native-drive-loop PROPERTIES TIMEOUT 15)
+
+  add_executable(mcr_native_review_loop_tests tests/app/native_review_loop_test.cpp)
+  target_link_libraries(mcr_native_review_loop_tests PRIVATE mcr_native_race_app)
+  mcr_enable_warnings(mcr_native_review_loop_tests)
+  add_test(NAME native-review-loop COMMAND "${CMAKE_COMMAND}" -E env
+    SDL_VIDEO_DRIVER=dummy --unset=MCR_QA_INPUT_PACED
+    "$<TARGET_FILE:mcr_native_review_loop_tests>")
+  set_tests_properties(native-review-loop PROPERTIES TIMEOUT 15)
 
   # Versus draws the HUD after the per-frame compositor has gone out of scope.
   mcr_unit_test(app/native_race_hud mcr_native_race_app)
@@ -476,6 +488,15 @@ foreach(case IN ITEMS qualification rewards moon flight progress input session r
   target_link_libraries(mcr_championship_${case}_tests PRIVATE mcr_race_session)
   add_test(NAME championship-${case} COMMAND mcr_championship_${case}_tests)
 endforeach()
+# The Experimental League, with a small package of its own.
+mcr_unit_test(app/experimental_league mcr_race_session mcr_tour_package)
+# The parts of the Track Studio that know the course format. No track is built.
+mcr_unit_test(tools/track_studio mcr_hd_art mcr_vehicle_render_data mcr_vehicle_simulation Threads::Threads)
+foreach(part IN ITEMS check course_file large mesh render tracer track)
+  target_sources(mcr_track_studio_tests PRIVATE tools/track_studio/${part}.cpp)
+endforeach()
+target_include_directories(mcr_track_studio_tests PRIVATE tools/track_studio)
+
 mcr_unit_test(app/race_read_ahead mcr_race_read_ahead)
 # World Tour: rules, saves, the way through the menus, and the screens.
 foreach(case IN ITEMS rules save flow screens)

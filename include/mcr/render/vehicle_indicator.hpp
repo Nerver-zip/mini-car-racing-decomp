@@ -90,6 +90,11 @@ struct VehicleIndicator {
         alpha = hidden_vehicle_arrow_next_alpha(alpha, hidden);
     }
 
+    // What the player sees. `alpha` rests below zero while there is no arrow.
+    [[nodiscard]] std::uint8_t opacity() const noexcept {
+        return static_cast<std::uint8_t>(std::clamp(alpha, 0, 255));
+    }
+
     // FUN_004388e0 undoes the car mesh's quarter turn before composing with the camera basis.
     void project(std::span<const float, 16> camera, std::array<float, 3> angles,
                  std::array<std::int32_t, 2> origin) noexcept {

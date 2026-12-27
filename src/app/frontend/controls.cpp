@@ -1,6 +1,8 @@
 #include "mcr/app/frontend_controls.hpp"
 
+#include "mcr/app/experimental_league.hpp"
 #include "mcr/app/frontend_tour.hpp"
+#include "mcr/app/mode_menu.hpp"
 #include "mcr/app/stats_view.hpp"
 #include "mcr/app/tour_layout.hpp"
 
@@ -111,6 +113,34 @@ void add_stats(const FrontendNavigationState &state, std::vector<FrontendControl
         add("Earlier statistics", stats_earlier_button, A::stats_take_over, K::button);
 }
 
+// The modes on the left, what the chosen one offers on the right.
+void add_modes(const FrontendNavigationState &state, std::vector<FrontendControl> &controls) {
+    using A = FrontendAction;
+    using K = FrontendWidgetKind;
+    using M = SinglePlayerMode;
+    constexpr std::array<std::string_view, static_cast<std::size_t>(M::count)> names{
+        "Championship", "World Tour", "Time Trial"};
+    const auto add = [&](std::string label, render::FrontendRect at, A action, K kind = K::button) {
+        controls.push_back({std::move(label), at, action, true, {}, {}, kind});
+    };
+    add("", mode_emblem, A::cycle_emblem, K::hidden);
+    for (std::size_t i = 0; i < names.size(); ++i)
+        add(std::string(names[i]), mode_button(i), frontend_mode_choice(state, static_cast<M>(i)),
+            K::radio);
+    add("Cancel", {mode_button(0).x, mode_buttons_top, mode_button(0).width, 24},
+        A::cancel_single_player_setup);
+    const auto mode = frontend_mode(state);
+    const auto fresh = "New " + std::string(names[static_cast<std::size_t>(mode)]);
+    const bool saved = frontend_can_continue(state, mode);
+    constexpr int gap = 8, half = (mode_picture.width - gap) / 2;
+    add(mode == M::time_trial ? "Choose a car" : saved ? "Continue" : fresh,
+        {mode_picture.x, mode_buttons_top, saved ? half : mode_picture.width, 24},
+        frontend_mode_start(state));
+    if (saved)
+        add(fresh, {mode_picture.x + half + gap, mode_buttons_top, half, 24},
+            A::start_new_single_player);
+}
+
 } // namespace
 
 // Control rectangles are the RT_DIALOG template rectangles of the pinned
@@ -206,6 +236,8 @@ void add_stats(const FrontendNavigationState &state, std::vector<FrontendControl
         } else {
             add_stats(state, controls);
         }
+    } else if (state.screen == S::single_player_setup && frontend_mode_menu(state)) {
+        add_modes(state, controls);
     } else if (state.screen == S::single_player_setup) {
         add("", 205, 137, 60, 44, A::cycle_emblem, K::hidden);
         add("New Championship", 5, 399, 199, 24, A::select_new_championship, K::radio, true,
@@ -214,13 +246,6 @@ void add_stats(const FrontendNavigationState &state, std::vector<FrontendControl
             frontend_can_load_championship(state), A::select_load_championship);
         add("Time Trial", 434, 399, 199, 24, A::select_time_trial, K::radio, true,
             A::select_time_trial);
-        if (state.tour.enabled) {
-            // A row of its own above the original's three choices.
-            add("New World Tour", 5, 361, 199, 24, A::select_new_tour, K::radio, true,
-                A::select_new_tour);
-            add("Continue World Tour", 218, 361, 199, 24, A::select_continue_tour, K::radio,
-                frontend_can_continue_tour(state), A::select_continue_tour);
-        }
         add("Ok", 388, 437, 112, 24, A::confirm_single_player_setup);
         add("Cancel", 512, 437, 112, 24, A::cancel_single_player_setup);
     } else if (state.screen == S::vehicle_selector) {
@@ -259,6 +284,15 @@ void add_stats(const FrontendNavigationState &state, std::vector<FrontendControl
         add("Ok", 387, 438, 112, 22, A::confirm_selected_course);
         add("Cancel", 511, 438, 112, 22, A::cancel_course_selector);
         add("Random", 426, 260, 116, 22, A::course_random);
+        if (const auto *league = frontend_experimental_league(state))
+            for (const auto &block : experimental_blocks(*league))
+                for (std::size_t i = block.first; i < block.first + block.count; ++i) {
+                    const auto at = block.row(i);
+                    add(league->tracks[i].name, at.x, at.y, at.width, at.height,
+                        static_cast<A>(static_cast<std::size_t>(A::experimental_track_1) + i),
+                        i == 0 ? K::list : K::hidden);
+                    controls.back().tab_stop = i == 0;
+                }
     } else if (state.screen == S::exit_confirmation ||
                state.screen == S::savegame_lost_confirmation ||
                state.screen == S::binding_cancel_confirmation) {

@@ -35,6 +35,7 @@ RaceBoxView OriginalDrive::box_view() {
 
 NativeDrivePauseChoice OriginalDrive::on_pause() {
     drive.render_frame(rendered_tick, false);
+    drive.maybe_capture_review_frame(false, true, false);
     // Template 0x8F: initial focus on the default "Ok". Race
     // audio is silent while the box is open; the finish box,
     // unlike this one, leaves it playing.
@@ -90,6 +91,7 @@ NativeDriveFinishResult OriginalDrive::on_finish(std::int32_t total_ticks) {
     // Compose under the dialog first: the original's HUD still
     // shows the previous record there.
     drive.render_frame(rendered_tick, false);
+    drive.maybe_capture_review_frame(false, false, true);
     const auto frozen = box_view();
     const auto previous = viewer.record_ticks.value_or(0);
     const bool beaten = simulation::time_trial_record_beaten(previous, total_ticks);

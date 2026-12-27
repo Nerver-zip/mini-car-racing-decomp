@@ -1,9 +1,11 @@
 #include "course.hpp"
 
+#include "mcr/platform/files.hpp"
 #include "mcr/render/asphalt_duell_tile_renderer.hpp"
 
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <variant>
 
 namespace mcr::app::race {
@@ -58,11 +60,12 @@ scroll_course_raster(const formats::AsphaltDuellCoursePayloadView &payload,
     return *raster;
 }
 
-[[nodiscard]] LoadedCourse load_course(DatFile &dat, std::size_t resource_id) {
+namespace {
+
+LoadedCourse prepare(std::vector<std::byte> encoded, std::size_t resource_id) {
     LoadedCourse result;
     result.resource_id = resource_id;
-    result.encoded =
-        dat.read(resource_id, formats::asphalt_duell_course_max_payload_size, "course");
+    result.encoded = std::move(encoded);
     const auto parsed = formats::decode_asphalt_duell_course_payload(result.encoded);
     const auto *payload = std::get_if<formats::AsphaltDuellCoursePayloadView>(&parsed);
     if (payload == nullptr) {
@@ -78,6 +81,19 @@ scroll_course_raster(const formats::AsphaltDuellCoursePayloadView &payload,
     result.camera_source = start.source;
     result.raster = render_course_raster_at(result.payload, result.camera, result.render_cache);
     return result;
+}
+
+} // namespace
+
+LoadedCourse load_course(DatFile &dat, std::size_t resource_id) {
+    return prepare(dat.read(resource_id, formats::asphalt_duell_course_max_payload_size, "course"),
+                   resource_id);
+}
+
+LoadedCourse load_course(const std::filesystem::path &file, std::size_t number) {
+    auto bytes = platform::read_file(file, formats::asphalt_duell_course_max_payload_size);
+    if (!bytes) throw std::runtime_error("could not read course " + platform::utf8(file));
+    return prepare(std::move(*bytes), number);
 }
 
 } // namespace mcr::app::race

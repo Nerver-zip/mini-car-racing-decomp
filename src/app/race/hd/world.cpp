@@ -35,7 +35,9 @@ hd::Layer layer_of(int layer) { return layer == 0 ? hd::Layer::ground : hd::Laye
 
 RaceWorld::RaceWorld(DriveScene &drive, hd::ArtStore &art)
     : drive_(drive), viewer_(drive.viewer), art_(art), painter_(art.painter()),
-      ground_(art, viewer_.course.resource_id, viewer_.course.payload, viewer_.course.encoded),
+      ground_(art, viewer_.course.resource_id, viewer_.course.payload, viewer_.course.encoded,
+              viewer_.options.course_file ? std::optional{viewer_.options.course_art}
+                                          : std::nullopt),
       models_(painter_, viewer_.samples) {
     noise_ = painter_.upload({hd::PixelFormat::r8, render::kNativeSmokeNoiseWidth,
                               render::kNativeSmokeNoiseRows, 1,

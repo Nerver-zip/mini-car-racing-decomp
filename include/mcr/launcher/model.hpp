@@ -19,6 +19,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -203,6 +204,14 @@ class Model {
     [[nodiscard]] const std::vector<std::string> &missing_assets() const noexcept {
         return missing_assets_;
     }
+    // Large packages that the active game reads if the player gets them.
+    [[nodiscard]] const std::vector<OptionalPackage> &optional_packages() const noexcept {
+        return optional_;
+    }
+    [[nodiscard]] const OptionalPackage *optional_package(std::string_view name) const noexcept;
+    // Downloads those of the named packages that the feed offers.
+    void get_packages(std::vector<std::string> names);
+    void remove_package(std::string name);
     [[nodiscard]] const std::string &launcher_problem() const noexcept { return launcher_problem_; }
     [[nodiscard]] bool enhancements_read_only() const noexcept { return enhancements_read_only_; }
     [[nodiscard]] std::string capability_problem() const;
@@ -265,6 +274,7 @@ class Model {
     void add_to_menu();
     void refresh_menu_icon();
     void replan();
+    void list_optional();
     void follow_artwork();
     void install_plan(const UpdatePlan &plan);
     // A short change on this thread, under the installation lock.
@@ -299,6 +309,7 @@ class Model {
     bool supports_enhanced_{};
     bool supports_shared_progress_{};
     std::vector<std::string> missing_assets_;
+    std::vector<OptionalPackage> optional_;
     std::set<std::string> capabilities_checked_; // version@sha256 already compared
     std::string save_choice_problem_;
     std::string launcher_problem_;

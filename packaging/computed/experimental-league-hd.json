@@ -1,0 +1,32 @@
+{
+  "component": "assets",
+  "files": [
+    {"path": "LICENSE.txt", "sha256": "5c605bd6e46e59f3b19dee894f5de82af123942a54ee3aa9c9c361072318d6cb", "size": 1104},
+    {"path": "approach.art", "sha256": "439d62dbad9df1269696cbb5f06ea9b6e44649a8030fa26e2baf1151199b07b5", "size": 10732372},
+    {"path": "caldera.art", "sha256": "bf8bdd153410c6429439745c28b2ca0ace98ddbc30f0adcaec87652ab4a8bfd4", "size": 14930856},
+    {"path": "checkmate.art", "sha256": "e4d9b3d74d6dfa53934d128d7882184dd98d2db5d9b145ac1aeb35619b2b0ed0", "size": 11147356},
+    {"path": "clockwork.art", "sha256": "8fff619684a108bd7ec1feb97f7517a224a89b7817afa8e9f22a4b04e1290b42", "size": 17551374},
+    {"path": "coral.art", "sha256": "b93eda5abb6f591e12828f254a6f281d80681a72b70640c94671a5d1dfba2d88", "size": 17732720},
+    {"path": "crucible.art", "sha256": "94c214b30fe77f7f5bdfbb92c88525f4613849c3b3adbcaaf3fd234c29c21c79", "size": 12308815},
+    {"path": "deepcut.art", "sha256": "9c2fba161d4f1b90dc474632010577d0bd25d97d6b347ecb0248ceb57b50e75f", "size": 15195297},
+    {"path": "dockside.art", "sha256": "b4bd5bb48ee0596abe8a64b6b4855fd5361cec8f89ec581f4e6d796ba22714c8", "size": 14295042},
+    {"path": "harvest.art", "sha256": "e28f8c043eecf6611bc8094e67206e5dd5cd2a0fd9123f5f1fe3e52e4551cada", "size": 23128210},
+    {"path": "midnight.art", "sha256": "62ef9c7ff3396c84170915ec08e87773e77c34d599b68db362a4449742c8ac65", "size": 13612454},
+    {"path": "motherboard.art", "sha256": "e77a021f3802bda9f5038edb8a4ed6b15df33b411832ee87cc797ddb0dd40800", "size": 13541729},
+    {"path": "nineteenth.art", "sha256": "14e5f32927bce983124a94c27fd8eebeeeb421e44d680fe387cd4e5540478aa3", "size": 25993865},
+    {"path": "orbital.art", "sha256": "873bbf7f7accdf3f5cf7fa1a6f00c9c5b5d165cb964652f5ef1680d8d671686b", "size": 11419894},
+    {"path": "paperwork.art", "sha256": "1c6b2ee4c3b61ac7a7bb35f3de2dabb54c98edbf9fd5edc70823ba7ef2f5f3d0", "size": 11767160},
+    {"path": "penrose.art", "sha256": "7ae872b736dc8cabbb57ef8e317f10df9c6b48de3a1386cfbeeaa5aa233ad09e", "size": 8844836},
+    {"path": "sakura.art", "sha256": "0bbc8262fbb10c872d969e1cfff8e314894f452f2680266d06a6ce627e460053", "size": 21724432},
+    {"path": "saltwind.art", "sha256": "96d2426f8a56c00e2279497652c50a60dcc4a95498fa98a1a974d67eaec69c60", "size": 20925196},
+    {"path": "skyhook.art", "sha256": "23245a6a8f05fdfce718993e2d8e59c1b044b36147a6b2242eb27658b8d2723b", "size": 13006303},
+    {"path": "spillway.art", "sha256": "a10adbd40a522d854969a79b9646546090ebf53de4e17d6fcd67db93dc77f9f5", "size": 28692256},
+    {"path": "sporewood.art", "sha256": "87d0dbcc650256a5a4d8bcba6f74fc3e2745bfaf7ecf822cd61ee2f9afa3e0c2", "size": 15218283},
+    {"path": "thunder.art", "sha256": "5e299729d93447a058e1c372bd17bd6f0980957b2176cb5c036c963c607fa4d3", "size": 11553516}
+  ],
+  "format": 1,
+  "layout": 1,
+  "name": "experimental-league-hd",
+  "title": "Off the Road in high definition",
+  "version": "1.0.0"
+}

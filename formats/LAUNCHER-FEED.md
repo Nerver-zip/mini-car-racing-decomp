@@ -60,9 +60,10 @@ the download which asset packages the game reads.
 `assets` (optional, launcher 0.4.0 and later) lists the
 [asset packages](ASSET-PACKAGES.md). An entry has the fields of a release with the
 component `assets` and the target `any`, and also `name`, `layout` and `title`. The
+`url` of a published one is the file on its GitHub release, since the site of the feed is small. The
 list is separate because launchers up to 0.4.0-beta.3 reject the whole feed if
 `releases` holds an unknown component. They ignore unknown members.
-`update-feed.py sign` refuses a feed whose games read a package that it does not offer.
+`update-feed.py sign` refuses a feed whose games read a package that it does not offer, also an optional one.
 
 `notes` is plain text, at most 20,000 bytes. Launchers up to 0.4.0-beta.3 show it with
 the offer; later ones show only a button for the page. `notes_url`

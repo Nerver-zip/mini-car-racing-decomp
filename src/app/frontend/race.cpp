@@ -101,7 +101,9 @@ std::uint32_t versus_seed() {
 RaceReturn play_race(FrontendNavigationState &state, RaceSession &races, StatsKeeper *stats,
                      const GameFiles &files, const Screen &screen,
                      const RuntimeEnhancements &runtime,
-                     mcr::platform::SdlGamepads *gamepads) {
+                     mcr::platform::SdlGamepads *gamepads,
+                     ReviewSession *review,
+                     race::ReviewFrameWriter *review_writer) {
     SDL_Window *window = screen.window();
     auto race = races.prepare(state);
     race.runtime = runtime;
@@ -109,10 +111,13 @@ RaceReturn play_race(FrontendNavigationState &state, RaceSession &races, StatsKe
         set_fun_fixture(*race.record.fun_session);
         (void)SDL_SetWindowTitle(window, "Asphalt Duell - Fun practice (partial rules)");
     }
-    auto watch = stats && stats->collecting() ? make_race_stats(race, state.selected_driver_slot)
-                                              : std::nullopt;
+    // The statistics know the original's courses only.
+    auto watch = stats && stats->collecting() && !race.experimental
+                     ? make_race_stats(race, state.selected_driver_slot)
+                     : std::nullopt;
     race.record.stats = watch ? &*watch : nullptr;
-    const auto exit = run_frontend_race(files, race, window, screen.output(), gamepads);
+    const auto exit = run_frontend_race(files, race, window, screen.output(), gamepads,
+                                        review, review_writer);
     if (race.fun()) {
         (void)SDL_SetWindowTitle(window, "Asphalt Duell");
         if (exit == RaceExit::finished || exit == RaceExit::cancelled) log_standings(race.record);

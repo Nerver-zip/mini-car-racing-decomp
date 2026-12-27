@@ -1,5 +1,7 @@
 #include "mcr/hd/art_store.hpp"
 
+#include "mcr/hd/art_maker.hpp"
+
 #include <algorithm>
 #include <exception>
 #include <iostream>
@@ -71,6 +73,25 @@ std::optional<ArtFile> ArtStore::enhanced_file(std::size_t resource,
         }
     std::cerr << "hd_art=original resource=" << resource << " reason=" << problem << '\n';
     report_.missing.emplace(resource, std::move(problem));
+    return std::nullopt;
+}
+
+std::optional<ArtFile> ArtStore::own_course(const std::filesystem::path &path,
+                                            std::span<const std::byte> source,
+                                            std::size_t pictures) {
+    if (!choice_.enhanced() || path.empty()) return std::nullopt;
+    std::string problem;
+    try {
+        ArtFile file(path);
+        const ArtStamp wanted{static_cast<std::uint32_t>(own_course_art), file.stamp().scale,
+                              sha256(source), std::string(own_course_recipe)};
+        if (file.stamp() == wanted && file.entries().size() == pictures) return file;
+        problem = "made for another version of the course";
+    } catch (const std::exception &error) {
+        problem = error.what();
+    }
+    std::cerr << "hd_art=original course=" << path.stem().string() << " reason=" << problem << '\n';
+    report_.missing.emplace(own_course_art, std::move(problem));
     return std::nullopt;
 }
 
@@ -147,7 +168,8 @@ std::size_t ArtStore::count(std::size_t resource) { return load(resource).images
 
 CourseGround::CourseGround(ArtStore &store, std::size_t resource,
                            const formats::AsphaltDuellCoursePayloadView &payload,
-                           std::span<const std::byte> encoded)
+                           std::span<const std::byte> encoded,
+                           const std::optional<std::filesystem::path> &own)
     : painter_(store.painter()), store_(store), resource_(resource) {
     CourseArt art(payload, encoded);
     codes_ = art.mask();
@@ -155,7 +177,8 @@ CourseGround::CourseGround(ArtStore &store, std::size_t resource,
                              std::as_bytes(std::span(codes_.rgba4)), false});
     mask_.x = static_cast<float>(codes_.area.x), mask_.y = static_cast<float>(codes_.area.y);
     for (const auto &area : art.pages()) pages_.push_back({area, State::absent, {}, {}, 0U});
-    file_ = store_.enhanced_file(resource, encoded, pages_.size());
+    file_ = own ? store_.own_course(*own, encoded, pages_.size())
+                : store_.enhanced_file(resource, encoded, pages_.size());
     const auto count = std::clamp(std::thread::hardware_concurrency(), 2U, 5U) - 1U;
     try {
         for (unsigned i = 0; i < count; ++i)
@@ -192,8 +215,11 @@ void CourseGround::work(CourseArt art) {
         ArtPicture data;
         bool found = false;
         if (file_) try {
-                const std::lock_guard one(file_lock_);
-                data = file_->read(index);
+                {
+                    const std::lock_guard one(file_lock_);
+                    data = file_->read(index);
+                }
+                data = as_texture(std::move(data));
                 found = true;
             } catch (const std::exception &error) {
                 std::cerr << "hd_art=original resource=" << resource_ << " page=" << index

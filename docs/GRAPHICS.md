@@ -17,13 +17,14 @@ sharper artwork. **Classic always keeps the original 640x480 picture.** None of
 these settings changes how cars drive, how opponents think, or what counts in a
 race or a save.
 
-Open **Experience > Graphics and artwork** in the [launcher](LAUNCHER.md).
+Open **Experience > Graphics and artwork** in the [launcher](LAUNCHER.md). The button is part of
+**Enhanced graphics**, the main switch for everything here.
 
 ## Choosing a look
 
 | Look | What you see |
 | --- | --- |
-| **Original look** | The original picture and artwork, with your other Enhanced features |
+| **Original look** | The original picture and artwork, with your other Enhanced features. The same as **Enhanced graphics** off |
 | **Sharp** | Every pixel of your screen, wide on a wide screen, original artwork |
 | **Full** (default) | The same with enhanced artwork, where it has been made |
 
@@ -47,7 +48,7 @@ on; otherwise there are bars at the sides.
 
 ## Making the enhanced artwork
 
-The artwork is not part of the download. Your computer makes it from your own
+The artwork of the original game is not part of the download. Your computer makes it from your own
 game files, without internet. It stays on this computer. The original files are
 only read.
 
@@ -70,6 +71,17 @@ continues with the next picture, also after a crash or power loss.
   about three and a half on a laptop's Intel Iris Xe.
 - **Removing** artwork frees its space. The game then shows the original
   artwork and you can make it again at any time.
+
+## Off the Road in high definition
+
+The tracks of [Off the Road](EXPERIMENTAL-LEAGUE.md) are this project's own, so nothing has to be enlarged:
+every scene was drawn a second time with four pixels for one. These pictures are a download. Under
+**Off the Road in high definition** on the **Graphics** page, select **Download**; the button names the
+size. They appear with **Enhanced textures** switched on, at 2x also when you
+chose *Large (4x)*. Without them the tracks show their normal picture. Cars and the race display in these
+races are the original's and use the artwork that your computer makes.
+
+**Remove these pictures** frees the space again.
 
 ## Files
 

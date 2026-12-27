@@ -17,6 +17,19 @@ namespace mcr::app {
 struct DriverHistory;
 struct StatUnclaimed;
 struct TourPlaces;
+struct ExperimentalLeague;
+
+struct ExperimentalRecord {
+    std::int32_t ticks{}; // 0 for none
+    std::string driver;
+};
+// The Experimental League of the Time Trial (experimental_league.hpp).
+struct ExperimentalView {
+    std::shared_ptr<const ExperimentalLeague> league; // absent without the package
+    bool open{}; // instead of the leagues A to G
+    std::uint8_t track{};
+    std::vector<ExperimentalRecord> records; // one for each track
+};
 
 // Portable English post-intro navigation. This model contains no SDL,
 // renderer, audio, or filesystem dependencies; platform behavior is supplied
@@ -440,6 +453,7 @@ struct FrontendNavigationState {
     // Per-course Time Trial records; ticks <= 0 means no record yet.
     std::array<std::int32_t, 35U> course_record_ticks{};
     std::array<std::string, 35U> course_record_drivers{};
+    ExperimentalView experimental{};
 };
 
 }  // namespace mcr::app

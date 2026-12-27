@@ -32,12 +32,14 @@ import subprocess
 import sys
 import importlib.util
 import tempfile
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 _SPEC = importlib.util.spec_from_file_location("release_notes", ROOT / "packaging/release-notes.py")
 release_notes = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(release_notes)
 UPDATE = ROOT / "packaging/update"
+COMPUTED = ROOT / "packaging/computed"
 CHANNELS = ("stable", "experimental")
 TARGETS = ("windows-x86_64", "linux-x86_64")
 PAGE = """<!doctype html><html lang="en"><meta charset="utf-8"><title>Mini Car Racing updates</title>
@@ -79,6 +81,11 @@ def release_page(tag):
     return f"https://github.com/{release_notes.REPOSITORY}/releases/tag/{tag}"
 
 
+def release_file(tag, package):
+    """Where GitHub serves a file of a published release."""
+    return f"https://github.com/{release_notes.REPOSITORY}/releases/download/{tag}/{package}"
+
+
 def asset_package(name):
     """('championship-tour', '1.0.0') of assets-championship-tour-1.0.0, or None."""
     found = re.fullmatch(r"assets-([a-z0-9-]+?)-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)", name)
@@ -90,7 +97,9 @@ def entries(version, date):
         if not asset_package(version):
             raise SystemExit(f"not an asset package: {version}")
         channel = "experimental" if "-" in asset_package(version)[1] else "stable"
+        # Players get it from its release: the site has room for 1 GB in all.
         return [{"package": f"{version}.zip", "channel": channel, "date": date,
+                 "url": release_file(version, f"{version}.zip"),
                  "notes": plain(notes(version).split("\n\n")[0]), "notes_url": release_page(version)}]
     channel = "experimental" if "-" in version else "stable"
     return [{"package": f"{part}-{version}-{target}.zip", "channel": channel, "date": date,
@@ -135,16 +144,35 @@ def verify(tool, site):
 
 
 def check_assets(path):
-    """Every game that is offered finds the asset packages that it reads."""
+    """Every game that is offered finds the asset packages that it reads, also those
+    that players only get when they ask for them."""
     feed = payload(path)
     offered = {f"assets-{entry['name']}-{entry['layout']}" for entry in feed.get("assets", [])
                if not entry.get("revoked")}
     for release in feed["releases"]:
-        needs = {key for key in release.get("features", []) if key.startswith("assets-")}
+        needs = {key.removeprefix("optional-") for key in release.get("features", [])
+                 if key.startswith(("assets-", "optional-assets-"))}
         if needs - offered and not release.get("revoked"):
             raise SystemExit(f"{path.stem}: the game {release['version']} reads "
                              f"{', '.join(sorted(needs - offered))}, but no such asset package is "
                              "listed: publish it and add it (docs/RELEASING.md)")
+
+
+def check_computed(folder, packages):
+    """A package that is too large for this repository holds exactly the files whose
+    hashes are committed in packaging/computed."""
+    for package in packages:
+        about = asset_package(package.removesuffix(".zip"))
+        record = COMPUTED / f"{about[0]}.json" if about else None
+        if not record or not record.exists():
+            continue
+        wanted = json.loads(record.read_text())
+        if wanted["version"] != about[1]:
+            continue  # an older one, checked when it was new
+        with zipfile.ZipFile(folder / package) as archive:
+            if json.loads(archive.read("manifest.json")) != wanted:
+                raise SystemExit(f"{package} is not the package that {record.name} describes "
+                                 "(docs/RELEASING.md)")
 
 
 def sign(args):
@@ -163,6 +191,7 @@ def sign(args):
         work = Path(folder)
         (work / "releases.json").write_text(json.dumps(known))
         download([entry["package"] for entry in known["releases"]], work)
+        check_computed(work, [entry["package"] for entry in known["releases"]])
         site = work / "site"
         site.mkdir()
         if (UPDATE / "root").is_dir():
@@ -190,7 +219,8 @@ def make_site(args):
     for channel in CHANNELS:
         shutil.copyfile(UPDATE / f"{channel}.json", site / f"{channel}.json")
         feed = payload(site / f"{channel}.json")
-        names |= {Path(entry["url"]).name for entry in feed["releases"] + feed.get("assets", [])}
+        names |= {Path(entry["url"]).name for entry in feed["releases"] + feed.get("assets", [])
+                  if "://" not in entry["url"]}
     if (UPDATE / "root").is_dir():
         shutil.copytree(UPDATE / "root", site / "root")
     download(sorted(names), site / "packages")

@@ -46,6 +46,12 @@ int main() {
     check(asset_needs({"gamepad", "assets-maps-1", "classic-progress"}) ==
               std::vector<AssetNeed>{{"maps", 1}},
           "needs among features");
+    const std::vector<std::string> mixed{"optional-assets-maps-hd-2", "assets-maps-1", "optional-",
+                                         "optional-assets-maps", "optional-gamepad"};
+    check(optional_asset_needs(mixed) == std::vector<AssetNeed>{{"maps-hd", 2}},
+          "packages that only come when asked for");
+    // Launchers that do not know the longer form must not download them.
+    check(asset_needs(mixed) == std::vector<AssetNeed>{{"maps", 1}}, "and they are no needs");
 
     const auto root = fs::temp_directory_path() /
                       ("mcr-asset-package-" + std::to_string(mcr::platform::process_id()));

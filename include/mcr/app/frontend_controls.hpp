@@ -48,13 +48,19 @@ struct FrontendControl {
 [[nodiscard]] int step_frontend_road_focus(const FrontendNavigationState &state,
                                            const std::vector<FrontendControl> &controls,
                                            int focused, FrontendKey key) noexcept;
-// The statistics: the pages are a column on the left, and open under the
-// focus. Right leads into the page, where up and down move in its list.
-struct StatsStep {
+// Where a key leads, and what is chosen on the way.
+struct FocusStep {
     int focused{};
     std::optional<FrontendAction> action;
 };
-[[nodiscard]] StatsStep step_frontend_stats(const FrontendNavigationState &state,
+// The statistics: the pages are a column on the left, and open under the
+// focus. Right leads into the page, where up and down move in its list.
+[[nodiscard]] FocusStep step_frontend_stats(const FrontendNavigationState &state,
+                                            const std::vector<FrontendControl> &controls,
+                                            int focused, FrontendKey key);
+// The modes of Single Player are such a column as well. Up and down also change
+// the mode from its buttons on the right, where the screen opens.
+[[nodiscard]] FocusStep step_frontend_modes(const FrontendNavigationState &state,
                                             const std::vector<FrontendControl> &controls,
                                             int focused, FrontendKey key);
 [[nodiscard]] int frontend_default_focus(const FrontendNavigationState &state,

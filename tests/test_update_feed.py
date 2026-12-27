@@ -96,6 +96,21 @@ class Site(unittest.TestCase):
             self.assets.append(f"assets-{about['name']}-{about['version']}")
             self.tool("package", "--component", "assets", "--out",
                       self.released / f"{self.assets[-1]}.zip", manifest.parent)
+        # The large ones are not in the repository, only the hashes of their files.
+        feed.COMPUTED = work / "computed"
+        feed.COMPUTED.mkdir()
+        for name in ("experimental-league", "experimental-league-hd"):
+            about = {"component": "assets", "files": [], "format": 1, "layout": 1, "name": name,
+                     "title": name, "version": "1.0.0"}
+            folder = work / name
+            folder.mkdir()
+            (folder / "track.course").write_text(name)
+            (folder / "manifest.json").write_text(json.dumps(about))
+            self.tool("refresh", folder)
+            shutil.copyfile(folder / "manifest.json", feed.COMPUTED / f"{name}.json")
+            self.assets.append(f"assets-{name}-1.0.0")
+            self.tool("package", "--component", "assets", "--out",
+                      self.released / f"{self.assets[-1]}.zip", folder)
         feed.download = self.download
 
     def tool(self, *arguments):
@@ -113,8 +128,10 @@ class Site(unittest.TestCase):
     def test_sign_then_serve(self):
         self.sign(add=[self.version, *self.assets])
         feed.make_site(types.SimpleNamespace(tool=TOOL, out=self.work / "site"))
-        self.assertEqual(len(list((self.work / "site/packages").iterdir())),
-                         4 + len(self.assets))
+        # Players get asset packages from their releases, not from the small site.
+        self.assertEqual(len(list((self.work / "site/packages").iterdir())), 4)
+        self.assertEqual({a["url"] for a in feed.payload(self.work / "site/stable.json")["assets"]},
+                         {feed.release_file(name, f"{name}.zip") for name in self.assets})
         self.assertEqual(feed.payload(self.work / "site/stable.json")["version"], 1)
         page = feed.release_page(f"v{self.version}")
         self.assertEqual({r["notes_url"] for r in feed.payload(feed.UPDATE / "stable.json")
@@ -144,10 +161,34 @@ class Site(unittest.TestCase):
         self.sign(add=[self.version, *self.assets])
         published = feed.payload(feed.UPDATE / "stable.json")
         self.assertEqual({r["component"] for r in published["releases"]}, {"game", "launcher"})
-        self.assertEqual([f"assets-{a['name']}-{a['version']}" for a in published["assets"]],
-                         self.assets)
+        self.assertCountEqual([f"assets-{a['name']}-{a['version']}" for a in published["assets"]],
+                              self.assets)
         with self.assertRaisesRegex(SystemExit, "already listed"):
             self.sign(add=self.assets)
+
+    def test_optional_package_of_a_game_is_needed_too(self):
+        large = "assets-experimental-league-hd-1.0.0"
+        with self.assertRaisesRegex(SystemExit, "reads assets-experimental-league-hd-1"):
+            self.sign(add=[self.version, *(name for name in self.assets if name != large)])
+
+    def test_computed_package_must_be_the_committed_one(self):
+        record = feed.COMPUTED / "experimental-league.json"
+        about = json.loads(record.read_text())
+        about["files"][0]["sha256"] = "0" * 64
+        record.write_text(json.dumps(about))
+        with self.assertRaisesRegex(SystemExit, "is not the package that experimental-league.json"):
+            self.sign(add=[self.version, *self.assets])
+        self.assertFalse((feed.UPDATE / "stable.json").exists())
+
+    def test_package_stays_at_a_safe_address_only(self):
+        listing = feed.UPDATE / "releases.json"
+        self.sign(add=[self.version, *self.assets])
+        known = json.loads(listing.read_text())
+        for wrong in ("http://github.com/a/assets.zip", "https://github.com/a/another.zip"):
+            next(e for e in known["releases"] if "url" in e)["url"] = wrong
+            listing.write_text(json.dumps(known))
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.sign()
 
     def test_wrong_key_changes_nothing(self):
         with self.assertRaises(subprocess.CalledProcessError):

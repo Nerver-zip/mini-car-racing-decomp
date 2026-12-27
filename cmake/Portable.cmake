@@ -133,6 +133,7 @@ target_compile_features(mcr_vehicle_simulation PUBLIC cxx_std_20)
 add_library(mcr_race_session STATIC src/app/race_session.cpp src/app/lan_race.cpp src/lan/checkpoint.cpp src/app/championship_session.cpp
   src/app/championship_ending.cpp src/app/world_tour/opponents.cpp src/app/world_tour/save.cpp
   src/app/driver_recorder.cpp src/app/driver_stats_store.cpp src/app/race_stats.cpp src/app/stats_keeper.cpp
+  src/app/review_telemetry.cpp
   src/app/shortcut_warning.cpp)
 target_link_libraries(mcr_race_session PUBLIC mcr_vehicle_simulation)
 target_include_directories(mcr_race_session SYSTEM PRIVATE third_party)
@@ -154,6 +155,7 @@ add_library(mcr_frontend_compose STATIC
   src/app/frontend/screens/multiplayer.cpp
   src/app/frontend/screens/results.cpp
   src/app/frontend/screens/settings.cpp
+  src/app/frontend/screens/modes.cpp
   src/app/frontend/screens/setup.cpp
   src/app/frontend/screens/tour.cpp
   src/app/frontend/screens/stats.cpp
@@ -162,8 +164,8 @@ add_library(mcr_frontend_compose STATIC
 )
 target_link_libraries(mcr_frontend_compose PUBLIC mcr_vehicle_simulation)
 
-# Reads the asset package of the World Tour.
-add_library(mcr_tour_package STATIC src/app/tour_art.cpp)
+# Read the asset packages of the World Tour and the Experimental League.
+add_library(mcr_tour_package STATIC src/app/tour_art.cpp src/app/experimental_league.cpp)
 target_include_directories(mcr_tour_package SYSTEM PRIVATE third_party)
 target_link_libraries(mcr_tour_package PUBLIC mcr_core)
 mcr_enable_warnings(mcr_tour_package)
@@ -213,7 +215,10 @@ add_library(mcr_hd_art STATIC
   src/hd/art_file.cpp
   src/hd/tape.cpp
   src/hd/course_art.cpp
+  src/hd/jpeg_reader.cpp
+  src/hd/jpeg_writer.cpp
 )
+target_include_directories(mcr_hd_art SYSTEM PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/third_party")
 target_link_libraries(mcr_hd_art PUBLIC mcr_vehicle_render_data)
 mcr_enable_warnings(mcr_hd_art)
 

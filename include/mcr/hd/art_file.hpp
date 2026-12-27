@@ -14,16 +14,18 @@
 
 namespace mcr::hd {
 
-enum class PixelFormat : std::uint32_t { rgba8 = 0, bc7 = 1, rgb565 = 2, rgba4 = 3, r8 = 4 };
+enum class PixelFormat : std::uint32_t { rgba8 = 0, bc7 = 1, rgb565 = 2, rgba4 = 3, r8 = 4, jpeg = 5 };
 
-// One generated picture. Levels follow each other from large to small.
+// One generated picture. Levels follow each other from large to small. A JPEG
+// picture holds the largest level only; `levels` says how many a texture needs.
 struct ArtPicture {
     PixelFormat format{};
     std::uint32_t width{}, height{}, levels{1};
     std::vector<std::byte> bytes;
 };
 
-// The size of all levels, or nothing for a picture that cannot exist.
+// The size of all levels, or nothing for a picture that cannot exist or, like
+// JPEG, has no fixed size.
 [[nodiscard]] std::optional<std::size_t> art_picture_size(PixelFormat format, std::uint32_t width,
                                                           std::uint32_t height,
                                                           std::uint32_t levels) noexcept;
@@ -38,7 +40,8 @@ struct ArtStamp {
 };
 
 // Enhanced pictures of one archive entry, in the order of decode_pictures or
-// of CourseArt::pages. Made on the player's computer from their own game.
+// of CourseArt::pages. Made on the player's computer from their own game, or by
+// the Track Studio for a course of this project.
 class ArtFile {
   public:
     struct Entry {

@@ -2,6 +2,7 @@
 
 #include "mcr/app/championship_input.hpp"
 #include "mcr/app/enhancements.hpp"
+#include "mcr/app/review_telemetry.hpp"
 
 #include "mcr/simulation/combat_cues.hpp"
 #include "mcr/simulation/fun_drivers.hpp"
@@ -131,6 +132,8 @@ struct NativeOriginalDriveLoopCallbacks {
     // the scene of the requested race attempt and race tick up to date.
     std::function<void(const simulation::OriginalVehicleState&, std::uint64_t race,
                        std::uint64_t race_tick)> on_qa_capture;
+    // Live review harness (strictly read-only): visual occlusion snapshot.
+    std::function<std::pair<bool, std::uint8_t>()> review_occlusion;
     // Interactive Time Trial runs pause in place. The callback owns the
     // frontend pause controls and returns only after Resume, Restart or
     // Cancel race has been selected.
@@ -151,6 +154,12 @@ struct NativeOriginalDriveLoopOptions {
     RaceStats *stats{}; // borrowed; sees every confirmed tick once
     ShortcutWarnings *shortcuts{}; // the same, null while the feature is off
     LapClock *lap_clock{}; // the same, null except in the World Tour
+    // Strictly opt-in live track review telemetry (null in normal gameplay).
+    ReviewSession *review{};
+    ReviewTrackMeta review_track{};
+    std::vector<ReviewInputTransition> review_playback_inputs{};
+    std::uint64_t review_playback_stop_ticks{};
+    std::optional<std::uint64_t> review_start_sim_tick{};
     // The standalone viewer owns diagnostic shortcuts and a live title.
     // Menu races reserve the keyboard for driver bindings and pause.
     bool frontend_session{};

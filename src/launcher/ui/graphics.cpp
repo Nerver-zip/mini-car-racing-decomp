@@ -1,6 +1,7 @@
 #include "app.hpp"
 #include "theme.hpp"
 
+#include "mcr/app/asset_package.hpp"
 #include "mcr/app/enhancements.hpp"
 #include "mcr/platform/files.hpp"
 
@@ -34,7 +35,11 @@ constexpr std::array presets{
            "Sharp and wide, with enhanced artwork that this computer makes from your own game."},
 };
 
-int current_preset(const app::FeatureSet &features) {
+// The original look is the category switched off. A game without the category
+// has the four features only.
+int current_preset(app::FeatureSet features, bool category) {
+    if (category && !features[Feature::graphics])
+        for (const auto id : picture_features) features[id] = false;
     for (std::size_t i = 0; i < presets.size(); ++i) {
         bool same = true;
         for (std::size_t f = 0; f < picture_features.size(); ++f)
@@ -240,6 +245,70 @@ void Pages::artwork_groups(Artwork &artwork, bool enabled) {
         artwork.remove(present);
 }
 
+void Pages::package_offer(const char *label, const std::vector<std::string> &names) {
+    std::uint64_t size = 0;
+    for (const auto &name : names)
+        if (const auto *package = model_.optional_package(name); package && package->offer)
+            size += package->offer->size;
+    const auto name = std::string(label) + " (" + megabytes(size) + ")";
+    if (size) {
+        if (button(name.c_str(), Kind::secondary,
+                   model_.work() == Work::none && !model_.playing()))
+            model_.get_packages(names);
+        return;
+    }
+    switch (model_.update_state()) {
+    case UpdateState::unavailable:
+        paragraph("This build has no download service.", colors().muted);
+        break;
+    case UpdateState::checking:
+        paragraph("Looking for the download...", colors().muted);
+        break;
+    case UpdateState::current:
+    case UpdateState::available:
+    case UpdateState::blocked:
+        paragraph("There is no download for this game version yet.", colors().muted);
+        break;
+    case UpdateState::unknown:
+    case UpdateState::stale:
+    case UpdateState::failed:
+        paragraph(model_.update_detail(), colors().warn);
+        if (button("Look for the download", Kind::secondary, model_.work() == Work::none))
+            model_.check_updates();
+        break;
+    }
+}
+
+// The project's own tracks need no artwork made here: it is drawn already.
+void Pages::track_pictures(bool enabled) {
+    const std::string name(app::parse_asset_need(app::experimental_league_hd_assets)->name),
+        tracks(app::parse_asset_need(app::experimental_league_assets)->name);
+    const auto *large = model_.optional_package(name), *base = model_.optional_package(tracks);
+    if (!large || !base) return;
+    // Nothing to offer to someone who plays the original's courses only.
+    const auto on = app::compatible_features(
+        model_.enhancements.requested,
+        app::compatible_features(app::supported_features(), model_.supported_features()));
+    if (!on[app::Feature::experimental_league] && large->installed.empty()) return;
+    subtitle("Off the Road in high definition");
+    paragraph("The 21 tracks of Off the Road, drawn at twice the size by this project. They are "
+              "downloaded instead of made on this computer, and shown with Enhanced textures.",
+              colors().muted);
+    if (large->installed.empty()) {
+        if (base->installed.empty()) package_offer("Download tracks and pictures", {tracks, name});
+        else package_offer("Download the pictures", {name});
+        return;
+    }
+    fact("Pictures", "Ready, " + megabytes(large->installed_size), colors().good);
+    if (base->installed.empty()) {
+        paragraph("The tracks themselves are not here yet.", colors().warn);
+        package_offer("Download the tracks", {tracks});
+    }
+    if (confirmed_button("Remove these pictures", "remove-" + name,
+                         enabled && model_.work() == Work::none && !model_.playing()))
+        model_.remove_package(name);
+}
+
 void Pages::graphics() {
     title("GRAPHICS");
     const char *back = "Back to experience";
@@ -251,29 +320,35 @@ void Pages::graphics() {
         focus_graphics_link_ = reset_scroll_ = true;
         return;
     }
+    notice();
     auto &settings = model_.enhancements;
     const auto before = settings;
     const bool writable = !model_.enhancements_read_only();
     const auto supported =
         app::compatible_features(app::supported_features(), model_.supported_features());
-    if (settings.experience == app::Experience::classic)
-        paragraph("Classic always shows the original picture. These settings are for Enhanced.",
-                  colors().warn);
 
     subtitle("Quality");
-    int preset = current_preset(settings.requested);
+    const bool category = supported[Feature::graphics];
+    int preset = current_preset(settings.requested, category);
     std::vector<const char *> names;
     for (const auto &entry : presets) names.push_back(entry.name);
     ImGui::BeginDisabled(!writable);
-    if (choices("quality", names.data(), static_cast<int>(names.size()), &preset))
-        for (std::size_t i = 0; i < picture_features.size(); ++i)
-            settings.requested[picture_features[i]] = presets[static_cast<std::size_t>(preset)].on[i];
+    if (choices("quality", names.data(), static_cast<int>(names.size()), &preset)) {
+        const auto &on = presets[static_cast<std::size_t>(preset)].on;
+        const bool any = std::ranges::find(on, true) != on.end();
+        if (category) settings.requested[Feature::graphics] = any;
+        if (any || !category)
+            for (std::size_t i = 0; i < picture_features.size(); ++i)
+                settings.requested[picture_features[i]] = on[i];
+    }
     ImGui::EndDisabled();
     paragraph(preset < 0 ? "Your own choice of features."
                          : presets[static_cast<std::size_t>(preset)].text,
               colors().muted);
     ImGui::Dummy({0, px(4)});
+    const bool open = !category || settings.requested[Feature::graphics];
     for (const auto id : picture_features) {
+        if (!open) break;
         const auto &feature = app::feature_definitions[static_cast<std::size_t>(id)];
         ImGui::BeginDisabled(!writable || !supported[id]);
         (void)toggle(feature.name.data(), &settings.requested[id], feature.description.data());
@@ -328,6 +403,7 @@ void Pages::graphics() {
             paragraph("Looking at the artwork that exists...", colors().muted);
         else if (button("Try again")) artwork.look();
     }
+    track_pictures(writable);
     if (settings != before) model_.save_enhancements();
 }
 

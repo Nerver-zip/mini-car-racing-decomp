@@ -8,6 +8,7 @@
 #include "mcr/app/native_vehicle_preview.hpp"
 #include "mcr/app/race_read_ahead.hpp"
 #include "mcr/app/race_session.hpp"
+#include "mcr/app/review_telemetry.hpp"
 #include "mcr/app/stats_keeper.hpp"
 #include "mcr/platform/sdl_audio_backend.hpp"
 #include "network.hpp"
@@ -40,7 +41,7 @@ class Menu {
          FrontendNavigationState &state, RaceSession &races, NetworkGame &network,
          StatsKeeper *stats, std::size_t &capture_sequence_index, std::function<void()> persist,
          const RuntimeEnhancements &runtime, RaceReadAhead &read_ahead,
-         mcr::platform::SdlGamepads *gamepads);
+         mcr::platform::SdlGamepads *gamepads, ReviewSession *review = nullptr);
     ~Menu();
 
     enum class Result { quit, race, resume };
@@ -59,7 +60,10 @@ class Menu {
     const RuntimeEnhancements &runtime;
     RaceReadAhead &read_ahead;
     mcr::platform::SdlGamepads *gamepads{};
+    ReviewSession *review{};
     platform::SdlAudioBackend audio_backend;
+    void report_review_menu();
+    std::string last_review_menu_key_;
 
     int play_sound(const audio::AudioClip &clip);
     void update_stinger();
@@ -117,12 +121,14 @@ class Menu {
     bool advance_garage();
     void update_vehicle(std::uint8_t model, std::uint8_t paint);
     void update_course(const FrontendNavigationState &visible);
+    void update_experimental_course(const ExperimentalLeague &league, std::size_t index);
     // The Tour screens: the sign under the pointer or the focus, which the text
     // and the course map describe, and their picture.
     [[nodiscard]] std::optional<std::uint8_t> described_sign() const;
     void update_tour_course(std::uint8_t picture, std::size_t preview, unsigned phase, bool reverse);
     void update_tour(const FrontendNavigationState &visible, FrontendComposeAssets &assets,
                      bool still);
+    void update_modes(const FrontendNavigationState &visible, FrontendComposeAssets &assets) const;
     void draw();
     void draw_slide(const FrontendComposeAssets &assets,
                     const std::vector<FrontendControl> &controls);
@@ -134,6 +140,8 @@ class Menu {
     // What is behind the course map of a league, blurred.
     std::optional<std::uint8_t> glass_league;
     std::vector<std::uint16_t> glass;
+    std::optional<std::size_t> experimental_shown;
+    std::vector<std::uint16_t> experimental_picture;
     // Screens are composed in software from template widgets.
     FrontendPixels race_background;
     render::FrontendCanvas canvas;

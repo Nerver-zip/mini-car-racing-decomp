@@ -5,7 +5,9 @@
 
 #include "mcr/app/frontend_garage.hpp"
 #include "mcr/app/frontend_navigation.hpp"
+#include "mcr/app/mode_menu.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 
@@ -91,7 +93,7 @@ int step_frontend_road_focus(const FrontendNavigationState &state,
     return wanted == controls.end() ? best : static_cast<int>(wanted - controls.begin());
 }
 
-StatsStep step_frontend_stats(const FrontendNavigationState &state,
+FocusStep step_frontend_stats(const FrontendNavigationState &state,
                               const std::vector<FrontendControl> &controls, int focused,
                               FrontendKey key) {
     using A = FrontendAction;
@@ -139,6 +141,29 @@ StatsStep step_frontend_stats(const FrontendNavigationState &state,
     return {focused, {}};
 }
 
+FocusStep step_frontend_modes(const FrontendNavigationState &state,
+                              const std::vector<FrontendControl> &controls, int focused,
+                              FrontendKey key) {
+    // The emblem, the modes, Cancel, and then the buttons of the mode.
+    constexpr int modes = static_cast<int>(SinglePlayerMode::count);
+    constexpr int cancel = modes + 1, start = cancel + 1;
+    const int last = static_cast<int>(controls.size()) - 1;
+    const int mode = 1 + static_cast<int>(frontend_mode(state));
+    if (focused < 0 || focused > last) focused = start;
+    if (key == FrontendKey::left)
+        return {focused < start ? focused : focused == start ? mode : focused - 1, {}};
+    if (key == FrontendKey::right)
+        return {focused < start ? start : std::min(focused + 1, last), {}};
+    if (key != FrontendKey::up && key != FrontendKey::down) return {focused, {}};
+    const int by = key == FrontendKey::up ? -1 : 1;
+    const bool buttons = focused >= start;
+    const int to = buttons ? std::clamp(mode + by, 1, modes) : std::clamp(focused + by, 0, cancel);
+    const auto action = to < 1 || to > modes || to == mode
+                            ? std::nullopt
+                            : std::optional(controls[static_cast<std::size_t>(to)].action);
+    return {buttons ? start : to, action};
+}
+
 // Control focused when a screen opens, as seen in the original captures.
 [[nodiscard]] int frontend_default_focus(const FrontendNavigationState &state,
                                          const std::vector<FrontendControl> &controls) {
@@ -174,7 +199,10 @@ StatsStep step_frontend_stats(const FrontendNavigationState &state,
         break;
     case S::versus_options:
     case S::fun_options: wanted = A::confirm_mode_options; break;
-    case S::single_player_setup: wanted = A::confirm_single_player_setup; break;
+    case S::single_player_setup:
+        wanted = frontend_mode_menu(state) ? frontend_mode_start(state)
+                                           : A::confirm_single_player_setup;
+        break;
     case S::championship_options: wanted = A::confirm_championship_options; break;
     case S::driver_name_editor: wanted = A::save_driver_name; break;
     case S::first_run_name_editor: wanted = A::complete_first_run_name; break;
@@ -238,7 +266,8 @@ StatsStep step_frontend_stats(const FrontendNavigationState &state,
            (state.screen == FrontendScreen::drivers ||
             state.screen == FrontendScreen::driver_picker ||
             state.screen == FrontendScreen::stats_drivers ||
-            state.screen == FrontendScreen::stats);
+            state.screen == FrontendScreen::stats ||
+            state.screen == FrontendScreen::course_selector);
 }
 
 namespace {
@@ -278,17 +307,15 @@ namespace {
                (state.pending_realistic_car_shadow &&
                 action == FrontendAction::options_toggle_shadow);
     }
+    if (state.screen == FrontendScreen::single_player_setup && frontend_mode_menu(state))
+        return action == frontend_mode_choice(state, frontend_mode(state));
     if ((state.screen == FrontendScreen::single_player_setup) && control.selection_action) {
         return (state.single_player_choice == SinglePlayerChoice::time_trial &&
                 action == FrontendAction::select_time_trial) ||
                (state.single_player_choice == SinglePlayerChoice::new_championship &&
                 action == FrontendAction::select_new_championship) ||
                (state.single_player_choice == SinglePlayerChoice::load_championship &&
-                action == FrontendAction::select_load_championship) ||
-               (state.single_player_choice == SinglePlayerChoice::new_tour &&
-                action == FrontendAction::select_new_tour) ||
-               (state.single_player_choice == SinglePlayerChoice::continue_tour &&
-                action == FrontendAction::select_continue_tour);
+                action == FrontendAction::select_load_championship);
     }
     if (state.screen == FrontendScreen::championship_options) {
         // Medium is preselected in the original.

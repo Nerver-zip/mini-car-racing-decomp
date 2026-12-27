@@ -211,7 +211,8 @@ bool step_original_vehicle_motion(OriginalVehicleState &state, OriginalVehicleIn
 
     // 1. FUN_00408590 dynamics integration.
     state.surface_index = (state.face_flags & 1U) ? 1 : 0;
-    const auto surface = world.surface_params(state.surface_index);
+    const auto surface = extra_surface_parameters(extra_surface(state.face_flags),
+                                                  world.surface_params(state.surface_index));
     // FUN_00408590 0x4085c2..0x40861b mutates the stored controls before
     // surface scaling. EMP activation from projectiles remains unimplemented.
     state.emp.apply_controls(state.ctrl_throttle, state.ctrl_steer);

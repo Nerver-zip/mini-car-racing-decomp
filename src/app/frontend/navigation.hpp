@@ -24,6 +24,7 @@ class Navigation {
     FrontendTransitionResult dispatch();
 
   private:
+    FrontendTransitionResult experimental_league(const ExperimentalLeague &league);
     FrontendNavigationState &state;
     const FrontendAction action;
     const FrontendScreen from;
@@ -62,6 +63,7 @@ class Navigation {
 
     // setup_actions.cpp
     FrontendTransitionResult single_player_setup();
+    FrontendTransitionResult begin_single_player();
     FrontendTransitionResult championship_options();
     FrontendTransitionResult savegame_lost_confirmation();
 

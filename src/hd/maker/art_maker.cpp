@@ -1,5 +1,7 @@
 #include "mcr/hd/art_maker.hpp"
 
+#include "mcr/hd/jpeg.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -136,6 +138,16 @@ Raster joined(const Raster &color, const Raster &alpha, int room) {
 ArtMaker::ArtMaker(Upscale upscale, int scale) : upscale_(std::move(upscale)), scale_(scale) {
     if (std::ranges::find(art_scales, static_cast<std::uint32_t>(scale)) == art_scales.end())
         throw std::invalid_argument("unsupported art scale");
+}
+
+ArtPicture as_texture(ArtPicture picture) {
+    if (picture.format != PixelFormat::jpeg) return picture;
+    const auto image = read_jpeg(picture.bytes, static_cast<int>(picture.width),
+                                 static_cast<int>(picture.height));
+    Raster raster(image.width, image.height, 3);
+    std::ranges::transform(image.rgb, raster.data.begin(),
+                           [](auto value) { return static_cast<float>(value) / 255.0F; });
+    return packed(std::move(raster), true, picture.levels);
 }
 
 ArtMaker::Finish ArtMaker::page(CourseArt &art, Rect area) const {

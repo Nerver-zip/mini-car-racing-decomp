@@ -192,6 +192,7 @@ void DriveScene::render_frame(std::uint64_t rendered_tick, bool present_frame) {
                       << " actual_tick=" << rendered_tick << " path=" << capture.path.string()
                       << '\n';
         }
+        maybe_capture_review_frame(present_frame);
         if (present_frame) picture->present();
         frame_times.shown();
         return;
@@ -235,8 +236,26 @@ void DriveScene::render_frame(std::uint64_t rendered_tick, bool present_frame) {
         std::cout << "drive_capture=target_tick=" << capture.tick
                   << " actual_tick=" << rendered_tick << " path=" << capture.path.string() << '\n';
     }
+    maybe_capture_review_frame(present_frame);
     if (present_frame) viewer.renderer.present();
     frame_times.shown();
+}
+
+void DriveScene::maybe_capture_review_frame(bool allow_periodic, bool force_pause,
+                                            bool force_finish) {
+    if (!viewer.review_session || !viewer.review_writer) return;
+    auto req = viewer.review_session->take_frame_request(review_now_monotonic_ms(), allow_periodic,
+                                                         force_pause, force_finish);
+    if (!req) return;
+    try {
+        int width{};
+        int height{};
+        auto pixels = picture ? picture->read(width, height)
+                              : viewer.renderer.read_rgba(width, height);
+        (void)viewer.review_writer->submit(width, height, std::move(pixels), std::move(*req));
+    } catch (const std::exception &error) {
+        viewer.review_session->record_captured_frame(*req, 0, 0, false, error.what());
+    }
 }
 
 void DriveScene::report_captures_and_timings() const {

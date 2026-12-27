@@ -32,6 +32,7 @@ Layout layout_of(PixelFormat format) {
     case PixelFormat::rgb565: return {GL_RGB8, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, 2};
     case PixelFormat::rgba4: return {GL_RGBA4, GL_RGBA, GL_UNSIGNED_SHORT_4_4_4_4, 2};
     case PixelFormat::r8: return {GL_R8, GL_RED, GL_UNSIGNED_BYTE, 1};
+    case PixelFormat::jpeg: break; // as_texture() comes first
     }
     throw std::invalid_argument("unknown picture format");
 }

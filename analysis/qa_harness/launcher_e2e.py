@@ -1496,15 +1496,28 @@ def enhanced_controls(player: Player, publisher: Publisher) -> None:
         x0, y0, x1, y1 = entry.box
         desktop.click(left + x0 + (x1 - x0) * fraction, top + (y0 + y1) / 2)
 
+    def shown(*labels):
+        return [any(c.label == label and c.kind.startswith(("toggle", "button")) for c in trace.read()[2])
+                for label in labels]
+
     launcher.press("EXPERIENCE")
     trace.page("experience")
+    select_choice(launcher, "Classic")
+    trace.says("640x480, the size of the original")
+    categories = "Custom modes", "Enhanced graphics", "Gamepad support"
+    check(not any(shown(*categories, "Configure controllers")),
+          "Classic explains itself and offers no Enhanced options")
     select_choice(launcher, "Enhanced")
+    trace.wait(lambda *_: all(shown(*categories)), "the categories")
     check(config()["experience"] == "enhanced", "the launcher persisted Enhanced")
     shot("31-experience")
     press("Gamepad support")
     choices = config()["features"]
     check(not choices["gamepad"] and all(choices[name] for name in ("steering", "pedals", "vibration")),
           "disabling the parent keeps the three preferences")
+    trace.wait(lambda *_: not any(shown("Analog steering", "Controller vibration",
+                                        "Configure controllers")),
+               "a category that is off hides its options")
     press("Gamepad support")
     press("Controller vibration")
     adjust("Vibration strength", 0.6)

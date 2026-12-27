@@ -128,6 +128,7 @@ void DriveLoop::poll_gamepads() {
             device, runtime.players[seat], runtime.effective[Feature::steering],
             runtime.effective[Feature::pedals]);
         pause_requested |= gamepad_inputs[seat].pause_pressed();
+        if (seat == 0U) review_has_gamepad_input = device != nullptr;
         if (platform::gamepad_diag_enabled() && active_seats[seat]) {
             std::size_t matched_row = 0U;
             for (std::size_t row = 0U; row < 8U; ++row) {
@@ -219,6 +220,8 @@ void DriveLoop::key_down(const SDL_KeyboardEvent &key) {
     }
     if (key.key == SDLK_ESCAPE) {
         pause();
+    } else if (race.options.review && key.key == SDLK_F9 && !key.repeat) {
+        race.options.review->on_bookmark("hotkey_f9", true);
     } else if (!race.options.playback_replay && !key.repeat) {
         if (drive_key(key, true) || race.options.frontend_session) return;
         if (key.key == SDLK_R) reset_active_session();
@@ -261,6 +264,9 @@ void DriveLoop::pause() {
         return;
     }
     platform::gamepad_diag_event("pause_enter", "drive_loop");
+    if (race.options.review && review_attempt_open) {
+        race.options.review->on_pause(true, review_attempt_tick, race.state.tick);
+    }
     const auto choice = race.callbacks.on_pause();
     const char *choice_name = "unknown";
     switch (choice) {
@@ -270,6 +276,16 @@ void DriveLoop::pause() {
     case NativeDrivePauseChoice::window_closed: choice_name = "window_closed"; break;
     }
     platform::gamepad_diag_event("pause_exit", choice_name);
+    if (race.options.review && review_attempt_open) {
+        if (choice == NativeDrivePauseChoice::resume)
+            race.options.review->on_pause(false, review_attempt_tick, race.state.tick);
+        else if (choice == NativeDrivePauseChoice::restart)
+            review_end_attempt("restarted", trial ? trial->driver().total_ticks : 0);
+        else if (choice == NativeDrivePauseChoice::cancel_race)
+            review_end_attempt("cancelled", trial ? trial->driver().total_ticks : 0);
+        else
+            review_end_attempt("window_closed", trial ? trial->driver().total_ticks : 0);
+    }
     switch (choice) {
     case NativeDrivePauseChoice::resume:
         race.controls = {};
@@ -342,6 +358,7 @@ void DriveLoop::reset_active_session() {
     race.script.restart();
     replay.restart(session_tick);
     reset_clock();
+    review_begin_attempt();
 }
 
 } // namespace mcr::app::drive

@@ -4,10 +4,38 @@ Versions follow [Semantic Versioning](https://semver.org). The game and the
 launcher are released together under one number. Asset packages, such as the
 pictures of the World Tour, have numbers of their own.
 
+## assets-experimental-league-1.0.0
+
+*Off the Road*: 21 new tracks for the Time Trial in Enhanced, each a place of its own, from a
+harbour causeway and a desk after hours to a chess board that has come apart. All of them are
+open from the start and keep their own best times. Get them in the launcher under
+**Experience > Off the Road**, then press `>>` after League G in the Time Trial.
+They need version 0.4.0 of the game.
+
+## assets-experimental-league-hd-1.0.0
+
+The 21 tracks of *Off the Road* in high definition. Every scene was drawn again with four pixels
+for one, not enlarged. Get them in the launcher under **Experience > Graphics and artwork**. They need
+the tracks themselves, and appear with *Enhanced textures* switched on.
+
 ## assets-championship-tour-1.0.0
 
 The first pictures of the Championship Tour: the Earth with the Moon, and a
 landscape for every league.
+
+## 0.4.0-beta.6
+
+*Off the Road*: 21 new tracks for the Time Trial, also in high definition, made for this project. The Single
+Player screen and the Experience page of the launcher are easier to find your way in.
+
+- **Get the tracks** in the launcher under **Experience > Off the Road** (84 MB), and in high definition under
+  **Experience > Graphics and artwork** (330 MB). In the game: **Single Player**, your driver, **Time Trial**, a
+  car, then `>>` until after League G.
+- **Single Player** asks for the mode first: Championship, World Tour or Time Trial. Then it shows your
+  progress in it, with *Continue* ready when you have a saved game.
+- **Experience** in the launcher groups its options: *Custom modes*, *Enhanced graphics* and *Gamepad support*. Each has
+  one main switch. Without *Custom modes* you play the original game, only sharper.
+- Your drivers, saves and settings stay as they are. In a LAN race every computer needs this version.
 
 ## 0.4.0
 
@@ -51,6 +79,17 @@ or shares your Classic progress if you choose.
   drivers has done, alone and over the LAN: places, wins, cars destroyed and lost, weapons, money,
   cars, all 40 tracks and 11 Fun tracks, and personal bests with car, mode and day. Counting
   starts with this version. Records you already hold are taken over.
+- **Off the Road** in Enhanced: 21 new tracks for the Time Trial, made for this project, with best
+  times of their own. They are a download of about 80 MB that you choose under Experience,
+  and in high definition a second one under Graphics. The original's tracks and records stay as they are.
+- **A clearer Single Player screen** in Enhanced: choose Championship, World Tour or Time Trial on the
+  left, and see your progress and the buttons of that mode on the right. *Continue* is there whenever
+  you have a saved game. With World Tour switched off, and in Classic, the original's screen stays.
+- **Enhanced features in categories** under Experience: *Custom modes*, *Enhanced graphics* and *Gamepad
+  support*. Each has one main switch, and shows its options while it is on. Switch *Custom modes* off to play
+  the original game, its modes and its tracks, with high resolution, sharper artwork and controllers.
+  Choose *Share Classic* as well to do so with your Classic drivers. Your options and everything you
+  did in the new modes are kept. With Classic selected, the page compares the two instead.
 - **Shortcut warning** in Enhanced: *Illegal Shortcut! Go Back!* appears when you take a
   shortcut that does not count, in every race and Time Trial. Before, your place just
   got worse without a word. It changes no rule. Switch it off under Experience.
