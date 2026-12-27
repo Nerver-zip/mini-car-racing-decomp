@@ -99,6 +99,18 @@ void reading(const fs::path &root) {
               league->tracks[7].route.size() == 2,
           "a track");
 
+    // The pictures in high definition are a package of their own.
+    check(league->tracks[7].art.empty(), "no enhanced pictures without their package");
+    const auto large = root / "assets" / "experimental-league-hd" / "2.0.0";
+    write(large / "manifest.json",
+          R"({"format": 1, "component": "assets", "name": "experimental-league-hd", "layout": 1, "title": "Large", "version": "2.0.0", "files": [{"path": "track-8.art", "size": 1}]})");
+    check(find_experimental_league(root / "assets", problem)->tracks[7].art.empty(),
+          "an incomplete package of pictures is not used");
+    write(large / "track-8.art", "x");
+    const auto drawn = find_experimental_league(root / "assets", problem);
+    check(drawn->tracks[7].art == large / "track-8.art" && drawn->tracks[6].art.empty(),
+          "each track finds its own pictures");
+
     // A newer package that does not work leaves the older one in use.
     package(root / "assets" / "experimental-league" / "1.1.0", one_list, "1.1.0");
     fs::remove(root / "assets" / "experimental-league" / "1.1.0" / "track-9.course");

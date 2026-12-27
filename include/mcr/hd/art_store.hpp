@@ -58,6 +58,10 @@ class ArtStore {
     [[nodiscard]] std::optional<ArtFile> enhanced_file(std::size_t resource,
                                                        std::span<const std::byte> source,
                                                        std::size_t pictures);
+    // The same for a course of this project, whose pictures are in `path`.
+    [[nodiscard]] std::optional<ArtFile> own_course(const std::filesystem::path &path,
+                                                    std::span<const std::byte> source,
+                                                    std::size_t pictures);
 
     // What was shown from which source, for reports and tests.
     struct Report {
@@ -88,10 +92,12 @@ class ArtStore {
 // pages around the view before they are needed.
 class CourseGround {
   public:
-    // `encoded` must outlive this object.
+    // `encoded` must outlive this object. `own` marks a course of this project
+    // and names its enhanced pictures; the name is empty when it has none.
     CourseGround(ArtStore &store, std::size_t resource,
                  const formats::AsphaltDuellCoursePayloadView &payload,
-                 std::span<const std::byte> encoded);
+                 std::span<const std::byte> encoded,
+                 const std::optional<std::filesystem::path> &own = {});
     ~CourseGround();
     CourseGround(const CourseGround &) = delete;
     CourseGround &operator=(const CourseGround &) = delete;

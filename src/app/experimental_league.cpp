@@ -94,14 +94,26 @@ ExperimentalLeague read_experimental_league(const std::filesystem::path &package
     }
 }
 
+void add_experimental_art(ExperimentalLeague &league, const std::filesystem::path &package) {
+    for (auto &track : league.tracks) {
+        auto path = package / (track.id + ".art");
+        std::error_code error;
+        if (std::filesystem::is_regular_file(path, error)) track.art = std::move(path);
+    }
+}
+
 std::shared_ptr<const ExperimentalLeague>
 find_experimental_league(const std::filesystem::path &assets, std::string &problem) {
     problem.clear();
     for (const auto &package :
          find_asset_packages(assets, *parse_asset_need(experimental_league_assets))) {
         try {
-            return std::make_shared<const ExperimentalLeague>(
-                read_experimental_league(package.directory));
+            auto league = read_experimental_league(package.directory);
+            if (const auto large = find_asset_packages(
+                    assets, *parse_asset_need(experimental_league_hd_assets));
+                !large.empty())
+                add_experimental_art(league, large.front().directory);
+            return std::make_shared<const ExperimentalLeague>(std::move(league));
         } catch (const std::exception &error) {
             if (problem.empty()) problem = package.version + ": " + error.what();
         }

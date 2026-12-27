@@ -134,6 +134,7 @@ struct RaceLaunch {
         std::string id;
         std::string name;
         std::string series;
+        std::filesystem::path art; // enhanced pictures of the ground, or empty
     };
     std::optional<Experimental> experimental;
 

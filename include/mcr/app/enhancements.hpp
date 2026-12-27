@@ -23,13 +23,22 @@ enum class EnhancedProgress : std::uint8_t { separate, classic };
 // package's feature list alongside the feature keys, without a switch of
 // their own. "classic-progress": the game accepts `--progress classic`.
 // "assets-<name>-<layout>": the game reads this asset package.
+// "optional-assets-<name>-<layout>": the same, but the package is large, so it
+// comes only when the player asks the launcher for it.
 inline constexpr std::string_view classic_progress_capability = "classic-progress";
 inline constexpr std::string_view championship_tour_assets = "assets-championship-tour-1";
-inline constexpr std::array launch_capabilities{classic_progress_capability,
-                                                championship_tour_assets};
-// Not a capability: every one of those needs a published package, and the
-// Experimental League is no release. The game shows it when the package is there.
-inline constexpr std::string_view experimental_league_assets = "assets-experimental-league-1";
+inline constexpr std::string_view optional_assets = "optional-";
+inline constexpr std::string_view experimental_league_capability =
+    "optional-assets-experimental-league-1";
+inline constexpr std::string_view experimental_league_hd_capability =
+    "optional-assets-experimental-league-hd-1";
+inline constexpr std::string_view experimental_league_assets =
+    experimental_league_capability.substr(optional_assets.size());
+inline constexpr std::string_view experimental_league_hd_assets =
+    experimental_league_hd_capability.substr(optional_assets.size());
+inline constexpr std::array launch_capabilities{
+    classic_progress_capability, championship_tour_assets, experimental_league_capability,
+    experimental_league_hd_capability};
 enum class Feature : std::uint8_t {
     gamepad,
     steering,
@@ -73,7 +82,8 @@ inline constexpr std::array feature_definitions{
     FeatureDefinition{Feature::widescreen, "widescreen", "Widescreen",
                       "Show more of the course on wide screens.", std::nullopt, true},
     FeatureDefinition{Feature::enhanced_textures, "enhanced-textures", "Enhanced textures",
-                      "Use sharper artwork made on this computer from your own game.",
+                      "Use sharper artwork: made on this computer from your own game, or "
+                      "downloaded for Off the Road.",
                       std::nullopt, true},
     FeatureDefinition{Feature::texture_filtering, "texture-filtering",
                       "Enhanced texture filtering",

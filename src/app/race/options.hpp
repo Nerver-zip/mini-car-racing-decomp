@@ -47,6 +47,7 @@ struct Options {
     // A course in the original's format that is not in the archive. Its number is
     // initial_course, from experimental_course_base on.
     std::optional<std::filesystem::path> course_file;
+    std::filesystem::path course_art; // its enhanced pictures, if there are any
     std::vector<simulation::RouteSeam> seams; // of that course
     std::string track_id;
     std::string track_name;

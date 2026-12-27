@@ -68,7 +68,7 @@ constexpr SelectionRange volume{0, 100, "--master-volume must be 0..100"};
 void print_usage(std::ostream &out, const char *executable) {
     out << "Usage: " << executable
         << " [--dat PATH] [--exe PATH] [--course 0-34 | --sandbox-course 41-51 | --course-file "
-           "PATH] [--model 0-7]"
+           "PATH [--course-art PATH]] [--model 0-7]"
         << " [--variant 0-12] [--capture PATH.ppm] [--size WIDTH HEIGHT]\n"
         << " [--projected-culling off|normal|reversed] [--drive]"
         << " [--record-original-trace PATH.mcrtrace]"
@@ -242,6 +242,7 @@ Options frontend_options(const RaceLaunch &race, const GameFiles &files) {
     if (race.experimental) {
         options.initial_course = race.course;
         options.course_file = race.experimental->file;
+        options.course_art = race.experimental->art;
         options.time_trial_laps = race.experimental->laps;
         options.seams = race.experimental->seams;
         options.track_id = race.experimental->id;
@@ -383,6 +384,8 @@ Options frontend_options(const RaceLaunch &race, const GameFiles &files) {
         } else if (arg == "--sandbox-course") {
             options.sandbox_course = true;
             options.initial_course = sandbox.parse(take("--sandbox-course"));
+        } else if (arg == "--course-art") {
+            options.course_art = take("--course-art");
         } else if (arg == "--course-file") {
             options.course_file = take("--course-file");
             options.initial_course = experimental_course_base;

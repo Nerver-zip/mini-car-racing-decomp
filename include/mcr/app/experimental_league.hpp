@@ -36,6 +36,7 @@ struct ExperimentalTrack {
     std::vector<std::pair<float, float>> route; // on the picture, from 0 to 1
     std::filesystem::path course; // in the original's course format
     std::filesystem::path picture;
+    std::filesystem::path art; // the ground at twice the size, or empty
 };
 
 // A heading in the list and the tracks below it. Nothing but the list depends on
@@ -58,8 +59,12 @@ struct ExperimentalLeague {
 
 // Throws std::runtime_error for a package that cannot be used.
 [[nodiscard]] ExperimentalLeague read_experimental_league(const std::filesystem::path &package);
+// Names the enhanced pictures that `package`, of the league in high definition,
+// has for these tracks. Whether they fit a course is seen when it is shown.
+void add_experimental_art(ExperimentalLeague &league, const std::filesystem::path &package);
 // The newest package in `assets` that works, or none. `problem` then says what
-// the newest one was refused for, or stays empty if there is none.
+// the newest one was refused for, or stays empty if there is none. The pictures
+// in high definition are a package of their own, which may be missing.
 [[nodiscard]] std::shared_ptr<const ExperimentalLeague>
 find_experimental_league(const std::filesystem::path &assets, std::string &problem);
 

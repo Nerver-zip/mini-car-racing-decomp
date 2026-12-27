@@ -299,7 +299,8 @@ RaceLaunch RaceSession::prepare(const FrontendNavigationState &state) {
                                                      track.seams,
                                                      track.id,
                                                      track.name,
-                                                     league->series_of(index)};
+                                                     league->series_of(index),
+                                                     track.art};
         if (index < state.experimental.records.size() &&
             state.experimental.records[index].ticks > 0)
             record.best_ticks = state.experimental.records[index].ticks;
