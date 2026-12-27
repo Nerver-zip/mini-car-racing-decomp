@@ -60,6 +60,11 @@ struct Asphalt {
 Paint asphalt(const Asphalt &look);
 Paint dirt(V color, V dark, float ruts = 1.F);
 Paint painted_line(V color, float wear = .2F, float glow = 0.F);
+// Paint that lies on a road. It has no thickness, so it casts no shadow, and the
+// road shows a little through it, more where it is worn.
+int road_paint(Scene &scene, V color, float wear = .25F, float glow = 0.F);
+// The same look as another material, without a shadow.
+int on_road(Scene &scene, int material);
 
 // Colour of a line pattern at a place on a road; returns how much paint.
 float marking(const Hit &hit, const Markings &marks);
@@ -223,12 +228,13 @@ int checker(Work &work, float size = .0625F);
 void bend_signs(Work &work, const Road &road, float from, float to, int side, int board, int post,
                 float out = .22F, float step = .5F, float size = 1);
 
-// Lines that show the way at speed: dashes in the middle and a line along each
-// edge. A material below 0 leaves its lines out.
+// Lines that show the way at speed, as on the roads of the original: thin dashes
+// in the middle that become one line through a bend, and a line along each edge.
+// A material below 0 leaves its lines out.
 struct Lane {
     int centre{-1}, edge{-1};
-    float dash{.34F}, gap{.36F}, width{.034F};
-    float edge_width{.028F}, edge_in{.07F};
+    float dash{.2F}, gap{.24F}, width{.026F};
+    float edge_width{.024F}, edge_in{.07F};
     std::vector<Span> skip{}; // places without lines
     float rise{.0045F};
 };
@@ -240,12 +246,17 @@ struct Bend {
     int outside{};
 };
 std::vector<Bend> bends(const Road &road, float sharp = .36F, float turn = .7F);
-// Shows every such bend: an arrow on the road before it and, where they hide
-// nothing, boards with chevrons along its outside.
+// An arrow in the middle of a lane, `middle` to the left of the road's own: `turn`
+// is 1 to the left and -1 to the right.
+void lane_arrow(Mesh &mesh, const Road &road, int material, float at, float middle, float turn,
+                float rise = .005F);
+// Shows every such bend: on the straight before it an arrow in each lane, never on
+// the line between them, and boards with chevrons along its outside, where they
+// hide nothing.
 struct Guide {
     int arrow{-1}, board{-1}, post{-1};
     float sharp{.36F};
-    float before{.55F}; // of the arrow
+    float before{.6F}; // of the arrows
     std::vector<Span> skip{};
     float rise{.005F};
 };

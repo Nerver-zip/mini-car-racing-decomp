@@ -219,7 +219,7 @@ void dress(Work &w) {
         pave(m, road, taxi, {.from = a1, .to = b0, .lift = .001F}),
         pave(m, road, taxi, {.from = b1, .to = whole, .lift = .001F});
     if (a0 > .05F) pave(m, road, taxi, {.from = 0, .to = a0, .lift = .001F});
-    const int white = s.add(painted_line(rgb(0xf0ece4), .25F)),
+    const int white = road_paint(s, rgb(0xf0ece4), .25F),
               yellow = s.add(painted_line(rgb(0xf0b52c), .15F)),
               steel = s.add(metal(rgb(0xaab0ba), .15F, .25F)),
               dark = s.add(plain(rgb(0x34343c), .15F)), tyre = s.add(plain(rgb(0x202024), .15F)),
@@ -260,8 +260,9 @@ void dress(Work &w) {
             stripe(m, road, white, a + .1F, cross_ - 1.75F, y, .035F, .005F),
                 stripe(m, road, white, cross_ + 1.75F, b - .1F, y, .035F, .005F);
     }
+    const int line = on_road(s, yellow);
     for (const auto &[a, b] : {std::pair{a1, b0}, std::pair{b1, whole}})
-        stripe(m, road, yellow, a, b, 0, .035F, .004F);
+        stripe(m, road, line, a, b, 0, .035F, .004F);
 
     // ---- edges: lights on the runways, barriers in the bends
     const int lamp_w = s.add(glowing(V{1.F, .92F, .72F}, 3.F)),

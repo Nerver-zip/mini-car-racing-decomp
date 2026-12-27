@@ -182,6 +182,20 @@ Paint painted_line(V color, float wear, float glow) {
         l.glow = color * glow;
     };
 }
+int road_paint(Scene &scene, V color, float wear, float glow) {
+    const int paint = scene.add([=](const Hit &h, Look &l) {
+        const float worn = clamp01(fbm(h.p * 9.F, 4, 50) * 1.7F - .55F) * wear * 1.6F;
+        const float road = clamp01(.07F + worn);
+        l.color = color * (1 - road), l.glow = l.color * glow, l.through = V{road, road, road};
+    });
+    scene.material(paint).ghost = true;
+    return paint;
+}
+int on_road(Scene &scene, int material) {
+    scene.materials.push_back(scene.material(material));
+    scene.materials.back().ghost = true;
+    return static_cast<int>(scene.materials.size()) - 1;
+}
 
 // ---- land -------------------------------------------------------------------
 
@@ -877,6 +891,7 @@ void start_marks(Work &work, int white, int checks_) {
     Mesh &mesh = work.mesh();
     const Road &road = work.track.route();
     const float s = work.track.start, width = road.path.at(s).width;
+    white = on_road(work.scene, white), checks_ = on_road(work.scene, checks_);
     stripe(mesh, road, checks_, s, s + .125F, 0, width);
     // Brackets where the cars wait.
     for (std::size_t i = 0; i < 8; ++i) {
@@ -894,6 +909,7 @@ void start_marks(Work &work, int white, int checks_) {
 void finish_line(Work &work, int white, int checks_) {
     const Road &road = work.track.route();
     const float s = work.track.finish >= 0 ? work.track.finish : work.track.start;
+    white = on_road(work.scene, white), checks_ = on_road(work.scene, checks_);
     stripe(work.mesh(), road, checks_, s, s + .25F, 0, road.path.at(s).width);
     stripe(work.mesh(), road, white, s - .05F, s - .02F, 0, road.path.at(s).width);
 }
@@ -991,40 +1007,51 @@ void lane(Work &work, const Road &road, const Lane &look) {
     Mesh &mesh = work.mesh();
     const float length = road.path.length(), pitch = look.dash + look.gap;
     const auto free = [&](float s) { return road.exists(s) && !within(look.skip, s, length); };
+    // A line without a break, wherever there is a road to paint.
+    const auto line = [&](int material, float from, float to, float width, const auto &side) {
+        constexpr float step = .1F;
+        float begin = -1;
+        for (float s = from; s < to + step; s += step) {
+            const bool on = s < to && free(s) && free(std::min(to, s + step));
+            if (on && begin < 0) begin = s;
+            if (on || begin < 0) continue;
+            const float end = std::min(s, to);
+            const int steps = std::max(1, static_cast<int>((end - begin) / .06F));
+            mesh.use(material);
+            std::uint32_t last = 0;
+            for (int i = 0; i <= steps; ++i) {
+                const float a = mix(begin, end, static_cast<float>(i) / static_cast<float>(steps));
+                const auto v = mesh.vertex(road.on(a, side(a) - width / 2, look.rise), {0, 0, 1},
+                                           {a, 0, width});
+                mesh.vertex(road.on(a, side(a) + width / 2, look.rise), {0, 0, 1},
+                            {a, width, width});
+                if (i) mesh.quad(last, v, v + 1, last + 1);
+                last = v;
+            }
+            begin = -1;
+        }
+    };
     if (look.centre >= 0) {
+        // Dashes on the straights, and one line through every bend.
+        std::vector<Span> solid;
+        for (const auto &bend : bends(road))
+            solid.push_back(
+                {std::max(road.from, bend.from - .05F), std::min(road.to, bend.to + .05F)});
+        for (const auto &span : solid)
+            line(look.centre, span.from, span.to, look.width, [](float) { return 0.F; });
         const int many = std::max(1, static_cast<int>(std::round((road.to - road.from) / pitch)));
         const float even = (road.to - road.from) / static_cast<float>(many);
         for (int i = 0; i < many; ++i) {
             const float a = road.from + even * static_cast<float>(i), b = a + look.dash;
-            if (free(a) && free(b) && free((a + b) / 2))
+            if (free(a) && free(b) && free((a + b) / 2) && !within(solid, a - .1F, length) &&
+                !within(solid, (a + b) / 2, length) && !within(solid, b + .1F, length))
                 stripe(mesh, road, look.centre, a, b, 0, look.width, look.rise);
         }
     }
     if (look.edge < 0) return;
-    constexpr float step = .1F;
-    float begin = -1;
-    for (float s = road.from; s < road.to + step; s += step) {
-        const bool on = s < road.to && free(s) && free(std::min(road.to, s + step));
-        if (on && begin < 0) begin = s;
-        if (on || begin < 0) continue;
-        const float end = std::min(s, road.to);
-        const int steps = std::max(1, static_cast<int>((end - begin) / .06F));
-        for (const float side : {-1.F, 1.F}) {
-            mesh.use(look.edge);
-            std::uint32_t last = 0;
-            for (int i = 0; i <= steps; ++i) {
-                const float a = mix(begin, end, static_cast<float>(i) / static_cast<float>(steps));
-                const float out = side * (road.path.at(a).width / 2 - look.edge_in);
-                const auto v = mesh.vertex(road.on(a, out - look.edge_width / 2, look.rise),
-                                           {0, 0, 1}, {a, 0, look.edge_width});
-                mesh.vertex(road.on(a, out + look.edge_width / 2, look.rise), {0, 0, 1},
-                            {a, look.edge_width, look.edge_width});
-                if (i) mesh.quad(last, v, v + 1, last + 1);
-                last = v;
-            }
-        }
-        begin = -1;
-    }
+    for (const float side : {-1.F, 1.F})
+        line(look.edge, road.from, road.to, look.edge_width,
+             [&](float s) { return side * (road.path.at(s).width / 2 - look.edge_in); });
 }
 
 std::vector<Bend> bends(const Road &road, float sharp, float turn) {
@@ -1049,28 +1076,49 @@ std::vector<Bend> bends(const Road &road, float sharp, float turn) {
     return all;
 }
 
+void lane_arrow(Mesh &mesh, const Road &road, int material, float at, float middle, float turn,
+                float rise) {
+    mesh.use(material);
+    const auto spot = [&](P2 p) { return road.on(at + p.x, middle + p.y * turn, rise); };
+    const auto shape = [&](std::vector<P2> corners) {
+        if (turn < 0) std::reverse(corners.begin(), corners.end());
+        std::vector<V> places;
+        for (const P2 p : corners) places.push_back(spot(p));
+        mesh.flat(places);
+    };
+    // The shaft leaves the lane in a curve, and the head points along its end.
+    constexpr float back = -.21F, neck = .06F, over = .07F, half = .015F;
+    const auto way = [&](float t) { return P2{mix(back, neck, t), over * t * t * t}; };
+    const auto across = [&](float t) {
+        return left_of(unit(P2{neck - back, 3 * over * t * t})) * half;
+    };
+    constexpr int steps = 8;
+    for (int i = 0; i < steps; ++i) {
+        const float a = static_cast<float>(i) / steps, b = static_cast<float>(i + 1) / steps;
+        shape({way(a) - across(a), way(b) - across(b), way(b) + across(b), way(a) + across(a)});
+    }
+    const P2 ahead = unit(P2{neck - back, 3 * over}), side = left_of(ahead), base = way(1);
+    const P2 tip = base + ahead * .13F, left = base - ahead * .03F + side * .055F,
+             right = base - ahead * .03F - side * .055F;
+    shape({base, tip, left}), shape({base, right, tip});
+}
+
 void guide(Work &work, const Road &road, const Guide &look) {
     Mesh &mesh = work.mesh();
     const float length = road.path.length();
     for (const auto &bend : bends(road, look.sharp)) {
         const float middle = (bend.from + bend.to) / 2;
         const float at = bend.from - look.before;
-        if (look.arrow >= 0 && !within(look.skip, at, length) && road.exists(at - .3F) &&
-            road.exists(at + .3F)) {
-            // A shaft that turns into the bend, and its head.
-            const auto inside = static_cast<float>(-bend.outside);
-            const auto spot = [&](float ahead, float side) {
-                return road.on(at + ahead, side * inside, look.rise);
-            };
-            mesh.use(look.arrow);
-            const auto flat_ = [&](std::vector<V> corners) {
-                if (inside < 0) std::reverse(corners.begin(), corners.end());
-                mesh.flat(corners);
-            };
-            flat_({spot(-.3F, -.13F), spot(.04F, -.13F), spot(.04F, -.08F), spot(-.3F, -.08F)});
-            flat_({spot(.04F, -.13F), spot(.1F, -.1F), spot(.06F, -.06F), spot(.04F, -.08F)});
-            flat_({spot(.1F, -.1F), spot(.12F, .02F), spot(.07F, .02F), spot(.06F, -.06F)});
-            flat_({spot(.19F, .02F), spot(.095F, .17F), spot(0.F, .02F)});
+        // On a straight only: between two bends an arrow says nothing. Not on the grid either.
+        bool straight = look.arrow >= 0 && !within(look.skip, at, length);
+        for (const V &car : work.track.grid)
+            straight = straight && studio::length(flat(car - road.on(at, 0))) > .7F;
+        for (float s = at - .3F; s <= at + .3F; s += .1F)
+            straight = straight && road.exists(s) && std::abs(road.path.at(s).bend) < look.sharp;
+        if (straight) {
+            const float turn = -static_cast<float>(bend.outside), half = road.path.at(at).width / 4;
+            for (const float lane : {-half, half})
+                lane_arrow(mesh, road, look.arrow, at, lane, turn, look.rise);
         }
         if (look.board < 0) continue;
         const float reach = std::max(.45F, (bend.to - bend.from) / 2);
@@ -1102,7 +1150,7 @@ int chevron_board(Work &work, V color, V stripes) {
 }
 
 void mark(Work &work, const Road &road, int post, const Marks &look) {
-    const int paint = work.scene.add(painted_line(look.paint, look.wear, look.glow));
+    const int paint = road_paint(work.scene, look.paint, look.wear, look.glow);
     lane(work, road,
          {.centre = look.centre ? paint : -1,
           .edge = look.edges ? paint : -1,

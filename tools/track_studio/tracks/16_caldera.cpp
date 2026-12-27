@@ -325,6 +325,7 @@ void dress(Work &w) {
     const int stripes = s.add([](const Hit &h, Look &l) {
         l.color = fract((h.t.x + h.t.y) / .13F) < .5F ? rgb(0xd29a1c) : rgb(0x1f1c1e);
     });
+    s.material(stripes).ghost = true;
     stripe(m, road, stripes, jump - .22F, jump - .02F, 0, 1.06F),
         stripe(m, road, stripes, land_ + .02F, land_ + .16F, 0, 1.06F);
     chevrons(m, road, jump - 1.25F, 0, s.add(plain(rgb(0xd9a63a), .1F)), .2F, 3, .24F);

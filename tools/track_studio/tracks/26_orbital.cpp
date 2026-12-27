@@ -172,7 +172,7 @@ void dress(Work &w) {
         l.shine = .5F, l.shine_size = 45, l.mirror = .02F;
     });
     pave(m, road, plates, {.thick = .07F});
-    const int amber = s.add(painted_line(rgb(0xe8a23a), .25F));
+    const int amber = road_paint(s, rgb(0xe8a23a), .25F);
     for (float a = 0; a < path.length(); a += 1.15F)
         if (road.gap.at(a, path.length()) < .5F && road.gap.at(a + .3F, path.length()) < .5F)
             stripe(m, road, amber, a, a + .3F, 0, .035F);
