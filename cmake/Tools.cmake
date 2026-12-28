@@ -91,7 +91,7 @@ add_custom_target(experimental-league-check
 
 # Standalone authoring tools. Do not register these circuits in a game catalogue.
 add_executable(mcr_classic EXCLUDE_FROM_ALL ${mcr_studio_sources}
-  tools/classic/circuits.cpp tools/classic/scenery.cpp)
+  tools/classic/circuits.cpp tools/classic/scenery.cpp tools/classic/night.cpp)
 target_include_directories(mcr_classic PRIVATE tools/track_studio)
 target_link_libraries(mcr_classic PRIVATE mcr_hd_art mcr_vehicle_render_data mcr_vehicle_simulation Threads::Threads)
 mcr_enable_warnings(mcr_classic)
@@ -114,6 +114,22 @@ foreach(number RANGE 1 5)
 endforeach()
 add_custom_target(classic-trials DEPENDS ${mcr_trial_files})
 
+# Night previews share the picker, with their own render target for quick iteration.
+set(mcr_night_files)
+foreach(id IN ITEMS 06 07 08 09 10)
+  set(mcr_night_course "${mcr_trial_dir}/classic${id}.course")
+  add_custom_command(OUTPUT "${mcr_night_course}"
+    COMMAND mcr_classic build "classic${id}" "${CMAKE_CURRENT_BINARY_DIR}/night-stage" 8
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${mcr_trial_dir}"
+    COMMAND "${CMAKE_COMMAND}" -E rename
+      "${CMAKE_CURRENT_BINARY_DIR}/night-stage/classic${id}.course" "${mcr_night_course}"
+    DEPENDS mcr_classic
+    COMMENT "Rendering night circuit ${id}" VERBATIM)
+  list(APPEND mcr_night_files "${mcr_night_course}")
+endforeach()
+add_custom_target(classic-night-trials DEPENDS ${mcr_night_files})
+
+
 add_executable(mcr_classic_spill_check EXCLUDE_FROM_ALL tools/classic/check_spills.cpp)
 target_link_libraries(mcr_classic_spill_check PRIVATE mcr_vehicle_simulation)
 mcr_enable_warnings(mcr_classic_spill_check)
@@ -121,6 +137,13 @@ mcr_enable_warnings(mcr_classic_spill_check)
 # Explicit local check with all eight cars and the owner's collision meshes.
 add_custom_target(classic-trials-check
   COMMAND mcr_classic_spill_check "${mcr_trial_dir}"
-  COMMAND mcr_classic check "${CMAKE_CURRENT_SOURCE_DIR}/extracted/asphalt-duell/datfile.dat" "${mcr_trial_dir}"
+  COMMAND mcr_classic check "${CMAKE_CURRENT_SOURCE_DIR}/extracted/asphalt-duell/datfile.dat"
+    "${mcr_trial_dir}" classic01 classic02 classic03 classic04 classic05
   COMMAND "${CMAKE_COMMAND}" "-DTRIAL_DIR=${mcr_trial_dir}" -P "${CMAKE_CURRENT_SOURCE_DIR}/tools/classic/check.cmake"
   DEPENDS ${mcr_trial_files} USES_TERMINAL VERBATIM)
+
+# Separate driving sweep because the harbor cut and timber crest allow authored flights.
+add_custom_target(classic-night-trials-check
+  COMMAND mcr_classic check "${CMAKE_CURRENT_SOURCE_DIR}/extracted/asphalt-duell/datfile.dat"
+    "${mcr_trial_dir}" classic06 classic07 classic08 classic09 classic10
+  DEPENDS ${mcr_night_files} USES_TERMINAL VERBATIM)

@@ -15,15 +15,15 @@ tags:
 ([Draft PR #62](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/62)).
 Build on Linux with `cmake --preset release` and
 `cmake --build --preset release --target mcr_race_viewer classic-trials -j1`.
-Run [`tools/classic/trial.sh`](../tools/classic/trial.sh) to choose 01–05 or add `02` for
-Red Mesa. The selector uses the local Asphalt Duell DAT and EXE or reads both from
+Run [`tools/classic/trial.sh`](../tools/classic/trial.sh) to choose a circuit or add `02`
+for Red Mesa. The selector uses the local Asphalt Duell DAT and EXE or reads both from
 `MCR_DISC`. Drive two laps with the arrows or WASD. R retries, Esc switches tracks and
 Q quits the selector. The viewer loads a custom course without opening a profile.
 The preview uses the same projection for the minimap route and the car dot, and
 reserves a band below the lap counter for the map. Rebuild both
 `mcr_race_viewer` and `classic-trials` to get the updated HUD and course masks.
 
-The five [layouts](../tools/classic/circuits.cpp) have their own catalogue. Red Mesa
+The five [daytime layouts](../tools/classic/circuits.cpp) have their own catalogue. Red Mesa
 keeps the drawn northeast start and replaces the loop with two viaducts, a canyon
 descent and a climb with an optional boost. Oil and glue cover a wider area on the
 road. The [scenery](../tools/classic/scenery.cpp) has no people or animals.
@@ -35,6 +35,15 @@ laps. The bridges on 02 and 03 briefly hide the car. Overlapping spill contacts 
 request a sound more than once. Each of the three rows of four was tested one position
 at a time with all eight models. A simultaneous twelve-car start remains untested.
 Keep championship integration separate from this preview.
+
+**After Dark** adds five original circuits to the same selector at 06–10. Build their
+courses with `cmake --build --preset release --target classic-night-trials -j1`.
+Run `tools/classic/trial.sh 07` to start Breakwater Run directly. The
+[course sources](../tools/classic/night.cpp) define the road profiles, three rows
+of four grid reservations, pools of lamplight and scenery shadows. Breakwater's
+drainage cut and Timber Crest's marked brow are the intended flight zones.
+Use `classic-night-trials-check` for the all-model driving and recovery sweep
+against the local DAT. Each circuit opens as a solo two-lap Time Trial.
 
 **MCRE-05 (World Tour)** is released with 0.4.0-beta.5. The Championship Tour of the 0.4.0 betas has become a
 campaign of its own: eight leagues of five worlds, a goal for each world, progress that is never

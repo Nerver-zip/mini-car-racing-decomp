@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Run a custom course in the native viewer without opening a profile.
 set -euo pipefail
-if (( $# > 1 )) || [[ $# == 1 && ! $1 =~ ^0?[1-5]$ ]]; then
-    echo "Usage: $0 [01..05]" >&2
+if (( $# > 1 )) || [[ $# == 1 && ! $1 =~ ^(0?[1-9]|10)$ ]]; then
+    echo "Usage: $0 [01..10]" >&2
     exit 2
 fi
 
@@ -16,7 +16,7 @@ if [[ -n ${MCR_DISC:-} ]]; then
 fi
 if [[ ! -x $viewer ]]; then
     echo "In $root run cmake --preset release" >&2
-    echo "Then run cmake --build --preset release --target mcr_race_viewer classic-trials" >&2
+    echo "Then run cmake --build --preset release --target mcr_race_viewer classic-trials classic-night-trials" >&2
     exit 1
 fi
 if [[ ! -r $dat || ! -r $exe ]]; then
@@ -33,19 +33,28 @@ while true; do
         printf '  02  Red Mesa          NE    Canyon climbs and two bridges\n'
         printf '  03  Three Viaducts     W    Mountain bridges\n'
         printf '  04  Fir Hollow         E    Forest switchbacks\n'
-        printf '  05  Sunset Basin      NE    High desert at sunset\n\n'
+        printf '  05  Sunset Basin      NE    High desert at sunset\n'
+        printf '\nAfter Dark\n'
+        printf '  06  Beacon Ridge           Floodlit climbs and hairpins\n'
+        printf '  07  Breakwater Run         Harbor ramp over a drainage cut\n'
+        printf '  08  Lantern Quarry         Switchbacks between quarry shelves\n'
+        printf '  09  Timber Crest           A fast crest in the moonlit pines\n'
+        printf '  10  Signal Works           Rolling curves through the rail yard\n\n'
         if [[ -n $previous ]]; then printf 'Enter to retry %s. ' "$previous"; fi
-        read -r -p 'Choose 01-05 or Q to quit > ' choice || exit 0
+        read -r -p 'Choose 01-10 or Q to quit > ' choice || exit 0
         choice=${choice:-$previous}
     fi
     case $choice in
         q|Q) exit 0 ;;
-        [1-5]|0[1-5]) previous=0${choice#0} ;;
+        [1-9]|0[1-9]) previous=0${choice#0} ;;
+        10) previous=10 ;;
         *) choice=; continue ;;
     esac
     course="$root/out/trials/classic$previous.course"
     if [[ ! -s $course ]]; then
-        echo "Missing $course. In $root run cmake --build --preset release --target classic-trials" >&2
+        target=classic-trials
+        if (( 10#$previous >= 6 )); then target=classic-night-trials; fi
+        echo "Missing $course. In $root run cmake --build --preset release --target $target" >&2
         exit 1
     fi
     printf '\nCircuit %s  /  Stallion  /  2 laps\n' "$previous"
