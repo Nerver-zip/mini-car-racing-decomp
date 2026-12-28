@@ -9,7 +9,7 @@ struct Map {
     P2 point(float u, float v) const { return uv((u - x) * scale, (y - v) * scale); }
 };
 inline constexpr Map maps[]{{270, 390, .043F, 1.30F},
-                            {906, 380, .034F, 1.52F},
+                            {906, 380, .048F, 1.36F},
                             {1615, 412, .061F, 1.22F},
                             {325, 1045, .054F, 1.25F},
                             {910, 1040, .037F, 1.42F}};

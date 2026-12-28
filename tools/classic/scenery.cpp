@@ -101,6 +101,18 @@ Paint race_panels(V accent) {
     };
 }
 
+Paint plate_girder(float top) {
+    return [top](const Hit &h, Look &l) {
+        const float depth = top - h.p.z;
+        const float plate = fract(h.t.x * 5.F);
+        const bool lip = depth < .026F || depth > .088F;
+        const float light = plate < .10F   ? .48F
+                            : plate < .17F ? 1.36F
+                                           : .86F + .22F * noise(h.p * 70);
+        l.color = rgb(lip ? 0xd7942f : 0x86441c) * light;
+    };
+}
+
 void starting_line(Work &w, int post, int dark, int accent, const Land &land) {
     auto &t = w.track;
     const auto &r = t.route();
@@ -260,7 +272,7 @@ void scenery(Work &w, int n) {
         float x, y, back;
     };
     constexpr Site sites[]{{80, 345, 1.25F},
-                           {779, 587, 1.44F},
+                           {936, 164, 1.71F},
                            {1417, 343, 1.2F},
                            {486, 788, 1.2F},
                            {785, 1302, 1.36F}};
@@ -331,7 +343,13 @@ void scenery(Work &w, int n) {
     }
     const int slab = s.add(concrete(rgb(0xb2aea2), .48F));
     for (auto span : road.level.spans()) {
-        pave(m, road, slab,
+        // The west crossing at Red Mesa is a painted plate girder.
+        // Its ochre flanges distinguish the return leg from the concrete
+        // east bridge when entering the canyon from below.
+        const auto start = path.at(span.from);
+        const bool west = n == 2 && to_uv(flat(start.p)).x < 0;
+        const int deck = west ? s.add(plate_girder(start.p.z)) : slab;
+        pave(m, road, deck,
              {.from = span.from, .to = span.to, .lift = -.009F, .beyond = .045F, .thick = .095F});
         for (float a : {span.from + .13F, span.to - .13F}) {
             for (float side : {-.48F, .48F})
@@ -377,10 +395,10 @@ void scenery(Work &w, int n) {
           .skip = {{t.start - 2.15F, t.start + .15F}}});
     starting_line(w, post, dark, accent, land);
     paint_records(w);
-    // Keep the stock reflective fringe, but let the body of the slick
-    // read as black even when the sky is reflected at sunset.
+    // Follow the camber under the spill. Keep a reflective fringe,
+    // a dark oil slick at sunset and a honey-coloured pool of glue.
     for (const auto &record : t.records) {
-        if (record.thing != Thing::oil)
+        if (record.thing != Thing::oil && record.thing != Thing::glue)
             continue;
         const auto at = path.nearest(flat(record.p));
         const auto patch = [&](float ahead, float side, float size, int color, float rise) {
@@ -393,6 +411,14 @@ void scenery(Work &w, int n) {
             }
             m.use(on_road(s, s.add(plain(rgb(color))))).flat(edge);
         };
+        if (record.thing == Thing::glue) {
+            patch(0, 0, .133F, 0xb77017, .006F);
+            patch(-.005F, .003F, .116F, 0xe8ae27, .008F);
+            patch(-.047F, .055F, .016F, 0xffedaf, .010F);
+            patch(-.175F, -.071F, .021F, 0xe9b627, .006F);
+            patch(.126F, .103F, .017F, 0xe9b627, .006F);
+            continue;
+        }
         patch(0, 0, .101F, 0x0e0d1d, .007F);
         patch(-.037F, .065F, .013F, 0xb7a9ce, .009F);
         patch(-.163F, -.045F, .019F, 0x171226, .006F);
@@ -453,7 +479,7 @@ void scenery(Work &w, int n) {
         });
     // Paired boards give advance warning at the end of a fast run.
     if (n == 1 || n == 2 || n == 5) {
-        const P2 approach = n == 1 ? P2{449, 118} : n == 2 ? P2{660, 508} : P2{866, 1276};
+        const P2 approach = n == 1 ? P2{449, 118} : n == 2 ? P2{1181, 152} : P2{866, 1276};
         const float bend = path.where(maps[n - 1].point(approach.x, approach.y));
         for (int i : {1, 2}) {
             float a = bend - 1.22F * static_cast<float>(i);
@@ -469,9 +495,9 @@ void scenery(Work &w, int n) {
             }
         }
     }
-    // Marshals and trackside markers, clear of the racing line.
-    const auto people = folk(w);
-    for (float a = 1; a < t.lap(); a += 3.1F) {
+    // Space the course markers well apart. Only the blue-hour study
+    // needs a continuous row of lights.
+    for (float a = 1; a < t.lap(); a += blue ? 3.1F : 5.8F) {
         for (int side : {-1, 1}) {
             const float sign = static_cast<float>(side);
             auto p = flat(road.on(a, sign * (road.half(a, side) + .31F)));
@@ -481,11 +507,7 @@ void scenery(Work &w, int n) {
             if (blue && land.room(p) > .75F)
                 lamp_post(w, at.o, path.at(a).yaw() - sign * pi * .5F, post, lamp, rgb(0xffd8a6),
                           .6F, .63F, 2.6F);
-            else if (g.chance(.47F)) {
-                person(m, at, people, g, true);
-                if (g.chance(.6F))
-                    person(m, at.moved({.11F, 0, 0}), people, g);
-            } else if (n == 1)
+            else if (n == 1)
                 hay_bale(m, at, gold);
             else
                 cone(m, at, accent, pale);

@@ -114,8 +114,13 @@ foreach(number RANGE 1 5)
 endforeach()
 add_custom_target(classic-trials DEPENDS ${mcr_trial_files})
 
+add_executable(mcr_classic_spill_check EXCLUDE_FROM_ALL tools/classic/check_spills.cpp)
+target_link_libraries(mcr_classic_spill_check PRIVATE mcr_vehicle_simulation)
+mcr_enable_warnings(mcr_classic_spill_check)
+
 # Explicit local check with all eight cars and the owner's collision meshes.
 add_custom_target(classic-trials-check
+  COMMAND mcr_classic_spill_check "${mcr_trial_dir}"
   COMMAND mcr_classic check "${CMAKE_CURRENT_SOURCE_DIR}/extracted/asphalt-duell/datfile.dat" "${mcr_trial_dir}"
   COMMAND "${CMAKE_COMMAND}" "-DTRIAL_DIR=${mcr_trial_dir}" -P "${CMAKE_CURRENT_SOURCE_DIR}/tools/classic/check.cmake"
   DEPENDS ${mcr_trial_files} USES_TERMINAL VERBATIM)

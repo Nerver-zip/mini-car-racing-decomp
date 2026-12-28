@@ -10,11 +10,27 @@ namespace studio::classic {
 // Exactly on a vertex row the sampler can average three edge heights.
 // Put each rolling circuit on a gentle hillside with a single height on
 // each such row. Turning across the hill gives a natural change in camber.
-// Red Mesa has the shallowest slope so a slow car stays on the boost pad.
 float height(int number, float s, float y) {
-    const float slope[] = {.012F, .010F, 0.F, -.014F, .022F};
+    if (number == 2) {
+        // Climb from the grid to the east bridge. Descend along the rim,
+        // then thread beneath both decks on the floor of the canyon.
+        // Change profiles only on the shared flat landings.
+        if (s < 15)
+            return .23F + .24F * smooth(-.25F, 7.6F, y);
+        if (s < 34)
+            return .47F - .39F * smooth(10.F, 16.2F, y);
+        if (s < 74)
+            return -.08F + .16F * smooth(-5.F, 6.F, y);
+        // Climb two steps around the southern bowl. The upper shelf
+        // leads back over the west bridge, then down to the grid.
+        if (s < 126) {
+            const float shelf = s < 99 ? -.08F + .46F * smooth(-15.3F, -5.65F, y) : .38F;
+            return shelf + .19F * smooth(-4.85F, 2.4F, y);
+        }
+        return .38F - .15F * smooth(-8.65F, -2.85F, y);
+    }
     if (number != 3)
-        return slope[number - 1] * y;
+        return (number == 1 ? .012F : number == 4 ? -.014F : .022F) * y;
     // Three Viaducts revisits the same location at two heights. The west
     // ramp climbs to the three decks. Descend in two stages, with a shelf
     // at the bottom of the last diamond, then pass under C, B and A.
@@ -51,6 +67,8 @@ void fit_surface(Track &track, int number) {
 }
 
 namespace {
+constexpr P2 orchard_oil{389, 349};
+
 // Coordinates on the 2048 x 1489 reference. Each list begins at ST.
 struct Circuit {
     Track &t;
@@ -76,21 +94,29 @@ struct Circuit {
             }
             p = p / total;
             p.z = height(number, s, p.y);
-            ribbon.push_back({p.x, p.y, p.z, map.width});
+            // Flare the orchard descent into the passing lane alongside the slick.
+            float width = map.width;
+            if (number == 1) {
+                const float d = length(flat(p) - map.point(orchard_oil.x, orchard_oil.y));
+                width += .16F * (1.F - smooth(.85F, 3.8F, d));
+            }
+            ribbon.push_back({p.x, p.y, p.z, width});
         }
         const auto path = Path::points(std::move(ribbon), true);
-        return number == 3 ? path : path.graded({.upright = 0.F});
+        return number == 2 || number == 3 ? path : path.graded({.upright = 0.F});
     }
     Circuit(Work &w, int number, std::initializer_list<P2> dots)
         : t(w.track), map(maps[number - 1]), r(t.road("circuit", trace(number, dots))) {
-        if (number == 3) {
+        if (number == 2 || number == 3) {
             // Follow the same gradient across the width of the bridge ramps.
             // The studio uses these slopes when choosing its mesh density.
             constexpr float d = .10F;
-            for (float s = 20; s <= 91; s += d) {
+            const float first_ramp = number == 2 ? 0.F : 20.F;
+            for (float s = first_ramp; s < r.path.length(); s += d) {
                 const auto a = r.path.at(s);
                 const auto y = a.p.y;
-                const auto dz = (height(3, s, y + .008F) - height(3, s, y - .008F)) / .016F;
+                const auto dz =
+                    (height(number, s, y + .008F) - height(number, s, y - .008F)) / .016F;
                 if (std::abs(dz) > 1e-5F)
                     r.bank.set(s, s + d, dz * a.left().y, d);
             }
@@ -104,6 +130,11 @@ struct Circuit {
         w.margin_x = 465;
     }
     float at(float x, float y) const { return r.path.where(map.point(x, y)); }
+    void bridge(float x, float y) const {
+        const float z = .51F;
+        const float s = r.path.nearest(map.point(x, y), 2, &z).s;
+        r.level.set(s - 1.68F, s + 1.68F, 1);
+    }
     void gates(std::initializer_list<P2> list) const {
         for (auto p : list)
             t.checkpoints.push_back(at(p.x, p.y));
@@ -125,39 +156,60 @@ void orchard(Work &w) {
     c.gates({{461, 117}, {390, 330}, {498, 584}, {328, 576}, {167, 350}, {55, 158}, {215, 280}});
     c.pocket(412, 664, 1, 2.2F, .84F);
     c.pocket(29, 242, 1, 2, .76F);
-    c.pocket(390, 415, -1, 2.12F, .80F);
-    c.pocket(389, 445, 1, 1.55F, .54F);
+    // Grass on both sides lets the car scrub speed before the lower bulb.
+    c.pocket(390, 395, -1, 3.12F, 1.20F);
+    c.pocket(389, 389, 1, 2.43F, 1.33F);
     c.pocket(195, 269, -1, 1.4F, .25F);
-    c.t.thing(c.r, Thing::oil, c.at(389, 385), -.45F);
+    c.t.thing(c.r, Thing::oil, c.at(orchard_oil.x, orchard_oil.y), -.49F);
 }
 
 void mesa(Work &w) {
+    // New alignment on the desert panel, retaining the sketched start.
     Circuit c(w, 2,
-              {{793, 278},
-               {880, 216},
-               {944, 193},
-               {1048, 177},
-               {1092, 184},
-               {1137, 221},
-               {1156, 280},
-               {1171, 347},
-               {1154, 385},
-               {1098, 435},
-               {979, 518},
-               {858, 565},
-               {781, 588},
-               {729, 576},
-               {679, 539},
-               {642, 490},
-               {646, 441},
-               {685, 387},
-               {734, 320}});
-    c.gates({{981, 188}, {1168, 347}, {982, 520}, {734, 579}, {674, 398}});
-    c.pocket(673, 533, 1, 3, .96F);
-    c.pocket(940, 536, 1, 1.48F, .56F);
-    c.pocket(1167, 341, 1, 2.1F, .62F);
-    c.t.boosters(c.r, c.at(1106, 431), .37F, 1);
-    c.t.thing(c.r, Thing::glue, c.at(1014, 182), -.42F);
+              {{793, 278},    {857, 214},  {903, 173},    {934, 164},  {971, 179},  {1032, 240},
+               {1111, 319},   {1143, 334}, {1177, 323},   {1185, 291}, {1170, 231}, {1184, 161},
+               {1173, 124},   {1143, 114}, {1112, 154},   {1088, 184}, {1060, 212}, {1032, 240},
+               {969, 303},    {926, 342},  {891, 344},    {857, 322},  {828, 328},  {818, 355},
+               {821, 375},    {812, 402},  {792, 421.5F}, {756, 444},  {708, 474},  {664, 501.5F},
+               {645, 514.5F}, {623, 545},  {634, 589},    {663, 627},  {699, 655},  {726, 660},
+               {748, 656},    {780, 648},  {820, 638},    {864, 627},  {908, 616},  {938, 611},
+               {992, 631},    {1060, 632}, {1118, 574},   {1128, 520}, {1107, 468}, {1064, 445},
+               {1008, 445},   {967, 455},  {917, 497},    {863, 543},  {818, 570},  {777, 566},
+               {708, 474},    {661, 398},  {658, 366},    {684, 337},  {711, 332},  {743, 326}});
+    c.bridge(1032, 240);
+    c.bridge(708, 474);
+    c.gates({{934, 164},
+             {1143, 334},
+             {1143, 114},
+             {926, 342},
+             {812, 399},
+             {640, 596},
+             {872, 625},
+             {1128, 520},
+             {967, 455},
+             {818, 570},
+             {658, 366}});
+    c.pocket(936, 164, 1, 1.85F, .50F);
+    c.pocket(1146, 333, -1, 1.7F, .61F);
+    c.pocket(1177, 135, -1, 1.85F, .62F);
+    c.pocket(909, 344, 1, 1.45F, .50F);
+    c.pocket(834, 327, -1, 1.72F, .72F);
+    // Let a driver hold the throttle under both decks and straighten
+    // up on the far side before the next braking zone.
+    for (int side : {-1, 1}) {
+        c.pocket(1006, 266, side, .96F, .43F);
+        c.pocket(676, 494, side, 1.08F, .68F);
+    }
+    c.pocket(626, 551, -1, 1.85F, .76F);
+    c.pocket(738, 658, -1, 3.F, .88F);
+    c.pocket(904, 617, 1, 2.48F, .49F);
+    c.pocket(1128, 519, -1, 2.6F, .84F);
+    c.pocket(841, 560, 1, 1.82F, .55F);
+    c.pocket(657, 382, 1, 1.56F, .59F);
+    // Leave a wide passing lane on the right. Keep the boost on the
+    // straight part of the climb with room to settle before the bend.
+    c.t.boosters(c.r, c.at(790, 645.5F), .19F, 1);
+    c.t.thing(c.r, Thing::glue, c.at(892, 518), -.33F);
 }
 
 void viaduct(Work &w) {
@@ -191,11 +243,9 @@ void viaduct(Work &w) {
              {1638, 218},
              {1526, 400},
              {1722, 505}});
-    for (auto p : {P2{1451, 336}, P2{1779, 332}, P2{1799, 454}}) {
-        const float z = .51F;
-        const float s = c.r.path.nearest(c.map.point(p.x, p.y), 2, &z).s;
-        c.r.level.set(s - 1.68F, s + 1.68F, 1);
-    }
+    c.bridge(1451, 336);
+    c.bridge(1779, 332);
+    c.bridge(1799, 454);
     // Keep the lower passes straight under the painted spans. Their
     // silhouettes extend beyond the true crossing in the racing camera.
     // Let a driver run wide while setting up for the first visible bend.
@@ -252,12 +302,40 @@ void sunset_basin(Work &w) {
     c.gates({{901, 830}, {1127, 897}, {964, 1097}, {853, 1290}, {714, 1170}});
     c.pocket(751, 1299, 1, 1.8F, .72F);
     c.pocket(1096, 804, 1, 3, .6F);
-    c.pocket(993, 1068, 1, 2.65F, .68F);
-    c.t.thing(c.r, Thing::oil, c.at(1006, 1056), .4F);
+    // Allow space on both sides for a slide on the descending straight.
+    c.pocket(1014, 1051, 1, 3.35F, 1.25F);
+    c.pocket(1011, 1054, -1, 3.15F, 1.22F);
+    c.t.thing(c.r, Thing::oil, c.at(1051, 1013), .48F);
 }
-template <int N> void dress(Work &w) { scenery(w, N); }
+
+// Oil and glue contacts test a point against the car's ellipse. After
+// painting one spill, cover its length and width with overlapping points.
+// Lateral spacing stays below the narrowest car's width (0.0905).
+void cover_spills(Track &track, int number) {
+    const auto count = track.records.size();
+    for (std::size_t i = 0; i < count; ++i) {
+        const auto center = track.records[i];
+        if (center.thing != Thing::oil && center.thing != Thing::glue)
+            continue;
+        const auto way = flat(center.way);
+        for (auto reach : {way * .07F, left_of(way) * .08F}) {
+            for (float sign : {-1.F, 1.F}) {
+                auto point = center;
+                point.p += lift(reach * sign);
+                const auto at = track.route().path.nearest(flat(point.p), 2, &point.p.z);
+                point.p.z = height(number, at.s, point.p.y);
+                track.records.push_back(point);
+            }
+        }
+    }
+}
+
+template <int N> void dress(Work &w) {
+    scenery(w, N);
+    cover_spills(w.track, N);
+}
 const Register one{{1, "classic01", "Orchard Park", "Country", "", 2, "", orchard, dress<1>}};
-const Register two{{2, "classic02", "Red Mesa", "Desert", "", 1, "", mesa, dress<2>}};
+const Register two{{2, "classic02", "Red Mesa", "Desert", "", 3, "", mesa, dress<2>}};
 const Register three{{3, "classic03", "Three Viaducts", "Mountains", "", 4, "", viaduct, dress<3>}};
 const Register four{{4, "classic04", "Fir Hollow", "Mountains", "", 5, "", switchback, dress<4>}};
 const Register five{

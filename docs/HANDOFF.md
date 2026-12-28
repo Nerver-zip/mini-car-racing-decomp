@@ -13,19 +13,25 @@ tags:
 
 **Classic circuits** are a solo preview on `feat/classic-circuits`
 ([Draft PR #62](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/62)).
-The first draft (`1f43aa0b`) has narrower grids. Use the branch tip for three rows of four and
-the revised bridge exits. Build on Linux with `cmake --preset release` and
+Build on Linux with `cmake --preset release` and
 `cmake --build --preset release --target mcr_race_viewer classic-trials -j1`.
-Run [the selector](../tools/classic/trial.sh) with the local Asphalt Duell DAT and EXE.
-Choose 01–05, drive with the arrows or WASD, press R to retry and Esc to switch.
-The five [layouts](../tools/classic/circuits.cpp) use a separate catalogue and the viewer's
-custom course loader. They have no game menu, save or package entry.
+Run [`tools/classic/trial.sh`](../tools/classic/trial.sh) to choose 01–05 or add `02` for
+Red Mesa. The selector uses the local Asphalt Duell DAT and EXE or reads both from
+`MCR_DISC`. Drive two laps with the arrows or WASD. R retries, Esc switches tracks and
+Q quits the selector. The viewer loads a custom course without opening a profile.
+
+The five [layouts](../tools/classic/circuits.cpp) have their own catalogue. Red Mesa
+keeps the drawn northeast start and replaces the loop with two viaducts, a canyon
+descent and a climb with an optional boost. Oil and glue cover a wider area on the
+road. The [scenery](../tools/classic/scenery.cpp) has no people or animals.
 
 After editing a layout, run `cmake --build --preset release --target classic-trials-check -j1`
-with the local DAT. The eight models passed the clean driving and recovery checks.
-The native viewer finished four timed laps per track with continuous ground contact.
-On 03 the car briefly disappears under each bridge. Each grid position was tested individually.
-A twelve-car start and opponent racing remain untested. Keep integration separate from this preview.
+with the local DAT. This checks [spill contact](../tools/classic/check_spills.cpp),
+clean driving and recovery. In the native viewer the car stayed grounded for 28 timed
+laps. The bridges on 02 and 03 briefly hide the car. Overlapping spill contacts can
+request a sound more than once. Each of the three rows of four was tested one position
+at a time with all eight models. A simultaneous twelve-car start remains untested.
+Keep championship integration separate from this preview.
 
 **MCRE-05 (World Tour)** is released with 0.4.0-beta.5. The Championship Tour of the 0.4.0 betas has become a
 campaign of its own: eight leagues of five worlds, a goal for each world, progress that is never

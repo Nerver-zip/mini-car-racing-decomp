@@ -30,7 +30,7 @@ while true; do
     if [[ -z $choice ]]; then
         printf '\nClassic circuits  /  Solo Time Trial  /  2 laps\n\n'
         printf '  01  Orchard Park      NE    Orchard and grass banks\n'
-        printf '  02  Red Mesa          NE    Desert speedway\n'
+        printf '  02  Red Mesa          NE    Canyon climbs and two bridges\n'
         printf '  03  Three Viaducts     W    Mountain bridges\n'
         printf '  04  Fir Hollow         E    Forest switchbacks\n'
         printf '  05  Sunset Basin      NE    High desert at sunset\n\n'
