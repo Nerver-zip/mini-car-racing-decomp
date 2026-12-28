@@ -33,10 +33,10 @@ void check_grid(const Track &t, int number) {
         dot(forward, to_uv(path.at(t.start).way)) < .999F)
         throw std::runtime_error("reversed timing gate");
     std::vector<std::array<P2, 4>> cars;
-    for (int i = 0; i < 12; ++i) {
+    for (int i = 0; i < places; ++i) {
         const auto [s, side] = grid(t, i);
         const auto at = path.at(s);
-        const auto p = road.on(s, side);
+        const auto p = seated(t, {s, side});
         if (i == 0 && (length(p - t.grid[1]) > .01F || std::abs(at.yaw() - t.grid_yaw[1]) > .01F))
             throw std::runtime_error("solo slot is not pole");
         if (direction * to_uv(at.way).x <= 0 || (diagonal && to_uv(at.way).y <= 0))
@@ -125,10 +125,13 @@ void starting_line(Work &w, int post, int dark, int accent, const Land &land) {
     }
     stripe(w.mesh(), r, on_road(w.scene, checks), t.start - .067F, t.start + .067F, 0,
            r.path.at(t.start).width);
-    for (int i = 0; i < 12; ++i) {
+    // Leave a strip of asphalt between the outside boxes and the edge
+    // paint, even in the foreshortened view of the westbound grid.
+    const float half = std::min(.112F, .5F * at.width - grid(t, 0).side - .106F);
+    for (int i = 0; i < places; ++i) {
         const auto [s, y] = grid(t, i);
-        stripe(w.mesh(), r, white, s - .015F, s + .002F, y, .24F);
-        for (float side : {-.115F, .115F})
+        stripe(w.mesh(), r, white, s - .015F, s + .002F, y, 2 * half);
+        for (float side : {.007F - half, half - .007F})
             stripe(w.mesh(), r, white, s - .1F, s - .007F, y + side, .014F);
     }
 }
@@ -223,14 +226,14 @@ void scenery(Work &w, int n) {
     auto &g = w.random;
     const auto &t = w.track;
     fit_surface(w.track, n);
+    place_grid(w.track);
     check_grid(t, n);
-    seat_pole(w.track);
     const auto &road = t.route();
     const auto &path = road.path;
     const auto colors = palette[n - 1];
     const bool desert = n == 2 || n == 5;
     const bool alpine = n == 3 || n == 4;
-    // Compare lighting in separate studio renders of Caldera only.
+    // Compare lighting in separate studio renders of Sunset Basin only.
     const auto *override_light = std::getenv("MCR_CLASSIC_LIGHTING");
     const std::string_view lighting = override_light ? override_light : "";
     const bool blue = n == 5 && lighting == "blue";
@@ -370,7 +373,8 @@ void scenery(Work &w, int n) {
           .board = rgb(0xffc62e),
           .wear = .19F,
           .glow = blue ? .18F : 0.F,
-          .sharp = n == 2 ? .27F : .39F});
+          .sharp = n == 2 ? .27F : .39F,
+          .skip = {{t.start - 2.15F, t.start + .15F}}});
     starting_line(w, post, dark, accent, land);
     paint_records(w);
     // Keep the stock reflective fringe, but let the body of the slick

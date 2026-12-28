@@ -33,7 +33,7 @@ while true; do
         printf '  02  Red Mesa          NE    Desert speedway\n'
         printf '  03  Three Viaducts     W    Mountain bridges\n'
         printf '  04  Fir Hollow         E    Forest switchbacks\n'
-        printf '  05  Caldera           NE    High desert at sunset\n\n'
+        printf '  05  Sunset Basin      NE    High desert at sunset\n\n'
         if [[ -n $previous ]]; then printf 'Enter to retry %s. ' "$previous"; fi
         read -r -p 'Choose 01-05 or Q to quit > ' choice || exit 0
         choice=${choice:-$previous}

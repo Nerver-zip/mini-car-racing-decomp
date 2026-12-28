@@ -126,8 +126,9 @@ void orchard(Work &w) {
     c.pocket(412, 664, 1, 2.2F, .84F);
     c.pocket(29, 242, 1, 2, .76F);
     c.pocket(390, 415, -1, 2.12F, .80F);
+    c.pocket(389, 445, 1, 1.55F, .54F);
     c.pocket(195, 269, -1, 1.4F, .25F);
-    c.t.thing(c.r, Thing::oil, c.at(389, 385), -.40F);
+    c.t.thing(c.r, Thing::oil, c.at(389, 385), -.45F);
 }
 
 void mesa(Work &w) {
@@ -164,21 +165,22 @@ void viaduct(Work &w) {
     // ribbon to connect them, threading below the first west bridge.
     Circuit c(w, 3, {{1764, 616}, {1590, 617}, {1450, 616}, {1401, 610}, {1383, 588}, {1380, 513},
                      {1379, 424}, {1381, 372}, {1405, 348}, {1451, 336}, {1500, 351}, {1559, 358},
-                     {1593, 337}, {1642, 288}, {1683, 284}, {1749, 305}, {1784, 334}, {1835, 387},
+                     {1593, 337}, {1642, 288}, {1683, 284}, {1749, 305}, {1779, 332}, {1835, 387},
                      {1837, 412}, {1799, 454}, {1761, 496}, {1760, 519}, {1791, 546}, {1820, 551},
-                     {1851, 531}, {1856, 505}, {1834, 482}, {1799, 454}, {1748, 407}, {1745, 383},
-                     {1784, 334}, {1799, 298}, {1787, 273}, {1749, 252}, {1666, 216}, {1634, 218},
-                     {1590, 252}, {1561, 271}, {1524, 275}, {1483, 301}, {1451, 336}, {1445, 365},
-                     {1466, 381}, {1552, 394}, {1596, 384}, {1653, 325}, {1688, 325}, {1713, 352},
-                     {1711, 403}, {1743, 456}, {1726, 504}, {1734, 544}, {1783, 578}, {1830, 579},
-                     {1851, 594}, {1845, 610}, {1817, 616}});
+                     {1851, 531}, {1856, 505}, {1834, 482}, {1799, 454}, {1749, 407}, {1746, 386},
+                     {1759, 364}, {1779, 332}, {1796, 305}, {1804, 282}, {1796, 263}, {1771, 248},
+                     {1745, 243}, {1666, 216}, {1634, 218}, {1590, 252}, {1561, 271}, {1520, 267},
+                     {1493, 277}, {1474, 300}, {1462, 319}, {1451, 336}, {1440, 355}, {1440, 373},
+                     {1462, 392}, {1552, 399}, {1596, 384}, {1653, 325}, {1688, 325}, {1713, 352},
+                     {1711, 403}, {1743, 456}, {1726, 504}, {1734, 544}, {1772, 572}, {1809, 579},
+                     {1823, 585}, {1828, 598}, {1822, 611}, {1808, 616}});
     // A narrow gravel band beyond the kerbs keeps passing room through the
     // two diamonds. Allow a little more at the outside of the last turn.
     c.r.extra_left.base(.12F);
     c.r.extra_right.base(.12F);
     c.pocket(1782, 540, -1, 1.3F, .21F);
     c.pocket(1838, 486, -1, .85F, .21F);
-    c.pocket(1834, 615, 1, 1.95F, .31F);
+    c.pocket(1811, 615, 1, 1.72F, .33F);
     c.gates({{1445, 616},
              {1380, 431},
              {1555, 358},
@@ -189,11 +191,20 @@ void viaduct(Work &w) {
              {1638, 218},
              {1526, 400},
              {1722, 505}});
-    for (auto p : {P2{1451, 336}, P2{1784, 334}, P2{1799, 454}}) {
+    for (auto p : {P2{1451, 336}, P2{1779, 332}, P2{1799, 454}}) {
         const float z = .51F;
         const float s = c.r.path.nearest(c.map.point(p.x, p.y), 2, &z).s;
         c.r.level.set(s - 1.68F, s + 1.68F, 1);
     }
+    // Keep the lower passes straight under the painted spans. Their
+    // silhouettes extend beyond the true crossing in the racing camera.
+    // Let a driver run wide while setting up for the first visible bend.
+    c.pocket(1446, 346, 1, 1.25F, .47F);
+    c.pocket(1440, 365, -1, 1.76F, .6F);
+    c.pocket(1767, 429, -1, 1.25F, .45F);
+    c.pocket(1767, 429, 1, 1.25F, .46F);
+    c.pocket(1796, 300, -1, 2.90F, .55F);
+    c.pocket(1775, 574, -1, 1.33F, .27F);
     c.pocket(1381, 479, -1, 2.93F, 1.02F);
     c.pocket(1512, 617, -1, 3, .55F);
     c.t.boosters(c.r, c.at(1680, 616), -.32F, 1);
@@ -222,17 +233,18 @@ void switchback(Work &w) {
              {273, 996},
              {305, 848}});
     // Keep the narrow centre island clear while giving the long cars room.
-    c.pocket(406, 928, -1, .85F, .24F);
+    c.pocket(402, 924, -1, 1.04F, .36F);
     c.pocket(583, 986, 1, .85F, .24F);
     c.pocket(450, 1106, -1, 1.15F, .35F);
     c.pocket(398, 1186, -1, 1.2F, .28F);
     c.pocket(451, 1270, 1, 1.6F, .32F);
+    c.pocket(274, 1014, -1, 1.3F, .4F);
     c.pocket(65, 1120, 1, 3.6F, .77F);
     c.pocket(163, 1239, 1, 2, .48F);
     c.t.thing(c.r, Thing::glue, c.at(67, 1106), .35F);
 }
 
-void caldera(Work &w) {
+void sunset_basin(Work &w) {
     Circuit c(w, 5, {{779, 1008}, {841, 883},  {882, 841},  {970, 801},   {1040, 777}, {1083, 792},
                      {1121, 846}, {1129, 908}, {1110, 949}, {1042, 1022}, {952, 1110}, {915, 1173},
                      {875, 1271}, {862, 1293}, {840, 1300}, {767, 1302},  {736, 1299}, {714, 1283},
@@ -240,6 +252,7 @@ void caldera(Work &w) {
     c.gates({{901, 830}, {1127, 897}, {964, 1097}, {853, 1290}, {714, 1170}});
     c.pocket(751, 1299, 1, 1.8F, .72F);
     c.pocket(1096, 804, 1, 3, .6F);
+    c.pocket(993, 1068, 1, 2.65F, .68F);
     c.t.thing(c.r, Thing::oil, c.at(1006, 1056), .4F);
 }
 template <int N> void dress(Work &w) { scenery(w, N); }
@@ -247,6 +260,7 @@ const Register one{{1, "classic01", "Orchard Park", "Country", "", 2, "", orchar
 const Register two{{2, "classic02", "Red Mesa", "Desert", "", 1, "", mesa, dress<2>}};
 const Register three{{3, "classic03", "Three Viaducts", "Mountains", "", 4, "", viaduct, dress<3>}};
 const Register four{{4, "classic04", "Fir Hollow", "Mountains", "", 5, "", switchback, dress<4>}};
-const Register five{{5, "classic05", "Caldera", "High desert", "", 2, "", caldera, dress<5>}};
+const Register five{
+    {5, "classic05", "Sunset Basin", "High desert", "", 2, "", sunset_basin, dress<5>}};
 } // namespace
 } // namespace studio::classic

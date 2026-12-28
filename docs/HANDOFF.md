@@ -11,6 +11,22 @@ tags:
 
 # Project handoff
 
+**Classic circuits** are a solo preview on `feat/classic-circuits`
+([Draft PR #62](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/62)).
+The first draft (`1f43aa0b`) has narrower grids. Use the branch tip for three rows of four and
+the revised bridge exits. Build on Linux with `cmake --preset release` and
+`cmake --build --preset release --target mcr_race_viewer classic-trials -j1`.
+Run [the selector](../tools/classic/trial.sh) with the local Asphalt Duell DAT and EXE.
+Choose 01–05, drive with the arrows or WASD, press R to retry and Esc to switch.
+The five [layouts](../tools/classic/circuits.cpp) use a separate catalogue and the viewer's
+custom course loader. They have no game menu, save or package entry.
+
+After editing a layout, run `cmake --build --preset release --target classic-trials-check -j1`
+with the local DAT. The eight models passed the clean driving and recovery checks.
+The native viewer finished four timed laps per track with continuous ground contact.
+On 03 the car briefly disappears under each bridge. Each grid position was tested individually.
+A twelve-car start and opponent racing remain untested. Keep integration separate from this preview.
+
 **MCRE-05 (World Tour)** is released with 0.4.0-beta.5. The Championship Tour of the 0.4.0 betas has become a
 campaign of its own: eight leagues of five worlds, a goal for each world, progress that is never
 lost, and its own money. It shares the race with the Championship and nothing above it. Read the
