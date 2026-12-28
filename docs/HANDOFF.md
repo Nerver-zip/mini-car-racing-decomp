@@ -19,6 +19,9 @@ Run [`tools/classic/trial.sh`](../tools/classic/trial.sh) to choose 01–05 or a
 Red Mesa. The selector uses the local Asphalt Duell DAT and EXE or reads both from
 `MCR_DISC`. Drive two laps with the arrows or WASD. R retries, Esc switches tracks and
 Q quits the selector. The viewer loads a custom course without opening a profile.
+The preview uses the same projection for the minimap route and the car dot, and
+reserves a band below the lap counter for the map. Rebuild both
+`mcr_race_viewer` and `classic-trials` to get the updated HUD and course masks.
 
 The five [layouts](../tools/classic/circuits.cpp) have their own catalogue. Red Mesa
 keeps the drawn northeast start and replaces the loop with two viaducts, a canyon

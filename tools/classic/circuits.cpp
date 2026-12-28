@@ -123,6 +123,7 @@ struct Circuit {
         }
         t.extent = number == 4 ? 23 : 21;
         t.laps = 2;
+        t.route_minimap = true;
         t.fall = [](P2) { return -1.6F; };
         t.start = at(dots.begin()->x, dots.begin()->y);
         r.extra_left.base(.11F);

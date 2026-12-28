@@ -155,6 +155,8 @@ HudFrame make_hud_frame(DriveScene &drive, const simulation::OriginalVehicleStat
         draw_hud.tag_font = &viewer.dialogs->font;
         draw_hud.local_name = viewer.frontend_record->local_names.at(draw_hud.viewport->index);
     }
+    draw_hud.authored_trial = viewer.options.time_trial && viewer.options.course_file &&
+                              !viewer.options.frontend_session;
     auto &hud_state = draw_hud.state;
     hud_state.lap = hud.lap;
     hud_state.lap_visible = !viewer.options.sandbox_course;
@@ -188,8 +190,11 @@ HudFrame make_hud_frame(DriveScene &drive, const simulation::OriginalVehicleStat
     if (const char *forced_health = std::getenv("MCR_DEBUG_FORCE_HEALTH")) {
         hud_state.health = std::atoi(forced_health); // QA aid only
     }
-    const auto marker = formats::course_minimap_marker_pixel(
-        active_state.pos_x, active_state.pos_y, viewer.course.payload.minimap_world_scale());
+    const auto project_marker = draw_hud.authored_trial
+                                    ? formats::authored_course_minimap_marker
+                                    : formats::course_minimap_marker_pixel;
+    const auto marker = project_marker(active_state.pos_x, active_state.pos_y,
+                                       viewer.course.payload.minimap_world_scale());
     hud_state.marker = marker;
     const bool per_driver =
         viewer.frontend_record && viewer.frontend_record->has_driver_scenes();

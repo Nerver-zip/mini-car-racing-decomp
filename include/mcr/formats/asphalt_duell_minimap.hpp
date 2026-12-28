@@ -39,12 +39,15 @@ struct MinimapPoint {
     double y{};
 };
 
+inline constexpr double course_minimap_origin = 75.5;
+
 [[nodiscard]] inline MinimapPoint course_minimap_position(double world_x, double world_y,
                                                           double world_scale) noexcept {
     constexpr double c = 0.70710678118654752;  // cos(pi / 4) == sin(pi / 4)
     const double a = world_x;
     const double b = -world_y;
-    return {75.5 + (a * c - b * c) * world_scale, 75.5 + (a * c + b * c) * world_scale};
+    return {course_minimap_origin + (a * c - b * c) * world_scale,
+            course_minimap_origin + (a * c + b * c) * world_scale};
 }
 
 // Top-left frame pixel of the HUD vehicle marker, recovered from the race HUD
@@ -59,6 +62,16 @@ struct MinimapPixel {
     double rest_x{};
     double rest_y{};
 };
+
+// The authored map samples each pixel at its centre. Centre the 5x5 dot on the
+// same projection, keeping the fraction for HUDs with subpixel placement.
+[[nodiscard]] inline MinimapPixel authored_course_minimap_marker(
+    double world_x, double world_y, float world_scale) noexcept {
+    const auto p = course_minimap_position(world_x, world_y, world_scale);
+    const auto x = std::lround(p.x - 2.5);
+    const auto y = std::lround(p.y - 2.5);
+    return {x, y, p.x - 2.5 - static_cast<double>(x), p.y - 2.5 - static_cast<double>(y)};
+}
 
 [[nodiscard]] inline MinimapPixel course_minimap_marker_pixel(
     double world_x, double world_y, float world_scale) noexcept {

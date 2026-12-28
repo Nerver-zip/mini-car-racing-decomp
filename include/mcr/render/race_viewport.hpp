@@ -37,11 +37,16 @@ struct RaceHudLayout {
     long map_x{};
     long map_y{};
     bool compact{};
+    bool inset_map{};
 };
 
 [[nodiscard]] constexpr RaceHudLayout race_hud_layout(const NativeRaceViewport &view,
-                                                       long map_side) noexcept {
-    if (view.count <= 1) return {};
+                                                       long map_side,
+                                                       bool authored_trial = false) noexcept {
+    if (view.count <= 1) {
+        if (authored_trial) return {.map_x = 9, .map_y = 44, .inset_map = true};
+        return {};
+    }
     const bool compact = view.count >= 3;
     const bool upper = view.status_y == 0;
     const long left = view.x ? 520 : 0;
