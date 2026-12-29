@@ -1,6 +1,34 @@
 {
   "releases": [
     {
+      "package": "launcher-0.4.0-windows-x86_64.zip",
+      "channel": "stable",
+      "date": "2026-12-29",
+      "notes": "Choose Classic or Enhanced in the launcher. Enhanced adds optional controller support, analog steering, analog throttle and brake, and vibration. Classic keeps your existing drivers and records. Enhanced starts with its own saves, or shares your Classic progress if you choose.",
+      "notes_url": "https://github.com/Nerver-zip/mini-car-racing-decomp/releases/tag/v0.4.0"
+    },
+    {
+      "package": "launcher-0.4.0-linux-x86_64.zip",
+      "channel": "stable",
+      "date": "2026-12-29",
+      "notes": "Choose Classic or Enhanced in the launcher. Enhanced adds optional controller support, analog steering, analog throttle and brake, and vibration. Classic keeps your existing drivers and records. Enhanced starts with its own saves, or shares your Classic progress if you choose.",
+      "notes_url": "https://github.com/Nerver-zip/mini-car-racing-decomp/releases/tag/v0.4.0"
+    },
+    {
+      "package": "game-0.4.0-windows-x86_64.zip",
+      "channel": "stable",
+      "date": "2026-12-29",
+      "notes": "Choose Classic or Enhanced in the launcher. Enhanced adds optional controller support, analog steering, analog throttle and brake, and vibration. Classic keeps your existing drivers and records. Enhanced starts with its own saves, or shares your Classic progress if you choose.",
+      "notes_url": "https://github.com/Nerver-zip/mini-car-racing-decomp/releases/tag/v0.4.0"
+    },
+    {
+      "package": "game-0.4.0-linux-x86_64.zip",
+      "channel": "stable",
+      "date": "2026-12-29",
+      "notes": "Choose Classic or Enhanced in the launcher. Enhanced adds optional controller support, analog steering, analog throttle and brake, and vibration. Classic keeps your existing drivers and records. Enhanced starts with its own saves, or shares your Classic progress if you choose.",
+      "notes_url": "https://github.com/Nerver-zip/mini-car-racing-decomp/releases/tag/v0.4.0"
+    },
+    {
       "package": "launcher-0.4.0-beta.6-windows-x86_64.zip",
       "channel": "experimental",
       "date": "2026-12-27",
