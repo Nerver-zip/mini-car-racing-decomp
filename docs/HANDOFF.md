@@ -36,8 +36,17 @@ graphics* and *Gamepad support*, each with one main switch
 ([player guide](ENHANCED.md#the-original-game-with-a-better-picture)). While World Tour is on, Single
 Player asks for the mode first and then shows what it offers
 ([decision](decisions/0009-WORLD-TOUR.md#the-way-in-single-player)). Classic, and Enhanced without
-World Tour, keep the original's screen. Open when this was written: the Docker end-to-end suites of the
-launcher with both changes, which must pass before the tag of 0.4.0-beta.6.
+World Tour, keep the original's screen.
+
+**0.4.0 was released on 2026-12-29** from `b3ab9a4`, with both packages and
+[feed 8](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/63). Checked for it: the `dev` and
+`core` CTest runs with no failures (280 and 263 registered tests; asset-dependent cases skipped where
+local assets or evidence are absent), `check_docs.py`, `mcr_preservation_audit.py --check`, the draft
+setup programs installed and started on Linux and Windows under Wine, published files matching
+`SHA256SUMS`, the live feed matching the merged signed files, and the `v0.3.0` tool accepting the
+assembled feed. The source tree matches `v0.4.0-beta.6` apart from the signed feed, so the beta.6
+recording and launcher checks apply. Open: native Windows checks, an installed 0.3.0 or beta launcher
+updating itself from the live feed, and the original-replay LAN comparison since protocol 3.
 
 **Two release checks and a message** are released with 0.4.0-beta.4. Cars were not darkened in shade with
 *Enhanced texture filtering*; the shader is fixed ([car shade](../analysis/evidence/CAR-SHADE.md)).
@@ -104,8 +113,8 @@ each offer to its GitHub release page (*What's new*). See the
 [validation report](MCRE-01-REPORT.md), [player guide](ENHANCED.md),
 [feature architecture](decisions/0005-ENHANCED.md) and
 [driving measurements](../analysis/evidence/MCRE-01-DRIVING.md). Open items
-before the 0.4.0 tag: native Windows checks, the release-time update
-check from the real 0.3.0 download on the experimental channel
+for 0.4.0: native Windows checks, an installed 0.3.0 or beta launcher
+updating itself from the live feed
 ([RELEASING.md](RELEASING.md#updates-from-the-previous-release)), and the
 original-replay LAN comparison since protocol 3, which needs a verified
 original paired capture that this checkout lacks. The capture runner also
