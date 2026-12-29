@@ -35,11 +35,11 @@ while true; do
         printf '  04  Fir Hollow         E    Forest switchbacks\n'
         printf '  05  Sunset Basin      NE    High desert at sunset\n'
         printf '\nAfter Dark\n'
-        printf '  06  Beacon Ridge           Floodlit climbs and hairpins\n'
-        printf '  07  Breakwater Run         Harbor ramp over a drainage cut\n'
-        printf '  08  Lantern Quarry         Switchbacks between quarry shelves\n'
-        printf '  09  Timber Crest           A fast crest in the moonlit pines\n'
-        printf '  10  Signal Works           Rolling curves through the rail yard\n\n'
+        printf '  06  Beacon Ridge      NE    Figure eight and beacon viaduct\n'
+        printf '  07  Breakwater Run    S     Two jumps through the harbor quays\n'
+        printf '  08  Lantern Quarry    SW    Quarry switchback or narrow haul lane\n'
+        printf '  09  Timber Crest      W     Three underpasses and a forest jump\n'
+        printf '  10  Signal Works      NW    Rail viaduct and service-road fork\n\n'
         if [[ -n $previous ]]; then printf 'Enter to retry %s. ' "$previous"; fi
         read -r -p 'Choose 01-10 or Q to quit > ' choice || exit 0
         choice=${choice:-$previous}

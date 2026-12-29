@@ -142,8 +142,9 @@ add_custom_target(classic-trials-check
   COMMAND "${CMAKE_COMMAND}" "-DTRIAL_DIR=${mcr_trial_dir}" -P "${CMAKE_CURRENT_SOURCE_DIR}/tools/classic/check.cmake"
   DEPENDS ${mcr_trial_files} USES_TERMINAL VERBATIM)
 
-# Separate driving sweep because the harbor cut and timber crest allow authored flights.
+# Allow marked launches but reject even a single hop elsewhere on either route.
 add_custom_target(classic-night-trials-check
   COMMAND mcr_classic check "${CMAKE_CURRENT_SOURCE_DIR}/extracted/asphalt-duell/datfile.dat"
     "${mcr_trial_dir}" classic06 classic07 classic08 classic09 classic10
+  COMMAND "${CMAKE_COMMAND}" "-DTRIAL_DIR=${mcr_trial_dir}" -DNIGHT=ON -P "${CMAKE_CURRENT_SOURCE_DIR}/tools/classic/check.cmake"
   DEPENDS ${mcr_night_files} USES_TERMINAL VERBATIM)

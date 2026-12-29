@@ -40,10 +40,13 @@ Keep championship integration separate from this preview.
 courses with `cmake --build --preset release --target classic-night-trials -j1`.
 Run `tools/classic/trial.sh 07` to start Breakwater Run directly. The
 [course sources](../tools/classic/night.cpp) define the road profiles, three rows
-of four grid reservations, pools of lamplight and scenery shadows. Breakwater's
-drainage cut and Timber Crest's marked brow are the intended flight zones.
+of four grid reservations, pools of lamplight and scenery shadows. Beacon Ridge
+crosses itself once and Timber Crest spans three lower roads. Breakwater has two
+water gaps. Lantern Quarry and Signal Works each offer a narrow alternate route
+that rejoins the main road. The picker shows the start heading for each circuit.
 Use `classic-night-trials-check` for the all-model driving and recovery sweep
-against the local DAT. Each circuit opens as a solo two-lap Time Trial.
+against the local DAT. The check covers both forks and rejects any unplanned hop
+outside the marked launch zones. Each circuit opens as a solo two-lap Time Trial.
 
 **MCRE-05 (World Tour)** is released with 0.4.0-beta.5. The Championship Tour of the 0.4.0 betas has become a
 campaign of its own: eight leagues of five worlds, a goal for each world, progress that is never
