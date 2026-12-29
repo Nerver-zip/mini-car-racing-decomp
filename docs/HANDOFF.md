@@ -15,38 +15,51 @@ tags:
 ([Draft PR #62](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/62)).
 Build on Linux with `cmake --preset release` and
 `cmake --build --preset release --target mcr_race_viewer classic-trials -j1`.
-Run [`tools/classic/trial.sh`](../tools/classic/trial.sh) to choose a circuit or add `02`
-for Red Mesa. The selector uses the local Asphalt Duell DAT and EXE or reads both from
-`MCR_DISC`. Drive two laps with the arrows or WASD. R retries, Esc switches tracks and
-Q quits the selector. The viewer loads a custom course without opening a profile.
-The preview uses the same projection for the minimap route and the car dot, and
-reserves a band below the lap counter for the map. Rebuild both
-`mcr_race_viewer` and `classic-trials` to get the updated HUD and course masks.
+Run [`tools/classic/trial.sh --classic`](../tools/classic/trial.sh) to choose from 01–05
+or add `02` for Red Mesa. The selector uses the local Asphalt Duell DAT and EXE or reads both from
+`MCR_DISC`. Compact circuits (`01`, `05`, `07`) run two laps and long circuits (`02`, `03`, `04`,
+`06`, `08`, `09`, `10`) run one lap so every Time Trial finishes inside the 30–73 s pace window.
+Drive with the arrows or WASD. R retries, Esc switches tracks and Q quits the selector. The viewer
+loads a custom course without opening a profile, keeps the same projection for the minimap route
+and car dot, and reserves a band below the lap counter for the map. Both `classic-trials` and
+`classic-night-trials` sync `.ppm`, `.json` and `.rgb565` alongside `.course` in `out/trials/`.
 
 The five [daytime layouts](../tools/classic/circuits.cpp) have their own catalogue. Red Mesa
 keeps the drawn northeast start and replaces the loop with two viaducts, a canyon
-descent and a climb with an optional boost. Oil and glue cover a wider area on the
-road. The [scenery](../tools/classic/scenery.cpp) has no people or animals.
+descent and a climb with a 3-pad V-cluster booster (Three Viaducts and Sunset Basin also use
+3-pad V-cluster boosters). Oil and glue cover a wider area on the road.
+Track Studio ([`kit.cpp`](../tools/track_studio/kit.cpp), [`render.cpp`](../tools/track_studio/render.cpp))
+provides `Scene::bounce_scale` for firmer lighting contrast, multi-plane faceted `boulder()`,
+multi-tier ragged `pine()`, 16-rib fluted `cactus()`, `barrel_cactus()`, trackside
+`sponsor_hoarding()`, and roadside `billboard()`. The [daytime scenery](../tools/classic/scenery.cpp)
+uses multi-scale terrain/asphalt bump, weathered steel/timber guard-rails, classic red-and-white
+kerbs, real-scale trees/cacti/palms, fictional motorsport advertising, expanded `Land::lay` margins,
+and no people or animals.
 
 After editing a layout, run `cmake --build --preset release --target classic-trials-check -j1`
 with the local DAT. This checks [spill contact](../tools/classic/check_spills.cpp),
-clean driving and recovery. In the native viewer the car stayed grounded for 28 timed
-laps. The bridges on 02 and 03 briefly hide the car. Overlapping spill contacts can
-request a sound more than once. Each of the three rows of four was tested one position
-at a time with all eight models. A simultaneous twelve-car start remains untested.
+clean driving and recovery. All five daytime circuits pass for all eight car models with 0 crashes,
+0.0 s at walls, 0.0 s air/hops, and 0 overpass bleed-throughs. Overlapping spill contacts can still
+request a sound more than once, and a simultaneous twelve-car start remains untested.
 Keep championship integration separate from this preview.
 
 **After Dark** adds five original circuits to the same selector at 06–10. Build their
 courses with `cmake --build --preset release --target classic-night-trials -j1`.
-Run `tools/classic/trial.sh 07` to start Breakwater Run directly. The
+Run `tools/classic/trial.sh --night` for the night picker or add `07` for Tidal Gates. The
 [course sources](../tools/classic/night.cpp) define the road profiles, three rows
-of four grid reservations, pools of lamplight and scenery shadows. Beacon Ridge
-crosses itself once and Timber Crest spans three lower roads. Breakwater has two
-water gaps. Lantern Quarry and Signal Works each offer a narrow alternate route
-that rejoins the main road. The picker shows the start heading for each circuit.
-Use `classic-night-trials-check` for the all-model driving and recovery sweep
-against the local DAT. The check covers both forks and rejects any unplanned hop
-outside the marked launch zones. Each circuit opens as a solo two-lap Time Trial.
+of four grid reservations, front-right moonlit lighting, start gantries/signal towers,
+illuminated fictional billboards/hoardings, pools of lamplight, and scenery shadows. Cable Pass
+climbs to a summit with cable-car pylons/cables before five downhill turns and a 3-pad booster.
+Tidal Gates divides around a natural harbor basin with a flat reflective water plane, shore foam,
+dock crane/containers, and painted fork gore chevrons. Knotwork and Timber Crest each cross three
+lower roads (`longest_hidden <= 0.93 s` and `<= 0.91 s` respectively across all eight cars);
+Knotwork places a lit quarry pump-house, silos, and truck in the central bowl and Timber Crest
+places a lit timber sawmill in a dense evergreen forest. Cutter Yard carries its northern shelf on
+a multi-pier viaduct and pairs a rough gravel dogleg shortcut (paved under the bridge so occlusion
+stays `<= 0.93 s`) with a boosted outer route that beats the shortcut on all eight cars by
+3.25–5.03 s. Use `classic-night-trials-check` for the all-model driving and recovery sweep against
+the local DAT; all five After Dark circuits pass with 0 crashes, 0.0 s wall/air/hops, and 0
+overpass issues.
 
 **MCRE-05 (World Tour)** is released with 0.4.0-beta.5. The Championship Tour of the 0.4.0 betas has become a
 campaign of its own: eight leagues of five worlds, a goal for each world, progress that is never

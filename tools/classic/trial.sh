@@ -1,8 +1,19 @@
 #!/usr/bin/env bash
 # Run a custom course in the native viewer without opening a profile.
 set -euo pipefail
-if (( $# > 1 )) || [[ $# == 1 && ! $1 =~ ^(0?[1-9]|10)$ ]]; then
-    echo "Usage: $0 [01..10]" >&2
+range=01-10
+selection='^(0?[1-9]|10)$'
+if [[ ${1:-} == --classic ]]; then
+    shift
+    range=01-05
+    selection='^0?[1-5]$'
+elif [[ ${1:-} == --night ]]; then
+    shift
+    range=06-10
+    selection='^(0?[6-9]|10)$'
+fi
+if (( $# > 1 )) || [[ $# == 1 && ! $1 =~ $selection ]]; then
+    echo "Usage: $0 [01..10] or $0 --classic [01..05] or $0 --night [06..10]" >&2
     exit 2
 fi
 
@@ -16,7 +27,7 @@ if [[ -n ${MCR_DISC:-} ]]; then
 fi
 if [[ ! -x $viewer ]]; then
     echo "In $root run cmake --preset release" >&2
-    echo "Then run cmake --build --preset release --target mcr_race_viewer classic-trials classic-night-trials" >&2
+    echo "Then run cmake --build --preset release --target mcr_race_viewer classic-trials" >&2
     exit 1
 fi
 if [[ ! -r $dat || ! -r $exe ]]; then
@@ -28,28 +39,34 @@ choice=${1:-}
 previous=
 while true; do
     if [[ -z $choice ]]; then
-        printf '\nClassic circuits  /  Solo Time Trial  /  2 laps\n\n'
-        printf '  01  Orchard Park      NE    Orchard and grass banks\n'
-        printf '  02  Red Mesa          NE    Canyon climbs and two bridges\n'
-        printf '  03  Three Viaducts     W    Mountain bridges\n'
-        printf '  04  Fir Hollow         E    Forest switchbacks\n'
-        printf '  05  Sunset Basin      NE    High desert at sunset\n'
-        printf '\nAfter Dark\n'
-        printf '  06  Beacon Ridge      NE    Figure eight and beacon viaduct\n'
-        printf '  07  Breakwater Run    S     Two jumps through the harbor quays\n'
-        printf '  08  Lantern Quarry    SW    Quarry switchback or narrow haul lane\n'
-        printf '  09  Timber Crest      W     Three underpasses and a forest jump\n'
-        printf '  10  Signal Works      NW    Rail viaduct and service-road fork\n\n'
+        printf '\nSolo Time Trial\n'
+        if [[ $range != 06-10 ]]; then
+            printf '\nClassic circuits\n'
+            printf '  01  Orchard Park      NE  2 laps   Orchard and grass banks\n'
+            printf '  02  Red Mesa          NE  1 lap    Canyon climbs and two bridges\n'
+            printf '  03  Three Viaducts     W  1 lap    Mountain bridges\n'
+            printf '  04  Fir Hollow         E  1 lap    Forest switchbacks\n'
+            printf '  05  Sunset Basin      NE  2 laps   High desert at sunset\n'
+        fi
+        if [[ $range != 01-05 ]]; then
+            printf '\nAfter Dark\n'
+            printf '  06  Cable Pass         N  1 lap    Summit climb and five downhill bends\n'
+            printf '  07  Tidal Gates        S  2 laps   Two routes around the basin\n'
+            printf '  08  Knotwork           E  1 lap    Three loops and three crossings\n'
+            printf '  09  Timber Crest       W  1 lap    Forest viaduct and three underpasses\n'
+            printf '  10  Cutter Yard       SW  1 lap    Outer boost or rough shortcut\n'
+        fi
+        printf '\n'
         if [[ -n $previous ]]; then printf 'Enter to retry %s. ' "$previous"; fi
-        read -r -p 'Choose 01-10 or Q to quit > ' choice || exit 0
+        read -r -p "Choose $range or Q to quit > " choice || exit 0
         choice=${choice:-$previous}
     fi
-    case $choice in
-        q|Q) exit 0 ;;
-        [1-9]|0[1-9]) previous=0${choice#0} ;;
-        10) previous=10 ;;
-        *) choice=; continue ;;
-    esac
+    if [[ $choice == [qQ] ]]; then exit 0; fi
+    if [[ ! $choice =~ $selection ]]; then
+        choice=
+        continue
+    fi
+    printf -v previous '%02d' "$((10#$choice))"
     course="$root/out/trials/classic$previous.course"
     if [[ ! -s $course ]]; then
         target=classic-trials
@@ -57,9 +74,13 @@ while true; do
         echo "Missing $course. In $root run cmake --build --preset release --target $target" >&2
         exit 1
     fi
-    printf '\nCircuit %s  /  Stallion  /  2 laps\n' "$previous"
+    laps=1
+    if [[ $previous == 01 || $previous == 05 || $previous == 07 ]]; then
+        laps=2
+    fi
+    printf '\nCircuit %s  /  Stallion  /  %d %s\n' "$previous" "$laps" "$( (( laps == 1 )) && echo lap || echo laps )"
     printf 'Arrow keys or WASD to drive. R to restart. Esc to return to the picker.\n'
-    "$viewer" --dat "$dat" --exe "$exe" --size 960 720 --drive --time-trial --time-trial-laps 2 \
+    "$viewer" --dat "$dat" --exe "$exe" --size 960 720 --drive --time-trial --time-trial-laps "$laps" \
         --model 7 --variant 2 --track-id "classic$previous" --course-file "$course" >/dev/null
     choice=
 done

@@ -122,7 +122,9 @@ struct Circuit {
             }
         }
         t.extent = number == 4 ? 23 : 21;
-        t.laps = 2;
+        // Keep compact circuits at two laps and long 130-180 u circuits at one lap
+        // so every race lands in the snappy 30-75 s Asphalt Duell window.
+        t.laps = (number == 1 || number == 5) ? 2 : 1;
         t.route_minimap = true;
         t.fall = [](P2) { return -1.6F; };
         t.start = at(dots.begin()->x, dots.begin()->y);
@@ -207,9 +209,9 @@ void mesa(Work &w) {
     c.pocket(1128, 519, -1, 2.6F, .84F);
     c.pocket(841, 560, 1, 1.82F, .55F);
     c.pocket(657, 382, 1, 1.56F, .59F);
-    // Leave a wide passing lane on the right. Keep the boost on the
-    // straight part of the climb with room to settle before the bend.
-    c.t.boosters(c.r, c.at(790, 645.5F), .19F, 1);
+    // Leave a passing lane on the right. Three-pad V-cluster on the
+    // straight climb gives clear speed feel with room to settle before the bend.
+    c.t.boosters(c.r, c.at(790, 645.5F), .12F, 3);
     c.t.thing(c.r, Thing::glue, c.at(892, 518), -.33F);
 }
 
@@ -256,9 +258,13 @@ void viaduct(Work &w) {
     c.pocket(1767, 429, 1, 1.25F, .46F);
     c.pocket(1796, 300, -1, 2.90F, .55F);
     c.pocket(1775, 574, -1, 1.33F, .27F);
-    c.pocket(1381, 479, -1, 2.93F, 1.02F);
-    c.pocket(1512, 617, -1, 3, .55F);
-    c.t.boosters(c.r, c.at(1680, 616), -.32F, 1);
+    // Smooth tapered gravel verge on the west straight (avoids a boxy cutout).
+    {
+        const float s = c.at(1381, 479);
+        c.r.extra_right.set(s - 3.6F, s + 3.6F, .52F, 2.2F);
+    }
+    c.pocket(1512, 617, -1, 3, .48F);
+    c.t.boosters(c.r, c.at(1680, 616), -.18F, 3);
 }
 
 void switchback(Work &w) {
@@ -303,9 +309,11 @@ void sunset_basin(Work &w) {
     c.gates({{901, 830}, {1127, 897}, {964, 1097}, {853, 1290}, {714, 1170}});
     c.pocket(751, 1299, 1, 1.8F, .72F);
     c.pocket(1096, 804, 1, 3, .6F);
-    // Allow space on both sides for a slide on the descending straight.
-    c.pocket(1014, 1051, 1, 3.35F, 1.25F);
-    c.pocket(1011, 1054, -1, 3.15F, 1.22F);
+    // Allow space on both sides for a slide on the descending straight,
+    // plus a three-pad boost strip on the fast upper desert straight.
+    c.pocket(1014, 1051, 1, 3.35F, 1.10F);
+    c.pocket(1011, 1054, -1, 3.15F, 1.05F);
+    c.t.boosters(c.r, c.at(935, 816), 0.F, 3);
     c.t.thing(c.r, Thing::oil, c.at(1051, 1013), .48F);
 }
 

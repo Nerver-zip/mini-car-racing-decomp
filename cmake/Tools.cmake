@@ -108,6 +108,12 @@ foreach(number RANGE 1 5)
     COMMAND "${CMAKE_COMMAND}" -E make_directory "${mcr_trial_dir}"
     COMMAND "${CMAKE_COMMAND}" -E rename
       "${CMAKE_CURRENT_BINARY_DIR}/trial-stage/classic0${number}.course" "${mcr_trial_course}"
+    COMMAND "${CMAKE_COMMAND}" -E rename
+      "${CMAKE_CURRENT_BINARY_DIR}/trial-stage/classic0${number}.ppm" "${mcr_trial_dir}/classic0${number}.ppm"
+    COMMAND "${CMAKE_COMMAND}" -E rename
+      "${CMAKE_CURRENT_BINARY_DIR}/trial-stage/classic0${number}.json" "${mcr_trial_dir}/classic0${number}.json"
+    COMMAND "${CMAKE_COMMAND}" -E rename
+      "${CMAKE_CURRENT_BINARY_DIR}/trial-stage/classic0${number}.rgb565" "${mcr_trial_dir}/classic0${number}.rgb565"
     DEPENDS mcr_classic
     COMMENT "Rendering classic circuit 0${number}" VERBATIM)
   list(APPEND mcr_trial_files "${mcr_trial_course}")
@@ -123,6 +129,12 @@ foreach(id IN ITEMS 06 07 08 09 10)
     COMMAND "${CMAKE_COMMAND}" -E make_directory "${mcr_trial_dir}"
     COMMAND "${CMAKE_COMMAND}" -E rename
       "${CMAKE_CURRENT_BINARY_DIR}/night-stage/classic${id}.course" "${mcr_night_course}"
+    COMMAND "${CMAKE_COMMAND}" -E rename
+      "${CMAKE_CURRENT_BINARY_DIR}/night-stage/classic${id}.ppm" "${mcr_trial_dir}/classic${id}.ppm"
+    COMMAND "${CMAKE_COMMAND}" -E rename
+      "${CMAKE_CURRENT_BINARY_DIR}/night-stage/classic${id}.json" "${mcr_trial_dir}/classic${id}.json"
+    COMMAND "${CMAKE_COMMAND}" -E rename
+      "${CMAKE_CURRENT_BINARY_DIR}/night-stage/classic${id}.rgb565" "${mcr_trial_dir}/classic${id}.rgb565"
     DEPENDS mcr_classic
     COMMENT "Rendering night circuit ${id}" VERBATIM)
   list(APPEND mcr_night_files "${mcr_night_course}")
@@ -142,7 +154,7 @@ add_custom_target(classic-trials-check
   COMMAND "${CMAKE_COMMAND}" "-DTRIAL_DIR=${mcr_trial_dir}" -P "${CMAKE_CURRENT_SOURCE_DIR}/tools/classic/check.cmake"
   DEPENDS ${mcr_trial_files} USES_TERMINAL VERBATIM)
 
-# Allow marked launches but reject even a single hop elsewhere on either route.
+# Require continuous contact on every clean lap, including the alternate roads.
 add_custom_target(classic-night-trials-check
   COMMAND mcr_classic check "${CMAKE_CURRENT_SOURCE_DIR}/extracted/asphalt-duell/datfile.dat"
     "${mcr_trial_dir}" classic06 classic07 classic08 classic09 classic10
