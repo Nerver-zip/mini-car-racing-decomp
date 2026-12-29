@@ -198,11 +198,21 @@ void pine(Mesh &mesh, const Frame &f, int bark, int leaf, float height, Random &
           int layers = 7);
 void palm(Mesh &mesh, const Frame &f, int bark, int leaf, float height, Random &random);
 void cactus(Mesh &mesh, const Frame &f, int material, float height, Random &random);
+void barrel_cactus(Mesh &mesh, const Frame &f, int material, float radius, Random &random);
 void tuft(Mesh &mesh, V foot, int blades, float height, Random &random, float spread = .06F);
 void boulder(Mesh &mesh, V centre, V size, Random &random, int detail = 10, float rough = .35F);
 // Calls `put` at random places that `fits` accepts, no closer than `apart`.
 void scatter(Random &random, int tries, P2 low, P2 high, float apart,
              const std::function<bool(P2)> &fits, const std::function<void(P2)> &put);
+
+// Trackside motorsport hoarding with original fictional sponsor panels and lettering.
+void sponsor_hoarding(Work &work, const Line3 &line, float height = .15F, float panel_len = .62F,
+                      bool glow = false);
+// Freestanding twin-post roadside billboard facing `yaw` (default: facing the camera).
+void billboard(Work &work, V foot, const std::string &brand, const std::string &tag,
+               V background, V stripe_color, V ink_color, int post, float width = .92F,
+               float height = .42F, float leg = .28F, float yaw = pi * .75F,
+               bool lit_panel = false);
 
 // ---- race furniture ---------------------------------------------------------------
 

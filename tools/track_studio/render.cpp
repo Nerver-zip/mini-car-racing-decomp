@@ -320,7 +320,7 @@ Picture render(const Scene &scene, const Tracer &tracer, const Camera &camera, i
     parallel(height, [&](int y) {
         for (int x = 0; x < width; ++x) {
             const auto i = p.at(x, y);
-            p.color[i] += surface[i] * bounced[i];
+            p.color[i] += surface[i] * bounced[i] * scene.bounce_scale;
         }
     });
     return p;
