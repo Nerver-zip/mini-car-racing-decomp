@@ -176,22 +176,58 @@ void test_surface_gbuf_round_trip() {
                   "truncated payload");
 }
 
-void test_vehicle_light_rigs() {
-    for (std::size_t m = 0; m < 8U; ++m) {
-        const auto rig = hd::vehicle_light_rig(m);
-        check(rig.headlights[0][0] < 0.0F && rig.headlights[1][0] > 0.0F,
-              "headlights must be left/right symmetric");
-        check(std::abs(rig.headlights[0][0] + rig.headlights[1][0]) < 1e-5F,
-              "headlights X symmetry");
-        check(rig.headlights[0][1] > 0.0F && rig.taillights[0][1] < 0.0F,
-              "headlights front, taillights rear");
-        check(rig.headlight_range > 3.0F && rig.headlight_intensity > 2.0F,
-              "positive headlight throw");
+// A wedge in model units: its front leans back by one unit for every unit up,
+// from y 800 at the road to y 500 at the roof. Its rear is upright.
+struct Wedge {
+    mcr::render::NativeRaceBodyPreparedVertices body;
+    std::vector<mcr::render::VehicleFace> faces;
+};
+Wedge wedge(std::int32_t front_half_width) {
+    const auto f = front_half_width;
+    Wedge w;
+    w.body.vertices = {{-f, 800, 0},  {f, 800, 0},     {f, 500, 300},     {-f, 500, 300},
+                       {-200, -400, 0}, {200, -400, 0}, {200, -400, 300}, {-200, -400, 300}};
+    for (const std::uint32_t first : {0U, 4U}) {
+        mcr::render::VehicleFace face;
+        face.vertex_indices = {first, first + 1U, first + 2U, first + 3U};
+        face.corner_count = 4U;
+        w.faces.push_back(face);
     }
-    const auto pickup = hd::vehicle_light_rig(3U);
-    const auto meloreas = hd::vehicle_light_rig(6U);
-    check(pickup.headlights[0][2] > meloreas.headlights[0][2],
-          "pickup lamps should mount higher than low-slung Meloreas");
+    return w;
+}
+
+void test_lamps_sit_on_the_bodywork() {
+    constexpr float units = 4096.0F; // model units in one of the world
+    const auto full = wedge(200), narrow = wedge(110);
+    for (std::size_t m = 0; m < 8U; ++m) {
+        const auto name = "model " + std::to_string(m) + ": ";
+        for (const auto *car : {&full, &narrow}) {
+            const auto rig = hd::vehicle_light_rig(m, car->body, car->faces);
+            const auto &head = rig.headlights[1], &tail = rig.taillights[1];
+            check(head[0] > 0.0F && rig.headlights[0][0] == -head[0] && tail[0] > 0.0F &&
+                      rig.taillights[0][0] == -tail[0],
+                  name + "lamps come in pairs, left and right");
+            check(rig.headlight_range > 3.0F && rig.headlight_intensity > 2.0F,
+                  name + "positive headlight throw");
+            // Not above the body, not beside it, and no more than a hair before its paint.
+            const float up = head[2] * units, ahead = head[1] * units - (800.0F - up);
+            check(up > 0.0F && up < 180.0F, name + "a headlight is in the lower part of the body");
+            check(ahead > 0.0F && ahead < 20.0F,
+                  name + "a headlight is on the leaning front, off by " + std::to_string(ahead));
+            check(head[0] * units <= (car == &full ? 200.0F : 110.0F),
+                  name + "a headlight is not beside a narrow nose");
+            const float behind = -400.0F - tail[1] * units;
+            check(behind > 0.0F && behind < 20.0F, name + "a rear lamp is on the rear");
+            check(tail[2] > 0.0F && tail[2] * units < 200.0F, name + "a rear lamp is on the body");
+        }
+    }
+    // Faces that name missing corners are skipped, and a body without any still has lamps.
+    auto broken = wedge(200);
+    broken.faces[0].vertex_indices[2] = 99U;
+    const auto rig = hd::vehicle_light_rig(0U, broken.body, broken.faces);
+    check(std::abs(rig.headlights[1][1] * units - 800.0F) < 20.0F,
+          "without a front face the lamp is at the end of the body");
+    check(std::isfinite(hd::vehicle_light_rig(0U, {}, {}).headlights[0][1]), "an empty body");
 }
 
 void test_spatial_culling_and_budgets() {
@@ -260,7 +296,7 @@ int main() {
         test_octahedral_round_trip();
         test_json_round_trip_and_validation();
         test_surface_gbuf_round_trip();
-        test_vehicle_light_rigs();
+        test_lamps_sit_on_the_bodywork();
         test_spatial_culling_and_budgets();
         return 0;
     } catch (const std::exception &error) {

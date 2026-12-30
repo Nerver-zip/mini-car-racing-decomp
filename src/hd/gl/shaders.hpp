@@ -269,6 +269,10 @@ vec3 shadeGroundDynamic(vec3 bakedSrgb) {
             surfN = normalize(decodeOct(g00.rg) * w00 + decodeOct(g10.rg) * w10 +
                               decodeOct(g01.rg) * w01 + decodeOct(g11.rg) * w11 +
                               decodeOct(gC.rg) * 0.001);
+            // Lamps a few centimetres above the road would turn its fine grain into
+            // deep folds. Level ground keeps a third of it.
+            surfN.xy *= mix(1.0, 0.33, smoothstep(0.80, 0.97, surfN.z));
+            surfN = normalize(surfN);
             vec4 a = textureLod(uGbufAlbedo, gUv, 0.0);
             // Blend true unlit albedo with detail from the full-res ground texture so sharp
             // road grain and markings shine through even inside deep map shadows.

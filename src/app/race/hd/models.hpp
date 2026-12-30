@@ -43,6 +43,10 @@ struct CarModel : Model {
 // faces, light and draw order stay original at a sixteenth of a pixel.
 [[nodiscard]] std::optional<CarModel> car_model(const LoadedVehicle &vehicle, const CarPose &pose,
                                                 hd::ArtStore &art);
+// Where the picture of `car_model` shows a point of the car, given in world
+// units from its body's origin. That projection is flatter than the race
+// camera, so `to_map` of the same point is a little higher.
+[[nodiscard]] hd::Point car_point(const CarPose &pose, std::array<double, 3> local);
 // The car of the vehicle selectors.
 [[nodiscard]] std::optional<Model> picker_model(const LoadedVehicle &vehicle, double degrees,
                                                 hd::Point at, hd::ArtStore &art);

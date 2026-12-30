@@ -301,6 +301,16 @@ std::optional<CarModel> car_model(const LoadedVehicle &vehicle, const CarPose &p
     return car;
 }
 
+hd::Point car_point(const CarPose &pose, std::array<double, 3> local) {
+    const auto m = captured_a1_main_matrix();
+    const auto p = mul3(pose_rotation_3x3(pose.heading, pose.pitch, pose.roll), local);
+    // The matrix takes model units and gives 1/256 of a sample. Its samples are
+    // half a pixel wide.
+    constexpr double units = 1.0 / kVisualModelToWorld / 256.0;
+    return {pose.at[0] + (m[0] * p[0] + m[1] * p[1] + m[2] * p[2]) * units * 0.5,
+            pose.at[1] - (m[4] * p[0] + m[5] * p[1] + m[6] * p[2]) * units};
+}
+
 std::optional<Model> picker_model(const LoadedVehicle &vehicle, double degrees, hd::Point at,
                                   hd::ArtStore &art) {
     if (!vehicle.mesh.native_wheels) return std::nullopt;

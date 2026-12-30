@@ -576,64 +576,113 @@ SurfaceGbuf build_fallback_gbuf(const formats::AsphaltDuellCoursePayloadView &pa
     return g;
 }
 
+namespace {
+
+// The front (`side` 1) or rear (-1) of the body at one place across and up, in
+// model units: the outermost face that a line along the car passes through.
+std::optional<float> body_end(const render::NativeRaceBodyPreparedVertices &body,
+                              std::span<const render::VehicleFace> faces, float x, float z,
+                              float side) noexcept {
+    std::optional<float> best;
+    const auto visit = [&](const formats::AsphaltDuellMeshVertex &a,
+                           const formats::AsphaltDuellMeshVertex &b,
+                           const formats::AsphaltDuellMeshVertex &c) {
+        const float ax = static_cast<float>(a.x) - x, az = static_cast<float>(a.z) - z;
+        const float bx = static_cast<float>(b.x) - x, bz = static_cast<float>(b.z) - z;
+        const float cx = static_cast<float>(c.x) - x, cz = static_cast<float>(c.z) - z;
+        const float wa = bx * cz - cx * bz, wb = cx * az - ax * cz, wc = ax * bz - bx * az;
+        const float area = wa + wb + wc;
+        if (std::abs(area) < 1.0F) return; // edge-on: its neighbours are hit
+        if ((wa < 0.0F || wb < 0.0F || wc < 0.0F) && (wa > 0.0F || wb > 0.0F || wc > 0.0F)) return;
+        const float y = (wa * static_cast<float>(a.y) + wb * static_cast<float>(b.y) +
+                         wc * static_cast<float>(c.y)) /
+                        area;
+        if (!best || y * side > *best * side) best = y;
+    };
+    for (const auto &face : faces) {
+        if (face.corner_count < 3U || face.corner_count > 4U) continue;
+        std::array<const formats::AsphaltDuellMeshVertex *, 4> v{};
+        bool known = true;
+        for (std::size_t i = 0; i < face.corner_count; ++i) {
+            known = known && face.vertex_indices[i] < body.vertices.size();
+            if (known) v[i] = &body.vertices[face.vertex_indices[i]];
+        }
+        if (!known) continue;
+        visit(*v[0], *v[1], *v[2]);
+        if (face.corner_count == 4U) visit(*v[0], *v[2], *v[3]);
+    }
+    return best;
+}
+
+} // namespace
+
 VehicleLightRig vehicle_light_rig(std::size_t model_index,
-                                  const render::NativeRaceBodyPreparedVertices *prepared_body) noexcept {
-    // Model-tailored lamp color temperature, throw, cone spread, and vertical mounting ratio.
+                                  const render::NativeRaceBodyPreparedVertices &body,
+                                  std::span<const render::VehicleFace> faces) noexcept {
+    // `across` is a share of half the body's width and `up` of its height, both
+    // read from the lamps in the car's own textures. The Micro has no rear lamps
+    // and the Multi's headlight recesses are black; theirs are where they belong.
+    struct Place {
+        float across, up;
+    };
     struct Profile {
         std::array<float, 3> color;
-        float intensity, range, inner_deg, outer_deg, width_ratio, height_ratio, pitch_down;
+        float intensity, range, inner_deg, outer_deg, pitch_down;
+        Place head, tail;
     };
     static constexpr std::array<Profile, 8> kProfiles{{
         // 0: Micro — compact warm halogen
-        {{1.00F, 0.90F, 0.72F}, 3.9F, 4.9F, 18.0F, 44.0F, 0.66F, 0.34F, 0.100F},
+        {{1.00F, 0.90F, 0.72F}, 3.9F, 4.9F, 18.0F, 44.0F, 0.100F, {0.85F, 0.43F}, {0.80F, 0.40F}},
         // 1: Small car — balanced warm-white hatchback
-        {{1.00F, 0.93F, 0.78F}, 4.2F, 5.3F, 18.0F, 43.0F, 0.70F, 0.36F, 0.095F},
+        {{1.00F, 0.93F, 0.78F}, 4.2F, 5.3F, 18.0F, 43.0F, 0.095F, {0.82F, 0.43F}, {0.62F, 0.42F}},
         // 2: Streetcruiser — wide classic warm headlamps
-        {{1.00F, 0.91F, 0.74F}, 4.6F, 5.6F, 19.5F, 45.0F, 0.74F, 0.34F, 0.090F},
-        // 3: Pickup — tall utility grille lamps
-        {{1.00F, 0.93F, 0.76F}, 4.8F, 5.8F, 20.5F, 46.0F, 0.72F, 0.42F, 0.104F},
-        // 4: Van — high boxy flood-style headlamps
-        {{1.00F, 0.94F, 0.80F}, 4.7F, 5.5F, 21.5F, 49.0F, 0.74F, 0.40F, 0.108F},
+        {{1.00F, 0.91F, 0.74F}, 4.6F, 5.6F, 19.5F, 45.0F, 0.090F, {0.85F, 0.53F}, {0.84F, 0.48F}},
+        // 3: Pickup — utility grille lamps
+        {{1.00F, 0.93F, 0.76F}, 4.8F, 5.8F, 20.5F, 46.0F, 0.104F, {0.67F, 0.32F}, {0.64F, 0.19F}},
+        // 4: Van — boxy flood-style headlamps
+        {{1.00F, 0.94F, 0.80F}, 4.7F, 5.5F, 21.5F, 49.0F, 0.108F, {0.73F, 0.22F}, {0.71F, 0.20F}},
         // 5: Multi — crisp bright touring headlamps
-        {{0.96F, 0.96F, 1.00F}, 5.0F, 5.9F, 17.0F, 41.0F, 0.70F, 0.34F, 0.088F},
+        {{0.96F, 0.96F, 1.00F}, 5.0F, 5.9F, 17.0F, 41.0F, 0.088F, {0.66F, 0.36F}, {0.70F, 0.35F}},
         // 6: Meloreas — low wide xenon-white supercar beams
-        {{0.90F, 0.95F, 1.00F}, 5.4F, 6.3F, 16.0F, 40.0F, 0.76F, 0.32F, 0.084F},
+        {{0.90F, 0.95F, 1.00F}, 5.4F, 6.3F, 16.0F, 40.0F, 0.084F, {0.61F, 0.43F}, {0.57F, 0.62F}},
         // 7: Stallion — aggressive GT warm-white long throw
-        {{1.00F, 0.95F, 0.84F}, 5.3F, 6.2F, 17.5F, 42.0F, 0.74F, 0.35F, 0.086F},
+        {{1.00F, 0.95F, 0.84F}, 5.3F, 6.2F, 17.5F, 42.0F, 0.086F, {0.60F, 0.36F}, {0.75F, 0.62F}},
     }};
     const auto &prof = kProfiles[model_index < kProfiles.size() ? model_index : 2U];
 
-    float min_x = -240.0F, max_x = 240.0F;
-    float min_y = -480.0F, max_y = 620.0F;
-    float min_z = 0.0F, max_z = 300.0F;
-    if (prepared_body && !prepared_body->vertices.empty()) {
-        min_x = max_x = static_cast<float>(prepared_body->vertices.front().x);
-        min_y = max_y = static_cast<float>(prepared_body->vertices.front().y);
-        min_z = max_z = static_cast<float>(prepared_body->vertices.front().z);
-        for (const auto &v : prepared_body->vertices) {
-            min_x = std::min(min_x, static_cast<float>(v.x));
-            max_x = std::max(max_x, static_cast<float>(v.x));
-            min_y = std::min(min_y, static_cast<float>(v.y));
-            max_y = std::max(max_y, static_cast<float>(v.y));
-            min_z = std::min(min_z, static_cast<float>(v.z));
-            max_z = std::max(max_z, static_cast<float>(v.z));
-        }
+    float half_w = 0.0F, min_y = 0.0F, max_y = 0.0F, min_z = 0.0F, max_z = 0.0F;
+    if (!body.vertices.empty())
+        min_z = max_z = static_cast<float>(body.vertices.front().z);
+    for (const auto &v : body.vertices) {
+        half_w = std::max(half_w, std::abs(static_cast<float>(v.x)));
+        min_y = std::min(min_y, static_cast<float>(v.y));
+        max_y = std::max(max_y, static_cast<float>(v.y));
+        min_z = std::min(min_z, static_cast<float>(v.z));
+        max_z = std::max(max_z, static_cast<float>(v.z));
     }
-    const float half_w = std::max(std::abs(min_x), std::abs(max_x)) * kVisualModelToWorld;
-    const float front_y = max_y * kVisualModelToWorld + 0.015F;
-    const float rear_y = min_y * kVisualModelToWorld - 0.010F;
-    const float head_z =
-        (min_z + (max_z - min_z) * prof.height_ratio) * kVisualModelToWorld + 0.032F;
-    const float tail_z =
-        (min_z + (max_z - min_z) * (prof.height_ratio + 0.06F)) * kVisualModelToWorld + 0.030F;
-    const float lx = half_w * prof.width_ratio;
+    // A lens stands off the paint by a hair, so its light leaves the body.
+    constexpr float lens = 12.0F;
+    const auto lamp = [&](Place at, float side) -> std::array<float, 3> {
+        const float z = min_z + (max_z - min_z) * at.up;
+        // Rounded corners can leave the wanted place beside the body: move in.
+        for (float across = at.across; across > at.across * 0.5F; across -= at.across * 0.04F)
+            // Beside a narrow nose the line meets the other end of the car.
+            if (const auto y = body_end(body, faces, across * half_w, z, side);
+                y && (*y - (min_y + max_y) * 0.5F) * side > 0.0F)
+                return {across * half_w * kVisualModelToWorld,
+                        (*y + side * lens) * kVisualModelToWorld, z * kVisualModelToWorld};
+        return {at.across * half_w * kVisualModelToWorld,
+                ((side > 0.0F ? max_y : min_y) + side * lens) * kVisualModelToWorld,
+                z * kVisualModelToWorld};
+    };
+    const auto head = lamp(prof.head, 1.0F), tail = lamp(prof.tail, -1.0F);
 
     VehicleLightRig rig;
     // Local +X is car right, -X is car left, +Y is car forward, +Z is car up.
-    rig.headlights[0] = {-lx, front_y, head_z};
-    rig.headlights[1] = {+lx, front_y, head_z};
-    rig.taillights[0] = {-lx * 0.92F, rear_y, tail_z};
-    rig.taillights[1] = {+lx * 0.92F, rear_y, tail_z};
+    rig.headlights[0] = {-head[0], head[1], head[2]};
+    rig.headlights[1] = head;
+    rig.taillights[0] = {-tail[0], tail[1], tail[2]};
+    rig.taillights[1] = tail;
     rig.headlight_color = prof.color;
     rig.headlight_intensity = prof.intensity;
     rig.headlight_range = prof.range;
@@ -641,8 +690,8 @@ VehicleLightRig vehicle_light_rig(std::size_t model_index,
     rig.outer_cone_deg = prof.outer_deg;
     rig.pitch_down_rad = prof.pitch_down;
     rig.toe_out_rad = 0.055F;
-    rig.fill_intensity = prof.intensity * 0.11F;
-    rig.fill_range = 1.95F;
+    rig.fill_intensity = prof.intensity * 0.42F;
+    rig.fill_range = 0.34F;
     return rig;
 }
 

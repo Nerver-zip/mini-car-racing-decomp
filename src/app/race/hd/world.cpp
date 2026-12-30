@@ -57,6 +57,34 @@ std::array<double, 3> norm3(std::array<double, 3> v) noexcept {
                     : std::array<double, 3>{1.0, 0.0, 0.0};
 }
 
+bool brakes_lit(const simulation::OriginalVehicleState &state) noexcept {
+    return state.ctrl_throttle < -0.08F;
+}
+
+// Where the lamp of one side shines, in the world. A little outward toe widens
+// what the pair covers close to the car.
+std::array<double, 3> beam_direction(const hd::VehicleLightRig &rig,
+                                     const std::array<double, 9> &rot, std::size_t side) noexcept {
+    const double cp = std::cos(rig.pitch_down_rad), sp = std::sin(rig.pitch_down_rad);
+    const double ct = std::cos(rig.toe_out_rad), st = std::sin(rig.toe_out_rad);
+    return norm3(rot_mul(rot, norm3({(side == 0U ? -st : st) * cp, ct * cp, -sp})));
+}
+
+hd::DynamicLightInput explosion_light(const std::array<double, 3> &at, int age, int layer) {
+    const float decay = 1.0F - static_cast<float>(age) / 44.0F;
+    hd::DynamicLightInput blast;
+    blast.kind = hd::LightKind::point;
+    blast.position = {static_cast<float>(at[0]), static_cast<float>(at[1]),
+                      static_cast<float>(at[2]) + 0.14F};
+    blast.color = {1.0F, 0.50F, 0.12F};
+    blast.intensity = 5.5F * decay * decay;
+    blast.range = 4.2F;
+    blast.layer = layer == 0 ? 0 : 1;
+    blast.priority = 120;
+    return blast;
+}
+bool explosion_lit(int age) noexcept { return age >= 0 && age < 44; }
+
 } // namespace
 
 RaceWorld::RaceWorld(DriveScene &drive, hd::ArtStore &art)
@@ -217,9 +245,9 @@ void RaceWorld::shadow(const std::array<hd::Point, 4> &s, hd::Layer layer) {
     const double grow = shot_->view.hard ? 0.0 : 1.0 / painter_.view().scale();
     const double gu = grow / wide, gv = grow / tall;
     const auto flat = drive_.race_shadow_color();
-    const auto color = lighting_ ? hd::Color{0, 0, 0, 0.24F}
-                       : flat    ? color_of(*flat)
-                                 : hd::Color{0, 0, 0, 0.5F};
+    // The course's colour replaces the road. Headlights change the road's
+    // brightness, so the shadow has to darken what is there instead.
+    const auto color = flat && !lighting_ ? color_of(*flat) : hd::Color{0, 0, 0, 0.5F};
     const auto at = [&](double u, double v) {
         return painter_.corner({s[0][0] + (s[3][0] - s[0][0]) * u + (s[1][0] - s[0][0]) * v,
                                 s[0][1] + (s[3][1] - s[0][1]) * u + (s[1][1] - s[0][1]) * v},
@@ -700,49 +728,64 @@ RaceWorld::prepare(const LoadedVehicle &vehicle, const simulation::OriginalVehic
         state.ground_z);
     auto corners = car_shadow(vehicle, *model, pose, shadow);
     std::optional<LampVisual> lamps;
-    if (lighting_ && lighting_->headlights && state.car_active) {
-        std::vector<hd::DynamicLightInput> unused;
-        add_vehicle_lights(vehicle, state, anchor, 0, unused, &lamps);
-    }
+    if (state.car_active) lamps = lamps_of(vehicle, pose, brakes_lit(state));
     return Car{std::move(*model), corners, pose.layer, lamps};
+}
+
+const hd::VehicleLightRig *RaceWorld::rig_of(const LoadedVehicle &vehicle) {
+    if (!lighting_ || !lighting_->headlights || !vehicle.prepared_race_body_source) return nullptr;
+    const auto [found, added] = rigs_.try_emplace(vehicle.dat_resource);
+    if (added)
+        found->second = hd::vehicle_light_rig(vehicle.model,
+                                              vehicle.prepared_race_body_source->prepared_vertices,
+                                              vehicle.mesh.faces);
+    return &found->second;
+}
+
+std::optional<RaceWorld::LampVisual>
+RaceWorld::lamps_of(const LoadedVehicle &vehicle, const CarPose &pose, bool braking) {
+    const auto *rig = rig_of(vehicle);
+    if (!rig) return std::nullopt;
+    const auto rot = pose_rot_3x3(pose.heading, pose.pitch, pose.roll);
+    LampVisual vis;
+    vis.head_color = rig->headlight_color;
+    vis.head_intensity = lighting_->headlight_scale;
+    vis.braking = braking;
+    vis.layer = pose.layer;
+    for (std::size_t side = 0; side < 2U; ++side) {
+        const auto wide = [](const std::array<float, 3> &p) { return Position{p[0], p[1], p[2]}; };
+        const auto head = wide(rig->headlights[side]);
+        const auto turned = rot_mul(rot, head);
+        vis.head_at[side] = car_point(pose, head);
+        vis.tail_at[side] = car_point(pose, wide(rig->taillights[side]));
+        for (std::size_t i = 0; i < 3U; ++i)
+            vis.head_pos[side][i] = pose.world_pos[i] + turned[i];
+        vis.head_dir[side] = beam_direction(*rig, rot, side);
+    }
+    return vis;
 }
 
 void RaceWorld::add_vehicle_lights(const LoadedVehicle &vehicle,
                                    const simulation::OriginalVehicleState &state,
                                    const Position &anchor, int priority,
-                                   std::vector<hd::DynamicLightInput> &out,
-                                   std::optional<LampVisual> *visual) const {
-    if (!lighting_ || !lighting_->headlights || !state.car_active) return;
+                                   std::vector<hd::DynamicLightInput> &out) {
+    const auto *known = state.car_active ? rig_of(vehicle) : nullptr;
+    if (!known) return;
+    const auto &rig = *known;
     const auto angles = render::original_race_body_angles(
         state.yaw, state.pitch, state.roll, simulation::original_vehicle_visual_drift_roll(state));
     const auto rot = pose_rot_3x3(angles.heading, angles.pitch, angles.roll);
-    const auto rig = hd::vehicle_light_rig(
-        vehicle.model, vehicle.prepared_race_body_source
-                           ? &vehicle.prepared_race_body_source->prepared_vertices
-                           : nullptr);
     const float scale = lighting_->headlight_scale;
     const auto world_pt = [&](const std::array<float, 3> &local) -> Position {
         const auto r = rot_mul(rot, {local[0], local[1], local[2]});
         return {anchor[0] + r[0], anchor[1] + r[1], anchor[2] + r[2]};
     };
     const int layer = state.surface_material == 0 ? 0 : 1;
-    LampVisual vis;
-    vis.head_color = rig.headlight_color;
-    vis.head_intensity = scale;
-    vis.braking = state.ctrl_throttle < -0.08F;
-    vis.layer = layer_of(state.surface_material);
+    const bool braking = brakes_lit(state);
 
-    const double cp = std::cos(rig.pitch_down_rad), sp = std::sin(rig.pitch_down_rad);
-    const double ct = std::cos(rig.toe_out_rad), st = std::sin(rig.toe_out_rad);
     for (std::size_t side = 0; side < 2U; ++side) {
-        const double sign = side == 0U ? -1.0 : 1.0;
         const auto lp = world_pt(rig.headlights[side]);
-        // Slight outward toe between left and right lamps widens close-to-mid road coverage.
-        const auto local_dir = norm3({sign * st * cp, ct * cp, -sp});
-        const auto wdir = norm3(rot_mul(rot, local_dir));
-        vis.head_pos[side] = lp;
-        vis.head_dir[side] = wdir;
-        vis.tail_pos[side] = world_pt(rig.taillights[side]);
+        const auto wdir = beam_direction(rig, rot, side);
 
         hd::DynamicLightInput spot;
         spot.kind = hd::LightKind::spot;
@@ -763,12 +806,11 @@ void RaceWorld::add_vehicle_lights(const LoadedVehicle &vehicle,
         out.push_back(spot);
     }
 
-    // Near-field bumper apron fill eliminates any dark gap directly between the twin beams.
-    const std::array<float, 3> nose_local{
-        0.0F, 0.5F * (rig.headlights[0][1] + rig.headlights[1][1]) + 0.03F,
-        0.5F * (rig.headlights[0][2] + rig.headlights[1][2]) + 0.03F};
-    const auto nose_w = world_pt(nose_local);
-    const auto apron_dir = norm3(rot_mul(rot, norm3({0.0, 0.94, -0.34})));
+    // The beams meet the road a little ahead of the car. Their stray light fills the
+    // road up to the bumper and ends where they take over. It comes from the same
+    // height for every car, because very low lamps would leave the middle dark.
+    const auto nose_w = world_pt({0.0F, rig.headlights[0][1], 0.07F});
+    const auto apron_dir = norm3(rot_mul(rot, norm3({0.0, 0.50, -0.86})));
     hd::DynamicLightInput fill;
     fill.kind = hd::LightKind::spot;
     fill.position = {static_cast<float>(nose_w[0]), static_cast<float>(nose_w[1]),
@@ -778,11 +820,11 @@ void RaceWorld::add_vehicle_lights(const LoadedVehicle &vehicle,
     fill.range = rig.fill_range;
     fill.direction = {static_cast<float>(apron_dir[0]), static_cast<float>(apron_dir[1]),
                       static_cast<float>(apron_dir[2])};
-    fill.inner_cone_deg = 32.0F;
-    fill.outer_cone_deg = 62.0F;
-    fill.spec_scale = 0.45F;
+    fill.inner_cone_deg = 30.0F;
+    fill.outer_cone_deg = 80.0F;
+    fill.spec_scale = 0.2F;
     fill.affects_ground = true;
-    fill.affects_vehicles = true;
+    fill.affects_vehicles = false;
     fill.layer = layer;
     fill.priority = priority - 5;
     out.push_back(fill);
@@ -797,16 +839,14 @@ void RaceWorld::add_vehicle_lights(const LoadedVehicle &vehicle,
     tail.position = {static_cast<float>(tail_w[0]), static_cast<float>(tail_w[1]),
                      static_cast<float>(tail_w[2])};
     tail.color = {1.0F, 0.13F, 0.06F};
-    tail.intensity = (vis.braking ? 1.05F : 0.36F) * scale;
-    tail.range = vis.braking ? 1.45F : 0.95F;
+    tail.intensity = (braking ? 1.05F : 0.36F) * scale;
+    tail.range = braking ? 1.45F : 0.95F;
     tail.spec_scale = 0.7F;
     tail.affects_ground = true;
     tail.affects_vehicles = true;
     tail.layer = layer;
     tail.priority = priority - 10;
     out.push_back(tail);
-
-    if (visual) *visual = vis;
 }
 
 void RaceWorld::draw_lamp_visual(const LampVisual &visual) {
@@ -821,15 +861,20 @@ void RaceWorld::draw_lamp_visual(const LampVisual &visual) {
     for (std::size_t side = 0; side < 2U; ++side) {
         const auto &o = visual.head_pos[side];
         const auto &d = visual.head_dir[side];
+        const auto lamp = to_map(o), at = visual.head_at[side];
+        const auto beside = [&](const Position &p) {
+            const auto shown = to_map(p);
+            return hd::Point{shown[0] + at[0] - lamp[0], shown[1] + at[1] - lamp[1]};
+        };
         // Horizontal perpendicular in XY plane for beam cone ribbon width.
         const double hlen = std::hypot(d[0], d[1]);
         const double sx = hlen > 1e-6 ? -d[1] / hlen : 0.0;
         const double sy = hlen > 1e-6 ? d[0] / hlen : 1.0;
         const Position tip{o[0] + d[0] * beam_len, o[1] + d[1] * beam_len, o[2] + d[2] * beam_len};
-        const auto p0 = to_map({o[0] - sx * near_half_w, o[1] - sy * near_half_w, o[2]});
-        const auto p1 = to_map({o[0] + sx * near_half_w, o[1] + sy * near_half_w, o[2]});
-        const auto p2 = to_map({tip[0] + sx * far_half_w, tip[1] + sy * far_half_w, tip[2]});
-        const auto p3 = to_map({tip[0] - sx * far_half_w, tip[1] - sy * far_half_w, tip[2]});
+        const auto p0 = beside({o[0] - sx * near_half_w, o[1] - sy * near_half_w, o[2]});
+        const auto p1 = beside({o[0] + sx * near_half_w, o[1] + sy * near_half_w, o[2]});
+        const auto p2 = beside({tip[0] + sx * far_half_w, tip[1] + sy * far_half_w, tip[2]});
+        const auto p3 = beside({tip[0] - sx * far_half_w, tip[1] - sy * far_half_w, tip[2]});
         painter_.quad(hd::Paint::glow, nullptr,
                       {painter_.corner(p0, -1.0F, 0.0F, haze, 1.0F),
                        painter_.corner(p1, 1.0F, 0.0F, haze, 1.0F),
@@ -844,9 +889,8 @@ void RaceWorld::draw_lamp_visual(const LampVisual &visual) {
         const double t = std::clamp((d - e0) / (e1 - e0), 0.0, 1.0);
         return static_cast<float>(t * t * (3.0 - 2.0 * t));
     };
-    const auto lens_quad = [&](const Position &wpos, double radius_px, hd::Color col) {
+    const auto lens_quad = [&](const hd::Point &c, double radius_px, hd::Color col) {
         if (col[3] <= 0.02F) return;
-        const auto c = to_map(wpos);
         painter_.quad(hd::Paint::glow, nullptr,
                       {painter_.corner({c[0] - radius_px, c[1] - radius_px}, -1.0F, -1.0F, col, 0.0F),
                        painter_.corner({c[0] + radius_px, c[1] - radius_px}, 1.0F, -1.0F, col, 0.0F),
@@ -862,13 +906,12 @@ void RaceWorld::draw_lamp_visual(const LampVisual &visual) {
         const hd::Color head_core{visual.head_color[0], visual.head_color[1], visual.head_color[2],
                                   std::clamp(0.78F * visual.head_intensity, 0.35F, 1.0F) * head_vis};
         const hd::Color tail_core{1.0F, 0.14F, 0.08F, (visual.braking ? 0.90F : 0.52F) * tail_vis};
-        lens_quad(visual.head_pos[side], 4.2, head_core);
-        lens_quad(visual.tail_pos[side], visual.braking ? 3.5 : 2.5, tail_core);
+        lens_quad(visual.head_at[side], 4.2, head_core);
+        lens_quad(visual.tail_at[side], visual.braking ? 3.5 : 2.5, tail_core);
     }
 }
 
-void RaceWorld::setup_lighting(const hd::Painter::View &view, bool destroyed, bool grid,
-                               std::size_t row) {
+void RaceWorld::setup_lighting(const hd::Painter::View &view, bool destroyed, std::size_t row) {
     if (!lighting_) {
         painter_.gbuffer(nullptr, nullptr);
         painter_.lighting(hd::disabled_lighting_block());
@@ -894,45 +937,18 @@ void RaceWorld::setup_lighting(const hd::Painter::View &view, bool destroyed, bo
                 const auto &vehicle = fleet.scenes.at(fleet.scene_for_driver.at(i));
                 add_vehicle_lights(vehicle, fleet.states[i], anchor_of(i), subject ? 100 : 80, dyn);
             } else if (i < fleet.championship_view_states.size() &&
-                       fleet.championship_view_states[i].explosion_age >= 0 &&
-                       fleet.championship_view_states[i].explosion_age < 44) {
-                const float age =
-                    static_cast<float>(fleet.championship_view_states[i].explosion_age);
-                const float decay = 1.0F - age / 44.0F;
-                const auto p = anchor_of(i);
-                hd::DynamicLightInput blast;
-                blast.kind = hd::LightKind::point;
-                blast.position = {static_cast<float>(p[0]), static_cast<float>(p[1]),
-                                  static_cast<float>(p[2]) + 0.14F};
-                blast.color = {1.0F, 0.50F, 0.12F};
-                blast.intensity = 5.5F * decay * decay;
-                blast.range = 4.2F;
-                blast.affects_ground = true;
-                blast.affects_vehicles = true;
-                blast.layer = fleet.states[i].surface_material == 0 ? 0 : 1;
-                blast.priority = 120;
-                dyn.push_back(blast);
+                       explosion_lit(fleet.championship_view_states[i].explosion_age)) {
+                dyn.push_back(explosion_light(anchor_of(i),
+                                              fleet.championship_view_states[i].explosion_age,
+                                              fleet.states[i].surface_material));
             }
         }
     }
-    // Fiery explosion dynamic flash when the solo player car is destroyed.
-    if (!grid && destroyed && drive_.hud.explosion_age >= 0 && drive_.hud.explosion_age < 44) {
-        const float age = static_cast<float>(drive_.hud.explosion_age);
-        const float decay = 1.0F - age / 44.0F;
+    // The car of a single view is not in the loop above, in any kind of race.
+    if (!shot_->split && destroyed && explosion_lit(drive_.hud.explosion_age)) {
         const auto &fire = drive_.destruction.fireball_sprite;
-        const Position p = fire.active ? Position{fire.x, fire.y, fire.z + 0.12} : body_of(active);
-        hd::DynamicLightInput blast;
-        blast.kind = hd::LightKind::point;
-        blast.position = {static_cast<float>(p[0]), static_cast<float>(p[1]),
-                          static_cast<float>(p[2])};
-        blast.color = {1.0F, 0.50F, 0.12F};
-        blast.intensity = 5.5F * decay * decay;
-        blast.range = 4.2F;
-        blast.affects_ground = true;
-        blast.affects_vehicles = true;
-        blast.layer = active.surface_material == 0 ? 0 : 1;
-        blast.priority = 120;
-        dyn.push_back(blast);
+        const auto at = fire.active ? Position{fire.x, fire.y, fire.z} : body_of(active);
+        dyn.push_back(explosion_light(at, drive_.hud.explosion_age, active.surface_material));
     }
     // Subtle warm exhaust glow for active nitro boost flames (capped at 2).
     for (std::size_t k = 0; k < std::min<std::size_t>(drive_.visuals.nitro_flames.size(), 2U);
@@ -1016,6 +1032,9 @@ void RaceWorld::draw_arrow(const Model *subject) {
                  static_cast<float>(arrow.alpha) / 255.0F);
 }
 
+// The ghost is a mark of an earlier lap and not a car on the road. So it has no lamps
+// and takes no light: it is as easy to follow in the dark as under a lamp, and nobody
+// takes it for an opponent.
 void RaceWorld::draw_ghost() {
     if (!drive_.ghost_track) return;
     const auto steps = drive_.ghost_race_steps;
@@ -1084,7 +1103,7 @@ void RaceWorld::draw(const Shot &shot) {
     view.shown.x = focus[0] - view.shown.width / 2, view.shown.y = focus[1] - shot.focus_y;
     if (view.hard) view.shown.x = std::floor(view.shown.x), view.shown.y = std::floor(view.shown.y);
     const bool destroyed = drive_.hud.explosion_age >= 0;
-    setup_lighting(view, destroyed, grid, row);
+    setup_lighting(view, destroyed, row);
     painter_.view(view);
     painter_.mask(&ground_.mask());
     painter_.clear({0, 0, 0, 1});

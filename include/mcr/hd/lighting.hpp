@@ -2,6 +2,7 @@
 
 #include "mcr/formats/asphalt_duell_course.hpp"
 #include "mcr/render/native_projection.hpp"
+#include "mcr/render/vehicle_mesh.hpp"
 
 #include <array>
 #include <cstddef>
@@ -83,8 +84,8 @@ struct SurfaceGbuf {
     }
 };
 
-// Per-model headlight and taillight placement in visual world units relative to
-// the car's body origin (local +X right, +Y forward, +Z up).
+// The lamps of one car in world units from its body's origin (+X right,
+// +Y forward, +Z up).
 struct VehicleLightRig {
     std::array<std::array<float, 3>, 2> headlights{}; // left, right
     std::array<std::array<float, 3>, 2> taillights{}; // left, right
@@ -95,8 +96,8 @@ struct VehicleLightRig {
     float outer_cone_deg{42.0F};
     float pitch_down_rad{0.095F};
     float toe_out_rad{0.055F};
-    float fill_intensity{0.85F};
-    float fill_range{1.95F};
+    float fill_intensity{0.42F};
+    float fill_range{0.34F};
 };
 
 // Matches the std140 GpuLight and LightingBlock in src/hd/gl/shaders.hpp.
@@ -181,11 +182,12 @@ build_fallback_gbuf(const formats::AsphaltDuellCoursePayloadView &payload,
                     std::array<float, 2> camera_offsets, int origin_x, int origin_y,
                     int map_width, int map_height, int downsample = 4);
 
-// Derives physical headlight and taillight positions from each vehicle model's
-// prepared 3D mesh bounds and per-model lamp character.
+// Headlights and taillights on the bodywork of one car, at the lamps painted on
+// its model. `faces` index the vertices of `body`: a lamp is where a line along
+// the car first meets them.
 [[nodiscard]] VehicleLightRig
-vehicle_light_rig(std::size_t model_index,
-                  const render::NativeRaceBodyPreparedVertices *prepared_body = nullptr) noexcept;
+vehicle_light_rig(std::size_t model_index, const render::NativeRaceBodyPreparedVertices &body,
+                  std::span<const render::VehicleFace> faces) noexcept;
 
 // Culls environmental and dynamic lights against the active viewport and packs
 // the std140 GPU lighting block (ground-affecting lights first).
