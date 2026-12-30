@@ -205,14 +205,21 @@ void boulder(Mesh &mesh, V centre, V size, Random &random, int detail = 10, floa
 void scatter(Random &random, int tries, P2 low, P2 high, float apart,
              const std::function<bool(P2)> &fits, const std::function<void(P2)> &put);
 
-// Trackside motorsport hoarding with original fictional sponsor panels and lettering.
+// Graphic themes for original late-90s arcade motorsport advertising.
+enum class AdTheme { oil, tires, spark, soda, chrono, brakes, stereo, fuel };
+
+// Trackside motorsport hoarding with graphic emblems and original fictional brands.
 void sponsor_hoarding(Work &work, const Line3 &line, float height = .15F, float panel_len = .62F,
                       bool glow = false);
 // Freestanding twin-post roadside billboard facing `yaw` (default: facing the camera).
 void billboard(Work &work, V foot, const std::string &brand, const std::string &tag,
                V background, V stripe_color, V ink_color, int post, float width = .92F,
                float height = .42F, float leg = .28F, float yaw = pi * .75F,
-               bool lit_panel = false);
+               bool lit_panel = false, AdTheme theme = AdTheme::oil);
+// Tall multi-lamp floodlight mast for real-world night venues (grids, yards, docks, quarries).
+void floodlight_tower(Work &work, V foot, float yaw, int post, int bulb, V color,
+                      float height = 1.45F, float strength = 1.55F, float reach = 5.6F,
+                      bool red_beacon = false);
 
 // ---- race furniture ---------------------------------------------------------------
 
