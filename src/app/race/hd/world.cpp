@@ -124,7 +124,6 @@ RaceWorld::RaceWorld(DriveScene &drive, hd::ArtStore &art)
             if (auto loaded = hd::load_track_lighting(viewer_.options.course_file,
                                                       viewer_.options.lighting_file);
                 loaded && loaded->config.enabled) {
-                lighting_ = std::move(loaded->config);
                 std::optional<hd::SurfaceGbuf> gbuf;
                 bool studio_gbuf = false;
                 if (!loaded->gbuffer_path.empty()) {
@@ -157,6 +156,8 @@ RaceWorld::RaceWorld(DriveScene &drive, hd::ArtStore &art)
                     gbuf_z_max_ = gbuf->z_max;
                     has_gbuf_ = true;
                 }
+                // Last, so a failure above leaves the race without any of it.
+                lighting_ = std::move(loaded->config);
                 std::cout << "dynamic_lighting=on headlights=" << (lighting_->headlights ? 1 : 0)
                           << " env_lights=" << lighting_->lights.size()
                           << " gbuf=" << (studio_gbuf ? "studio" : "fallback")
@@ -164,6 +165,9 @@ RaceWorld::RaceWorld(DriveScene &drive, hd::ArtStore &art)
                           << '\n';
             }
         } catch (const std::exception &error) {
+            hd::Painter::release(gbuf_geom_);
+            hd::Painter::release(gbuf_albedo_);
+            has_gbuf_ = false;
             std::cerr << "dynamic_lighting=off reason=" << error.what() << '\n';
         }
     }

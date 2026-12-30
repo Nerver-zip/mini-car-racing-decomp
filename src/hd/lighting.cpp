@@ -260,7 +260,9 @@ TrackLighting parse_track_lighting(std::string_view text) {
             read_finite(root.at("headlight_scale"), "headlight_scale", 0.0F, 4.0F);
     if (root.contains("gbuffer")) {
         out.gbuffer = root.at("gbuffer").get<std::string>();
-        if (out.gbuffer.size() > 256U || out.gbuffer.find("..") != std::string::npos)
+        // A course comes from others: it names a file beside it, on any system.
+        if (out.gbuffer.size() > 256U || out.gbuffer.find("..") != std::string::npos ||
+            out.gbuffer.starts_with('/') || out.gbuffer.find_first_of("\\:") != std::string::npos)
             throw std::runtime_error("invalid gbuffer filename");
     }
     if (root.contains("lights")) {

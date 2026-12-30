@@ -100,12 +100,17 @@ void test_json_round_trip_and_validation() {
 
     expect_throws([] { (void)hd::parse_track_lighting("{invalid"); }, "malformed json");
     expect_throws([] { (void)hd::parse_track_lighting(R"({"schema": 99})"); }, "unknown schema");
-    expect_throws(
-        [] {
-            (void)hd::parse_track_lighting(
-                R"({"schema":1,"gbuffer":"../secret.gbuf","lights":[]})");
-        },
-        "path traversal in gbuffer");
+    // A G-buffer is a file beside the lighting, on the systems of every player.
+    for (const std::string path : {"../secret.gbuf", "/etc/secret.gbuf", "C:/secret.gbuf",
+                                   "C:secret.gbuf", "\\\\\\\\host\\\\secret.gbuf"})
+        expect_throws(
+            [&] {
+                (void)hd::parse_track_lighting(R"({"schema":1,"gbuffer":")" + path + "\"}");
+            },
+            "gbuffer outside the course folder: " + path);
+    for (const std::string path : {"track.gbuf", "night/track.v2.gbuf"})
+        check(hd::parse_track_lighting(R"({"schema":1,"gbuffer":")" + path + "\"}").gbuffer == path,
+              "gbuffer beside the course: " + path);
     expect_throws(
         [] {
             (void)hd::parse_track_lighting(
