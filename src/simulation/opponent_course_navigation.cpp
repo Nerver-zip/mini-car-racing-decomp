@@ -8,7 +8,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <limits>
+#include <vector>
 
 namespace mcr::simulation {
 namespace {
@@ -112,6 +112,59 @@ constexpr std::size_t interactive_record_size = 28U;
     };
 }
 
+// Links every piece of a Track Studio course to the next and the previous one of its
+// road. The record's distance left to the finish gives the order, and it is written in
+// hundredths of a unit. So the next piece is the one with the shortest step down that
+// is not farther away than that step: this keeps a car on its own arm of a fork, on
+// its own side of a hairpin, and on its way across a jump, where no pieces are.
+void link_pieces_by_distance(const formats::AsphaltDuellCoursePayloadView& course,
+                             std::vector<OpponentCourseRouteLinks>& links) {
+    struct Piece {
+        double x{}, y{}, z{};
+        std::uint32_t left{};
+    };
+    std::vector<Piece> pieces;
+    pieces.reserve(links.size());
+    std::uint32_t lap = 0U;
+    for (std::size_t i = 0U; i < links.size(); ++i) {
+        const auto segment = course.checkpoint_segment(i);
+        const auto left = read_u32_le(course.encoded, course.checkpoint_segments_offset +
+                                                          i * checkpoint_record_size + 0x20U);
+        pieces.push_back({0.5 * (static_cast<double>(segment->p0.x) + segment->p1.x),
+                          0.5 * (static_cast<double>(segment->p0.y) + segment->p1.y),
+                          0.5 * (static_cast<double>(segment->p0.z) + segment->p1.z), left});
+        lap = std::max(lap, left);
+    }
+    if (lap == 0U) return;
+
+    // Distance to drive from one piece to another, over the finish line if needed.
+    const auto drive = [&](const Piece& from, const Piece& to) {
+        return static_cast<std::uint32_t>((std::uint64_t{from.left} + lap - to.left) % lap);
+    };
+    const auto within = [](const Piece& a, const Piece& b, std::uint32_t step) {
+        const double dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
+        const double reach = 0.01 * step * 1.05 + 0.1;
+        return dx * dx + dy * dy + dz * dz <= reach * reach;
+    };
+    const auto neighbour = [&](std::size_t i, bool forward) {
+        std::size_t best = i, any = i;
+        std::uint32_t best_step = lap, any_step = lap;
+        for (std::size_t j = 0U; j < pieces.size(); ++j) {
+            const auto step = forward ? drive(pieces[i], pieces[j]) : drive(pieces[j], pieces[i]);
+            if (j == i || step == 0U) continue;
+            if (step < any_step) any_step = step, any = j;
+            if (step < best_step && within(pieces[i], pieces[j], step)) best_step = step, best = j;
+        }
+        return static_cast<std::int16_t>(best != i ? best : any);
+    };
+    for (std::size_t i = 0U; i < links.size(); ++i) {
+        const auto next = neighbour(i, true), previous = neighbour(i, false);
+        links[i].forward_count = links[i].backward_count = 1;
+        links[i].forward = {next, next};
+        links[i].backward = {previous, previous};
+    }
+}
+
 } // namespace
 
 OpponentCourseNavigation build_opponent_course_navigation(
@@ -143,104 +196,15 @@ OpponentCourseNavigation build_opponent_course_navigation(
                 course, i, segment->checkpoint_index));
         }
 
-        // Custom Track Studio courses leave the original 20-byte CPU link block
-        // zeroed because Track Studio targets Time Trial. Synthesize a valid
-        // forward/backward graph from segment geometry and remaining distance
-        // only when every record has zero links (never triggers on original courses).
+        // Track Studio leaves the 20-byte CPU link block zeroed. The original courses
+        // bring their links, so a route is made only when every record has none.
         const bool all_links_empty =
             result.links.size() >= 2U &&
             std::all_of(result.links.begin(), result.links.end(), [](const auto& link) {
                 return link.forward_count == 0 && link.backward_count == 0 &&
                        link.forward[0] == 0 && link.backward[0] == 0;
             });
-        if (all_links_empty) {
-            struct SegInfo {
-                double mx{}, my{}, mz{};
-                std::uint32_t rem{};
-                std::int16_t cp{};
-            };
-            std::vector<SegInfo> segs(result.links.size());
-            std::uint32_t max_rem = 0U;
-            std::size_t start_idx = 0U;
-            for (std::size_t i = 0U; i < result.links.size(); ++i) {
-                const auto seg = course.checkpoint_segment(i);
-                const auto off = course.checkpoint_segments_offset + i * checkpoint_record_size;
-                const auto rem = read_u32_le(course.encoded, off + 0x20U);
-                segs[i] = {
-                    0.5 * (static_cast<double>(seg->p0.x) + static_cast<double>(seg->p1.x)),
-                    0.5 * (static_cast<double>(seg->p0.y) + static_cast<double>(seg->p1.y)),
-                    0.5 * (static_cast<double>(seg->p0.z) + static_cast<double>(seg->p1.z)),
-                    rem,
-                    seg->checkpoint_index,
-                };
-                if (rem > max_rem) {
-                    max_rem = rem;
-                    start_idx = i;
-                }
-            }
-            const auto dist2 = [&](std::size_t a, std::size_t b) {
-                const double dx = segs[a].mx - segs[b].mx;
-                const double dy = segs[a].my - segs[b].my;
-                const double dz = segs[a].mz - segs[b].mz;
-                return dx * dx + dy * dy + 4.0 * dz * dz;
-            };
-            const auto pick_neighbor = [&](std::size_t i, bool forward) -> std::int16_t {
-                std::size_t best = forward ? start_idx : i;
-                double best_score = std::numeric_limits<double>::infinity();
-                const auto ri = segs[i].rem;
-                for (std::size_t j = 0U; j < segs.size(); ++j) {
-                    if (j == i) continue;
-                    const auto rj = segs[j].rem;
-                    const double d2 = dist2(i, j);
-                    if (d2 > 16.0) continue; // ignore distant parallel branches
-                    if (forward) {
-                        // Normal forward progression decreases remaining distance;
-                        // near the finish line (ri small), wrap back to high rem (start).
-                        const bool step_down = rj < ri && (ri - rj) <= 350U;
-                        const bool wrap_start = ri < 260U && rj + 350U > max_rem;
-                        if (!step_down && !wrap_start) continue;
-                        const double dr = step_down ? static_cast<double>(ri - rj)
-                                                    : static_cast<double>(ri + (max_rem - rj));
-                        const double score = d2 + 1e-4 * dr;
-                        if (score < best_score) {
-                            best_score = score;
-                            best = j;
-                        }
-                    } else {
-                        const bool step_up = rj > ri && (rj - ri) <= 350U;
-                        const bool wrap_end = ri + 260U > max_rem && rj < 350U;
-                        if (!step_up && !wrap_end) continue;
-                        const double dr = step_up ? static_cast<double>(rj - ri)
-                                                  : static_cast<double>((max_rem - ri) + rj);
-                        const double score = d2 + 1e-4 * dr;
-                        if (score < best_score) {
-                            best_score = score;
-                            best = j;
-                        }
-                    }
-                }
-                if (!std::isfinite(best_score)) {
-                    // Fallback: closest segment in remaining-distance order.
-                    for (std::size_t j = 0U; j < segs.size(); ++j) {
-                        if (j == i) continue;
-                        const double d2 = dist2(i, j);
-                        if (d2 < best_score) {
-                            best_score = d2;
-                            best = j;
-                        }
-                    }
-                }
-                return static_cast<std::int16_t>(best);
-            };
-            for (std::size_t i = 0U; i < result.links.size(); ++i) {
-                const auto fwd = pick_neighbor(i, true);
-                const auto bwd = pick_neighbor(i, false);
-                result.links[i].forward_count = 1;
-                result.links[i].backward_count = 1;
-                result.links[i].forward = {fwd, fwd};
-                result.links[i].backward = {bwd, bwd};
-            }
-        }
+        if (all_links_empty) link_pieces_by_distance(course, result.links);
     }
 
     if (range_fits(course.encoded.size(), course.opaque_prefix_records_offset,

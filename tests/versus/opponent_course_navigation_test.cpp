@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -178,9 +179,144 @@ bool zero_length_keeps_original_undefined_direction_without_memory_errors() {
            std::isnan(vector.direction_y);
 }
 
+// The records of a custom course: its roads as a chain of middles, with the
+// distance that is left at each and no CPU links.
+struct Station {
+    float x, y;
+    std::uint32_t left;
+};
+mcr::simulation::OpponentCourseNavigation
+custom_course(const std::vector<Station>& stations, std::optional<std::size_t> linked = {}) {
+    std::vector<std::byte> encoded(stations.size() * 60U);
+    for (std::size_t i = 0U; i < stations.size(); ++i) {
+        const auto& s = stations[i];
+        const std::array<float, 8U> fields{s.x - 0.1F, s.y, 0.0F, s.x + 0.1F,
+                                           s.y,        0.0F, 0.0F, 1.0F};
+        for (std::size_t k = 0U; k < fields.size(); ++k)
+            write_float(encoded, i * 60U + k * sizeof(float), fields[k]);
+        write_u32(encoded, i * 60U + 0x20U, s.left);
+    }
+    if (linked) encoded[*linked * 60U + 0x29U] = std::byte{1U};
+    mcr::formats::AsphaltDuellCoursePayloadView course{};
+    course.encoded = encoded;
+    course.has_checkpoint_tail = true;
+    course.checkpoint_segment_count = stations.size();
+    course.checkpoint_segments_offset = 0U;
+    return mcr::simulation::build_opponent_course_navigation(course);
+}
+
+bool follows(const mcr::simulation::OpponentCourseNavigation& nav, std::size_t from,
+             std::size_t to) {
+    const auto& a = nav.links.at(from);
+    const auto& b = nav.links.at(to);
+    const auto ahead = static_cast<std::int16_t>(to), behind = static_cast<std::int16_t>(from);
+    return a.forward_count == 1 && a.forward[0] == ahead && a.forward[1] == ahead &&
+           b.backward_count == 1 && b.backward[0] == behind && b.backward[1] == behind;
+}
+
+// Gives stations along a road the distance that is left, in hundredths of a unit.
+void measure(std::vector<Station>& road, float left_after_last) {
+    float left = left_after_last;
+    for (std::size_t i = road.size(); i-- > 0U;) {
+        if (i + 1U < road.size())
+            left += std::hypot(road[i + 1U].x - road[i].x, road[i + 1U].y - road[i].y);
+        road[i].left = static_cast<std::uint32_t>(std::lround(left * 100.0F));
+    }
+}
+
+std::vector<Station> ring(std::size_t count) {
+    constexpr float radius = 4.0F;
+    std::vector<Station> stations;
+    for (std::size_t i = 0U; i < count; ++i) {
+        const float a = 6.2831853F * static_cast<float>(i) / static_cast<float>(count);
+        stations.push_back({radius * std::cos(a), radius * std::sin(a), 0U});
+    }
+    measure(stations, 2.0F * radius * std::sin(3.14159265F / static_cast<float>(count)));
+    return stations;
+}
+
+bool each_follows(const mcr::simulation::OpponentCourseNavigation& nav, std::size_t count) {
+    if (nav.links.size() != count) return false;
+    for (std::size_t i = 0U; i < count; ++i) // the last one leads over the line to the first
+        if (!follows(nav, i, (i + 1U) % count)) return false;
+    return true;
+}
+
+bool custom_course_without_links_gets_a_closed_route() {
+    return each_follows(custom_course(ring(40U)), 40U);
+}
+
+// Two straights side by side in opposite directions, as in a hairpin: the road
+// beside is nearer than the next piece of the own road.
+bool custom_route_does_not_jump_to_the_road_beside() {
+    std::vector<Station> stations;
+    for (int i = 0; i < 10; ++i) stations.push_back({static_cast<float>(i), 0.0F, 0U});
+    for (int i = 9; i >= 0; --i) stations.push_back({static_cast<float>(i), 0.6F, 0U});
+    measure(stations, 0.6F);
+    return each_follows(custom_course(stations), stations.size());
+}
+
+// There are no pieces in the air: the longest jump of a circuit so far leaves 4.2 units.
+bool custom_route_leads_across_a_jump() {
+    auto stations = ring(60U);
+    stations.erase(stations.begin() + 20, stations.begin() + 30);
+    return each_follows(custom_course(stations), stations.size());
+}
+
+// Both arms of a fork reach the same end. A car stays on the arm it is on.
+bool custom_route_keeps_to_its_arm_of_a_fork() {
+    std::vector<Station> stations;
+    for (int i = 0; i < 12; ++i) stations.push_back({static_cast<float>(i), 0.0F, 0U});
+    measure(stations, 1.0F);
+    // The arm leaves at 3 and is back at 9, a little out of step with the other one.
+    std::vector<Station> arm{{3.6F, 0.8F, 0U}, {4.5F, 1.2F, 0U}, {5.5F, 1.4F, 0U},
+                             {6.5F, 1.3F, 0U}, {7.5F, 1.0F, 0U}, {8.4F, 0.6F, 0U}};
+    for (std::size_t i = 0U; i < arm.size(); ++i)
+        arm[i].left = 1200U - 350U - static_cast<std::uint32_t>(i) * 95U;
+    const auto first = stations.size();
+    stations.insert(stations.end(), arm.begin(), arm.end());
+    const auto nav = custom_course(stations);
+    for (std::size_t i = first; i + 1U < stations.size(); ++i)
+        if (!follows(nav, i, i + 1U)) return false;
+    for (std::size_t i = 4U; i + 1U < 9U; ++i)
+        if (!follows(nav, i, i + 1U)) return false;
+    return nav.links.back().forward[0] == 9; // and joins the other road again
+}
+
+// The original courses bring their links. One is enough to leave all alone.
+bool course_with_a_link_is_left_alone() {
+    const auto nav = custom_course(ring(16U), 5U);
+    if (nav.links.size() != 16U || nav.links[5].forward_count != 1) return false;
+    for (std::size_t i = 0U; i < 16U; ++i)
+        if (nav.links[i].backward_count != 0 || nav.links[i].forward[0] != 0 ||
+            (i != 5U && nav.links[i].forward_count != 0))
+            return false;
+    return true;
+}
+
 } // namespace
 
 int main() {
+    if (!custom_course_without_links_gets_a_closed_route()) {
+        std::cerr << "FAIL: route of a custom course without links\n";
+        return 1;
+    }
+    if (!custom_route_does_not_jump_to_the_road_beside()) {
+        std::cerr << "FAIL: custom route beside another road\n";
+        return 1;
+    }
+    if (!custom_route_leads_across_a_jump()) {
+        std::cerr << "FAIL: custom route across a jump\n";
+        return 1;
+    }
+    if (!custom_route_keeps_to_its_arm_of_a_fork()) {
+        std::cerr << "FAIL: custom route at a fork\n";
+        return 1;
+    }
+    if (!course_with_a_link_is_left_alone()) {
+        std::cerr << "FAIL: original links changed\n";
+        return 1;
+    }
     if (!assigns_bridge_layer_before_filtering()) {
         std::cerr << "FAIL: interactive layer assignment and early return\n";
         return 1;
