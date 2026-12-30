@@ -30,11 +30,14 @@ descent and a climb with a 3-pad V-cluster booster (Three Viaducts and Sunset Ba
 3-pad V-cluster boosters). Oil and glue cover a wider area on the road.
 Track Studio ([`kit.cpp`](../tools/track_studio/kit.cpp), [`render.cpp`](../tools/track_studio/render.cpp))
 provides `Scene::bounce_scale` for firmer lighting contrast, multi-plane faceted `boulder()`,
-multi-tier ragged `pine()`, 16-rib fluted `cactus()`, `barrel_cactus()`, trackside
-`sponsor_hoarding()`, and roadside `billboard()`. The [daytime scenery](../tools/classic/scenery.cpp)
-uses multi-scale terrain/asphalt bump, weathered steel/timber guard-rails, classic red-and-white
-kerbs, real-scale trees/cacti/palms, fictional motorsport advertising, expanded `Land::lay` margins,
-and no people or animals.
+multi-tier ragged `pine()`, 16-rib fluted `cactus()`, `barrel_cactus()`, graphic `AdTheme`
+`sponsor_hoarding()` and `billboard()` panels (with procedural emblems and clear sightlines),
+`floodlight_tower()`, and bridge-safe `guide()` (suppressing roadside chevron posts on elevated
+decks while preserving continuous centerline and edge markings). The
+[daytime scenery](../tools/classic/scenery.cpp) uses multi-scale terrain/asphalt bump, weathered
+steel/timber guard-rails, classic red-and-white kerbs, real-scale trees/cacti/palms, graphic
+fictional motorsport advertising, a terraced alpine lodge on Fir Hollow, expanded `Land::lay`
+margins, and no people or animals.
 
 After editing a layout, run `cmake --build --preset release --target classic-trials-check -j1`
 with the local DAT. This checks [spill contact](../tools/classic/check_spills.cpp),
@@ -47,19 +50,23 @@ Keep championship integration separate from this preview.
 courses with `cmake --build --preset release --target classic-night-trials -j1`.
 Run `tools/classic/trial.sh --night` for the night picker or add `07` for Tidal Gates. The
 [course sources](../tools/classic/night.cpp) define the road profiles, three rows
-of four grid reservations, front-right moonlit lighting, start gantries/signal towers,
-illuminated fictional billboards/hoardings, pools of lamplight, and scenery shadows. Cable Pass
-climbs to a summit with cable-car pylons/cables before five downhill turns and a 3-pad booster.
-Tidal Gates divides around a natural harbor basin with a flat reflective water plane, shore foam,
-dock crane/containers, and painted fork gore chevrons. Knotwork and Timber Crest each cross three
-lower roads (`longest_hidden <= 0.93 s` and `<= 0.91 s` respectively across all eight cars);
-Knotwork places a lit quarry pump-house, silos, and truck in the central bowl and Timber Crest
-places a lit timber sawmill in a dense evergreen forest. Cutter Yard carries its northern shelf on
-a multi-pier viaduct and pairs a rough gravel dogleg shortcut (paved under the bridge so occlusion
-stays `<= 0.93 s`) with a boosted outer route that beats the shortcut on all eight cars by
-3.25–5.03 s. Use `classic-night-trials-check` for the all-model driving and recovery sweep against
-the local DAT; all five After Dark circuits pass with 0 crashes, 0.0 s wall/air/hops, and 0
-overpass issues.
+of four grid reservations, front-right moonlit lighting, start gantries/signal towers with
+flanking high-mast floodlights, graphic illuminated billboards/hoardings, denser overlapping road
+lamps (`2.05–2.15 u`), viaduct parapet lamps, and world-coherent nocturnal lighting (31–54 lights
+per circuit). Cable Pass climbs to a summit with lit cable-car pylons, aviation beacons, suspended
+gondola, and hillside chalets before five downhill turns and a 3-pad booster. Tidal Gates divides
+around a natural harbor basin with a flat reflective water plane, shore foam, floodlit north dock
+crane/containers, red/green navigation buoys, moored lit workboats reflecting on the bay, and
+painted fork gore chevrons. Knotwork and Timber Crest each cross three lower roads
+(`longest_hidden <= 0.93 s` and `<= 0.91 s` respectively across all eight cars) with illuminated
+viaduct decks; Knotwork places a floodlit quarry pump-house, beacon-topped silos, and truck in the
+central bowl and Timber Crest places a floodlit timber sawmill and lit forest cabins among tall
+pines. Cutter Yard carries its northern shelf on a multi-pier viaduct with continuous lane lines
+and deck lamps, pairing a rough gravel dogleg shortcut (paved under the bridge so occlusion stays
+`<= 0.93 s`) with a boosted outer route that beats the shortcut on all eight cars by 3.25–5.03 s,
+beside a floodlit freight rail siding with a shunter locomotive and red/green railway signal. Use
+`classic-night-trials-check` for the all-model driving and recovery sweep against the local DAT;
+all five After Dark circuits pass with 0 crashes, 0.0 s wall/air/hops, and 0 overpass issues.
 
 **MCRE-05 (World Tour)** is released with 0.4.0-beta.5. The Championship Tour of the 0.4.0 betas has become a
 campaign of its own: eight leagues of five worlds, a goal for each world, progress that is never

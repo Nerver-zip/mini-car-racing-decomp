@@ -35,11 +35,11 @@ struct Night {
 };
 
 constexpr Night nights[]{
-    {{5.6F, 16.2F}, 0x3b3d4a, 0x6f6978, 0xb8522a, 0xffcc88, 3.2F},  // 06 Cable Pass
-    {{8.5F, 5.8F}, 0x323d46, 0x6a6e74, 0x346f84, 0xa8d8f8, 3.1F},   // 07 Tidal Gates
-    {{-2.2F, 1.6F}, 0x514338, 0x8a7864, 0xb68632, 0xffc66e, 3.3F},  // 08 Knotwork
-    {{5.0F, 12.2F}, 0x2a3b34, 0x5c646c, 0x4b7f72, 0xc2e4df, 3.3F},  // 09 Timber Crest
-    {{-10.4F, 2.1F}, 0x3d3c48, 0x696b78, 0x9e3a3e, 0xffdca8, 3.2F}, // 10 Cutter Yard
+    {{5.6F, 16.2F}, 0x3b3d4a, 0x6f6978, 0xb8522a, 0xffcc88, 2.05F},  // 06 Cable Pass
+    {{1.8F, 12.6F}, 0x323d46, 0x6a6e74, 0x346f84, 0xa8d8f8, 2.05F},  // 07 Tidal Gates
+    {{-2.2F, 1.6F}, 0x514338, 0x8a7864, 0xb68632, 0xffc66e, 2.15F},  // 08 Knotwork
+    {{5.0F, 12.2F}, 0x2a3b34, 0x5c646c, 0x4b7f72, 0xc2e4df, 2.15F},  // 09 Timber Crest
+    {{-10.4F, 2.1F}, 0x3d3c48, 0x696b78, 0x9e3a3e, 0xffdca8, 2.10F}, // 10 Cutter Yard
 };
 
 constexpr float scale = .34F;
@@ -338,7 +338,7 @@ void grid_marks(Work &w, int rail, int pale, int dark, int post) {
 }
 
 void landmark(Work &w, const Land &land, int index, const Night &spec, int wall, int roof, int pale,
-              int dark, int glow, int wood) {
+              int dark, int /*glow*/, int wood, std::vector<P2> &keep_clear) {
     auto &m = w.mesh();
     auto &s = w.scene;
     const CarParts cars = car_parts(w, true);
@@ -346,6 +346,25 @@ void landmark(Work &w, const Land &land, int index, const Night &spec, int wall,
     const int rust_box = s.add(corrugated(rgb(0x7c342e), .035F, .38F));
     const int blue_box = s.add(corrugated(rgb(0x2b4e6e), .035F, .32F));
     const int olive_box = s.add(corrugated(rgb(0x3a523c), .035F, .35F));
+    const int warm_win = lit(w, 0xffc974, 3.4F);
+    const int red_beacon = lit(w, 0xff2c22, 4.6F);
+    const int green_beacon = lit(w, 0x2ce86c, 4.2F);
+    const int white_flood = lit(w, 0xfff0d4, 4.2F);
+    const auto add_chalet = [&](P2 cp, float yaw, float scale = 1.F) {
+        if (land.gap(cp) < .82F || land.room(cp) < .78F) return;
+        const auto cf = land.frame(cp, yaw, 1.F, .04F);
+        house(m, cf, {.68F * scale, .42F * scale, .34F * scale}, wood, roof, warm_win, pale,
+              .24F * scale, .035F);
+        s.lights.push_back(
+            {cf.at({0, -.42F * scale, .36F * scale}), rgb(0xffc472) * .72F, 3.4F, .04F});
+        keep_clear.push_back(cp);
+    };
+    const auto add_tower = [&](P2 tp, float yaw, V col, float h = 1.48F, bool beacon = true) {
+        if (land.gap(tp) < .62F || land.room(tp) < h + .18F) return;
+        floodlight_tower(w, lift(tp, land.at(tp) - .02F), yaw, pale, white_flood, col, h, 1.75F,
+                         5.8F, beacon);
+        keep_clear.push_back(tp);
+    };
     P2 p = uv(spec.landmark.x, spec.landmark.y);
     const P2 origin = p;
     for (const P2 shift : {P2{0, 0}, P2{0, 1.F}, P2{1.F, 1.F}, P2{-1.F, 1.F},
@@ -356,7 +375,7 @@ void landmark(Work &w, const Land &land, int index, const Night &spec, int wall,
     if (land.gap(p) < 1.05F || land.room(p) < .55F) return;
     const auto f = land.frame(p, uv_yaw, 1.F, .04F);
     if (index == 0) {
-        // Cable Pass summit lift station + 3 hillside cableway pylons and cables!
+        // Cable Pass summit lift station + lit cableway pylons, gondola cabin & hillside chalets.
         const float summit = w.track.route().path.at(
             w.track.route().path.where(map_point(65,8))).p.z;
         const auto station = place(lift(p, summit - .05F), uv_yaw);
@@ -364,19 +383,21 @@ void landmark(Work &w, const Land &land, int index, const Night &spec, int wall,
         m.use(dark).box(station, {-.72F, -.34F, .05F}, {.72F, .34F, .56F});
         m.use(roof).box(station, {-.84F, -.42F, .56F}, {.84F, .42F, .64F});
         for (float x : {-.52F, -.18F, .18F, .52F})
-            m.use(glow).box(station, {x - .12F, -.36F, .20F}, {x + .12F, -.34F, .38F});
+            m.use(warm_win).box(station, {x - .12F, -.36F, .20F}, {x + .12F, -.34F, .38F});
         for (float x : {-.50F, .50F}) {
             m.use(pale).box(station, {x - .03F, .08F, .60F}, {x + .03F, .15F, 1.08F});
             m.use(dark).cylinder(station.moved({x, .115F, 1.04F}), .14F, .06F, 16);
         }
         m.use(dark).box(station, {-.58F, .08F, 1.04F}, {.58F, .15F, 1.09F});
-        s.lights.push_back({station.at({0, -.58F, .65F}), rgb(spec.light) * .65F, 3.2F, .04F});
-        // Cableway pylons climbing from the summit station along the visible north ridge.
+        m.use(red_beacon).box(station, {-.035F, .09F, 1.10F}, {.035F, .16F, 1.17F});
+        s.lights.push_back({station.at({0, -.68F, .78F}), rgb(0xffc980) * 1.15F, 4.6F, .05F});
+        // Cableway pylons climbing from the summit station with red aviation beacons & lit cabin.
         V prev_l = station.at({-.50F, .12F, 1.06F});
         V prev_r = station.at({.50F, .12F, 1.06F});
+        bool gondola_placed = false;
         for (const P2 tower_uv : {P2{1.2F, 16.4F}, P2{-3.8F, 16.6F}}) {
             const P2 tp = uv(tower_uv.x, tower_uv.y);
-            if (land.gap(tp) < .65F || land.room(tp) < 1.10F) continue;
+            if (land.gap(tp) < .65F || land.room(tp) < 1.15F) continue;
             const auto tf = land.frame(tp, uv_yaw, 1.F, .06F);
             const float th = 1.05F;
             m.use(pale);
@@ -385,48 +406,127 @@ void landmark(Work &w, const Land &land, int index, const Night &spec, int wall,
                     m.rod(tf.at({x * 1.4F, y * 1.4F, -.1F}), tf.at({x * .6F, y * .6F, th}), .018F,
                           6);
             m.box(tf, {-.42F, -.04F, th - .04F}, {.42F, .04F, th + .03F});
+            m.use(red_beacon).box(tf, {-.03F, -.03F, th + .04F}, {.03F, .03F, th + .10F});
+            s.lights.push_back({tf.at({0, 0, th + .10F}), rgb(0xff3b2c) * .55F, 2.0F, .03F});
             const V cur_l = tf.at({-.36F, 0, th}), cur_r = tf.at({.36F, 0, th});
             m.use(dark);
             m.rod(prev_l, cur_l, .012F, 5);
             m.rod(prev_r, cur_r, .012F, 5);
+            if (!gondola_placed) {
+                const V mid = (prev_l + cur_l) * .5F;
+                const auto gf = place(mid - V{0, 0, .28F}, uv_yaw);
+                m.use(dark).rod(mid, gf.at({0, 0, .18F}), .01F, 5);
+                m.use(roof).box(gf, {-.16F, -.11F, 0}, {.16F, .11F, .18F});
+                m.use(warm_win).box(gf, {-.13F, -.12F, .05F}, {.13F, -.10F, .14F});
+                s.lights.push_back({gf.at({0, -.16F, .09F}), rgb(0xffd084) * .52F, 2.2F, .03F});
+                gondola_placed = true;
+            }
             prev_l = cur_l, prev_r = cur_r;
         }
+        // Warm illuminated alpine chalets scattered across the visible hillside terraces.
+        add_chalet(uv(-10.5F, 15.2F), uv_yaw + .15F, 1.05F);
+        add_chalet(uv(12.2F, 9.6F), uv_yaw - .22F, .95F);
+        add_chalet(uv(-5.2F, 8.8F), uv_yaw + .08F, .92F);
+        add_chalet(uv(5.5F, 3.6F), uv_yaw - .14F, .90F);
+        add_chalet(uv(-6.4F, -4.8F), uv_yaw + .12F, .94F);
+        add_chalet(uv(-1.2F, -11.4F), uv_yaw + .10F, 1.0F);
+        add_chalet(uv(10.8F, -8.5F), uv_yaw - .12F, .92F);
+        add_tower(p + uv(1.3F, -.55F), uv_yaw - .4F, rgb(0xffd292), 1.45F, true);
+        add_tower(uv(4.2F, 3.8F), uv_yaw - .3F, rgb(0xffc882), 1.38F, false);
         return;
     }
     if (index == 1) {
-        // Tidal Gates harbor terminal on solid dock apron: stacked containers + gantry crane.
+        // Tidal Gates working night harbor: floodlit north quay + crane + lit boats & buoys right beside the road!
         m.use(pale).box(f, {-1.25F, -.65F, -.55F}, {1.25F, .65F, .02F});
         container(m, f.moved({-.62F, -.12F, .02F}), blue_box, pale, 1.15F);
         container(m, f.moved({.12F, -.12F, .02F}), rust_box, pale, 1.15F);
         container(m, f.moved({-.62F, -.12F, .31F}), olive_box, pale, 1.12F);
         container(m, f.moved({.78F, .10F, .02F}).turned(.08F), blue_box, pale, 1.15F);
-        // Harbor crane legs + illuminated cross-beam.
+        // Harbor crane legs + illuminated cross-beam + red masthead beacon.
         m.use(roof);
         for (float x : {-.95F, .95F}) {
             m.rod(f.at({x, -.42F, 0}), f.at({x * .85F, 0, .92F}), .032F, 6);
             m.rod(f.at({x, .42F, 0}), f.at({x * .85F, 0, .92F}), .032F, 6);
         }
         m.box(f, {-1.15F, -.06F, .88F}, {1.15F, .06F, .96F});
-        m.use(glow).box(f, {-.22F, -.12F, .78F}, {.22F, .12F, .88F});
-        s.lights.push_back({f.at({0, -.3F, .85F}), rgb(0xffd090) * .55F, 2.8F, .04F});
+        m.use(white_flood).box(f, {-.26F, -.12F, .78F}, {.26F, .12F, .88F});
+        m.use(red_beacon).box(f, {-.03F, -.03F, .96F}, {.03F, .03F, 1.04F});
+        s.lights.push_back({f.at({0, -.35F, .86F}), rgb(0xffd088) * 1.25F, 4.8F, .05F});
+        add_tower(p + uv(-1.6F, -.2F), uv_yaw + .4F, rgb(0xffcc84), 1.48F, true);
+        add_tower(p + uv(1.6F, .1F), uv_yaw - .5F, rgb(0xb8e0ff), 1.42F, true);
+        // Harbor channel navigation buoys (red port & green starboard reflecting on water near the causeway!).
+        struct Buoy {
+            P2 uvp;
+            bool green;
+        };
+        for (const auto &b : std::array<Buoy, 6>{{
+                 {{-3.2F, 3.6F}, false},
+                 {{-3.6F, -4.4F}, true},
+                 {{-9.5F, -1.8F}, false},
+                 {{3.4F, 2.2F}, true},
+                 {{3.2F, -4.2F}, false},
+                 {{8.2F, -3.5F}, true},
+             }}) {
+            const P2 bp = uv(b.uvp.x, b.uvp.y);
+            if (land.at(bp) > -.16F || land.gap(bp) < .78F) continue;
+            const auto bf = place(lift(bp, -.14F), uv_yaw);
+            const int bmat = b.green ? green_beacon : red_beacon;
+            m.use(b.green ? olive_box : rust_box).cylinder(bf, .13F, .08F, 12);
+            m.use(pale).rod(bf.at({0, 0, .06F}), bf.at({0, 0, .28F}), .014F, 6);
+            m.use(bmat).box(bf, {-.035F, -.035F, .26F}, {.035F, .035F, .34F});
+            s.lights.push_back({bf.at({0, 0, .33F}),
+                                rgb(b.green ? 0x36f07a : 0xff3b2c) * .95F, 3.4F, .03F});
+        }
+        // Two moored harbor workboats / barges with glowing cabin & deck lights reflecting beside the causeway!
+        for (const auto &[b_uv, yaw] :
+             std::array<std::pair<P2, float>, 2>{{{{-5.4F, 0.4F}, .35F}, {{5.2F, -1.0F}, -2.4F}}}) {
+            const P2 bp = uv(b_uv.x, b_uv.y);
+            if (land.at(bp) > -.16F || land.gap(bp) < 1.05F) continue;
+            const auto bf = place(lift(bp, -.14F), yaw);
+            m.use(dark).box(bf, {-.44F, -.18F, -.02F}, {.44F, .18F, .09F});
+            m.use(rust_box).box(bf, {-.48F, -.15F, .02F}, {.48F, .15F, .11F});
+            m.use(pale).box(bf, {-.15F, -.12F, .11F}, {.22F, .12F, .31F});
+            m.use(warm_win).box(bf, {-.12F, -.13F, .17F}, {.18F, .13F, .27F});
+            m.use(pale).rod(bf.at({.04F, 0, .31F}), bf.at({.04F, 0, .56F}), .012F, 6);
+            m.use(white_flood).box(bf, {.01F, -.03F, .54F}, {.07F, .03F, .60F});
+            s.lights.push_back({bf.at({0, 0, .50F}), rgb(0xffd48c) * 1.15F, 4.2F, .04F});
+        }
+        // Warm shoreline harbor offices & floodlight towers around the visible bay perimeter.
+        add_chalet(uv(-11.2F, 8.2F), uv_yaw + .25F, 1.05F);
+        add_chalet(uv(11.6F, 5.2F), uv_yaw - .22F, 1.0F);
+        add_chalet(uv(12.2F, -7.8F), uv_yaw - .30F, .95F);
+        add_tower(uv(-12.4F, -4.6F), uv_yaw + .6F, rgb(0xffcc84), 1.42F, true);
+        add_tower(uv(12.8F, -2.5F), uv_yaw - .6F, rgb(0xb8e0ff), 1.42F, true);
         return;
     }
     if (index == 2) {
-        // Knotwork quarry pump-house + weathered silos + overhead steel pipes + truck.
-        house(m, f.moved({-.55F, .08F, 0}), {.82F, .46F, .38F}, wall, roof, glow, pale, .22F, .03F);
+        // Knotwork floodlit quarry pit: pump-house, silos w/ red beacons, high-mast towers, truck.
+        house(m, f.moved({-.55F, .08F, 0}), {.82F, .46F, .38F}, wall, roof, warm_win, pale, .22F,
+              .03F);
         m.use(wall).box(f.moved({.42F, 0, 0}), {-.48F, -.30F, -.15F}, {.48F, .30F, .20F});
         for (float x : {.10F, .42F, .74F}) {
             m.use(pale).cylinder(f.moved({x, 0, .18F}), .14F, .42F, 14);
             m.use(dark).cylinder(f.moved({x, 0, .57F}), .15F, .04F, 14);
+            m.use(red_beacon).box(f.moved({x, 0, .61F}), {-.025F, -.025F, 0}, {.025F, .025F, .05F});
         }
+        s.lights.push_back({f.at({.42F, 0, .68F}), rgb(0xff3828) * .55F, 2.2F, .03F});
         m.use(dark).rod(f.at({-.15F, 0, .36F}), f.at({.74F, 0, .48F}), .028F, 8);
         const P2 tp = p + uv(.95F, -.55F);
-        if (land.gap(tp) > .55F && land.room(tp) > .4F)
-            vehicle(m, land.frame(tp, uv_yaw - .3F, 1.F, .01F), Vehicle::truck, truck_body, cars);
+        if (land.gap(tp) > .55F && land.room(tp) > .4F) {
+            const auto tf = land.frame(tp, uv_yaw - .3F, 1.F, .01F);
+            vehicle(m, tf, Vehicle::truck, truck_body, cars);
+            s.lights.push_back({tf.at({.36F, 0, .16F}), rgb(0xffe09c) * .85F, 2.8F, .03F});
+        }
+        add_tower(p + uv(-1.35F, .45F), uv_yaw - .4F, rgb(0xffcc7c), 1.38F, true);
+        add_tower(uv(-10.8F, -4.2F), uv_yaw + .5F, rgb(0xffcc82), 1.44F, true);
+        add_tower(uv(9.2F, -5.2F), uv_yaw - .5F, rgb(0xffc878), 1.45F, true);
+        add_chalet(uv(-11.4F, 7.6F), uv_yaw + .18F, .95F);
+        add_chalet(uv(10.8F, 5.4F), uv_yaw - .22F, .95F);
     } else if (index == 3) {
-        // Timber Crest moonlit sawmill lodge + log stacks + parked logging truck.
-        house(m, f, {1.12F, .52F, .44F}, wood, roof, glow, pale, .34F, .045F);
-        house(m, f.moved({.95F, .12F, 0}), {.56F, .36F, .28F}, wood, dark, glow, pale, .24F, .03F);
+        // Timber Crest moonlit sawmill compound + floodlight masts + warm forest cabins in playable pockets!
+        house(m, f, {1.12F, .52F, .44F}, wood, roof, warm_win, pale, .34F, .045F);
+        house(m, f.moved({.95F, .12F, 0}), {.56F, .36F, .28F}, wood, dark, warm_win, pale, .24F,
+              .03F);
         // Stacked timber logs beside the mill.
         m.use(wood);
         for (int row = 0; row < 3; ++row)
@@ -436,25 +536,57 @@ void landmark(Work &w, const Land &land, int index, const Night &spec, int wall,
                 m.rod(f.at({x, -.32F, z}), f.at({x, .32F, z}), .052F, 8);
             }
         const P2 tp = p + uv(-1.15F, -.48F);
-        if (land.gap(tp) > .55F && land.room(tp) > .4F)
-            vehicle(m, land.frame(tp, uv_yaw + .15F, 1.F, .01F), Vehicle::truck, truck_body, cars);
+        if (land.gap(tp) > .55F && land.room(tp) > .4F) {
+            const auto tf = land.frame(tp, uv_yaw + .15F, 1.F, .01F);
+            vehicle(m, tf, Vehicle::truck, truck_body, cars);
+            s.lights.push_back({tf.at({.36F, 0, .16F}), rgb(0xffe0a4) * .85F, 2.8F, .03F});
+        }
+        add_tower(p + uv(-1.45F, .35F), uv_yaw + .2F, rgb(0xd4f0e8), 1.48F, false);
+        add_tower(p + uv(1.65F, .25F), uv_yaw - .3F, rgb(0xffd292), 1.45F, false);
+        // Cozy warm-lit forest cabins tucked visibly among the dark pines.
+        add_chalet(uv(-8.2F, 5.2F), uv_yaw + .20F, .96F);
+        add_chalet(uv(7.2F, -1.6F), uv_yaw - .18F, .92F);
+        add_chalet(uv(-9.6F, -9.8F), uv_yaw + .15F, .96F);
+        add_chalet(uv(9.4F, 6.2F), uv_yaw - .22F, .94F);
+        add_chalet(uv(-11.4F, 12.2F), uv_yaw + .20F, .96F);
     } else {
-        // Cutter Yard signal house + rail siding + organized double-stacked containers!
-        house(m, f, {1.05F, .58F, .44F}, wall, roof, glow, pale, .20F, .04F);
+        // Cutter Yard floodlit freight rail yard: signal house, diesel shunter, rail signals, masts!
+        house(m, f, {1.05F, .58F, .44F}, wall, roof, warm_win, pale, .20F, .04F);
         for (float x : {-.36F, .36F})
             m.use(dark).cylinder(f.moved({x, .14F, .46F}), .052F, .44F, 8);
         const auto siding = f.moved({.2F, .78F, .015F});
-        for (int i = -12; i <= 12; ++i)
+        for (int i = -14; i <= 14; ++i)
             m.use(wood).box(siding.moved({.15F * static_cast<float>(i), 0, 0}),
                             {.045F, .32F, .025F});
         for (float y : {-.105F, .105F})
-            m.use(pale).box(siding, {-1.85F, y - .014F, .02F}, {1.85F, y + .014F, .04F});
-        container(m, siding.moved({-.85F, 0, .04F}), blue_box, pale, 1.05F);
-        container(m, siding.moved({-.05F, 0, .04F}), rust_box, pale, 1.05F);
-        container(m, siding.moved({.75F, 0, .04F}), olive_box, pale, 1.05F);
-        container(m, siding.moved({-.05F, 0, .30F}), blue_box, pale, 1.02F);
+            m.use(pale).box(siding, {-2.15F, y - .014F, .02F}, {2.15F, y + .014F, .04F});
+        container(m, siding.moved({-.95F, 0, .04F}), blue_box, pale, 1.05F);
+        container(m, siding.moved({-.15F, 0, .04F}), rust_box, pale, 1.05F);
+        container(m, siding.moved({-.15F, 0, .30F}), olive_box, pale, 1.02F);
+        // Parked diesel shunter locomotive on the right end of the rail siding with glowing headlight!
+        const auto loco = siding.moved({.95F, 0, .04F});
+        m.use(dark).box(loco, {-.42F, -.12F, 0}, {.42F, .12F, .09F});
+        m.use(roof).box(loco, {-.38F, -.11F, .09F}, {.16F, .11F, .25F});
+        m.use(roof).box(loco, {.12F, -.12F, .09F}, {.38F, .12F, .34F});
+        m.use(warm_win).box(loco, {.16F, -.13F, .18F}, {.34F, .13F, .29F});
+        m.use(white_flood).box(loco, {-.40F, -.04F, .16F}, {-.37F, .04F, .22F});
+        s.lights.push_back({loco.at({-.52F, 0, .20F}), rgb(0xffe0a2) * 1.15F, 3.6F, .04F});
+        // Illuminated railway signal gantry with red + green aspect lamps!
+        const auto sig = siding.moved({1.65F, -.36F, 0});
+        m.use(pale).box(sig, {-.03F, -.03F, -.06F}, {.03F, .03F, .62F});
+        m.use(dark).box(sig, {-.06F, -.06F, .42F}, {.06F, .06F, .64F});
+        m.use(red_beacon).box(sig, {-.07F, -.04F, .54F}, {.07F, .04F, .60F});
+        m.use(green_beacon).box(sig, {-.07F, -.04F, .45F}, {.07F, .04F, .51F});
+        s.lights.push_back({sig.at({0, -.12F, .55F}), rgb(0x40f080) * .55F, 2.2F, .03F});
+        // High-mast rail-yard floodlight towers + illuminated yard shacks in visible pockets!
+        add_tower(p + uv(-1.35F, .35F), uv_yaw - .3F, rgb(0xffd698), 1.52F, true);
+        add_tower(uv(1.5F, -4.5F), uv_yaw + .4F, rgb(0xffcf88), 1.48F, true);
+        add_tower(uv(7.2F, -4.2F), uv_yaw - .4F, rgb(0xffd28c), 1.48F, true);
+        add_tower(uv(11.8F, 7.6F), uv_yaw - .5F, rgb(0xc8e4ff), 1.48F, true);
+        add_chalet(uv(-2.0F, 9.6F), uv_yaw + .10F, .94F);
+        add_chalet(uv(8.8F, -4.8F), uv_yaw - .18F, .96F);
     }
-    s.lights.push_back({f.at({0, -.52F, .48F}), rgb(spec.light) * .52F, 2.4F, .04F});
+    s.lights.push_back({f.at({0, -.58F, .56F}), rgb(spec.light) * .95F, 3.8F, .05F});
 }
 
 // Collision layers split a wall at the entrance and exit of a bridge.
@@ -733,36 +865,65 @@ template <int Index> void dress(Work &w) {
     }
 
     const auto light_road = [&](const Road &piece, float from, float to) {
+        const float plen = piece.path.length();
         for (float a = from; a < to; a += spec.spacing) {
             const auto mid = piece.path.at(a);
             const int far = to_uv(mid.left()).y >= 0.F ? 1 : -1;
             const float side = static_cast<float>(far);
-            // Skip sharp outer bends where bend_signs sit (prevents visual lamp-vs-chevron clash).
-            if (std::abs(mid.bend) > .32F && (mid.bend > 0.F ? -1 : 1) == far) continue;
-            const auto edge = piece.on(a, side * (piece.half(a, far) + .085F));
-            const auto foot = flat(edge);
-            if (land.gap(foot) < .045F || land.room(foot) < .58F ||
-                length(flat(mid.p - path.at(t.start).p)) < 1.35F ||
-                piece.level.at(a, piece.path.length()) > .5F ||
-                std::abs(land.at(foot) - edge.z) > .22F)
+            const bool on_bridge = piece.level.at(a, plen) > .5F;
+            // Skip sharp outer ground bends where bend_signs sit (prevents visual lamp-vs-chevron clash).
+            if (!on_bridge && std::abs(mid.bend) > .32F && (mid.bend > 0.F ? -1 : 1) == far)
                 continue;
+            const auto edge = piece.on(a, side * (piece.half(a, far) + (on_bridge ? .045F : .085F)));
+            const auto foot = flat(edge);
+            if (length(flat(mid.p - path.at(t.start).p)) < 1.30F) continue;
             if (branch) {
                 const auto &b = t.branches.front();
-                if (length(flat(mid.p - path.at(b.leaves).p)) < 2.8F ||
-                    length(flat(mid.p - path.at(b.returns).p)) < 2.8F)
+                if (length(flat(mid.p - path.at(b.leaves).p)) < 2.6F ||
+                    length(flat(mid.p - path.at(b.returns).p)) < 2.6F)
                     continue;
             }
+            if (on_bridge) {
+                // Mount sleek parapet highway lamp-posts on viaduct far edges (never pitch-black decks!).
+                if (land.room(foot) < .65F) continue;
+                const auto base = place(edge, mid.yaw() - side * pi * .5F);
+                m.use(steel).box(base, {-.042F, -.042F, -.08F}, {.042F, .042F, .05F});
+                lamp_post(w, edge, mid.yaw() - side * pi * .5F, dark, front_lamp, rgb(spec.light),
+                          1.28F, .58F, 4.4F);
+                const auto marker = mid.frame(-side * (piece.half(a, -far) + .012F));
+                m.use(guide_lamp).box(marker, {-.032F, -.018F, .055F}, {.032F, .018F, .065F});
+                continue;
+            }
+            if (land.gap(foot) < .045F || land.room(foot) < .58F ||
+                std::abs(land.at(foot) - edge.z) > .24F)
+                continue;
             const bool west = Index == 1 && to_uv(foot).x < -4.F;
             const auto base = place(edge, mid.yaw() - side * pi * .5F);
             m.use(steel).box(base, {-.055F, -.055F, -.25F}, {.055F, .055F, .055F});
             lamp_post(w, edge, mid.yaw() - side * pi * .5F, dark,
                       west ? harbor_lamp : front_lamp, rgb(west ? 0xffc580 : spec.light),
-                      1.20F, .64F, 4.1F);
+                      1.38F, .64F, 4.6F);
             const auto marker = mid.frame(-side * (piece.half(a, -far) + .012F));
             m.use(guide_lamp).box(marker, {-.034F, -.021F, .067F}, {.034F, .021F, .077F});
         }
     };
-    light_road(road, t.start + 1.5F, t.start + path.length() - 1.5F);
+    light_road(road, t.start + 1.4F, t.start + path.length() - 1.4F);
+    // Start-grid high-mast stadium floodlight towers flanking the starting straight.
+    {
+        const auto st = path.at(t.start);
+        const int far = to_uv(st.left()).y >= 0.F ? 1 : -1;
+        for (const float along : {-1.45F, 1.35F}) {
+            const float s_at = t.onto(t.start + along);
+            if (road.level.at(s_at, path.length()) > .5F) continue;
+            const P2 fp = flat(road.on(s_at, static_cast<float>(far) * (road.half(s_at, far) + .78F)));
+            if (land.gap(fp) > .55F && land.room(fp) > 1.55F &&
+                (Index != 1 || land.at(fp) > -.02F)) {
+                floodlight_tower(w, lift(fp, land.at(fp) - .02F),
+                                 st.yaw() - static_cast<float>(far) * pi * .5F, steel, front_lamp,
+                                 rgb(0xffe0b2), 1.42F, 1.65F, 5.4F, false);
+            }
+        }
+    }
     auto marks = Marks{.paint = rgb(0xf4e8c8), .board = rgb(0xe8ae38),
                        .centre = true, .wear = .18F, .glow = .14F, .sharp = .36F,
                        .skip = {{t.start - 2.1F, t.start + .25F}}};
@@ -819,49 +980,71 @@ template <int Index> void dress(Work &w) {
         mark(w, cut, dark, {.paint = rgb(0xf4e8c8), .centre = Index != 4, .wear = .20F,
                             .glow = .12F, .sharp = .58F, .skip = {{0.F, exit}, {end - entry, end}}});
     }
-    // Suppress chevrons on sheer bridge spans (prevents floating boards on Cutter Yard).
-    if constexpr (Index == 4) {
-        for (const auto &span : road.level.spans())
-            marks.skip.push_back({span.from - .4F, span.to + .4F});
-    }
     // Knotwork has continuous curvature: lower sharp threshold so its 3 main lobes get chevrons.
+    // (Elevated viaduct spans keep full centerline + edge markings; kit.cpp guide() skips bridge posts.)
     if constexpr (Index == 2) marks.sharp = .22F;
     mark(w, road, dark, marks);
     grid_marks(w, rail_accent, pale, dark, steel);
     paint_records(w);
 
-    landmark(w, land, Index, spec, rock_face, rail_accent, steel, dark, front_lamp, wood);
+    std::vector<P2> keep_clear;
+    landmark(w, land, Index, spec, rock_face, rail_accent, steel, dark, front_lamp, wood,
+             keep_clear);
 
-    // Two illuminated roadside billboards per night track (invented brands, gated by room).
+    // Two illuminated graphic roadside billboards per night track (varied themes, clear sightlines).
     struct NightBoard {
         float frac;
         const char *brand;
         const char *tag;
         int bg, stripe, ink;
+        AdTheme theme;
     };
-    static constexpr std::array<NightBoard, 2> nboards{{
-        {Index == 0 ? .42F : .24F, "VOLT", "NIGHT SERIES", 0x1a304c, 0x4aa4c4, 0xf2f4ec},
-        {.72F, "REDLINE", "TURBO OIL", 0x6e1e1c, 0xe0b640, 0xf4eee0},
+    static constexpr std::array<NightBoard, 6> ncatalog{{
+        {.24F, "ZAPPER", "IGNITION PRO", 0x173a6b, 0xeb7e24, 0xf4f4ec, AdTheme::spark},
+        {.72F, "BASSLINE", "CAR STEREO", 0x1d1f3e, 0x36b8c8, 0xf0f4f8, AdTheme::stereo},
+        {.24F, "FIZZO!", "ICE COLD", 0xb61e22, 0xf2d268, 0xf8f4e8, AdTheme::soda},
+        {.72F, "STOP-GT", "CARBON DISC", 0x252a32, 0xc82a22, 0xf0eee4, AdTheme::brakes},
+        {.24F, "OILCO 99", "SYNTHETIC GT", 0x8e1c1a, 0xe4be40, 0xf4f0e4, AdTheme::oil},
+        {.72F, "OCTANA", "100 SUPER", 0x1a2844, 0xd86220, 0xf4eee2, AdTheme::fuel},
     }};
-    for (const auto &nb : nboards) {
-        const float s_at = t.onto(t.start + t.lap() * nb.frac);
+    std::vector<P2> placed_boards;
+    for (int k = 0; k < 2; ++k) {
+        const auto &nb = ncatalog[static_cast<std::size_t>((Index * 2 + k) % 6)];
+        const float frac = k == 0 ? (Index == 0 ? .42F : Index == 4 ? .56F : .24F) : .72F;
+        const float s_at = t.onto(t.start + t.lap() * frac);
+        if (road.level.at(s_at, path.length()) > .5F) continue;
         const auto pl = path.at(s_at);
         const int far = to_uv(pl.left()).y >= 0.F ? 1 : -1;
         const P2 foot = flat(road.on(s_at, static_cast<float>(far) * (road.half(s_at, far) + .62F)));
-        if (land.gap(foot) > .45F && land.room(foot) > 1.05F &&
+        // Never tuck a billboard directly behind an elevated viaduct span.
+        bool near_deck = false;
+        for (const auto &sp : road.level.spans()) {
+            for (float ds = sp.from; ds <= sp.to; ds += 1.0F)
+                if (length(foot - flat(path.at(ds).p)) < 2.2F) near_deck = true;
+        }
+        if (!near_deck && land.gap(foot) > .48F && land.room(foot) > 1.05F &&
             length(foot - uv(spec.landmark.x, spec.landmark.y)) > 2.4F &&
             (Index != 1 || land.at(foot) > -.02F)) {
             billboard(w, lift(foot, land.at(foot) - .02F), nb.brand, nb.tag, rgb(nb.bg),
-                      rgb(nb.stripe), rgb(nb.ink), steel, .94F, .42F, .26F, uv_yaw + pi / 2, true);
+                      rgb(nb.stripe), rgb(nb.ink), steel, 1.04F, .46F, .26F, uv_yaw + pi / 2, true,
+                      nb.theme);
+            placed_boards.push_back(foot);
         }
     }
 
-    // Real-scale night pines, angular rocks, and scrub tufts (NO scattered containers in hills/water!).
+    // Real-scale night pines, angular rocks, and scrub tufts (clear of billboards & water!).
     scatter(
         w.random, 4800, {-extent + 1.F, -extent + 1.F}, {extent - 1.F, extent - 1.F}, .62F,
         [&](P2 p) {
             if (land.room(p) < .35F || length(p - uv(spec.landmark.x, spec.landmark.y)) < 1.35F)
                 return false;
+            for (const P2 c : keep_clear)
+                if (length(p - c) < 1.15F) return false;
+            for (const P2 b : placed_boards) {
+                if (length(p - b) < 1.25F) return false;
+                const P2 d = to_uv(p - b);
+                if (d.y < .35F && d.y > -2.1F && std::abs(d.x) < 1.25F) return false;
+            }
             if constexpr (Index == 1) {
                 if (land.at(p) < -.04F) return false; // strictly above harbor water level!
             }

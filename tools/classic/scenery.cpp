@@ -137,7 +137,7 @@ void place_landmark(Work &w, int n, const Land &land, P2 landmark, int post, int
     const int stucco = s.add(concrete(rgb(0xd8ccb4), 0.F));
     if (n == 1 || n == 4) {
         house(m, f, {.86F, .42F, .34F}, n == 1 ? brick_wall : timber_wall,
-              s.add(tiles(rgb(n == 1 ? 0x454143 : 0x7f2e22))), dark, pale, .38F, .04F);
+              s.add(tiles(rgb(n == 1 ? 0x454143 : 0x464a50))), dark, pale, .38F, .04F);
         if (n == 1) {
             // Timber barn doors with white bracing, ribbed silo, paddock vehicles and hay.
             m.use(wood).box(f.moved({0, -.22F, .012F}), {.26F, .024F, .28F});
@@ -159,20 +159,27 @@ void place_landmark(Work &w, int n, const Land &land, P2 landmark, int post, int
                 vehicle(m, land.frame(park, uv_yaw + .18F, 1.F, .01F), Vehicle::pickup, car_body,
                         cars);
         } else {
-            // Alpine timber lodge with porch, crates, and parked van.
-            m.use(pale);
-            for (float x : {-.30F, -.10F, .10F, .30F})
-                m.box(f.moved({x, -.22F, .22F}), {.11F, .034F, .016F});
-            m.use(wood);
-            for (float x : {-.38F, 0.F, .38F})
-                m.box(f.moved({x, -.27F, -.02F}), {.026F, .026F, .30F});
-            m.use(accent).box(f.moved({0, -.27F, .27F}), {.88F, .16F, .026F});
-            m.use(pale).box(f.moved({0, -.30F, .15F}), {.86F, .026F, .034F});
-            for (float x : {.58F, .78F}) {
-                const P2 cp = landmark + uv(x, -.14F);
-                if (land.gap(cp) > .35F && land.room(cp) > .25F)
-                    crate(m, land.frame(cp, uv_yaw + x, 1.F, .02F), .16F, wood, dark);
+            // Proper alpine timber lodge set cleanly back on a stone terrace clearing,
+            // with wooden front door, stacked firewood logs, crates, and a parked pickup.
+            m.use(dark).box(f, {-.50F, -.28F, -.12F}, {.50F, .26F, .01F});
+            m.use(wood).box(f.moved({0, -.22F, .01F}), {.11F, .024F, .21F});
+            m.use(pale).box(f.moved({0, -.232F, .22F}), {.14F, .028F, .018F});
+            for (float x : {-.26F, .26F}) {
+                m.use(pale).box(f.moved({x, -.22F, .12F}), {.12F, .024F, .11F});
+                m.use(dark).box(f.moved({x, -.228F, .12F}), {.09F, .022F, .085F});
             }
+            // Stacked cut firewood logs beside the chalet.
+            m.use(wood);
+            for (int row = 0; row < 2; ++row)
+                for (int c = 0; c < 3 - row; ++c) {
+                    const float lx = .54F + .075F * static_cast<float>(c) + .038F * static_cast<float>(row);
+                    const float lz = .04F + .062F * static_cast<float>(row);
+                    m.rod(f.at({lx, -.16F, lz}), f.at({lx, .16F, lz}), .034F, 7);
+                }
+            const P2 park = landmark + uv(-.95F, -.10F);
+            if (land.gap(park) > .55F && land.room(park) > .35F)
+                vehicle(m, land.frame(park, uv_yaw + .12F, 1.F, .01F), Vehicle::pickup, car_body,
+                        cars);
         }
     } else if (n == 3) {
         // Alpine checkpoint cabin, water barrel rack, and race flags beside the first viaduct.
@@ -300,7 +307,7 @@ void scenery(Work &w, int n) {
     constexpr Site sites[]{{80, 345, 1.25F},
                            {936, 164, 1.71F},
                            {1417, 343, 1.2F},
-                           {486, 788, 1.2F},
+                           {455, 788, 1.85F},
                            {785, 1302, 1.36F}};
     const auto site = sites[n - 1];
     const auto landmark = maps[n - 1].point(site.x, site.y) + uv(0, site.back);
@@ -418,15 +425,22 @@ void scenery(Work &w, int n) {
         }
     }
     // Fictional motorsport sponsor hoardings along the far wall by the grid
-    // (canonical Asphalt Duell A1 signature) plus a second backstretch run.
+    // (skipping any segment that would clip a roadside landmark building).
     const int side = n == 3 ? -1 : 1;
     Line3 panels_at_start;
     for (int i = -46; i <= 26; ++i) {
-        float a = t.start + .075F * static_cast<float>(side * i);
-        panels_at_start.points.push_back(
-            road.on(a, static_cast<float>(side) * (road.half(a, side) + .035F)));
+        const float a = t.start + .075F * static_cast<float>(side * i);
+        const V pt = road.on(a, static_cast<float>(side) * (road.half(a, side) + .035F));
+        if (length(flat(pt) - landmark) < 1.25F) {
+            if (panels_at_start.points.size() >= 10)
+                sponsor_hoarding(w, panels_at_start, .145F, .60F, false);
+            panels_at_start.points.clear();
+            continue;
+        }
+        panels_at_start.points.push_back(pt);
     }
-    sponsor_hoarding(w, panels_at_start, .145F, .60F, false);
+    if (panels_at_start.points.size() >= 10)
+        sponsor_hoarding(w, panels_at_start, .145F, .60F, false);
 
     // Second far-side hoarding run on a fast bend/straight mid-lap (if clear of view).
     {
@@ -488,34 +502,51 @@ void scenery(Work &w, int n) {
     place_landmark(w, n, land, landmark, post, dark, accent, pale, wood, gold, leaf);
 
     const auto start = flat(path.at(t.start).p);
-    const auto free = [&](P2 p, float gap, float height) {
-        const float away = land.gap(p);
-        return length(p - start - uv(0, -1.65F)) > .49F && length(p - start) > .42F && away > gap &&
-               away < 3.5F && length(p - landmark) > 1.1F && land.room(p) > height;
-    };
-    // Freestanding roadside billboards behind straights and corners (invented brands).
+    // Freestanding graphic roadside billboards behind straights and corners.
     struct BoardSpec {
         float frac;
         const char *brand;
         const char *tag;
         int bg, stripe, ink;
+        AdTheme theme;
     };
-    static constexpr std::array<BoardSpec, 3> boards{{
-        {.14F, "TURBO-X", "RACING OIL", 0x9b1f1c, 0xe4c248, 0xf2eee0},
-        {.46F, "APEX GRIP", "TYRES", 0x1b2d4a, 0xd85c24, 0xf0ece0},
-        {.78F, "KRONO", "MOTOR FUEL", 0x1e4a30, 0xe2cc52, 0xf2eee2},
+    static constexpr std::array<BoardSpec, 6> catalog{{
+        {.14F, "OILCO 99", "SYNTHETIC GT", 0x8e1c1a, 0xe4be40, 0xf4f0e4, AdTheme::oil},
+        {.46F, "GRIPPA", "SLICK TIRES", 0x1a2638, 0xe6be32, 0xf2f0e4, AdTheme::tires},
+        {.78F, "FIZZO!", "ICE COLD", 0xb61e22, 0xf2d268, 0xf8f4e8, AdTheme::soda},
+        {.14F, "KRONOMAT", "RACE TIMING", 0x17442c, 0xdcb848, 0xf2eee0, AdTheme::chrono},
+        {.46F, "OCTANA", "100 SUPER", 0x1a2844, 0xd86220, 0xf4eee2, AdTheme::fuel},
+        {.78F, "ZAPPER", "IGNITION PRO", 0x173a6b, 0xeb7e24, 0xf4f4ec, AdTheme::spark},
     }};
-    for (const auto &b : boards) {
-        const float s_at = t.onto(t.start + t.lap() * b.frac);
+    std::vector<P2> placed_boards;
+    for (int k = 0; k < 3; ++k) {
+        const auto &b = catalog[static_cast<std::size_t>((n + k) % 6)];
+        const float frac = k == 0 ? .14F : k == 1 ? .46F : .78F;
+        const float s_at = t.onto(t.start + t.lap() * frac);
         const auto pl = path.at(s_at);
         const int far = to_uv(pl.left()).y >= 0.F ? 1 : -1;
         const P2 foot = flat(road.on(s_at, static_cast<float>(far) * (road.half(s_at, far) + .58F)));
         if (land.gap(foot) > .45F && land.room(foot) > 1.05F && length(foot - landmark) > 2.2F &&
             length(foot - start) > 1.4F) {
             billboard(w, lift(foot, land.at(foot) - .02F), b.brand, b.tag, rgb(b.bg), rgb(b.stripe),
-                      rgb(b.ink), post, .96F, .42F, .26F, uv_yaw + pi / 2, blue);
+                      rgb(b.ink), post, 1.04F, .46F, .26F, uv_yaw + pi / 2, blue, b.theme);
+            placed_boards.push_back(foot);
         }
     }
+    const auto free = [&](P2 p, float gap, float height) {
+        const float away = land.gap(p);
+        if (length(p - start - uv(0, -1.65F)) <= .49F || length(p - start) <= .42F ||
+            away <= gap || away >= 3.5F || length(p - landmark) <= 1.1F ||
+            land.room(p) <= height)
+            return false;
+        // Keep billboard footprints and camera-side foreground sightlines clear of trees/rocks.
+        for (const P2 b : placed_boards) {
+            if (length(p - b) < 1.25F) return false;
+            const P2 d = to_uv(p - b);
+            if (d.y < .35F && d.y > -2.1F && std::abs(d.x) < 1.25F) return false;
+        }
+        return true;
+    };
 
     // The orchard follows the field rows at real tree scale.
     if (n == 1) {
