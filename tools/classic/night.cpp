@@ -36,7 +36,7 @@ struct Night {
 
 constexpr Night nights[]{
     {{5.6F, 16.2F}, 0x3b3d4a, 0x6f6978, 0xb8522a, 0xffcc88, 2.05F},  // 06 Cable Pass
-    {{1.8F, 12.6F}, 0x323d46, 0x6a6e74, 0x346f84, 0xa8d8f8, 2.05F},  // 07 Tidal Gates
+    {{1.8F, 15.6F}, 0x323d46, 0x6a6e74, 0x346f84, 0xa8d8f8, 2.05F},  // 07 Tidal Gates
     {{-2.2F, 1.6F}, 0x514338, 0x8a7864, 0xb68632, 0xffc66e, 2.15F},  // 08 Knotwork
     {{5.0F, 12.2F}, 0x2a3b34, 0x5c646c, 0x4b7f72, 0xc2e4df, 2.15F},  // 09 Timber Crest
     {{-10.4F, 2.1F}, 0x3d3c48, 0x696b78, 0x9e3a3e, 0xffdca8, 2.10F}, // 10 Cutter Yard
@@ -337,6 +337,18 @@ void grid_marks(Work &w, int rail, int pale, int dark, int post) {
     }
 }
 
+// Verify an entire rectangular structure footprint (center, mid-edges, and all 4 corners)
+// stays cleanly clear of every road/kerb and within camera sightline room.
+bool footprint_clear(const Land &land, const Frame &f, float hx, float hy, float top_z,
+                     float margin) {
+    for (const float x : {-hx, 0.F, hx})
+        for (const float y : {-hy, 0.F, hy}) {
+            const P2 q = flat(f.at({x, y, 0.F}));
+            if (land.gap(q) < margin || land.room(q) < top_z) return false;
+        }
+    return true;
+}
+
 void landmark(Work &w, const Land &land, int index, const Night &spec, int wall, int roof, int pale,
               int dark, int /*glow*/, int wood, std::vector<P2> &keep_clear) {
     auto &m = w.mesh();
@@ -351,8 +363,8 @@ void landmark(Work &w, const Land &land, int index, const Night &spec, int wall,
     const int green_beacon = lit(w, 0x2ce86c, 4.2F);
     const int white_flood = lit(w, 0xfff0d4, 4.2F);
     const auto add_chalet = [&](P2 cp, float yaw, float scale = 1.F) {
-        if (land.gap(cp) < .82F || land.room(cp) < .78F) return;
         const auto cf = land.frame(cp, yaw, 1.F, .04F);
+        if (!footprint_clear(land, cf, .42F * scale, .32F * scale, .65F * scale, .55F)) return;
         house(m, cf, {.68F * scale, .42F * scale, .34F * scale}, wood, roof, warm_win, pale,
               .24F * scale, .035F);
         s.lights.push_back(
@@ -360,19 +372,30 @@ void landmark(Work &w, const Land &land, int index, const Night &spec, int wall,
         keep_clear.push_back(cp);
     };
     const auto add_tower = [&](P2 tp, float yaw, V col, float h = 1.48F, bool beacon = true) {
-        if (land.gap(tp) < .62F || land.room(tp) < h + .18F) return;
+        const auto tf = land.frame(tp, yaw, 1.F, .02F);
+        if (!footprint_clear(land, tf, .22F, .22F, h + .18F, .48F)) return;
         floodlight_tower(w, lift(tp, land.at(tp) - .02F), yaw, pale, white_flood, col, h, 1.75F,
                          5.8F, beacon);
         keep_clear.push_back(tp);
     };
+    // Required full-footprint half-extents for each track's primary landmark so no slab/building
+    // corner can ever encroach on a road kerb or guard-rail.
+    const float lm_hx = index == 1 ? 1.32F : index == 3 ? 1.25F : .95F;
+    const float lm_hy = index == 1 ? .72F : .55F;
+    const float lm_top = index == 1 ? 1.05F : .65F;
     P2 p = uv(spec.landmark.x, spec.landmark.y);
     const P2 origin = p;
-    for (const P2 shift : {P2{0, 0}, P2{0, 1.F}, P2{1.F, 1.F}, P2{-1.F, 1.F},
-                           P2{0, 2.F}, P2{-1.F, 2.F}}) {
+    bool placed = false;
+    for (const P2 shift : {P2{0, 0}, P2{0, .8F}, P2{0, 1.6F}, P2{0, 2.4F},
+                           P2{1.F, 1.F}, P2{-1.F, 1.F}, P2{0, 3.2F}, P2{-1.F, 2.F}}) {
         p = origin + uv(shift.x, shift.y);
-        if (land.gap(p) > 1.05F && land.room(p) > .55F) break;
+        const auto cand = land.frame(p, uv_yaw, 1.F, .04F);
+        if (footprint_clear(land, cand, lm_hx, lm_hy, lm_top, .55F)) {
+            placed = true;
+            break;
+        }
     }
-    if (land.gap(p) < 1.05F || land.room(p) < .55F) return;
+    if (!placed) return;
     const auto f = land.frame(p, uv_yaw, 1.F, .04F);
     if (index == 0) {
         // Cable Pass summit lift station + lit cableway pylons, gondola cabin & hillside chalets.
@@ -933,49 +956,51 @@ template <int Index> void dress(Work &w) {
     }
     for (const auto &b : t.branches) {
         const auto &cut = t.roads.at(b.road);
-        const auto approach = path.at(b.leaves - 1.65F);
-        const float lane = approach.width * .23F;
-        const auto arrow = [&](float side, P2 target) {
-            const auto heading = unit(mix(approach.way, target, .55F));
+        const auto paint_arrow = [&](const Road &on_road_, float s_at, float side, P2 target) {
+            const auto base = on_road_.path.at(s_at);
+            const auto heading = unit(mix(base.way, target, .50F));
             const auto vertex = [&](float x, float y) {
                 const auto offset = heading * x + left_of(heading) * y;
-                return road.on(approach.s + dot(offset, approach.way),
-                               side + dot(offset, approach.left()), .006F);
+                return on_road_.on(s_at + dot(offset, base.way),
+                                   side + dot(offset, base.left()), .0055F);
             };
             m.use(pale);
-            m.flat({vertex(-.21F,-.02F), vertex(.055F,-.02F),
-                    vertex(.055F,.02F), vertex(-.21F,.02F)});
-            m.flat({vertex(.04F,-.085F), vertex(.22F,0.F), vertex(.04F,.085F)});
+            m.flat({vertex(-.22F, -.022F), vertex(.06F, -.022F),
+                    vertex(.06F, .022F), vertex(-.22F, .022F)});
+            m.flat({vertex(.045F, -.088F), vertex(.23F, 0.F), vertex(.045F, .088F)});
         };
-        arrow(-lane, path.at(b.leaves + 1.8F).way);
-        arrow(lane, cut.path.at(1.8F).way);
-        // Painted split gore chevron stripes at the fork crotch so the asphalt triangle reads cleanly.
-        const auto gore = path.at(b.leaves + .95F);
-        const auto cut_g = cut.path.at(.95F);
-        const V mid_gore = (gore.p + cut_g.p) * .5F;
-        const P2 gore_way = unit(gore.way + cut_g.way);
-        const Frame gf = place(mid_gore + V{0, 0, .006F}, std::atan2(gore_way.y, gore_way.x));
-        m.use(pale);
-        for (int k = 0; k < 3; ++k) {
-            const float x0 = -.28F + .22F * static_cast<float>(k);
-            const float hw = .10F + .08F * static_cast<float>(k);
-            m.flat({gf.at({x0, -hw, 0}), gf.at({x0 + .06F, -hw, 0}),
-                    gf.at({x0 + .14F, 0, 0}), gf.at({x0 + .08F, 0, 0})});
-            m.flat({gf.at({x0 + .08F, 0, 0}), gf.at({x0 + .14F, 0, 0}),
-                    gf.at({x0 + .06F, hw, 0}), gf.at({x0, hw, 0})});
-        }
+        // 1. FORK (split): paired diverging arrows on the approach + clean chevron sign on the nose.
+        const auto approach = path.at(b.leaves - 1.60F);
+        const float lane = approach.width * .24F;
+        paint_arrow(road, b.leaves - 1.60F, -lane, path.at(b.leaves + 1.8F).way);
+        paint_arrow(road, b.leaves - 1.60F, lane, cut.path.at(1.8F).way);
+
+        // 2. MERGE (rejoin): incoming merge arrows on BOTH branches + confirmation arrows on exit
+        // so drivers arriving from either side immediately read the continuation direction.
+        const float end = cut.path.length();
+        const P2 merge_exit = path.at(b.returns + 1.6F).way;
+        const float m_road_s = b.returns - 1.75F;
+        const float m_cut_s = end - 1.75F;
+        paint_arrow(road, m_road_s, 0.F, merge_exit);
+        paint_arrow(cut, m_cut_s, 0.F, merge_exit);
+        // Confirmation pair just past the merge apex on the reunited straight.
+        const auto post_merge = path.at(b.returns + .85F);
+        const float pm_lane = post_merge.width * .22F;
+        paint_arrow(road, b.returns + .85F, -pm_lane, path.at(b.returns + 2.2F).way);
+        paint_arrow(road, b.returns + .85F, pm_lane, path.at(b.returns + 2.2F).way);
+
         const auto clear_length = [](const Road &piece, const Road &other, float start, float sign) {
             for (float d = 0.F; d < 8.F; d += .1F) {
                 const auto p = piece.path.at(start + d * sign);
-                if (inside_edge(pavement(other, p.p)) < -.25F) return d + .35F;
+                if (inside_edge(pavement(other, p.p)) < -.25F) return d + .20F;
             }
             return 8.F;
         };
-        const float end = cut.path.length();
         const float exit = clear_length(cut, road, 0.F, 1.F);
-        const float entry = clear_length(cut, road, end, -1.F);
-        marks.skip.push_back({b.leaves - 1.25F, b.leaves + clear_length(road, cut, b.leaves, 1.F)});
-        marks.skip.push_back({b.returns - clear_length(road, cut, b.returns, -1.F), b.returns + .8F});
+        const float entry = std::max(clear_length(cut, road, end, -1.F), 2.15F);
+        const float road_in = std::max(clear_length(road, cut, b.returns, -1.F), 2.15F);
+        marks.skip.push_back({b.leaves - 1.15F, b.leaves + clear_length(road, cut, b.leaves, 1.F)});
+        marks.skip.push_back({b.returns - road_in, b.returns + 1.25F});
         light_road(cut, exit + .8F, end - entry - .8F);
         mark(w, cut, dark, {.paint = rgb(0xf4e8c8), .centre = Index != 4, .wear = .20F,
                             .glow = .12F, .sharp = .58F, .skip = {{0.F, exit}, {end - entry, end}}});
