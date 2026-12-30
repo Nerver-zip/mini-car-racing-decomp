@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mcr/hd/art_file.hpp"
+#include "mcr/hd/lighting.hpp"
 #include "mcr/render/gl_api.hpp"
 
 #include <array>
@@ -36,6 +37,8 @@ struct ImageData {
 
 struct Vertex {
     float pos[2], uv[2], color[4], map[2], extra[2];
+    float world[3]{};
+    float normal[3]{};
 };
 
 enum class Paint : int {
@@ -49,7 +52,8 @@ enum class Paint : int {
     plain,   // premultiplied colour
     route,   // course preview line, moment and direction in `extra`
     part,    // sprite that reads only `map` to `extra` of its picture
-    blur     // soft enlargement of a tiny picture
+    blur,    // soft enlargement of a tiny picture
+    glow     // additive headlight lens / beam halo, clipped by course mask
 };
 
 // Which level of the course hides a pixel: 0 is never hidden.
@@ -87,6 +91,9 @@ class Painter {
     void clear(Color color);
     // The course whose layers hide what is drawn, in absolute course pixels.
     void mask(const Image *mask);
+    // Optional dynamic lighting UBO and companion 3D surface G-buffer textures.
+    void lighting(const GpuLightingBlock &block);
+    void gbuffer(const Image *geom, const Image *albedo);
 
     void draw(Paint paint, const Image *image, std::span<const Vertex> triangles,
               Layer layer = Layer::open);
@@ -129,9 +136,9 @@ class Painter {
     };
     [[nodiscard]] int filter_for(Paint paint, const Image *image) const noexcept;
 
-    GLuint program_{}, arrays_{}, buffer_{};
+    GLuint program_{}, arrays_{}, buffer_{}, light_ubo_{};
     GLint u_view_{}, u_mask_rect_{}, u_mode_{}, u_filter_{}, u_layer_{}, u_soft_{};
-    Image white_, mask_;
+    Image white_, mask_, gbuf_geom_, gbuf_albedo_;
     View view_{};
     Batch batch_{};
     std::vector<Vertex> vertices_;

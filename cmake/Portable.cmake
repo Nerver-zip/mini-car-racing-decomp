@@ -215,6 +215,7 @@ add_library(mcr_hd_art STATIC
   src/hd/art_file.cpp
   src/hd/tape.cpp
   src/hd/course_art.cpp
+  src/hd/lighting.cpp
   src/hd/jpeg_reader.cpp
   src/hd/jpeg_writer.cpp
 )
