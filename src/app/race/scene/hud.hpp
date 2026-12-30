@@ -62,6 +62,7 @@ struct HudState {
     // raster pass before the HUD.
     render::VehicleIndicator indicator;
     std::optional<formats::CourseMinimapMask> minimap;
+    formats::MinimapInk minimap_ink;
     // Original HUD digit sprites (DAT resources 198..207 large, 208..217 small).
     std::array<std::optional<formats::HudSprite>, 10> big_digits;
     std::array<std::optional<formats::HudSprite>, 10> small_digits;

@@ -197,18 +197,21 @@ void put_grid(Bytes &out, int dim, float extent, std::size_t items, const Bounds
 
 constexpr int map_size = 155;
 constexpr float stroke_radius = 1.85F;
+// How far a route may reach from the centre. The drawings of the 35 original
+// courses are 69 to 138 pixels on their longer side, and 106 in the median.
+constexpr double route_reach = 50.0;
 
 float map_scale(const Track &track) {
     if (!track.route_minimap) return 77.5F / track.extent;
 
-    // Fit the projected road including shoulders, with room for the stroke and car dot.
+    // Fit the projected road including shoulders.
     double reach = 1.0;
     for (const auto &v : track.vertices) {
         const auto p = mcr::formats::course_minimap_position(v.x, v.y, 1.0);
         constexpr auto origin = mcr::formats::course_minimap_origin;
         reach = std::max({reach, std::abs(p.x - origin), std::abs(p.y - origin)});
     }
-    return static_cast<float>((mcr::formats::course_minimap_origin - 6.0) / reach);
+    return static_cast<float>(route_reach / reach);
 }
 
 void stroke_route(const Path &path, float scale, std::vector<float> &cover) {

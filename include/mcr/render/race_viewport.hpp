@@ -1,8 +1,11 @@
 #pragma once
 
+#include "mcr/formats/asphalt_duell_minimap.hpp"
+
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <vector>
@@ -42,9 +45,13 @@ struct RaceHudLayout {
 
 [[nodiscard]] constexpr RaceHudLayout race_hud_layout(const NativeRaceViewport &view,
                                                        long map_side,
-                                                       bool authored_trial = false) noexcept {
+                                                       std::optional<formats::MinimapInk> authored =
+                                                           std::nullopt) noexcept {
     if (view.count <= 1) {
-        if (authored_trial) return {.map_x = 9, .map_y = 44, .inset_map = true};
+        // The drawing of an authored map starts below the lap counter, which
+        // ends at row 36, and in line with its label.
+        if (authored)
+            return {.map_x = 12 - authored->left, .map_y = 42 - authored->top, .inset_map = true};
         return {};
     }
     const bool compact = view.count >= 3;

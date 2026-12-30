@@ -370,7 +370,7 @@ int main() {
         std::vector<std::uint16_t> frame(640U * 480U, 0U);
         TimeTrialHudSprites sprites;
         sprites.big_digits[2] = solid(25U, 38U);
-        const auto layout = race_hud_layout({}, 155, true);
+        const auto layout = race_hud_layout({}, 155, mcr::formats::MinimapInk{});
         mcr::formats::CourseMinimapMask map{155, 155, std::vector<std::uint8_t>(155 * 155, 8)};
         TimeTrialHudState state;
         state.lap = 2;
@@ -379,10 +379,14 @@ int main() {
         state.marker = {30, -12};
         const auto at = [&](std::size_t x, std::size_t y) { return frame[y * 640U + x]; };
         draw_time_trial_hud(frame, 640U, 480U, sprites, state, &map, layout);
-        CHECK(at(41, 34) == 0xffffU && at(41, 40) == 0U && at(41, 44) == 0xffffU);
+        CHECK(at(41, 34) == 0xffffU && at(41, 40) == 0U && at(41, 42) == 0xffffU);
         state.marker = mcr::formats::authored_course_minimap_marker(0, 0, 5.F);
         draw_time_trial_hud(frame, 640U, 480U, sprites, state, &map, layout);
-        CHECK(at(9 + 75, 44 + 75) == hud_rgb565(255 * 6 / 8, 0, 0));
+        CHECK(at(12 + 75, 42 + 75) == hud_rgb565(255 * 6 / 8, 0, 0));
+        // A small drawing in the middle of its map starts at the same place.
+        const auto small = race_hud_layout({}, 155, mcr::formats::MinimapInk{30, 25});
+        CHECK(small.map_x + 30 == layout.map_x && small.map_y + 25 == layout.map_y);
+        CHECK(small.inset_map && !race_hud_layout({}, 155).inset_map);
     }
 
     // Wrong-way message uses the original banner, centred, and yields to

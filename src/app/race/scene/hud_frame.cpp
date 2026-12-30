@@ -64,7 +64,7 @@ template <class Canvas> void HudFrame::compose(Canvas &canvas) const {
         viewport.value_or(render::NativeRaceViewport{0, 0, 640, 460, 20, 460, 0, 1});
     const auto layout =
         render::race_hud_layout(active_view, hud.minimap ? hud.minimap->height : 0,
-                                authored_trial);
+                                authored_map ? std::optional(hud.minimap_ink) : std::nullopt);
     render::draw_time_trial_hud(canvas, width, height, sprites, state,
                                 !split && hud.minimap ? &*hud.minimap : nullptr, layout);
     if (versus) {

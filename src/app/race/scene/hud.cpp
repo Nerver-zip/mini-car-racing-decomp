@@ -129,6 +129,7 @@ void load_race_minimap(DriveScene &drive) {
         hud.minimap =
             formats::decode_course_minimap_mask(viewer.course.payload.minimap_rle_bytes());
         if (hud.minimap != std::nullopt) {
+            hud.minimap_ink = formats::course_minimap_ink(*hud.minimap);
             if (const char *mask_path = std::getenv("MCR_DEBUG_MINIMAP_MASK")) {
                 std::ofstream out(mask_path, std::ios::binary);
                 if (out) {
@@ -155,8 +156,8 @@ HudFrame make_hud_frame(DriveScene &drive, const simulation::OriginalVehicleStat
         draw_hud.tag_font = &viewer.dialogs->font;
         draw_hud.local_name = viewer.frontend_record->local_names.at(draw_hud.viewport->index);
     }
-    draw_hud.authored_trial = viewer.options.time_trial && viewer.options.course_file &&
-                              !viewer.options.frontend_session;
+    draw_hud.authored_map = viewer.options.course_file && !viewer.options.frontend_session &&
+                            (!draw_hud.viewport || draw_hud.viewport->count <= 1);
     auto &hud_state = draw_hud.state;
     hud_state.lap = hud.lap;
     hud_state.lap_visible = !viewer.options.sandbox_course;
@@ -190,7 +191,7 @@ HudFrame make_hud_frame(DriveScene &drive, const simulation::OriginalVehicleStat
     if (const char *forced_health = std::getenv("MCR_DEBUG_FORCE_HEALTH")) {
         hud_state.health = std::atoi(forced_health); // QA aid only
     }
-    const auto project_marker = draw_hud.authored_trial
+    const auto project_marker = draw_hud.authored_map
                                     ? formats::authored_course_minimap_marker
                                     : formats::course_minimap_marker_pixel;
     const auto marker = project_marker(active_state.pos_x, active_state.pos_y,
@@ -236,9 +237,8 @@ HudFrame make_hud_frame(DriveScene &drive, const simulation::OriginalVehicleStat
                     : i == drive.viewport_subject_row
                         ? viewer.vehicle
                         : fleet.scenes.at(fleet.scene_for_driver.at(i));
-                const auto marker = formats::course_minimap_marker_pixel(
-                    driver.pos_x, driver.pos_y,
-                    viewer.course.payload.minimap_world_scale());
+                const auto marker = project_marker(driver.pos_x, driver.pos_y,
+                                                   viewer.course.payload.minimap_world_scale());
                 draw_hud.markers.push_back({marker, model.mesh.minimap_rgb});
             }
         }

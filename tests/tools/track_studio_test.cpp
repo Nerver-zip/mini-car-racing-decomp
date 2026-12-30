@@ -335,7 +335,8 @@ void eight() {
     const auto route_mask = mcr::formats::decode_course_minimap_mask(route_view.minimap_rle_bytes());
     check(route_mask.has_value(), "the route minimap decodes");
     if (route_mask) {
-        bool on_line = true, clear_border = true;
+        bool on_line = true;
+        long nearest = 155;
         const auto at = [&](long x, long y) {
             return route_mask->pixels[static_cast<std::size_t>(y * 155 + x)];
         };
@@ -346,12 +347,12 @@ void eight() {
             const long x = dot.x + 2, y = dot.y + 2;
             on_line &= x >= 0 && x < 155 && y >= 0 && y < 155 && at(x, y) == 8;
         }
-        for (long i = 0; i < 155; ++i)
-            for (long margin = 0; margin < 3; ++margin)
-                clear_border &= at(i, margin) == 0 && at(i, 154 - margin) == 0 &&
-                                at(margin, i) == 0 && at(154 - margin, i) == 0;
+        for (long y = 0; y < 155; ++y)
+            for (long x = 0; x < 155; ++x)
+                if (at(x, y) != 0) nearest = std::min({nearest, x, y, 154 - x, 154 - y});
         check(on_line, "the car dot tracks the drawn route through the full lap");
-        check(clear_border, "the route fits inside a clear border with no padding specks");
+        check(nearest >= 22 && nearest <= 34,
+              "the route is as large as an original map, with no padding specks");
     }
     track.route_minimap = false;
     large_pages(bytes, coverage);

@@ -1,5 +1,6 @@
 #include "mcr/formats/asphalt_duell_minimap.hpp"
 
+#include <algorithm>
 #include <cstring>
 
 namespace mcr::formats {
@@ -60,6 +61,17 @@ std::optional<CourseMinimapMask> decode_course_minimap_mask(
         }
     }
     return mask;
+}
+
+MinimapInk course_minimap_ink(const CourseMinimapMask &mask) noexcept {
+    std::size_t left = mask.width, top = mask.height;
+    for (std::size_t i = 0; i < mask.pixels.size(); ++i) {
+        if (mask.pixels[i] == 0U) continue;
+        left = std::min(left, i % mask.width);
+        top = std::min(top, i / mask.width);
+    }
+    if (left == mask.width) return {};
+    return {static_cast<long>(left), static_cast<long>(top)};
 }
 
 } // namespace mcr::formats
