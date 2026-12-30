@@ -244,14 +244,14 @@ float shadowMarch(vec3 lightPos, vec3 lightDir, vec3 surfPos, float level, float
         vec2 qMap = worldToMap(q);
         float zSurf = sampleHeightAtMap(qMap);
         float excess = zSurf - q.z;
-        if (excess > 0.09) {
+        if (excess > 0.05) {
             // An elevated overpass deck or overhead gantry/lamp mast hovers far above
             // the ground ray: let ground-layer headlights travel cleanly underneath it.
             if (lightLayer < 0.5 && (excess > 0.62 || (excess > 0.40 && maskFast(qMap).r > 0.5))) {
                 covered = true;
                 continue;
             }
-            vis *= clamp(1.0 - smoothstep(0.09, 0.28, excess), 0.0, 1.0);
+            vis *= clamp(1.0 - smoothstep(0.05, 0.14, excess), 0.0, 1.0);
             if (vis < 0.02) return 0.0;
         }
     }

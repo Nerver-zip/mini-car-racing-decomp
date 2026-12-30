@@ -105,7 +105,7 @@ to export `<track_id>.gbuf`:
     overpass decks (`mask.r > 0.5` and `P.z > light.z + 0.32`), and bridge-layer (`layer == 1`)
     lights are rejected on lower roads beneath viaducts (`P.z < light.z - 0.36`).
   - **Heightfield raymarch occlusion (`shadowMarch`)**: spotlights walk the G-buffer
-    heightfield in steps of 0.12 units, so walls, barriers and cliffs (`0.09 < excess <= 0.62`)
+    heightfield in steps of 0.12 units, so walls, barriers and cliffs (`0.05 < excess <= 0.62`)
     stop light at every quality. The quality only limits the number of steps: 16, 20 and 24
     (low, medium, high) keep that step up to 1.9, 2.4 and 2.9 units from the lamp. Beyond it
     the steps grow and a thin wall can be missed. Surfaces more than 0.62 above the ray count
