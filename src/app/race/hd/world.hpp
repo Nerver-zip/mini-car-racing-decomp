@@ -4,6 +4,7 @@
 #include "race/scene/drive.hpp"
 
 #include "mcr/hd/art_store.hpp"
+#include "mcr/hd/lighting.hpp"
 
 #include <array>
 #include <cstdint>
@@ -63,10 +64,20 @@ class RaceWorld {
     [[nodiscard]] std::optional<std::int32_t> depth_of(const Position &p) const;
     [[nodiscard]] Position body_of(const simulation::OriginalVehicleState &state) const;
 
+    struct LampVisual {
+        std::array<Position, 2> head_pos{};
+        std::array<Position, 2> head_dir{};
+        std::array<Position, 2> tail_pos{};
+        std::array<float, 3> head_color{1.0F, 0.94F, 0.82F};
+        float head_intensity{1.0F};
+        bool braking{};
+        hd::Layer layer{};
+    };
     struct Car {
         CarModel model;
         std::optional<std::array<hd::Point, 4>> shadow;
         hd::Layer layer{};
+        std::optional<LampVisual> lamps;
     };
     [[nodiscard]] std::optional<Car> prepare(const LoadedVehicle &vehicle,
                                              const simulation::OriginalVehicleState &state,
@@ -74,6 +85,12 @@ class RaceWorld {
                                              const Position &anchor);
     [[nodiscard]] bool hidden(const Model &model) const;
     void draw_arrow(const Model *subject);
+    void setup_lighting(const hd::Painter::View &view, bool destroyed, bool grid, std::size_t row);
+    void add_vehicle_lights(const LoadedVehicle &vehicle,
+                            const simulation::OriginalVehicleState &state, const Position &anchor,
+                            int priority, std::vector<hd::DynamicLightInput> &out,
+                            std::optional<LampVisual> *visual = nullptr) const;
+    void draw_lamp_visual(const LampVisual &visual);
 
     void sprite(const Effect &effect);
     void shadow(const std::array<hd::Point, 4> &corners, hd::Layer layer);
@@ -108,6 +125,11 @@ class RaceWorld {
     std::array<std::optional<DestructionRenderMesh>, 7> projectiles_; // by weapon
     std::deque<Skid> skids_;
     std::uint32_t skid_random_{0x2545F491U};
+    std::optional<hd::TrackLighting> lighting_;
+    hd::Image gbuf_geom_, gbuf_albedo_;
+    std::array<float, 4> gbuf_rect_{};
+    float gbuf_z_min_{-1.5F}, gbuf_z_max_{3.0F};
+    bool has_gbuf_{};
 
     // Only while draw() runs.
     const Shot *shot_{};

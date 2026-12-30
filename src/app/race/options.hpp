@@ -2,6 +2,7 @@
 
 #include "mcr/app/game_data.hpp"
 #include "mcr/app/enhancements.hpp"
+#include "mcr/hd/lighting.hpp"
 #include "mcr/render/presentation.hpp"
 #include "mcr/render/sample_grid.hpp"
 #include "mcr/simulation/time_trial_session.hpp"
@@ -48,6 +49,11 @@ struct Options {
     // initial_course, from experimental_course_base on.
     std::optional<std::filesystem::path> course_file;
     std::filesystem::path course_art; // its enhanced pictures, if there are any
+    std::optional<std::filesystem::path> lighting_file; // optional .lighting.json override
+    bool disable_lighting{};
+    hd::LightingQuality lighting_quality{hd::LightingQuality::high};
+    std::size_t versus_cpu_count{}; // optional CLI CPU opponents for --drive (0 = solo)
+    std::uint32_t versus_cpu_seed{1U};
     std::vector<simulation::RouteSeam> seams; // of that course
     std::string track_id;
     std::string track_name;

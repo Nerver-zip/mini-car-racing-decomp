@@ -1,5 +1,8 @@
 #include "mcr/app/native_race_viewer.hpp"
 #include "mcr/app/lan_drive.hpp"
+#include "mcr/app/race_session.hpp"
+#include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
+#include "mcr/simulation/versus_roster.hpp"
 
 #include "race/options.hpp"
 #include "race/scene/drive.hpp"
@@ -7,12 +10,49 @@
 
 #include <exception>
 #include <iostream>
+#include <optional>
 
 namespace mcr::app {
 namespace {
 
+FrontendRaceRecord make_cli_versus_record(const race::Options &options) {
+    FrontendRaceRecord record;
+    VehicleLoadout loadout;
+    loadout.model = static_cast<std::uint8_t>(options.initial_model);
+    loadout.motor = 2U;
+    loadout.tires = 2U;
+    loadout.armor = 2U;
+    record.fun_loadout = loadout;
+    constexpr std::uint32_t cli_money = 40000U;
+    auto roster = simulation::make_versus_roster(
+        static_cast<std::uint8_t>(options.versus_cpu_count), cli_money, options.versus_cpu_seed);
+    for (auto &cpu : roster.computers) {
+        cpu.paint_variant = simulation::versus_cpu_paint(
+            cpu.participant_slot, static_cast<std::uint8_t>(options.initial_variant));
+        cpu.vehicle_resource_id = static_cast<std::uint32_t>(
+            formats::asphalt_duell_vehicle_model_resource_id(
+                cpu.model_index, static_cast<std::int32_t>(cpu.paint_variant))
+                .value());
+    }
+    const auto rng = roster.final_rng_state;
+    record.versus = VersusSettings{
+        simulation::CpuDifficulty::medium,
+        static_cast<std::uint8_t>(std::clamp<std::size_t>(options.time_trial_laps, 1U, 10U)),
+        cli_money,
+        options.versus_cpu_seed,
+        std::move(roster),
+        rng,
+    };
+    return record;
+}
+
 int run(const race::Options &options, FrontendRaceRecord *record, SDL_Window *window,
         ReviewSession *review = nullptr, race::ReviewFrameWriter *review_writer = nullptr) {
+    std::optional<FrontendRaceRecord> cli_versus;
+    if (!record && options.drive_mode && options.versus_cpu_count > 0U) {
+        cli_versus = make_cli_versus_record(options);
+        record = &*cli_versus;
+    }
     pump_lan_loading(record);
     race::Viewer viewer(options, record, window, review, review_writer);
     pump_lan_loading(record);

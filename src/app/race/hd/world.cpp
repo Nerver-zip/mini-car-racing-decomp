@@ -13,8 +13,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <iostream>
 #include <span>
 #include <stdexcept>
+#include <string_view>
 #include <tuple>
 #include <utility>
 
@@ -30,6 +33,29 @@ hd::Color color_of(std::uint16_t word, float alpha = 1.0F) {
 
 // Layer 0 is the ground; everything else is a bridge or a ramp above it.
 hd::Layer layer_of(int layer) { return layer == 0 ? hd::Layer::ground : hd::Layer::bridge; }
+
+std::array<double, 9> pose_rot_3x3(double heading, double pitch, double roll) noexcept {
+    const double ch = std::cos(heading), sh = std::sin(heading);
+    const double cp = std::cos(pitch), sp = std::sin(pitch);
+    const double cr = std::cos(roll), sr = std::sin(roll);
+    return {
+        ch * cr - sh * sp * sr, -sh * cp, ch * sr + sh * sp * cr,
+        sh * cr + ch * sp * sr, ch * cp,  sh * sr - ch * sp * cr,
+        -cp * sr,               sp,       cp * cr,
+    };
+}
+
+std::array<double, 3> rot_mul(const std::array<double, 9> &r,
+                              const std::array<double, 3> &v) noexcept {
+    return {r[0] * v[0] + r[1] * v[1] + r[2] * v[2], r[3] * v[0] + r[4] * v[1] + r[5] * v[2],
+            r[6] * v[0] + r[7] * v[1] + r[8] * v[2]};
+}
+
+std::array<double, 3> norm3(std::array<double, 3> v) noexcept {
+    const double l = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    return l > 1e-9 ? std::array<double, 3>{v[0] / l, v[1] / l, v[2] / l}
+                    : std::array<double, 3>{1.0, 0.0, 0.0};
+}
 
 } // namespace
 
@@ -63,9 +89,61 @@ RaceWorld::RaceWorld(DriveScene &drive, hd::ArtStore &art)
             beams_[bank] = painter_.upload(
                 {hd::PixelFormat::rgba8, 64, 16, 1, std::as_bytes(std::span(rgba)), false});
         }
+    const char *env_lighting = std::getenv("MCR_DYNAMIC_LIGHTING");
+    const bool env_disabled = env_lighting && std::string_view(env_lighting) == "0";
+    if (!viewer_.options.disable_lighting && !env_disabled) {
+        try {
+            if (auto loaded = hd::load_track_lighting(viewer_.options.course_file,
+                                                      viewer_.options.lighting_file);
+                loaded && loaded->config.enabled) {
+                lighting_ = std::move(loaded->config);
+                std::optional<hd::SurfaceGbuf> gbuf;
+                bool studio_gbuf = false;
+                if (!loaded->gbuffer_path.empty()) {
+                    try {
+                        gbuf = hd::load_surface_gbuf(loaded->gbuffer_path);
+                        studio_gbuf = gbuf.has_value();
+                    } catch (const std::exception &error) {
+                        std::cerr << "dynamic_lighting_gbuf=fallback reason=" << error.what()
+                                  << '\n';
+                    }
+                }
+                if (!gbuf) {
+                    const auto &area = ground_.codes().area;
+                    gbuf = hd::build_fallback_gbuf(viewer_.course.payload, drive_.camera_matrix,
+                                                   drive_.course_camera_offsets(), area.x, area.y,
+                                                   area.width, area.height, 4);
+                }
+                if (gbuf && gbuf->valid()) {
+                    gbuf_geom_ = painter_.upload(
+                        {hd::PixelFormat::rgba8, gbuf->width, gbuf->height, 1,
+                         std::as_bytes(std::span(gbuf->geom_rgba)), false});
+                    gbuf_albedo_ = painter_.upload(
+                        {hd::PixelFormat::rgba8, gbuf->width, gbuf->height, 1,
+                         std::as_bytes(std::span(gbuf->albedo_rgba)), false});
+                    gbuf_rect_ = {static_cast<float>(gbuf->origin_x),
+                                  static_cast<float>(gbuf->origin_y),
+                                  static_cast<float>(gbuf->map_width),
+                                  static_cast<float>(gbuf->map_height)};
+                    gbuf_z_min_ = gbuf->z_min;
+                    gbuf_z_max_ = gbuf->z_max;
+                    has_gbuf_ = true;
+                }
+                std::cout << "dynamic_lighting=on headlights=" << (lighting_->headlights ? 1 : 0)
+                          << " env_lights=" << lighting_->lights.size()
+                          << " gbuf=" << (studio_gbuf ? "studio" : "fallback")
+                          << " quality=" << static_cast<int>(viewer_.options.lighting_quality)
+                          << '\n';
+            }
+        } catch (const std::exception &error) {
+            std::cerr << "dynamic_lighting=off reason=" << error.what() << '\n';
+        }
+    }
 }
 
 RaceWorld::~RaceWorld() {
+    hd::Painter::release(gbuf_geom_);
+    hd::Painter::release(gbuf_albedo_);
     hd::Painter::release(noise_);
     for (auto &beam : beams_) hd::Painter::release(beam);
 }
@@ -139,7 +217,9 @@ void RaceWorld::shadow(const std::array<hd::Point, 4> &s, hd::Layer layer) {
     const double grow = shot_->view.hard ? 0.0 : 1.0 / painter_.view().scale();
     const double gu = grow / wide, gv = grow / tall;
     const auto flat = drive_.race_shadow_color();
-    const auto color = flat ? color_of(*flat) : hd::Color{0, 0, 0, 0.5F};
+    const auto color = lighting_ ? hd::Color{0, 0, 0, 0.24F}
+                       : flat    ? color_of(*flat)
+                                 : hd::Color{0, 0, 0, 0.5F};
     const auto at = [&](double u, double v) {
         return painter_.corner({s[0][0] + (s[3][0] - s[0][0]) * u + (s[1][0] - s[0][0]) * v,
                                 s[0][1] + (s[3][1] - s[0][1]) * u + (s[1][1] - s[0][1]) * v},
@@ -224,12 +304,13 @@ void RaceWorld::draw_smoke_trail(std::size_t wheel) {
         const hd::Color c{static_cast<float>(rgb[0] >> 11U) / 31.0F,
                           static_cast<float>(rgb[1] >> 5U) / 63.0F,
                           static_cast<float>(rgb[2]) / 31.0F, 1.0F};
-        painter_.quad(hd::Paint::smoke, &noise_,
-                      {painter_.corner(a.left, 1.0F, a.row, c, a.alpha),
-                       painter_.corner(b.left, 1.0F, b.row, c, b.alpha),
-                       painter_.corner(b.right, 31.0F, b.row, c, b.alpha),
-                       painter_.corner(a.right, 31.0F, a.row, c, a.alpha)},
-                      layer_of(trail[i].layer));
+        auto c0 = painter_.corner(a.left, 1.0F, a.row, c, a.alpha);
+        auto c1 = painter_.corner(b.left, 1.0F, b.row, c, b.alpha);
+        auto c2 = painter_.corner(b.right, 31.0F, b.row, c, b.alpha);
+        auto c3 = painter_.corner(a.right, 31.0F, a.row, c, a.alpha);
+        c0.world[2] = c3.world[2] = static_cast<float>(trail[i].z);
+        c1.world[2] = c2.world[2] = static_cast<float>(trail[i + 1U].z);
+        painter_.quad(hd::Paint::smoke, &noise_, {c0, c1, c2, c3}, layer_of(trail[i].layer));
     }
 }
 
@@ -247,7 +328,9 @@ Model RaceWorld::part(const render::DestructionParticle &piece, const Destructio
                                  : piece.object_index == 10U ? art_.find(hd::program_art, 1U)
                                                              : art_.find(vehicle.dat_resource,
                                                                          selector);
-                      });
+                      },
+                      lighting_ ? std::optional<Position>{{piece.x, piece.y, piece.z}}
+                                : std::nullopt);
 }
 
 void RaceWorld::draw_explosion() {
@@ -605,7 +688,9 @@ RaceWorld::prepare(const LoadedVehicle &vehicle, const simulation::OriginalVehic
                        angles.roll,
                        render::original_visual_wheel_angle(state.visual_steer_angle, 1.3F),
                        render::original_visual_wheel_angle(state.wheel_spin, 2.0),
-                       layer_of(state.surface_material)};
+                       layer_of(state.surface_material),
+                       anchor,
+                       lighting_.has_value()};
     auto model = car_model(vehicle, pose, art_);
     if (!model) return std::nullopt;
     const auto shadow = render::original_race_shadow_pose(
@@ -614,7 +699,277 @@ RaceWorld::prepare(const LoadedVehicle &vehicle, const simulation::OriginalVehic
         parameters.model_contact_anchors ? parameters.model_contact_anchors->center_offset : 0.0F,
         state.ground_z);
     auto corners = car_shadow(vehicle, *model, pose, shadow);
-    return Car{std::move(*model), corners, pose.layer};
+    std::optional<LampVisual> lamps;
+    if (lighting_ && lighting_->headlights && state.car_active) {
+        std::vector<hd::DynamicLightInput> unused;
+        add_vehicle_lights(vehicle, state, anchor, 0, unused, &lamps);
+    }
+    return Car{std::move(*model), corners, pose.layer, lamps};
+}
+
+void RaceWorld::add_vehicle_lights(const LoadedVehicle &vehicle,
+                                   const simulation::OriginalVehicleState &state,
+                                   const Position &anchor, int priority,
+                                   std::vector<hd::DynamicLightInput> &out,
+                                   std::optional<LampVisual> *visual) const {
+    if (!lighting_ || !lighting_->headlights || !state.car_active) return;
+    const auto angles = render::original_race_body_angles(
+        state.yaw, state.pitch, state.roll, simulation::original_vehicle_visual_drift_roll(state));
+    const auto rot = pose_rot_3x3(angles.heading, angles.pitch, angles.roll);
+    const auto rig = hd::vehicle_light_rig(
+        vehicle.model, vehicle.prepared_race_body_source
+                           ? &vehicle.prepared_race_body_source->prepared_vertices
+                           : nullptr);
+    const float scale = lighting_->headlight_scale;
+    const auto world_pt = [&](const std::array<float, 3> &local) -> Position {
+        const auto r = rot_mul(rot, {local[0], local[1], local[2]});
+        return {anchor[0] + r[0], anchor[1] + r[1], anchor[2] + r[2]};
+    };
+    const int layer = state.surface_material == 0 ? 0 : 1;
+    LampVisual vis;
+    vis.head_color = rig.headlight_color;
+    vis.head_intensity = scale;
+    vis.braking = state.ctrl_throttle < -0.08F;
+    vis.layer = layer_of(state.surface_material);
+
+    const double cp = std::cos(rig.pitch_down_rad), sp = std::sin(rig.pitch_down_rad);
+    const double ct = std::cos(rig.toe_out_rad), st = std::sin(rig.toe_out_rad);
+    for (std::size_t side = 0; side < 2U; ++side) {
+        const double sign = side == 0U ? -1.0 : 1.0;
+        const auto lp = world_pt(rig.headlights[side]);
+        // Slight outward toe between left and right lamps widens close-to-mid road coverage.
+        const auto local_dir = norm3({sign * st * cp, ct * cp, -sp});
+        const auto wdir = norm3(rot_mul(rot, local_dir));
+        vis.head_pos[side] = lp;
+        vis.head_dir[side] = wdir;
+        vis.tail_pos[side] = world_pt(rig.taillights[side]);
+
+        hd::DynamicLightInput spot;
+        spot.kind = hd::LightKind::spot;
+        spot.position = {static_cast<float>(lp[0]), static_cast<float>(lp[1]),
+                         static_cast<float>(lp[2])};
+        spot.color = rig.headlight_color;
+        spot.intensity = rig.headlight_intensity * scale;
+        spot.range = rig.headlight_range;
+        spot.direction = {static_cast<float>(wdir[0]), static_cast<float>(wdir[1]),
+                          static_cast<float>(wdir[2])};
+        spot.inner_cone_deg = rig.inner_cone_deg;
+        spot.outer_cone_deg = rig.outer_cone_deg;
+        spot.spec_scale = 1.0F;
+        spot.affects_ground = true;
+        spot.affects_vehicles = true;
+        spot.layer = layer;
+        spot.priority = priority;
+        out.push_back(spot);
+    }
+
+    // Near-field bumper apron fill eliminates any dark gap directly between the twin beams.
+    const std::array<float, 3> nose_local{
+        0.0F, 0.5F * (rig.headlights[0][1] + rig.headlights[1][1]) + 0.03F,
+        0.5F * (rig.headlights[0][2] + rig.headlights[1][2]) + 0.03F};
+    const auto nose_w = world_pt(nose_local);
+    const auto apron_dir = norm3(rot_mul(rot, norm3({0.0, 0.94, -0.34})));
+    hd::DynamicLightInput fill;
+    fill.kind = hd::LightKind::spot;
+    fill.position = {static_cast<float>(nose_w[0]), static_cast<float>(nose_w[1]),
+                     static_cast<float>(nose_w[2])};
+    fill.color = rig.headlight_color;
+    fill.intensity = rig.fill_intensity * scale;
+    fill.range = rig.fill_range;
+    fill.direction = {static_cast<float>(apron_dir[0]), static_cast<float>(apron_dir[1]),
+                      static_cast<float>(apron_dir[2])};
+    fill.inner_cone_deg = 32.0F;
+    fill.outer_cone_deg = 62.0F;
+    fill.spec_scale = 0.45F;
+    fill.affects_ground = true;
+    fill.affects_vehicles = true;
+    fill.layer = layer;
+    fill.priority = priority - 5;
+    out.push_back(fill);
+
+    // Rear red taillight / brake light spill onto the road and pursuing cars.
+    const std::array<float, 3> tail_local{
+        0.0F, 0.5F * (rig.taillights[0][1] + rig.taillights[1][1]) - 0.025F,
+        0.5F * (rig.taillights[0][2] + rig.taillights[1][2])};
+    const auto tail_w = world_pt(tail_local);
+    hd::DynamicLightInput tail;
+    tail.kind = hd::LightKind::point;
+    tail.position = {static_cast<float>(tail_w[0]), static_cast<float>(tail_w[1]),
+                     static_cast<float>(tail_w[2])};
+    tail.color = {1.0F, 0.13F, 0.06F};
+    tail.intensity = (vis.braking ? 1.05F : 0.36F) * scale;
+    tail.range = vis.braking ? 1.45F : 0.95F;
+    tail.spec_scale = 0.7F;
+    tail.affects_ground = true;
+    tail.affects_vehicles = true;
+    tail.layer = layer;
+    tail.priority = priority - 10;
+    out.push_back(tail);
+
+    if (visual) *visual = vis;
+}
+
+void RaceWorld::draw_lamp_visual(const LampVisual &visual) {
+    if (!lighting_ || !lighting_->headlights) return;
+    // 1. Subtle short-range atmospheric beam mist right in front of the lamps
+    // (complementary haze only; never extends past nearby barriers or replaces real lighting).
+    const double beam_len = 0.85;
+    const double near_half_w = 0.022;
+    const double far_half_w = 0.16;
+    const hd::Color haze{visual.head_color[0], visual.head_color[1], visual.head_color[2],
+                         std::clamp(0.055F * visual.head_intensity, 0.02F, 0.08F)};
+    for (std::size_t side = 0; side < 2U; ++side) {
+        const auto &o = visual.head_pos[side];
+        const auto &d = visual.head_dir[side];
+        // Horizontal perpendicular in XY plane for beam cone ribbon width.
+        const double hlen = std::hypot(d[0], d[1]);
+        const double sx = hlen > 1e-6 ? -d[1] / hlen : 0.0;
+        const double sy = hlen > 1e-6 ? d[0] / hlen : 1.0;
+        const Position tip{o[0] + d[0] * beam_len, o[1] + d[1] * beam_len, o[2] + d[2] * beam_len};
+        const auto p0 = to_map({o[0] - sx * near_half_w, o[1] - sy * near_half_w, o[2]});
+        const auto p1 = to_map({o[0] + sx * near_half_w, o[1] + sy * near_half_w, o[2]});
+        const auto p2 = to_map({tip[0] + sx * far_half_w, tip[1] + sy * far_half_w, tip[2]});
+        const auto p3 = to_map({tip[0] - sx * far_half_w, tip[1] - sy * far_half_w, tip[2]});
+        painter_.quad(hd::Paint::glow, nullptr,
+                      {painter_.corner(p0, -1.0F, 0.0F, haze, 1.0F),
+                       painter_.corner(p1, 1.0F, 0.0F, haze, 1.0F),
+                       painter_.corner(p2, 1.0F, 1.0F, haze, 1.0F),
+                       painter_.corner(p3, -1.0F, 1.0F, haze, 1.0F)},
+                      visual.layer);
+    }
+    // 2. Crisp emissive headlight & taillight lens cores, faded by view direction so front
+    // lamps never poke through the windshield when viewing a car from behind (and vice versa).
+    constexpr std::array<double, 3> kViewDir{0.664463, -0.664463, 0.342020};
+    const auto smooth_vis = [](double d, double e0, double e1) -> float {
+        const double t = std::clamp((d - e0) / (e1 - e0), 0.0, 1.0);
+        return static_cast<float>(t * t * (3.0 - 2.0 * t));
+    };
+    const auto lens_quad = [&](const Position &wpos, double radius_px, hd::Color col) {
+        if (col[3] <= 0.02F) return;
+        const auto c = to_map(wpos);
+        painter_.quad(hd::Paint::glow, nullptr,
+                      {painter_.corner({c[0] - radius_px, c[1] - radius_px}, -1.0F, -1.0F, col, 0.0F),
+                       painter_.corner({c[0] + radius_px, c[1] - radius_px}, 1.0F, -1.0F, col, 0.0F),
+                       painter_.corner({c[0] + radius_px, c[1] + radius_px}, 1.0F, 1.0F, col, 0.0F),
+                       painter_.corner({c[0] - radius_px, c[1] + radius_px}, -1.0F, 1.0F, col, 0.0F)},
+                      visual.layer);
+    };
+    for (std::size_t side = 0; side < 2U; ++side) {
+        const auto &d = visual.head_dir[side];
+        const double fdot = d[0] * kViewDir[0] + d[1] * kViewDir[1] + d[2] * kViewDir[2];
+        const float head_vis = smooth_vis(fdot, -0.15, 0.25);
+        const float tail_vis = smooth_vis(-fdot, -0.15, 0.25);
+        const hd::Color head_core{visual.head_color[0], visual.head_color[1], visual.head_color[2],
+                                  std::clamp(0.78F * visual.head_intensity, 0.35F, 1.0F) * head_vis};
+        const hd::Color tail_core{1.0F, 0.14F, 0.08F, (visual.braking ? 0.90F : 0.52F) * tail_vis};
+        lens_quad(visual.head_pos[side], 4.2, head_core);
+        lens_quad(visual.tail_pos[side], visual.braking ? 3.5 : 2.5, tail_core);
+    }
+}
+
+void RaceWorld::setup_lighting(const hd::Painter::View &view, bool destroyed, bool grid,
+                               std::size_t row) {
+    if (!lighting_) {
+        painter_.gbuffer(nullptr, nullptr);
+        painter_.lighting(hd::disabled_lighting_block());
+        return;
+    }
+    std::vector<hd::DynamicLightInput> dyn;
+    dyn.reserve(40U);
+    const auto &active = shot_->active;
+    auto &fleet = drive_.fleet;
+    const auto anchor_of = [&](std::size_t i) {
+        const auto p = simulation::fun_render_anchor(fleet.states.at(i), fleet.parameters.at(i));
+        return Position{p[0], p[1], p[2]};
+    };
+    if (!shot_->split && !destroyed && active.car_active) {
+        add_vehicle_lights(viewer_.vehicle, active, body_of(active), 100, dyn);
+    }
+    const bool raced = fleet.ready && fleet.states.size() >= 2U;
+    if (raced || shot_->split) {
+        for (std::size_t i = 0; i < fleet.states.size(); ++i) {
+            const bool subject = i == row;
+            if (subject && !shot_->split) continue;
+            if (fleet.states[i].car_active) {
+                const auto &vehicle = fleet.scenes.at(fleet.scene_for_driver.at(i));
+                add_vehicle_lights(vehicle, fleet.states[i], anchor_of(i), subject ? 100 : 80, dyn);
+            } else if (i < fleet.championship_view_states.size() &&
+                       fleet.championship_view_states[i].explosion_age >= 0 &&
+                       fleet.championship_view_states[i].explosion_age < 44) {
+                const float age =
+                    static_cast<float>(fleet.championship_view_states[i].explosion_age);
+                const float decay = 1.0F - age / 44.0F;
+                const auto p = anchor_of(i);
+                hd::DynamicLightInput blast;
+                blast.kind = hd::LightKind::point;
+                blast.position = {static_cast<float>(p[0]), static_cast<float>(p[1]),
+                                  static_cast<float>(p[2]) + 0.14F};
+                blast.color = {1.0F, 0.50F, 0.12F};
+                blast.intensity = 5.5F * decay * decay;
+                blast.range = 4.2F;
+                blast.affects_ground = true;
+                blast.affects_vehicles = true;
+                blast.layer = fleet.states[i].surface_material == 0 ? 0 : 1;
+                blast.priority = 120;
+                dyn.push_back(blast);
+            }
+        }
+    }
+    // Fiery explosion dynamic flash when the solo player car is destroyed.
+    if (!grid && destroyed && drive_.hud.explosion_age >= 0 && drive_.hud.explosion_age < 44) {
+        const float age = static_cast<float>(drive_.hud.explosion_age);
+        const float decay = 1.0F - age / 44.0F;
+        const auto &fire = drive_.destruction.fireball_sprite;
+        const Position p = fire.active ? Position{fire.x, fire.y, fire.z + 0.12} : body_of(active);
+        hd::DynamicLightInput blast;
+        blast.kind = hd::LightKind::point;
+        blast.position = {static_cast<float>(p[0]), static_cast<float>(p[1]),
+                          static_cast<float>(p[2])};
+        blast.color = {1.0F, 0.50F, 0.12F};
+        blast.intensity = 5.5F * decay * decay;
+        blast.range = 4.2F;
+        blast.affects_ground = true;
+        blast.affects_vehicles = true;
+        blast.layer = active.surface_material == 0 ? 0 : 1;
+        blast.priority = 120;
+        dyn.push_back(blast);
+    }
+    // Subtle warm exhaust glow for active nitro boost flames (capped at 2).
+    for (std::size_t k = 0; k < std::min<std::size_t>(drive_.visuals.nitro_flames.size(), 2U);
+         ++k) {
+        const auto &flame = drive_.visuals.nitro_flames[k];
+        hd::DynamicLightInput glow;
+        glow.kind = hd::LightKind::point;
+        glow.position = {static_cast<float>(flame.position[0]),
+                         static_cast<float>(flame.position[1]),
+                         static_cast<float>(flame.position[2]) + 0.04F};
+        glow.color = {1.0F, 0.56F, 0.18F};
+        glow.intensity = 1.05F;
+        glow.range = 1.65F;
+        glow.affects_ground = true;
+        glow.affects_vehicles = true;
+        glow.layer = flame.layer == 0 ? 0 : 1;
+        glow.priority = 45;
+        dyn.push_back(glow);
+    }
+
+    hd::CullView cull;
+    cull.x = view.shown.x;
+    cull.y = view.shown.y;
+    cull.width = view.shown.width;
+    cull.height = view.shown.height;
+    cull.camera_matrix = drive_.camera_matrix;
+    cull.camera_offsets = drive_.course_camera_offsets();
+    cull.time_seconds = static_cast<double>(shot_->stepped.tick) / 120.0;
+    cull.quality = viewer_.options.lighting_quality;
+    cull.has_gbuf = has_gbuf_;
+    cull.gbuf_rect = gbuf_rect_;
+    cull.gbuf_z_min = gbuf_z_min_;
+    cull.gbuf_z_max = gbuf_z_max_;
+
+    const auto block = hd::cull_and_pack_lights(*lighting_, cull, dyn);
+    painter_.gbuffer(has_gbuf_ ? &gbuf_geom_ : nullptr, has_gbuf_ ? &gbuf_albedo_ : nullptr);
+    painter_.lighting(block);
 }
 
 // The original counts the car's visible pixels. Points across each face give
@@ -728,13 +1083,14 @@ void RaceWorld::draw(const Shot &shot) {
     const auto focus = car_place(body_of(active));
     view.shown.x = focus[0] - view.shown.width / 2, view.shown.y = focus[1] - shot.focus_y;
     if (view.hard) view.shown.x = std::floor(view.shown.x), view.shown.y = std::floor(view.shown.y);
+    const bool destroyed = drive_.hud.explosion_age >= 0;
+    setup_lighting(view, destroyed, grid, row);
     painter_.view(view);
     painter_.mask(&ground_.mask());
     painter_.clear({0, 0, 0, 1});
     ground_.draw();
     draw_skids();
     draw_projectile_shadows();
-    const bool destroyed = drive_.hud.explosion_age >= 0;
     if (!viewer_.grid_session && destroyed) draw_explosion();
     draw_loose_effects();
 
@@ -761,7 +1117,10 @@ void RaceWorld::draw(const Shot &shot) {
             const auto at = cars_.size();
             cars_.push_back(std::move(*car));
             if (subject) subject_ = at;
-            add(*depth, [this, at] { models_.draw(cars_[at].model); });
+            add(*depth, [this, at] {
+                models_.draw(cars_[at].model);
+                if (cars_[at].lamps) draw_lamp_visual(*cars_[at].lamps);
+            });
         }
     }
     for (auto &beam : late_beams_) queue_.push_back(std::move(beam));
@@ -785,10 +1144,15 @@ void RaceWorld::draw(const Shot &shot) {
     }
     play(0U);
     play(1U);
-    if (own && !destroyed) models_.draw(own->model);
+    if (own && !destroyed) {
+        models_.draw(own->model);
+        if (own->lamps) draw_lamp_visual(*own->lamps);
+    }
     play(2U);
     if (ghost_over) draw_ghost();
     draw_arrow(own && !destroyed ? &own->model : subject_ ? &cars_[*subject_].model : nullptr);
+    painter_.gbuffer(nullptr, nullptr);
+    painter_.lighting(hd::disabled_lighting_block());
     painter_.mask(nullptr);
     shot_ = nullptr;
 }

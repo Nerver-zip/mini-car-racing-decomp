@@ -83,6 +83,8 @@ void print_usage(std::ostream &out, const char *executable) {
         << " [--review-dir DIR] [--review-inputs PATH.jsonl] [--review-start-tick N]"
         << " [--review-stop-ticks N] [--track-id ID] [--laps N] [--seam x0,y0,x1,y1,z,mx,my,mz]\n"
         << " [--graphics native,wide,textures,filter] [--art-cache DIR --art RECIPE/SCALE]\n"
+        << " [--lighting PATH | --no-lighting] [--lighting-quality low|medium|high]\n"
+        << " [--versus-cpu 1-7] [--versus-seed N]\n"
         << "Displays the decoded original course raster with an original DAT vehicle.\n"
         << "Default reference: A1 resource 0, vehicle row 2 variant 8 (DAT 261).\n"
         << "Mode-1 vehicles default to the captured A1 matrix projection; exact vertex replay is "
@@ -386,6 +388,26 @@ Options frontend_options(const RaceLaunch &race, const GameFiles &files) {
             options.initial_course = sandbox.parse(take("--sandbox-course"));
         } else if (arg == "--course-art") {
             options.course_art = take("--course-art");
+        } else if (arg == "--lighting") {
+            options.lighting_file = std::filesystem::path(take("--lighting"));
+        } else if (arg == "--no-lighting") {
+            options.disable_lighting = true;
+        } else if (arg == "--lighting-quality") {
+            const auto q = take("--lighting-quality");
+            if (q == "low") options.lighting_quality = hd::LightingQuality::low;
+            else if (q == "medium") options.lighting_quality = hd::LightingQuality::medium;
+            else if (q == "high") options.lighting_quality = hd::LightingQuality::high;
+            else throw std::runtime_error("--lighting-quality must be low, medium, or high");
+        } else if (arg == "--versus-cpu") {
+            std::size_t count{};
+            if (!parse_size(take("--versus-cpu"), count) || count == 0U || count > 7U)
+                throw std::runtime_error("--versus-cpu must be 1..7");
+            options.versus_cpu_count = count;
+        } else if (arg == "--versus-seed") {
+            std::size_t seed{};
+            if (!parse_size(take("--versus-seed"), seed) || seed > 0xffffffffU)
+                throw std::runtime_error("--versus-seed must be a 32-bit unsigned integer");
+            options.versus_cpu_seed = static_cast<std::uint32_t>(seed);
         } else if (arg == "--course-file") {
             options.course_file = take("--course-file");
             options.initial_course = experimental_course_base;

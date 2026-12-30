@@ -31,6 +31,8 @@ struct CarPose {
     hd::Point at; // the car's origin on the course
     double heading{}, pitch{}, roll{}, steer{}, spin{};
     hd::Layer layer{};
+    std::array<double, 3> world_pos{};
+    bool dynamic_lighting{};
 };
 
 struct CarModel : Model {
@@ -54,7 +56,8 @@ using FaceArt = std::function<const hd::Image *(std::uint8_t selector)>;
 [[nodiscard]] Model part_model(const DestructionRenderMesh &mesh,
                                const std::array<float, 16> &view_matrix,
                                std::array<std::int16_t, 3> angles, hd::Point at, hd::Layer layer,
-                               const FaceArt &art);
+                               const FaceArt &art,
+                               std::optional<std::array<double, 3>> world_pos = std::nullopt);
 [[nodiscard]] DestructionRenderMesh part_mesh(const RaceSprites::ProjectileMesh &mesh);
 [[nodiscard]] Model arrow_model(std::span<const float, 16> camera, std::array<float, 3> angles,
                                 hd::Point at, std::array<std::uint8_t, 3> rgb);

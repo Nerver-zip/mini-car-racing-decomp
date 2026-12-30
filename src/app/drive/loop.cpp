@@ -238,7 +238,10 @@ bool DriveLoop::step_once(simulation::OriginalVehicleInput input) {
     race.script.advance(input);
     const auto review_raw_input = input;
     if (race.callbacks.on_input)
-        race.callbacks.on_input(input, race.state, trial ? &*trial : nullptr);
+        race.callbacks.on_input(input, race.state,
+                                trial    ? &*trial
+                                : versus ? &versus->session(0)
+                                         : nullptr);
     replay.apply_input(input);
     fun.apply_fixtures();
     bool run_physics = true;
