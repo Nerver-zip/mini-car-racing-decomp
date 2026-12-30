@@ -284,6 +284,8 @@ NativeRenderer::Impl::~Impl() { cleanup(); }
 
 void NativeRenderer::Impl::cleanup() noexcept {
     if (context != nullptr && window != nullptr) (void)SDL_GL_MakeCurrent(window, context);
+    // Every scene goes before the context: its driver may be unloaded afterwards.
+    race_opponent_scenes.clear();
     race_ghost_scene.reset();
     scene.reset();
     std::array<GLuint, gpu_draw_query_capacity> query_ids{};
