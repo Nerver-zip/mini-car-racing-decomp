@@ -110,6 +110,10 @@ to export `<track_id>.gbuf`:
     (low, medium, high) keep that step up to 1.9, 2.4 and 2.9 units from the lamp. Beyond it
     the steps grow and a thin wall can be missed. Surfaces more than 0.62 above the ray count
     as gantries and decks, and beams pass below them.
+  - **Banks beside a road under a deck**: the heightfield has the deck there and not the road
+    or its wall, so nothing would stop a beam. The lamp's height and direction give the course
+    of the hidden road, and what lies below it stays dark. The short glow at a car's nose and
+    tail (`road_only`) has no shadow test and follows the same rule everywhere.
 
 ## Track author configuration guide
 
@@ -127,7 +131,7 @@ w.scene.dynamic_lighting.enabled = true;
 w.scene.dynamic_lighting.headlights = true;
 w.scene.dynamic_lighting.ambient = {0.10F, 0.13F, 0.19F};
 w.scene.dynamic_lighting.shade_ambient = {0.03F, 0.04F, 0.07F};
-w.scene.dynamic_lighting.sky_light = {{-0.55F, 0.50F, 0.67F}, {0.16F, 0.22F, 0.34F}};
+w.scene.dynamic_lighting.sky_color = {0.16F, 0.22F, 0.34F}; // from the direction of the sun
 w.scene.dynamic_lighting.vehicle_exposure = 1.25F;
 w.scene.dynamic_lighting.ground_dynamic_scale = 1.0F;
 w.scene.dynamic_lighting.specular_strength = 1.05F;

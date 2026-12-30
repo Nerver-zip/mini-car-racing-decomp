@@ -73,6 +73,7 @@ So bake the ground bright enough to drive, and let the renderer dim it.
 | A wall thinner than `0.12` units, or far from the lamp, can leak light. The step holds up to 1.9, 2.4 and 2.9 units (low, medium, high) | Make walls that must stop a beam at least `0.12` thick |
 | A solid more than `0.62` units above a beam counts as a bridge, and light passes | Do not rely on a tall building to shade the road behind it |
 | 24, 40 or 64 lights at once. Each car uses four, and car lights go first | On low and medium quality a full grid can push live beacons out. Bake every light that drivers need |
+| Below a bridge the surface map knows only the deck. The renderer guesses the road there and keeps the bank below it dark | Look at the gaps between piers while a car passes under the bridge |
 | Cars cast no light shadows on each other | Nothing to do |
 | A `.gbuf` takes 20-32 MB per large circuit | Count it when you plan a package |
 
@@ -145,6 +146,8 @@ These mistakes were made once. Each has a test now, or a reason in the code.
 | Shadow rays had a fixed number of steps, so low quality leaked through walls | Keep the length of a step fixed and let the quality limit the distance |
 | Normals of wreck pieces did not turn with the piece | Rotate normals with everything that moves on its own |
 | The player's own explosion lit nothing when other cars raced | Test an effect for the player and for an opponent, alone and in a race |
+| Rock below a road lit up white while cars passed under a bridge | A ray that the map cannot follow needs another reason to be let through. Test the place behind it, too |
+| A race with CPU cars crashed at its end, only with the NVIDIA driver | Free everything that owns graphics memory before the context. Mesa hides this mistake, so try a real card |
 | A failed setup was logged as off but stayed half on | Read and check everything first, and switch the lighting on last |
 | A sidecar could name any file on the computer | Accept only a relative path without `..`, drive or share |
 | Low lamps turned fine road grain into deep folds | Weaken the bump detail of level ground |

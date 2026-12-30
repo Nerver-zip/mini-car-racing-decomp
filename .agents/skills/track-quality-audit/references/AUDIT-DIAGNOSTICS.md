@@ -60,6 +60,8 @@ their exact root cause in `tools/track_studio` and verified remediation.
 | CPU cars turn round or circle near a jump, while `drive` is clean | The next checkpoint piece is chosen by distance left, and the jump leaves none | Fix the chooser and its test (`link_pieces_by_distance()`), not the track. Compare with a race on a circuit that works |
 | Night circuit is almost black with `--no-lighting` | Ground was baked for headlights | Bake a brighter moon and dim it with `ground_exposure` |
 | Unlit ground stays pale with the lighting on | Baked brighter than about grey 59, so it counts as a lamp pool | Darken the material, or bake a weaker moon |
+| Names on sponsor boards are cut off below | A wall stands in front of them | Start the boards at the top of the wall |
+| The map in the corner is too large or covers the lap counter | `route_minimap` is off, or the course was built before its size was limited | Build the course again. Original maps are 69 to 138 pixels, 106 in the median |
 | A beacon lights its place twice | The whole lamp is both in `scene.lights` and in `dynamic_lighting.extra` | Bake the steady part, make only the pulse live (`beacon()`) |
 | A beacon does not pulse, or is missing | Its landmark had no room and was skipped silently, or it was only baked | Read the pulsing lights out of `<id>.lighting.json`, move the landmark |
 | Live light appears behind a wall or on the wrong deck | Point lights cast no shadow | Move it away from the wall, or set its `layer` |

@@ -91,7 +91,10 @@ Asphalt Duell (`A1`, `B3`) and immediately gives a track arcade racing life:
   UV-mapped `sponsor_hoarding()` panels where the left ~28% carries a crisp
   graphic emblem and the right ~72% carries clean lettering. Always break the
   hoarding run around roadside buildings/landmarks (`length(pt - landmark) <
-  1.25F`) so panels never clip a porch or wall.
+  1.25F`) so panels never clip a porch or wall. The line is the lower edge of
+  the boards: **where a wall or rail stands in front of them, start on top of
+  it** (`wall_top` in `night.cpp`), or it hides the lower half of every name.
+  A bend too tight for a whole board stays empty; never fill it with blank ones.
 - **Freestanding roadside billboards:** Place camera-facing
   (`facing(foot, uv_yaw + pi / 2)`) `billboard()` panels on twin steel/wood
   posts near start straights, hairpins, or hillsides—strictly behind the road,

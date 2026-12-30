@@ -28,8 +28,8 @@ Studio, and pass `mcr_classic check` + `tools/classic/check.cmake` for all 8 car
 `src/simulation/opponent_course_navigation.cpp` makes them from the distance left (original
 courses are untouched), and `--versus-cpu 1-7` races on them. The Time Trial ghost has no lamps
 and takes no light on purpose. Classic mode (640x480) and daytime/original courses are unchanged
-(byte-identical to #62 on A1 in Classic and Enhanced). Hardware
-GPU and Windows frame timings remain unverified in this headless `llvmpipe` environment; see
+(byte-identical to #62 on A1 in Classic and Enhanced). All five circuits were rendered on a
+GTX 1060 (Linux, driver 580); frame timings there and Windows remain unverified; see
 [DYNAMIC-LIGHTING.md](DYNAMIC-LIGHTING.md) for architecture, Track Author Guide, and benchmarks.
 The skills `track-circuit-design`, `track-terrain-dressing` and `track-quality-audit` cover new
 circuits, with [night lighting](../.agents/skills/track-terrain-dressing/references/NIGHT-LIGHTING.md)
