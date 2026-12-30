@@ -215,7 +215,7 @@ float spotFactor(GpuLight l, vec3 lightToPointDir) {
 // hills, piers, and buildings while letting ground headlights pass underneath overpass decks.
 // The way is walked in parts of 0.12 units, so that no wall of that thickness is
 // missed. Only a way too long for the most steps of the quality has longer parts.
-float shadowMarch(vec3 lightPos, vec3 surfPos, float lightLayer) {
+float shadowMarch(vec3 lightPos, vec3 lightDir, vec3 surfPos, float surfUp, float lightLayer) {
     int most = int(uGbufZ.z + 0.5);
     if (most <= 0) return 1.0;
     vec3 delta = surfPos - lightPos;
@@ -223,6 +223,7 @@ float shadowMarch(vec3 lightPos, vec3 surfPos, float lightLayer) {
     if (dist < 0.28) return 1.0;
     int steps = clamp(int(ceil(dist / 0.12)), 2, most);
     float vis = 1.0;
+    bool covered = false;
     for (int s = 0; s < 24; ++s) {
         if (s >= steps) break;
         float t = (float(s) + 0.5) / float(steps);
@@ -234,11 +235,24 @@ float shadowMarch(vec3 lightPos, vec3 surfPos, float lightLayer) {
             // An elevated overpass deck or overhead gantry/lamp mast hovers far above
             // the ground ray: let ground-layer headlights travel cleanly underneath it.
             if (lightLayer < 0.5 && (excess > 0.62 || (excess > 0.40 && maskFast(qMap).r > 0.5))) {
+                covered = true;
                 continue;
             }
             vis *= clamp(1.0 - smoothstep(0.09, 0.28, excess), 0.0, 1.0);
             if (vis < 0.02) return 0.0;
         }
+    }
+    // The map holds only the deck there, not the road and the wall under it. The lamp
+    // tells where that road goes: it is about 0.08 above it and looks 0.09 down on it.
+    // A place well below the road is a bank behind its edge. The road may change its
+    // grade on the way, but it is never steep.
+    if (covered) {
+        float ahead = max(length(lightDir.xy), 0.1);
+        float grade = lightDir.z / ahead + 0.09;
+        float road = lightPos.z - 0.08 + grade * dot(delta.xy, lightDir.xy) / ahead;
+        float level = smoothstep(0.90, 0.98, surfUp);
+        float allowed = mix(0.02, 0.06 + 0.05 * dist, level);
+        vis *= 1.0 - smoothstep(0.0, mix(0.02, 0.08, level), road - surfPos.z - allowed);
     }
     return vis;
 }
@@ -319,6 +333,9 @@ vec3 shadeGroundDynamic(vec3 bakedSrgb) {
         }
         float atten = lightAttenuation(dist, l.posRange.w);
         float energy = atten * spot;
+        // The close glow of a car has no shadow test: its road hides the bank beside it.
+        if (l.outerFlags.z > 1.5)
+            energy *= 1.0 - smoothstep(0.12, 0.20, l.posRange.z - P.z - 0.12 * dist);
         if (energy <= 0.0015) continue;
         // Grazing road wrap allows low-angle headlights to illuminate flat asphalt smoothly
         // while keeping vertical walls/barriers/buildings crisply directional.
@@ -330,7 +347,7 @@ vec3 shadeGroundDynamic(vec3 bakedSrgb) {
         if (l.dirInner.w < 1.5 && uShadeAmbient.w > 0.5) {
             // The two headlights of a car see almost the same: lower qualities ask once.
             if (distance(l.posRange.xyz, marchedFrom) >= uTone.y) {
-                marchedVis = shadowMarch(l.posRange.xyz, P, lLayer);
+                marchedVis = shadowMarch(l.posRange.xyz, l.dirInner.xyz, P, surfN.z, lLayer);
                 marchedFrom = l.posRange.xyz;
             }
             vis = marchedVis;

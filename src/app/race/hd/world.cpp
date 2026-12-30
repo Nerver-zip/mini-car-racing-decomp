@@ -829,6 +829,7 @@ void RaceWorld::add_vehicle_lights(const LoadedVehicle &vehicle,
     fill.spec_scale = 0.2F;
     fill.affects_ground = true;
     fill.affects_vehicles = false;
+    fill.road_only = true;
     fill.layer = layer;
     fill.priority = priority - 5;
     out.push_back(fill);
@@ -848,6 +849,7 @@ void RaceWorld::add_vehicle_lights(const LoadedVehicle &vehicle,
     tail.spec_scale = 0.7F;
     tail.affects_ground = true;
     tail.affects_vehicles = true;
+    tail.road_only = true;
     tail.layer = layer;
     tail.priority = priority - 10;
     out.push_back(tail);

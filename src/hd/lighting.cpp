@@ -763,7 +763,8 @@ GpuLightingBlock cull_and_pack_lights(const TrackLighting &lighting, const CullV
     const auto consider = [&](LightKind kind, std::array<float, 3> pos, std::array<float, 3> col,
                               float intensity, float range, std::array<float, 3> dir,
                               float inner_deg, float outer_deg, float spec_scale,
-                              bool affects_ground, bool affects_vehicles, int layer, int priority) {
+                              bool affects_ground, bool affects_vehicles, int layer, int priority,
+                              bool road_only) {
         if (intensity <= 1e-4F || range <= 1e-3F || (!affects_ground && !affects_vehicles)) return;
         const double mx =
             static_cast<double>(block.camera_row0[0]) * pos[0] +
@@ -778,6 +779,7 @@ GpuLightingBlock cull_and_pack_lights(const TrackLighting &lighting, const CullV
             my - rad > view.y + view.height)
             return;
 
+        const float ground = !affects_ground ? 0.0F : road_only ? 2.0F : 1.0F;
         GpuLight gpu{};
         gpu.pos_range = {pos[0], pos[1], pos[2], range};
         gpu.color_spec = {col[0] * intensity, col[1] * intensity, col[2] * intensity, spec_scale};
@@ -787,10 +789,10 @@ GpuLightingBlock cull_and_pack_lights(const TrackLighting &lighting, const CullV
             const float c_out = static_cast<float>(std::cos(outer_deg * kDegToRad));
             gpu.dir_inner = {d[0], d[1], d[2], c_in};
             gpu.outer_flags = {std::min(c_out, c_in - 1e-3F), static_cast<float>(layer),
-                               affects_ground ? 1.0F : 0.0F, affects_vehicles ? 1.0F : 0.0F};
+                               ground, affects_vehicles ? 1.0F : 0.0F};
         } else {
             gpu.dir_inner = {0.0F, 0.0F, -1.0F, 2.0F}; // > 1.5 denotes omnidirectional point light
-            gpu.outer_flags = {-2.0F, static_cast<float>(layer), affects_ground ? 1.0F : 0.0F,
+            gpu.outer_flags = {-2.0F, static_cast<float>(layer), ground,
                                affects_vehicles ? 1.0F : 0.0F};
         }
         const double dist_px = std::hypot(mx - cx, my - cy);
@@ -805,7 +807,7 @@ GpuLightingBlock cull_and_pack_lights(const TrackLighting &lighting, const CullV
     for (const auto &d : dynamic_lights) {
         consider(d.kind, d.position, d.color, d.intensity, d.range, d.direction, d.inner_cone_deg,
                  d.outer_cone_deg, d.spec_scale, d.affects_ground, d.affects_vehicles, d.layer,
-                 d.priority);
+                 d.priority, d.road_only);
     }
 
     for (const auto &e : lighting.lights) {
@@ -817,7 +819,8 @@ GpuLightingBlock cull_and_pack_lights(const TrackLighting &lighting, const CullV
             intensity *= 1.0F - e.pulse_depth * (1.0F - wave);
         }
         consider(e.kind, e.position, e.color, intensity, e.range, e.direction, e.inner_cone_deg,
-                 e.outer_cone_deg, 1.0F, e.affects_ground, e.affects_vehicles, e.layer, 0);
+                 e.outer_cone_deg, 1.0F, e.affects_ground, e.affects_vehicles, e.layer, 0,
+                 false);
     }
 
     const auto by_rank = [](const Candidate &a, const Candidate &b) {

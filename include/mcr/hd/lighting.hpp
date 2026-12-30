@@ -108,7 +108,7 @@ struct alignas(16) GpuLight {
     std::array<float, 4> pos_range{};   // xyz = world pos, w = range
     std::array<float, 4> color_spec{};  // rgb = color * intensity, w = spec_scale
     std::array<float, 4> dir_inner{};   // xyz = unit aim dir, w = cos(inner) or > 1.5 for point
-    std::array<float, 4> outer_flags{}; // x = cos(outer), y = layer, z = ground, w = vehicles
+    std::array<float, 4> outer_flags{}; // x = cos(outer), y = layer, z = ground (2 = its road only), w = vehicles
 };
 
 struct alignas(16) GpuLightingBlock {
@@ -140,6 +140,7 @@ struct DynamicLightInput {
     float spec_scale{1.0F};
     bool affects_ground{true};
     bool affects_vehicles{true};
+    bool road_only{}; // on the ground: leave out what lies below the road under the lamp
     int layer{-1};
     int priority{0}; // higher stays when culling under budget
 };

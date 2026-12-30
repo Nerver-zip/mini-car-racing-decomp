@@ -111,6 +111,9 @@ void test_ground_headlights_and_occlusion(hd::Painter &painter) {
                 set_cell(x, y, 1.25F, {0.0F, 0.0F, 1.0F}, 0xF00FU); // hides_ground = overpass
             else if (wx >= 0.55 && wx <= 0.72 && wy >= 0.45 && wy <= 0.95)
                 set_cell(x, y, 0.45F, {-1.0F, 0.0F, 0.0F}, 0x000FU); // a garden wall
+            else if (wx > 0.78 && wx <= 1.60 && wy >= -1.40 && wy <= -0.80)
+                set_cell(x, y, -0.20F, {-0.6F, 0.0F, 0.8F}, 0x00FFU); // a bank below the road,
+                                                                     // whose edge the deck hides
             else
                 set_cell(x, y, 0.0F, {0.0F, 0.0F, 1.0F}, 0x00FFU); // shaded road
         }
@@ -230,6 +233,7 @@ void test_ground_headlights_and_occlusion(hd::Painter &painter) {
     const auto in_beam_px = pt_px({0.35, 0.0, 0.0});
     const auto behind_wall_px = pt_px({1.10, 0.0, 0.0});
     const auto under_pass_beyond_px = pt_px({1.10, -0.72, 0.0});
+    const auto bank_px = pt_px({0.90, -0.72, -0.20});
     const auto deck_top_px = pt_px({0.64, -0.72, 1.25});
 
     check(lit.rgb(behind_px[0], behind_px[1]) == std::array<int, 3>{10, 12, 16},
@@ -243,6 +247,31 @@ void test_ground_headlights_and_occlusion(hd::Painter &painter) {
     check(lit.luma(under_pass_beyond_px[0], under_pass_beyond_px[1]) > 55,
           "ground headlight must shine underneath overpass deck, got " +
               std::to_string(lit.luma(under_pass_beyond_px[0], under_pass_beyond_px[1])));
+    const auto under = render_ground(hd::cull_and_pack_lights(cfg, cv, std::span(dyn).last(1)));
+    check(under.luma(bank_px[0], bank_px[1]) < 35,
+          "a bank behind the edge of a road under a deck must stay dark, got " +
+              std::to_string(under.luma(bank_px[0], bank_px[1])));
+    check(under.luma(under_pass_beyond_px[0], under_pass_beyond_px[1]) > 55,
+          "the road beyond the deck must stay lit, got " +
+              std::to_string(under.luma(under_pass_beyond_px[0], under_pass_beyond_px[1])));
+    // The close glow of a car has no shadows. It stays on the road all the same.
+    std::vector<hd::DynamicLightInput> glow(1);
+    glow[0].position = {0.60F, -0.72F, 0.10F};
+    glow[0].intensity = 1.5F;
+    glow[0].range = 1.2F;
+    glow[0].layer = 0;
+    const auto all_round = render_ground(hd::cull_and_pack_lights(cfg, cv, glow));
+    glow[0].road_only = true;
+    const auto on_road = render_ground(hd::cull_and_pack_lights(cfg, cv, glow));
+    const auto beside_px = pt_px({0.35, -0.45, 0.0});
+    check(all_round.luma(bank_px[0], bank_px[1]) > 60 && on_road.luma(bank_px[0], bank_px[1]) < 35,
+          "the glow of a car must not reach a bank below its road, got " +
+              std::to_string(all_round.luma(bank_px[0], bank_px[1])) + " and " +
+              std::to_string(on_road.luma(bank_px[0], bank_px[1])));
+    check(on_road.luma(beside_px[0], beside_px[1]) > 60 &&
+              on_road.rgb(beside_px[0], beside_px[1]) == all_round.rgb(beside_px[0], beside_px[1]),
+          "the glow of a car must light its road as before, got " +
+              std::to_string(on_road.luma(beside_px[0], beside_px[1])));
     check(lit.luma(deck_top_px[0], deck_top_px[1]) <= 18,
           "ground headlight must not bleed up onto overhead bridge deck, got " +
               std::to_string(lit.luma(deck_top_px[0], deck_top_px[1])));
