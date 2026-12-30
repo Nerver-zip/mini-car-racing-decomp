@@ -11,6 +11,25 @@ tags:
 
 # Project handoff
 
+**Dynamic nighttime lighting and vehicle headlights** are stacked on `feat/dynamic-night-lighting`
+directly on top of `feat/classic-circuits`
+([Draft PR #62](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/62)).
+Enhanced mode now loads per-track `.lighting.json` and half-resolution `MCRGBUF1` surface
+G-buffers (`src/hd/lighting.cpp`, `src/hd/gl/shaders.hpp`, `src/app/race/hd/world.cpp`,
+`src/app/race/hd/models.cpp`) to render real-time environmental lighting on 3D vehicle bodywork,
+functional dual headlights/taillights for all 8 vehicle models (human and CPU), explosion blast
+flashes and respawn lifecycle handling, map-shadow illumination, layer-safe overpass isolation,
+and heightfield wall occlusion. All five After Dark circuits (`classic06`–`classic10` in
+[`tools/classic/night.cpp`](../tools/classic/night.cpp)) are adapted with darker nocturnal
+palettes and unlit sections/underpasses, export `.lighting.json` and `.gbuf` via Track Studio,
+and pass `mcr_classic check` + `tools/classic/check.cmake` for all 8 car models with 0 crashes,
+0.0 s wall/air/hops, and 0 overpass issues. Custom Track Studio courses also synthesize zero-link
+CPU navigation tables in `src/simulation/opponent_course_navigation.cpp` (leaving original
+courses untouched) so `--versus-cpu 1-7` runs multi-car nighttime races cleanly. Classic mode
+(640x480) and daytime/original courses are unchanged (byte-identical on A1 Enhanced). Hardware
+GPU and Windows frame timings remain unverified in this headless `llvmpipe` environment; see
+[DYNAMIC-LIGHTING.md](DYNAMIC-LIGHTING.md) for architecture, Track Author Guide, and benchmarks.
+
 **Classic circuits** are a solo preview on `feat/classic-circuits`
 ([Draft PR #62](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/62)).
 Build on Linux with `cmake --preset release` and

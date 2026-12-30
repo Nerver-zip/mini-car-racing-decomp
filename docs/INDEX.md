@@ -79,6 +79,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [packaging/computed/README.md](../packaging/computed/README.md) | The manifests of asset packages that are too large for git, and what checks the published copies. |
 | [LAUNCHER.md](LAUNCHER.md) | Launcher, installation, updates, recovery, file ownership, troubleshooting and uninstall. |
 | [GRAPHICS.md](GRAPHICS.md) | Choose sharper and wider Enhanced pictures, make the enhanced artwork on your computer, and find help with both. |
+| [DYNAMIC-LIGHTING.md](DYNAMIC-LIGHTING.md) | Enhanced-mode dynamic nighttime lighting and vehicle headlights: architecture, G-buffer format, track author guide, benchmarks and limits. |
 | [ENHANCED.md](ENHANCED.md) | Choose Classic or Enhanced, set up a controller, tune analog driving and vibration, and assign local players. |
 | [WORLD-TOUR.md](WORLD-TOUR.md) | Play the World Tour: leagues, worlds, goals, money, replays, records, saves, and what happened to the Championship Tour. |
 | [DRIVER-STATISTICS.md](DRIVER-STATISTICS.md) | See what each driver has done: pages, what counts, money, personal bests, drivers and saves. |
