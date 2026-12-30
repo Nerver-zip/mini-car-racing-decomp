@@ -31,6 +31,8 @@ their exact root cause in `tools/track_studio` and verified remediation.
 | Landing snap lift | `mcr_track_studio drive` / `mcr_review_replay` | `0` snaps `> 0.06` | `0` snaps |
 | Continuous occlusion | `mcr_track_studio drive` | `<= 1.0 s` | `<= 0.8 s`, `0 s` on open straights |
 | Reckless recovery | `mcr_track_studio drive` | `2/2` per car per way (`0` `STUCK`) | `2/2` |
+| CPU cars find the way | `mcr_race_viewer --versus-cpu 3` (Stage F) | Every car passes every jump, crossing and fork | Same with 7 CPU cars |
+| Night: mean of the overview without dynamic lighting | `magick ... %[fx:mean*255]` | `>= 22` | `25–48` |
 
 ## Symptom → Root Cause → Exact Fix
 
@@ -55,4 +57,11 @@ their exact root cause in `tools/track_studio` and verified remediation.
 | Fork or merge junction has confusing or missing signage (blank asphalt trapezoid or chevrons inside lane) | Only `b.leaves` received arrows, `marks.skip` cleared `b.returns`, or gore chevrons sat in the drivable lane | Paint clean diverging arrows at `b.leaves` (no in-lane chevrons), incoming merge arrows on **both** branches at `b.returns`, and confirmation exit arrows on the reunited straight |
 | Giant text or weird mirrored letters appear on road (`FB-0033`) | Oversized `letters()` or glossy wet tarmac reflecting an overhead sign | Keep lettering small on physical sign panels; reduce road `mirror` under signs |
 | Endless wreck loop after respawn (`FB-0023`) | Folded shoulder spur or respawn line too close to jump (`< 4` u) | Remove folded inside shoulder; add `track.no_lines` `4–6` u before jump lips; ensure `build` `check_returns` passes |
+| CPU cars turn round or circle near a jump, while `drive` is clean | The next checkpoint piece is chosen by distance left, and the jump leaves none | Fix the chooser and its test (`link_pieces_by_distance()`), not the track. Compare with a race on a circuit that works |
+| Night circuit is almost black with `--no-lighting` | Ground was baked for headlights | Bake a brighter moon and dim it with `ground_exposure` |
+| Unlit ground stays pale with the lighting on | Baked brighter than about grey 59, so it counts as a lamp pool | Darken the material, or bake a weaker moon |
+| A beacon lights its place twice | The whole lamp is both in `scene.lights` and in `dynamic_lighting.extra` | Bake the steady part, make only the pulse live (`beacon()`) |
+| A beacon does not pulse, or is missing | Its landmark had no room and was skipped silently, or it was only baked | Read the pulsing lights out of `<id>.lighting.json`, move the landmark |
+| Live light appears behind a wall or on the wrong deck | Point lights cast no shadow | Move it away from the wall, or set its `layer` |
+| Dynamic lighting does not start | A sidecar is missing or was refused | Read the `dynamic_lighting=` line of the viewer. Keep `.course`, `.lighting.json` and `.gbuf` together |
 | Slow car cannot clear a boost ramp | Gap/slope calibrated only for boosted or fast cars | Ensure slowest car (`2.1` u/s) can clear or safely traverse; verify all 8 cars in `drive` |

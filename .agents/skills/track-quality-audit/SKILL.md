@@ -14,12 +14,16 @@ Use this skill after creating or modifying a track in
 continuous engine revving, awkward terrain, unnatural road lines, visual
 occlusion, landing snaps, or physics glitches.
 
+The classic and After Dark circuits (`classic01` to `classic10`, in
+`tools/classic`) take the same commands with `mcr_classic` in place of
+`mcr_track_studio`.
+
 Consult [AUDIT-DIAGNOSTICS.md](references/AUDIT-DIAGNOSTICS.md) for the full
 symptom-to-fix table, and
 [OFF-THE-ROAD-REVIEW.md](../../../analysis/evidence/OFF-THE-ROAD-REVIEW.md) for
 historical root causes (`S1`–`S6`).
 
-## 1. Run the Five-Stage Audit Pipeline
+## 1. Run the Six-Stage Audit Pipeline
 
 Build the studio binary once after each edit:
 
@@ -27,8 +31,9 @@ Build the studio binary once after each edit:
 cmake --build --preset release --target mcr_track_studio
 ```
 
-Run these five stages in order—fast geometric checks first, full render and
-visual crops next, headless 8-car physics last:
+Run these six stages in order—fast geometric checks first, then the full
+build, headless 8-car physics and visual crops, and a race against CPU cars
+last:
 
 ### Stage A — Geometry, Crests & Folded Bends (`plan`)
 
@@ -119,6 +124,37 @@ Convert `.ppm` to `.png` and **open every image with `read_file`** covering:
    **hairpin**, and every `(u, v)` coordinate flagged by `plan`, `obstacles`,
    `drive`, or user feedback.
 
+### Stage F — CPU Race & Night Lighting
+
+`drive` follows the plan of the track, so it cannot see how CPU opponents find
+their way. A Studio course brings no CPU links: the game chooses the next
+checkpoint piece from the distance left, and jumps leave a hole there. CPU cars
+once turned round at the first jump and stayed, on five of ten circuits, while
+`drive` was clean.
+
+Define `look` from
+[NIGHT-LIGHTING.md](../track-terrain-dressing/references/NIGHT-LIGHTING.md#checks),
+then race three CPU cars and list the piece of road each one is on:
+
+```sh
+MCR_QA_VERSUS_LOG=1 look /tmp/audit_cpu.ppm 2400 --track-id <track> \
+  --course-file /tmp/audit_out/<track>.course --versus-cpu 3 --no-lighting |
+  sed -nE 's/^versus_state .* id=([0-9]+) .*segment=(-?[0-9]+) .*/\1 \2/p' |
+  awk '{r[$1] = r[$1] " " $2} END {for (c in r) print "car " c ":" r[c]}'
+```
+
+- There is one reading per second. Every row must rise past **every jump,
+  crossing and fork**. Choose the tick so that the last car has passed the last
+  jump.
+- Normal: `-1` before the start, one odd number at a crossing, a branch with
+  its own numbers, and a few equal readings after a crash.
+- Stuck: a car that never gets past one number, or goes back again and again.
+  Look at the course at that piece and at `link_pieces_by_distance()`.
+- For a night circuit also do every check in
+  [NIGHT-LIGHTING.md](../track-terrain-dressing/references/NIGHT-LIGHTING.md):
+  lights in the file, brightness without the lighting, and pictures with it on
+  and off.
+
 ## 2. Targeted Audit Checklists for the Three Most Common Defects
 
 ### A. Car Continuously Revving / Losing Grip on a Stretch
@@ -189,14 +225,15 @@ howls/revs, and wheels stop steering.
    overlap smoothly (`~2.0–2.2 u`), start grids and industrial landmarks have
    floodlight towers, and surrounding terrain has grounded world-coherent
    lights (lit windows, beacons, buoys/boats on water, rail signals) rather
-   than pitch-black voids.
+   than pitch-black voids. Planned dark stretches are right only on a circuit
+   with dynamic lighting, and only if it can also be driven with it off.
 
 ## 3. Fix-and-Reverify Loop
 
 1. Fix the root cause in `tools/track_studio/tracks/NN_name.cpp` (never weaken
    a threshold or mask an accidental hop by adding a non-jump stretch to
    `track.airs`!).
-2. Re-run **all five stages** (`plan`, `obstacles`, `build`, `overpasses`,
-   `drive`) plus updated `crop` PNGs at every fixed `(u, v)`.
+2. Re-run **all six stages** (`plan`, `obstacles`, `build` + `overpasses`,
+   `drive`, the CPU race) plus updated `crop` PNGs at every fixed `(u, v)`.
 3. Report exact before/after numbers (`crest`, `hops/lap`, `snaps`,
    `overpasses`, `wild_recovered`, `most_faces`) and list every PNG inspected.

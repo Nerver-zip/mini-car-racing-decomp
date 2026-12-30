@@ -92,6 +92,10 @@ into endless engine revving.
      overshoot the landing deck into a wall or abyss.
   6. **Respawn clearance:** Put `track.no_lines` starting at least `4–6` units
      before the ramp lip so a respawned slow car always gets full run-up.
+  7. **CPU opponents:** They find the next piece of road by the distance left,
+     and a jump has no road in the air. Race them over every jump before you
+     dress the track (Stage F of
+     [track-quality-audit](../track-quality-audit/SKILL.md)).
 - **Overpasses & crossings:** Maximum **2 layers** at any screen point (never
   3 stacked roads in camera view). Provide `>= 0.50–0.80` vertical clearance,
   avoid landing a jump directly onto another lane, and keep lower tunnel/bridge
@@ -114,6 +118,12 @@ to force real line choices rather than random frustration:
 - **Branches (`track.branches`):** Offer an honest trade-off (e.g., ~10%
   shorter but narrow/rough vs. longer with clean boost exit). Verify both paths
   hit valid checkpoints and stay competitive.
+
+- **Darkness (night circuits with dynamic lighting):** An unlit bend, underpass
+  or shortcut is a layout decision, so choose it here. Headlights reach
+  `4.9–6.3` units. Never put a jump, landing, fork or hazard at the end of a
+  dark straight. See
+  [NIGHT-LIGHTING.md](../track-terrain-dressing/references/NIGHT-LIGHTING.md).
 
 ## 5. Difficulty Calibration (`Entry::difficulty` 1–5)
 

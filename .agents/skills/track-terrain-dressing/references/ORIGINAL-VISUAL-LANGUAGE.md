@@ -58,6 +58,8 @@ dots in a black void:
 
 - **Roadway & viaduct continuity:** `lamp_post()` at `~2.0–2.2 u` spacing plus
   far-side parapet lamps on elevated `road.level` decks and glowing edge studs.
+  Circuits with dynamic lighting use `2.35–2.75 u` and planned dark stretches
+  ([NIGHT-LIGHTING.md](NIGHT-LIGHTING.md)).
 - **High-mast floodlights:** `floodlight_tower()` flanking start/finish grids,
   cargo docks, rail sidings, quarries, and timber yards.
 - **Environmental storytelling lights:** Warm glowing windows on hillside

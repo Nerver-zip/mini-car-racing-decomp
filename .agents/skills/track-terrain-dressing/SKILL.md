@@ -2,7 +2,7 @@
 name: track-terrain-dressing
 description: >-
   Dress terrain, road surfaces, markings, barriers, rocks, trees, signage,
-  invented advertising hoardings, billboards, and landmarks in
+  invented advertising hoardings, billboards, landmarks, and night lighting in
   tools/track_studio to match Asphalt Duell's rich visual feel while preserving
   sightlines, lighting, and HUD readability.
 ---
@@ -17,7 +17,8 @@ plane.
 Consult [TRACK-STUDIO.md](../../../docs/TRACK-STUDIO.md),
 [kit.hpp](../../../tools/track_studio/kit.hpp),
 [props.hpp](../../../tools/track_studio/props.hpp), and
-[ORIGINAL-VISUAL-LANGUAGE.md](references/ORIGINAL-VISUAL-LANGUAGE.md).
+[ORIGINAL-VISUAL-LANGUAGE.md](references/ORIGINAL-VISUAL-LANGUAGE.md). For a
+night circuit read [NIGHT-LIGHTING.md](references/NIGHT-LIGHTING.md) first.
 
 ## 1. Core Asphalt Duell Visual DNA
 
@@ -163,7 +164,8 @@ Explore the full natural and architectural vocabulary the original game uses:
   like real-world venues:
   - **Dense overlapping roadway pools:** Space road `lamp_post()` fixtures at
     `~1.95–2.20 u` (not `3.2+ u`) so warm sodium or cool halide pools overlap
-    rhythmically along the asphalt.
+    rhythmically along the asphalt. With dynamic lighting use `2.35–2.75 u` and
+    leave chosen bends and underpasses unlit, so that headlights matter.
   - **Illuminated viaduct/bridge decks:** Mount far-side parapet lamp-posts
     along elevated `road.level` spans so bridges glow like real motorways
     instead of cutting dark bands through the map.
@@ -177,6 +179,10 @@ Explore the full natural and architectural vocabulary the original game uses:
     beacons and vehicle headlights in quarries, and locomotive headlights plus
     red/green railway signal gantries in freight yards. Keep every extra
     structure out of `scatter()` trees (`keep_clear`) and gated by `land.room`.
+- **Dynamic lighting (Enhanced night circuits):** Headlights and live beacons
+  come from `scene.dynamic_lighting`. Bake the circuit bright enough to drive
+  without them and set `ground_exposure` so the renderer dims it. Recipe,
+  limits and checks: [NIGHT-LIGHTING.md](references/NIGHT-LIGHTING.md).
 - **HUD contrast:** Keep bright/pale ground surfaces at or below **80% grey**
   so the white HUD timer and minimap stay legible.
 - **Full visible coverage:** Dress at least `2.5` units beyond roads on the

@@ -31,6 +31,9 @@ and takes no light on purpose. Classic mode (640x480) and daytime/original cours
 (byte-identical to #62 on A1 in Classic and Enhanced). Hardware
 GPU and Windows frame timings remain unverified in this headless `llvmpipe` environment; see
 [DYNAMIC-LIGHTING.md](DYNAMIC-LIGHTING.md) for architecture, Track Author Guide, and benchmarks.
+The skills `track-circuit-design`, `track-terrain-dressing` and `track-quality-audit` cover new
+circuits, with [night lighting](../.agents/skills/track-terrain-dressing/references/NIGHT-LIGHTING.md)
+and a CPU race over every jump.
 
 **Classic circuits** are a solo preview on `feat/classic-circuits`
 ([Draft PR #62](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/62)).
@@ -72,9 +75,9 @@ courses with `cmake --build --preset release --target classic-night-trials -j1`.
 Run `tools/classic/trial.sh --night` for the night picker or add `07` for Tidal Gates. The
 [course sources](../tools/classic/night.cpp) define the road profiles, three rows
 of four grid reservations, front-right moonlit lighting, start gantries/signal towers with
-flanking high-mast floodlights, graphic illuminated billboards/hoardings, denser overlapping road
-lamps (`2.05–2.15 u`), viaduct parapet lamps, and world-coherent nocturnal lighting (31–54 lights
-per circuit). Cable Pass climbs to a summit with lit cable-car pylons, aviation beacons, suspended
+flanking high-mast floodlights, graphic illuminated billboards/hoardings, road lamps
+(`2.35–2.75 u` apart, with planned dark stretches), viaduct parapet lamps, and world-coherent
+nocturnal lighting (22–47 exported lights per circuit). Cable Pass climbs to a summit with lit cable-car pylons, aviation beacons, suspended
 gondola, and hillside chalets before five downhill turns and a 3-pad booster. Tidal Gates divides
 around a natural harbor basin with a flat reflective water plane, shore foam, floodlit north dock
 crane/containers, red/green navigation buoys, moored lit workboats reflecting on the bay, and

@@ -112,8 +112,8 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [agent-race-play](../.agents/skills/agent-race-play/SKILL.md) | Paused 120 Hz chunked interactive Wine play and live inspection. |
 | [reconstruct-subsystem](../.agents/skills/reconstruct-subsystem/SKILL.md) | End-to-end subsystem reconstruction loop using differential QA. |
 | [track-circuit-design](../.agents/skills/track-circuit-design/SKILL.md) | Design a Track Studio layout: corners, elevation, boost ramps, hazards and difficulty ([benchmarks](../.agents/skills/track-circuit-design/references/ORIGINAL-CIRCUIT-BENCHMARKS.md)). |
-| [track-terrain-dressing](../.agents/skills/track-terrain-dressing/SKILL.md) | Dress terrain, road paint, signs and landmarks of a track ([visual language](../.agents/skills/track-terrain-dressing/references/ORIGINAL-VISUAL-LANGUAGE.md)). |
-| [track-quality-audit](../.agents/skills/track-quality-audit/SKILL.md) | Audit a finished track for hops, terrain, road paint and overpass defects ([diagnostics](../.agents/skills/track-quality-audit/references/AUDIT-DIAGNOSTICS.md)). |
+| [track-terrain-dressing](../.agents/skills/track-terrain-dressing/SKILL.md) | Dress terrain, road paint, signs and landmarks of a track ([visual language](../.agents/skills/track-terrain-dressing/references/ORIGINAL-VISUAL-LANGUAGE.md), [night lighting](../.agents/skills/track-terrain-dressing/references/NIGHT-LIGHTING.md)). |
+| [track-quality-audit](../.agents/skills/track-quality-audit/SKILL.md) | Audit a finished track for hops, terrain, road paint, overpass, CPU route and night lighting defects ([diagnostics](../.agents/skills/track-quality-audit/references/AUDIT-DIAGNOSTICS.md)). |
 
 ## Binary formats
 
