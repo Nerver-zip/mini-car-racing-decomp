@@ -62,12 +62,18 @@ SDL and OpenGL:
    - [`src/app/race/hd/world.cpp`](../src/app/race/hd/world.cpp) auto-loads
      `<course_stem>.lighting.json` and its `.gbuf` sidecar (falling back to a collision-mesh
      G-buffer via `build_fallback_gbuf()` if `.gbuf` is absent).
-   - All active human and CPU vehicles emit dual toe-out headlights, a gentle near-field bumper
-     apron fill, and rear red taillights (intensifying under braking). On destruction,
-     headlights extinguish immediately, a decaying fiery orange explosion point light
-     illuminates the surrounding track, the dead respawn wait stays dark with zero ghost beams,
-     and headlights restore cleanly on respawn. Active nitro boost flames also emit a warm
-     exhaust glow.
+   - All active human and CPU vehicles emit dual toe-out headlights, a short fill light that
+     joins the beams to the bumper, and rear red taillights (intensifying under braking). On
+     destruction, headlights extinguish immediately, a decaying orange explosion light
+     illuminates the surrounding track in every kind of race, the respawn wait stays dark, and
+     headlights return on respawn. Active nitro boost flames also emit a warm exhaust glow.
+   - **Lamps sit on the drawn car.** `vehicle_light_rig()` holds only where each model's paint
+     shows its lamps, across and up. The place along the car is where a ray meets the prepared
+     body mesh, so a lamp cannot hang above or in front of the bodywork. The lenses are drawn
+     with the projection of the car body (`car_point()`), which differs from the race camera.
+   - **The Time Trial ghost has no lamps and takes no light.** It marks an earlier lap and is
+     not a car on the road. Rendered three ways on two circuits, a lit ghost faded into the
+     dark road and one with lamps looked like an opponent.
 
 ## Surface G-buffer format (`MCRGBUF1`)
 
@@ -98,10 +104,12 @@ to export `<track_id>.gbuf`:
   - **Layer separation**: ground-layer (`layer == 0`) headlights are rejected on elevated
     overpass decks (`mask.r > 0.5` and `P.z > light.z + 0.32`), and bridge-layer (`layer == 1`)
     lights are rejected on lower roads beneath viaducts (`P.z < light.z - 0.36`).
-  - **Heightfield raymarch occlusion (`shadowMarch`)**: spotlights march 4/6/8 steps (low /
-    medium / high quality) against the G-buffer heightfield, blocking light through solid
-    walls, concrete barriers, cliffs, and buildings (`0.09 < excess <= 0.62`) while letting
-    ground beams pass cleanly beneath high overhead gantries and overpass decks.
+  - **Heightfield raymarch occlusion (`shadowMarch`)**: spotlights walk the G-buffer
+    heightfield in steps of 0.12 units, so walls, barriers and cliffs (`0.09 < excess <= 0.62`)
+    stop light at every quality. The quality only limits the number of steps: 16, 20 and 24
+    (low, medium, high) keep that step up to 1.9, 2.4 and 2.9 units from the lamp. Beyond it
+    the steps grow and a thin wall can be missed. Surfaces more than 0.62 above the ray count
+    as gantries and decks, and beams pass below them.
 
 ## Track author configuration guide
 
@@ -124,13 +132,20 @@ w.scene.dynamic_lighting.vehicle_exposure = 1.25F;
 w.scene.dynamic_lighting.ground_dynamic_scale = 1.0F;
 w.scene.dynamic_lighting.specular_strength = 1.05F;
 w.scene.dynamic_lighting.headlight_scale = 1.05F;
+w.scene.dynamic_lighting.ground_exposure = 0.3F;
 ```
+
+**Keep the course drivable without this lighting.** It is off with `--no-lighting`, and a
+course without its sidecar has none either. So bake the ground bright enough to drive, and set
+`ground_exposure` to the share of that brightness that unlit ground keeps while the lighting
+runs (0.05 to 4, default 1). Lamp pools, lit windows and signs are not dimmed.
 
 Track Studio automatically converts every placed scene lamp (`w.scene.lights`) into a dynamic
 vehicle-affecting environmental light (with `affects_ground = false` so baked road light pools
 are never double-counted) and exports both `<id>.lighting.json` and `<id>.gbuf`. Additional
-custom lights (pulsing aviation beacons, buoys, neon billboard spill) can be appended directly
-to `w.scene.dynamic_lighting.lights`.
+lights can be appended to `w.scene.dynamic_lighting.extra`. A light that is in both lists with
+`affects_ground = true` lights the ground twice. `beacon()` in `tools/classic/night.cpp` shows
+how to split a pulsing lamp: the steady part is baked, and only the rest is live.
 
 ### 2. Standalone `.lighting.json` sidecar (Schema v1)
 
@@ -151,6 +166,7 @@ Place `<course_stem>.lighting.json` next to any `.course` file (or pass `--light
   "ground_dynamic_scale": 1.0,
   "specular_strength": 1.0,
   "headlight_scale": 1.0,
+  "ground_exposure": 1.0,
   "gbuffer": "my_track.gbuf",
   "lights": [
     {
@@ -184,30 +200,35 @@ Place `<course_stem>.lighting.json` next to any `.course` file (or pass `--light
 }
 ```
 
+`gbuffer` is a path relative to the sidecar. Absolute paths, drive letters and `..` are refused.
+
 ### Runtime CLI flags and environment controls
 
 - `--lighting PATH`: explicitly load a `.lighting.json` file for the selected course.
 - `--no-lighting` (or `MCR_DYNAMIC_LIGHTING=0`): disable dynamic lighting for A/B comparison.
-- `--lighting-quality low|medium|high`: select light budget and shadow-march step count
-  (`low`: 24 lights / 4 steps, `medium`: 40 lights / 6 steps, `high`: 64 lights / 8 steps;
+- `--lighting-quality low|medium|high`: select light budget and the most shadow steps
+  (`low`: 24 lights / 16 steps, `medium`: 40 lights / 20 steps, `high`: 64 lights / 24 steps;
   default `high`).
 - `--versus-cpu 1-7` and `--versus-seed N`: launch a multi-car Versus grid with CPU opponents
-  on any course (including Track Studio custom circuits via zero-link navigation synthesis).
+  on any course. Track Studio leaves the CPU links of a course empty, so the game links each
+  piece of road to the nearest one ahead by distance left, across jumps and along the own arm
+  of a fork. Original courses bring their links and are left alone.
 
 ## After Dark circuit adaptations
 
 All five After Dark tracks (`classic06`–`classic10` in
-[`tools/classic/night.cpp`](../tools/classic/night.cpp)) were adapted with darker nocturnal
-palettes, intentionally unlit road sections/underpasses where headlights are genuinely useful,
-and distinct lighting identities:
+[`tools/classic/night.cpp`](../tools/classic/night.cpp)) have darker nocturnal palettes,
+unlit road sections and underpasses where headlights are useful, and distinct lighting
+identities. They are baked under a brighter moon and dimmed to 27% of it by `ground_exposure`,
+so they can also be driven with the lighting off:
 
 | Circuit | Theme & lighting palette | Exported lights | G-buffer |
 | --- | --- | ---: | --- |
-| `classic06` Cable Pass | Alpine moonlight, warm sodium switchback lamps, pulsing red summit beacons, dark hairpin shelves | 40 | `4680x2232` (31.9 MB) |
-| `classic07` Tidal Gates | Wet reflective harbor asphalt, cyan dock floodlights, warm amber piers, pulsing red/green buoys, dark central causeway | 33 | `5024x1920` (25.0 MB) |
-| `classic08` Knotwork | Dark mountain quarry bowl, warm amber viaduct ring, pulsing silo beacons, glowing billboards, 3 dark underpasses | 33 | `4688x1840` (22.5 MB) |
+| `classic06` Cable Pass | Alpine moonlight, warm sodium switchback lamps, three pulsing red summit beacons, dark hairpin shelves | 47 | `4680x2232` (31.9 MB) |
+| `classic07` Tidal Gates | Wet reflective harbor asphalt, cyan dock floodlights, warm amber piers, five pulsing red/green buoys, dark central causeway | 33 | `5024x1920` (25.0 MB) |
+| `classic08` Knotwork | Dark mountain quarry bowl, warm amber viaduct ring, a pulsing silo beacon, glowing billboards, 3 dark underpasses | 33 | `4688x1840` (22.5 MB) |
 | `classic09` Timber Crest | Deep nocturnal pine forest, cool mercury-vapor viaduct & sawmill, warm cabin windows, neon billboards, long unlit forest hairpins | 22 | `4072x1736` (20.1 MB) |
-| `classic10` Cutter Yard | Cold industrial steel viaduct, pulsing green/red rail signals, warm depot shed, pitch-dark gravel shortcut under piers | 31 | `5056x2008` (26.5 MB) |
+| `classic10` Cutter Yard | Cold industrial steel viaduct, a pulsing green rail signal, warm depot shed, pitch-dark gravel shortcut under piers | 31 | `5056x2008` (26.5 MB) |
 
 All five circuits pass `mcr_classic check` and `tools/classic/check.cmake` across all 8 vehicle
 models and alternate branches with 0 crashes, 0.0 s wall contact, 0.0 s air/hops, and 0
@@ -215,40 +236,38 @@ overpass defects.
 
 ## Performance measurements
 
-Measured with the Release build (`build/release/mcr_race_viewer`) at 1280x720
-(`--graphics native,wide,filter`, `MCR_QA_AUTOPILOT=1`, `MCR_QA_FRAME_TIMES=1`, 900 ticks) on
-an 8-thread Intel Core i5-1135G7 (2.40 GHz) running headless `xvfb-run` with **Mesa `llvmpipe`
-CPU software OpenGL** (`OpenGL 4.6 / llvmpipe, LLVM 23.1.5, 256 bits`):
+Release build at 1280x720 (`--graphics native,wide,filter`, `MCR_QA_AUTOPILOT=1`,
+`MCR_QA_FRAME_TIMES=1`, 900 ticks of a Versus race on `classic07`) on an 8-thread Intel Core
+i5-1135G7 under headless `xvfb-run` with **Mesa `llvmpipe` software OpenGL**. The four-car rows
+are the mean of two runs:
 
-| Scenario | Quality | Active lights | Median sim tick (ms) | Median draw (ms, llvmpipe) | Ratio vs OFF |
-| --- | --- | --- | ---: | ---: | ---: |
-| `classic07` 4-car Versus | OFF (`--no-lighting`) | 0 | 1.00 | 247.9 | 1.00x |
-| `classic07` 4-car Versus | `low` (24 / 4 steps) | 33 env + 4 cars | 1.09 | 611.8 | 2.47x |
-| `classic07` 4-car Versus | `medium` (40 / 6 steps) | 33 env + 4 cars | 1.28 | 801.3 | 3.23x |
-| `classic07` 4-car Versus | `high` (64 / 8 steps) | 33 env + 4 cars | 1.02 | 980.6 | 3.95x |
-| `classic07` 8-car Versus (worst case) | OFF (`--no-lighting`) | 0 | 4.40 | 398.7 | 1.00x |
-| `classic07` 8-car Versus (worst case) | `low` (24 / 4 steps) | 33 env + 8 cars | 4.25 | 948.9 | 2.38x |
-| `classic07` 8-car Versus (worst case) | `medium` (40 / 6 steps) | 33 env + 8 cars | 4.68 | 1371.6 | 3.44x |
-| `classic07` 8-car Versus (worst case) | `high` (64 / 8 steps) | 33 env + 8 cars | 4.35 | 1680.1 | 4.21x |
-| Original A1 daytime (course 0) | default (no sidecar) | 0 | 0.012 | 49.3 | 1.06x (within noise) |
-| Original A1 daytime (course 0) | OFF (`--no-lighting`) | 0 | 0.012 | 46.4 | 1.00x |
+| Cars | Quality | Lights / shadow steps | Median draw (ms, llvmpipe) | Ratio to OFF |
+| ---: | --- | --- | ---: | ---: |
+| 4 | OFF (`--no-lighting`) | none | 60.6 | 1.0x |
+| 4 | `low` | 24 / 16 | 258.2 | 4.3x |
+| 4 | `medium` | 40 / 20 | 263.6 | 4.4x |
+| 4 | `high` | 64 / 24 | 367.4 | 6.1x |
+| 8 | OFF (`--no-lighting`) | none | 83.8 | 1.0x |
+| 8 | `low` | 24 / 16 | 481.2 | 5.7x |
+| 8 | `medium` | 40 / 20 | 562.1 | 6.7x |
+| 8 | `high` | 64 / 24 | 726.0 | 8.7x |
 
-**Observed takeaways**:
-- Simulation tick times are invariant across all quality tiers (dynamic lighting is strictly
-  decoupled from physics and simulation determinism).
-- Daytime and original courses incur no lighting shader work and produce byte-identical frames
-  (`sha256` `9054b408defde666ff2622ab8b80435c4ee0a81554ce8f7e4902562b9164b7ea` on A1 Enhanced).
-- Quality tiers scale shader work cleanly (`2.38x` -> `3.44x` -> `4.21x` vs baseline Catmull-Rom
-  on `llvmpipe`).
-- **Unverified**: Hardware GPU frame times on Linux (Intel Iris Xe / AMD / NVIDIA) and Windows
-  were not measured in this headless session because isolated `xvfb-run` runs on `llvmpipe`.
+- The median simulation tick is about 0.5 ms with four cars and 1.1 to 1.3 ms with eight, with or
+  without lighting. Lighting does not touch the simulation.
+- On `low` and `medium` the two headlights of a car share one shadow ray. On `high` each has its
+  own.
+- Daytime and original courses do no lighting work. A frame of A1 is byte-identical to the base
+  branch in Enhanced and in Classic 640x480.
+- **Unverified**: frame times on graphics hardware (Linux and Windows). Software rendering says
+  how the settings compare, not how fast a real card is.
 
 ## Limitations and open items
 
 - **Heightfield occlusion scope**: `shadowMarch` tests a single top-surface heightfield per
   map pixel; thin multi-story overhangs or dynamic car-to-car shadow casting are not modeled
   (bridges use `CourseMask` layer separation so ground beams pass cleanly underneath decks
-  without bleeding onto upper roads).
+  without bleeding onto upper roads). The heightfield cannot tell a gantry from a building, so
+  a beam that enters a solid where it is more than 0.62 above the ray passes through.
 - **G-buffer footprint**: Half-resolution `.gbuf` files are 20–32 MB per large circuit on disk
   (`step = 2`). A future `step = 3` or compressed normal quantization pass could shrink package
   size if these circuits are later bundled into an Experimental League computed package.
