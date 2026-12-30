@@ -215,7 +215,20 @@ float spotFactor(GpuLight l, vec3 lightToPointDir) {
 // hills, piers, and buildings while letting ground headlights pass underneath overpass decks.
 // The way is walked in parts of 0.12 units, so that no wall of that thickness is
 // missed. Only a way too long for the most steps of the quality has longer parts.
-float shadowMarch(vec3 lightPos, vec3 lightDir, vec3 surfPos, float surfUp, float lightLayer) {
+// 1 on roads and other level ground, 0 on banks and walls. It looks at the shape around
+// a place and not at the grain of its surface, which would leave hard outlines.
+float levelGround(vec2 map) {
+    const float reach = 10.0;
+    vec2 mx = vec2(reach, 0.0), my = vec2(0.0, reach);
+    vec3 across = worldFromMapAndZ(map + mx, sampleHeightAtMap(map + mx)) -
+                  worldFromMapAndZ(map - mx, sampleHeightAtMap(map - mx));
+    vec3 along = worldFromMapAndZ(map + my, sampleHeightAtMap(map + my)) -
+                 worldFromMapAndZ(map - my, sampleHeightAtMap(map - my));
+    vec3 n = cross(across, along);
+    return smoothstep(0.85, 0.96, abs(n.z) / max(length(n), 1e-6));
+}
+
+float shadowMarch(vec3 lightPos, vec3 lightDir, vec3 surfPos, float level, float lightLayer) {
     int most = int(uGbufZ.z + 0.5);
     if (most <= 0) return 1.0;
     vec3 delta = surfPos - lightPos;
@@ -244,15 +257,14 @@ float shadowMarch(vec3 lightPos, vec3 lightDir, vec3 surfPos, float surfUp, floa
     }
     // The map holds only the deck there, not the road and the wall under it. The lamp
     // tells where that road goes: it is about 0.08 above it and looks 0.09 down on it.
-    // A place well below the road is a bank behind its edge. The road may change its
-    // grade on the way, but it is never steep.
+    // What lies below it is a bank behind its edge. Level ground may be that road after
+    // a change of grade, so it has more room: roads fall up to 0.05 per unit from there.
     if (covered) {
         float ahead = max(length(lightDir.xy), 0.1);
         float grade = lightDir.z / ahead + 0.09;
         float road = lightPos.z - 0.08 + grade * dot(delta.xy, lightDir.xy) / ahead;
-        float level = smoothstep(0.90, 0.98, surfUp);
-        float allowed = mix(0.02, 0.06 + 0.05 * dist, level);
-        vis *= 1.0 - smoothstep(0.0, mix(0.02, 0.08, level), road - surfPos.z - allowed);
+        float allowed = mix(-0.03 + 0.01 * dist, 0.02 + 0.05 * dist, level);
+        vis *= 1.0 - smoothstep(0.0, 0.10, road - surfPos.z - allowed);
     }
     return vis;
 }
@@ -311,6 +323,7 @@ vec3 shadeGroundDynamic(vec3 bakedSrgb) {
     }
     vec3 P = worldFromMapAndZ(vMap, surfZ);
     vec4 mask = maskFast(vMap);
+    float level = uShadeAmbient.w > 0.5 ? levelGround(vMap) : 1.0;
     vec3 dyn = vec3(0.0);
     vec3 marchedFrom = vec3(1e6);
     float marchedVis = 1.0;
@@ -347,7 +360,7 @@ vec3 shadeGroundDynamic(vec3 bakedSrgb) {
         if (l.dirInner.w < 1.5 && uShadeAmbient.w > 0.5) {
             // The two headlights of a car see almost the same: lower qualities ask once.
             if (distance(l.posRange.xyz, marchedFrom) >= uTone.y) {
-                marchedVis = shadowMarch(l.posRange.xyz, l.dirInner.xyz, P, surfN.z, lLayer);
+                marchedVis = shadowMarch(l.posRange.xyz, l.dirInner.xyz, P, level, lLayer);
                 marchedFrom = l.posRange.xyz;
             }
             vis = marchedVis;

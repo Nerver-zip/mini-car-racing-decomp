@@ -254,6 +254,13 @@ void test_ground_headlights_and_occlusion(hd::Painter &painter) {
     check(under.luma(under_pass_beyond_px[0], under_pass_beyond_px[1]) > 55,
           "the road beyond the deck must stay lit, got " +
               std::to_string(under.luma(under_pass_beyond_px[0], under_pass_beyond_px[1])));
+    // Where the road dips under a deck, it lies below the line that the lamp follows.
+    std::vector<hd::DynamicLightInput> higher(dyn.end() - 1, dyn.end());
+    higher[0].position[2] += 0.06F;
+    const auto dip = render_ground(hd::cull_and_pack_lights(cfg, cv, higher));
+    check(dip.luma(under_pass_beyond_px[0], under_pass_beyond_px[1]) > 55,
+          "a road that dips under a deck must stay lit, got " +
+              std::to_string(dip.luma(under_pass_beyond_px[0], under_pass_beyond_px[1])));
     // The close glow of a car has no shadows. It stays on the road all the same.
     std::vector<hd::DynamicLightInput> glow(1);
     glow[0].position = {0.60F, -0.72F, 0.10F};

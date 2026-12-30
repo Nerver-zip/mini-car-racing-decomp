@@ -112,7 +112,10 @@ to export `<track_id>.gbuf`:
     as gantries and decks, and beams pass below them.
   - **Banks beside a road under a deck**: the heightfield has the deck there and not the road
     or its wall, so nothing would stop a beam. The lamp's height and direction give the course
-    of the hidden road, and what lies below it stays dark. The short glow at a car's nose and
+    of the hidden road, and what lies below it stays dark. Level ground has 0.05 more room per
+    unit of distance, because it may be that road after a dip (Timber Crest needs 0.046). The
+    slope comes from places 10 map pixels around, since the grain of a rock would leave hard
+    outlines (`levelGround`). The short glow at a car's nose and
     tail (`road_only`) has no shadow test and follows the same rule everywhere.
 
 ## Track author configuration guide
