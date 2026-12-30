@@ -56,6 +56,7 @@ void test_json_round_trip_and_validation() {
     src.sky_light = {{0.5F, 0.5F, 0.70710678F}, {0.20F, 0.24F, 0.36F}};
     src.vehicle_exposure = 1.15F;
     src.ground_dynamic_scale = 1.25F;
+    src.ground_exposure = 0.3F;
     src.specular_strength = 0.9F;
     src.headlight_scale = 1.1F;
     src.gbuffer = "night_test.gbuf";
@@ -111,6 +112,11 @@ void test_json_round_trip_and_validation() {
     for (const std::string path : {"track.gbuf", "night/track.v2.gbuf"})
         check(hd::parse_track_lighting(R"({"schema":1,"gbuffer":")" + path + "\"}").gbuffer == path,
               "gbuffer beside the course: " + path);
+    check(std::abs(parsed.ground_exposure - 0.3F) < 1e-4F, "ground exposure mismatch");
+    check(hd::parse_track_lighting(R"({"schema":1})").ground_exposure == 1.0F,
+          "lighting without a ground exposure leaves the ground alone");
+    expect_throws([] { (void)hd::parse_track_lighting(R"({"schema":1,"ground_exposure":0})"); },
+                  "black ground");
     expect_throws(
         [] {
             (void)hd::parse_track_lighting(
@@ -239,6 +245,7 @@ void test_lamps_sit_on_the_bodywork() {
 void test_every_quality_marches_for_shadows() {
     hd::TrackLighting lighting;
     lighting.enabled = true;
+    lighting.ground_exposure = 0.3F;
     hd::CullView view;
     view.has_gbuf = true;
     for (const auto &[quality, steps] :
@@ -247,9 +254,11 @@ void test_every_quality_marches_for_shadows() {
         view.quality = quality;
         const auto block = hd::cull_and_pack_lights(lighting, view, {});
         check(block.gbuf_z[2] == steps, "the documented steps of a quality");
+        check(block.tone[0] == 0.3F, "the ground exposure reaches the shader");
         check((block.tone[1] == 0.0F) == (quality == hd::LightingQuality::high),
               "only the high quality has a shadow for each headlight");
     }
+    check(hd::disabled_lighting_block().tone[0] == 1.0F, "without lighting the ground is as baked");
 }
 
 void test_spatial_culling_and_budgets() {

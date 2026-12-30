@@ -349,6 +349,24 @@ bool footprint_clear(const Land &land, const Frame &f, float hx, float hy, float
     return true;
 }
 
+// A pulsing lamp. What always burns is baked into the ground and only the rest is
+// live, so together they light it once, and a race without the dynamic lighting
+// still has the lamp.
+void beacon(Scene &s, V at, V color, float strength, float reach, float hz, float depth,
+            const char *tag, int layer = -1) {
+    s.lights.push_back({at, color * (strength * (1.F - depth)), reach, .03F});
+    s.dynamic_lighting.extra.push_back({.position = at,
+                                        .color = color,
+                                        .intensity = strength * depth,
+                                        .range = reach,
+                                        .affects_ground = true,
+                                        .affects_vehicles = true,
+                                        .layer = layer,
+                                        .pulse_hz = hz,
+                                        .pulse_depth = 1.F,
+                                        .tag = tag});
+}
+
 void landmark(Work &w, const Land &land, int index, const Night &spec, int wall, int roof, int pale,
               int dark, int /*glow*/, int wood, std::vector<P2> &keep_clear) {
     auto &m = w.mesh();
@@ -413,14 +431,20 @@ void landmark(Work &w, const Land &land, int index, const Night &spec, int wall,
         }
         m.use(dark).box(station, {-.58F, .08F, 1.04F}, {.58F, .15F, 1.09F});
         m.use(red_beacon).box(station, {-.035F, .09F, 1.10F}, {.035F, .16F, 1.17F});
+        beacon(s, station.at({0, .125F, 1.20F}), rgb(0xff3526), 1.2F, 3.F, .60F, .78F,
+               "summit_beacon");
         s.lights.push_back({station.at({0, -.68F, .78F}), rgb(0xffc980) * 1.15F, 4.6F, .05F});
         // Cableway pylons climbing from the summit station with red aviation beacons & lit cabin.
         V prev_l = station.at({-.50F, .12F, 1.06F});
         V prev_r = station.at({.50F, .12F, 1.06F});
         bool gondola_placed = false;
         for (const P2 tower_uv : {P2{1.2F, 16.4F}, P2{-3.8F, 16.6F}}) {
-            const P2 tp = uv(tower_uv.x, tower_uv.y);
-            if (land.gap(tp) < .65F || land.room(tp) < 1.15F) continue;
+            // The road passes close below the ridge: step away from it until one fits.
+            P2 tp = uv(tower_uv.x, tower_uv.y);
+            const auto fits = [&] { return land.gap(tp) >= .65F && land.room(tp) >= 1.15F; };
+            for (float up = 0.F; up < 2.F && !fits(); up += .2F)
+                tp = uv(tower_uv.x, tower_uv.y + up);
+            if (!fits()) continue;
             const auto tf = land.frame(tp, uv_yaw, 1.F, .06F);
             const float th = 1.05F;
             m.use(pale);
@@ -430,16 +454,8 @@ void landmark(Work &w, const Land &land, int index, const Night &spec, int wall,
                           6);
             m.box(tf, {-.42F, -.04F, th - .04F}, {.42F, .04F, th + .03F});
             m.use(red_beacon).box(tf, {-.03F, -.03F, th + .04F}, {.03F, .03F, th + .10F});
-            s.lights.push_back({tf.at({0, 0, th + .10F}), rgb(0xff3b2c) * .55F, 2.0F, .03F});
-            s.dynamic_lighting.extra.push_back({.position = tf.at({0, 0, th + .10F}),
-                                                .color = rgb(0xff3526),
-                                                .intensity = 0.85F,
-                                                .range = 2.6F,
-                                                .affects_ground = true,
-                                                .affects_vehicles = true,
-                                                .pulse_hz = 0.75F,
-                                                .pulse_depth = 0.78F,
-                                                .tag = "aviation_beacon"});
+            beacon(s, tf.at({0, 0, th + .12F}), rgb(0xff3526), 1.1F, 2.6F, .75F, .78F,
+                   "aviation_beacon");
             const V cur_l = tf.at({-.36F, 0, th}), cur_r = tf.at({.36F, 0, th});
             m.use(dark);
             m.rod(prev_l, cur_l, .012F, 5);
@@ -506,18 +522,8 @@ void landmark(Work &w, const Land &land, int index, const Night &spec, int wall,
             m.use(b.green ? olive_box : rust_box).cylinder(bf, .13F, .08F, 12);
             m.use(pale).rod(bf.at({0, 0, .06F}), bf.at({0, 0, .28F}), .014F, 6);
             m.use(bmat).box(bf, {-.035F, -.035F, .26F}, {.035F, .035F, .34F});
-            s.lights.push_back({bf.at({0, 0, .33F}),
-                                rgb(b.green ? 0x36f07a : 0xff3b2c) * .95F, 3.4F, .03F});
-            s.dynamic_lighting.extra.push_back({.position = bf.at({0, 0, .33F}),
-                                                .color = rgb(b.green ? 0x2ef47c : 0xff3528),
-                                                .intensity = 1.25F,
-                                                .range = 3.8F,
-                                                .affects_ground = true,
-                                                .affects_vehicles = true,
-                                                .layer = 0,
-                                                .pulse_hz = b.green ? 0.65F : 0.85F,
-                                                .pulse_depth = 0.68F,
-                                                .tag = "harbor_buoy"});
+            beacon(s, bf.at({0, 0, .33F}), rgb(b.green ? 0x2ef47c : 0xff3528), 1.4F, 3.6F,
+                   b.green ? .65F : .85F, .68F, "harbor_buoy", 0);
         }
         // Two moored harbor workboats / barges with glowing cabin & deck lights reflecting beside the causeway!
         for (const auto &[b_uv, yaw] :
@@ -551,16 +557,7 @@ void landmark(Work &w, const Land &land, int index, const Night &spec, int wall,
             m.use(dark).cylinder(f.moved({x, 0, .57F}), .15F, .04F, 14);
             m.use(red_beacon).box(f.moved({x, 0, .61F}), {-.025F, -.025F, 0}, {.025F, .025F, .05F});
         }
-        s.lights.push_back({f.at({.42F, 0, .68F}), rgb(0xff3828) * .55F, 2.2F, .03F});
-        s.dynamic_lighting.extra.push_back({.position = f.at({.42F, 0, .68F}),
-                                            .color = rgb(0xff3424),
-                                            .intensity = 1.05F,
-                                            .range = 3.2F,
-                                            .affects_ground = true,
-                                            .affects_vehicles = true,
-                                            .pulse_hz = 0.88F,
-                                            .pulse_depth = 0.72F,
-                                            .tag = "silo_beacon"});
+        beacon(s, f.at({.42F, 0, .68F}), rgb(0xff3424), 1.15F, 3.F, .88F, .72F, "silo_beacon");
         m.use(dark).rod(f.at({-.15F, 0, .36F}), f.at({.74F, 0, .48F}), .028F, 8);
         const P2 tp = p + uv(.95F, -.55F);
         if (land.gap(tp) > .55F && land.room(tp) > .4F) {
@@ -628,17 +625,8 @@ void landmark(Work &w, const Land &land, int index, const Night &spec, int wall,
         m.use(dark).box(sig, {-.06F, -.06F, .42F}, {.06F, .06F, .64F});
         m.use(red_beacon).box(sig, {-.07F, -.04F, .54F}, {.07F, .04F, .60F});
         m.use(green_beacon).box(sig, {-.07F, -.04F, .45F}, {.07F, .04F, .51F});
-        s.lights.push_back({sig.at({0, -.12F, .55F}), rgb(0x40f080) * .55F, 2.2F, .03F});
-        s.dynamic_lighting.extra.push_back({.position = sig.at({0, -.14F, .56F}),
-                                            .color = rgb(0x28f478),
-                                            .intensity = 1.45F,
-                                            .range = 3.6F,
-                                            .affects_ground = true,
-                                            .affects_vehicles = true,
-                                            .layer = 0,
-                                            .pulse_hz = 0.55F,
-                                            .pulse_depth = 0.45F,
-                                            .tag = "rail_signal_green"});
+        beacon(s, sig.at({0, -.14F, .56F}), rgb(0x28f478), 1.4F, 3.2F, .55F, .45F,
+               "rail_signal_green", 0);
         s.dynamic_lighting.extra.push_back({.position = sig.at({0, -.14F, .60F}),
                                             .color = rgb(0xff2e22),
                                             .intensity = 0.95F,
@@ -742,13 +730,18 @@ template <int Index> void dress(Work &w) {
          {.11F, .14F, .21F}, {.035F, .045F, .09F}, {.16F, .20F, .30F}, 1.15F, 1.30F, 1.10F, 1.18F, 1.70F},
     }};
     const auto &mood = moods[Index];
-    sun(s, 36.F + 3.F * Index, 34.F, mood.sun_color, mood.zenith, mood.horizon, .020F);
-    s.exposure = mood.exposure;
+    // The moods are what the dynamic lighting shows. Without it there are no
+    // headlights, so the ground is baked under a brighter moon and dimmed by it.
+    constexpr float moon = 3.F, camera = 1.25F;
+    sun(s, 36.F + 3.F * Index, 34.F, mood.sun_color * moon, mood.zenith * moon,
+        mood.horizon * moon, .020F);
+    s.exposure = mood.exposure * camera;
+    s.dynamic_lighting.ground_exposure = 1.F / (moon * camera);
     s.contrast = 1.14F;
     s.saturation = 1.08F;
     s.bounce_scale = mood.bounce;
     s.bloom = mood.bloom;
-    s.bloom_from = mood.bloom_from;
+    s.bloom_from = mood.bloom_from * camera;
     s.dynamic_lighting.enabled = true;
     s.dynamic_lighting.headlights = true;
     s.dynamic_lighting.ambient = mood.dyn_ambient;

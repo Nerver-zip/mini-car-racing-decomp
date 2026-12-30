@@ -203,6 +203,29 @@ void test_ground_headlights_and_occlusion(hd::Painter &painter) {
                       std::to_string(shown.luma(behind[0], behind[1])));
         }
 
+    // Dimming takes the unlit ground down and leaves what a lamp already lit.
+    {
+        std::vector<std::uint8_t> halves(static_cast<std::size_t>(kW * kH * 4), 255U);
+        for (std::size_t i = 0; i < halves.size(); i += 4U)
+            if ((i / 4U) % static_cast<std::size_t>(kW) < static_cast<std::size_t>(kW / 2))
+                halves[i] = halves[i + 1U] = halves[i + 2U] = 40U;
+            else halves[i] = halves[i + 1U] = halves[i + 2U] = 230U;
+        auto baked = painter.upload(
+            {hd::PixelFormat::rgba8, kW, kH, 1, std::as_bytes(std::span(halves)), false});
+        std::swap(ground_tex, baked);
+        auto night = cfg;
+        night.ground_exposure = 0.3F;
+        const auto as_baked = render_ground(hd::cull_and_pack_lights(cfg, cv, {}));
+        const auto dimmed = render_ground(hd::cull_and_pack_lights(night, cv, {}));
+        std::swap(ground_tex, baked);
+        hd::Painter::release(baked);
+        check(as_baked.luma(gw / 4, gh / 2) == 40 && as_baked.luma(gw * 3 / 4, gh / 2) == 230,
+              "without dimming the ground stays as baked");
+        const int dark = dimmed.luma(gw / 4, gh / 2);
+        check(dark > 15 && dark < 30, "unlit ground must dim, got " + std::to_string(dark));
+        check(std::abs(dimmed.luma(gw * 3 / 4, gh / 2) - 230) <= 1, "a lamp pool must stay bright");
+    }
+
     const auto behind_px = pt_px({-0.55, 0.0, 0.0});
     const auto in_beam_px = pt_px({0.35, 0.0, 0.0});
     const auto behind_wall_px = pt_px({1.10, 0.0, 0.0});

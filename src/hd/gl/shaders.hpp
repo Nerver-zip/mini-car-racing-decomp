@@ -243,6 +243,14 @@ float shadowMarch(vec3 lightPos, vec3 surfPos, float lightLayer) {
     return vis;
 }
 
+// Turns art that is readable without headlights into night: moonlit ground dims to
+// `exposure`, while lamp pools, lit windows and signs keep their light.
+vec3 dimArt(vec3 srgb, float exposure) {
+    vec3 v = pow(max(srgb, vec3(0.0)), vec3(2.2));
+    float lit = smoothstep(0.04, 0.5, dot(v, vec3(0.299, 0.587, 0.114)));
+    return pow(v * mix(exposure, 1.0, lit), vec3(1.0 / 2.2));
+}
+
 vec3 shadeGroundDynamic(vec3 bakedSrgb) {
     vec3 bakedLin = pow(max(bakedSrgb, vec3(0.0)), vec3(2.2));
     vec3 surfN = vec3(0.0, 0.0, 1.0);
@@ -432,7 +440,10 @@ vec3 shadeSmokeDynamic(vec3 baseSrgb, float shade) {
 void main() {
     if (uMode == 0) {          // course art
         vec3 c = sampleArt(vUv).rgb;
-        if (uAmbient.w > 0.5 && uCounts.x > 0) c = shadeGroundDynamic(c);
+        if (uAmbient.w > 0.5) {
+            if (uTone.x != 1.0) c = dimArt(c, uTone.x);
+            if (uCounts.x > 0) c = shadeGroundDynamic(c);
+        }
         oColor = vec4(c, 1.0);
     } else if (uMode == 1) {   // premultiplied sprite
         vec4 c = sampleArt(vUv) * vColor;

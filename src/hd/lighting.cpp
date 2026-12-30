@@ -252,6 +252,9 @@ TrackLighting parse_track_lighting(std::string_view text) {
     if (root.contains("ground_dynamic_scale"))
         out.ground_dynamic_scale =
             read_finite(root.at("ground_dynamic_scale"), "ground_dynamic_scale", 0.0F, 8.0F);
+    if (root.contains("ground_exposure"))
+        out.ground_exposure =
+            read_finite(root.at("ground_exposure"), "ground_exposure", 0.05F, 4.0F);
     if (root.contains("specular_strength"))
         out.specular_strength =
             read_finite(root.at("specular_strength"), "specular_strength", 0.0F, 4.0F);
@@ -325,6 +328,7 @@ std::string format_track_lighting(const TrackLighting &lighting) {
     };
     root["vehicle_exposure"] = lighting.vehicle_exposure;
     root["ground_dynamic_scale"] = lighting.ground_dynamic_scale;
+    root["ground_exposure"] = lighting.ground_exposure;
     root["specular_strength"] = lighting.specular_strength;
     root["headlight_scale"] = lighting.headlight_scale;
     if (!lighting.gbuffer.empty()) root["gbuffer"] = lighting.gbuffer;
@@ -718,7 +722,7 @@ GpuLightingBlock cull_and_pack_lights(const TrackLighting &lighting, const CullV
     const auto sky_dir = normalize3(lighting.sky_light.direction);
     block.sky_dir = {sky_dir[0], sky_dir[1], sky_dir[2], lighting.ground_dynamic_scale};
     const float one_shadow = view.quality == LightingQuality::high ? 0.0F : 0.2F;
-    block.tone = {1.0F, one_shadow, 0.0F, 0.0F};
+    block.tone = {lighting.ground_exposure, one_shadow, 0.0F, 0.0F};
     block.sky_color = {lighting.sky_light.color[0], lighting.sky_light.color[1],
                        lighting.sky_light.color[2], lighting.vehicle_exposure};
 

@@ -399,6 +399,7 @@ void export_dynamic_lighting(const Entry &entry, const Ready &r, const Picture &
     tl.sky_light.color = {dl.sky_color.x, dl.sky_color.y, dl.sky_color.z};
     tl.vehicle_exposure = dl.vehicle_exposure;
     tl.ground_dynamic_scale = dl.ground_dynamic_scale;
+    tl.ground_exposure = dl.ground_exposure;
     tl.specular_strength = dl.specular_strength;
     tl.headlight_scale = dl.headlight_scale;
     tl.gbuffer = entry.id + ".gbuf";

@@ -98,6 +98,9 @@ struct DynamicLighting {
     V sky_color{.20F, .24F, .36F};
     float vehicle_exposure{1.05F};
     float ground_dynamic_scale{1.15F};
+    // The scene's own light is for driving without this lighting. With it, ground
+    // outside the lamp pools is shown at this share of that brightness.
+    float ground_exposure{1.F};
     float specular_strength{1.0F};
     float headlight_scale{1.0F};
     float env_vehicle_scale{1.55F};

@@ -58,6 +58,9 @@ struct TrackLighting {
     SkyLight sky_light;
     float vehicle_exposure{1.0F};
     float ground_dynamic_scale{1.0F};
+    // Share of its brightness that unlit course art keeps while this lighting runs.
+    // A night course is baked bright enough to drive without it. Lamp pools stay.
+    float ground_exposure{1.0F};
     float specular_strength{1.0F};
     float headlight_scale{1.0F};
     std::string gbuffer; // optional path relative to the lighting JSON
