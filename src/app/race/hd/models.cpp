@@ -363,6 +363,9 @@ Model part_model(const DestructionRenderMesh &mesh, const std::array<float, 16> 
     const auto m = render::destruction_mesh_instance_matrix(view_matrix, 1.0, angles);
     const auto o = render::destruction_mesh_instance_matrix(captured_a1_face_orientation_matrix(),
                                                             1.0, angles);
+    // The same rotation without a camera, for light from a place in the world.
+    constexpr std::array<float, 16> world{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    const auto spin = render::destruction_mesh_instance_matrix(world, 1.0, angles);
     std::array<std::int32_t, 12U> turn{};
     for (std::size_t i = 0; i < turn.size(); ++i)
         turn[i] = render::native_projection_coefficient_to_8_8(static_cast<float>(o[i]));
@@ -392,9 +395,13 @@ Model part_model(const DestructionRenderMesh &mesh, const std::array<float, 16> 
             light = -1.55F; // dynamically lit wreck/projectile metal
             wpos = {static_cast<float>((*world_pos)[0]), static_cast<float>((*world_pos)[1]),
                     static_cast<float>((*world_pos)[2])};
-            const Vec3 wn = normalize3({static_cast<double>(normal[0]),
-                                        static_cast<double>(normal[1]),
-                                        static_cast<double>(normal[2])});
+            // The back of a two-sided face is what the camera sees when it turns away.
+            const double side = facing < 0 ? -1.0 : 1.0;
+            const auto turned = [&](std::size_t r) {
+                return side * (spin[r] * normal[0] + spin[r + 1U] * normal[1] +
+                               spin[r + 2U] * normal[2]);
+            };
+            const Vec3 wn = normalize3({turned(0U), turned(4U), turned(8U)});
             wnorm = {static_cast<float>(wn[0]), static_cast<float>(wn[1]),
                      static_cast<float>(wn[2])};
         }

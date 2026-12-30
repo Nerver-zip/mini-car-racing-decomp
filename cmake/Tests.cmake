@@ -395,6 +395,10 @@ if(MCR_BUILD_VIEWER)
   mcr_unit_test(app/native_race_hud mcr_native_race_app)
   target_include_directories(mcr_native_race_hud_tests PRIVATE src/app)
 
+  # Normals of wreck parts and the place of a car's lamps.
+  mcr_unit_test(app/race_models mcr_native_race_app)
+  target_include_directories(mcr_race_models_tests PRIVATE src/app)
+
   add_executable(mcr_native_renderer_smoke_tests
     tests/render/native_renderer_smoke_test.cpp)
   target_link_libraries(mcr_native_renderer_smoke_tests

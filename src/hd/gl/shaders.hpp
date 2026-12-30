@@ -397,6 +397,11 @@ vec3 shadeVehicleDynamic(vec3 baseSrgb, float shade, float gloss) {
         diffAccum += l.colorSpec.rgb * (energy * ndl * 1.28);
         specAccum += l.colorSpec.rgb * (energy * spec * 1.22);
     }
+    // Several lamps close by level off instead of washing the paint out to white.
+    float amount = dot(diffAccum, vec3(0.299, 0.587, 0.114));
+    diffAccum /= 1.0 + 0.45 * max(amount - 1.2, 0.0);
+    float glint = dot(specAccum, vec3(0.299, 0.587, 0.114));
+    specAccum /= 1.0 + 1.6 * max(glint - 0.3, 0.0);
     vec3 lit = (baseLin * diffAccum + specAccum) * uSkyColor.w;
     // Filmic soft shoulder preserves rich paint saturation and crisp glossy highlights.
     lit = lit / (1.0 + 0.32 * lit);
