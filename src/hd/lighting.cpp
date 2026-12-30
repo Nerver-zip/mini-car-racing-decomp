@@ -715,6 +715,8 @@ GpuLightingBlock cull_and_pack_lights(const TrackLighting &lighting, const CullV
                            lighting.shade_ambient[2], view.has_gbuf ? 1.0F : 0.0F};
     const auto sky_dir = normalize3(lighting.sky_light.direction);
     block.sky_dir = {sky_dir[0], sky_dir[1], sky_dir[2], lighting.ground_dynamic_scale};
+    const float one_shadow = view.quality == LightingQuality::high ? 0.0F : 0.2F;
+    block.tone = {1.0F, one_shadow, 0.0F, 0.0F};
     block.sky_color = {lighting.sky_light.color[0], lighting.sky_light.color[1],
                        lighting.sky_light.color[2], lighting.vehicle_exposure};
 
@@ -722,9 +724,11 @@ GpuLightingBlock cull_and_pack_lights(const TrackLighting &lighting, const CullV
     block.camera_row0 = {m[0], m[1], m[2], m[3] - view.camera_offsets[0]};
     block.camera_row1 = {-m[4], -m[5], -m[6], view.camera_offsets[1] - m[7]};
     block.gbuf_rect = view.gbuf_rect;
-    const float march_steps = view.quality == LightingQuality::high     ? 8.0F
-                              : view.quality == LightingQuality::medium ? 5.0F
-                                                                        : 0.0F;
+    // The most steps of a shadow ray. Every quality has to stop light at walls: with
+    // 0.12 units in a step they do up to 2.9, 2.4 and 1.9 units from the lamp.
+    const float march_steps = view.quality == LightingQuality::high     ? 24.0F
+                              : view.quality == LightingQuality::medium ? 20.0F
+                                                                        : 16.0F;
     block.gbuf_z = {view.gbuf_z_min, view.gbuf_z_max, view.has_gbuf ? march_steps : 0.0F,
                     lighting.specular_strength};
 

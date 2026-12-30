@@ -116,13 +116,14 @@ struct alignas(16) GpuLightingBlock {
     std::array<float, 4> camera_row0{};   // world -> map_x: dot(xyz, row0.xyz) + row0.w
     std::array<float, 4> camera_row1{};   // world -> map_y: dot(xyz, row1.xyz) + row1.w
     std::array<float, 4> gbuf_rect{};     // origin_x, origin_y, map_width, map_height
-    std::array<float, 4> gbuf_z{};        // z_min, z_max, shadow_march_steps, specular_strength
+    std::array<float, 4> gbuf_z{};        // z_min, z_max, most_shadow_steps, specular_strength
+    std::array<float, 4> tone{1.0F, 0.0F, 0.0F, 0.0F}; // exposure, lamps with one shadow
     std::array<std::int32_t, 4> counts{}; // x = ground, y = vehicle_only, z = total, w = flags
     std::array<GpuLight, max_gpu_lights> lights{};
 };
 
 static_assert(sizeof(GpuLight) == 64U);
-static_assert(sizeof(GpuLightingBlock) == 9U * 16U + max_gpu_lights * 64U);
+static_assert(sizeof(GpuLightingBlock) == 10U * 16U + max_gpu_lights * 64U);
 
 struct DynamicLightInput {
     LightKind kind{LightKind::point};

@@ -4,6 +4,7 @@
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -230,6 +231,22 @@ void test_lamps_sit_on_the_bodywork() {
     check(std::isfinite(hd::vehicle_light_rig(0U, {}, {}).headlights[0][1]), "an empty body");
 }
 
+void test_every_quality_marches_for_shadows() {
+    hd::TrackLighting lighting;
+    lighting.enabled = true;
+    hd::CullView view;
+    view.has_gbuf = true;
+    for (const auto &[quality, steps] :
+         {std::pair{hd::LightingQuality::low, 16.0F}, std::pair{hd::LightingQuality::medium, 20.0F},
+          std::pair{hd::LightingQuality::high, 24.0F}}) {
+        view.quality = quality;
+        const auto block = hd::cull_and_pack_lights(lighting, view, {});
+        check(block.gbuf_z[2] == steps, "the documented steps of a quality");
+        check((block.tone[1] == 0.0F) == (quality == hd::LightingQuality::high),
+              "only the high quality has a shadow for each headlight");
+    }
+}
+
 void test_spatial_culling_and_budgets() {
     hd::TrackLighting lighting;
     lighting.enabled = true;
@@ -297,6 +314,7 @@ int main() {
         test_json_round_trip_and_validation();
         test_surface_gbuf_round_trip();
         test_lamps_sit_on_the_bodywork();
+        test_every_quality_marches_for_shadows();
         test_spatial_culling_and_budgets();
         return 0;
     } catch (const std::exception &error) {

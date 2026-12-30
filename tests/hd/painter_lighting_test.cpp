@@ -109,6 +109,8 @@ void test_ground_headlights_and_occlusion(hd::Painter &painter) {
                 set_cell(x, y, 0.65F, {-1.0F, 0.0F, 0.0F}, 0x000FU);
             else if (wx >= 0.50 && wx <= 0.78 && wy >= -1.05 && wy <= -0.40)
                 set_cell(x, y, 1.25F, {0.0F, 0.0F, 1.0F}, 0xF00FU); // hides_ground = overpass
+            else if (wx >= 0.55 && wx <= 0.72 && wy >= 0.45 && wy <= 0.95)
+                set_cell(x, y, 0.45F, {-1.0F, 0.0F, 0.0F}, 0x000FU); // a garden wall
             else
                 set_cell(x, y, 0.0F, {0.0F, 0.0F, 1.0F}, 0x00FFU); // shaded road
         }
@@ -177,6 +179,29 @@ void test_ground_headlights_and_occlusion(hd::Painter &painter) {
                      static_cast<float>(gw), static_cast<float>(gh)},
                     z_min, z_max};
     const auto lit = render_ground(hd::cull_and_pack_lights(cfg, cv, dyn));
+
+    // The wall stops the light at every quality and from any distance in front of it.
+    for (const auto quality :
+         {hd::LightingQuality::low, hd::LightingQuality::medium, hd::LightingQuality::high})
+        for (int step = 0; step < 16; ++step) {
+            const float from = 0.35F - 0.06F * static_cast<float>(step);
+            auto lamps = dyn;
+            lamps[0].position = {from, 0.75F, 0.10F};
+            lamps.push_back(lamps[0]); // the other headlight of the car
+            lamps.back().position[1] = 0.65F;
+            auto view = cv;
+            view.quality = quality;
+            const auto shown = render_ground(hd::cull_and_pack_lights(cfg, view, lamps));
+            const auto behind = pt_px({1.10, 0.70, 0.0});
+            const auto before = pt_px({0.52, 0.70, 0.0});
+            check(from > 0.2F || shown.luma(before[0], before[1]) > 60,
+                  "the light must reach the wall from " + std::to_string(from) + ", got " +
+                      std::to_string(shown.luma(before[0], before[1])));
+            check(shown.luma(behind[0], behind[1]) < 35,
+                  "a wall must stop light at quality " + std::to_string(static_cast<int>(quality)) +
+                      " from " + std::to_string(from) + ", got " +
+                      std::to_string(shown.luma(behind[0], behind[1])));
+        }
 
     const auto behind_px = pt_px({-0.55, 0.0, 0.0});
     const auto in_beam_px = pt_px({0.35, 0.0, 0.0});

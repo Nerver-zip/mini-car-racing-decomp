@@ -62,7 +62,8 @@ layout(std140) uniform LightingBlock {
     vec4 uCameraRow0;    // world -> map_x
     vec4 uCameraRow1;    // world -> map_y
     vec4 uGbufRect;      // origin_x, origin_y, map_width, map_height
-    vec4 uGbufZ;         // z_min, z_max, shadow_march_steps, specular_strength
+    vec4 uGbufZ;         // z_min, z_max, most_shadow_steps, specular_strength
+    vec4 uTone;          // exposure of the unlit course art, distance of lamps with one shadow
     ivec4 uCounts;       // x = ground lights, y = vehicle-only lights, z = total lights, w = flags
     GpuLight uLights[64];
 };
@@ -212,16 +213,19 @@ float spotFactor(GpuLight l, vec3 lightToPointDir) {
 
 // Heightfield raymarch shadow test for dynamic spotlights: blocks light through solid walls,
 // hills, piers, and buildings while letting ground headlights pass underneath overpass decks.
+// The way is walked in parts of 0.12 units, so that no wall of that thickness is
+// missed. Only a way too long for the most steps of the quality has longer parts.
 float shadowMarch(vec3 lightPos, vec3 surfPos, float lightLayer) {
-    int steps = int(uGbufZ.z + 0.5);
-    if (steps <= 0) return 1.0;
+    int most = int(uGbufZ.z + 0.5);
+    if (most <= 0) return 1.0;
     vec3 delta = surfPos - lightPos;
     float dist = length(delta);
     if (dist < 0.28) return 1.0;
+    int steps = clamp(int(ceil(dist / 0.12)), 2, most);
     float vis = 1.0;
-    for (int s = 1; s < 10; ++s) {
+    for (int s = 0; s < 24; ++s) {
         if (s >= steps) break;
-        float t = (float(s) + 0.35) / float(steps);
+        float t = (float(s) + 0.5) / float(steps);
         vec3 q = lightPos + delta * t;
         vec2 qMap = worldToMap(q);
         float zSurf = sampleHeightAtMap(qMap);
@@ -286,6 +290,8 @@ vec3 shadeGroundDynamic(vec3 bakedSrgb) {
     vec3 P = worldFromMapAndZ(vMap, surfZ);
     vec4 mask = maskFast(vMap);
     vec3 dyn = vec3(0.0);
+    vec3 marchedFrom = vec3(1e6);
+    float marchedVis = 1.0;
     int gCount = uCounts.x;
     for (int i = 0; i < 64; ++i) {
         if (i >= gCount) break;
@@ -314,7 +320,12 @@ vec3 shadeGroundDynamic(vec3 bakedSrgb) {
         if (diff <= 0.001) continue;
         float vis = 1.0;
         if (l.dirInner.w < 1.5 && uShadeAmbient.w > 0.5) {
-            vis = shadowMarch(l.posRange.xyz, P, lLayer);
+            // The two headlights of a car see almost the same: lower qualities ask once.
+            if (distance(l.posRange.xyz, marchedFrom) >= uTone.y) {
+                marchedVis = shadowMarch(l.posRange.xyz, P, lLayer);
+                marchedFrom = l.posRange.xyz;
+            }
+            vis = marchedVis;
             if (vis <= 0.005) continue;
         }
         vec3 H = normalize(L + kViewDir);
