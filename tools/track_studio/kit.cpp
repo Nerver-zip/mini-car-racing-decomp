@@ -1093,12 +1093,8 @@ void sponsor_hoarding(Work &work, const Line3 &line, float height, float panel_l
                 std::min(height * .46F, len * .58F / std::max(1.F, text_width(ad.name, 1.F)));
             letters(m, text_f, ad.name, th, ink_mat[slot], .5F);
         },
-        .28F,
-        [&](const Frame &f, int k) {
-            m.use(frame_mat);
-            m.box(f, {-.12F, -.012F, .005F}, {.12F, .012F, height * .92F});
-            if (k % 2 == 0) m.box(f, {-.012F, -.026F, -.06F}, {.012F, -.01F, height});
-        });
+        // Where no whole panel fits there is none: an empty frame looks broken.
+        .28F, {});
 }
 
 void billboard(Work &work, V foot, const std::string &brand, const std::string &tag,

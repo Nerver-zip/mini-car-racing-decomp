@@ -209,6 +209,7 @@ void scatter(Random &random, int tries, P2 low, P2 high, float apart,
 enum class AdTheme { oil, tires, spark, soda, chrono, brakes, stereo, fuel };
 
 // Trackside motorsport hoarding with graphic emblems and original fictional brands.
+// The line is its lower edge: on top of a wall that stands in front of it.
 void sponsor_hoarding(Work &work, const Line3 &line, float height = .15F, float panel_len = .62F,
                       bool glow = false);
 // Freestanding twin-post roadside billboard facing `yaw` (default: facing the camera).

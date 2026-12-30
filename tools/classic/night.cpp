@@ -858,13 +858,14 @@ template <int Index> void dress(Work &w) {
             }
         }
     }
+    // How high the wall beside the road is: whatever stands behind it starts there.
+    constexpr float wall_top = Index == 4 ? .045F : Index == 2 || Index == 3 ? .058F : .070F;
     for (const auto &line : wall_lines(t)) {
         if constexpr (Index == 2) {
-            kerb(m, line, fascia, .062F, .058F);
+            kerb(m, line, fascia, .062F, wall_top);
         } else {
-            const float rail_h = Index == 4 ? .045F : Index == 3 ? .058F : .070F;
             kerb(m, line, fascia, .048F, Index == 4 ? .028F : .036F);
-            guard_rail(m, line, steel, dark, rail_h);
+            guard_rail(m, line, steel, dark, wall_top);
         }
     }
 
@@ -882,7 +883,7 @@ template <int Index> void dress(Work &w) {
                 ads_line.points.clear();
                 continue;
             }
-            ads_line.points.push_back(pt);
+            ads_line.points.push_back(pt + V{0, 0, wall_top});
         }
         if (ads_line.points.size() >= 10) sponsor_hoarding(w, ads_line, .145F, .60F, true);
     }
