@@ -135,6 +135,10 @@ foreach(id IN ITEMS 06 07 08 09 10)
       "${CMAKE_CURRENT_BINARY_DIR}/night-stage/classic${id}.json" "${mcr_trial_dir}/classic${id}.json"
     COMMAND "${CMAKE_COMMAND}" -E rename
       "${CMAKE_CURRENT_BINARY_DIR}/night-stage/classic${id}.rgb565" "${mcr_trial_dir}/classic${id}.rgb565"
+    COMMAND "${CMAKE_COMMAND}" -E rename
+      "${CMAKE_CURRENT_BINARY_DIR}/night-stage/classic${id}.lighting.json" "${mcr_trial_dir}/classic${id}.lighting.json"
+    COMMAND "${CMAKE_COMMAND}" -E rename
+      "${CMAKE_CURRENT_BINARY_DIR}/night-stage/classic${id}.gbuf" "${mcr_trial_dir}/classic${id}.gbuf"
     DEPENDS mcr_classic
     COMMENT "Rendering night circuit ${id}" VERBATIM)
   list(APPEND mcr_night_files "${mcr_night_course}")

@@ -73,11 +73,43 @@ struct Sky {
     };
 };
 
+struct DynamicLightExtra {
+    V position{};
+    V color{1, 1, 1};
+    float intensity{1.F};
+    float range{4.F};
+    V direction{0, 0, -1};
+    float inner_cone_deg{28.F};
+    float outer_cone_deg{52.F};
+    bool spot{};
+    bool affects_ground{};
+    bool affects_vehicles{true};
+    int layer{-1};
+    float pulse_hz{};
+    float pulse_depth{};
+    std::string tag;
+};
+
+struct DynamicLighting {
+    bool enabled{};
+    bool headlights{true};
+    V ambient{.14F, .18F, .28F};
+    V shade_ambient{.05F, .07F, .13F};
+    V sky_color{.20F, .24F, .36F};
+    float vehicle_exposure{1.05F};
+    float ground_dynamic_scale{1.15F};
+    float specular_strength{1.0F};
+    float headlight_scale{1.0F};
+    float env_vehicle_scale{1.55F};
+    std::vector<DynamicLightExtra> extra;
+};
+
 struct Scene {
     Mesh mesh;
     std::vector<Material> materials;
     std::vector<Light> lights;
     Sky sky;
+    DynamicLighting dynamic_lighting;
     float exposure{1};
     float saturation{1.08F}, contrast{1.06F};
     float bounce_scale{1.F}; // < 1 deepens shadows for crisper outdoor/night contrast

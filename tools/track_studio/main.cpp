@@ -21,6 +21,7 @@
 
 #include "mcr/core/sha256.hpp"
 #include "mcr/formats/asphalt_duell_course.hpp"
+#include "mcr/hd/lighting.hpp"
 
 #include <cctype>
 #include <chrono>
@@ -299,6 +300,157 @@ class Turn {
 #endif
 };
 
+// Export a 1/2-resolution 3D surface G-buffer (octahedral normal, 16-bit Z, sRGB albedo, spec)
+// and a .lighting.json sidecar from a Track Studio night scene with zero extra ray tracing.
+void export_dynamic_lighting(const Entry &entry, const Ready &r, const Picture &raw,
+                             const std::filesystem::path &stem) {
+    const auto &dl = r.work.scene.dynamic_lighting;
+    if (!dl.enabled) return;
+
+    constexpr int step = 2;
+    const int gw = (raw.width + step - 1) / step;
+    const int gh = (raw.height + step - 1) / step;
+    float z_min = 1e9F, z_max = -1e9F;
+    for (std::size_t i = 0; i < raw.depth.size(); ++i) {
+        if (raw.depth[i] >= 1e8F) continue;
+        z_min = std::min(z_min, raw.place[i].z);
+        z_max = std::max(z_max, raw.place[i].z);
+    }
+    if (z_max <= z_min) z_min = -1.5F, z_max = 3.0F;
+    z_min -= 0.25F, z_max += 0.25F;
+
+    mcr::hd::SurfaceGbuf gbuf;
+    gbuf.origin_x = 0;
+    gbuf.origin_y = 0;
+    gbuf.map_width = raw.width;
+    gbuf.map_height = raw.height;
+    gbuf.width = gw;
+    gbuf.height = gh;
+    gbuf.z_min = z_min;
+    gbuf.z_max = z_max;
+    const std::size_t pixels = static_cast<std::size_t>(gw) * static_cast<std::size_t>(gh);
+    gbuf.geom_rgba.resize(pixels * 4U);
+    gbuf.albedo_rgba.resize(pixels * 4U);
+
+    parallel(gh, [&](int gy) {
+        for (int gx = 0; gx < gw; ++gx) {
+            V n_sum{}, alb_sum{};
+            float spec_sum = 0.F, best_depth = 1e9F, best_z = z_min;
+            int valid = 0;
+            for (int dy = 0; dy < step; ++dy) {
+                for (int dx = 0; dx < step; ++dx) {
+                    const int sx = std::min(raw.width - 1, gx * step + dx);
+                    const int sy = std::min(raw.height - 1, gy * step + dy);
+                    const auto si = raw.at(sx, sy);
+                    if (raw.depth[si] >= 1e8F) continue;
+                    n_sum += raw.normal[si];
+                    alb_sum += raw.albedo[si];
+                    spec_sum += raw.spec[si];
+                    if (raw.depth[si] < best_depth) {
+                        best_depth = raw.depth[si];
+                        best_z = raw.place[si].z;
+                    }
+                    ++valid;
+                }
+            }
+            const std::size_t dst = static_cast<std::size_t>(gy) * static_cast<std::size_t>(gw) +
+                                    static_cast<std::size_t>(gx);
+            if (valid > 0) {
+                const V n = unit(n_sum);
+                const auto oct = mcr::hd::encode_octahedral({n.x, n.y, n.z});
+                const float zn = clamp01((best_z - z_min) / (z_max - z_min));
+                const auto q = static_cast<std::uint16_t>(std::lround(zn * 65535.0F));
+                gbuf.geom_rgba[dst * 4U + 0U] = oct[0];
+                gbuf.geom_rgba[dst * 4U + 1U] = oct[1];
+                gbuf.geom_rgba[dst * 4U + 2U] = static_cast<std::uint8_t>(q >> 8U);
+                gbuf.geom_rgba[dst * 4U + 3U] = static_cast<std::uint8_t>(q & 0xffU);
+                const V alb = alb_sum / static_cast<float>(valid);
+                const auto srgb = [](float c) -> std::uint8_t {
+                    return static_cast<std::uint8_t>(
+                        std::lround(std::pow(clamp01(c), 1.F / 2.2F) * 255.F));
+                };
+                gbuf.albedo_rgba[dst * 4U + 0U] = srgb(alb.x);
+                gbuf.albedo_rgba[dst * 4U + 1U] = srgb(alb.y);
+                gbuf.albedo_rgba[dst * 4U + 2U] = srgb(alb.z);
+                gbuf.albedo_rgba[dst * 4U + 3U] = static_cast<std::uint8_t>(
+                    std::lround(clamp01(spec_sum / static_cast<float>(valid)) * 255.F));
+            } else {
+                const auto oct = mcr::hd::encode_octahedral({0.0F, 0.0F, 1.0F});
+                gbuf.geom_rgba[dst * 4U + 0U] = oct[0];
+                gbuf.geom_rgba[dst * 4U + 1U] = oct[1];
+                gbuf.geom_rgba[dst * 4U + 2U] = 0U;
+                gbuf.geom_rgba[dst * 4U + 3U] = 0U;
+                gbuf.albedo_rgba[dst * 4U + 0U] = 40U;
+                gbuf.albedo_rgba[dst * 4U + 1U] = 42U;
+                gbuf.albedo_rgba[dst * 4U + 2U] = 48U;
+                gbuf.albedo_rgba[dst * 4U + 3U] = 24U;
+            }
+        }
+    });
+    const auto gbuf_bytes = mcr::hd::write_surface_gbuf(gbuf, 88);
+    save(stem.string() + ".gbuf", gbuf_bytes);
+
+    mcr::hd::TrackLighting tl;
+    tl.enabled = true;
+    tl.headlights = dl.headlights;
+    tl.ambient = {dl.ambient.x, dl.ambient.y, dl.ambient.z};
+    tl.shade_ambient = {dl.shade_ambient.x, dl.shade_ambient.y, dl.shade_ambient.z};
+    tl.sky_light.direction = {r.work.scene.sky.sun.x, r.work.scene.sky.sun.y, r.work.scene.sky.sun.z};
+    tl.sky_light.color = {dl.sky_color.x, dl.sky_color.y, dl.sky_color.z};
+    tl.vehicle_exposure = dl.vehicle_exposure;
+    tl.ground_dynamic_scale = dl.ground_dynamic_scale;
+    tl.specular_strength = dl.specular_strength;
+    tl.headlight_scale = dl.headlight_scale;
+    tl.gbuffer = entry.id + ".gbuf";
+
+    for (const auto &l : r.work.scene.lights) {
+        const float peak = std::max({l.color.x, l.color.y, l.color.z});
+        if (peak <= 1e-4F || l.reach <= 0.05F) continue;
+        mcr::hd::EnvLight env;
+        env.kind = l.cone > -1.F ? mcr::hd::LightKind::spot : mcr::hd::LightKind::point;
+        env.position = {l.p.x, l.p.y, l.p.z};
+        env.color = {l.color.x / peak, l.color.y / peak, l.color.z / peak};
+        env.intensity = peak * dl.env_vehicle_scale;
+        env.range = l.reach;
+        if (env.kind == mcr::hd::LightKind::spot) {
+            const V aim = unit(l.aim);
+            env.direction = {aim.x, aim.y, aim.z};
+            const float outer = std::acos(std::clamp(l.cone, -1.F, 1.F)) * 180.F / pi;
+            env.outer_cone_deg = std::clamp(outer, 6.F, 175.F);
+            env.inner_cone_deg = std::max(3.F, env.outer_cone_deg * 0.65F);
+        }
+        env.affects_ground = false; // already ray-traced into the baked ground map
+        env.affects_vehicles = true;
+        env.layer = -1;
+        env.tag = "baked_env";
+        tl.lights.push_back(std::move(env));
+    }
+    for (const auto &ex : dl.extra) {
+        mcr::hd::EnvLight env;
+        env.kind = ex.spot ? mcr::hd::LightKind::spot : mcr::hd::LightKind::point;
+        env.position = {ex.position.x, ex.position.y, ex.position.z};
+        env.color = {ex.color.x, ex.color.y, ex.color.z};
+        env.intensity = ex.intensity;
+        env.range = ex.range;
+        env.direction = {ex.direction.x, ex.direction.y, ex.direction.z};
+        env.inner_cone_deg = ex.inner_cone_deg;
+        env.outer_cone_deg = ex.outer_cone_deg;
+        env.affects_ground = ex.affects_ground;
+        env.affects_vehicles = ex.affects_vehicles;
+        env.layer = ex.layer;
+        env.pulse_hz = ex.pulse_hz;
+        env.pulse_depth = ex.pulse_depth;
+        env.tag = ex.tag;
+        tl.lights.push_back(std::move(env));
+    }
+    const auto json_text = mcr::hd::format_track_lighting(tl);
+    save(stem.string() + ".lighting.json",
+         std::vector<char>(json_text.begin(), json_text.end()));
+    std::printf("%s: dynamic lighting exported (%zu lights, gbuf %dx%d %.1f MB)\n",
+                entry.id.c_str(), tl.lights.size(), gw, gh,
+                static_cast<double>(gbuf_bytes.size()) / 1e6);
+}
+
 void build(const Entry &entry, const std::filesystem::path &dir, int samples) {
     const auto start = std::chrono::steady_clock::now();
     const auto seconds = [&] {
@@ -318,13 +470,14 @@ void build(const Entry &entry, const std::filesystem::path &dir, int samples) {
     RenderSettings settings;
     settings.samples = samples;
     settings.wanted = [&](int x, int y) { return r.coverage.at(x, y); };
-    const auto picture =
-        develop(r.work.scene, render(r.work.scene, tracer, r.camera, width, height, settings));
+    const auto raw = render(r.work.scene, tracer, r.camera, width, height, settings);
+    const auto picture = develop(r.work.scene, raw);
     const auto cover = find_cover(r.work.scene, tracer, r.work.track, r.camera, r.coverage);
     const auto course = write_course({r.work.track, r.camera, r.coverage, picture, cover,
                                       r.work.lamps, r.work.shadow_color, r.work.detail});
     const auto stem = dir / entry.id;
     save(stem.string() + ".course", course);
+    export_dynamic_lighting(entry, r, raw, stem);
     const auto view = overview(r, tracer, 1024, 512, std::max(8, samples));
     write_ppm(stem.string() + ".ppm", view);
     save(stem.string() + ".rgb565", packed(view));
@@ -433,12 +586,19 @@ void package(const std::filesystem::path &from, const std::filesystem::path &to,
             fs::copy_file(from / name, to / name, fs::copy_options::overwrite_existing);
             files.emplace_back(name);
         }
+        for (const char *opt_kind : {".lighting.json", ".gbuf"}) {
+            const auto name = tracks[i].id + opt_kind;
+            if (fs::is_regular_file(from / name)) {
+                fs::copy_file(from / name, to / name, fs::copy_options::overwrite_existing);
+                files.emplace_back(name);
+            }
+        }
     }
     league += "]}\n]}\n";
     save(to / "league.json", std::vector<char>(league.begin(), league.end()));
     files.emplace_back("league.json");
     write_manifest(to, std::move(files), license, "experimental-league", title,
-                   {".course", ".rgb565"});
+                   {".course", ".rgb565", ".lighting.json", ".gbuf"});
 }
 
 // The built course, or without a build one that has a grey picture.
