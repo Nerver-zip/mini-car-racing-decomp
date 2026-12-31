@@ -147,6 +147,7 @@ struct DynamicLightInput {
     bool road_only{}; // on the ground: leave out what lies below the road under the lamp
     int layer{-1};
     int priority{0}; // higher stays when culling under budget
+    bool steady_rank{}; // inside a priority: by place alone, so that blinking lights keep it
 };
 
 struct CullView {

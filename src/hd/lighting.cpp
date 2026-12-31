@@ -811,7 +811,7 @@ GpuLightingBlock cull_and_pack_lights(const TrackLighting &lighting, const CullV
                               float intensity, float range, std::array<float, 3> dir,
                               float inner_deg, float outer_deg, float spec_scale,
                               bool affects_ground, bool affects_vehicles, int layer, int priority,
-                              bool road_only) {
+                              bool road_only, bool steady_rank) {
         if (intensity <= 1e-4F || range <= 1e-3F || (!affects_ground && !affects_vehicles)) return;
         const auto dist_px = light_in_view(view, pos, range);
         if (!dist_px) return;
@@ -833,8 +833,8 @@ GpuLightingBlock cull_and_pack_lights(const TrackLighting &lighting, const CullV
                                affects_vehicles ? 1.0F : 0.0F};
         }
         const double luma = 0.299 * col[0] + 0.587 * col[1] + 0.114 * col[2];
-        const double score =
-            (luma * intensity * range) / (1.0 + *dist_px / std::max(120.0, view.width * 0.35));
+        const double power = steady_rank ? 1.0 : luma * intensity * range;
+        const double score = power / (1.0 + *dist_px / std::max(120.0, view.width * 0.35));
         Candidate cand{gpu, affects_ground, priority, score};
         if (affects_ground) ground_candidates.push_back(cand);
         else vehicle_candidates.push_back(cand);
@@ -843,7 +843,7 @@ GpuLightingBlock cull_and_pack_lights(const TrackLighting &lighting, const CullV
     for (const auto &d : dynamic_lights) {
         consider(d.kind, d.position, d.color, d.intensity, d.range, d.direction, d.inner_cone_deg,
                  d.outer_cone_deg, d.spec_scale, d.affects_ground, d.affects_vehicles, d.layer,
-                 d.priority, d.road_only);
+                 d.priority, d.road_only, d.steady_rank);
     }
 
     for (const auto &e : lighting.lights) {
@@ -855,7 +855,7 @@ GpuLightingBlock cull_and_pack_lights(const TrackLighting &lighting, const CullV
             intensity *= 1.0F - e.pulse_depth * (1.0F - wave);
         }
         consider(e.kind, e.position, e.color, intensity, e.range, e.direction, e.inner_cone_deg,
-                 e.outer_cone_deg, 1.0F, e.affects_ground, e.affects_vehicles, e.layer, 0,
+                 e.outer_cone_deg, 1.0F, e.affects_ground, e.affects_vehicles, e.layer, 0, false,
                  false);
     }
 

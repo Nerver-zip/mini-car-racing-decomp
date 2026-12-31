@@ -956,8 +956,12 @@ void RaceWorld::setup_lighting(const hd::Painter::View &view, bool destroyed, st
     cull.gbuf_z_min = gbuf_z_min_;
     cull.gbuf_z_max = gbuf_z_max_;
 
-    const auto effects = effect_lights({fires, drive_.visuals.nitro_flames}, cull);
-    dyn.insert(dyn.end(), effects.begin(), effects.end());
+    const auto &visuals = drive_.visuals;
+    const auto effects = effect_lights({fires, visuals.projectile_shots, visuals.rear_mines,
+                                        visuals.emp_impact_visuals, visuals.laser_impact_visuals,
+                                        visuals.nitro_flames},
+                                       cull);
+    for (const auto &effect : effects) dyn.push_back(effect.light);
     const auto block = hd::cull_and_pack_lights(*lighting_, cull, dyn);
     painter_.gbuffer(has_gbuf_ ? &gbuf_geom_ : nullptr, has_gbuf_ ? &gbuf_albedo_ : nullptr);
     painter_.lighting(block);
