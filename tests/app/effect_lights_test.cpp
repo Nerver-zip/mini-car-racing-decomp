@@ -251,6 +251,23 @@ void two_explosions_have_shadows() {
           "shots, hits and mines have no shadow test");
 }
 
+// A road on pillars is no bridge to the layers, and lights went through it to what is below.
+void lights_stay_on_their_road() {
+    std::vector<CarFire> fires;
+    for (const double x : {0.0, 0.3, 0.6}) fires.push_back({{x, 0.0, 0.0}, 10, 0});
+    const std::array flames{simulation::FunNitroFlameRecord{{0, 1, 0}, 0U, 0U, 0U, 0U}};
+    const auto lights = effect_lights({.fires = fires,
+                                       .shots = std::array{shot(7, 0, 0), shot(4, 0, 0)},
+                                       .mines = std::array{mine(0, 1, 0)},
+                                       .hits = std::array{hit(13, 0), hit(18, 0)},
+                                       .flames = flames},
+                                      view_at());
+    check(lights.size() == 9U, "every effect gives light");
+    for (const auto &light : lights)
+        check(light.light.road_only == (light.light.shadow_height == 0.0F),
+              "a light without a shadow test must leave out what lies below its road");
+}
+
 void lights_keep_the_layer_of_their_effect() {
     for (const int layer : {0, 1, 3}) {
         const int want = layer == 0 ? 0 : 1;
@@ -448,6 +465,7 @@ int main() {
     emp_on_a_car_does_not_strobe();
     a_destroyed_car_burns();
     two_explosions_have_shadows();
+    lights_stay_on_their_road();
     lights_keep_the_layer_of_their_effect();
     a_salvo_is_one_light();
     each_boosting_car_has_one_glow();

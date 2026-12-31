@@ -116,6 +116,7 @@ EffectLight light_of(EffectKind kind, int id, const Point &at, const Glow &glow,
     light.layer = layer == 0 ? 0 : 1;
     light.priority = priority;
     light.steady_rank = kind != EffectKind::fire;
+    light.road_only = true; // or it shines through a road on pillars
     return {light, kind, id};
 }
 
@@ -151,7 +152,10 @@ void add_fires(const EffectScene &scene, const hd::CullView &view, std::vector<E
     std::stable_sort(seen.begin(), seen.end(),
                      [](const Seen &a, const Seen &b) { return a.off_middle < b.off_middle; });
     for (std::size_t i = 0; i < seen.size(); ++i) {
-        if (i < 2U) seen[i].fire.light.shadow_height = fire_lift;
+        if (i < 2U) {
+            seen[i].fire.light.shadow_height = fire_lift;
+            seen[i].fire.light.road_only = false; // the test covers it, and banks further away
+        }
         out.push_back(seen[i].fire);
     }
 }
