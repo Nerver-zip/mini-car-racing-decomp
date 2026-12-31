@@ -12,7 +12,9 @@ void Autopilot::steer(simulation::OriginalVehicleInput &input,
                       const simulation::OriginalVehicleState &state,
                       const simulation::TimeTrialSession *trial) {
     if (!trial) return;
+    const auto buttons = input.buttons; // of a recorded input, to fire at a chosen moment
     input = {};
+    input.buttons = buttons;
     // A start before green is a false start in Time Trial; wait on the line.
     if (!trial->green()) return;
     if (std::string_view(std::getenv("MCR_QA_AUTOPILOT")) == "crash") {
@@ -37,6 +39,7 @@ void Autopilot::steer(simulation::OriginalVehicleInput &input,
     seen.tactics.vehicle_field_acc = progress.route_remaining;
     const std::array self{simulation::cpu_vehicle(state, vehicle)};
     input = driver_->decide(state.tick % 4U == 0U, seen, self, 0U, navigation_);
+    input.buttons |= buttons;
 }
 
 } // namespace mcr::app::race

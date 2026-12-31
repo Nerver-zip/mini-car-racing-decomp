@@ -1,7 +1,5 @@
 #include "world.hpp"
 
-#include "effect_lights.hpp"
-
 #include "race/scene/projection.hpp"
 
 #include "mcr/render/destruction_effect.hpp"
@@ -19,6 +17,7 @@
 #include <iostream>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <tuple>
 #include <utility>
@@ -907,6 +906,27 @@ void RaceWorld::draw_lamp_visual(const LampVisual &visual) {
     }
 }
 
+// QA only: which effects light the view, each time that changes.
+void RaceWorld::log_effect_lights(std::span<const EffectLight> effects) {
+    std::map<std::string, int> counts;
+    for (const auto &effect : effects) {
+        const auto id = std::to_string(effect.id);
+        switch (effect.kind) {
+        case EffectKind::fire: ++counts["fire"]; break;
+        case EffectKind::hit: ++counts["hit" + id]; break;
+        case EffectKind::mine: ++counts["mine" + id]; break;
+        case EffectKind::shot: ++counts["shot" + id]; break;
+        case EffectKind::nitro: ++counts["nitro"]; break;
+        }
+    }
+    std::string text;
+    for (const auto &[kind, count] : counts) text += ' ' + kind + '=' + std::to_string(count);
+    if (text == logged_lights_) return;
+    logged_lights_ = text;
+    std::cout << "effect_lights tick=" << shot_->stepped.tick << (text.empty() ? " none" : text)
+              << '\n';
+}
+
 void RaceWorld::setup_lighting(const hd::Painter::View &view, bool destroyed, std::size_t row) {
     if (!lighting_) {
         painter_.gbuffer(nullptr, nullptr);
@@ -966,6 +986,7 @@ void RaceWorld::setup_lighting(const hd::Painter::View &view, bool destroyed, st
                                         visuals.nitro_flames},
                                        cull);
     for (const auto &effect : effects) dyn.push_back(effect.light);
+    if (log_lights_) log_effect_lights(effects);
     const auto block = hd::cull_and_pack_lights(*lighting_, cull, dyn);
     painter_.gbuffer(has_gbuf_ ? &gbuf_geom_ : nullptr, has_gbuf_ ? &gbuf_albedo_ : nullptr);
     painter_.lighting(block);

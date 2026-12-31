@@ -1,4 +1,6 @@
 #include "mcr/app/native_race_viewer.hpp"
+#include "mcr/app/frontend_state.hpp"
+#include "mcr/app/frontend_vehicle_tables.hpp"
 #include "mcr/app/lan_drive.hpp"
 #include "mcr/app/race_session.hpp"
 #include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
@@ -8,6 +10,7 @@
 #include "race/scene/drive.hpp"
 #include "race/viewer.hpp"
 
+#include <algorithm>
 #include <exception>
 #include <iostream>
 #include <optional>
@@ -22,7 +25,20 @@ FrontendRaceRecord make_cli_versus_record(const race::Options &options) {
     loadout.motor = 2U;
     loadout.tires = 2U;
     loadout.armor = 2U;
+    // The garage keeps a front weapon by its place in the shop.
+    for (std::size_t i = 0; i < options.versus_weapons.size(); ++i) {
+        const auto cell = std::find(frontend_weapon_order.begin(), frontend_weapon_order.end(),
+                                    options.versus_weapons[i]);
+        loadout.front.at(i) = {static_cast<std::uint8_t>(cell - frontend_weapon_order.begin()),
+                               garage_maximum_level};
+    }
+    if (options.versus_rear) loadout.back = {*options.versus_rear, garage_maximum_level};
     record.fun_loadout = loadout;
+    // The keys that the menu gives a new driver: left Ctrl, left Shift and Caps Lock fire
+    // the front weapons, and left Alt drops the rear one.
+    record.fun_front_scancodes = {default_driver_bindings[6], default_driver_bindings[7],
+                                  default_driver_bindings[8]};
+    record.fun_rear_scancode = default_driver_bindings[5];
     constexpr std::uint32_t cli_money = 40000U;
     auto roster = simulation::make_versus_roster(
         static_cast<std::uint8_t>(options.versus_cpu_count), cli_money, options.versus_cpu_seed);

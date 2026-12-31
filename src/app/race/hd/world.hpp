@@ -1,5 +1,6 @@
 #pragma once
 
+#include "effect_lights.hpp"
 #include "models.hpp"
 #include "race/scene/drive.hpp"
 
@@ -8,10 +9,13 @@
 
 #include <array>
 #include <cstdint>
+#include <cstdlib>
 #include <deque>
 #include <functional>
 #include <map>
 #include <optional>
+#include <span>
+#include <string>
 #include <vector>
 
 namespace mcr::app::race {
@@ -86,6 +90,7 @@ class RaceWorld {
     [[nodiscard]] bool hidden(const Model &model) const;
     void draw_arrow(const Model *subject);
     void setup_lighting(const hd::Painter::View &view, bool destroyed, std::size_t row);
+    void log_effect_lights(std::span<const EffectLight> effects);
     [[nodiscard]] const hd::VehicleLightRig *rig_of(const LoadedVehicle &vehicle);
     [[nodiscard]] std::optional<LampVisual> lamps_of(const LoadedVehicle &vehicle,
                                                      const CarPose &pose, bool braking);
@@ -133,6 +138,8 @@ class RaceWorld {
     std::array<float, 4> gbuf_rect_{};
     float gbuf_z_min_{-1.5F}, gbuf_z_max_{3.0F};
     bool has_gbuf_{};
+    bool log_lights_{std::getenv("MCR_QA_LIGHT_LOG") != nullptr};
+    std::string logged_lights_;
 
     // Only while draw() runs.
     const Shot *shot_{};

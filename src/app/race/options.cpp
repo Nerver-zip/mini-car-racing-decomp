@@ -3,6 +3,7 @@
 #include "mcr/app/course_viewer_navigation.hpp"
 #include "mcr/app/experimental_league.hpp"
 #include "mcr/app/race_session.hpp"
+#include "mcr/core/vehicle_catalog.hpp"
 #include "mcr/formats/asphalt_duell_profile.hpp"
 #include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
 
@@ -84,7 +85,8 @@ void print_usage(std::ostream &out, const char *executable) {
         << " [--review-stop-ticks N] [--track-id ID] [--laps N] [--seam x0,y0,x1,y1,z,mx,my,mz]\n"
         << " [--graphics native,wide,textures,filter] [--art-cache DIR --art RECIPE/SCALE]\n"
         << " [--lighting PATH | --no-lighting] [--lighting-quality low|medium|high]\n"
-        << " [--versus-cpu 1-7] [--versus-seed N]\n"
+        << " [--versus-cpu 1-7] [--versus-seed N] [--versus-weapons ID[,ID[,ID]]]"
+        << " [--versus-rear ID]\n"
         << "Displays the decoded original course raster with an original DAT vehicle.\n"
         << "Default reference: A1 resource 0, vehicle row 2 variant 8 (DAT 261).\n"
         << "Mode-1 vehicles default to the captured A1 matrix projection; exact vertex replay is "
@@ -205,10 +207,50 @@ void validate_options(const Options &options) {
     if (options.drive_diagnostic_trace_path && options.drive_diagnostic_trace_path->empty()) {
         throw std::runtime_error("--drive-diagnostic-trace requires a non-empty path");
     }
+    if (!options.versus_weapons.empty() || options.versus_rear) {
+        if (options.versus_cpu_count == 0U || !options.drive_mode)
+            throw std::runtime_error("--versus-weapons and --versus-rear require --versus-cpu");
+        const auto model = options.initial_model;
+        if (model >= vehicle_catalog::equipment.size())
+            throw std::runtime_error("--versus-weapons and --versus-rear need a model from 0 to 7");
+        const auto carries = [&](std::size_t category, std::uint8_t id) {
+            return vehicle_catalog::equipment[model][category][id] == '1';
+        };
+        const std::string car = "model " + std::to_string(model);
+        if (options.versus_weapons.size() > vehicle_catalog::front_mounts[model])
+            throw std::runtime_error("--versus-weapons: " + car + " has " +
+                                     std::to_string(vehicle_catalog::front_mounts[model]) +
+                                     " places for weapons");
+        for (const auto id : options.versus_weapons)
+            if (!carries(0U, id))
+                throw std::runtime_error("--versus-weapons: " + car + " cannot carry weapon " +
+                                         std::to_string(id));
+        if (options.versus_rear && !carries(1U, *options.versus_rear))
+            throw std::runtime_error("--versus-rear: " + car + " cannot carry rear weapon " +
+                                     std::to_string(*options.versus_rear));
+    }
     for (const auto &capture : options.drive_captures) {
         if (capture.path.empty()) {
             throw std::runtime_error("--drive-capture-at requires a non-empty path");
         }
+    }
+}
+
+[[nodiscard]] std::uint8_t read_weapon(std::string_view text, const std::string &option,
+                                       std::size_t known) {
+    std::size_t id{};
+    if (!parse_size(text, id) || id >= known)
+        throw std::runtime_error(option + " takes IDs from 0 to " + std::to_string(known - 1U));
+    return static_cast<std::uint8_t>(id);
+}
+
+[[nodiscard]] std::vector<std::uint8_t> read_weapons(std::string_view text) {
+    std::vector<std::uint8_t> ids;
+    for (;;) {
+        const auto comma = text.find(',');
+        ids.push_back(read_weapon(text.substr(0, comma), "--versus-weapons", 9U));
+        if (comma == std::string_view::npos) return ids;
+        text.remove_prefix(comma + 1U);
     }
 }
 
@@ -408,6 +450,10 @@ Options frontend_options(const RaceLaunch &race, const GameFiles &files) {
             if (!parse_size(take("--versus-seed"), seed) || seed > 0xffffffffU)
                 throw std::runtime_error("--versus-seed must be a 32-bit unsigned integer");
             options.versus_cpu_seed = static_cast<std::uint32_t>(seed);
+        } else if (arg == "--versus-weapons") {
+            options.versus_weapons = read_weapons(take("--versus-weapons"));
+        } else if (arg == "--versus-rear") {
+            options.versus_rear = read_weapon(take("--versus-rear"), "--versus-rear", 5U);
         } else if (arg == "--course-file") {
             options.course_file = take("--course-file");
             options.initial_course = experimental_course_base;
