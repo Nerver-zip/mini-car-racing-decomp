@@ -19,8 +19,7 @@ namespace simulation = mcr::simulation;
 
 int failures = 0;
 void check(bool ok, const std::string &what) {
-    if (ok)
-        return;
+    if (ok) return;
     std::cerr << "FAIL: " << what << '\n';
     ++failures;
 }
@@ -80,8 +79,7 @@ std::vector<EffectLight> of_hits(std::vector<Hit> hits, const hd::CullView &view
 
 bool gives(const std::vector<EffectLight> &lights, const Color &color, float intensity, float range,
            int priority) {
-    if (lights.size() != 1U)
-        return false;
+    if (lights.size() != 1U) return false;
     const auto &light = lights[0].light;
     return near(light.color[0], color[0]) && near(light.color[1], color[1]) &&
            near(light.color[2], color[2]) && near(light.intensity, intensity) &&
@@ -165,8 +163,7 @@ void every_hit_has_its_light() {
             const auto lights = of_hits({hit(row.slot, frame)});
             check(lights.size() == 1U && lights[0].light.intensity < before,
                   name + " fades at frame " + std::to_string(frame));
-            if (!lights.empty())
-                before = lights[0].light.intensity;
+            if (!lights.empty()) before = lights[0].light.intensity;
         }
         check(of_hits({hit(row.slot, row.frames - 1)}).empty(),
               name + " is dark when its animation ends");
@@ -194,8 +191,7 @@ void emp_on_a_car_does_not_strobe() {
         check(gives(lights, {0.35F, 0.34F, 1.0F}, lights.empty() ? 0.0F : lights[0].light.intensity,
                     1.2F, 60),
               "a car under EMP glows at frame " + std::to_string(frame));
-        if (lights.empty())
-            continue;
+        if (lights.empty()) continue;
         least = std::min(least, lights[0].light.intensity);
         most = std::max(most, lights[0].light.intensity);
     }
@@ -205,17 +201,54 @@ void emp_on_a_car_does_not_strobe() {
 }
 
 void a_destroyed_car_burns() {
-    const auto at = [](int age, int layer = 0) {
-        const std::array fires{CarFire{{1.0, 0.5, 0.2}, age, layer}};
+    const auto at = [](int age) {
+        const std::array fires{CarFire{{1.0, 0.5, 0.2}, age, 0}};
         return effect_lights({.fires = fires}, view_at());
     };
     const auto first = at(0);
     check(gives(first, {1.0F, 0.50F, 0.12F}, 5.5F, 4.2F, 120) &&
               near(first[0].light.position[2], 0.34),
           "an explosion starts as a strong flash over the car");
-    check(at(20).size() == 1U && at(20)[0].light.intensity < first[0].light.intensity / 2.0F,
-          "the flash of an explosion fades");
+    float before = 6.0F;
+    for (int age = 0; age < 99; ++age) {
+        const auto lights = at(age);
+        const double flash = std::max(0.0, 1.0 - age / 44.0);
+        check(lights.size() == 1U && lights[0].light.intensity < before &&
+                  near(lights[0].light.intensity, 4.6 * flash * flash + 0.9 * (1.0 - age / 99.0)),
+              "the fire fades at age " + std::to_string(age));
+        if (!lights.empty()) before = lights[0].light.intensity;
+    }
+    const auto embers = at(98)[0].light.color;
+    check(near(embers[0], 1.0) && near(embers[1], 0.22, 0.01) && near(embers[2], 0.02, 0.01),
+          "the fire turns red");
+    check(at(99).empty() && at(120).empty(), "the light ends with the fireball");
     check(at(-1).empty(), "a car that drives does not burn");
+}
+
+void two_explosions_have_shadows() {
+    std::vector<CarFire> fires;
+    for (const double x : {1.2, 0.1, -0.6, 0.9}) fires.push_back({{x, 0.0, 0.0}, 10, 0});
+    for (const auto quality :
+         {hd::LightingQuality::low, hd::LightingQuality::medium, hd::LightingQuality::high}) {
+        const auto lights = effect_lights({.fires = fires}, view_at(quality));
+        check(lights.size() == 4U, "every explosion in the view gives light");
+        int with = 0;
+        for (const auto &light : lights) {
+            const bool near_middle = std::abs(light.light.position[0]) < 0.7F;
+            check((light.light.shadow_height > 0.0F) == near_middle,
+                  "the explosions nearest to the middle have shadows");
+            with += light.light.shadow_height > 0.0F;
+        }
+        check(with == 2, "two explosions have shadows at every quality");
+    }
+    const auto others = effect_lights({.shots = std::array{shot(7, 0, 0)},
+                                       .mines = std::array{mine(0, 1, 0)},
+                                       .hits = std::array{hit(20, 0, -1.0F)}},
+                                      view_at());
+    check(others.size() == 3U &&
+              std::none_of(others.begin(), others.end(),
+                           [](const auto &light) { return light.light.shadow_height > 0.0F; }),
+          "shots, hits and mines have no shadow test");
 }
 
 void lights_keep_the_layer_of_their_effect() {
@@ -235,8 +268,7 @@ void lights_keep_the_layer_of_their_effect() {
 
 void a_salvo_is_one_light() {
     std::vector<Shot> six;
-    for (int i = 0; i < 6; ++i)
-        six.push_back(shot(5, 0.02F * static_cast<float>(i), 0.0F));
+    for (int i = 0; i < 6; ++i) six.push_back(shot(5, 0.02F * static_cast<float>(i), 0.0F));
     const auto salvo = of_shots(six);
     check(salvo.size() == 1U && near(salvo[0].light.intensity, 1.5) &&
               near(salvo[0].light.position[0], 0.05 - 0.07),
@@ -320,8 +352,7 @@ void the_view_has_room_for_so_many() {
     }
     // What the camera cannot see takes no place.
     auto far = shots;
-    for (auto &each : far)
-        each.motion.position.x += 30.0F;
+    for (auto &each : far) each.motion.position.x += 30.0F;
     far.push_back(shot(3, 0, 0, 30));
     const auto seen = of_shots(far, view_at(hd::LightingQuality::low));
     check(seen.size() == 1U && near(seen[0].light.position[0], -0.07),
@@ -337,7 +368,8 @@ void blinking_mines_do_not_take_turns() {
                                  (beat + i * 3) % 10));
         const auto lights = of_mines(field, view);
         check(lights.size() == 2U && near(lights[0].light.position[0], 0.4) &&
-                  near(lights[1].light.position[0], 0.8),
+                  near(lights[1].light.position[0], 0.8) && lights[0].light.steady_rank &&
+                  lights[1].light.steady_rank,
               "the two mines nearest to the middle stay, beat " + std::to_string(beat));
     }
 }
@@ -399,8 +431,7 @@ void a_fight_never_takes_the_lamps_of_a_car() {
             const auto effects = effect_lights(
                 {.shots = shots, .mines = mines, .hits = hits, .flames = flames}, view);
             check(!effects.empty(), "the fight has lights");
-            for (const auto &effect : effects)
-                fight.push_back(effect.light);
+            for (const auto &effect : effects) fight.push_back(effect.light);
             check(!alone.empty() && kept(fight) == alone,
                   std::to_string(cars) + " cars keep their lamps in a fight at quality " +
                       std::to_string(static_cast<int>(quality)));
@@ -416,13 +447,13 @@ int main() {
     every_hit_has_its_light();
     emp_on_a_car_does_not_strobe();
     a_destroyed_car_burns();
+    two_explosions_have_shadows();
     lights_keep_the_layer_of_their_effect();
     a_salvo_is_one_light();
     each_boosting_car_has_one_glow();
     the_view_has_room_for_so_many();
     blinking_mines_do_not_take_turns();
     a_fight_never_takes_the_lamps_of_a_car();
-    if (failures == 0)
-        std::cout << "effect lights: all checks passed\n";
+    if (failures == 0) std::cout << "effect lights: all checks passed\n";
     return failures == 0 ? 0 : 1;
 }

@@ -228,7 +228,9 @@ float levelGround(vec2 map) {
     return smoothstep(0.85, 0.96, abs(n.z) / max(length(n), 1e-6));
 }
 
-float shadowMarch(vec3 lightPos, vec3 lightDir, vec3 surfPos, float level, float lightLayer) {
+// `height` is that of a point light above its road, and 0 for a headlight.
+float shadowMarch(vec3 lightPos, vec3 lightDir, vec3 surfPos, float level, float lightLayer,
+                  float height) {
     int most = int(uGbufZ.z + 0.5);
     if (most <= 0) return 1.0;
     vec3 delta = surfPos - lightPos;
@@ -259,10 +261,13 @@ float shadowMarch(vec3 lightPos, vec3 lightDir, vec3 surfPos, float level, float
     // tells where that road goes: it is about 0.08 above it and looks 0.09 down on it.
     // What lies below it is a bank behind its edge. Level ground may be that road after
     // a change of grade, so it has more room: roads fall up to 0.05 per unit from there.
+    // A point light looks nowhere. Its road counts as level.
     if (covered) {
         float ahead = max(length(lightDir.xy), 0.1);
         float grade = lightDir.z / ahead + 0.09;
-        float road = lightPos.z - 0.08 + grade * dot(delta.xy, lightDir.xy) / ahead;
+        float road = height > 0.0
+                         ? lightPos.z - height
+                         : lightPos.z - 0.08 + grade * dot(delta.xy, lightDir.xy) / ahead;
         float allowed = mix(-0.03 + 0.01 * dist, 0.02 + 0.05 * dist, level);
         vis *= 1.0 - smoothstep(0.0, 0.10, road - surfPos.z - allowed);
     }
@@ -360,10 +365,14 @@ vec3 shadeGroundDynamic(vec3 bakedSrgb) {
         if (l.dirInner.w < 1.5 && uShadeAmbient.w > 0.5) {
             // The two headlights of a car see almost the same: lower qualities ask once.
             if (distance(l.posRange.xyz, marchedFrom) >= uTone.y) {
-                marchedVis = shadowMarch(l.posRange.xyz, l.dirInner.xyz, P, level, lLayer);
+                marchedVis =
+                    shadowMarch(l.posRange.xyz, l.dirInner.xyz, P, level, lLayer, 0.0);
                 marchedFrom = l.posRange.xyz;
             }
             vis = marchedVis;
+            if (vis <= 0.005) continue;
+        } else if (l.dirInner.w > 2.5 && uShadeAmbient.w > 0.5) {
+            vis = shadowMarch(l.posRange.xyz, l.dirInner.xyz, P, level, lLayer, l.outerFlags.x);
             if (vis <= 0.005) continue;
         }
         vec3 H = normalize(L + kViewDir);

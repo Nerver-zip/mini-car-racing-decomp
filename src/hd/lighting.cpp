@@ -811,7 +811,7 @@ GpuLightingBlock cull_and_pack_lights(const TrackLighting &lighting, const CullV
                               float intensity, float range, std::array<float, 3> dir,
                               float inner_deg, float outer_deg, float spec_scale,
                               bool affects_ground, bool affects_vehicles, int layer, int priority,
-                              bool road_only, bool steady_rank) {
+                              bool road_only, bool steady_rank, float shadow_height) {
         if (intensity <= 1e-4F || range <= 1e-3F || (!affects_ground && !affects_vehicles)) return;
         const auto dist_px = light_in_view(view, pos, range);
         if (!dist_px) return;
@@ -828,8 +828,10 @@ GpuLightingBlock cull_and_pack_lights(const TrackLighting &lighting, const CullV
             gpu.outer_flags = {std::min(c_out, c_in - 1e-3F), static_cast<float>(layer),
                                ground, affects_vehicles ? 1.0F : 0.0F};
         } else {
-            gpu.dir_inner = {0.0F, 0.0F, -1.0F, 2.0F}; // > 1.5 denotes omnidirectional point light
-            gpu.outer_flags = {-2.0F, static_cast<float>(layer), ground,
+            // > 1.5 denotes omnidirectional point light, > 2.5 one with shadows
+            const bool shadows = shadow_height > 0.0F;
+            gpu.dir_inner = {0.0F, 0.0F, -1.0F, shadows ? 3.0F : 2.0F};
+            gpu.outer_flags = {shadows ? shadow_height : -2.0F, static_cast<float>(layer), ground,
                                affects_vehicles ? 1.0F : 0.0F};
         }
         const double luma = 0.299 * col[0] + 0.587 * col[1] + 0.114 * col[2];
@@ -843,7 +845,7 @@ GpuLightingBlock cull_and_pack_lights(const TrackLighting &lighting, const CullV
     for (const auto &d : dynamic_lights) {
         consider(d.kind, d.position, d.color, d.intensity, d.range, d.direction, d.inner_cone_deg,
                  d.outer_cone_deg, d.spec_scale, d.affects_ground, d.affects_vehicles, d.layer,
-                 d.priority, d.road_only, d.steady_rank);
+                 d.priority, d.road_only, d.steady_rank, d.shadow_height);
     }
 
     for (const auto &e : lighting.lights) {
@@ -856,7 +858,7 @@ GpuLightingBlock cull_and_pack_lights(const TrackLighting &lighting, const CullV
         }
         consider(e.kind, e.position, e.color, intensity, e.range, e.direction, e.inner_cone_deg,
                  e.outer_cone_deg, 1.0F, e.affects_ground, e.affects_vehicles, e.layer, 0, false,
-                 false);
+                 false, 0.0F);
     }
 
     const auto by_rank = [](const Candidate &a, const Candidate &b) {

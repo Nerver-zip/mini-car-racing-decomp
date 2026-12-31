@@ -36,29 +36,23 @@ constexpr Color exhaust{1.0F, 0.50F, 0.16F};
 constexpr Color electric{0.35F, 0.34F, 1.0F};
 
 // A place a little above the road, or the light would only graze it.
-constexpr float shot_lift = 0.05F, hit_lift = 0.10F, mine_lift = 0.06F;
+constexpr float shot_lift = 0.05F, hit_lift = 0.10F, mine_lift = 0.06F, fire_lift = 0.14F;
+
+// The fireball has 25 frames of 4 ticks and starts one tick early.
+constexpr int last_fire_age = 99;
 
 std::optional<Glow> shot_glow(int weapon) noexcept {
     switch (weapon) {
-    case 0:
-        return Glow{{1.0F, 0.85F, 0.22F}, 0.25F, 0.6F};
+    case 0: return Glow{{1.0F, 0.85F, 0.22F}, 0.25F, 0.6F};
     case 1:
-    case 3:
-        return Glow{exhaust, 1.0F, 1.4F};
-    case 5:
-        return Glow{exhaust, 0.25F, 1.4F}; // six fly together
-    case 6:
-        return Glow{electric, 1.0F, 1.4F};
-    case 2:
-        return Glow{{0.36F, 0.30F, 1.0F}, 1.0F, 1.4F};
-    case 4:
-        return Glow{{0.15F, 1.0F, 0.25F}, 0.45F, 1.3F}; // one beam of a pair
-    case 8:
-        return Glow{{0.36F, 0.05F, 1.0F}, 0.45F, 1.3F};
-    case 7:
-        return Glow{{1.0F, 0.05F, 0.07F}, 1.8F, 2.0F};
-    default:
-        return std::nullopt; // 9, a cluster fragment, has no glow
+    case 3: return Glow{exhaust, 1.0F, 1.4F};
+    case 5: return Glow{exhaust, 0.25F, 1.4F}; // six fly together
+    case 6: return Glow{electric, 1.0F, 1.4F};
+    case 2: return Glow{{0.36F, 0.30F, 1.0F}, 1.0F, 1.4F};
+    case 4: return Glow{{0.15F, 1.0F, 0.25F}, 0.45F, 1.3F}; // one beam of a pair
+    case 8: return Glow{{0.36F, 0.05F, 1.0F}, 0.45F, 1.3F};
+    case 7: return Glow{{1.0F, 0.05F, 0.07F}, 1.8F, 2.0F};
+    default: return std::nullopt; // 9, a cluster fragment, has no glow
     }
 }
 
@@ -68,12 +62,9 @@ bool has_exhaust(int weapon) noexcept {
 
 std::optional<Glow> mine_glow(int rear_weapon) noexcept {
     switch (rear_weapon) {
-    case 0:
-        return Glow{{1.0F, 0.05F, 0.04F}, 0.9F, 0.7F};
-    case 3:
-        return Glow{{0.18F, 0.16F, 1.0F}, 0.9F, 0.7F};
-    default:
-        return std::nullopt; // oil, glue and the cluster mine have no lamp
+    case 0: return Glow{{1.0F, 0.05F, 0.04F}, 0.9F, 0.7F};
+    case 3: return Glow{{0.18F, 0.16F, 1.0F}, 0.9F, 0.7F};
+    default: return std::nullopt; // oil, glue and the cluster mine have no lamp
     }
 }
 
@@ -83,20 +74,13 @@ constexpr std::array<float, 10> mine_blink{0.16F, 0.18F, 0.33F, 0.77F, 1.0F,
 
 std::optional<Glow> hit_glow(int slot, int frame) noexcept {
     switch (slot) {
-    case 11:
-        return Glow{{1.0F, 0.58F, 0.13F}, 0.3F, 0.6F};
-    case 12:
-        return Glow{{1.0F, 0.25F, 0.03F}, 1.2F, 1.3F};
-    case 13:
-        return Glow{{1.0F, 0.54F, 0.07F}, 3.0F, 2.6F};
-    case 15:
-        return Glow{electric, 1.6F, 1.6F};
-    case 16:
-        return Glow{{0.12F, 1.0F, 0.33F}, 1.3F, 1.4F};
-    case 18:
-        return Glow{electric, 0.9F, 1.2F};
-    case 19:
-        return Glow{{1.0F, 0.11F, 1.0F}, 1.3F, 1.4F};
+    case 11: return Glow{{1.0F, 0.58F, 0.13F}, 0.3F, 0.6F};
+    case 12: return Glow{{1.0F, 0.25F, 0.03F}, 1.2F, 1.3F};
+    case 13: return Glow{{1.0F, 0.54F, 0.07F}, 3.0F, 2.6F};
+    case 15: return Glow{electric, 1.6F, 1.6F};
+    case 16: return Glow{{0.12F, 1.0F, 0.33F}, 1.3F, 1.4F};
+    case 18: return Glow{electric, 0.9F, 1.2F};
+    case 19: return Glow{{1.0F, 0.11F, 1.0F}, 1.3F, 1.4F};
     case 20: { // a blue ball that breaks up into red sparks
         const float red = std::clamp((static_cast<float>(frame) - 8.0F) / 8.0F, 0.0F, 1.0F);
         return Glow{{std::lerp(0.22F, 1.0F, red), std::lerp(0.06F, 0.05F, red),
@@ -104,8 +88,7 @@ std::optional<Glow> hit_glow(int slot, int frame) noexcept {
                     3.4F,
                     3.0F};
     }
-    default:
-        return std::nullopt; // 14 and 24 burn on a destroyed car, which has its own light
+    default: return std::nullopt; // 14 and 24 burn on a destroyed car, which has its own light
     }
 }
 
@@ -113,11 +96,9 @@ std::optional<Glow> hit_glow(int slot, int frame) noexcept {
 // ends. Their area flickers six times a second, which a light must not do.
 float hit_strength(int slot, int frame) noexcept {
     const auto play = simulation::find_fun_impact_slot(static_cast<std::uint8_t>(slot));
-    if (!play || play->frames < 2)
-        return 0.0F;
+    if (!play || play->frames < 2) return 0.0F;
     const float part = static_cast<float>(frame) / static_cast<float>(play->frames - 1);
-    if (play->loops)
-        return 1.0F + 0.06F * std::sin(part * 2.0F * std::numbers::pi_v<float>);
+    if (play->loops) return 1.0F + 0.06F * std::sin(part * 2.0F * std::numbers::pi_v<float>);
     return std::pow(std::clamp(1.0F - part, 0.0F, 1.0F), 1.5F);
 }
 
@@ -138,19 +119,47 @@ EffectLight light_of(EffectKind kind, int id, const Point &at, const Glow &glow,
     return {light, kind, id};
 }
 
+// The flash, and then the weaker light of the fireball until its last frame.
 EffectLight fire_light(const CarFire &fire) {
-    const float decay = 1.0F - static_cast<float>(fire.age) / 44.0F;
+    const float age = static_cast<float>(fire.age);
+    const float flash = std::max(0.0F, 1.0F - age / 44.0F);
+    const float burnt = age / static_cast<float>(last_fire_age);
     return light_of(EffectKind::fire, 0,
                     {static_cast<float>(fire.at[0]), static_cast<float>(fire.at[1]),
-                     static_cast<float>(fire.at[2]) + 0.14F},
-                    {{1.0F, 0.50F, 0.12F}, 5.5F * decay * decay, 4.2F}, fire.layer, fire_priority);
+                     static_cast<float>(fire.at[2]) + fire_lift},
+                    {{1.0F, std::lerp(0.50F, 0.22F, burnt), std::lerp(0.12F, 0.02F, burnt)},
+                     4.6F * flash * flash + 0.9F * (1.0F - burnt),
+                     4.2F},
+                    fire.layer, fire_priority);
+}
+
+// Walls stop the light of an explosion. A pixel pays for each of these tests, so only the
+// two nearest to the middle of the view have it. Hits have none: one on a wall is inside of
+// it, and the test would turn it off.
+void add_fires(const EffectScene &scene, const hd::CullView &view, std::vector<EffectLight> &out) {
+    struct Seen {
+        EffectLight fire;
+        double off_middle;
+    };
+    std::vector<Seen> seen;
+    for (const auto &fire : scene.fires) {
+        if (fire.age < 0 || fire.age >= last_fire_age) continue;
+        const auto made = fire_light(fire);
+        if (const auto off = hd::light_in_view(view, made.light.position, made.light.range))
+            seen.push_back({made, *off});
+    }
+    std::stable_sort(seen.begin(), seen.end(),
+                     [](const Seen &a, const Seen &b) { return a.off_middle < b.off_middle; });
+    for (std::size_t i = 0; i < seen.size(); ++i) {
+        if (i < 2U) seen[i].fire.light.shadow_height = fire_lift;
+        out.push_back(seen[i].fire);
+    }
 }
 
 void add_mines(const EffectScene &scene, std::vector<EffectLight> &out) {
     for (const auto &mine : scene.mines) {
         auto glow = mine_glow(mine.definition);
-        if (!glow)
-            continue;
+        if (!glow) continue;
         glow->intensity *= mine_blink[mine.animation_frame % mine_blink.size()];
         out.push_back(light_of(EffectKind::mine, mine.definition,
                                {mine.x, mine.y, mine.z + mine_lift}, *glow, mine.layer,
@@ -169,8 +178,7 @@ void add_shots(const EffectScene &scene, std::vector<EffectLight> &out) {
     std::vector<Salvo> salvos;
     for (const auto &shot : scene.shots) {
         const auto glow = shot_glow(shot.weapon_id);
-        if (!glow)
-            continue;
+        if (!glow) continue;
         const auto &p = shot.motion.position;
         const auto &d = shot.motion.direction;
         Point at{p.x, p.y, p.z + shot_lift};
@@ -189,14 +197,12 @@ void add_shots(const EffectScene &scene, std::vector<EffectLight> &out) {
             salvos.push_back({&shot, at, at, *glow, 1});
             continue;
         }
-        for (std::size_t i = 0; i < at.size(); ++i)
-            found->sum[i] += at[i];
+        for (std::size_t i = 0; i < at.size(); ++i) found->sum[i] += at[i];
         found->glow.intensity += glow->intensity;
         ++found->shots;
     }
     for (auto &salvo : salvos) {
-        for (auto &axis : salvo.sum)
-            axis /= static_cast<float>(salvo.shots);
+        for (auto &axis : salvo.sum) axis /= static_cast<float>(salvo.shots);
         out.push_back(light_of(EffectKind::shot, salvo.first->weapon_id, salvo.sum, salvo.glow,
                                salvo.first->layer,
                                salvo.first->weapon_id == 0 ? bullet_priority : shot_priority));
@@ -207,8 +213,7 @@ void add_shots(const EffectScene &scene, std::vector<EffectLight> &out) {
 // contact, and a salvo lands together. The brightest one gives the light.
 void add_hit(int slot, int frame, int layer, const Point &at, std::vector<EffectLight> &out) {
     auto glow = hit_glow(slot, frame);
-    if (!glow)
-        return;
+    if (!glow) return;
     glow->intensity *= hit_strength(slot, frame);
     const auto light = light_of(EffectKind::hit, slot, {at[0], at[1], at[2] + hit_lift}, *glow,
                                 layer, slot == 11 ? bullet_priority : hit_priority);
@@ -219,17 +224,14 @@ void add_hit(int slot, int frame, int layer, const Point &at, std::vector<Effect
                other.light.layer == light.light.layer &&
                distance(other.light.position, light.light.position) < reach;
     });
-    if (same == out.end())
-        out.push_back(light);
-    else if (same->light.intensity < light.light.intensity)
-        *same = light;
+    if (same == out.end()) out.push_back(light);
+    else if (same->light.intensity < light.light.intensity) *same = light;
 }
 
 void add_hits(const EffectScene &scene, std::vector<EffectLight> &out) {
     for (const auto &hit : scene.hits)
         add_hit(hit.effect_id, hit.frame, hit.layer, hit.position, out);
-    for (const auto &hit : scene.laser_hits)
-        add_hit(16, hit.frame, hit.layer, hit.position, out);
+    for (const auto &hit : scene.laser_hits) add_hit(16, hit.frame, hit.layer, hit.position, out);
 }
 
 // One glow for each car. Its flames come together, from the first sample of nozzle 0 on.
@@ -243,8 +245,7 @@ void add_nitro(const EffectScene &scene, std::vector<EffectLight> &out) {
             ++end;
         } while (end < scene.flames.size() &&
                  (scene.flames[end].nozzle != 0U || scene.flames[end].sample != 0U));
-        for (auto &axis : sum)
-            axis /= static_cast<float>(end - i);
+        for (auto &axis : sum) axis /= static_cast<float>(end - i);
         sum[2] += 0.04F;
         out.push_back(light_of(EffectKind::nitro, 0, sum, {{1.0F, 0.56F, 0.18F}, 2.1F, 1.65F},
                                scene.flames[i].layer, nitro_priority));
@@ -254,12 +255,9 @@ void add_nitro(const EffectScene &scene, std::vector<EffectLight> &out) {
 
 std::size_t most_lights(hd::LightingQuality quality) noexcept {
     switch (quality) {
-    case hd::LightingQuality::high:
-        return 12U;
-    case hd::LightingQuality::medium:
-        return 8U;
-    case hd::LightingQuality::low:
-        break;
+    case hd::LightingQuality::high: return 12U;
+    case hd::LightingQuality::medium: return 8U;
+    case hd::LightingQuality::low: break;
     }
     return 4U;
 }
@@ -268,9 +266,7 @@ std::size_t most_lights(hd::LightingQuality quality) noexcept {
 
 std::vector<EffectLight> effect_lights(const EffectScene &scene, const hd::CullView &view) {
     std::vector<EffectLight> lights;
-    for (const auto &fire : scene.fires)
-        if (fire.age >= 0 && fire.age < 44)
-            lights.push_back(fire_light(fire));
+    add_fires(scene, view, lights);
 
     std::vector<EffectLight> glows;
     add_hits(scene, glows);
@@ -284,8 +280,7 @@ std::vector<EffectLight> effect_lights(const EffectScene &scene, const hd::CullV
     };
     std::vector<Ranked> seen;
     for (const auto &glow : glows) {
-        if (glow.light.intensity <= 1e-4F)
-            continue;
+        if (glow.light.intensity <= 1e-4F) continue;
         if (const auto off = hd::light_in_view(view, glow.light.position, glow.light.range))
             seen.push_back({&glow, *off});
     }
@@ -298,11 +293,9 @@ std::vector<EffectLight> effect_lights(const EffectScene &scene, const hd::CullV
     const auto most = most_lights(view.quality);
     std::size_t taken = 0, mines = 0;
     for (const auto &[glow, off] : seen) {
-        if (taken == most)
-            break;
+        if (taken == most) break;
         // A minefield must leave light for the shots around it.
-        if (glow->kind == EffectKind::mine && ++mines > most / 2U)
-            continue;
+        if (glow->kind == EffectKind::mine && ++mines > most / 2U) continue;
         lights.push_back(*glow);
         ++taken;
     }

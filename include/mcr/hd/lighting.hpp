@@ -144,6 +144,9 @@ struct DynamicLightInput {
     float spec_scale{1.0F};
     bool affects_ground{true};
     bool affects_vehicles{true};
+    // Only for point lights: walls stop it. The value is its height above its own road,
+    // which stands for a road that a bridge deck hides from the shadow map. 0 is no shadow.
+    float shadow_height{};
     bool road_only{}; // on the ground: leave out what lies below the road under the lamp
     int layer{-1};
     int priority{0}; // higher stays when culling under budget

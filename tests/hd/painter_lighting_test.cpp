@@ -235,6 +235,8 @@ void test_ground_headlights_and_occlusion(hd::Painter &painter) {
     const auto under_pass_beyond_px = pt_px({1.10, -0.72, 0.0});
     const auto bank_px = pt_px({0.90, -0.72, -0.20});
     const auto deck_top_px = pt_px({0.64, -0.72, 1.25});
+    // The cells above are laid out by their place at height 0, the deck's too.
+    const auto deck_px = pt_px({0.64, -0.72, 0.0});
 
     check(lit.rgb(behind_px[0], behind_px[1]) == std::array<int, 3>{10, 12, 16},
           "area behind spotlight must stay unlit");
@@ -279,6 +281,73 @@ void test_ground_headlights_and_occlusion(hd::Painter &painter) {
               on_road.rgb(beside_px[0], beside_px[1]) == all_round.rgb(beside_px[0], beside_px[1]),
           "the glow of a car must light its road as before, got " +
               std::to_string(on_road.luma(beside_px[0], beside_px[1])));
+    check(lit.rgb(deck_px[0], deck_px[1]) == std::array<int, 3>{10, 12, 16},
+          "a ground headlight must leave the deck as it is");
+    // An explosion shines all round. With the shadow flag walls stop it at every quality.
+    std::vector<hd::DynamicLightInput> blast(1);
+    blast[0].color = {1.0F, 0.50F, 0.12F};
+    blast[0].intensity = 5.5F;
+    blast[0].range = 4.2F;
+    blast[0].layer = 0;
+    const auto beyond_wall_px = pt_px({1.10, 0.70, 0.0});
+    for (const auto quality :
+         {hd::LightingQuality::low, hd::LightingQuality::medium, hd::LightingQuality::high})
+        for (int step = 0; step < 8; ++step) {
+            const float from = 0.40F - 0.13F * static_cast<float>(step);
+            const auto name = " at quality " + std::to_string(static_cast<int>(quality)) +
+                              " from " + std::to_string(from);
+            auto view = cv;
+            view.quality = quality;
+            blast[0].position = {from, 0.70F, 0.14F};
+            blast[0].shadow_height = 0.14F;
+            const auto stopped = render_ground(hd::cull_and_pack_lights(cfg, view, blast));
+            blast[0].shadow_height = 0.0F;
+            const auto open = render_ground(hd::cull_and_pack_lights(cfg, view, blast));
+            const auto luma = [&](const Frame &f, const std::array<int, 2> &px) {
+                return f.luma(px[0], px[1]);
+            };
+            check(luma(stopped, beyond_wall_px) < 20,
+                  "a wall must stop an explosion" + name + ", got " +
+                      std::to_string(luma(stopped, beyond_wall_px)));
+            check(luma(open, beyond_wall_px) > 40,
+                  "a point light without the flag must shine as before" + name + ", got " +
+                      std::to_string(luma(open, beyond_wall_px)));
+            // Nothing stands between the light and the road beside it.
+            const auto near_px = pt_px({from - 0.40, 0.70, 0.0});
+            const auto side_px = pt_px({from, 0.10, 0.0});
+            for (const auto &px : {near_px, side_px})
+                check(luma(stopped, px) > 60 && stopped.rgb(px[0], px[1]) == open.rgb(px[0], px[1]),
+                      "the road around an explosion must stay lit" + name + ", got " +
+                          std::to_string(luma(stopped, px)));
+        }
+    // Below the deck it lights its own road, and neither the deck nor the bank below that road.
+    for (const auto quality :
+         {hd::LightingQuality::low, hd::LightingQuality::medium, hd::LightingQuality::high}) {
+        const auto name = " at quality " + std::to_string(static_cast<int>(quality));
+        auto view = cv;
+        view.quality = quality;
+        blast[0].position = {0.64F, -0.72F, 0.14F};
+        blast[0].shadow_height = 0.14F;
+        const auto below = render_ground(hd::cull_and_pack_lights(cfg, view, blast));
+        blast[0].shadow_height = 0.0F;
+        const auto open = render_ground(hd::cull_and_pack_lights(cfg, view, blast));
+        const auto shown = [&](const std::array<int, 2> &px) { return below.luma(px[0], px[1]); };
+        check(shown(under_pass_beyond_px) > 60 && shown(pt_px({0.20, -0.72, 0.0})) > 60,
+              "an explosion below a deck must light its road" + name + ", got " +
+                  std::to_string(shown(under_pass_beyond_px)) + " and " +
+                  std::to_string(shown(pt_px({0.20, -0.72, 0.0}))));
+        for (const double x : {0.10, 0.30, 1.05, 1.10}) {
+            const auto px = pt_px({x, -0.72, 0.0});
+            check(below.rgb(px[0], px[1]) == open.rgb(px[0], px[1]),
+                  "its own road must not lose light below a deck" + name + ", at " +
+                      std::to_string(x));
+        }
+        check(below.rgb(deck_px[0], deck_px[1]) == std::array<int, 3>{10, 12, 16},
+              "an explosion below a deck must not light the deck" + name);
+        check(shown(bank_px) < 25, "an explosion below a deck must not light the bank below it" +
+                                       name + ", got " + std::to_string(shown(bank_px)));
+    }
+
     check(lit.luma(deck_top_px[0], deck_top_px[1]) <= 18,
           "ground headlight must not bleed up onto overhead bridge deck, got " +
               std::to_string(lit.luma(deck_top_px[0], deck_top_px[1])));
