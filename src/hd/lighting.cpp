@@ -728,6 +728,43 @@ GpuLightingBlock disabled_lighting_block() noexcept {
     return block;
 }
 
+namespace {
+
+// Rows of the race camera that turn a place in the world into course map pixels.
+struct MapRows {
+    std::array<float, 4> x{}, y{};
+};
+
+MapRows map_rows(const CullView &view) noexcept {
+    const auto &m = view.camera_matrix;
+    return {{m[0], m[1], m[2], m[3] - view.camera_offsets[0]},
+            {-m[4], -m[5], -m[6], view.camera_offsets[1] - m[7]}};
+}
+
+} // namespace
+
+std::optional<double> light_in_view(const CullView &view, const std::array<float, 3> &position,
+                                    float range) noexcept {
+    const auto rows = map_rows(view);
+    const auto at = [&](const std::array<float, 4> &row) {
+        return static_cast<double>(row[0]) * position[0] +
+               static_cast<double>(row[1]) * position[1] +
+               static_cast<double>(row[2]) * position[2] + row[3];
+    };
+    // Maximum screen-space radius per world unit of a light sphere under the parallel camera.
+    const auto &m = view.camera_matrix;
+    const double px_per_unit =
+        std::max(std::hypot(static_cast<double>(m[0]), static_cast<double>(m[1])),
+                 std::hypot(static_cast<double>(m[4]), static_cast<double>(m[5]),
+                            static_cast<double>(m[6])));
+    const double mx = at(rows.x), my = at(rows.y);
+    const double rad = static_cast<double>(range) * px_per_unit + 64.0;
+    if (mx + rad < view.x || mx - rad > view.x + view.width || my + rad < view.y ||
+        my - rad > view.y + view.height)
+        return std::nullopt;
+    return std::hypot(mx - (view.x + view.width * 0.5), my - (view.y + view.height * 0.5));
+}
+
 GpuLightingBlock cull_and_pack_lights(const TrackLighting &lighting, const CullView &view,
                                       std::span<const DynamicLightInput> dynamic_lights) {
     if (!lighting.enabled) return disabled_lighting_block();
@@ -743,9 +780,9 @@ GpuLightingBlock cull_and_pack_lights(const TrackLighting &lighting, const CullV
     block.sky_color = {lighting.sky_light.color[0], lighting.sky_light.color[1],
                        lighting.sky_light.color[2], lighting.vehicle_exposure};
 
-    const auto &m = view.camera_matrix;
-    block.camera_row0 = {m[0], m[1], m[2], m[3] - view.camera_offsets[0]};
-    block.camera_row1 = {-m[4], -m[5], -m[6], view.camera_offsets[1] - m[7]};
+    const auto rows = map_rows(view);
+    block.camera_row0 = rows.x;
+    block.camera_row1 = rows.y;
     block.gbuf_rect = view.gbuf_rect;
     // The most steps of a shadow ray. Every quality has to stop light at walls: with
     // 0.12 units in a step they do up to 2.9, 2.4 and 1.9 units from the lamp.
@@ -758,13 +795,6 @@ GpuLightingBlock cull_and_pack_lights(const TrackLighting &lighting, const CullV
     const std::size_t budget = view.quality == LightingQuality::high     ? max_gpu_lights
                                : view.quality == LightingQuality::medium ? 40U
                                                                          : 24U;
-    const double cx = view.x + view.width * 0.5;
-    const double cy = view.y + view.height * 0.5;
-    // Maximum screen-space radius per world unit of a light sphere under the parallel camera.
-    const double px_per_unit =
-        std::max(std::hypot(static_cast<double>(m[0]), static_cast<double>(m[1])),
-                 std::hypot(static_cast<double>(m[4]), static_cast<double>(m[5]),
-                            static_cast<double>(m[6])));
 
     struct Candidate {
         GpuLight gpu;
@@ -783,18 +813,8 @@ GpuLightingBlock cull_and_pack_lights(const TrackLighting &lighting, const CullV
                               bool affects_ground, bool affects_vehicles, int layer, int priority,
                               bool road_only) {
         if (intensity <= 1e-4F || range <= 1e-3F || (!affects_ground && !affects_vehicles)) return;
-        const double mx =
-            static_cast<double>(block.camera_row0[0]) * pos[0] +
-            static_cast<double>(block.camera_row0[1]) * pos[1] +
-            static_cast<double>(block.camera_row0[2]) * pos[2] + block.camera_row0[3];
-        const double my =
-            static_cast<double>(block.camera_row1[0]) * pos[0] +
-            static_cast<double>(block.camera_row1[1]) * pos[1] +
-            static_cast<double>(block.camera_row1[2]) * pos[2] + block.camera_row1[3];
-        const double rad = static_cast<double>(range) * px_per_unit + 64.0;
-        if (mx + rad < view.x || mx - rad > view.x + view.width || my + rad < view.y ||
-            my - rad > view.y + view.height)
-            return;
+        const auto dist_px = light_in_view(view, pos, range);
+        if (!dist_px) return;
 
         const float ground = !affects_ground ? 0.0F : road_only ? 2.0F : 1.0F;
         GpuLight gpu{};
@@ -812,10 +832,9 @@ GpuLightingBlock cull_and_pack_lights(const TrackLighting &lighting, const CullV
             gpu.outer_flags = {-2.0F, static_cast<float>(layer), ground,
                                affects_vehicles ? 1.0F : 0.0F};
         }
-        const double dist_px = std::hypot(mx - cx, my - cy);
         const double luma = 0.299 * col[0] + 0.587 * col[1] + 0.114 * col[2];
         const double score =
-            (luma * intensity * range) / (1.0 + dist_px / std::max(120.0, view.width * 0.35));
+            (luma * intensity * range) / (1.0 + *dist_px / std::max(120.0, view.width * 0.35));
         Candidate cand{gpu, affects_ground, priority, score};
         if (affects_ground) ground_candidates.push_back(cand);
         else vehicle_candidates.push_back(cand);

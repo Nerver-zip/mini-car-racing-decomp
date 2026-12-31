@@ -1,5 +1,7 @@
 #include "world.hpp"
 
+#include "effect_lights.hpp"
+
 #include "race/scene/projection.hpp"
 
 #include "mcr/render/destruction_effect.hpp"
@@ -69,21 +71,6 @@ std::array<double, 3> beam_direction(const hd::VehicleLightRig &rig,
     const double ct = std::cos(rig.toe_out_rad), st = std::sin(rig.toe_out_rad);
     return norm3(rot_mul(rot, norm3({(side == 0U ? -st : st) * cp, ct * cp, -sp})));
 }
-
-hd::DynamicLightInput explosion_light(const std::array<double, 3> &at, int age, int layer) {
-    const float decay = 1.0F - static_cast<float>(age) / 44.0F;
-    hd::DynamicLightInput blast;
-    blast.kind = hd::LightKind::point;
-    blast.position = {static_cast<float>(at[0]), static_cast<float>(at[1]),
-                      static_cast<float>(at[2]) + 0.14F};
-    blast.color = {1.0F, 0.50F, 0.12F};
-    blast.intensity = 5.5F * decay * decay;
-    blast.range = 4.2F;
-    blast.layer = layer == 0 ? 0 : 1;
-    blast.priority = 120;
-    return blast;
-}
-bool explosion_lit(int age) noexcept { return age >= 0 && age < 44; }
 
 } // namespace
 
@@ -923,7 +910,8 @@ void RaceWorld::setup_lighting(const hd::Painter::View &view, bool destroyed, st
         return;
     }
     std::vector<hd::DynamicLightInput> dyn;
-    dyn.reserve(40U);
+    dyn.reserve(48U);
+    std::vector<CarFire> fires;
     const auto &active = shot_->active;
     auto &fleet = drive_.fleet;
     const auto anchor_of = [&](std::size_t i) {
@@ -941,37 +929,17 @@ void RaceWorld::setup_lighting(const hd::Painter::View &view, bool destroyed, st
             if (fleet.states[i].car_active) {
                 const auto &vehicle = fleet.scenes.at(fleet.scene_for_driver.at(i));
                 add_vehicle_lights(vehicle, fleet.states[i], anchor_of(i), subject ? 100 : 80, dyn);
-            } else if (i < fleet.championship_view_states.size() &&
-                       explosion_lit(fleet.championship_view_states[i].explosion_age)) {
-                dyn.push_back(explosion_light(anchor_of(i),
-                                              fleet.championship_view_states[i].explosion_age,
-                                              fleet.states[i].surface_material));
+            } else if (i < fleet.championship_view_states.size()) {
+                fires.push_back({anchor_of(i), fleet.championship_view_states[i].explosion_age,
+                                 fleet.states[i].surface_material});
             }
         }
     }
     // The car of a single view is not in the loop above, in any kind of race.
-    if (!shot_->split && destroyed && explosion_lit(drive_.hud.explosion_age)) {
+    if (!shot_->split && destroyed) {
         const auto &fire = drive_.destruction.fireball_sprite;
-        const auto at = fire.active ? Position{fire.x, fire.y, fire.z} : body_of(active);
-        dyn.push_back(explosion_light(at, drive_.hud.explosion_age, active.surface_material));
-    }
-    // Subtle warm exhaust glow for active nitro boost flames (capped at 2).
-    for (std::size_t k = 0; k < std::min<std::size_t>(drive_.visuals.nitro_flames.size(), 2U);
-         ++k) {
-        const auto &flame = drive_.visuals.nitro_flames[k];
-        hd::DynamicLightInput glow;
-        glow.kind = hd::LightKind::point;
-        glow.position = {static_cast<float>(flame.position[0]),
-                         static_cast<float>(flame.position[1]),
-                         static_cast<float>(flame.position[2]) + 0.04F};
-        glow.color = {1.0F, 0.56F, 0.18F};
-        glow.intensity = 1.05F;
-        glow.range = 1.65F;
-        glow.affects_ground = true;
-        glow.affects_vehicles = true;
-        glow.layer = flame.layer == 0 ? 0 : 1;
-        glow.priority = 45;
-        dyn.push_back(glow);
+        fires.push_back({fire.active ? Position{fire.x, fire.y, fire.z} : body_of(active),
+                         drive_.hud.explosion_age, active.surface_material});
     }
 
     hd::CullView cull;
@@ -988,6 +956,8 @@ void RaceWorld::setup_lighting(const hd::Painter::View &view, bool destroyed, st
     cull.gbuf_z_min = gbuf_z_min_;
     cull.gbuf_z_max = gbuf_z_max_;
 
+    const auto effects = effect_lights({fires, drive_.visuals.nitro_flames}, cull);
+    dyn.insert(dyn.end(), effects.begin(), effects.end());
     const auto block = hd::cull_and_pack_lights(*lighting_, cull, dyn);
     painter_.gbuffer(has_gbuf_ ? &gbuf_geom_ : nullptr, has_gbuf_ ? &gbuf_albedo_ : nullptr);
     painter_.lighting(block);

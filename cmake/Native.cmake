@@ -58,6 +58,7 @@ add_library(mcr_native_race_app STATIC
   src/app/race/diagnostics.cpp
   src/app/race/dialogs.cpp
   src/app/race/inspection.cpp
+  src/app/race/hd/effect_lights.cpp
   src/app/race/hd/models.cpp
   src/app/race/hd/picture.cpp
   src/app/race/hd/preview.cpp

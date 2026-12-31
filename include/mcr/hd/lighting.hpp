@@ -198,6 +198,11 @@ build_fallback_gbuf(const formats::AsphaltDuellCoursePayloadView &payload,
 vehicle_light_rig(std::size_t model_index, const render::NativeRaceBodyPreparedVertices &body,
                   std::span<const render::VehicleFace> faces) noexcept;
 
+// How far from the middle of the view a light is, in course map pixels. Nothing
+// when no part of its range can be seen.
+[[nodiscard]] std::optional<double>
+light_in_view(const CullView &view, const std::array<float, 3> &position, float range) noexcept;
+
 // Culls environmental and dynamic lights against the active viewport and packs
 // the std140 GPU lighting block (ground-affecting lights first).
 [[nodiscard]] GpuLightingBlock
