@@ -652,8 +652,12 @@ void RaceWorld::draw_shots() {
                                   // Classic rounds the corners to samples; this is the
                                   // offset that comes closest to it.
                                   const hd::Point middle{at[0] + 0.25, at[1] - 0.25};
+                                  // Its place in the world lets night shade the metal.
+                                  const auto &p = shot.motion.position;
+                                  std::optional<Position> lit;
+                                  if (lighting_) lit = Position{p.x, p.y, p.z};
                                   models_.draw(part_model(*mesh, basis, *angles, middle,
-                                                          layer_of(shot.layer), {}));
+                                                          layer_of(shot.layer), {}, lit));
                               }});
         } else if (shot.weapon_id == 2 && art.plasma_sprite_bank) {
             sprite({&art.plasma_sprite_bank, 0U, at, layer_of(shot.layer)});
