@@ -168,6 +168,9 @@ void OriginalDrive::on_versus(const simulation::RaceDrivers &race) {
     drive.hud.versus_banners.attack_bonus_combo =
         static_cast<int>(race.attack_bonus(player_row).combo);
     publish_fleet(race, player_row);
+    drive.fleet.explosion_ages.assign(race.size(), -1);
+    for (std::size_t i = 0; i < race.size(); ++i)
+        drive.fleet.explosion_ages[i] = race.session(i).driver().explosion_age;
     if (per_driver) {
         for (std::size_t i = 0; i < race.size(); ++i) {
             auto &snapshot = drive.fleet.championship_view_states[i];
@@ -201,6 +204,7 @@ void OriginalDrive::on_arena(const simulation::FunDrivers &race) {
         app::championship_local_race_row(viewer.frontend_record->local_inputs, race.size())
             .value_or(0);
     publish_fleet(race, player);
+    drive.fleet.explosion_ages.assign(race.size(), -1);
     for (const auto &row : viewer.frontend_record->fun_standings) {
         const auto i = row.participant;
         const auto &car = race.car(i);
@@ -211,6 +215,7 @@ void OriginalDrive::on_arena(const simulation::FunDrivers &race) {
         view.max_health = car.max_health;
         view.display_destroyed = !car.car_active;
         view.explosion_age = car.car_active ? -1 : 120 - car.respawn_timer;
+        drive.fleet.explosion_ages.at(i) = view.explosion_age;
         view.lamps = simulation::lamps_for_stage(race.countdown_stage());
         view.attack_bonus_ticks = session.attack_bonus(i).ticks;
         view.attack_bonus_combo = session.attack_bonus(i).combo;

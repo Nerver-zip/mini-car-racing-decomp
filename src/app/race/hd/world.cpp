@@ -953,9 +953,9 @@ void RaceWorld::setup_lighting(const hd::Painter::View &view, bool destroyed, st
             if (fleet.states[i].car_active) {
                 const auto &vehicle = fleet.scenes.at(fleet.scene_for_driver.at(i));
                 add_vehicle_lights(vehicle, fleet.states[i], anchor_of(i), subject ? 100 : 80, dyn);
-            } else if (i < fleet.championship_view_states.size()) {
-                fires.push_back({anchor_of(i), fleet.championship_view_states[i].explosion_age,
-                                 fleet.states[i].surface_material});
+            } else if (i < fleet.explosion_ages.size()) {
+                fires.push_back(
+                    {anchor_of(i), fleet.explosion_ages[i], fleet.states[i].surface_material});
             }
         }
     }
