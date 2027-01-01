@@ -12,7 +12,7 @@ tags:
 # Project handoff
 
 **Weapon and explosion lights** are on `feat/weapon-lighting`
-([Draft PR #66](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/66)), stacked on
+([Draft PR #67](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/67)), stacked on
 #65 below. On the night circuits, shots, hits, mines, car explosions and nitro light the road, the
 walls and the cars ([`effect_lights.cpp`](../src/app/race/hd/effect_lights.cpp), described in
 [DYNAMIC-LIGHTING.md](DYNAMIC-LIGHTING.md#weapon-and-explosion-lights)). A car explosion burns as
