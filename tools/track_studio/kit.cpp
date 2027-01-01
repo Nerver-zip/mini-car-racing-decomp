@@ -688,31 +688,36 @@ void broadleaf(Mesh &mesh, const Frame &f, int bark, int leaf, float height, Ran
 void pine(Mesh &mesh, const Frame &f, int bark, int leaf, float height, Random &random,
           int layers) {
     mesh.use(bark);
-    mesh.rod(f.at({0, 0, -.05F}), f.at({0, 0, height * .95F}), height * .025F, 6, height * .004F);
+    mesh.rod(f.at({0, 0, -.06F}), f.at({0, 0, height * .95F}), height * .028F, 7, height * .004F);
     mesh.use(leaf);
-    for (int i = 0; i < layers; ++i) {
-        const float t = static_cast<float>(i) / static_cast<float>(layers);
-        const float z = height * (.16F + .8F * t), r = height * .24F * (1 - t * .92F);
-        const int fingers = 9 + static_cast<int>(6 * (1 - t));
+    const int tiers = std::max(layers, 7);
+    for (int i = 0; i < tiers; ++i) {
+        const float t = static_cast<float>(i) / static_cast<float>(tiers);
+        const float z = height * (.14F + .82F * t), r = height * .28F * (1.F - t * .90F);
+        const int fingers = 11 + static_cast<int>(8 * (1.F - t));
         const float turn = random(0, 6);
         for (int k = 0; k < fingers; ++k) {
-            const float a = turn + 2 * pi * static_cast<float>(k) / static_cast<float>(fingers),
-                        l = r * random(.8F, 1.12F);
-            const float w = pi * r / static_cast<float>(fingers) * 1.5F,
-                        drop = l * random(.42F, .6F);
-            const V top = f.at({0, 0, z + height * .1F}),
-                    tip = f.at({std::cos(a) * l, std::sin(a) * l, z - drop * .5F});
+            const float a = turn + 2 * pi * (static_cast<float>(k) + random(-.22F, .22F)) /
+                                       static_cast<float>(fingers);
+            const float l = r * random(.72F, 1.18F);
+            const float w = pi * r / static_cast<float>(fingers) * random(1.1F, 1.6F);
+            const float drop = l * random(.40F, .65F);
+            const V top = f.at({0, 0, z + height * .09F});
+            const V tip = f.at({std::cos(a) * l, std::sin(a) * l, z - drop * .55F});
             const V side = f.dir({-std::sin(a), std::cos(a), 0}) * w;
-            const V middle = f.at({std::cos(a) * l * .6F, std::sin(a) * l * .6F, z - drop * .05F});
-            const V n = unit(f.dir({std::cos(a), std::sin(a), 1.1F}));
+            const V middle = f.at({std::cos(a) * l * .58F, std::sin(a) * l * .58F, z - drop * .1F});
+            const V n = unit(f.dir({std::cos(a) * .9F, std::sin(a) * .9F, .95F}));
             const float id = static_cast<float>(random.pick(4000));
             const auto v = mesh.vertex(top, n, {0, 0, id});
-            mesh.vertex(middle - side, unit(n - side * (.6F / w)), {0, 0, id}),
-                mesh.vertex(tip, n, {0, 0, id});
-            mesh.vertex(middle + side, unit(n + side * (.6F / w)), {0, 0, id});
+            mesh.vertex(middle - side, unit(n - side * (.7F / std::max(1e-4F, w))), {0, 0, id}),
+                mesh.vertex(tip, unit(n - V{0, 0, .25F}), {0, 0, id});
+            mesh.vertex(middle + side, unit(n + side * (.7F / std::max(1e-4F, w))), {0, 0, id});
             mesh.face(v, v + 1, v + 2), mesh.face(v, v + 2, v + 3);
         }
     }
+    // Crown tufts break up the geometric silhouette.
+    foliage(mesh, f.at({0, 0, height * .46F}), {height * .19F, height * .19F, height * .34F},
+            std::max(60, static_cast<int>(130 * height)), height * .026F, random);
 }
 void palm(Mesh &mesh, const Frame &f, int bark, int leaf, float height, Random &random) {
     std::vector<V> stem;
@@ -757,29 +762,67 @@ void palm(Mesh &mesh, const Frame &f, int bark, int leaf, float height, Random &
 }
 void cactus(Mesh &mesh, const Frame &f, int material, float height, Random &random) {
     mesh.use(material);
-    const float r = height * .085F;
-    const auto arm = [&](std::vector<V> points, float radius) {
+    const float r = height * .092F;
+    const auto fluted_arm = [&](std::vector<V> points, float radius) {
         std::vector<float> radii(points.size(), radius);
         const V end = points.back(), way = unit(end - points[points.size() - 2]);
         for (const float t : {.5F, .8F, 1.F})
             points.push_back(end + way * (radius * t)),
-                radii.push_back(radius * std::sqrt(std::max(.0F, 1 - t * t)));
-        mesh.tube(points, radii, 10);
+                radii.push_back(radius * std::sqrt(std::max(.0F, 1.F - t * t)));
+        // Vertical ribs catch sunlight and shadows like real saguaros.
+        constexpr int sides = 16;
+        std::uint32_t last = 0;
+        for (std::size_t i = 0; i < points.size(); ++i) {
+            const V dir = unit(i + 1 < points.size() ? points[i + 1] - points[i]
+                                                     : points[i] - points[i - 1]);
+            const Frame ring = along(points[i], dir);
+            const std::uint32_t first = static_cast<std::uint32_t>(mesh.vertices.size());
+            const float taper = i + 3 < points.size() ? 1.F : .4F;
+            for (int k = 0; k <= sides; ++k) {
+                const float a = 2.F * pi * static_cast<float>(k % sides) / sides;
+                const float rib = 1.F + .16F * taper * std::cos(a * 8.F);
+                const float d_rib = -.16F * taper * 8.F * std::sin(a * 8.F);
+                const V radial = ring.x * std::cos(a) + ring.y * std::sin(a);
+                const V tang = ring.y * std::cos(a) - ring.x * std::sin(a);
+                const V n = unit(radial * rib - tang * (d_rib * .22F));
+                mesh.vertex(points[i] + radial * (radii[i] * rib), n,
+                            {static_cast<float>(i), a, 0});
+            }
+            if (i > 0)
+                for (int k = 0; k < sides; ++k)
+                    mesh.quad(last + static_cast<std::uint32_t>(k),
+                              last + static_cast<std::uint32_t>(k + 1),
+                              first + static_cast<std::uint32_t>(k + 1),
+                              first + static_cast<std::uint32_t>(k));
+            last = first;
+        }
     };
-    arm({f.at({0, 0, -.03F}), f.at({0, 0, height * .5F}), f.at({0, 0, height})}, r);
-    const int arms = 1 + random.pick(3);
+    fluted_arm({f.at({0, 0, -.04F}), f.at({0, 0, height * .48F}), f.at({0, 0, height})}, r);
+    const int arms = 2 + random.pick(2);
+    const float base_a = random(0, 2 * pi);
     for (int i = 0; i < arms; ++i) {
-        const float a = random(0, 2 * pi), z = height * random(.3F, .55F),
-                    out = height * random(.2F, .27F), up = height * random(.2F, .38F);
+        const float a = base_a + static_cast<float>(i) * (2.F * pi / static_cast<float>(arms)) +
+                        random(-.45F, .45F);
+        const float z = height * random(.28F, .54F), out = height * random(.20F, .29F),
+                    up = height * random(.22F, .42F);
         std::vector<V> p;
         for (const auto &[o, h] : {std::pair{0.F, 0.F},
-                                   {out * .7F, .02F * height},
-                                   {out * .95F, .07F * height},
-                                   {out, .16F * height},
+                                   {out * .65F, .02F * height},
+                                   {out * .95F, .08F * height},
+                                   {out, .17F * height},
                                    {out, up}})
             p.push_back(f.at({std::cos(a) * o, std::sin(a) * o, z + h}));
-        arm(p, r * .72F);
+        fluted_arm(p, r * .74F);
     }
+}
+void barrel_cactus(Mesh &mesh, const Frame &f, int material, float radius, Random &random) {
+    mesh.use(material);
+    const float h = radius * random(1.15F, 1.55F);
+    mesh.blob(f.moved({0, 0, h * .44F}).sized({radius, radius, h * .55F}), 1.F, 10, [](V d) {
+        const float a = std::atan2(d.y, d.x);
+        const float equatorial = 1.F - d.z * d.z;
+        return .14F * equatorial * std::cos(a * 10.F);
+    });
 }
 void tuft(Mesh &mesh, V foot, int blades, float height, Random &random, float spread) {
     for (int i = 0; i < blades; ++i) {
@@ -797,18 +840,20 @@ void tuft(Mesh &mesh, V foot, int blades, float height, Random &random, float sp
 }
 void boulder(Mesh &mesh, V centre, V size, Random &random, int detail, float rough) {
     const auto seed = static_cast<std::uint32_t>(random.pick(100000));
-    const Frame f = place(centre, random(0, 6)).pitched(random(-.3F, .3F));
-    mesh.blob(Frame{f.o, f.x * size.x, f.y * size.y, f.z * size.z}, 1.F, detail, [&](V d) {
-        // Flat cuts make it a stone and not a potato.
-        float cut = 1;
-        for (int i = 0; i < 7; ++i) {
+    const Frame f = place(centre, random(0, 6)).pitched(random(-.35F, .35F));
+    const int mesh_detail = std::max(detail, 7);
+    mesh.blob(Frame{f.o, f.x * size.x, f.y * size.y, f.z * size.z}, 1.F, mesh_detail, [&](V d) {
+        // Sharper cleavage planes and rock grain keep boulders angular, not smooth blobs.
+        float cut = 1.F;
+        for (int i = 0; i < 11; ++i) {
             const V n = unit(
                 {hash(i, 1, 0, seed) - .5F, hash(i, 2, 0, seed) - .5F, hash(i, 3, 0, seed) - .5F});
             const float facing = dot(d, n);
-            if (facing > .1F) cut = std::min(cut, (.7F + .3F * hash(i, 4, 0, seed)) / facing);
+            if (facing > .08F) cut = std::min(cut, (.62F + .34F * hash(i, 4, 0, seed)) / facing);
         }
-        return (std::min(cut, 1.F) - 1) +
-               rough * (fbm(d * 2.3F + V{static_cast<float>(seed % 97U), 0, 0}, 4, seed) - .5F);
+        const float crag =
+            (fbm(d * 3.1F + V{static_cast<float>(seed % 97U), 0, 0}, 4, seed) - .5F) * 1.15F;
+        return (std::min(cut, 1.F) - 1.F) + rough * crag;
     });
 }
 void scatter(Random &random, int tries, P2 low, P2 high, float apart,
@@ -824,6 +869,326 @@ void scatter(Random &random, int tries, P2 low, P2 high, float apart,
         if (apart > 0) taken.push_back(p);
         put(p);
     }
+}
+
+namespace {
+// Procedural late-90s arcade motorsport graphic artwork in UV space [0,1]x[0,1].
+// Left ~28% holds a crisp graphic emblem; the rest combines dynamic stripes,
+// badges, checks, and trims so signs read like authentic trackside graphics.
+V paint_ad_graphic(AdTheme theme, P2 uv, V bg, V accent, V ink, float aspect) {
+    const float u = clamp01(uv.x), v = clamp01(uv.y);
+    // Emblem-centered local coordinates scaled by panel aspect so circles stay round.
+    const float ex = (u - .165F) * aspect;
+    const float ey = v - .52F;
+    const float er = std::hypot(ex, ey);
+    const float eang = std::atan2(ey, ex);
+    V c = bg;
+
+    // Subtle metallic border pin-line.
+    const bool border = u < .014F || u > .986F || v < .04F || v > .96F;
+
+    switch (theme) {
+    case AdTheme::oil: {
+        // Crimson base + golden diagonal speed slash + bottom checkered strip + oil drop crest.
+        const float slash = u * .85F + v * .45F;
+        if (slash > .95F && slash < 1.08F) c = accent;
+        if (slash > 1.11F && slash < 1.16F) c = ink;
+        if (v < .17F) {
+            const bool chk = (static_cast<int>(std::floor(u * 20.F)) +
+                              static_cast<int>(std::floor(v * 14.F))) % 2 == 0;
+            c = chk ? rgb(0xeee8d8) : rgb(0x181a1f);
+        }
+        // Circular badge + golden oil drop silhouette.
+        if (er < .33F) c = rgb(0x181a20);
+        if (er < .30F && er > .25F) c = accent;
+        const float dy = ey + .04F;
+        const float drop_w = .14F * smooth(.22F, -.12F, dy) * smooth(-.20F, -.06F, dy);
+        if (dy > -.19F && dy < .21F && std::abs(ex) < drop_w) c = accent;
+        if (dy > -.11F && dy < .02F && std::abs(ex + .035F) < .025F) c = ink;
+        break;
+    }
+    case AdTheme::tires: {
+        // Asphalt navy + slanted yellow corner wedge + tyre chevron treads + 5-spoke wheel.
+        if (u + v * .55F > 1.18F) c = accent;
+        if (v > .84F) c = accent;
+        if (u > .84F && v < .84F) {
+            const float tr = fract((v * 5.5F) + std::abs(u - .92F) * 4.5F);
+            if (tr < .42F) c = rgb(0x181b22);
+        }
+        // Tyre + 5-spoke silver alloy wheel on left.
+        if (er < .33F) c = rgb(0x14161a);
+        if (er < .31F && er > .24F && std::sin(eang * 14.F) > .2F) c = rgb(0x2d323a);
+        if (er < .21F) c = rgb(0xd0d4dc);
+        if (er < .18F && er > .065F) {
+            const float spoke = std::abs(std::sin(eang * 2.5F));
+            if (spoke > .34F) c = rgb(0x232730);
+        }
+        if (er < .065F) c = accent;
+        break;
+    }
+    case AdTheme::spark: {
+        // Cobalt blue + twin angled racing stripes + jagged golden lightning bolt in diamond.
+        if (v < .18F) c = accent;
+        if (v >= .18F && v < .24F) c = ink;
+        if (u - v * .35F > .74F) c = mix(bg, accent, .55F);
+        // Tilted diamond shield + jagged lightning bolt.
+        const float diam = std::abs(ex) + std::abs(ey) * .92F;
+        if (diam < .36F) c = rgb(0x101c34);
+        if (diam < .33F && diam > .28F) c = ink;
+        const bool upper_bolt = ey >= -.01F && ey < .25F && std::abs(ex - (.06F - ey * .55F)) < .055F;
+        const bool lower_bolt = ey > -.25F && ey <= .03F && std::abs(ex - (-.06F - ey * .55F)) < .055F;
+        if (upper_bolt || lower_bolt) c = rgb(0xffd842);
+        break;
+    }
+    case AdTheme::soda: {
+        // Vivid arcade red + cream sunburst rays + curved white soda ribbon wave + bullseye crest.
+        const float ray = std::sin(eang * 9.F);
+        if (ray > .25F) c = mix(bg, accent, .28F);
+        const float wave = .24F + .075F * std::sin(u * 8.5F - .8F);
+        if (std::abs(v - wave) < .055F) c = ink;
+        if (std::abs(v - wave + .065F) < .024F) c = accent;
+        // Bullseye crest on left.
+        if (er < .33F) c = ink;
+        if (er < .26F) c = bg;
+        if (er < .17F) c = accent;
+        if (er < .085F) c = ink;
+        break;
+    }
+    case AdTheme::chrono: {
+        // British racing green + gold double pinstripe + checkered corner + stopwatch dial.
+        if ((v > .08F && v < .12F) || (v > .88F && v < .92F)) c = accent;
+        if (u > .82F && v > .60F) {
+            const bool chk = (static_cast<int>(std::floor(u * 22.F)) +
+                              static_cast<int>(std::floor(v * 14.F))) % 2 == 0;
+            c = chk ? rgb(0xf0ece0) : rgb(0x16181c);
+        }
+        // Stopwatch dial + crown + clock hands.
+        if (std::abs(ex) < .055F && ey > .26F && ey < .37F) c = accent;
+        if (er < .31F) c = accent;
+        if (er < .25F) c = rgb(0xf2eee2);
+        if (er < .23F && er > .19F && std::abs(std::sin(eang * 6.F)) < .18F) c = rgb(0x1c2026);
+        const bool hand1 = ey > 0.F && ey < .18F && std::abs(ex) < .022F;
+        const bool hand2 = ex > 0.F && ex < .14F && std::abs(ey - ex * .55F) < .022F;
+        if (hand1 || hand2 || er < .04F) c = rgb(0xb8241e);
+        break;
+    }
+    case AdTheme::brakes: {
+        // Charcoal slate + twin red diagonal speed slashes + drilled brake rotor & red caliper.
+        const float sl = u - v * .38F;
+        if ((sl > .68F && sl < .76F) || (sl > .80F && sl < .85F)) c = accent;
+        if (er < .32F) c = rgb(0xadb4be);
+        if (er < .13F) c = rgb(0x282c34);
+        if (er > .16F && er < .28F) {
+            const float hole_r = std::abs(er - .22F);
+            const float hole_a = std::abs(std::sin(eang * 4.F));
+            if (hole_r < .022F && hole_a < .22F) c = rgb(0x181b20);
+        }
+        // Red caliper hugging the right arc of the rotor.
+        if (er > .21F && er < .35F && ex > .08F && std::abs(ey) < .24F) c = accent;
+        break;
+    }
+    case AdTheme::stereo: {
+        // Deep indigo + slanted cyan edge + 7-bar graphic equalizer waveform on left.
+        if (v < .16F) c = mix(bg, accent, .65F);
+        if (u > .88F) c = accent;
+        if (u > .045F && u < .31F && v > .20F && v < .86F) {
+            const float bx = (u - .045F) / .265F * 7.F;
+            const int bar = std::clamp(static_cast<int>(bx), 0, 6);
+            static constexpr float heights[7]{.38F, .72F, .94F, .58F, .86F, .46F, .66F};
+            const float frac = fract(bx);
+            const float bh = (v - .20F) / .66F;
+            if (frac > .18F && frac < .84F && bh < heights[bar]) {
+                const bool seg = fract(bh * 7.F) > .22F;
+                if (seg)
+                    c = bh > .72F ? rgb(0xf05238) : bh > .42F ? rgb(0xf2c840) : rgb(0x38d8d0);
+            }
+        }
+        break;
+    }
+    case AdTheme::fuel: {
+        // Midnight navy + burnt orange diagonal surge + racing flame badge on left.
+        if (v < .20F || u + v * .45F > 1.14F) c = accent;
+        if (er < .33F) c = rgb(0x141e30);
+        if (er < .31F && er > .26F) c = accent;
+        // Twin-tongue racing flame silhouette.
+        const float fy = ey + .20F;
+        if (fy > 0.F && fy < .44F) {
+            const float sway = .05F * std::sin(fy * 14.F);
+            const float fw = .17F * std::sin(clamp01(fy / .44F) * pi);
+            if (std::abs(ex - sway) < fw) c = rgb(0xe85a1c);
+            if (fy < .30F && std::abs(ex - sway * .6F) < fw * .52F) c = rgb(0xffd848);
+        }
+        break;
+    }
+    }
+
+    if (border) c = mix(c, rgb(0x20242c), .55F);
+    return c;
+}
+} // namespace
+
+void sponsor_hoarding(Work &work, const Line3 &line, float height, float panel_len, bool glow) {
+    struct Ad {
+        const char *name;
+        int bg, stripe, ink;
+        AdTheme theme;
+    };
+    static constexpr std::array<Ad, 8> ads{{
+        {"OILCO 99", 0x8e1c1a, 0xe4be40, 0xf4f0e4, AdTheme::oil},
+        {"GRIPPA", 0x1a2638, 0xe6be32, 0xf2f0e4, AdTheme::tires},
+        {"ZAPPER", 0x173a6b, 0xeb7e24, 0xf4f4ec, AdTheme::spark},
+        {"FIZZO!", 0xb61e22, 0xf2d268, 0xf8f4e8, AdTheme::soda},
+        {"KRONOMAT", 0x17442c, 0xdcb848, 0xf2eee0, AdTheme::chrono},
+        {"STOP-GT", 0x252a32, 0xc82a22, 0xf0eee4, AdTheme::brakes},
+        {"BASSLINE", 0x1d1f3e, 0x36b8c8, 0xf0f4f8, AdTheme::stereo},
+        {"OCTANA", 0x1a2844, 0xd86220, 0xf4eee2, AdTheme::fuel},
+    }};
+    auto &s = work.scene;
+    auto &m = work.mesh();
+    const int frame_mat = s.add(metal(rgb(0x3a3e44), .12F, .35F));
+    std::array<int, 8> bg_mat{}, ink_mat{};
+    const float panel_aspect = std::max(2.2F, panel_len / std::max(.05F, height));
+    for (std::size_t i = 0; i < ads.size(); ++i) {
+        const V bg = rgb(ads[i].bg), st = rgb(ads[i].stripe), ink_c = rgb(ads[i].ink);
+        const AdTheme theme = ads[i].theme;
+        const float em = glow ? .26F : 0.F;
+        bg_mat[i] = s.add([bg, st, ink_c, theme, em, panel_aspect](const Hit &h, Look &l) {
+            const float wear = .86F + .20F * fbm(h.p * 18.F, 3, 41);
+            l.color = paint_ad_graphic(theme, {h.t.x, h.t.y}, bg, st, ink_c, panel_aspect) * wear;
+            l.glow = l.color * em;
+            l.shine = .08F;
+        });
+        ink_mat[i] = s.add([ink_c, em](const Hit &h, Look &l) {
+            l.color = ink_c * (.90F + .14F * noise(h.p * 30.F, 12));
+            l.glow = l.color * (em * 1.15F);
+        });
+    }
+    const V to_cam = -Camera::direction();
+    int idx = 0;
+    line_up(
+        line, panel_len, .04F,
+        [&](const Frame &f, float len) {
+            const std::size_t slot = static_cast<std::size_t>(idx++) % ads.size();
+            const auto &ad = ads[slot];
+            const float half = len * .485F;
+            m.use(frame_mat);
+            for (const float x : {-half + .02F, half - .02F})
+                m.box(f, {x - .01F, -.03F, -.07F}, {x + .01F, -.01F, height + .005F});
+            m.box(f, {-half, -.014F, .005F}, {half, .014F, height});
+            // UV-mapped front graphic face visible to the camera, never mirrored.
+            const float front = dot(f.y, to_cam) >= 0.F ? 1.F : -1.F;
+            const V face_n = f.y * front;
+            const V right = dot(f.x, cross(V{0, 0, 1}, face_n)) >= 0.F ? f.x : -f.x;
+            const Frame face_f{f.at({0, front * .016F, .005F}), right, f.z, face_n};
+            m.use(bg_mat[slot]);
+            const std::array<V, 4> corners{face_f.at({-half, 0, 0}), face_f.at({half, 0, 0}),
+                                           face_f.at({half, height - .005F, 0}),
+                                           face_f.at({-half, height - .005F, 0})};
+            const std::array<V, 4> uv_tex{V{0, 0, 0}, V{1, 0, 0}, V{1, 1, 0}, V{0, 1, 0}};
+            m.flat(corners, uv_tex);
+            // Offset wordmark to the right of the left-side graphic emblem.
+            const Frame text_f{f.at({0, front * .019F, height * .28F}) + right * (len * .115F),
+                               right, f.z, face_n};
+            const float th =
+                std::min(height * .46F, len * .58F / std::max(1.F, text_width(ad.name, 1.F)));
+            letters(m, text_f, ad.name, th, ink_mat[slot], .5F);
+        },
+        // Where no whole panel fits there is none: an empty frame looks broken.
+        .28F, {});
+}
+
+void billboard(Work &work, V foot, const std::string &brand, const std::string &tag,
+               V background, V stripe_color, V ink_color, int post, float width, float height,
+               float leg, float yaw, bool lit_panel, AdTheme theme) {
+    auto &s = work.scene;
+    auto &m = work.mesh();
+    const float em = lit_panel ? .34F : 0.F;
+    const float aspect = std::max(1.6F, width / std::max(.1F, height));
+    const int face_mat =
+        s.add([background, stripe_color, ink_color, theme, em, aspect](const Hit &h, Look &l) {
+            const float wear = .86F + .20F * fbm(h.p * 14.F, 3, 55);
+            l.color =
+                paint_ad_graphic(theme, {h.t.x, h.t.y}, background, stripe_color, ink_color, aspect) *
+                wear;
+            l.glow = l.color * em;
+            l.shine = .07F;
+        });
+    const int trim_mat = s.add(metal(rgb(0x2d3138), .14F, .35F));
+    const int text_mat = s.add([ink_color, em](const Hit &h, Look &l) {
+        l.color = ink_color * (.90F + .14F * noise(h.p * 26.F, 8));
+        l.glow = l.color * (em * 1.25F);
+    });
+    const Frame f = facing(foot, yaw);
+    const float hw = width * .5F;
+    // Twin support posts + diagonal struts + catwalk rail.
+    m.use(post);
+    for (const float x : {-hw * .62F, hw * .62F}) {
+        m.box(f, {x - .022F, -.12F, -.05F}, {x + .022F, leg + height * .85F, -.012F});
+        m.rod(f.at({x, leg + height * .55F, -.04F}), f.at({x, -.08F, -.22F}), .012F, 6);
+    }
+    // Framed panel with lower trim lip.
+    m.use(trim_mat);
+    m.box(f, {-hw - .028F, leg - .028F, -.030F}, {hw + .028F, leg + height + .028F, .005F});
+    m.box(f, {-hw - .03F, leg - .03F, .005F}, {hw + .03F, leg - .005F, .048F});
+    m.use(face_mat);
+    const std::array<V, 4> corners{f.at({-hw, leg, .008F}), f.at({hw, leg, .008F}),
+                                   f.at({hw, leg + height, .008F}),
+                                   f.at({-hw, leg + height, .008F})};
+    const std::array<V, 4> uv_tex{V{0, 0, 0}, V{1, 0, 0}, V{1, 1, 0}, V{0, 1, 0}};
+    m.flat(corners, uv_tex);
+    // Offset wordmark & tagline to the right of the left-side graphic emblem.
+    const float tx = width * .135F;
+    const float max_h = tag.empty() ? height * .42F : height * .31F;
+    const float bh = std::min(max_h, width * .60F / std::max(1.F, text_width(brand, 1.F)));
+    letters(m, f.moved({tx, leg + height * (tag.empty() ? .32F : .46F), .012F}), brand, bh,
+            text_mat, .5F);
+    if (!tag.empty()) {
+        const float th =
+            std::min(height * .15F, width * .58F / std::max(1.F, text_width(tag, 1.F)));
+        letters(m, f.moved({tx, leg + height * .23F, .012F}), tag, th, text_mat, .5F);
+    }
+    if (lit_panel) {
+        // Three gooseneck top flood fixtures illuminating the sign face at night.
+        for (const float x : {-hw * .58F, 0.F, hw * .58F}) {
+            m.use(trim_mat);
+            m.rod(f.at({x, leg + height + .02F, -.01F}), f.at({x, leg + height + .075F, .13F}),
+                  .008F, 5);
+            m.box(f, {x - .03F, leg + height + .06F, .11F}, {x + .03F, leg + height + .09F, .15F});
+            if (x != 0.F)
+                work.scene.lights.push_back(
+                    {f.at({x, leg + height + .05F, .15F}), rgb(0xffe0b2) * .48F, 1.8F, .03F});
+        }
+    }
+}
+
+void floodlight_tower(Work &work, V foot, float yaw, int post, int bulb, V color, float height,
+                      float strength, float reach, bool red_beacon) {
+    auto &m = work.mesh();
+    const Frame f = place(foot, yaw);
+    // Tapered steel mast + base plinth + cross-head bank of 3 floodlight housings.
+    m.use(post);
+    m.box(f, {-.075F, -.075F, -.18F}, {.075F, .075F, .08F});
+    m.rod(f.at({-.042F, 0, -.05F}), f.at({-.018F, 0, height}), .014F, 6);
+    m.rod(f.at({.042F, 0, -.05F}), f.at({.018F, 0, height}), .014F, 6);
+    for (int i = 1; i < 4; ++i) {
+        const float z = height * static_cast<float>(i) / 4.F;
+        const float w = mix(.042F, .018F, static_cast<float>(i) / 4.F);
+        m.rod(f.at({-w, 0, z}), f.at({w, 0, z + .14F}), .007F, 5);
+    }
+    m.box(f, {-.17F, -.03F, height - .03F}, {.17F, .04F, height + .05F});
+    m.use(bulb);
+    for (const float x : {-.11F, 0.F, .11F})
+        m.box(f, {x - .036F, .035F, height - .02F}, {x + .036F, .052F, height + .04F});
+    if (red_beacon) {
+        const int red = work.scene.add(glowing(rgb(0xff2820), 4.5F, rgb(0x801010)));
+        m.use(red).box(f, {-.02F, -.02F, height + .06F}, {.02F, .02F, height + .11F});
+    }
+    Light light;
+    light.p = f.at({0, .14F, height - .04F});
+    light.color = color * strength;
+    light.reach = reach;
+    light.size = .05F;
+    work.scene.lights.push_back(light);
 }
 
 // ---- race furniture ---------------------------------------------------------------
@@ -1123,7 +1488,11 @@ void guide(Work &work, const Road &road, const Guide &look) {
         if (look.board < 0) continue;
         const float reach = std::max(.45F, (bend.to - bend.from) / 2);
         for (float s = middle - reach * .85F; s <= middle + reach * .85F; s += .5F) {
-            if (within(look.skip, s, length) || !road.exists(s)) continue;
+            // Never place roadside chevron posts on elevated bridge/viaduct decks
+            // while keeping continuous lane lines painted across the deck.
+            if (within(look.skip, s, length) || !road.exists(s) ||
+                road.level.at(s, length) > .5F)
+                continue;
             const float out = static_cast<float>(bend.outside) * (road.half(s, bend.outside) + .2F);
             const V foot = road.on(s, out);
             // On no road, and in front of none for the viewer.

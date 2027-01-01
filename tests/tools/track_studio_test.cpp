@@ -325,6 +325,36 @@ void eight() {
     check(write_course({track, camera, coverage, picture, cover, {}, 0x404040, 64}) == bytes,
           "the same track gives the same bytes");
     small_map(track, payload);
+
+    // A route map follows the driven line through the crossing and leaves
+    // clear space at the asset boundary, even for an elongated circuit.
+    track.route_minimap = true;
+    const auto route_bytes = write_course({track, camera, coverage, picture, cover, {}, 0x404040, 64});
+    const auto route_payload = mcr::formats::decode_asphalt_duell_course_payload(route_bytes);
+    const auto &route_view = std::get<mcr::formats::AsphaltDuellCoursePayloadView>(route_payload);
+    const auto route_mask = mcr::formats::decode_course_minimap_mask(route_view.minimap_rle_bytes());
+    check(route_mask.has_value(), "the route minimap decodes");
+    if (route_mask) {
+        bool on_line = true;
+        long nearest = 155;
+        const auto at = [&](long x, long y) {
+            return route_mask->pixels[static_cast<std::size_t>(y * 155 + x)];
+        };
+        for (float s = 0; s < length; s += .10F) {
+            const auto p = road.path.at(s).p;
+            const auto dot = mcr::formats::authored_course_minimap_marker(
+                p.x, p.y, route_view.minimap_world_scale());
+            const long x = dot.x + 2, y = dot.y + 2;
+            on_line &= x >= 0 && x < 155 && y >= 0 && y < 155 && at(x, y) == 8;
+        }
+        for (long y = 0; y < 155; ++y)
+            for (long x = 0; x < 155; ++x)
+                if (at(x, y) != 0) nearest = std::min({nearest, x, y, 154 - x, 154 - y});
+        check(on_line, "the car dot tracks the drawn route through the full lap");
+        check(nearest >= 22 && nearest <= 34,
+              "the route is as large as an original map, with no padding specks");
+    }
+    track.route_minimap = false;
     large_pages(bytes, coverage);
 
     // The game hides what the studio wants, to the pixel: also at the last pixel

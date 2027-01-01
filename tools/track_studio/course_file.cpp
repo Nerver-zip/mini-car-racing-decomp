@@ -1,5 +1,7 @@
 #include "course_file.hpp"
 
+#include "mcr/formats/asphalt_duell_minimap.hpp"
+
 #include <atomic>
 #include <bit>
 #include <cstring>
@@ -21,8 +23,8 @@ class Bytes {
     void u32(std::size_t v) { put(static_cast<std::uint32_t>(v)); }
     void f32(float v) { put(v); }
     void vec(V v) { f32(v.x), f32(v.y), f32(v.z); }
-    void align() {
-        while (data.size() % 4) data.push_back({});
+    void align(std::byte padding = {}) {
+        while (data.size() % 4) data.push_back(padding);
     }
     void set(std::size_t at, std::size_t v) {
         const auto raw = std::bit_cast<std::array<std::byte, 4>>(static_cast<std::uint32_t>(v));
@@ -193,31 +195,83 @@ void put_grid(Bytes &out, int dim, float extent, std::size_t items, const Bounds
 
 // ---- small map ------------------------------------------------------------------
 
-float map_scale(const Track &track) { return 77.5F / track.extent; }
+constexpr int map_size = 155;
+constexpr float stroke_radius = 1.85F;
+// How far a route may reach from the centre. The drawings of the 35 original
+// courses are 69 to 138 pixels on their longer side, and 106 in the median.
+constexpr double route_reach = 50.0;
 
-std::vector<std::byte> small_map(const Track &track) {
-    constexpr int size = 155, fine = 4;
-    const float scale = map_scale(track);
-    std::vector<float> cover(size * size);
-    parallel(size, [&](int y) {
-        for (int x = 0; x < size; ++x) {
-            int many = 0;
-            for (int s = 0; s < fine * fine; ++s) {
-                // The inverse of the marker's place on this map.
-                const float mx =
-                    (static_cast<float>(x) + (static_cast<float>(s % fine) + .5F) / fine - 75.5F) /
-                    scale;
-                const float my =
-                    -(static_cast<float>(y) + (static_cast<float>(s / fine) + .5F) / fine - 75.5F) /
-                    scale;
-                const float c = std::sqrt(.5F);
-                const P2 p{mx * c - my * c, mx * c + my * c};
-                many += !track.floors(p).empty();
+float map_scale(const Track &track) {
+    if (!track.route_minimap) return 77.5F / track.extent;
+
+    // Fit the projected road including shoulders.
+    double reach = 1.0;
+    for (const auto &v : track.vertices) {
+        const auto p = mcr::formats::course_minimap_position(v.x, v.y, 1.0);
+        constexpr auto origin = mcr::formats::course_minimap_origin;
+        reach = std::max({reach, std::abs(p.x - origin), std::abs(p.y - origin)});
+    }
+    return static_cast<float>(route_reach / reach);
+}
+
+void stroke_route(const Path &path, float scale, std::vector<float> &cover) {
+    const auto point = [&](float s) {
+        const auto v = path.at(s).p;
+        const auto p = mcr::formats::course_minimap_position(v.x, v.y, scale);
+        return P2{static_cast<float>(p.x), static_cast<float>(p.y)};
+    };
+    const int count = std::max(1, static_cast<int>(std::ceil(path.length() / .06F)));
+    auto a = point(0.0F);
+    for (int i = 1; i <= count; ++i) {
+        const auto b = point(path.length() * static_cast<float>(i) / static_cast<float>(count));
+        const auto axis = b - a;
+        const float axis_squared = dot(axis, axis);
+        constexpr float margin = stroke_radius + .5F;
+        const int x0 = std::max(0, static_cast<int>(std::floor(std::min(a.x, b.x) - margin)));
+        const int y0 = std::max(0, static_cast<int>(std::floor(std::min(a.y, b.y) - margin)));
+        const int x1 = std::min(map_size, static_cast<int>(std::ceil(std::max(a.x, b.x) + margin)));
+        const int y1 = std::min(map_size, static_cast<int>(std::ceil(std::max(a.y, b.y) + margin)));
+        for (int y = y0; y < y1; ++y) {
+            for (int x = x0; x < x1; ++x) {
+                const P2 p{static_cast<float>(x) + .5F, static_cast<float>(y) + .5F};
+                const float t = axis_squared > 0
+                                    ? std::clamp(dot(p - a, axis) / axis_squared, 0.F, 1.F)
+                                    : 0.F;
+                const float alpha = std::clamp(margin - length(p - (a + axis * t)), 0.F, 1.F);
+                auto &pixel = cover[static_cast<std::size_t>(y * map_size + x)];
+                pixel = std::max(pixel, alpha);
             }
-            cover[static_cast<std::size_t>(y * size + x)] =
-                static_cast<float>(many) / (fine * fine);
         }
-    });
+        a = b;
+    }
+}
+
+std::vector<std::byte> small_map(const Track &track, float scale) {
+    constexpr int size = map_size, fine = 4;
+    std::vector<float> cover(size * size);
+    if (track.route_minimap) {
+        for (const auto &road : track.roads) stroke_route(road.path, scale, cover);
+    } else {
+        parallel(size, [&](int y) {
+            for (int x = 0; x < size; ++x) {
+                int many = 0;
+                for (int s = 0; s < fine * fine; ++s) {
+                    // The inverse of the marker's place on this map.
+                    const float mx =
+                        (static_cast<float>(x) + (static_cast<float>(s % fine) + .5F) / fine - 75.5F) /
+                        scale;
+                    const float my =
+                        -(static_cast<float>(y) + (static_cast<float>(s / fine) + .5F) / fine - 75.5F) /
+                        scale;
+                    const float c = std::sqrt(.5F);
+                    const P2 p{mx * c - my * c, mx * c + my * c};
+                    many += !track.floors(p).empty();
+                }
+                cover[static_cast<std::size_t>(y * size + x)] =
+                    static_cast<float>(many) / (fine * fine);
+            }
+        });
+    }
     Bytes out;
     out.u32(size), out.u32(size);
     const auto table = out.size();
@@ -240,7 +294,8 @@ std::vector<std::byte> small_map(const Track &track) {
             x += run;
         }
     }
-    out.align();
+    // Padding belongs to the last row. Use an off-mask X for any extra run.
+    out.align(track.route_minimap ? std::byte{0xff} : std::byte{0});
     return out.data;
 }
 
@@ -452,11 +507,12 @@ std::vector<std::byte> write_course(const CourseParts &parts) {
 
     // Small map, then the geometry it is addressed with.
     const auto table_end = out.size();
-    const auto map = small_map(track);
+    const float scale = map_scale(track);
+    const auto map = small_map(track, scale);
     out.u32(0);
     const auto geometry = table_end + 12 + map.size();
     out.u32(geometry - (table_end - 0xf8));
-    out.f32(map_scale(track));
+    out.f32(scale);
     out.data.insert(out.data.end(), map.begin(), map.end());
 
     for (const V p : track.grid) out.vec(p);

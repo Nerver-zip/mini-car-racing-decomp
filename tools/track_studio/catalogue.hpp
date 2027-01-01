@@ -15,6 +15,7 @@ struct Entry {
     std::string features;
     void (*layout)(Work &){}; // roads and rules
     void (*dress)(Work &){}; // everything that is seen
+    void (*prepare)(Work &){}; // fine adjustments to the built road and grid
 };
 const std::vector<Entry> &catalogue(); // by number, which may have gaps
 // Puts a track in the catalogue: `const Register add{{...}};` in its own file.

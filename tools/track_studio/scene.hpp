@@ -80,6 +80,7 @@ struct Scene {
     Sky sky;
     float exposure{1};
     float saturation{1.08F}, contrast{1.06F};
+    float bounce_scale{1.F}; // < 1 deepens shadows for crisper outdoor/night contrast
     float bloom{}, bloom_from{1.1F};
     // Mist and the like: the colour of a place after the air before it.
     std::function<V(V p, V color)> air;

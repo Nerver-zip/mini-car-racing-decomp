@@ -60,6 +60,7 @@ void make(const Entry &entry, Ready &r, bool dressed = true) {
     r.work.random = Random(static_cast<std::uint32_t>(entry.number) * 7919U);
     entry.layout(r.work);
     r.work.track.build();
+    if (entry.prepare) entry.prepare(r.work);
     const Track &track = r.work.track;
     r.low = {1e9F, 1e9F}, r.high = {-1e9F, -1e9F};
     std::vector<P2> seen;
@@ -529,15 +530,21 @@ int run(int argc, char **argv) {
         package_large(argv[2], argv[3], argv[4]);
         return 0;
     }
-    if (command == "check" && argc == 4) {
+    if (command == "check" && argc >= 4) {
+        std::vector<const Entry *> selected;
+        if (argc == 4)
+            for (const auto &e : catalogue()) selected.push_back(&e);
+        else
+            for (int i = 4; i < argc; ++i) selected.push_back(&find(argv[i]));
         int bad = 0;
-        for (const auto &e : catalogue()) {
+        for (const auto *entry : selected) {
+            const auto &e = *entry;
             const auto file = std::filesystem::path(argv[3]) / (e.id + ".course");
             const bool layers = !std::filesystem::exists(file) || layers_of(file);
             if (!drive(e, argv[2], argv[3], -1, true) || !layers)
                 ++bad, std::printf("%s FAILED\n", e.id.c_str());
         }
-        std::printf("%zu tracks, %d with problems\n", catalogue().size(), bad);
+        std::printf("%zu tracks, %d with problems\n", selected.size(), bad);
         return bad ? 1 : 0;
     }
     if (command == "overpasses") { // also for courses that this program did not build
@@ -562,7 +569,7 @@ int run(int argc, char **argv) {
                "roads\n"
                "       track_studio overpasses COURSE...                    whether cars show "
                "through a road above them\n"
-               "       track_studio check DATFILE DIR                        drive all tracks with "
+               "       track_studio check DATFILE DIR [TRACK...]             drive tracks with "
                "all cars\n"
                "       track_studio package DIR ASSETS/VERSION LICENSE        the asset package\n"
                "       track_studio large TRACK DIR TO [SAMPLES]             the ground at twice "

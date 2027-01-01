@@ -46,6 +46,7 @@ struct HudFrame {
     std::vector<Marker> markers;
     std::optional<formats::MinimapPixel> flag;
     bool keep_flag{};
+    bool authored_map{};
 
     void operator()(std::vector<std::uint16_t> &canvas, std::size_t visible_spans = 0) const;
     // The same HUD for a native-resolution picture, without the car arrow.

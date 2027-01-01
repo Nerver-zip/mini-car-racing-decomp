@@ -211,6 +211,7 @@ class Track {
     // Whether a car is meant to fly at a place: near a gap or in one of `airs`.
     [[nodiscard]] bool flight(const Road &road, float s) const;
     [[nodiscard]] bool flight(V p) const;
+    bool route_minimap{}; // Draw the route as a stroke instead of filling the road footprint.
     int theme{4};
     float extent{15};
     std::function<float(P2)> fall; // height at which a falling car is lost

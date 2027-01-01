@@ -629,9 +629,17 @@ void draw_time_trial_hud(Canvas& pixels,
         // above the frame origin (the mask's ink starts at row 55; the
         // original outline at row 54). The top row is transparent, so the
         // clipped row loses no ink.
-        hud_draw_minimap(pixels, width, height, 0, -1, *minimap);
-        if (state.marker_visible) {
-            hud_draw_marker(pixels, width, height, 0, 0, state.marker, state.marker_rgb);
+        hud_draw_minimap(pixels, width, height, layout.map_x,
+                         layout.map_y - (layout.inset_map ? 0 : 1), *minimap);
+        // The inset map shares a column with the lap counter. Suppress the dot
+        // if the car leaves the map far enough for the dot to cross its bounds.
+        const auto &dot = state.marker;
+        if (state.marker_visible &&
+            (!layout.inset_map ||
+             (dot.x >= 0 && dot.y >= 0 && dot.x + 5 <= static_cast<long>(minimap->width) &&
+              dot.y + 5 <= static_cast<long>(minimap->height)))) {
+            hud_draw_marker(pixels, width, height, layout.map_x, layout.map_y,
+                            state.marker, state.marker_rgb);
         }
     }
     if (state.time_trial_details_visible) {

@@ -39,6 +39,12 @@ int main() {
         // (2,0xe0): alpha 7 -> coverage 1 (overwrites x = 2).
         CHECK(mask->pixels[2 * 4 + 2] == 1U);
     }
+    if (mask) {
+        const auto ink = mcr::formats::course_minimap_ink(*mask);
+        CHECK(ink.left == 0L && ink.top == 1L);
+    }
+    const auto none = mcr::formats::course_minimap_ink({3U, 2U, std::vector<std::uint8_t>(6U)});
+    CHECK(none.left == 0L && none.top == 0L);
     CHECK(!mcr::formats::decode_course_minimap_mask({}).has_value());
     std::vector<std::byte> bad;
     put_u32(bad, 5000); put_u32(bad, 5);
