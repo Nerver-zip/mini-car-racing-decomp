@@ -59,6 +59,11 @@ struct OpponentCourseNavigation {
 
 class CourseCollisionWorld;
 
+// Track Studio, the course tool of this port, leaves the 20-byte CPU link block of every
+// record zeroed. The original courses bring their links.
+[[nodiscard]] bool made_by_track_studio(
+    const formats::AsphaltDuellCoursePayloadView& course) noexcept;
+
 [[nodiscard]] OpponentCourseNavigation build_opponent_course_navigation(
     const formats::AsphaltDuellCoursePayloadView& course, const CourseCollisionWorld& world);
 

@@ -64,9 +64,10 @@ SDL and OpenGL:
      G-buffer via `build_fallback_gbuf()` if `.gbuf` is absent).
    - All active human and CPU vehicles emit dual toe-out headlights, a weak fill light that
      joins the two beams, and rear red taillights (intensifying under braking). On
-     destruction, headlights extinguish immediately, a decaying orange explosion light
-     illuminates the surrounding track in every kind of race, the respawn wait stays dark, and
-     headlights return on respawn. Active nitro boost flames also emit a warm exhaust glow.
+     destruction, headlights extinguish immediately, the explosion lights the surrounding track
+     in every kind of race, the respawn wait stays dark, and headlights return on respawn.
+   - Explosions, shots, hits, mines and nitro light the course too, see
+     [Weapon and explosion lights](#weapon-and-explosion-lights).
    - **Lamps sit on the drawn car.** `vehicle_light_rig()` holds only where each model's paint
      shows its lamps, across and up. The place along the car is where a ray meets the prepared
      body mesh, so a lamp cannot hang above or in front of the bodywork. The lenses are drawn
@@ -122,6 +123,45 @@ to export `<track_id>.gbuf`:
     slope comes from places 10 map pixels around, since the grain of a rock would leave hard
     outlines (`levelGround`). The fill light and the glow at a car's tail
     (`road_only`) follow the same rule everywhere, since a short light has no shadow test.
+  - **Explosions**: the two car explosions nearest to the middle of the view use the same march,
+    with the height of the fire above the road. All other point lights have no shadow test.
+
+## Weapon and explosion lights
+
+[`src/app/race/hd/effect_lights.cpp`](../src/app/race/hd/effect_lights.cpp) turns the effects of
+a frame into lights. It only reads what the race already publishes for drawing, holds no state and
+has no OpenGL. Classic, daytime courses and `--no-lighting` never call it.
+
+| Effect | Light |
+| --- | --- |
+| Mine, EMP mine | A red or blue lamp that follows the ten frames of the sprite, 1.5 blinks a second |
+| Homing, Missile, Swarmer | A warm glow behind the body. Six swarmers together are 1.5 times one missile |
+| EMP missile, Plasma | A blue glow |
+| Laser, Disruptor | A green or violet glow along the beam |
+| Quantumtorpedo | Red, the strongest shot. Its hit starts blue and turns red |
+| Machinegun and its hits | Very faint, because it fires five times a second |
+| Other hits | The colour of the sprite, brightest at the start and dark at its last frame |
+| Car under EMP | A steady blue glow. The sparks flicker six times a second, and the light does not copy that |
+| Car explosion | A flash and then a weaker fire until the last frame of the fireball (age 99) |
+| Nitro | One warm glow for each boosting car |
+| Oil, glue, cluster mine and its fragments in flight | None |
+
+The colours were measured from the sprites in DAT 357 and from the beam palettes. Two things are
+design choices: the blue exhaust of the EMP missile, and every brightness and range.
+
+- **Car lights come first.** Effects have a lower priority (60 to 20) than any light of a car (70
+  and up). Only a car explosion has more, and it takes the place that its own car left.
+- **Caps per view**: 12, 8 or 4 effect lights (high, medium, low), and mines take at most half.
+  Car explosions do not count. Inside one priority the place in the view decides and never the
+  brightness, or blinking mines would take turns.
+- **One light for a salvo**: shots of one owner, weapon and layer within 0.35 units share a light.
+  Hits of one kind in one place share the brightest.
+- **They stay on their road.** Without a shadow test a light would shine through a road on pillars.
+  So it leaves out everything lower than its own road, like the glow at a car's tail
+  (`road_only`).
+- `MCR_QA_LIGHT_LOG=1` prints the effect lights in the view whenever they change, for example
+  `effect_lights tick=1096 mine3=1 shot7=1`. The numbers after `mine`, `shot` and `hit` are the
+  rear weapon, the front weapon and the impact slot.
 
 ## Track author configuration guide
 
@@ -224,7 +264,14 @@ Place `<course_stem>.lighting.json` next to any `.course` file (or pass `--light
 - `--versus-cpu 1-7` and `--versus-seed N`: launch a multi-car Versus grid with CPU opponents
   on any course. Track Studio leaves the CPU links of a course empty, so the game links each
   piece of road to the nearest one ahead by distance left, across jumps and along the own arm
-  of a fork. Original courses bring their links and are left alone.
+  of a fork. Original courses bring their links and are left alone. On a course without links
+  shots also find their road by height: the original takes the last face below the shot, which
+  works because its courses list the upper of two crossing roads last, and Track Studio keeps no
+  such order ([evidence](../analysis/evidence/MCR-13-LAYERED-TERRAIN.md#8-order-of-the-faces-at-a-crossing)).
+- `--versus-weapons ID[,ID[,ID]]` and `--versus-rear ID`: arm the player's car in such a race, at
+  the highest garage level. The model must be able to carry them. The keys are left Ctrl, left
+  Shift and Caps Lock for the front weapons and left Alt for the rear one. As in every circuit
+  race, weapons load when the car first crosses the start line.
 
 ## After Dark circuit adaptations
 
@@ -268,6 +315,21 @@ are the mean of two runs:
   without lighting. Lighting does not touch the simulation.
 - On `low` and `medium` the two headlights of a car share one shadow ray. On `high` each has its
   own.
+- Weapon and explosion lights, in the same way but in another session, each median the mean of two
+  runs without and with them:
+
+  | Cars | Quality | Median without (ms) | Median with (ms) | Change | Slowest frame (ms) |
+  | ---: | --- | ---: | ---: | ---: | --- |
+  | 4 | `low` | 237.6 | 260.6 | +9.7% | 504 and 593 |
+  | 4 | `medium` | 295.7 | 313.2 | +5.9% | 592 and 597 |
+  | 4 | `high` | 364.2 | 367.7 | +1.0% | 669 and 693 |
+  | 8 | `low` | 558.3 | 547.0 | -2.0% | 822 and 843 |
+  | 8 | `medium` | 629.7 | 641.5 | +1.9% | 960 and 929 |
+  | 8 | `high` | 842.2 | 788.5 | -6.4% | 1236 and 1466 |
+
+  Runs of one build differ by up to 15%, and about half of these ticks are before the first shot. The same
+  30 frames of a fight of eight cars (`classic09`, up to three explosions) cost 14.4% more on `low`
+  (six runs each), 7.4% on `medium` and 9.5% on `high` (two runs each).
 - Daytime and original courses do no lighting work. A frame of A1 is byte-identical to the base
   branch in Enhanced and in Classic 640x480.
 - **Unverified**: frame times on graphics hardware (Linux and Windows). Software rendering says
@@ -280,6 +342,14 @@ are the mean of two runs:
   (bridges use `CourseMask` layer separation so ground beams pass cleanly underneath decks
   without bleeding onto upper roads). The heightfield cannot tell a gantry from a building, so
   a beam that enters a solid where it is more than 0.62 above the ray passes through.
+- **Weapon lights pass through walls**: only car explosions and headlights have a shadow test. A
+  hit on a wall lies inside the wall, where the test would turn it off. The lights of shots and
+  hits reach at most 3 units, and ground beyond the wall is lit only if it is not lower than
+  the road.
+- **Cars behind a wall are still lit**, by headlights and by explosions. Vehicle shading has no
+  shadow march.
+- **Low quality with a full grid**: from five cars on, the lamps of the cars can fill all 18 places
+  for ground lights. Weapon lights are then the first to go.
 - **G-buffer footprint**: Half-resolution `.gbuf` files are 20–32 MB per large circuit on disk
   (`step = 2`). A future `step = 3` or compressed normal quantization pass could shrink package
   size if these circuits are later bundled into an Experimental League computed package.

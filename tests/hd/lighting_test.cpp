@@ -349,6 +349,53 @@ void test_spatial_culling_and_budgets() {
           "high quality budget must pack up to 64 lights");
 }
 
+// Lights that blink must not take turns when there is no room for all of them.
+void test_steady_lights_rank_by_place() {
+    hd::TrackLighting lighting;
+    lighting.enabled = true;
+    hd::CullView view{-400.0, -300.0, 800.0, 600.0};
+    view.camera_matrix = {199.12127F, 199.12127F, 0.0F, 0.0F, -68.10348F, 68.10348F,
+                          264.61744F, 0.0F,       0.0F, 0.0F, 1.0F,       0.0F,
+                          0.0F,       0.0F,       0.0F, 1.0F};
+    view.quality = hd::LightingQuality::low;
+    const auto nearest_kept = [&](bool steady) {
+        std::vector<hd::DynamicLightInput> lights(30);
+        for (std::size_t i = 0; i < lights.size(); ++i) {
+            lights[i].position = {0.05F * static_cast<float>(i), 0.0F, 0.0F};
+            lights[i].intensity = i == 0U ? 0.1F : 1.0F; // the nearest one is at its darkest
+            lights[i].range = 1.0F;
+            lights[i].steady_rank = steady;
+        }
+        const auto block = hd::cull_and_pack_lights(lighting, view, lights);
+        check(block.counts[0] == 24, "low quality has room for 24 lights");
+        for (std::size_t i = 0; i < 24U; ++i)
+            if (block.lights[i].pos_range[0] == 0.0F) return true;
+        return false;
+    };
+    check(nearest_kept(true), "a steady light keeps its place while it is dark");
+    check(!nearest_kept(false), "other lights rank by what they give");
+}
+
+// The shader tells a point light with shadows by these words.
+void test_only_flagged_point_lights_ask_for_shadows() {
+    hd::TrackLighting lighting;
+    lighting.enabled = true;
+    hd::CullView view{-400.0, -300.0, 800.0, 600.0};
+    view.camera_matrix = {199.12127F, 199.12127F, 0.0F, 0.0F, -68.10348F, 68.10348F,
+                          264.61744F, 0.0F,       0.0F, 0.0F, 1.0F,       0.0F,
+                          0.0F,       0.0F,       0.0F, 1.0F};
+    std::vector<hd::DynamicLightInput> lights(1);
+    const auto packed = [&] { return hd::cull_and_pack_lights(lighting, view, lights).lights[0]; };
+    check(packed().dir_inner == std::array{0.0F, 0.0F, -1.0F, 2.0F} &&
+              packed().outer_flags[0] == -2.0F,
+          "a point light without the flag is packed as before");
+    lights[0].shadow_height = 0.14F;
+    check(packed().dir_inner[3] == 3.0F && packed().outer_flags[0] == 0.14F,
+          "a point light with shadows carries its height");
+    lights[0].kind = hd::LightKind::spot;
+    check(packed().dir_inner[3] < 1.0F, "a headlight ignores the flag");
+}
+
 } // namespace
 
 int main() {
@@ -360,6 +407,8 @@ int main() {
     test_a_gap_stays_before_the_beams();
         test_every_quality_marches_for_shadows();
         test_spatial_culling_and_budgets();
+        test_steady_lights_rank_by_place();
+        test_only_flagged_point_lights_ask_for_shadows();
         return 0;
     } catch (const std::exception &error) {
         std::cerr << "lighting test failed: " << error.what() << '\n';

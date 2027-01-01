@@ -54,6 +54,9 @@ struct Options {
     hd::LightingQuality lighting_quality{hd::LightingQuality::high};
     std::size_t versus_cpu_count{}; // optional CLI CPU opponents for --drive (0 = solo)
     std::uint32_t versus_cpu_seed{1U};
+    // Original weapon IDs of the player's car in that race; empty for an unarmed car.
+    std::vector<std::uint8_t> versus_weapons;
+    std::optional<std::uint8_t> versus_rear;
     std::vector<simulation::RouteSeam> seams; // of that course
     std::string track_id;
     std::string track_name;

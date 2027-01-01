@@ -167,6 +167,20 @@ void link_pieces_by_distance(const formats::AsphaltDuellCoursePayloadView& cours
 
 } // namespace
 
+bool made_by_track_studio(const formats::AsphaltDuellCoursePayloadView& course) noexcept {
+    if (!course.has_checkpoint_tail || course.checkpoint_segment_count < 2U ||
+        !range_fits(course.encoded.size(), course.checkpoint_segments_offset,
+                    course.checkpoint_segment_count, checkpoint_record_size))
+        return false;
+    for (std::size_t i = 0U; i < course.checkpoint_segment_count; ++i) {
+        const auto link = read_route_links(course, i, 0);
+        if (link.forward_count != 0 || link.backward_count != 0 || link.forward[0] != 0 ||
+            link.backward[0] != 0)
+            return false;
+    }
+    return true;
+}
+
 OpponentCourseNavigation build_opponent_course_navigation(
     const formats::AsphaltDuellCoursePayloadView& course) {
     return build_opponent_course_navigation(course, CourseCollisionWorld::from_course_payload(course));
@@ -196,15 +210,8 @@ OpponentCourseNavigation build_opponent_course_navigation(
                 course, i, segment->checkpoint_index));
         }
 
-        // Track Studio leaves the 20-byte CPU link block zeroed. The original courses
-        // bring their links, so a route is made only when every record has none.
-        const bool all_links_empty =
-            result.links.size() >= 2U &&
-            std::all_of(result.links.begin(), result.links.end(), [](const auto& link) {
-                return link.forward_count == 0 && link.backward_count == 0 &&
-                       link.forward[0] == 0 && link.backward[0] == 0;
-            });
-        if (all_links_empty) link_pieces_by_distance(course, result.links);
+        if (!result.links.empty() && made_by_track_studio(course))
+            link_pieces_by_distance(course, result.links);
     }
 
     if (range_fits(course.encoded.size(), course.opaque_prefix_records_offset,

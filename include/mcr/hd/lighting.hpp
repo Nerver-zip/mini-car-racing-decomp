@@ -144,9 +144,13 @@ struct DynamicLightInput {
     float spec_scale{1.0F};
     bool affects_ground{true};
     bool affects_vehicles{true};
+    // Only for point lights: walls stop it. The value is its height above its own road,
+    // which stands for a road that a bridge deck hides from the shadow map. 0 is no shadow.
+    float shadow_height{};
     bool road_only{}; // on the ground: leave out what lies below the road under the lamp
     int layer{-1};
     int priority{0}; // higher stays when culling under budget
+    bool steady_rank{}; // inside a priority: by place alone, so that blinking lights keep it
 };
 
 struct CullView {
@@ -197,6 +201,11 @@ build_fallback_gbuf(const formats::AsphaltDuellCoursePayloadView &payload,
 [[nodiscard]] VehicleLightRig
 vehicle_light_rig(std::size_t model_index, const render::NativeRaceBodyPreparedVertices &body,
                   std::span<const render::VehicleFace> faces) noexcept;
+
+// How far from the middle of the view a light is, in course map pixels. Nothing
+// when no part of its range can be seen.
+[[nodiscard]] std::optional<double>
+light_in_view(const CullView &view, const std::array<float, 3> &position, float range) noexcept;
 
 // Culls environmental and dynamic lights against the active viewport and packs
 // the std140 GPU lighting block (ground-affecting lights first).

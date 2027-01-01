@@ -63,6 +63,9 @@ struct OpponentFleet {
 
     std::vector<simulation::OriginalVehicleParameters> parameters;
     std::vector<ChampionshipDriverViewState> championship_view_states;
+    // Ticks since the explosion of each car, -1 while it drives. The view states above have
+    // it only in modes with a view per driver.
+    std::vector<int> explosion_ages;
     bool ready{};
     std::size_t player_rank{};
 };

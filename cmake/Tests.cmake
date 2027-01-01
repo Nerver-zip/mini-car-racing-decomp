@@ -126,6 +126,7 @@ mcr_unit_test(fun/fun_mode_limit mcr_vehicle_simulation)
 mcr_unit_test(fun/fun_objective_candidates mcr_vehicle_simulation)
 mcr_unit_test(fun/fun_mode_session mcr_vehicle_simulation)
 mcr_unit_test(fun/fun_projectile_owner mcr_vehicle_simulation)
+mcr_unit_test(fun/fun_projectile_overpass mcr_vehicle_simulation)
 mcr_unit_test(fun/fun_projectile_impact mcr_vehicle_simulation)
 mcr_unit_test(fun/fun_destruction_effects mcr_vehicle_simulation)
 mcr_unit_test(simulation/original_point_containment mcr_vehicle_simulation)
@@ -398,6 +399,10 @@ if(MCR_BUILD_VIEWER)
   # Normals of wreck parts and the place of a car's lamps.
   mcr_unit_test(app/race_models mcr_native_race_app)
   target_include_directories(mcr_race_models_tests PRIVATE src/app)
+
+  # Lights of shots, hits, mines and explosions on night courses.
+  mcr_unit_test(app/effect_lights mcr_native_race_app)
+  target_include_directories(mcr_effect_lights_tests PRIVATE src/app)
 
   add_executable(mcr_native_renderer_smoke_tests
     tests/render/native_renderer_smoke_test.cpp)

@@ -3,6 +3,7 @@
 #include "mcr/app/frontend_state.hpp"
 #include "mcr/app/race_session.hpp"
 
+#include <cstdint>
 #include <exception>
 #include <iostream>
 #include <stdexcept>
@@ -59,6 +60,54 @@ void reject(const RaceLaunch &launch, const std::string &argument) {
         throw;
     }
     throw std::runtime_error("accepted invalid " + argument);
+}
+
+race::Options typed(std::vector<std::string> words) {
+    words.insert(words.begin(), {"mcr_race_viewer", "--drive"});
+    std::vector<char *> argv;
+    for (auto &word : words) argv.push_back(word.data());
+    return race::parse_options(static_cast<int>(argv.size()), argv.data());
+}
+
+// `reason` is a part of the message, so that a wrong ID is not refused for another reason.
+void refuse(const std::vector<std::string> &words, std::string_view reason) {
+    std::string line;
+    for (const auto &word : words) line += word + ' ';
+    try {
+        (void)typed(words);
+    } catch (const std::runtime_error &error) {
+        if (std::string_view(error.what()).find(reason) != std::string_view::npos) return;
+        throw std::runtime_error(line + "was refused with: " + error.what());
+    }
+    throw std::runtime_error("accepted " + line);
+}
+
+void arm_the_car_of_the_player() {
+    const auto armed = typed({"--versus-cpu", "3", "--model", "7", "--versus-weapons", "7,1",
+                              "--versus-rear", "3"});
+    if (armed.versus_weapons != std::vector<std::uint8_t>{7U, 1U} || armed.versus_rear != 3U)
+        throw std::runtime_error("weapons did not reach the options");
+    const auto unarmed = typed({"--versus-cpu", "3", "--model", "7"});
+    if (!unarmed.versus_weapons.empty() || unarmed.versus_rear)
+        throw std::runtime_error("a car has weapons that nobody asked for");
+    if (typed({"--versus-weapons", "0,3,4", "--model", "4", "--versus-cpu", "1"})
+            .versus_weapons.size() != 3U)
+        throw std::runtime_error("model 4 has three places for weapons");
+
+    const std::vector<std::string> race{"--versus-cpu", "3", "--model", "7"};
+    const auto with = [&](std::vector<std::string> words) {
+        words.insert(words.begin(), race.begin(), race.end());
+        return words;
+    };
+    for (const auto *wrong : {"9", "-1", "", "7,", ",7", "7,,1", "x", "7 1"})
+        refuse(with({"--versus-weapons", wrong}), "takes IDs from 0 to 8");
+    for (const auto *wrong : {"5", "-1", "", "0,3"})
+        refuse(with({"--versus-rear", wrong}), "takes IDs from 0 to 4");
+    refuse(with({"--versus-weapons", "3"}), "cannot carry weapon 3");
+    refuse(with({"--versus-weapons", "7,1,0"}), "2 places");
+    refuse(with({"--versus-rear", "1"}), "cannot carry rear weapon 1");
+    refuse({"--versus-weapons", "7", "--model", "7"}, "require --versus-cpu");
+    refuse({"--versus-rear", "0", "--model", "7"}, "require --versus-cpu");
 }
 } // namespace
 
@@ -117,6 +166,7 @@ int main() try {
     }
     launch.car_graphics = static_cast<CarGraphicsQuality>(3);
     reject(launch, "--car-graphics");
+    arm_the_car_of_the_player();
     // A value-initialized launch keeps the frontend default.
     if (RaceLaunch{}.car_graphics != CarGraphicsQuality::good)
         throw std::runtime_error("RaceLaunch defaults to a non-Good car graphics level");

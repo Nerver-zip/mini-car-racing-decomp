@@ -2,10 +2,15 @@
 // OpenGL context: a model is made before anything is drawn.
 #include "race/hd/models.hpp"
 
+#include "mcr/render/fun_projectile_visual.hpp"
+
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <iostream>
+#include <optional>
 #include <string>
+#include <utility>
 
 namespace {
 
@@ -85,6 +90,45 @@ void wreck_light_turns_with_the_part() {
     }
 }
 
+// A missile takes the light of the night when it knows its place, and the original's
+// daylight when it does not.
+void missiles_are_shaded_for_the_night() {
+    const auto basis = mcr::render::original_weapon_mesh_view_basis(camera_basis(), 1.4F);
+    const auto fly = [&](float x, float y, std::optional<std::array<double, 3>> place) {
+        const auto angles = mcr::render::original_weapon_mesh_angles({x, y, 0.0F}, true, 0.0F);
+        check(angles.has_value(), "a flying missile has angles");
+        return part_model(cube(0U), basis, angles.value_or(std::array<std::int16_t, 3>{}),
+                          {100, 100}, mcr::hd::Layer::ground, {}, place);
+    };
+    const std::array<double, 3> place{3.0, -1.0, 0.25};
+    for (const auto &[x, y] : {std::pair{1.0F, 0.0F}, std::pair{0.6F, 0.8F}, std::pair{-0.7F, 0.7F}}) {
+        const auto day = fly(x, y, std::nullopt), night = fly(x, y, place);
+        check(!day.faces.empty() && day.faces.size() == night.faces.size(),
+              "night does not change what is visible of a missile");
+        bool forward = false;
+        for (std::size_t i = 0; i < day.faces.size(); ++i)
+            for (std::size_t c = 0; c < day.faces[i].count; ++c) {
+                const auto &by_day = day.faces[i].corners[c], &by_night = night.faces[i].corners[c];
+                check(by_day.pos[0] == by_night.pos[0] && by_day.pos[1] == by_night.pos[1] &&
+                          std::equal(by_day.color, by_day.color + 4, by_night.color),
+                      "night does not move or paint a missile");
+                // From -1 down the shader takes the light of the scene; above, a level of the
+                // original.
+                check(by_day.extra[0] > -1.0F, "without a place the original's light stays");
+                check(by_night.extra[0] < -1.0F, "with a place the scene lights the missile");
+                check(std::abs(by_night.world[0] - 3.0F) < 1e-6F &&
+                          std::abs(by_night.world[1] + 1.0F) < 1e-6F &&
+                          std::abs(by_night.world[2] - 0.25F) < 1e-6F,
+                      "light reaches a missile at its place");
+                const auto &n = by_night.normal;
+                check(towards_camera(n) > -0.05, "a visible side is lit from the camera's side");
+                forward = forward || std::abs(std::abs(n[0] * x + n[1] * y) - 1.0F) < 0.02F ||
+                          std::abs(n[0] * y - n[1] * x) > 0.98F;
+            }
+        check(forward, "the sides of a missile turn with its flight");
+    }
+}
+
 void lamps_are_placed_like_the_drawn_car() {
     CarPose pose;
     pose.at = {300, 200};
@@ -105,6 +149,7 @@ void lamps_are_placed_like_the_drawn_car() {
 
 int main() {
     wreck_light_turns_with_the_part();
+    missiles_are_shaded_for_the_night();
     lamps_are_placed_like_the_drawn_car();
     if (failures) return 1;
     std::cout << "race model tests passed\n";

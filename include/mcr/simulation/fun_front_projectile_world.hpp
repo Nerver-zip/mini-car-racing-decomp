@@ -149,6 +149,10 @@ public:
     // different car participant.
     void spawn_cluster(const std::array<float, 3U>& position, std::uint8_t owner = 0U) {
         constexpr float angle_step = 0x1.921fb4p-1F;
+        const formats::AsphaltDuellCoursePoint origin{position[0], position[1], position[2]};
+        const auto layer = course_->track_studio_course()
+            ? original_projectile_ground(*course_, origin, origin).layer.value_or(std::int8_t{})
+            : std::int8_t{};
         for (int i = 0; i < 8 && shots_.size() < 500U; ++i) {
             const double angle = static_cast<double>(i) * static_cast<double>(angle_step);
             const FunProjectileMotion motion{
@@ -157,7 +161,7 @@ public:
                  static_cast<float>(dmath::sin(angle)), 0.0F}, 0.2F};
             // Cluster fragments always follow the ground; their ID 9 has no
             // weapon-table row, so the flag is supplied here instead.
-            shots_.push_back({motion, 360, 0, slot_memory_ground_[shots_.size()], 6U, 20, true, true, 0U,
+            shots_.push_back({motion, 360, layer, slot_memory_ground_[shots_.size()], 6U, 20, true, true, 0U,
                               0.2F, 0.0F, 9, 0.0F, owner, true, false});
         }
     }
@@ -254,8 +258,13 @@ public:
                 for (const auto& motion : spawned) {
                     if (manager.shots_.size() >= 500U) break;
                     const bool follows_ground = definition->follows_ground;
+                    // FUN_00411390 (0x4116b4) starts every shot on layer 0. So on a bridge
+                    // its first step can end at an edge of the road below. Shots on the
+                    // courses of this port start on the road of their car.
+                    const auto layer = static_cast<std::int8_t>(
+                        manager.course_->track_studio_course() ? car.current_layer : 0);
                     manager.shots_.push_back({motion, definition->lifetime,
-                                      0, manager.slot_memory_ground_[manager.shots_.size()],
+                                      layer, manager.slot_memory_ground_[manager.shots_.size()],
                                       static_cast<std::uint8_t>(follows_ground ? 6U : 1U),
                                       definition->damage, definition->reflects_from_edges,
                                       definition->removes_after_vehicle_hit, 0U,

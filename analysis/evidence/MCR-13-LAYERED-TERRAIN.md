@@ -178,7 +178,21 @@ World-40 layer-1 contact and the overpass rows of the matrix are therefore **unt
   captured in this pass; their cells in the weapon-by-terrain matrix are marked untested
   ([MCR-13-TERRAIN-SLOPE-MATRIX.md](MCR-13-TERRAIN-SLOPE-MATRIX.md) section 8).
 
-## 8. Reproduction
+## 8. Order of the faces at a crossing
+
+Census of all original course resources 0-51 (2027-01-01, native query over the read-only DAT, static):
+
+- `FUN_00412190` keeps the first containing face and replaces it for each later one below the shot
+  (`0x412264..0x41229b`). With two roads below a shot, the last face in the list wins, not the highest.
+- On all 22 original courses where two roads lie above each other, the faces of the upper road come last.
+  So the rule finds the bridge everywhere on the originals. The asset test checks this.
+- Track Studio, the course tool of this port, orders faces by road and distance. On 4 of its 5 circuits with
+  bridges the lower road came last at some crossings, and shots fell through the bridge. On courses of this tool
+  the native query takes the highest road below the shot, and a shot starts on the layer of its car instead of
+  layer 0 (`0x4116b4`). Such a course is known by its empty CPU link block. Original courses keep both original
+  rules. This is an addition of the port, not a finding about the original.
+
+## 9. Reproduction
 
 ```bash
 # Native replay, rebuilt after any library change
