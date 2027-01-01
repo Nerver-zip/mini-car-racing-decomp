@@ -264,7 +264,10 @@ Place `<course_stem>.lighting.json` next to any `.course` file (or pass `--light
 - `--versus-cpu 1-7` and `--versus-seed N`: launch a multi-car Versus grid with CPU opponents
   on any course. Track Studio leaves the CPU links of a course empty, so the game links each
   piece of road to the nearest one ahead by distance left, across jumps and along the own arm
-  of a fork. Original courses bring their links and are left alone.
+  of a fork. Original courses bring their links and are left alone. On a course without links
+  shots also find their road by height: the original takes the last face below the shot, which
+  works because its courses list the upper of two crossing roads last, and Track Studio keeps no
+  such order ([evidence](../analysis/evidence/MCR-13-LAYERED-TERRAIN.md#8-order-of-the-faces-at-a-crossing)).
 - `--versus-weapons ID[,ID[,ID]]` and `--versus-rear ID`: arm the player's car in such a race, at
   the highest garage level. The model must be able to carry them. The keys are left Ctrl, left
   Shift and Caps Lock for the front weapons and left Alt for the rear one. As in every circuit

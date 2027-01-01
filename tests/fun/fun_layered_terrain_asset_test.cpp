@@ -14,7 +14,9 @@
 //     (Z 0.2 is below the deck, so the road always wins);
 //   * the edge layer gate of find_fun_projectile_edge_contact: the layer-0 road
 //     walls at x 1.011 and 2.011 are invisible to a layer-1 shot, and the layer-1
-//     deck wall at y 2.2549 is invisible to a layer-0 shot.
+//     deck wall at y 2.2549 is invisible to a layer-0 shot;
+//   * every original course keeps the original ground rule, and its file gives the upper
+//     of two crossing roads last, which that rule relies on.
 // Native-only checks against the static reading and the recorded layer column;
 // they do not replace the Original comparison. The canonical DAT (argv[1]) is
 // required; the test exits with status 77 when it is absent.
@@ -99,6 +101,32 @@ int main(int argc, char** argv) {
             ++failures;
         }
     };
+
+    std::size_t originals = 0, with_bridge = 0;
+    for (std::size_t resource = 0; resource < 52U; ++resource) {
+        std::vector<std::byte> bytes;
+        const auto original = decode_course(path.string(), resource, bytes);
+        if (!original) continue;
+        ++originals;
+        auto ground = CourseCollisionWorld::from_course_payload(*original);
+        const auto name = "course " + std::to_string(resource);
+        check(!ground.track_studio_course(), name + " is an original");
+        auto by_height = ground;
+        by_height.set_track_studio_course(true);
+        bool bridge = false, same = true;
+        const float half = ground.world_half_extent();
+        for (float y = -half; y < half; y += 0.2F)
+            for (float x = -half; x < half; x += 0.2F) {
+                const auto top = at(x, y, 50.0F);
+                const auto listed = original_projectile_ground(ground, top, top);
+                const auto highest = original_projectile_ground(by_height, top, top);
+                bridge = bridge || listed.layer == 1;
+                same = same && listed.height == highest.height;
+            }
+        with_bridge += bridge ? 1U : 0U;
+        check(same, name + " lists the upper road last");
+    }
+    check(originals >= 35U && with_bridge >= 20U, "the original courses were read");
 
     // Census (MCR-13-LAYERED-TERRAIN section 1): six layer-1 faces; the deck is
     // faces 8 and 9 at Z 0.5 and the road under it is layer 0 (faces 6 and 7).

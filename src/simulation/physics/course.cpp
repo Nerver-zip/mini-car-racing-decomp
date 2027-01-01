@@ -3,6 +3,7 @@
 #include "height.hpp"
 #include "numeric.hpp"
 
+#include "mcr/simulation/opponent_course_navigation.hpp"
 #include "mcr/simulation/original_physics.hpp"
 
 #include <algorithm>
@@ -171,6 +172,7 @@ CourseCollisionWorld CourseCollisionWorld::from_course_payload(
     CourseCollisionWorld world;
     world.world_half_extent_ = payload.world_half_extent();
     world.course_theme_ = payload.course_theme();
+    world.track_studio_course_ = made_by_track_studio(payload);
     world.surface_table_ = surface_table_for_theme(world.course_theme_);
     world.height_grid_dim_ = payload.height_grid_dimension;
     world.face_grid_dim_ = payload.face_grid_dimension();
@@ -375,6 +377,12 @@ OriginalProjectileGround original_projectile_ground(
                         candidates);
     std::optional<std::uint32_t> chosen;
     float height = 0.0F;
+    // On a Track Studio course the highest road that the shot is not under wins. A shot that
+    // flies into a rising road is a little below it for one step and still belongs to it.
+    const auto rank = [&](double road) {
+        constexpr double rise_of_one_step = 0.05, under_every_road = -1.0e6;
+        return road <= current.z + rise_of_one_step ? road : under_every_road - road;
+    };
     for (const auto index : candidates) {
         if (index >= world.faces().size()) continue;
         const auto& face = world.faces()[index];
@@ -389,7 +397,8 @@ OriginalProjectileGround original_projectile_ground(
         const auto next = triangle_height(HeightQuery::projectile, current.x, current.y, a, b, c);
         // 0x412264..0x41229b keeps the first face, then replaces it for
         // each subsequent containing face strictly below the projectile.
-        if (!chosen || next < current.z) {
+        if (!chosen || (world.track_studio_course() ? rank(next) > rank(height)
+                                                    : next < current.z)) {
             chosen = index;
             height = store_x87_float(next);
         }

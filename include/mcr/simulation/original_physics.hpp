@@ -167,6 +167,12 @@ public:
     void collect_faces(float min_x, float min_y, float max_x, float max_y,
                        std::vector<std::uint32_t>& out_face_indices) const;
 
+    // A course of this port. Where two roads cross, every original course lists the faces of
+    // the upper road last, and the projectile ground query relies on it. Track Studio keeps
+    // no such order, so on its courses shots find their road by height.
+    [[nodiscard]] bool track_studio_course() const noexcept { return track_studio_course_; }
+    void set_track_studio_course(bool value) noexcept { track_studio_course_ = value; }
+
     // FUN_00421d70 assigns interactive records to containing faces before
     // the loader copies the controller's type-3/4 list.
     [[nodiscard]] std::optional<std::int8_t> interactive_layer(
@@ -203,6 +209,7 @@ private:
     std::uint32_t height_grid_dim_{};
     float world_half_extent_{10.0F};
     std::uint32_t course_theme_{};
+    bool track_studio_course_{};
     std::uint32_t face_grid_dim_{};
     float face_grid_cell_size_{1.0F};
     std::vector<std::vector<std::uint32_t>> face_grid_;
