@@ -100,7 +100,11 @@ struct VehicleLightRig {
     float pitch_down_rad{0.095F};
     float toe_out_rad{0.055F};
     float fill_intensity{0.42F};
-    float fill_range{0.34F};
+    float fill_range{1.95F};
+    // Where the light on the road starts: before and above the lamps, so that a dark
+    // gap stays between the bumper and the beams.
+    std::array<std::array<float, 3>, 2> beams{}; // left, right
+    std::array<float, 3> fill{};
 };
 
 // Matches the std140 GpuLight and LightingBlock in src/hd/gl/shaders.hpp.

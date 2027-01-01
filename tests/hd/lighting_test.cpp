@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <iostream>
+#include <numbers>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -242,6 +243,34 @@ void test_lamps_sit_on_the_bodywork() {
     check(std::isfinite(hd::vehicle_light_rig(0U, {}, {}).headlights[0][1]), "an empty body");
 }
 
+// The pool of the headlights starts a little ahead of the car, with a dark gap before it.
+void test_a_gap_stays_before_the_beams() {
+    const auto car = wedge(200);
+    constexpr float front = 800.0F / 4096.0F;
+    for (std::size_t m = 0; m < 8U; ++m) {
+        const auto name = "model " + std::to_string(m) + ": ";
+        const auto rig = hd::vehicle_light_rig(m, car.body, car.faces);
+        check(rig.beams[0][0] == -rig.beams[1][0] && rig.beams[1][0] > 0.0F,
+              name + "beams come in pairs, left and right");
+        for (const auto &beam : rig.beams) {
+            // The steepest ray of the cone meets the level road first.
+            const float steepest =
+                rig.pitch_down_rad + rig.outer_cone_deg * std::numbers::pi_v<float> / 180.0F;
+            const float gap = beam[1] + beam[2] / std::tan(steepest) - front;
+            check(gap > 0.04F && gap < 0.12F,
+                  name + "the beam starts a little ahead, got " + std::to_string(gap));
+            // Higher, it would lose road: the light leaves out what lies 0.12 below it.
+            check(beam[2] > rig.headlights[1][2] - 0.02F && beam[2] < 0.10F,
+                  name + "the beam starts near the road, got " + std::to_string(beam[2]));
+        }
+        check(rig.fill[0] == 0.0F && rig.fill[1] > rig.beams[0][1] && rig.fill[2] < 0.12F,
+              name + "the fill is between the beams, and its road is in reach");
+        check(rig.fill_intensity < 0.2F * rig.headlight_intensity,
+              name + "the fill is too weak to light the gap like a beam");
+    }
+    check(std::isfinite(hd::vehicle_light_rig(0U, {}, {}).beams[0][1]), "an empty body");
+}
+
 void test_every_quality_marches_for_shadows() {
     hd::TrackLighting lighting;
     lighting.enabled = true;
@@ -328,6 +357,7 @@ int main() {
         test_json_round_trip_and_validation();
         test_surface_gbuf_round_trip();
         test_lamps_sit_on_the_bodywork();
+    test_a_gap_stays_before_the_beams();
         test_every_quality_marches_for_shadows();
         test_spatial_culling_and_budgets();
         return 0;

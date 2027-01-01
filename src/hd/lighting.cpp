@@ -654,7 +654,17 @@ VehicleLightRig vehicle_light_rig(std::size_t model_index,
         // 7: Stallion — aggressive GT warm-white long throw
         {{1.00F, 0.95F, 0.84F}, 5.3F, 6.2F, 17.5F, 42.0F, 0.086F, {0.60F, 0.36F}, {0.75F, 0.62F}},
     }};
-    const auto &prof = kProfiles[model_index < kProfiles.size() ? model_index : 2U];
+    // Where the light on the road starts, by the look of its pool and not by the lamps.
+    static constexpr std::array<Place, 8> kBeams{{{0.66F, 0.34F},
+                                                  {0.70F, 0.36F},
+                                                  {0.74F, 0.34F},
+                                                  {0.72F, 0.42F},
+                                                  {0.74F, 0.40F},
+                                                  {0.70F, 0.34F},
+                                                  {0.76F, 0.32F},
+                                                  {0.74F, 0.35F}}};
+    const std::size_t known = model_index < kProfiles.size() ? model_index : 2U;
+    const auto &prof = kProfiles[known];
 
     float half_w = 0.0F, min_y = 0.0F, max_y = 0.0F, min_z = 0.0F, max_z = 0.0F;
     if (!body.vertices.empty())
@@ -689,6 +699,13 @@ VehicleLightRig vehicle_light_rig(std::size_t model_index,
     rig.headlights[1] = head;
     rig.taillights[0] = {-tail[0], tail[1], tail[2]};
     rig.taillights[1] = tail;
+    const float beam_x = half_w * kBeams[known].across * kVisualModelToWorld;
+    const float beam_y = max_y * kVisualModelToWorld + 0.015F;
+    const float beam_z =
+        (min_z + (max_z - min_z) * kBeams[known].up) * kVisualModelToWorld + 0.032F;
+    rig.beams[0] = {-beam_x, beam_y, beam_z};
+    rig.beams[1] = {beam_x, beam_y, beam_z};
+    rig.fill = {0.0F, beam_y + 0.03F, beam_z + 0.03F};
     rig.headlight_color = prof.color;
     rig.headlight_intensity = prof.intensity;
     rig.headlight_range = prof.range;
@@ -696,8 +713,8 @@ VehicleLightRig vehicle_light_rig(std::size_t model_index,
     rig.outer_cone_deg = prof.outer_deg;
     rig.pitch_down_rad = prof.pitch_down;
     rig.toe_out_rad = 0.055F;
-    rig.fill_intensity = prof.intensity * 0.42F;
-    rig.fill_range = 0.34F;
+    rig.fill_intensity = prof.intensity * 0.11F;
+    rig.fill_range = 1.95F;
     return rig;
 }
 

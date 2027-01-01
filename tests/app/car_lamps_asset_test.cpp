@@ -66,6 +66,14 @@ int main(int argc, char **argv) {
             const auto &body = car.prepared_race_body_source->prepared_vertices;
             const auto rig = hd::vehicle_light_rig(car.model, body, car.mesh.faces);
             height[model] = rig.headlights[0][2];
+            // The light on the road starts before the whole car and low above the road.
+            const auto front = std::max_element(
+                body.vertices.begin(), body.vertices.end(),
+                [](const auto &a, const auto &b) { return a.y < b.y; });
+            if (rig.beams[0][1] <= front->y / units || rig.fill[1] <= rig.beams[0][1])
+                throw std::runtime_error("a beam starts inside its car");
+            if (rig.beams[0][2] < 0.03F || rig.fill[2] > 0.12F)
+                throw std::runtime_error("a beam starts too low or too high for the road");
             for (int turn = 0; turn < 24; ++turn) {
                 CarPose pose;
                 pose.heading = turn * std::numbers::pi / 12.0;

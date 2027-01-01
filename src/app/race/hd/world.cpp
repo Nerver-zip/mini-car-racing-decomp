@@ -788,7 +788,7 @@ void RaceWorld::add_vehicle_lights(const LoadedVehicle &vehicle,
     const bool braking = brakes_lit(state);
 
     for (std::size_t side = 0; side < 2U; ++side) {
-        const auto lp = world_pt(rig.headlights[side]);
+        const auto lp = world_pt(rig.beams[side]);
         const auto wdir = beam_direction(rig, rot, side);
 
         hd::DynamicLightInput spot;
@@ -810,11 +810,10 @@ void RaceWorld::add_vehicle_lights(const LoadedVehicle &vehicle,
         out.push_back(spot);
     }
 
-    // The beams meet the road a little ahead of the car. Their stray light fills the
-    // road up to the bumper and ends where they take over. It comes from the same
-    // height for every car, because very low lamps would leave the middle dark.
-    const auto nose_w = world_pt({0.0F, rig.headlights[0][1], 0.07F});
-    const auto apron_dir = norm3(rot_mul(rot, norm3({0.0, 0.50, -0.86})));
+    // The beams meet the road a little ahead of the car, and the gap before them stays
+    // dark. A weak fill joins the two beams into one pool.
+    const auto nose_w = world_pt(rig.fill);
+    const auto apron_dir = norm3(rot_mul(rot, norm3({0.0, 0.94, -0.34})));
     hd::DynamicLightInput fill;
     fill.kind = hd::LightKind::spot;
     fill.position = {static_cast<float>(nose_w[0]), static_cast<float>(nose_w[1]),
@@ -824,11 +823,11 @@ void RaceWorld::add_vehicle_lights(const LoadedVehicle &vehicle,
     fill.range = rig.fill_range;
     fill.direction = {static_cast<float>(apron_dir[0]), static_cast<float>(apron_dir[1]),
                       static_cast<float>(apron_dir[2])};
-    fill.inner_cone_deg = 30.0F;
-    fill.outer_cone_deg = 80.0F;
-    fill.spec_scale = 0.2F;
+    fill.inner_cone_deg = 32.0F;
+    fill.outer_cone_deg = 62.0F;
+    fill.spec_scale = 0.45F;
     fill.affects_ground = true;
-    fill.affects_vehicles = false;
+    fill.affects_vehicles = true;
     fill.road_only = true;
     fill.layer = layer;
     fill.priority = priority - 5;

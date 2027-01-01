@@ -62,8 +62,8 @@ SDL and OpenGL:
    - [`src/app/race/hd/world.cpp`](../src/app/race/hd/world.cpp) auto-loads
      `<course_stem>.lighting.json` and its `.gbuf` sidecar (falling back to a collision-mesh
      G-buffer via `build_fallback_gbuf()` if `.gbuf` is absent).
-   - All active human and CPU vehicles emit dual toe-out headlights, a short fill light that
-     joins the beams to the bumper, and rear red taillights (intensifying under braking). On
+   - All active human and CPU vehicles emit dual toe-out headlights, a weak fill light that
+     joins the two beams, and rear red taillights (intensifying under braking). On
      destruction, headlights extinguish immediately, a decaying orange explosion light
      illuminates the surrounding track in every kind of race, the respawn wait stays dark, and
      headlights return on respawn. Active nitro boost flames also emit a warm exhaust glow.
@@ -71,6 +71,11 @@ SDL and OpenGL:
      shows its lamps, across and up. The place along the car is where a ray meets the prepared
      body mesh, so a lamp cannot hang above or in front of the bodywork. The lenses are drawn
      with the projection of the car body (`car_point()`), which differs from the race camera.
+   - **A dark gap stays before the beams on purpose.** The light on the road starts ahead of
+     the lamps and a little above them (`VehicleLightRig::beams` and `fill`), so its pool
+     begins a short way in front of the bumper. Only the lenses follow the painted lamps. Keep
+     a beam less than 0.10 and the fill less than 0.12 above the road: the rules for banks
+     count on it.
    - **The Time Trial ghost has no lamps and takes no light.** It marks an earlier lap and is
      not a car on the road. Rendered three ways on two circuits, a lit ghost faded into the
      dark road and one with lamps looked like an opponent.
@@ -115,8 +120,8 @@ to export `<track_id>.gbuf`:
     of the hidden road, and what lies below it stays dark. Level ground has 0.05 more room per
     unit of distance, because it may be that road after a dip (Timber Crest needs 0.046). The
     slope comes from places 10 map pixels around, since the grain of a rock would leave hard
-    outlines (`levelGround`). The short glow at a car's nose and
-    tail (`road_only`) has no shadow test and follows the same rule everywhere.
+    outlines (`levelGround`). The fill light and the glow at a car's tail
+    (`road_only`) follow the same rule everywhere, since a short light has no shadow test.
 
 ## Track author configuration guide
 
