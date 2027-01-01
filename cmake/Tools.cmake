@@ -91,7 +91,8 @@ add_custom_target(experimental-league-check
 
 # Standalone authoring tools. Do not register these circuits in a game catalogue.
 add_executable(mcr_classic EXCLUDE_FROM_ALL ${mcr_studio_sources}
-  tools/classic/circuits.cpp tools/classic/scenery.cpp tools/classic/night.cpp)
+  tools/classic/circuits.cpp tools/classic/scenery.cpp tools/classic/night.cpp
+  tools/classic/roadside.cpp)
 target_include_directories(mcr_classic PRIVATE tools/track_studio)
 target_link_libraries(mcr_classic PRIVATE mcr_hd_art mcr_vehicle_render_data mcr_vehicle_simulation Threads::Threads)
 mcr_enable_warnings(mcr_classic)
