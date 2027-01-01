@@ -66,6 +66,15 @@ Painter::Painter() {
     u_filter_ = at("uFilter"), u_layer_ = at("uLayer"), u_soft_ = at("uSoft");
     glUniform1i(at("uTex"), 0);
     glUniform1i(at("uMask"), 1);
+    glUniform1i(at("uGbufGeom"), 2);
+    glUniform1i(at("uGbufAlbedo"), 3);
+    const auto block_index = glGetUniformBlockIndex(program_, "LightingBlock");
+    if (block_index != GL_INVALID_INDEX) glUniformBlockBinding(program_, block_index, 0U);
+    glGenBuffers(1, &light_ubo_);
+    const auto off = disabled_lighting_block();
+    glBindBuffer(GL_UNIFORM_BUFFER, light_ubo_);
+    glBufferData(GL_UNIFORM_BUFFER, sizeof(GpuLightingBlock), &off, GL_DYNAMIC_DRAW);
+    glBindBufferBase(GL_UNIFORM_BUFFER, 0U, light_ubo_);
     glGenVertexArrays(1, &arrays_);
     glGenBuffers(1, &buffer_);
     glBindVertexArray(arrays_);
@@ -80,6 +89,8 @@ Painter::Painter() {
     attribute(2, 4, offsetof(Vertex, color));
     attribute(3, 2, offsetof(Vertex, map));
     attribute(4, 2, offsetof(Vertex, extra));
+    attribute(5, 3, offsetof(Vertex, world));
+    attribute(6, 3, offsetof(Vertex, normal));
     glBindVertexArray(0);
     glUseProgram(0);
     glGetIntegerv(GL_MAX_TEXTURE_SIZE, &largest_);
@@ -94,10 +105,13 @@ Painter::Painter() {
                                              std::byte{255}};
     white_ = upload({PixelFormat::rgba8, 1, 1, 1, pixel, false});
     mask_ = white_;
+    gbuf_geom_ = white_;
+    gbuf_albedo_ = white_;
 }
 
 Painter::~Painter() {
     release(white_);
+    if (light_ubo_) glDeleteBuffers(1, &light_ubo_);
     glDeleteBuffers(1, &buffer_);
     glDeleteVertexArrays(1, &arrays_);
     glDeleteProgram(program_);
@@ -233,6 +247,8 @@ void Painter::begin() {
     glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
     vertices_.clear();
     mask(nullptr);
+    gbuffer(nullptr, nullptr);
+    lighting(disabled_lighting_block());
 }
 
 void Painter::end() {
@@ -276,6 +292,24 @@ void Painter::mask(const Image *mask) {
     glBindTexture(GL_TEXTURE_2D, mask_.id);
     glActiveTexture(GL_TEXTURE0);
     glUniform4f(u_mask_rect_, mask_.x, mask_.y, mask_.w, mask_.h);
+}
+
+void Painter::lighting(const GpuLightingBlock &block) {
+    flush();
+    glBindBuffer(GL_UNIFORM_BUFFER, light_ubo_);
+    glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(GpuLightingBlock), &block);
+    glBindBufferBase(GL_UNIFORM_BUFFER, 0U, light_ubo_);
+}
+
+void Painter::gbuffer(const Image *geom, const Image *albedo) {
+    flush();
+    gbuf_geom_ = geom && geom->id ? *geom : white_;
+    gbuf_albedo_ = albedo && albedo->id ? *albedo : white_;
+    glActiveTexture(GL_TEXTURE2);
+    glBindTexture(GL_TEXTURE_2D, gbuf_geom_.id);
+    glActiveTexture(GL_TEXTURE3);
+    glBindTexture(GL_TEXTURE_2D, gbuf_albedo_.id);
+    glActiveTexture(GL_TEXTURE0);
 }
 
 int Painter::filter_for(Paint paint, const Image *image) const noexcept {

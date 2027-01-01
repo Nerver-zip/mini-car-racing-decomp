@@ -386,7 +386,9 @@ Cover find_cover(const Scene &scene, const Tracer &tracer, const Track &track, c
                         code = 2;
                     }
                     const std::size_t top = near[1] < near[0] ? 1 : 0;
-                    if (near[top] < 1e8F && !hidden(top) && luminance(scene.sky.sun_color) > .3F) {
+                    const float shade_threshold = scene.dynamic_lighting.enabled ? .04F : .3F;
+                    if (near[top] < 1e8F && !hidden(top) &&
+                        luminance(scene.sky.sun_color) > shade_threshold) {
                         const V start = ground[top] + V{0, 0, .05F};
                         if (tracer.blocked({start, scene.sky.sun}, 1e-3F, 1e9F, &solid)) code |= 1;
                     }

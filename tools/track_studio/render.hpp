@@ -13,6 +13,9 @@ struct Picture {
     int width{}, height{};
     std::vector<V> color; // finished light, before display values
     std::vector<V> normal; // of the first surface
+    std::vector<V> albedo; // unlit surface colour for dynamic lighting G-buffer
+    std::vector<V> place;  // 3D world position of the first surface
+    std::vector<float> spec; // surface specularity/glossiness (0..1)
     std::vector<float> depth; // along the view, 1e9 where nothing is
     std::vector<std::uint16_t> object, material;
     [[nodiscard]] std::size_t at(int x, int y) const {

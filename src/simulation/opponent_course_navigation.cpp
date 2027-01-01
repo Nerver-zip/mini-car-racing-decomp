@@ -3,10 +3,12 @@
 
 #include "mcr/simulation/original_physics.hpp"
 
+#include <algorithm>
 #include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 namespace mcr::simulation {
 namespace {
@@ -110,6 +112,59 @@ constexpr std::size_t interactive_record_size = 28U;
     };
 }
 
+// Links every piece of a Track Studio course to the next and the previous one of its
+// road. The record's distance left to the finish gives the order, and it is written in
+// hundredths of a unit. So the next piece is the one with the shortest step down that
+// is not farther away than that step: this keeps a car on its own arm of a fork, on
+// its own side of a hairpin, and on its way across a jump, where no pieces are.
+void link_pieces_by_distance(const formats::AsphaltDuellCoursePayloadView& course,
+                             std::vector<OpponentCourseRouteLinks>& links) {
+    struct Piece {
+        double x{}, y{}, z{};
+        std::uint32_t left{};
+    };
+    std::vector<Piece> pieces;
+    pieces.reserve(links.size());
+    std::uint32_t lap = 0U;
+    for (std::size_t i = 0U; i < links.size(); ++i) {
+        const auto segment = course.checkpoint_segment(i);
+        const auto left = read_u32_le(course.encoded, course.checkpoint_segments_offset +
+                                                          i * checkpoint_record_size + 0x20U);
+        pieces.push_back({0.5 * (static_cast<double>(segment->p0.x) + segment->p1.x),
+                          0.5 * (static_cast<double>(segment->p0.y) + segment->p1.y),
+                          0.5 * (static_cast<double>(segment->p0.z) + segment->p1.z), left});
+        lap = std::max(lap, left);
+    }
+    if (lap == 0U) return;
+
+    // Distance to drive from one piece to another, over the finish line if needed.
+    const auto drive = [&](const Piece& from, const Piece& to) {
+        return static_cast<std::uint32_t>((std::uint64_t{from.left} + lap - to.left) % lap);
+    };
+    const auto within = [](const Piece& a, const Piece& b, std::uint32_t step) {
+        const double dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
+        const double reach = 0.01 * step * 1.05 + 0.1;
+        return dx * dx + dy * dy + dz * dz <= reach * reach;
+    };
+    const auto neighbour = [&](std::size_t i, bool forward) {
+        std::size_t best = i, any = i;
+        std::uint32_t best_step = lap, any_step = lap;
+        for (std::size_t j = 0U; j < pieces.size(); ++j) {
+            const auto step = forward ? drive(pieces[i], pieces[j]) : drive(pieces[j], pieces[i]);
+            if (j == i || step == 0U) continue;
+            if (step < any_step) any_step = step, any = j;
+            if (step < best_step && within(pieces[i], pieces[j], step)) best_step = step, best = j;
+        }
+        return static_cast<std::int16_t>(best != i ? best : any);
+    };
+    for (std::size_t i = 0U; i < links.size(); ++i) {
+        const auto next = neighbour(i, true), previous = neighbour(i, false);
+        links[i].forward_count = links[i].backward_count = 1;
+        links[i].forward = {next, next};
+        links[i].backward = {previous, previous};
+    }
+}
+
 } // namespace
 
 OpponentCourseNavigation build_opponent_course_navigation(
@@ -140,6 +195,16 @@ OpponentCourseNavigation build_opponent_course_navigation(
             result.links.push_back(read_route_links(
                 course, i, segment->checkpoint_index));
         }
+
+        // Track Studio leaves the 20-byte CPU link block zeroed. The original courses
+        // bring their links, so a route is made only when every record has none.
+        const bool all_links_empty =
+            result.links.size() >= 2U &&
+            std::all_of(result.links.begin(), result.links.end(), [](const auto& link) {
+                return link.forward_count == 0 && link.backward_count == 0 &&
+                       link.forward[0] == 0 && link.backward[0] == 0;
+            });
+        if (all_links_empty) link_pieces_by_distance(course, result.links);
     }
 
     if (range_fits(course.encoded.size(), course.opaque_prefix_records_offset,

@@ -31,6 +31,8 @@ struct CarPose {
     hd::Point at; // the car's origin on the course
     double heading{}, pitch{}, roll{}, steer{}, spin{};
     hd::Layer layer{};
+    std::array<double, 3> world_pos{};
+    bool dynamic_lighting{};
 };
 
 struct CarModel : Model {
@@ -41,6 +43,10 @@ struct CarModel : Model {
 // faces, light and draw order stay original at a sixteenth of a pixel.
 [[nodiscard]] std::optional<CarModel> car_model(const LoadedVehicle &vehicle, const CarPose &pose,
                                                 hd::ArtStore &art);
+// Where the picture of `car_model` shows a point of the car, given in world
+// units from its body's origin. That projection is flatter than the race
+// camera, so `to_map` of the same point is a little higher.
+[[nodiscard]] hd::Point car_point(const CarPose &pose, std::array<double, 3> local);
 // The car of the vehicle selectors.
 [[nodiscard]] std::optional<Model> picker_model(const LoadedVehicle &vehicle, double degrees,
                                                 hd::Point at, hd::ArtStore &art);
@@ -54,7 +60,8 @@ using FaceArt = std::function<const hd::Image *(std::uint8_t selector)>;
 [[nodiscard]] Model part_model(const DestructionRenderMesh &mesh,
                                const std::array<float, 16> &view_matrix,
                                std::array<std::int16_t, 3> angles, hd::Point at, hd::Layer layer,
-                               const FaceArt &art);
+                               const FaceArt &art,
+                               std::optional<std::array<double, 3>> world_pos = std::nullopt);
 [[nodiscard]] DestructionRenderMesh part_mesh(const RaceSprites::ProjectileMesh &mesh);
 [[nodiscard]] Model arrow_model(std::span<const float, 16> camera, std::array<float, 3> angles,
                                 hd::Point at, std::array<std::uint8_t, 3> rgb);

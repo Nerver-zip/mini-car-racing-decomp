@@ -54,6 +54,7 @@ class Shader {
     struct Shaded {
         V light, color, bounced; // light that is done, and colour times bounced light
         V n{};
+        float spec{};
         float depth{1e9F};
         std::uint16_t object{}, material{};
     };
@@ -91,6 +92,7 @@ class Shader {
         look.n = hit.n;
         scene_.materials[static_cast<std::size_t>(m)].paint(hit, look);
         result.n = look.n, result.depth = s.distance;
+        result.spec = clamp01(look.shine * .42F + look.mirror * 1.25F);
         result.object = static_cast<std::uint16_t>(hit.object),
         result.material = static_cast<std::uint16_t>(m);
         result.light = look.glow + direct(hit, look, light.next(), true);
@@ -263,9 +265,10 @@ Picture render(const Scene &scene, const Tracer &tracer, const Camera &camera, i
     Picture p;
     p.width = width, p.height = height;
     const auto count = static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
-    p.color.resize(count), p.normal.resize(count), p.depth.assign(count, 1e9F);
+    p.color.resize(count), p.normal.resize(count), p.albedo.resize(count), p.place.resize(count);
+    p.spec.assign(count, 0.F), p.depth.assign(count, 1e9F);
     p.object.resize(count), p.material.resize(count);
-    std::vector<V> surface(count), bounced(count), place(count);
+    std::vector<V> bounced(count);
     const Shader shader(scene, tracer);
     const int blocks = (height + 15) / 16;
     parallel(blocks, [&](int row) {
@@ -278,6 +281,7 @@ Picture render(const Scene &scene, const Tracer &tracer, const Camera &camera, i
                     auto inner = sequence(x, whole, 0), light = sequence(x, whole, 1),
                          bounce = sequence(x, whole, 2);
                     V done{}, color{}, in{}, n{};
+                    float spec_sum = 0;
                     float in_weight = 0, first = 0, second = 0;
                     int taken = 0;
                     for (int s = 0; s < settings.samples; ++s) {
@@ -299,7 +303,7 @@ Picture render(const Scene &scene, const Tracer &tracer, const Camera &camera, i
                         // Soft limit against single bright dots.
                         const float bright = luminance(seen.light);
                         if (bright > 8.F) seen.light *= 8.F / bright;
-                        done += seen.light, color += seen.color, ++taken;
+                        done += seen.light, color += seen.color, spec_sum += seen.spec, ++taken;
                         const float value =
                             std::min(2.F, luminance(seen.light) + .4F * luminance(seen.color));
                         first += value, second += value * value;
@@ -307,20 +311,21 @@ Picture render(const Scene &scene, const Tracer &tracer, const Camera &camera, i
                         n += seen.n;
                         if (s == 0 || seen.depth < p.depth[i]) {
                             if (s == 0) p.object[i] = seen.object, p.material[i] = seen.material;
-                            p.depth[i] = seen.depth, place[i] = ray.o + ray.d * seen.depth;
+                            p.depth[i] = seen.depth, p.place[i] = ray.o + ray.d * seen.depth;
                         }
                     }
                     p.color[i] = done / static_cast<float>(taken),
-                    surface[i] = color / static_cast<float>(taken), p.normal[i] = unit(n);
+                    p.albedo[i] = color / static_cast<float>(taken), p.normal[i] = unit(n);
+                    p.spec[i] = spec_sum / static_cast<float>(taken);
                     bounced[i] = in_weight > 0 ? in / in_weight : V{};
                 }
         }
     });
-    calm(bounced, p, place);
+    calm(bounced, p, p.place);
     parallel(height, [&](int y) {
         for (int x = 0; x < width; ++x) {
             const auto i = p.at(x, y);
-            p.color[i] += surface[i] * bounced[i] * scene.bounce_scale;
+            p.color[i] += p.albedo[i] * bounced[i] * scene.bounce_scale;
         }
     });
     return p;

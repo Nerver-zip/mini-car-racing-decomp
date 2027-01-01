@@ -35,11 +35,11 @@ struct Night {
 };
 
 constexpr Night nights[]{
-    {{5.6F, 16.2F}, 0x3b3d4a, 0x6f6978, 0xb8522a, 0xffcc88, 2.05F},  // 06 Cable Pass
-    {{1.8F, 15.6F}, 0x323d46, 0x6a6e74, 0x346f84, 0xa8d8f8, 2.05F},  // 07 Tidal Gates
-    {{-2.2F, 1.6F}, 0x514338, 0x8a7864, 0xb68632, 0xffc66e, 2.15F},  // 08 Knotwork
-    {{5.0F, 12.2F}, 0x2a3b34, 0x5c646c, 0x4b7f72, 0xc2e4df, 2.15F},  // 09 Timber Crest
-    {{-10.4F, 2.1F}, 0x3d3c48, 0x696b78, 0x9e3a3e, 0xffdca8, 2.10F}, // 10 Cutter Yard
+    {{5.6F, 16.2F}, 0x3b3d4a, 0x6f6978, 0xb8522a, 0xffc676, 2.35F},  // 06 Cable Pass (warm alpine sodium)
+    {{1.8F, 15.6F}, 0x2c3844, 0x606872, 0x346f84, 0x6ecaff, 2.55F},  // 07 Tidal Gates (cyan east / amber west)
+    {{-2.2F, 1.6F}, 0x4b3d33, 0x7e6d5b, 0xb68632, 0xffad4c, 2.65F},  // 08 Knotwork (industrial amber viaducts)
+    {{5.0F, 12.2F}, 0x24342d, 0x525c64, 0x4b7f72, 0x9ce2d8, 2.75F},  // 09 Timber Crest (moonlit forest rally)
+    {{-10.4F, 2.1F}, 0x353642, 0x606370, 0x9e3a3e, 0xc8e0ff, 2.45F}, // 10 Cutter Yard (mercury-vapor rail yard)
 };
 
 constexpr float scale = .34F;
@@ -349,6 +349,24 @@ bool footprint_clear(const Land &land, const Frame &f, float hx, float hy, float
     return true;
 }
 
+// A pulsing lamp. What always burns is baked into the ground and only the rest is
+// live, so together they light it once, and a race without the dynamic lighting
+// still has the lamp.
+void beacon(Scene &s, V at, V color, float strength, float reach, float hz, float depth,
+            const char *tag, int layer = -1) {
+    s.lights.push_back({at, color * (strength * (1.F - depth)), reach, .03F});
+    s.dynamic_lighting.extra.push_back({.position = at,
+                                        .color = color,
+                                        .intensity = strength * depth,
+                                        .range = reach,
+                                        .affects_ground = true,
+                                        .affects_vehicles = true,
+                                        .layer = layer,
+                                        .pulse_hz = hz,
+                                        .pulse_depth = 1.F,
+                                        .tag = tag});
+}
+
 void landmark(Work &w, const Land &land, int index, const Night &spec, int wall, int roof, int pale,
               int dark, int /*glow*/, int wood, std::vector<P2> &keep_clear) {
     auto &m = w.mesh();
@@ -413,14 +431,20 @@ void landmark(Work &w, const Land &land, int index, const Night &spec, int wall,
         }
         m.use(dark).box(station, {-.58F, .08F, 1.04F}, {.58F, .15F, 1.09F});
         m.use(red_beacon).box(station, {-.035F, .09F, 1.10F}, {.035F, .16F, 1.17F});
+        beacon(s, station.at({0, .125F, 1.20F}), rgb(0xff3526), 1.2F, 3.F, .60F, .78F,
+               "summit_beacon");
         s.lights.push_back({station.at({0, -.68F, .78F}), rgb(0xffc980) * 1.15F, 4.6F, .05F});
         // Cableway pylons climbing from the summit station with red aviation beacons & lit cabin.
         V prev_l = station.at({-.50F, .12F, 1.06F});
         V prev_r = station.at({.50F, .12F, 1.06F});
         bool gondola_placed = false;
         for (const P2 tower_uv : {P2{1.2F, 16.4F}, P2{-3.8F, 16.6F}}) {
-            const P2 tp = uv(tower_uv.x, tower_uv.y);
-            if (land.gap(tp) < .65F || land.room(tp) < 1.15F) continue;
+            // The road passes close below the ridge: step away from it until one fits.
+            P2 tp = uv(tower_uv.x, tower_uv.y);
+            const auto fits = [&] { return land.gap(tp) >= .65F && land.room(tp) >= 1.15F; };
+            for (float up = 0.F; up < 2.F && !fits(); up += .2F)
+                tp = uv(tower_uv.x, tower_uv.y + up);
+            if (!fits()) continue;
             const auto tf = land.frame(tp, uv_yaw, 1.F, .06F);
             const float th = 1.05F;
             m.use(pale);
@@ -430,7 +454,8 @@ void landmark(Work &w, const Land &land, int index, const Night &spec, int wall,
                           6);
             m.box(tf, {-.42F, -.04F, th - .04F}, {.42F, .04F, th + .03F});
             m.use(red_beacon).box(tf, {-.03F, -.03F, th + .04F}, {.03F, .03F, th + .10F});
-            s.lights.push_back({tf.at({0, 0, th + .10F}), rgb(0xff3b2c) * .55F, 2.0F, .03F});
+            beacon(s, tf.at({0, 0, th + .12F}), rgb(0xff3526), 1.1F, 2.6F, .75F, .78F,
+                   "aviation_beacon");
             const V cur_l = tf.at({-.36F, 0, th}), cur_r = tf.at({.36F, 0, th});
             m.use(dark);
             m.rod(prev_l, cur_l, .012F, 5);
@@ -497,8 +522,8 @@ void landmark(Work &w, const Land &land, int index, const Night &spec, int wall,
             m.use(b.green ? olive_box : rust_box).cylinder(bf, .13F, .08F, 12);
             m.use(pale).rod(bf.at({0, 0, .06F}), bf.at({0, 0, .28F}), .014F, 6);
             m.use(bmat).box(bf, {-.035F, -.035F, .26F}, {.035F, .035F, .34F});
-            s.lights.push_back({bf.at({0, 0, .33F}),
-                                rgb(b.green ? 0x36f07a : 0xff3b2c) * .95F, 3.4F, .03F});
+            beacon(s, bf.at({0, 0, .33F}), rgb(b.green ? 0x2ef47c : 0xff3528), 1.4F, 3.6F,
+                   b.green ? .65F : .85F, .68F, "harbor_buoy", 0);
         }
         // Two moored harbor workboats / barges with glowing cabin & deck lights reflecting beside the causeway!
         for (const auto &[b_uv, yaw] :
@@ -532,7 +557,7 @@ void landmark(Work &w, const Land &land, int index, const Night &spec, int wall,
             m.use(dark).cylinder(f.moved({x, 0, .57F}), .15F, .04F, 14);
             m.use(red_beacon).box(f.moved({x, 0, .61F}), {-.025F, -.025F, 0}, {.025F, .025F, .05F});
         }
-        s.lights.push_back({f.at({.42F, 0, .68F}), rgb(0xff3828) * .55F, 2.2F, .03F});
+        beacon(s, f.at({.42F, 0, .68F}), rgb(0xff3424), 1.15F, 3.F, .88F, .72F, "silo_beacon");
         m.use(dark).rod(f.at({-.15F, 0, .36F}), f.at({.74F, 0, .48F}), .028F, 8);
         const P2 tp = p + uv(.95F, -.55F);
         if (land.gap(tp) > .55F && land.room(tp) > .4F) {
@@ -600,7 +625,16 @@ void landmark(Work &w, const Land &land, int index, const Night &spec, int wall,
         m.use(dark).box(sig, {-.06F, -.06F, .42F}, {.06F, .06F, .64F});
         m.use(red_beacon).box(sig, {-.07F, -.04F, .54F}, {.07F, .04F, .60F});
         m.use(green_beacon).box(sig, {-.07F, -.04F, .45F}, {.07F, .04F, .51F});
-        s.lights.push_back({sig.at({0, -.12F, .55F}), rgb(0x40f080) * .55F, 2.2F, .03F});
+        beacon(s, sig.at({0, -.14F, .56F}), rgb(0x28f478), 1.4F, 3.2F, .55F, .45F,
+               "rail_signal_green", 0);
+        s.dynamic_lighting.extra.push_back({.position = sig.at({0, -.14F, .60F}),
+                                            .color = rgb(0xff2e22),
+                                            .intensity = 0.95F,
+                                            .range = 2.6F,
+                                            .affects_ground = false,
+                                            .affects_vehicles = true,
+                                            .layer = 0,
+                                            .tag = "rail_signal_red"});
         // High-mast rail-yard floodlight towers + illuminated yard shacks in visible pockets!
         add_tower(p + uv(-1.35F, .35F), uv_yaw - .3F, rgb(0xffd698), 1.52F, true);
         add_tower(uv(1.5F, -4.5F), uv_yaw + .4F, rgb(0xffcf88), 1.48F, true);
@@ -670,17 +704,55 @@ template <int Index> void dress(Work &w) {
     const auto &t = w.track;
     const auto &road = t.route();
     const auto &path = road.path;
-    // Moonlit key from the front-right (matching the game's dynamic car shadow)
-    // with deeper contrast and warm/cool lamp pools along the road.
-    sun(s, 36.F + 3.F * Index, 34.F, {.34F, .38F, .50F},
-        {.08F, .13F, .22F}, {.16F, .20F, .29F}, .020F);
-    s.exposure = 1.48F;
-    s.contrast = 1.12F;
-    s.saturation = 1.05F;
-    s.bounce_scale = .55F;
-    s.bloom = .20F;
-    s.bloom_from = .80F;
-    w.shadow_color = 0x2a2844;
+    // Distinct nighttime atmospheres tailored around dynamic lighting and functional headlights:
+    // darker moonlight, deeper contrast, and per-track color temperature & vehicle shading profiles.
+    struct NightMood {
+        V sun_color, zenith, horizon;
+        float exposure, bounce, bloom, bloom_from;
+        V dyn_ambient, dyn_shade, dyn_sky;
+        float veh_exp, ground_dyn, spec_str, head_scale, env_veh_scale;
+    };
+    static constexpr std::array<NightMood, 5> moods{{
+        // 06 Cable Pass — deep alpine twilight with warm golden switchback pockets & dark hairpins
+        {{.14F, .18F, .29F}, {.03F, .06F, .13F}, {.07F, .10F, .18F}, 1.18F, .36F, .26F, .72F,
+         {.12F, .15F, .25F}, {.04F, .06F, .11F}, {.18F, .22F, .35F}, 1.15F, 1.25F, 1.05F, 1.10F, 1.65F},
+        // 07 Tidal Gates — wet maritime harbor night: warm amber west quay vs icy cyan east pier
+        {{.10F, .16F, .26F}, {.02F, .05F, .11F}, {.05F, .09F, .16F}, 1.12F, .32F, .28F, .70F,
+         {.10F, .15F, .24F}, {.035F, .055F, .11F}, {.15F, .21F, .34F}, 1.15F, 1.28F, 1.25F, 1.12F, 1.70F},
+        // 08 Knotwork — industrial viaduct quarry: amber high decks over deep dark underpasses
+        {{.12F, .13F, .20F}, {.03F, .04F, .09F}, {.07F, .08F, .14F}, 1.14F, .34F, .26F, .72F,
+         {.12F, .13F, .20F}, {.035F, .04F, .08F}, {.17F, .19F, .28F}, 1.15F, 1.28F, 1.05F, 1.15F, 1.75F},
+        // 09 Timber Crest — deepest midnight forest rally with long unlit bends & three underpasses
+        {{.09F, .14F, .21F}, {.02F, .05F, .09F}, {.05F, .08F, .13F}, 1.06F, .28F, .24F, .72F,
+         {.085F, .125F, .18F}, {.03F, .045F, .08F}, {.14F, .19F, .28F}, 1.18F, 1.35F, 1.05F, 1.22F, 1.75F},
+        // 10 Cutter Yard — mercury-vapor freight viaduct, rail signals & pitch-dark gravel shortcut
+        {{.11F, .14F, .22F}, {.03F, .04F, .10F}, {.06F, .08F, .15F}, 1.14F, .34F, .26F, .70F,
+         {.11F, .14F, .21F}, {.035F, .045F, .09F}, {.16F, .20F, .30F}, 1.15F, 1.30F, 1.10F, 1.18F, 1.70F},
+    }};
+    const auto &mood = moods[Index];
+    // The moods are what the dynamic lighting shows. Without it there are no
+    // headlights, so the ground is baked under a brighter moon and dimmed by it.
+    constexpr float moon = 3.F, camera = 1.25F;
+    sun(s, 36.F + 3.F * Index, 34.F, mood.sun_color * moon, mood.zenith * moon,
+        mood.horizon * moon, .020F);
+    s.exposure = mood.exposure * camera;
+    s.dynamic_lighting.ground_exposure = 1.F / (moon * camera);
+    s.contrast = 1.14F;
+    s.saturation = 1.08F;
+    s.bounce_scale = mood.bounce;
+    s.bloom = mood.bloom;
+    s.bloom_from = mood.bloom_from * camera;
+    s.dynamic_lighting.enabled = true;
+    s.dynamic_lighting.headlights = true;
+    s.dynamic_lighting.ambient = mood.dyn_ambient;
+    s.dynamic_lighting.shade_ambient = mood.dyn_shade;
+    s.dynamic_lighting.sky_color = mood.dyn_sky;
+    s.dynamic_lighting.vehicle_exposure = mood.veh_exp;
+    s.dynamic_lighting.ground_dynamic_scale = mood.ground_dyn;
+    s.dynamic_lighting.specular_strength = mood.spec_str;
+    s.dynamic_lighting.headlight_scale = mood.head_scale;
+    s.dynamic_lighting.env_vehicle_scale = mood.env_veh_scale;
+    w.shadow_color = 0x1d1c30;
     const auto earth = dirt(rgb(spec.ground), rgb(spec.ground) * .42F, .12F);
     const auto granite = rock(rgb(spec.rock), rgb(spec.rock) * .34F, 1.25F);
     const int ground = s.add([=](const Hit &h, Look &look) {
@@ -793,7 +865,8 @@ template <int Index> void dress(Work &w) {
     surface.patches = .52F;
     surface.cracks = .36F;
     surface.grain = 1.05F;
-    surface.shine = Index == 1 || Index == 4 ? .16F : .07F;
+    surface.shine = Index == 1 ? .28F : Index == 4 ? .20F : .11F;
+    surface.mirror = Index == 1 ? .08F : 0.F;
     const auto asphalt_ = asphalt(surface);
     const auto coarse_lane = dirt(rgb(0x6e645a), rgb(0x3a3430), .55F);
     const auto apron = dirt(rgb(Index == 1 || Index == 4 ? 0x5c636c : 0x7a736a),
@@ -888,13 +961,48 @@ template <int Index> void dress(Work &w) {
         if (ads_line.points.size() >= 10) sponsor_hoarding(w, ads_line, .145F, .60F, true);
     }
 
-    const auto light_road = [&](const Road &piece, float from, float to) {
+    const auto light_road = [&](const Road &piece, float from, float to, bool is_main) {
         const float plen = piece.path.length();
         for (float a = from; a < to; a += spec.spacing) {
+            const float lap_frac = after(a, t.start, plen) / std::max(plen, 1.F);
             const auto mid = piece.path.at(a);
             const int far = to_uv(mid.left()).y >= 0.F ? 1 : -1;
             const float side = static_cast<float>(far);
             const bool on_bridge = piece.level.at(a, plen) > .5F;
+
+            // Deliberately create dark unlit road stretches and shadowed underpasses per track
+            // so headlights become an essential, contrasting part of nighttime driving!
+            if constexpr (Index == 0) {
+                // Cable Pass: two dark mountain switchback shelves interrupted by corner accents.
+                if (is_main && ((lap_frac > .30F && lap_frac < .46F) ||
+                                (lap_frac > .63F && lap_frac < .78F)))
+                    continue;
+            }
+            if constexpr (Index == 1) {
+                // Tidal Gates: keep central causeway and far outer headlands dark so buoys &
+                // headlights contrast sharply against the warm west & cyan east quays.
+                const auto uvp = to_uv(flat(mid.p));
+                if (std::abs(uvp.x) < 3.6F && std::abs(uvp.y) < 6.8F) continue;
+            }
+            if constexpr (Index == 2) {
+                // Knotwork: suppress lamps directly beneath overpass crossings so lower roads
+                // plunge into genuine viaduct shadow illuminated by headlights.
+                if (!on_bridge && t.floors(flat(mid.p)).size() > 1U) continue;
+            }
+            if constexpr (Index == 3) {
+                // Timber Crest: moody midnight forest rally — keep long pine-forest switchbacks
+                // and underpasses unlit; light only the start straight, viaduct, and sawmill zone.
+                if (!on_bridge && ((lap_frac > .11F && lap_frac < .37F) ||
+                                   (lap_frac > .53F && lap_frac < .81F)))
+                    continue;
+            }
+            if constexpr (Index == 4) {
+                // Cutter Yard: keep the rough gravel underpass shortcut completely unlit!
+                if (!is_main) continue;
+                // Also leave the dark outer south-west hairpin unlit before the boost straight.
+                if (!on_bridge && lap_frac > .62F && lap_frac < .79F) continue;
+            }
+
             // Skip sharp outer ground bends where bend_signs sit (prevents visual lamp-vs-chevron clash).
             if (!on_bridge && std::abs(mid.bend) > .32F && (mid.bend > 0.F ? -1 : 1) == far)
                 continue;
@@ -908,12 +1016,12 @@ template <int Index> void dress(Work &w) {
                     continue;
             }
             if (on_bridge) {
-                // Mount sleek parapet highway lamp-posts on viaduct far edges (never pitch-black decks!).
+                // Mount sleek parapet highway lamp-posts on viaduct far edges.
                 if (land.room(foot) < .65F) continue;
                 const auto base = place(edge, mid.yaw() - side * pi * .5F);
                 m.use(steel).box(base, {-.042F, -.042F, -.08F}, {.042F, .042F, .05F});
                 lamp_post(w, edge, mid.yaw() - side * pi * .5F, dark, front_lamp, rgb(spec.light),
-                          1.28F, .58F, 4.4F);
+                          1.45F, .58F, 4.5F);
                 const auto marker = mid.frame(-side * (piece.half(a, -far) + .012F));
                 m.use(guide_lamp).box(marker, {-.032F, -.018F, .055F}, {.032F, .018F, .065F});
                 continue;
@@ -921,17 +1029,17 @@ template <int Index> void dress(Work &w) {
             if (land.gap(foot) < .045F || land.room(foot) < .58F ||
                 std::abs(land.at(foot) - edge.z) > .24F)
                 continue;
-            const bool west = Index == 1 && to_uv(foot).x < -4.F;
+            const bool west = Index == 1 && to_uv(foot).x < -2.2F;
             const auto base = place(edge, mid.yaw() - side * pi * .5F);
             m.use(steel).box(base, {-.055F, -.055F, -.25F}, {.055F, .055F, .055F});
             lamp_post(w, edge, mid.yaw() - side * pi * .5F, dark,
-                      west ? harbor_lamp : front_lamp, rgb(west ? 0xffc580 : spec.light),
-                      1.38F, .64F, 4.6F);
+                      west ? harbor_lamp : front_lamp, rgb(west ? 0xffb860 : spec.light),
+                      1.55F, .64F, 4.8F);
             const auto marker = mid.frame(-side * (piece.half(a, -far) + .012F));
             m.use(guide_lamp).box(marker, {-.034F, -.021F, .067F}, {.034F, .021F, .077F});
         }
     };
-    light_road(road, t.start + 1.4F, t.start + path.length() - 1.4F);
+    light_road(road, t.start + 1.4F, t.start + path.length() - 1.4F, true);
     // Start-grid high-mast stadium floodlight towers flanking the starting straight.
     {
         const auto st = path.at(t.start);
@@ -1002,7 +1110,7 @@ template <int Index> void dress(Work &w) {
         const float road_in = std::max(clear_length(road, cut, b.returns, -1.F), 2.15F);
         marks.skip.push_back({b.leaves - 1.15F, b.leaves + clear_length(road, cut, b.leaves, 1.F)});
         marks.skip.push_back({b.returns - road_in, b.returns + 1.25F});
-        light_road(cut, exit + .8F, end - entry - .8F);
+        light_road(cut, exit + .8F, end - entry - .8F, false);
         mark(w, cut, dark, {.paint = rgb(0xf4e8c8), .centre = Index != 4, .wear = .20F,
                             .glow = .12F, .sharp = .58F, .skip = {{0.F, exit}, {end - entry, end}}});
     }
@@ -1054,6 +1162,14 @@ template <int Index> void dress(Work &w) {
             billboard(w, lift(foot, land.at(foot) - .02F), nb.brand, nb.tag, rgb(nb.bg),
                       rgb(nb.stripe), rgb(nb.ink), steel, 1.04F, .46F, .26F, uv_yaw + pi / 2, true,
                       nb.theme);
+            // Colored neon/advertising spill onto passing vehicles near each night billboard.
+            s.dynamic_lighting.extra.push_back({.position = lift(foot, land.at(foot) + .55F),
+                                                .color = rgb(nb.stripe),
+                                                .intensity = 1.45F,
+                                                .range = 3.8F,
+                                                .affects_ground = false,
+                                                .affects_vehicles = true,
+                                                .tag = "billboard_neon"});
             placed_boards.push_back(foot);
         }
     }

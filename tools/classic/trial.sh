@@ -80,7 +80,11 @@ while true; do
     fi
     printf '\nCircuit %s  /  Stallion  /  %d %s\n' "$previous" "$laps" "$( (( laps == 1 )) && echo lap || echo laps )"
     printf 'Arrow keys or WASD to drive. R to restart. Esc to return to the picker.\n'
-    "$viewer" --dat "$dat" --exe "$exe" --size 960 720 --drive --time-trial --time-trial-laps "$laps" \
+    extra_args=()
+    if (( 10#$previous >= 6 )); then
+        extra_args+=(--graphics native,wide,filter)
+    fi
+    "$viewer" --dat "$dat" --exe "$exe" --size 960 720 "${extra_args[@]}" --drive --time-trial --time-trial-laps "$laps" \
         --model 7 --variant 2 --track-id "classic$previous" --course-file "$course" >/dev/null
     choice=
 done

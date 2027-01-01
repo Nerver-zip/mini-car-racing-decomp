@@ -186,8 +186,9 @@ OriginalDrive::make_options(OriginalVehicleDriveContext &original_context) {
         drive_options.review_playback_inputs =
             load_review_inputs_file(*viewer.options.review_inputs_path);
         drive_options.review_start_sim_tick = viewer.options.review_start_sim_tick;
-        drive_options.review_playback_stop_ticks =
-            viewer.options.review_stop_ticks.value_or(0U);
+    }
+    if (viewer.options.review_stop_ticks) {
+        drive_options.review_playback_stop_ticks = *viewer.options.review_stop_ticks;
     }
     // Garage Ram-Booster becomes the local vehicle's collision source flag.
     // Only the car-to-car routine reads it; the solo loop never calls it.

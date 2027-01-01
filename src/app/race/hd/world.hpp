@@ -4,11 +4,13 @@
 #include "race/scene/drive.hpp"
 
 #include "mcr/hd/art_store.hpp"
+#include "mcr/hd/lighting.hpp"
 
 #include <array>
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <map>
 #include <optional>
 #include <vector>
 
@@ -63,10 +65,19 @@ class RaceWorld {
     [[nodiscard]] std::optional<std::int32_t> depth_of(const Position &p) const;
     [[nodiscard]] Position body_of(const simulation::OriginalVehicleState &state) const;
 
+    struct LampVisual {
+        std::array<hd::Point, 2> head_at{}, tail_at{}; // on the drawn car
+        std::array<Position, 2> head_pos{}, head_dir{};
+        std::array<float, 3> head_color{1.0F, 0.94F, 0.82F};
+        float head_intensity{1.0F};
+        bool braking{};
+        hd::Layer layer{};
+    };
     struct Car {
         CarModel model;
         std::optional<std::array<hd::Point, 4>> shadow;
         hd::Layer layer{};
+        std::optional<LampVisual> lamps;
     };
     [[nodiscard]] std::optional<Car> prepare(const LoadedVehicle &vehicle,
                                              const simulation::OriginalVehicleState &state,
@@ -74,6 +85,14 @@ class RaceWorld {
                                              const Position &anchor);
     [[nodiscard]] bool hidden(const Model &model) const;
     void draw_arrow(const Model *subject);
+    void setup_lighting(const hd::Painter::View &view, bool destroyed, std::size_t row);
+    [[nodiscard]] const hd::VehicleLightRig *rig_of(const LoadedVehicle &vehicle);
+    [[nodiscard]] std::optional<LampVisual> lamps_of(const LoadedVehicle &vehicle,
+                                                     const CarPose &pose, bool braking);
+    void add_vehicle_lights(const LoadedVehicle &vehicle,
+                            const simulation::OriginalVehicleState &state, const Position &anchor,
+                            int priority, std::vector<hd::DynamicLightInput> &out);
+    void draw_lamp_visual(const LampVisual &visual);
 
     void sprite(const Effect &effect);
     void shadow(const std::array<hd::Point, 4> &corners, hd::Layer layer);
@@ -108,6 +127,12 @@ class RaceWorld {
     std::array<std::optional<DestructionRenderMesh>, 7> projectiles_; // by weapon
     std::deque<Skid> skids_;
     std::uint32_t skid_random_{0x2545F491U};
+    std::optional<hd::TrackLighting> lighting_;
+    std::map<std::size_t, hd::VehicleLightRig> rigs_; // by the car's DAT resource
+    hd::Image gbuf_geom_, gbuf_albedo_;
+    std::array<float, 4> gbuf_rect_{};
+    float gbuf_z_min_{-1.5F}, gbuf_z_max_{3.0F};
+    bool has_gbuf_{};
 
     // Only while draw() runs.
     const Shot *shot_{};

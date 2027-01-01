@@ -395,6 +395,10 @@ if(MCR_BUILD_VIEWER)
   mcr_unit_test(app/native_race_hud mcr_native_race_app)
   target_include_directories(mcr_native_race_hud_tests PRIVATE src/app)
 
+  # Normals of wreck parts and the place of a car's lamps.
+  mcr_unit_test(app/race_models mcr_native_race_app)
+  target_include_directories(mcr_race_models_tests PRIVATE src/app)
+
   add_executable(mcr_native_renderer_smoke_tests
     tests/render/native_renderer_smoke_test.cpp)
   target_link_libraries(mcr_native_renderer_smoke_tests
@@ -417,6 +421,9 @@ if(MCR_BUILD_VIEWER)
   add_executable(mcr_hd_painter_shade_tests tests/hd/painter_shade_test.cpp)
   target_link_libraries(mcr_hd_painter_shade_tests PRIVATE mcr_hd_renderer SDL3::SDL3)
   mcr_enable_warnings(mcr_hd_painter_shade_tests)
+  add_executable(mcr_hd_painter_lighting_tests tests/hd/painter_lighting_test.cpp)
+  target_link_libraries(mcr_hd_painter_lighting_tests PRIVATE mcr_hd_renderer SDL3::SDL3)
+  mcr_enable_warnings(mcr_hd_painter_lighting_tests)
   find_program(MCR_XVFB_RUN xvfb-run)
   if(MCR_XVFB_RUN)
     function(mcr_xvfb_test name target)
@@ -438,6 +445,7 @@ if(MCR_BUILD_VIEWER)
     mcr_xvfb_test(hd-gpu-network mcr_hd_gpu_network_tests)
     mcr_xvfb_test(hd-tape-player mcr_hd_tape_player_tests)
     mcr_xvfb_test(hd-painter-shade mcr_hd_painter_shade_tests)
+    mcr_xvfb_test(hd-painter-lighting mcr_hd_painter_lighting_tests)
   else()
     message(WARNING "xvfb-run not found; native renderer smoke tests will not be registered")
   endif()
@@ -489,6 +497,7 @@ foreach(case IN ITEMS qualification rewards moon flight progress input session r
   add_test(NAME championship-${case} COMMAND mcr_championship_${case}_tests)
 endforeach()
 # The Experimental League, with a small package of its own.
+mcr_unit_test(hd/lighting mcr_hd_art)
 mcr_unit_test(app/experimental_league mcr_race_session mcr_tour_package)
 # The parts of the Track Studio that know the course format. No track is built.
 mcr_unit_test(tools/track_studio mcr_hd_art mcr_vehicle_render_data mcr_vehicle_simulation Threads::Threads)
