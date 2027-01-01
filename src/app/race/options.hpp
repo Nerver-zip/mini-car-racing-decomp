@@ -57,6 +57,7 @@ struct Options {
     // Original weapon IDs of the player's car in that race; empty for an unarmed car.
     std::vector<std::uint8_t> versus_weapons;
     std::optional<std::uint8_t> versus_rear;
+    bool versus_nitro{};
     std::vector<simulation::RouteSeam> seams; // of that course
     std::string track_id;
     std::string track_name;

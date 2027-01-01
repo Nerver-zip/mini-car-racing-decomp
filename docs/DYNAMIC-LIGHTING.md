@@ -272,6 +272,8 @@ Place `<course_stem>.lighting.json` next to any `.course` file (or pass `--light
   the highest garage level. The model must be able to carry them. The keys are left Ctrl, left
   Shift and Caps Lock for the front weapons and left Alt for the rear one. As in every circuit
   race, weapons load when the car first crosses the start line.
+- `--versus-nitro`: gives the player's car Nitro in such a race, if the model can carry it.
+  Space uses it.
 
 ## After Dark circuit adaptations
 

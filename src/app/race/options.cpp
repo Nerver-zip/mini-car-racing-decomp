@@ -86,7 +86,7 @@ void print_usage(std::ostream &out, const char *executable) {
         << " [--graphics native,wide,textures,filter] [--art-cache DIR --art RECIPE/SCALE]\n"
         << " [--lighting PATH | --no-lighting] [--lighting-quality low|medium|high]\n"
         << " [--versus-cpu 1-7] [--versus-seed N] [--versus-weapons ID[,ID[,ID]]]"
-        << " [--versus-rear ID]\n"
+        << " [--versus-rear ID] [--versus-nitro]\n"
         << "Displays the decoded original course raster with an original DAT vehicle.\n"
         << "Default reference: A1 resource 0, vehicle row 2 variant 8 (DAT 261).\n"
         << "Mode-1 vehicles default to the captured A1 matrix projection; exact vertex replay is "
@@ -207,12 +207,13 @@ void validate_options(const Options &options) {
     if (options.drive_diagnostic_trace_path && options.drive_diagnostic_trace_path->empty()) {
         throw std::runtime_error("--drive-diagnostic-trace requires a non-empty path");
     }
-    if (!options.versus_weapons.empty() || options.versus_rear) {
+    if (!options.versus_weapons.empty() || options.versus_rear || options.versus_nitro) {
+        const std::string words = "--versus-weapons, --versus-rear and --versus-nitro ";
         if (options.versus_cpu_count == 0U || !options.drive_mode)
-            throw std::runtime_error("--versus-weapons and --versus-rear require --versus-cpu");
+            throw std::runtime_error(words + "require --versus-cpu");
         const auto model = options.initial_model;
         if (model >= vehicle_catalog::equipment.size())
-            throw std::runtime_error("--versus-weapons and --versus-rear need a model from 0 to 7");
+            throw std::runtime_error(words + "need a model from 0 to 7");
         const auto carries = [&](std::size_t category, std::uint8_t id) {
             return vehicle_catalog::equipment[model][category][id] == '1';
         };
@@ -228,6 +229,8 @@ void validate_options(const Options &options) {
         if (options.versus_rear && !carries(1U, *options.versus_rear))
             throw std::runtime_error("--versus-rear: " + car + " cannot carry rear weapon " +
                                      std::to_string(*options.versus_rear));
+        if (options.versus_nitro && !carries(2U, garage_nitro_cell))
+            throw std::runtime_error("--versus-nitro: " + car + " cannot carry Nitro");
     }
     for (const auto &capture : options.drive_captures) {
         if (capture.path.empty()) {
@@ -454,6 +457,8 @@ Options frontend_options(const RaceLaunch &race, const GameFiles &files) {
             options.versus_weapons = read_weapons(take("--versus-weapons"));
         } else if (arg == "--versus-rear") {
             options.versus_rear = read_weapon(take("--versus-rear"), "--versus-rear", 5U);
+        } else if (arg == "--versus-nitro") {
+            options.versus_nitro = true;
         } else if (arg == "--course-file") {
             options.course_file = take("--course-file");
             options.initial_course = experimental_course_base;
