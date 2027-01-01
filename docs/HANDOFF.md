@@ -11,6 +11,18 @@ tags:
 
 # Project handoff
 
+**Weapon and explosion lights** are on `feat/weapon-lighting`
+([Draft PR #66](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/66)), stacked on
+#65 below. On the night circuits, shots, hits, mines, car explosions and nitro light the road, the
+walls and the cars ([`effect_lights.cpp`](../src/app/race/hd/effect_lights.cpp), described in
+[DYNAMIC-LIGHTING.md](DYNAMIC-LIGHTING.md#weapon-and-explosion-lights)). A car explosion burns as
+long as its fireball and walls stop it. The race simulation, Classic, daytime courses and
+`--no-lighting` are unchanged: race logs and pictures are identical to #65. The menus offer these
+circuits for Time Trial only, so players do not see weapon lights yet. Until the owner decides on
+Versus at night, try them with `--versus-cpu`, `--versus-weapons` and `--versus-rear`. Open: draw
+times on a graphics card and on Windows, and weapon lights on low quality with a full grid, where
+the lamps of the cars take every place.
+
 **Dynamic nighttime lighting and vehicle headlights** are on `feat/dynamic-night-lighting`
 ([Draft PR #65](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/65)), stacked on
 `feat/classic-circuits` ([Draft PR #62](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/62)).
