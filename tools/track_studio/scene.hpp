@@ -54,6 +54,9 @@ struct Material {
     std::function<bool(V p, V t)> hole; // true where the surface is missing
     bool glass{}; // light passes on its way to other things
     bool ghost{}; // casts no shadow at all, for painted lines
+    // A pole or a wire. The height map for the headlights leaves it out: there it would
+    // stand as a wall on everything that it covers in the picture.
+    bool thin{};
 };
 
 struct Light {

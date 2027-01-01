@@ -3,6 +3,7 @@
 // and a car stands on both of its roads and is hidden below the bridge.
 #include "check.hpp"
 #include "large.hpp"
+#include "render.hpp"
 #include "screen.hpp"
 #include "tracer.hpp"
 
@@ -55,6 +56,29 @@ void rays() {
     const auto down = tracer.first({{0, 0, 5}, {0, 0, -1}}, 0, 100);
     check(down.any() && near(down.distance, 4), "a ray meets the top of a box");
     check(!tracer.blocked({{3, 0, 5}, {0, 0, -1}}, 0, 100), "a ray passes beside it");
+}
+
+// The height map of the headlights looks past a pole, not past a wall.
+void thin_things() {
+    Scene scene;
+    const int ground = scene.add(V{.5F, .5F, .5F}), pole = scene.add(V{.2F, .2F, .2F}),
+              wall = scene.add(V{.7F, .7F, .7F});
+    scene.material(pole).thin = true;
+    scene.mesh.use(ground).box(Frame{}, {-4, -4, -1}, {4, 4, 0});
+    scene.mesh.use(pole).box(Frame{}, {-1, -1, 0}, {0, 0, 1});
+    scene.mesh.use(wall).box(Frame{}, {1, 1, 0}, {2, 2, 1});
+    Tracer tracer(scene.mesh);
+    tracer.set_special(std::vector<std::uint8_t>(scene.mesh.triangles.size(), 1));
+    const auto down = [&](float x, float y) {
+        return behind_thin(scene, tracer, {{x, y, 5}, {0, 0, -1}});
+    };
+    check(near(tracer.first({{-.5F, -.5F, 5}, {0, 0, -1}}, 0, 100).distance, 4),
+          "the picture shows the pole");
+    check(near(down(-.5F, -.5F).place.z, 0) && near(down(-.5F, -.5F).depth, 5) &&
+              down(-.5F, -.5F).normal.z > .9F,
+          "the ground counts behind a pole");
+    check(near(down(1.5F, 1.5F).place.z, 1), "a wall still counts");
+    check(down(9, 9).depth > 1e8F, "nothing counts beside the scene");
 }
 
 // Scenery on a road is found; paint, a low kerb and what stands beside are not.
@@ -480,6 +504,7 @@ void eight() {
 int main() {
     paths();
     rays();
+    thin_things();
     clear_roads();
     grades();
     yard();

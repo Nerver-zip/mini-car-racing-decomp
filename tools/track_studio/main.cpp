@@ -112,7 +112,7 @@ Tracer trace(const Scene &scene) {
     std::vector<std::uint8_t> special(scene.mesh.triangles.size());
     for (std::size_t i = 0; i < special.size(); ++i) {
         const auto &m = scene.materials.at(scene.mesh.triangles[i].material);
-        special[i] = m.glass || m.ghost || m.hole;
+        special[i] = m.glass || m.ghost || m.hole || m.thin;
     }
     tracer.set_special(std::move(special));
     return tracer;
@@ -300,6 +300,32 @@ class Turn {
 #endif
 };
 
+// Puts the shape behind poles and wires into the surfaces of the picture. They keep their
+// own colour, so that a pole in the light does not vanish.
+void look_behind_thin(const Ready &r, const Tracer &tracer, Picture &raw) {
+    const auto &materials = r.work.scene.materials;
+    if (std::none_of(materials.begin(), materials.end(), [](const auto &m) { return m.thin; }))
+        return;
+    parallel(raw.height, [&](int y) {
+        for (int x = 0; x < raw.width; ++x) {
+            const auto i = raw.at(x, y);
+            if (raw.depth[i] >= 1e8F) continue;
+            // `material` is that of one ray, so the edge of a pole shows only beside it.
+            bool thin = false;
+            for (int ny = std::max(0, y - 1); ny <= std::min(raw.height - 1, y + 1); ++ny)
+                for (int nx = std::max(0, x - 1); nx <= std::min(raw.width - 1, x + 1); ++nx)
+                    thin = thin || (raw.depth[raw.at(nx, ny)] < 1e8F &&
+                                    materials[raw.material[raw.at(nx, ny)]].thin);
+            if (!thin) continue;
+            const auto s = behind_thin(
+                r.work.scene, tracer,
+                r.camera.ray({static_cast<float>(x) + .5F, static_cast<float>(y) + .5F}));
+            if (s.depth >= 1e8F) continue;
+            raw.place[i] = s.place, raw.normal[i] = s.normal, raw.depth[i] = s.depth;
+        }
+    });
+}
+
 // Export a 1/2-resolution 3D surface G-buffer (octahedral normal, 16-bit Z, sRGB albedo, spec)
 // and a .lighting.json sidecar from a Track Studio night scene with zero extra ray tracing.
 void export_dynamic_lighting(const Entry &entry, const Ready &r, const Picture &raw,
@@ -471,13 +497,14 @@ void build(const Entry &entry, const std::filesystem::path &dir, int samples) {
     RenderSettings settings;
     settings.samples = samples;
     settings.wanted = [&](int x, int y) { return r.coverage.at(x, y); };
-    const auto raw = render(r.work.scene, tracer, r.camera, width, height, settings);
+    auto raw = render(r.work.scene, tracer, r.camera, width, height, settings);
     const auto picture = develop(r.work.scene, raw);
     const auto cover = find_cover(r.work.scene, tracer, r.work.track, r.camera, r.coverage);
     const auto course = write_course({r.work.track, r.camera, r.coverage, picture, cover,
                                       r.work.lamps, r.work.shadow_color, r.work.detail});
     const auto stem = dir / entry.id;
     save(stem.string() + ".course", course);
+    look_behind_thin(r, tracer, raw);
     export_dynamic_lighting(entry, r, raw, stem);
     const auto view = overview(r, tracer, 1024, 512, std::max(8, samples));
     write_ppm(stem.string() + ".ppm", view);

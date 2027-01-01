@@ -29,6 +29,34 @@ V in_cone(V axis, float size, P2 r) {
     return unit(f.z + f.x * (std::cos(phi) * s) + f.y * (std::sin(phi) * s));
 }
 
+Hit resolve(const Scene &scene, const Ray &ray, const Strike &s, int &material_index) {
+    const auto &t = scene.mesh.triangles[s.triangle];
+    const auto &a = scene.mesh.vertices[t.a], &b = scene.mesh.vertices[t.b],
+               &c = scene.mesh.vertices[t.c];
+    const float w = 1.F - s.u - s.v;
+    Hit hit;
+    hit.p = ray.o + ray.d * s.distance;
+    hit.g = unit(cross(b.p - a.p, c.p - a.p));
+    hit.n = unit(a.n * w + b.n * s.u + c.n * s.v);
+    hit.t = a.t * w + b.t * s.u + c.t * s.v;
+    hit.view = -ray.d;
+    if (dot(hit.g, ray.d) > 0) hit.g = -hit.g;
+    if (dot(hit.n, hit.g) < 0) hit.n = -hit.n;
+    hit.object = t.object;
+    material_index = t.material;
+    return hit;
+}
+
+bool hole(const Scene &scene, std::uint32_t triangle, float u, float v) {
+    const auto &t = scene.mesh.triangles[triangle];
+    const auto &m = scene.materials[t.material];
+    if (!m.hole) return false;
+    const auto &a = scene.mesh.vertices[t.a], &b = scene.mesh.vertices[t.b],
+               &c = scene.mesh.vertices[t.c];
+    const float w = 1.F - u - v;
+    return m.hole(a.p * w + b.p * u + c.p * v, a.t * w + b.t * u + c.t * v);
+}
+
 class Shader {
   public:
     Shader(const Scene &scene, const Tracer &tracer) : scene_(scene), tracer_(tracer) {
@@ -60,21 +88,7 @@ class Shader {
     };
 
     [[nodiscard]] Hit resolve(const Ray &ray, const Strike &s, int &material_index) const {
-        const auto &t = scene_.mesh.triangles[s.triangle];
-        const auto &a = scene_.mesh.vertices[t.a], &b = scene_.mesh.vertices[t.b],
-                   &c = scene_.mesh.vertices[t.c];
-        const float w = 1.F - s.u - s.v;
-        Hit hit;
-        hit.p = ray.o + ray.d * s.distance;
-        hit.g = unit(cross(b.p - a.p, c.p - a.p));
-        hit.n = unit(a.n * w + b.n * s.u + c.n * s.v);
-        hit.t = a.t * w + b.t * s.u + c.t * s.v;
-        hit.view = -ray.d;
-        if (dot(hit.g, ray.d) > 0) hit.g = -hit.g;
-        if (dot(hit.n, hit.g) < 0) hit.n = -hit.n;
-        hit.object = t.object;
-        material_index = t.material;
-        return hit;
+        return studio::resolve(scene_, ray, s, material_index);
     }
 
     // One eye ray. Reflections and glass follow up to `depth` surfaces.
@@ -132,13 +146,7 @@ class Shader {
         return scene_.materials[scene_.mesh.triangles[t].material];
     }
     [[nodiscard]] bool hole(std::uint32_t triangle, float u, float v) const {
-        const auto &m = material(triangle);
-        if (!m.hole) return false;
-        const auto &t = scene_.mesh.triangles[triangle];
-        const auto &a = scene_.mesh.vertices[t.a], &b = scene_.mesh.vertices[t.b],
-                   &c = scene_.mesh.vertices[t.c];
-        const float w = 1.F - u - v;
-        return m.hole(a.p * w + b.p * u + c.p * v, a.t * w + b.t * u + c.t * v);
+        return studio::hole(scene_, triangle, u, v);
     }
 
     [[nodiscard]] V direct(const Hit &hit, const Look &look, P2 r, bool shine) const {
@@ -259,6 +267,20 @@ void calm(std::vector<V> &light, const Picture &p, const std::vector<V> &place) 
 }
 
 } // namespace
+
+Solid behind_thin(const Scene &scene, const Tracer &tracer, const Ray &ray) {
+    const Tracer::Accept solid = [&scene](std::uint32_t t, float u, float v) {
+        return !scene.materials[scene.mesh.triangles[t].material].thin && !hole(scene, t, u, v);
+    };
+    const auto s = tracer.first(ray, 0.F, 1e9F, &solid);
+    if (!s.any()) return {};
+    int m = 0;
+    const Hit hit = resolve(scene, ray, s, m);
+    Look look;
+    look.n = hit.n;
+    scene.materials[static_cast<std::size_t>(m)].paint(hit, look);
+    return {hit.p, look.n, s.distance};
+}
 
 Picture render(const Scene &scene, const Tracer &tracer, const Camera &camera, int width,
                int height, const RenderSettings &settings) {
