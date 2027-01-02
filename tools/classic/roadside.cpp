@@ -12,7 +12,7 @@ int lit(Work &w, int color, float strength) {
     return w.scene.add(glowing(rgb(color), strength, rgb(color) * .15F));
 }
 
-void grid_marks(Work &w, int rail, int pale, int dark, int post) {
+void grid_marks(Work &w, int rail, int pale, int dark, int post, bool thin_arch) {
     auto &t = w.track;
     const auto &road = t.route();
     auto &m = w.mesh();
@@ -21,6 +21,7 @@ void grid_marks(Work &w, int rail, int pale, int dark, int post) {
     // Pure E/W roads show an overhead arch edge-on; use a camera-facing truss tower there.
     const bool end_on = std::abs(to_uv(start.way).x) > .92F;
     const int timing = checker(w);
+    w.scene.materials.at(static_cast<std::size_t>(timing)).thin = thin_arch;
     if (!end_on) {
         // Proper illuminated start gantry arch over E/W and diagonal grids.
         start_gantry(

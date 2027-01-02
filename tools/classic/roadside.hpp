@@ -12,7 +12,7 @@ namespace studio::classic {
 int lit(Work &w, int color, float strength);
 // The start line, the places of the cars, and the lamps of the countdown on an arch. A
 // road that runs along the view would show an arch edge on and gets a mast instead.
-void grid_marks(Work &w, int rail, int pale, int dark, int post);
+void grid_marks(Work &w, int rail, int pale, int dark, int post, bool thin_arch = false);
 // Whether a whole rectangle stays clear of every road and hides none behind it.
 bool footprint_clear(const Land &land, const Frame &f, float hx, float hy, float top_z,
                      float margin);
