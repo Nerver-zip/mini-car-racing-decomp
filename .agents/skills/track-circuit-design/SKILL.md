@@ -78,6 +78,12 @@ Reject and redesign any candidate circuit that fails **any** of these checks:
   that no other one has (spiral, rollers, humps over the road, three steps, a braid), and check in the
   driving data that it shows, as flights, speed or time. Ten plans with one radius and one silhouette
   play alike, whatever their scenery.
+- **Measure plainness:** `python3 tools/elements/pace.py 0-34 <course files>` races the same computer
+  drivers on the league courses and on yours. Below the tenth percentile of slow-downs or changes of
+  direction a circuit is plain. On roads of `1.1` and more a smaller radius hardly helps, as drivers cut
+  a single corner: add an S (two corners `2.5`–`4` units apart) or a hairpin.
+- **Long jumps need a falling road to land on:** trace where the cars touch down and let the slope reach
+  behind that place. `.17` after the lip of Scorpion Rift took a third of its bounces.
 - **References for championship circuits are league courses `0`–`34` only.** Fun Mode arenas (`41`–`51`)
   have other goals.
 - **Grid for twelve:** new roads get three rows of four places and `1.25` or more at the line, although

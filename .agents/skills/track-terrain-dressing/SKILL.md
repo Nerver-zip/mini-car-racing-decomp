@@ -166,6 +166,11 @@ Explore the full natural and architectural vocabulary the original game uses:
     stone walls, wooden fences, or taller scenery.
 - On bridges, use thin/open railings so cars on the upper deck do not trigger
   `vanishes above` in `overpasses`.
+- **Change the edge along the lap**, as the original does: concrete with a kerb, low
+  walls with posts, field stones, open railings on bridges and above deep ground.
+  One kind of barrier for a whole lap makes a circuit look cheap. In
+  `tools/elements`, `guard_roads` sets railings where the ground falls off, and
+  takes a list of stretches for stones.
 
 ## 3. Lighting, Shadows & Coverage Bounds
 

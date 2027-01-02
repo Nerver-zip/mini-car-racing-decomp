@@ -15,16 +15,24 @@ tags:
 which the next three chapters describe. Nothing of it is released yet.
 
 **Glacial and volcanic circuits** are on `feat/glacial-volcanic-circuits`, in a Draft against `dev`
-([PR #69](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/69)). Ten circuits for two leagues of a new championship: 01–05 on snow and 06–10 on volcanic ground,
-six of them at night. They follow the league courses of the original and add no rule. Until the
-championship exists they are played as solo Time Trials. Their sources are in [`tools/elements`](../tools/elements/course.hpp) and the guide is
+([PR #69](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/69)). Ten circuits for two
+leagues of a new championship: 01–05 on snow and 06–10 on volcanic ground, six of them at night.
+They follow the league courses of the original and add no rule. Until the championship exists they
+are played as solo Time Trials. Their sources are in
+[`tools/elements`](../tools/elements/course.hpp) and the guide is
 [GLACIAL-VOLCANIC-CIRCUITS.md](GLACIAL-VOLCANIC-CIRCUITS.md). Build them with the targets
 `glacial-trials` and `volcanic-trials`, start them with
 [`tools/elements/trial.sh`](../tools/elements/trial.sh), and check them with `glacial-trials-check`
-and `volcanic-trials-check`. The game itself changes in one place: `--versus-nitro` gives the player
-Nitro in a race against the CPU, for tests. Open: the owner has not driven the circuits yet, the
-championship and its menus are still to be made, the start has room for twelve cars while the game
-starts eight, and Windows is untested.
+and `volcanic-trials-check`. [`tools/elements/pace.py`](../tools/elements/pace.py) compares their
+pace with the league courses. The game itself changes in one place: `--versus-nitro` gives the
+player Nitro in a race against the CPU, for tests. Open:
+
+- Nobody has driven the circuits by hand. That is the next step, and it is the owner's.
+- The brief asked for a review score of 8.5. Two blind reviews gave the ten a mean of 6.1 and 6.6,
+  and the league courses of the original 5.8 and 6.2. The owner decides whether the target stays.
+- On 05 the three fastest cars land past the end of the slope and hop once more.
+- The championship and its menus are still to be made. The start has room for twelve cars while the
+  game starts eight. Windows is untested.
 
 **Weapon and explosion lights** are in `dev`
 ([PR #67](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/67)). On the night circuits, shots, hits, mines, car explosions and nitro light the road, the

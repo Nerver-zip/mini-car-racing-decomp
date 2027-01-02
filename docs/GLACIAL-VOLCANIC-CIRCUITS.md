@@ -37,16 +37,16 @@ each circuit. Rendering takes some minutes for each one; `MCR_ELEMENTS_SAMPLES` 
 
 | | Circuit | Time | Difficulty | Laps | Race, fastest to slowest car | Longest flight |
 | --- | --- | --- | --- | --- | --- | --- |
-| 01 | Firn Meadow | day | 1 | 2 | 38.3 to 57.2 s, 40.2 to 59.5 s by the other way | 0.6 s |
+| 01 | Firn Meadow | day | 1 | 2 | 39.8 to 58.6 s, 41.6 to 60.9 s by the other way | 0.6 s |
 | 02 | Serac Steps | day | 2 | 2 | 48.5 to 66.2 s | 0.5 s |
-| 03 | Whiteout Coil | night | 3 | 2 | 51.8 to 73.0 s, 52.8 to 74.6 s by the other way | 0.5 s |
-| 04 | Frostgate Pass | night | 4 | 1 | 28.5 to 39.5 s | 0.6 s |
-| 05 | Humpback Gorge | night | 5 | 2 | 65.1 to 93.0 s | 1.1 s |
-| 06 | Cinder Drop | day | 1 | 2 | 41.4 to 58.6 s | 0.8 s |
-| 07 | Devil's Kettle | dusk | 2 | 2 | 39.8 to 56.0 s, 37.7 to 52.7 s by the other way | 0.9 s |
-| 08 | Anvil Ridge | night | 3 | 2 | 53.1 to 74.4 s | 0.7 s |
-| 09 | Obsidian Braid | night | 4 | 2 | 44.1 to 58.9 s, 44.8 to 60.4 s by the other way | 0.6 s |
-| 10 | Scorpion Rift | night | 5 | 1 | 35.2 to 50.2 s | 0.8 s |
+| 03 | Whiteout Coil | night | 3 | 2 | 53.2 to 74.3 s, 54.3 to 75.9 s by the other way | 0.5 s |
+| 04 | Frostgate Pass | night | 4 | 1 | 28.9 to 41.6 s | 0.6 s |
+| 05 | Humpback Gorge | night | 5 | 2 | 66.2 to 94.1 s | 1.1 s |
+| 06 | Cinder Drop | day | 1 | 2 | 45.3 to 63.8 s | 0.8 s |
+| 07 | Devil's Kettle | dusk | 2 | 2 | 41.2 to 57.4 s, 39.0 to 54.1 s by the other way | 0.9 s |
+| 08 | Anvil Ridge | night | 3 | 2 | 57.5 to 78.2 s | 0.6 s |
+| 09 | Obsidian Braid | night | 4 | 2 | 44.6 to 59.5 s, 45.3 to 61.0 s by the other way | 0.6 s |
+| 10 | Scorpion Rift | night | 5 | 1 | 37.5 to 51.8 s | 0.8 s |
 
 Times are from the driving test, for the whole race, with engine and tires at level 2, as in Time
 Trial. The longest flight is that of the fastest car.
@@ -56,17 +56,17 @@ spread over many courses.
 
 ### Glacial
 
-**01 Firn Meadow.** Long sweepers that swing both ways round two lakes, a steel suspension bridge and
-one drop. At the far end the road parts: the inner way is shorter and has two ice traps, the outer
-one is clear and has boosters.
+**01 Firn Meadow.** Long sweepers round two lakes, each one after a tight corner that wants the brakes,
+a steel suspension bridge and one drop. At the far end the road parts: the inner way is shorter and has
+two ice traps, the outer one is clear and has boosters.
 
 **02 Serac Steps.** The road climbs a cliff in three steps, turns under ribs of concrete, and comes
 down the other side with a drop between every pair of bends. Each drop ends just before the next bend
 begins, so the brakes matter in the air already.
 
-**03 Whiteout Coil.** A square spiral at night. The road winds inwards, drops a level and leaves below
-the bridge that it came in on, through a covered gallery. The way back is a narrow ribbon between
-banks of rough snow. Halfway round the spiral a loop leads past two ice traps.
+**03 Whiteout Coil.** A square spiral at night. Its corners get tighter as the road winds inwards. It
+drops a level and leaves below the bridge that it came in on, through a covered gallery. The way back is
+a narrow ribbon between banks of rough snow. Halfway round the spiral a loop leads past two ice traps.
 
 **04 Frostgate Pass.** One lap over a mountain pass: the road climbs through three levels, each above
 the last, between walls of black rock. Then one long straight plunges back below all three bridges.
@@ -77,24 +77,27 @@ each is a hump that throws the cars. The fastest car is in the air for a second 
 ### Volcanic
 
 **06 Cinder Drop.** A long boosted bridge over a stream of lava, then a lip and one big drop onto a
-wide road that forgives a bad landing. After that it is broad, fast bends.
+wide road that forgives a bad landing. Broad, fast bends on one side of the bridge, and on the other
+one a tight S above a lava pool.
 
 **07 Devil's Kettle.** Late in the day, round a crater. A bridge cuts across the lava lake: it saves one
 second a lap and has three magma traps. On the far side boosters lead over a table top.
 
 **08 Anvil Ridge.** Two loops joined by a ridge. On the way down the ridge the road rolls like a wave,
-and a fast car hops from crest to crest.
+and a fast car hops from crest to crest. Then boosters lead through concrete ribs to the horn of the
+anvil, a hairpin with an S behind it: brake early, or burn on the outside.
 
 **09 Obsidian Braid.** Two strands of road twisted round each other: a slalom on the upper strand, a
 drop, and the same slalom back below it. The strands cross four times, with lava in every eye. A loop
 near the end leads round two magma traps.
 
-**10 Scorpion Rift.** One lap on a net of bridges. It dives below two of them, climbs to the top deck,
-and leaps with boosters from there over the lava in the rift.
+**10 Scorpion Rift.** One lap on a net of bridges. It dives below two of them through two S-bends,
+climbs to the top deck, turns through a last tight S up there, and leaps with boosters over the lava in
+the rift. The road on the other side falls away like the car does, which takes the landing.
 
 ### Two players to twelve
 
-The roads are as wide as those of the After Dark circuits: 1.06 to 1.36 units, where the original has
+The roads are as wide as those of the After Dark circuits: 1.06 to 1.32 units, where the original has
 1.00 on average. The start has room for twelve cars, in three rows of four, and `mcr_elements` refuses
 a circuit where one of these places is not on the road. The game itself starts at most eight cars
 today, and the `.course` file holds eight places. A race of twelve is therefore untested.
@@ -134,9 +137,39 @@ Counted in the local `datfile.dat` (SHA-256 `0ee5d9ef…`), league courses 0 to 
   red brick (32), concrete ribs (15, 23) and a covered gallery (23). Volcanic courses have nearly black
   ground with thin glowing strokes, lava in bowls, dead trees, stone walls, green boards, a suspension
   bridge (27) and ribs (30).
+- **Edges:** the barrier changes along a lap. Concrete with a kerb, a low wall with posts, walls of
+  field stones, and open railings on bridges and above deep ground follow each other. So they do here:
+  railings where the ground falls off, stones where a circuit asks for them.
 
 The ten circuits use the same records and the same rules, and only these pieces. All pictures are
 rendered from code in this repository. Nothing was copied from the original's own pictures.
+
+### How they drive, next to the original
+
+`tools/elements/pace.py` lets the same seven computer drivers race on any circuits and measures the
+rhythm. A driver slows down by a fifth, or the road changes its direction, so many times in a minute:
+
+| | Slows down | Changes of direction | Longest dull stretch | Mean speed |
+| --- | --- | --- | --- | --- |
+| League courses 0 to 34, middle 80 % | 7.4 to 12.7 | 11.5 to 19.9 | 2.6 to 5.9 s | 2.0 to 2.3 |
+| Their median | 10.1 | 14.1 | 4.4 s | 2.1 |
+| 01 | 7.9 | 17.8 | 3.4 s | 2.1 |
+| 02 | 10.8 | 15.0 | 3.3 s | 2.1 |
+| 03 | 8.2 | 15.7 | 4.1 s | 2.2 |
+| 04 | 9.0 | 15.7 | 5.8 s | 2.4 |
+| 05 | 9.5 | 14.1 | 3.8 s | 2.2 |
+| 06 | 8.0 | 14.7 | 2.8 s | 2.2 |
+| 07 | 9.2 | 12.2 | 4.1 s | 2.4 |
+| 08 | 8.1 | 12.9 | 4.3 s | 2.3 |
+| 09 | 8.1 | 20.3 | 2.5 s | 2.2 |
+| 10 | 9.1 | 16.9 | 4.9 s | 2.2 |
+
+The first layouts of 01, 06, 08 and 10 slowed drivers less often than nine out of ten league courses:
+they were plain. All ten now lie inside the range of the league courses on all four numbers, and
+inside its middle 80 % on the first two, except that 09 changes direction a little more often. Smaller
+radii alone hardly helped, because a wide road lets a driver cut a single corner. S-bends and hairpins
+did. The numbers describe computer drivers. Whether a circuit is fun is for people to say, and nobody
+has driven these by hand yet.
 
 ## Health on volcanic ground
 
@@ -169,6 +202,7 @@ is bright enough to drive.
 | `tools/elements/matter.*` | How snow, rock, ice, scorched ground and lava look |
 | `tools/elements/site.*` | Day and night, paving, walls, bridges, ribs, gallery, signs, lamps, posters, small things |
 | `tools/elements/trial.sh`, `check.cmake` | The selector, and the limits of the driving check |
+| `tools/elements/pace.py` | The rhythm of a race, next to the league courses |
 
 `mcr_elements` takes the same commands as `mcr_track_studio` (see
 [the check list](TRACK-STUDIO.md#check-list)), with names such as `glacial03`.
