@@ -1028,6 +1028,10 @@ V paint_ad_graphic(AdTheme theme, P2 uv, V bg, V accent, V ink, float aspect) {
 } // namespace
 
 void sponsor_hoarding(Work &work, const Line3 &line, float height, float panel_len, bool glow) {
+    sponsor_hoarding(work, std::span(&line, 1), height, panel_len, glow);
+}
+void sponsor_hoarding(Work &work, std::span<const Line3> lines, float height, float panel_len,
+                      bool glow) {
     struct Ad {
         const char *name;
         int bg, stripe, ink;
@@ -1065,7 +1069,7 @@ void sponsor_hoarding(Work &work, const Line3 &line, float height, float panel_l
     }
     const V to_cam = -Camera::direction();
     int idx = 0;
-    line_up(
+    for (const Line3 &line : lines) line_up(
         line, panel_len, .04F,
         [&](const Frame &f, float len) {
             const std::size_t slot = static_cast<std::size_t>(idx++) % ads.size();
@@ -1293,7 +1297,26 @@ void chevrons(Mesh &mesh, const Road &road, float s, float side, int material, f
     }
 }
 
-void paint_records(Work &work) {
+namespace {
+// A splash with points around it: how the original marks its traps. The texture
+// runs from 0 in the middle to 1 at the points.
+void splash(Mesh &mesh, const Frame &f, float size, std::uint32_t seed, int points = 11) {
+    const auto corner = [&](int i) {
+        const int k = i % (2 * points);
+        const float a = pi * (static_cast<float>(k) + .5F * hash(k, 1, 2, seed)) /
+                        static_cast<float>(points);
+        const float far = k % 2 ? .62F + .14F * hash(k, 3, 4, seed) : .86F + .24F * hash(k, 5, 6, seed);
+        return V{std::cos(a) * size * far, std::sin(a) * size * far, .004F};
+    };
+    for (int i = 0; i < 2 * points; ++i) {
+        const std::array<V, 3> place{f.at({0, 0, .004F}), f.at(corner(i)), f.at(corner(i + 1))};
+        const std::array<V, 3> texture{V{0, 0, 0}, V{1, 0, 0}, V{1, 0, 0}};
+        mesh.flat(place, texture);
+    }
+}
+} // namespace
+
+void paint_records(Work &work, bool splashes) {
     Mesh &mesh = work.mesh();
     const int green = work.scene.add(painted_line(rgb(0x28e060), .1F, .55F));
     const int red = work.scene.add(painted_line(rgb(0xff3020), .1F, .55F));
@@ -1302,8 +1325,34 @@ void paint_records(Work &work) {
         l.glow = hsv(fract(h.t.x * 3 + fbm(h.p * 9.F, 2)), .6F, .12F) * .4F;
     });
     const int glue = work.scene.add(gloss(rgb(0xd9b93a), .06F, .8F));
-    const int water = work.scene.add(gloss(rgb(0x3a6f8f), .25F, .8F));
-    for (const int m : {green, red, oil, glue, water}) work.scene.material(m).ghost = true;
+    const int magma = work.scene.add([](const Hit &h, Look &l) {
+        // Plain bright red, as the original paints it, with a little of the heat below.
+        const float heat = smooth(.50F, .74F, fbm(h.p.x * 17.F, h.p.y * 17.F, 3, 71));
+        l.color = mix(V{.60F, .010F, .012F}, V{.85F, .16F, .01F}, .55F * heat), l.shine = .3F;
+        l.glow = mix(V{.34F, .004F, .004F}, V{.95F, .17F, .01F}, .55F * heat);
+    });
+    const int ice = work.scene.add([](const Hit &h, Look &l) {
+        // Blue, crossed by white scratches.
+        const float across = fbm(h.p.x * 9.F + h.p.y * 5.F, h.p.y * 34.F, 3, 73),
+                    along = fbm(h.p.x * 34.F, h.p.y * 9.F - h.p.x * 5.F, 3, 74);
+        const float pale = clamp01(smooth(.50F, .64F, across) + smooth(.52F, .66F, along));
+        l.color = mix(V{.070F, .135F, .62F}, V{.56F, .66F, .95F}, .85F * pale);
+        l.mirror = .10F, l.rough = .05F, l.shine = .8F, l.shine_size = 70;
+    });
+    const auto rimmed = [&](V color, V rim, float shine) {
+        return work.scene.add([=](const Hit &h, Look &l) {
+            const float worn = fbm(h.p.x * 21.F, h.p.y * 21.F, 3, 75);
+            // A pale edge, and the shadow under it.
+            const float edge = smooth(.66F, .74F, h.t.x);
+            l.color = color * (.88F + .24F * worn) + rim * edge;
+            l.color = l.color * (1 - .96F * smooth(.84F, .90F, h.t.x));
+            l.shine = shine, l.shine_size = 40;
+        });
+    };
+    const int oil_splash = rimmed({.004F, .005F, .007F}, {.030F, .033F, .038F}, .4F),
+              glue_splash = rimmed(rgb(0xd2a650), {.16F, .15F, .12F}, .25F);
+    for (const int m : {green, red, oil, glue, magma, ice, oil_splash, glue_splash})
+        work.scene.material(m).ghost = true;
     for (const auto &r : work.track.records) {
         const float yaw = std::atan2(r.way.y, r.way.x);
         const Frame f = Frame{r.p}.turned(yaw).pitched(std::atan(r.way.z));
@@ -1317,8 +1366,17 @@ void paint_records(Work &work) {
                 mesh.flat({at(0, -.075F), at(.045F, -.075F), at(.105F, 0), at(.06F, 0)});
                 mesh.flat({at(.06F, 0), at(.105F, 0), at(.045F, .075F), at(0, .075F)});
             }
+        } else if (r.thing == Thing::ice || r.thing == Thing::magma) {
+            const bool cold = r.thing == Thing::ice;
+            const int seed = static_cast<int>(r.p.x * 100 + r.p.y * 37);
+            splash(mesh.use(cold ? ice : magma), f, cold ? .20F : .15F,
+                   static_cast<std::uint32_t>(seed));
+        } else if (splashes) {
+            const int seed = static_cast<int>(r.p.x * 100 + r.p.y * 37);
+            splash(mesh.use(r.thing == Thing::glue ? glue_splash : oil_splash), f, .14F,
+                   static_cast<std::uint32_t>(seed), 7);
         } else {
-            mesh.use(r.thing == Thing::glue ? glue : r.thing == Thing::water ? water : oil);
+            mesh.use(r.thing == Thing::glue ? glue : oil);
             std::vector<V> corners;
             const int seed = static_cast<int>(r.p.x * 100 + r.p.y * 37);
             for (int i = 0; i < 22; ++i) {
@@ -1526,7 +1584,7 @@ void mark(Work &work, const Road &road, int post, const Marks &look) {
           .skip = look.skip,
           .rise = look.rise});
     guide(work, road,
-          {.arrow = paint,
+          {.arrow = look.arrow ? road_paint(work.scene, *look.arrow, look.wear, look.glow) : paint,
            .board = look.boards ? chevron_board(work, look.board, look.stripes) : -1,
            .post = post,
            .sharp = look.sharp,

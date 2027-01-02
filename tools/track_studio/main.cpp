@@ -811,6 +811,12 @@ int run(int argc, char **argv) {
                         static_cast<double>(crest_at.x), static_cast<double>(crest_at.y),
                         static_cast<double>(steep), static_cast<double>(steep_at.x),
                         static_cast<double>(steep_at.y), static_cast<double>(lean));
+            if (const auto near = closest_flyby(r.work.track, road); near.gap < .35F)
+                std::printf("  %s: a car at speed %.1f flies %.2f from another road at %.1f %.1f\n",
+                            road.name.c_str(), static_cast<double>(near.speed),
+                            static_cast<double>(near.gap),
+                            static_cast<double>(to_uv(flat(near.car)).x),
+                            static_cast<double>(to_uv(flat(near.car)).y));
         }
         // A bend tighter than half the road folds its inner edge; a climbing
         // one becomes a ramp that throws the cars into the air.
@@ -837,6 +843,8 @@ int run(int argc, char **argv) {
     const Tracer tracer = trace(r.work.scene);
     if (command == "obstacles") {
         for (const auto &line : obstacles(r.work.track, r.work.scene, tracer))
+            std::printf("%s: %s\n", argv[2], line.c_str());
+        for (const auto &line : hidden_stretches(r.work.track, r.work.scene, tracer))
             std::printf("%s: %s\n", argv[2], line.c_str());
         return 0;
     }

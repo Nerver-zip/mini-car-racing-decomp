@@ -60,6 +60,8 @@ build/release/mcr_track_studio obstacles <track>
 
 Must produce **zero lines**. Any hit means solid scenery pokes through or
 overhangs a drivable lane (or road paint forgot `road_paint()` / `on_road()`).
+A line `hides a car for N units` means that the ground of a higher road covers a
+lower one for about a second: lengthen the bridge, move it, or move the drop.
 
 ### Stage C — Course Build, Read-Back & Overpass Layers (`build` + `overpasses`)
 
@@ -94,6 +96,11 @@ Inspect stdout **and** `/tmp/audit_out/<track>.drive.json` for every car
   occlusion on an open straight or right after the start line (`FB-0028`).
 - **Wild recovery (`wild_recovered`):** `2/2` per car per branch — zero
   `STUCK` spots, zero respawn-wreck loops.
+- **Health (`health`):** the least share of its health that a car had on the
+  clean run. Below `.8` something on the racing line hurts. These drivers plan
+  ahead, so also race with `MCR_QA_AUTOPILOT=1 --versus-cpu 1` and
+  `MCR_QA_VERSUS_LOG=1` and read `hp`: the autopilot never brakes, like many
+  beginners. Losses of 10 are hits against a wall, steps of 2 are hot ground.
 
 If auditing against a human live-review session (`FB-NNNN`), also replay the
 recorded drive headlessly:
@@ -131,6 +138,11 @@ their way. A Studio course brings no CPU links: the game chooses the next
 checkpoint piece from the distance left, and jumps leave a hole there. CPU cars
 once turned round at the first jump and stayed, on five of ten circuits, while
 `drive` was clean.
+
+Race them with weapons too (`--versus-weapons 7,4 --versus-nitro`), with several
+values of `--versus-seed`. A car that stands still for more than 3 s names a
+place that `drive` cannot find. On league courses of the original no CPU car
+stood longer than 2 s in six such races.
 
 Define `look` from
 [NIGHT-LIGHTING.md](../track-terrain-dressing/references/NIGHT-LIGHTING.md#checks),

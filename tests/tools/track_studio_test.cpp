@@ -102,6 +102,21 @@ void clear_roads() {
     check(found({3, -.2F, .5F}, {4, .2F, .8F}) == 0, "a bridge above the road is fine");
 }
 
+void hidden_roads() {
+    Track track;
+    track.road("way", Path::corners({{0, 0, 0, 1, 1}, {8, 0, 0, 1, 1}}, false));
+    // A wall between the road and the viewer, who looks from the lower side of the picture.
+    const auto found = [&](float from, float to) {
+        Scene scene;
+        const int material = scene.add(V{1, 1, 1});
+        scene.mesh.use(material).box(Frame{}, {from, -1.2F, 0}, {to, -1.F, 3});
+        const Tracer tracer(scene.mesh);
+        return hidden_stretches(track, scene, tracer).size();
+    };
+    check(found(1, 6) == 1, "a long wall that hides the road is found");
+    check(found(3, 3.8F) == 0, "a short one may hide it");
+}
+
 // How much sharper than a plane a road falls away anywhere: what lifts a car.
 float sharpest_crest(const Path &path) {
     float crest = 0;
@@ -191,6 +206,59 @@ void lines() {
             firm &= !track.floors(flat(mix(line.a, line.b, t))).empty();
     check(firm && track.lines.size() > 20, "every line lies on road that a car can go on from");
     check(track.flight(road, leap) && !track.flight(road, track.start), "a jump is no fault");
+}
+
+// Opponents drive to the next line only if it is no farther away than the distance left tells.
+// Beside a shorter main road that distance shrinks, so the lines of a long way stand closer.
+void lines_on_a_long_branch() {
+    Track track;
+    track.extent = 10;
+    const auto path = Path::corners(
+        {{-6, -4, 0, 1, 1.5F}, {6, -4, 0, 1, 1.5F}, {6, 4, 0, 1, 1.5F}, {-6, 4, 0, 1, 1.5F}}, true);
+    track.road("loop", path);
+    track.road("way round", Path::corners({{4, 4, 0, 1, 1},
+                                           {2.8F, 6.5F, 0, 1, 1},
+                                           {-2.8F, 6.5F, 0, 1, 1},
+                                           {-4, 4, 0, 1, 1}},
+                                          false));
+    track.branches.push_back({1, path.where({4, 4}), path.where({-4, 4})});
+    track.start = path.where({0, -4});
+    track.checkpoints = {path.where({6, 0}), path.where({-6, 0})};
+    track.fall = [](P2) { return -2.F; };
+    track.build();
+    std::vector<std::pair<float, V>> way;
+    for (const auto &line : track.lines)
+        if (const V middle = (line.a + line.b) * .5F; middle.y > 5) way.push_back({line.left, middle});
+    std::sort(way.begin(), way.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
+    bool reached = way.size() > 8;
+    for (std::size_t i = 1; i < way.size(); ++i)
+        reached &= length(way[i].second - way[i - 1].second) <=
+                   (way[i - 1].first - way[i].first) * 1.05F + .1F;
+    check(reached, "opponents find the next line of a long way round");
+}
+
+// A car that jumps just before a bridge flies into it. One that jumps early passes below.
+void flybys() {
+    const auto gap = [](float bridge) {
+        Track track;
+        track.extent = 20;
+        track.road("loop", Path::corners({{-16, -4, 2, 1, 1.5F},
+                                          {-6, -4, 2, 1, 2},
+                                          {0, -4, 0, 1, 1},
+                                          {16, -4, 0, 1, 1.5F},
+                                          {16, 8, 0, 1, 1.5F},
+                                          {-16, 8, 2, 1, 1.5F}},
+                                         true));
+        auto &over = track.road("bridge", Path::corners({{bridge, -8, 2, 1, 0}, {bridge, 0, 2, 1, 0}},
+                                                        false));
+        over.level.set(0, over.path.length(), 1);
+        track.start = track.route().path.where({8, -4});
+        track.fall = [](P2) { return -2.F; };
+        track.build();
+        return closest_flyby(track, track.route()).gap;
+    };
+    check(gap(-4) < .2F, "a jump close to a bridge ends on top of it");
+    check(gap(3) > .5F, "a jump far from a bridge passes below it");
 }
 
 // The small map as the game blends it: how much of each pixel is white.
@@ -506,9 +574,12 @@ int main() {
     rays();
     thin_things();
     clear_roads();
+    hidden_roads();
+    lines_on_a_long_branch();
     grades();
     yard();
     lines();
+    flybys();
     strips();
     eight();
     if (!failures) std::cout << "track studio tests passed\n";

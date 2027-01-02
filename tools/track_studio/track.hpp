@@ -171,7 +171,9 @@ struct Line {
     int kind{}, checkpoint{};
     float left{}; // route that remains
 };
-enum class Thing { oil = 0, glue = 1, water = 2, booster = 3, brake = 4, mine = 5 };
+// The records of the original game. Its volcanic courses use `magma` (20 damage) and its snow
+// courses `ice` (the car spins), and no other course has either.
+enum class Thing { oil = 0, glue = 1, magma = 2, booster = 3, brake = 4, ice = 5 };
 struct Record {
     Thing thing{};
     V p, way;
