@@ -8,9 +8,9 @@ namespace {
 
 Course plan() {
     Course c({turn(11.75F, -7.28F, 4.1F, 1.3F), turn(11.75F, 5.83F, 5.02F, 1.18F),
-              turn(2.63F, 5.83F, 1.71F, 1.18F), turn(2.63F, 1.15F, 1.71F, 1.18F),
-              turn(-4.66F, 1.15F, 1.71F, 1.18F), turn(-4.66F, 8.68F, 2.05F, 1.18F),
-              turn(-9.22F, 8.68F, 2.17F, 1.18F), turn(-9.22F, -7.28F, 3.19F, 1.34F)});
+              turn(2.63F, 5.83F, .9F, 1.18F), turn(2.63F, 1.15F, .85F, 1.18F),
+              turn(-4.66F, 1.15F, .9F, 1.18F), turn(-4.66F, 8.68F, 1.1F, 1.18F),
+              turn(-9.22F, 8.68F, 2.17F, 1.18F), turn(-9.22F, -7.28F, 3.19F, 1.32F)});
     c.decks(0.5F, {{3.5F, 0}, {7.52F, 0.5F}}, {{6.45F, 0.45F, 0.2F, 0.22F, 0.13F}});
     return c;
 }
@@ -63,8 +63,8 @@ void dress(Work &w) {
     ground.scorch(w, {.heat = .60F, .glow = .30F, .seed = 420}, .55F);
     const auto &land = ground.land();
     pave_roads(w, volcanic_road());
-    volcanic_guards(w, land);
     const Course c = plan();
+    volcanic_guards(w, land, {{c.at(2.2F), c.at(2.8F)}, {c.at(6.55F), c.at(6.9F)}});
     ribs(w, t.route(), c.at(6.66F), c.at(6.84F), s.add(concrete({.48F, .44F, .39F}, .4F)));
 
     Plot plot(t, land);

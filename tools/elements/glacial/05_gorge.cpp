@@ -11,11 +11,11 @@ namespace {
 
 Course plan() {
     Course c({turn(-6.1F, -11.26F, 1.9F, 1.24F), turn(-6.1F, 11.14F, 1.9F, 1.1F),
-              turn(-0.06F, 11.14F, 2.13F, 1.1F), turn(-0.06F, 0.17F, 1.68F, 1.1F),
-              turn(11.82F, 0.17F, 1.9F, 1.1F), turn(11.82F, 5.54F, 1.9F, 1.1F),
-              turn(-11.26F, 5.54F, 2.91F, 1.1F), turn(-11.26F, -3.64F, 2.13F, 1.1F),
+              turn(-0.06F, 11.14F, 2.13F, 1.1F), turn(-0.06F, 0.17F, 1.05F, 1.1F),
+              turn(11.82F, 0.17F, 1.2F, 1.1F), turn(11.82F, 5.54F, 1.9F, 1.1F),
+              turn(-11.26F, 5.54F, 2.91F, 1.1F), turn(-11.26F, -3.64F, 1.2F, 1.1F),
               turn(-2.52F, -3.64F, 3.36F, 1.1F), turn(1.06F, -6.1F, 3.36F, 1.1F),
-              turn(5.99F, -6.1F, 1.79F, 1.1F), turn(5.99F, -11.26F, 1.9F, 1.3F)});
+              turn(5.99F, -6.1F, 1.05F, 1.1F), turn(5.99F, -11.26F, 1.9F, 1.3F)});
     c.decks(0, {}, {{0.34F, 0.68F, 1.1F}, {0.76F, 0.68F, 1.1F}, {2.49F, 0.68F, 1.1F}});
     return c;
 }
@@ -83,7 +83,7 @@ void dress(Work &w) {
     std::vector<std::function<int(V)>> walls;
     for (const float at : {.335F, .755F, 2.49F})
         walls.push_back(viaduct(w, land, road, c.at(at) - 1.F, c.at(at) + 1.F, c.at(at), 2.F));
-    snowy_guards(w, land, true, [&](V p) {
+    snowy_guards(w, land, true, {{c.at(6.3F), c.at(6.7F)}}, [&](V p) {
         return std::ranges::any_of(walls, [&](const auto &wall) { return wall(p) != 0; }) ? 1 : 0;
     });
 

@@ -7,10 +7,10 @@ namespace studio::elements {
 namespace {
 
 Course plan() {
-    Course c({turn(-10.08F, -3.94F, 2.91F, 1.32F), turn(-10.08F, 11.74F, 3.58F, 1.32F),
-              turn(-0.68F, 11.74F, 3.58F, 1.24F), turn(-0.68F, 4.01F, 2.46F, 1.24F),
+    Course c({turn(-10.08F, -3.94F, 2.91F, 1.32F), turn(-10.08F, 11.74F, 1.35F, 1.32F),
+              turn(-0.68F, 11.74F, 3.58F, 1.24F), turn(-0.68F, 4.01F, 1.1F, 1.24F),
               turn(10.08F, 4.01F, 3.02F, 1.24F), turn(10.08F, -7.19F, 3.36F, 1.24F),
-              turn(0.67F, -7.19F, 3.36F, 1.24F), turn(-2.58F, -3.94F, 3.36F, 1.24F)});
+              turn(0.67F, -7.19F, 3.36F, 1.24F), turn(-2.58F, -3.94F, 1.6F, 1.24F)});
     c.decks(0, {{0.72F, 0.72F}, {3.47F, 0, Bend::drop}});
     return c;
 }
@@ -67,8 +67,8 @@ void dress(Work &w) {
     ground.snow(w, .6F);
     const auto &land = ground.land();
     pave_roads(w, snowy_road(.6F));
-    snowy_guards(w, land, false);
     const Course c = plan();
+    snowy_guards(w, land, false, {{c.at(2.35F), c.at(2.9F)}, {c.at(5.3F), c.at(5.75F)}});
     const int orange = s.add(gloss(rgb(0xb4491f), .05F));
     suspend(w, t.route(), c.at(7.55F) - 1.25F, c.at(7.55F) + 1.25F, orange);
 

@@ -49,7 +49,7 @@ void daylight(Work &w, const Day &d) {
 }
 
 void nightfall(Work &w, const Night &n) {
-    constexpr float brighter = 3.F, camera = 1.25F;
+    constexpr float brighter = 4.2F, camera = 1.25F, seen = .42F;
     auto &s = w.scene;
     sun(s, n.azimuth, n.height, n.moon * brighter, n.zenith * brighter, n.horizon * brighter,
         .020F);
@@ -57,8 +57,8 @@ void nightfall(Work &w, const Night &n) {
     s.bounce_scale = n.bounce, s.bloom = n.bloom, s.bloom_from = n.bloom_from * camera;
     auto &d = s.dynamic_lighting;
     d.enabled = d.headlights = true;
-    d.ground_exposure = 1.F / (brighter * camera);
-    d.ambient = n.ambient, d.shade_ambient = n.shade, d.sky_color = n.sky;
+    d.ground_exposure = seen;
+    d.ambient = n.ambient * 1.2F, d.shade_ambient = n.shade * 1.3F, d.sky_color = n.sky * 1.2F;
     d.vehicle_exposure = n.vehicles, d.ground_dynamic_scale = n.ground;
     d.specular_strength = n.shine, d.headlight_scale = n.headlights;
     d.env_vehicle_scale = n.lamps_on_cars;
@@ -75,11 +75,12 @@ void repairs(float x, float y, Look &l) {
     struct Kind {
         float pitch, share, along, along_more, across, across_more, spread;
     };
-    // Squares, long strips along the lanes, and strips from side to side.
-    constexpr std::array<Kind, 4> kinds{{{.74F, .62F, .07F, .16F, .045F, .09F, .36F},
+    // Squares, long strips along the lanes, short ones across, and some from side to side.
+    constexpr std::array<Kind, 5> kinds{{{.74F, .62F, .07F, .16F, .045F, .09F, .36F},
                                          {1.9F, .70F, .40F, .50F, .026F, .030F, .34F},
                                          {1.30F, .60F, .18F, .30F, .030F, .030F, .30F},
-                                         {1.15F, .60F, .026F, .034F, .18F, .26F, .20F}}};
+                                         {1.15F, .60F, .026F, .034F, .18F, .26F, .20F},
+                                         {2.90F, .62F, .050F, .060F, .90F, .0F, .0F}}};
     for (std::size_t k = 0; k < kinds.size(); ++k) {
         const Kind &a = kinds[k];
         const auto seed = static_cast<std::uint32_t>(240 + k);
@@ -95,10 +96,10 @@ void repairs(float x, float y, Look &l) {
         const float in = std::min(half - std::abs(x - middle + lean * (y - at)),
                                   wide - std::abs(y - at - lean * (x - middle)));
         if (in > 0)
-            l.color *= in < .0095F ? .30F : .76F + .10F * hash(cell, 6, 0, seed);
+            l.color *= in < .0095F ? .30F : .60F + .22F * hash(cell, 6, 0, seed);
     }
     const float old = smooth(.55F, .68F, fbm(x * .55F, y * .9F, 3, 244));
-    l.color *= 1 - .36F * old * smooth(.44F, .58F, fbm(x * 5.F, y * 8.F, 4, 245));
+    l.color *= 1 - .46F * old * smooth(.44F, .58F, fbm(x * 5.F, y * 8.F, 4, 245));
 }
 
 } // namespace
@@ -150,7 +151,7 @@ void pave_roads(Work &w, const Pavement &look) {
             // The lighting of the game damps the grain of level ground, but not that of a climb,
             // where a headlight would turn it into blotches.
             const float level = smooth(.955F, .992F, h.n.z);
-            bump(l, h.p, .009F, .0045F * (.15F + .85F * level),
+            bump(l, h.p, .009F, look.grain * .0045F * (.15F + .85F * level),
                  [](V q) { return noise(q.x * 50.F, q.y * 50.F, 13); });
         });
         // A side road ends flush with the main road: a slab end would cast a shadow there.
@@ -358,6 +359,55 @@ bool on_bridge(const Track &track, V place) {
     return bridge;
 }
 
+namespace {
+
+// Whether a place on a barrier of the main road belongs to one of these stretches.
+bool among(const Track &track, V place, const std::vector<Span> &spans) {
+    const Road &road = track.route();
+    const float around = road.path.length();
+    const auto near = road.path.nearest(flat(place), 2.F, &place.z);
+    if (length(road.path.at(near.s).p - place) > 1.6F)
+        return false;
+    return std::ranges::any_of(spans, [&](const Span &one) {
+        const float in = near.s - one.from;
+        return in - around * std::floor(in / around) < one.to - one.from;
+    });
+}
+
+// The ground falls off behind this place.
+bool above_deep_ground(const Track &track, const Land &land, V place) {
+    float best = 1e9F;
+    P2 away;
+    for (const Road &road : track.roads) {
+        const V mid = road.path.at(road.path.nearest(flat(place), 2.F, &place.z).s).p;
+        if (const float d = length(mid - place); d < best)
+            best = d, away = flat(place) - flat(mid);
+    }
+    return place.z - land.at(flat(place) + unit(away) * 1.3F) > .50F;
+}
+
+// Stretches shorter than this take the kind of the one before them.
+std::vector<std::pair<int, Line3>> long_parts(const Line3 &line, float least,
+                                              const std::function<int(V)> &kind) {
+    std::vector<std::pair<int, Line3>> parts;
+    for (auto &part : parts_of(line, kind)) {
+        float run = 0;
+        for (std::size_t i = 1; i < part.second.points.size(); ++i)
+            run += length(part.second.points[i] - part.second.points[i - 1]);
+        const bool joins = !parts.empty() && part.first <= 0 && parts.back().first <= 0 &&
+                           (run < least || parts.back().first == part.first);
+        if (!joins) {
+            parts.push_back(std::move(part));
+            continue;
+        }
+        auto &points = parts.back().second.points;
+        points.insert(points.end(), part.second.points.begin() + 1, part.second.points.end());
+    }
+    return parts;
+}
+
+} // namespace
+
 std::vector<std::pair<int, Line3>> guard_roads(Work &w, const Land &land, const Guards &k) {
     auto &m = w.mesh();
     std::vector<std::pair<int, Line3>> own;
@@ -365,10 +415,14 @@ std::vector<std::pair<int, Line3>> guard_roads(Work &w, const Land &land, const 
     const int railing = slim(w, k.railing);
     constexpr float high = .078F, low = .052F;
     for (const auto &wall : classic::wall_lines(w.track))
-        for (auto &[kind, line] : parts_of(wall, [&](V p) {
+        for (auto &[kind, line] : long_parts(wall, 1.3F, [&](V p) {
                  if (const int mine = k.own ? k.own(p) : 0)
                      return mine;
-                 return on_bridge(w.track, p) ? -1 : before_road(w.track, p) ? -2 : -3;
+                 if (!k.stone.empty() && among(w.track, p, k.stone))
+                     return -4;
+                 if (on_bridge(w.track, p) || above_deep_ground(w.track, land, p))
+                     return -1;
+                 return before_road(w.track, p) ? -2 : -3;
              })) {
             if (line.points.size() < 2)
                 continue;
@@ -392,6 +446,10 @@ std::vector<std::pair<int, Line3>> guard_roads(Work &w, const Land &land, const 
                     m.use(railing).rod(f.at({0, 0, .02F}), f.at({0, 0, top}),
                                        k.bars ? .0045F : .0065F, 4);
                 });
+            } else if (kind == -4) {
+                kerb(m.use(k.low), line, k.low, .05F, .02F);
+                const bool front = before_road(w.track, line.points[line.points.size() / 2]);
+                stone_wall(m, line, k.stones, w.random, front ? .05F : .078F, .064F);
             } else if (kind == -2) {
                 curb_wall(w, line, k.low, low, low);
                 every(line, .36F, [&](const Frame &f, int) {
@@ -435,25 +493,30 @@ std::vector<std::pair<int, Line3>> guard_roads(Work &w, const Land &land, const 
     return own;
 }
 
-std::vector<std::pair<int, Line3>> volcanic_guards(Work &w, const Land &land,
-                                                   std::function<int(V)> own) {
+std::vector<std::pair<int, Line3>>
+volcanic_guards(Work &w, const Land &land, std::vector<Span> stone, std::function<int(V)> own) {
     auto &s = w.scene;
     return guard_roads(w, land,
                        {.wall = s.add(concrete({.46F, .42F, .37F}, .4F)),
                         .low = s.add(concrete({.20F, .115F, .095F}, .4F)),
                         .railing = s.add(metal(rgb(0x7d8186), .12F, .45F)),
+                        .stones = s.add(rock({.30F, .27F, .24F}, {.07F, .06F, .055F}, 2.2F)),
+                        .stone = std::move(stone),
                         .own = std::move(own)});
 }
 std::vector<std::pair<int, Line3>> snowy_guards(Work &w, const Land &land, bool night,
+                                                std::vector<Span> stone,
                                                 std::function<int(V)> own) {
     auto &s = w.scene;
     return guard_roads(w, land,
                        {.wall = s.add(concrete({.33F, .33F, .36F}, .4F)),
                         .low = s.add(concrete({.16F, .165F, .25F}, .35F)),
                         .railing = s.add(metal(rgb(0x4a5670), .12F, .45F)),
+                        .stones = s.add(rock({.27F, .28F, .32F}, {.07F, .075F, .095F}, 2.2F)),
                         .boards = true,
                         .bars = true,
                         .glow = night,
+                        .stone = std::move(stone),
                         .own = std::move(own)});
 }
 
@@ -531,10 +594,11 @@ void gallery(Work &w, const Road &road, float from, float to, int concrete, V li
     ribs(w, road, from, to, concrete);
     auto &m = w.mesh();
     const int shell = slim(w, w.scene.add([](const Hit &h, Look &l) {
-        // Sheets of steel with a wave every hand's breadth, pale with age.
+        // Sheets of steel with a wave every hand's breadth. They are dark, because the headlights
+        // of a whole field meet on them and would turn a pale roof white.
         const float wave = std::sin(h.t.y * 2 * pi / .085F),
                     old = fbm(h.t.x * 2.2F, h.t.y * 1.1F, 4, 271);
-        l.color = V{.46F, .44F, .34F} * ((.84F + .16F * wave) * (.74F + .46F * old));
+        l.color = V{.15F, .155F, .15F} * ((.84F + .16F * wave) * (.74F + .46F * old));
         l.shine = .12F;
     }));
     m.use(shell);

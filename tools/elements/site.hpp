@@ -54,6 +54,7 @@ struct Pavement {
     Paint apron;              // rough ground beside the road
     V deck{.38F, .40F, .43F}; // of bridges
     float deck_thick{.11F}, pier_step{2.2F}, pier_depth{1.9F};
+    float grain{1.F}; // of the asphalt in the light of the cars
 };
 void pave_roads(Work &w, const Pavement &look);
 // As on the volcanic and on the snow courses of the original. `light` dims the snow at night.
@@ -88,17 +89,22 @@ bool before_road(const Track &track, V place);
 void curb_wall(Work &w, const Line3 &line, int concrete, float height, float front_height);
 // The barriers of the original along every road: a concrete wall on the far side, with boards of
 // sponsors on it in the snow; a low one with posts behind it towards the viewer; open railings on
-// bridges. `own` is not 0 where a circuit builds its own barrier. Those lines come back with it.
+// bridges and above deep ground. `stone` are the stretches of the main road that have walls of
+// field stones. `own` is not 0 where a circuit builds its own barrier. Those lines come back with
+// it.
 struct Guards {
-    int wall{}, low{}, railing{};
+    int wall{}, low{}, railing{}, stones{};
     bool boards{}, bars{}; // `bars` stand upright in the railings
     bool glow{};           // lamps light the boards
+    std::vector<Span> stone{};
     std::function<int(V place)> own{};
 };
 std::vector<std::pair<int, Line3>> guard_roads(Work &w, const Land &land, const Guards &look);
 std::vector<std::pair<int, Line3>> volcanic_guards(Work &w, const Land &land,
+                                                   std::vector<Span> stone = {},
                                                    std::function<int(V)> own = {});
 std::vector<std::pair<int, Line3>> snowy_guards(Work &w, const Land &land, bool night,
+                                                std::vector<Span> stone = {},
                                                 std::function<int(V)> own = {});
 // Whether a place on a barrier belongs to a bridge.
 bool on_bridge(const Track &track, V place);

@@ -7,13 +7,14 @@ namespace studio::elements {
 namespace {
 
 Course plan() {
-    Course c({turn(2.19F, 3.25F, 1.9F, 1.26F), turn(-8.57F, 3.25F, 2.46F, 1.26F),
-              turn(-8.57F, -7.27F, 2.46F, 1.26F), turn(-3.64F, -7.27F, 2.46F, 1.26F),
-              turn(-3.64F, 7.73F, 2.46F, 1.32F), turn(10.30F, 7.73F, 2.69F, 1.36F),
-              turn(10.30F, -3.91F, 3.02F, 1.36F), turn(2.19F, -3.91F, 2.58F, 1.26F)});
+    Course c({turn(2.19F, 3.25F, 1.15F, 1.26F), turn(-8.57F, 3.25F, 1.3F, 1.26F),
+              turn(-8.57F, -2.2F, 1.F, 1.2F), turn(-11.4F, -2.2F, 1.2F, 1.2F),
+              turn(-11.4F, -7.27F, 1.4F, 1.26F), turn(-3.64F, -7.27F, 2.46F, 1.26F),
+              turn(-3.64F, 7.73F, 2.46F, 1.32F), turn(10.30F, 7.73F, 2.69F, 1.32F),
+              turn(10.30F, -3.91F, 3.02F, 1.32F), turn(2.19F, -3.91F, 1.5F, 1.26F)});
     // Over a lip behind the bridge, and far down.
-    c.decks(0, {{1.5F, 0.80F}},
-            {{.at = 4.30F, .high = .30F, .top = .1F, .up = .28F, .down = .30F, .below = .80F}});
+    c.decks(0, {{4.5F, 0.80F}},
+            {{.at = 6.30F, .high = .30F, .top = .1F, .up = .28F, .down = .30F, .below = .80F}});
     return c;
 }
 
@@ -22,14 +23,13 @@ void layout(Work &w) {
     t.theme = 9, t.extent = 18, t.laps = 2;
     t.fall = [](P2) { return -1.2F; };
     const Course c = plan();
-    auto &road = circuit(w, "cinder", c, 5.45F);
-    bridge(road, c, 3.60F, 3.3F);
-    t.boosters(road, c.at(3.40F), 0, 3);
-    verge(road, c, 2.5F, .60F, 3.8F), verge(road, c, 5, .62F, 3.0F),
-        verge(road, c, 6.5F, .50F, 3.4F);
+    auto &road = circuit(w, "cinder", c, 7.45F);
+    bridge(road, c, 5.60F, 3.3F);
+    t.boosters(road, c.at(5.40F), 0, 3);
+    verge(road, c, 4, .60F, 3.0F), verge(road, c, 7, .62F, 3.0F), verge(road, c, 8.5F, .50F, 3.4F);
     verge(road, c, 1, .42F, 2.4F);
-    t.thing(road, Thing::magma, c.at(2.5F), .30F), t.thing(road, Thing::magma, c.at(.34F), -.30F);
-    checkpoints(t, c, {7, .3F, 1.25F, 2.5F, 3.9F, 5});
+    t.thing(road, Thing::magma, c.at(3.5F), .28F), t.thing(road, Thing::magma, c.at(.34F), -.30F);
+    checkpoints(t, c, {9, .3F, 1.25F, 3.5F, 5.9F, 7});
 }
 
 void dress(Work &w) {
@@ -56,10 +56,10 @@ void dress(Work &w) {
     ground.scorch(w, {.heat = .55F, .glow = .30F, .seed = 410}, .55F);
     const auto &land = ground.land();
     pave_roads(w, volcanic_road());
-    volcanic_guards(w, land);
     const Course c = plan();
+    volcanic_guards(w, land, {{c.at(.25F), c.at(.62F)}, {c.at(7.25F), c.at(7.65F)}});
     const int orange = s.add(gloss(rgb(0xb4491f), .05F));
-    suspend(w, t.route(), c.at(3.37F), c.at(3.57F), orange);
+    suspend(w, t.route(), c.at(5.37F), c.at(5.57F), orange);
 
     Plot plot(t, land);
     volcanic_signs(w, land);

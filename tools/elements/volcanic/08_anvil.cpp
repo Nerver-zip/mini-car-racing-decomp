@@ -7,12 +7,13 @@ namespace studio::elements {
 namespace {
 
 Course plan() {
-    Course c({turn(-4.53F, -3.86F, 2.46F, 1.28F), turn(-0.05F, 0.62F, 2.46F, 1.14F),
-              turn(11.6F, 0.62F, 2.13F, 1.14F), turn(11.6F, 5.55F, 2.13F, 1.14F),
-              turn(4.43F, 5.55F, 2.13F, 1.14F), turn(4.43F, -3.64F, 1.34F, 1.14F),
-              turn(9.81F, -3.64F, 2.13F, 1.14F), turn(9.81F, -8.34F, 2.13F, 1.24F),
-              turn(-6.54F, -8.34F, 1.9F, 1.24F), turn(-6.54F, 5.32F, 3.25F, 1.14F),
-              turn(-13.49F, 5.32F, 3.25F, 1.14F), turn(-13.49F, -3.86F, 2.46F, 1.32F)});
+    Course c({turn(-4.53F, -3.86F, 2.46F, 1.18F), turn(-0.05F, 0.62F, 1.3F, 1.14F),
+              turn(11.6F, 0.62F, 1.1F, 1.14F), turn(11.6F, 5.55F, 1.5F, 1.14F),
+              turn(4.43F, 5.55F, 1.1F, 1.14F), turn(4.43F, -3.64F, 1.34F, 1.14F),
+              turn(9.81F, -3.64F, 1.15F, 1.14F), turn(9.81F, -8.34F, 2.13F, 1.24F),
+              turn(-6.54F, -8.34F, 1.9F, 1.24F), turn(-6.54F, 6.8F, 1.15F, 1.14F),
+              turn(-9.7F, 6.8F, 1.1F, 1.14F), turn(-9.7F, 2.6F, 1.F, 1.14F),
+              turn(-13.49F, 2.6F, 1.4F, 1.14F), turn(-13.49F, -3.86F, 2.46F, 1.32F)});
     c.decks(0.7F, {{1.215F, 0},
                    {1.74F, 0.7F},
                    {7.19F, 0.46F, Bend::roll},
@@ -20,7 +21,7 @@ Course plan() {
                    {next, 0.24F, Bend::roll},
                    {next, 0.46F, Bend::roll},
                    {next, 0, Bend::roll},
-                   {10.55F, 0.7F}});
+                   {12.47F, 0.7F}});
     return c;
 }
 
@@ -29,14 +30,14 @@ void layout(Work &w) {
     t.theme = 9, t.extent = 18, t.laps = 2;
     t.fall = [](P2) { return -1.2F; };
     const Course c = plan();
-    auto &road = circuit(w, "anvil", c, 11.47F);
-    bridge(road, c, 11.84F, 1.9F), bridge(road, c, 4.52F);
+    auto &road = circuit(w, "anvil", c, 13.47F);
+    bridge(road, c, 13.84F, 1.9F), bridge(road, c, 4.52F);
     t.boosters(road, c.at(8.49F), 0, 3), t.boosters(road, c.at(.30F), 0, 1);
     verge(road, c, 2.5F, .46F, 3.2F), verge(road, c, 7, .40F, 2.2F), verge(road, c, 8, .44F, 2.2F);
-    verge(road, c, 9.75F, .50F, 3.4F), verge(road, c, 11, .44F, 2.4F);
+    verge(road, c, 9.5F, .50F, 3.0F), verge(road, c, 13, .44F, 2.4F);
     t.thing(road, Thing::magma, c.at(.55F), .25F), t.thing(road, Thing::magma, c.at(3.5F), .26F);
-    t.thing(road, Thing::magma, c.at(9.5F), .28F);
-    checkpoints(t, c, {1, 2.5F, 4, 6, 8, 9.5F, 11});
+    t.thing(road, Thing::magma, c.at(11.5F), -.26F);
+    checkpoints(t, c, {1, 2.5F, 4, 6, 8, 9.5F, 11.5F, 13});
 }
 
 void dress(Work &w) {
@@ -66,16 +67,20 @@ void dress(Work &w) {
                          .seed = 431});
     ground.scorch(w, {.heat = .55F, .glow = .55F, .seed = 430}, .55F);
     const auto &land = ground.land();
-    pave_roads(w, volcanic_road());
-    volcanic_guards(w, land);
+    auto asphalt = volcanic_road();
+    asphalt.grain =
+        .25F; // headlights graze the crests of the rollers and would turn them to gravel
+    pave_roads(w, asphalt);
     const Course c = plan();
+    volcanic_guards(w, land, {{c.at(4.35F), c.at(4.7F)}, {c.at(7.25F), c.at(7.7F)}});
     ribs(w, t.route(), c.at(8.62F), c.at(8.84F), s.add(concrete({.48F, .44F, .39F}, .4F)));
 
     Plot plot(t, land);
     volcanic_signs(w, land);
     lamps(w, land, {1.F, .66F, .32F}, 1.0F, 2.7F, [&ground](const Road &piece, float a) {
-        // Where lava lights the road there are no lamps.
-        return ground.shore(to_uv(flat(piece.path.at(a).p))) < 1.F;
+        // Where lava lights the road there are no lamps. It does not reach up to a high bridge.
+        const V p = piece.path.at(a).p;
+        return p.z < .5F && ground.shore(to_uv(flat(p))) < 1.F;
     });
     posters(w, plot, s.add(metal(rgb(0x5f4a44), .06F, .5F)),
             {{{-0.4F, 3.6F}, "OCTANA", "BURNS CLEAN", 0x1a2844, 0xd86220, AdTheme::fuel},

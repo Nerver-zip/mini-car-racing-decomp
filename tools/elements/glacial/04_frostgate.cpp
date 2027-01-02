@@ -7,11 +7,11 @@ namespace studio::elements {
 namespace {
 
 Course plan() {
-    Course c({turn(-9.47F, -4.23F, 2.18F, 1.12F), turn(7.21F, -4.23F, 2.13F, 1.2F),
-              turn(7.21F, 0.02F, 2.13F, 1.2F), turn(-7.17F, 0.02F, 2.13F, 1.2F),
-              turn(-7.17F, 4.28F, 2.13F, 1.2F), turn(8.36F, 4.28F, 2.76F, 1.12F),
-              turn(8.36F, 14.6F, 2.76F, 1.12F), turn(-0.27F, 14.6F, 2.53F, 1.36F),
-              turn(-0.27F, -9.41F, 2.76F, 1.3F), turn(-9.47F, -9.41F, 2.42F, 1.3F)});
+    Course c({turn(-9.47F, -4.23F, 2.18F, 1.12F), turn(7.21F, -4.23F, 1.05F, 1.2F),
+              turn(7.21F, 0.02F, 1.5F, 1.2F), turn(-7.17F, 0.02F, 1.05F, 1.2F),
+              turn(-7.17F, 4.28F, 1.5F, 1.2F), turn(8.36F, 4.28F, 2.76F, 1.12F),
+              turn(8.36F, 14.6F, 2.76F, 1.12F), turn(-0.27F, 14.6F, 2.53F, 1.32F),
+              turn(-0.27F, -9.41F, 2.76F, 1.3F), turn(-9.47F, -9.41F, 1.5F, 1.3F)});
     c.decks(0, {{0.34F, 0.65F},
                 {2.3F, 1.3F},
                 {4.27F, 1.95F},
@@ -53,7 +53,7 @@ void dress(Work &w) {
     const auto &t = w.track;
     nightfall(w, {.azimuth = 44,
                   .height = 36,
-                  .moon = {.085F, .110F, .175F},
+                  .moon = {.105F, .128F, .180F},
                   .zenith = {.018F, .030F, .072F},
                   .horizon = {.028F, .044F, .095F},
                   .exposure = 1.04F,
@@ -77,8 +77,8 @@ void dress(Work &w) {
     ground.snow(w, .6F);
     const auto &land = ground.land();
     pave_roads(w, snowy_road(.6F));
-    snowy_guards(w, land, true);
     const Course c = plan();
+    snowy_guards(w, land, true, {{c.at(.48F), c.at(.75F)}, {c.at(5.3F), c.at(5.7F)}});
     const int orange = s.add(gloss(rgb(0xb4491f), .05F));
     suspend(w, t.route(), c.at(4.44F) - 1.2F, c.at(4.44F) + 1.2F, orange);
 

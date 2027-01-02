@@ -7,12 +7,12 @@ namespace studio::elements {
 namespace {
 
 Course plan() {
-    Course c({turn(-12.19F, -5.66F, 1.58F, 1.3F), turn(0.93F, -5.66F, 1.68F, 1.16F),
+    Course c({turn(-12.19F, -5.66F, 1.2F, 1.3F), turn(0.93F, -5.66F, 1.68F, 1.16F),
               turn(0.93F, 0.64F, 1.68F, 1.06F), turn(7.23F, 0.64F, 1.68F, 1.06F),
-              turn(7.23F, 10.62F, 1.58F, 1.06F), turn(10.13F, 10.62F, 1.45F, 1.06F),
+              turn(7.23F, 10.62F, 1.1F, 1.08F), turn(10.13F, 10.62F, 1.1F, 1.08F),
               turn(10.13F, 4.04F, 1.68F, 1.06F), turn(3.83F, 4.04F, 1.68F, 1.06F),
               turn(3.83F, -2.26F, 1.68F, 1.06F), turn(-2.47F, -2.26F, 1.68F, 1.06F),
-              turn(-2.47F, -8.56F, 1.68F, 1.14F), turn(-12.19F, -8.56F, 1.45F, 1.24F)});
+              turn(-2.47F, -8.56F, 1.1F, 1.14F), turn(-12.19F, -8.56F, 1.45F, 1.24F)});
     c.decks(0, {{0.54F, 0.66F}, {3.66F, 0, Bend::drop}});
     return c;
 }
@@ -76,7 +76,7 @@ void dress(Work &w) {
     pave_roads(w, volcanic_road());
     const int wall = s.add(rock({.20F, .17F, .15F}, {.05F, .042F, .038F}, 2.2F));
     // Field stones along the braid, as beside the lava of the original.
-    for (const auto &[kind, line] : volcanic_guards(w, land, [&](V p) {
+    for (const auto &[kind, line] : volcanic_guards(w, land, {}, [&](V p) {
              const P2 q = to_uv(flat(p));
              return std::abs(q.x - 1.1F) < 6.6F && !on_bridge(t, p) ? 1 : 0;
          }))
@@ -86,8 +86,9 @@ void dress(Work &w) {
     Plot plot(t, land);
     volcanic_signs(w, land);
     lamps(w, land, {1.F, .80F, .55F}, .95F, 2.9F, [&ground](const Road &piece, float a) {
-        // Where lava lights the road there are no lamps.
-        return ground.shore(to_uv(flat(piece.path.at(a).p))) < 1.F;
+        // Where lava lights the road there are no lamps. It does not reach up to a high bridge.
+        const V p = piece.path.at(a).p;
+        return p.z < .5F && ground.shore(to_uv(flat(p))) < 1.F;
     });
     posters(w, plot, s.add(metal(rgb(0x5f4a44), .06F, .5F)),
             {{{-11.2F, -5.6F}, "KRONOMAT", "EVERY SECOND", 0x1f3b2a, 0xd8c070, AdTheme::chrono},

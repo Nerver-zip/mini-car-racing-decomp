@@ -68,8 +68,8 @@ void dress(Work &w) {
     ground.snow(w, .6F);
     const auto &land = ground.land();
     pave_roads(w, snowy_road(.6F));
-    snowy_guards(w, land, false);
     const Course c = plan();
+    snowy_guards(w, land, false, {{c.at(1.3F), c.at(1.7F)}, {c.at(5.3F), c.at(5.75F)}});
     ribs(w, t.route(), c.at(9.60F), c.at(9.80F), s.add(concrete({.44F, .44F, .49F}, .3F)));
 
     Plot plot(t, land);

@@ -76,7 +76,7 @@ struct Piece {
                                                   {.50F, .16F, .32F},
                                                   {.24F, .80F, .32F},
                                                   {.30F, .60F, .22F},
-                                                  {.20F, 1.0F, .20F}}};
+                                                  {.20F, 1.0F, .17F}}};
     Piece(float by, Bend bend) : Piece(by, shapes[static_cast<std::size_t>(bend)]) {}
     Piece(float by, const Shape &shape) : rise(by) {
         const auto [low, high, limit] = shape;

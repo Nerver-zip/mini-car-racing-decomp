@@ -8,11 +8,11 @@ namespace {
 
 Course plan() {
     Course c({turn(-9.34F, -7.77F, 2.02F, 1.3F), turn(8.13F, -7.77F, 2.58F, 1.3F),
-              turn(8.13F, -2.28F, 1.46F, 1.1F), turn(11.27F, -2.28F, 1.46F, 1.1F),
+              turn(8.13F, -2.28F, .95F, 1.1F), turn(11.27F, -2.28F, 1.05F, 1.1F),
               turn(11.27F, 6.23F, 2.69F, 1.1F), turn(0.96F, 6.23F, 2.13F, 1.15F),
-              turn(0.96F, -5.3F, 1.46F, 1.1F), turn(4.77F, -5.3F, 1.46F, 1.1F),
-              turn(4.77F, 1.42F, 1.79F, 1.1F), turn(-5.08F, 1.42F, 1.46F, 1.1F),
-              turn(-5.08F, 6.23F, 2.02F, 1.05F), turn(-9.34F, 6.23F, 2.02F, 0.95F)});
+              turn(0.96F, -5.3F, 1.05F, 1.1F), turn(4.77F, -5.3F, 1.3F, 1.1F),
+              turn(4.77F, 1.42F, 1.1F, 1.1F), turn(-5.08F, 1.42F, 1.F, 1.1F),
+              turn(-5.08F, 6.23F, 1.15F, 1.08F), turn(-9.34F, 6.23F, 1.5F, 1.08F)});
     c.decks(0.7F, {{3.55F, 1.28F}, {5.83F, 0.62F}, {8.41F, 0, Bend::drop}, {11.62F, 0.7F}});
     return c;
 }
@@ -74,8 +74,8 @@ void dress(Work &w) {
     ground.snow(w, .6F);
     const auto &land = ground.land();
     pave_roads(w, snowy_road(.6F));
-    snowy_guards(w, land, true);
     const Course c = plan();
+    snowy_guards(w, land, true, {{c.at(.55F), c.at(.85F)}, {c.at(8.25F), c.at(8.75F)}});
     gallery(w, t.route(), c.at(.63F), c.at(.735F), s.add(concrete({.40F, .41F, .46F}, .3F)),
             {.50F, .46F, .36F});
 
