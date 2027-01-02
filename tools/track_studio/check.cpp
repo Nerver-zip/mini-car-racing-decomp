@@ -27,6 +27,61 @@ std::size_t most_faces(const mcr::simulation::CourseCollisionWorld &world, float
     return most;
 }
 
+std::vector<std::string> hidden_stretches(const Track &track, const Scene &scene,
+                                          const Tracer &tracer, float most) {
+    constexpr float step = .05F, roof = .07F;
+    const auto solid = solid_only(scene);
+    const V viewer = unit(Camera::direction() * -1.F);
+    std::vector<std::string> all;
+    for (const Road &road : track.roads) {
+        // Every line on its own: a car that keeps to one side does not see the gaps of the others.
+        float longest = most + step, place = -1;
+        for (const float side : {-.25F, 0.F, .25F}) {
+            float from = road.from;
+            for (float s = road.from; s < road.to + step; s += step) {
+                if (s < road.to && road.exists(s) &&
+                    tracer.first({road.on(s, side, roof), viewer}, .02F, 1e9F, &solid).any())
+                    continue;
+                if (s - from > longest) longest = s - from, place = (from + s) / 2;
+                from = s;
+            }
+        }
+        if (place < 0) continue;
+        const P2 q = to_uv(flat(road.path.at(place).p));
+        std::array<char, 128> line{};
+        std::snprintf(line.data(), line.size(), "%s hides a car for %.2f units at u %.2f v %.2f",
+                      road.name.c_str(), static_cast<double>(longest - step),
+                      static_cast<double>(q.x), static_cast<double>(q.y));
+        all.emplace_back(line.data());
+    }
+    return all;
+}
+
+Flyby closest_flyby(const Track &track, const Road &road) {
+    Flyby best;
+    const Path &path = road.path;
+    const auto on = [&](float s) { return path.at(path.closed() ? std::fmod(s, path.length()) : s); };
+    // From every place, at every speed up to that of a fast car behind a booster.
+    for (const float speed : {3.5F, 5.5F, 7.F, 8.F})
+        for (float s = road.from; s < road.to; s += .1F) {
+            const auto start = on(s);
+            for (float time = .01F; time < 2.5F; time += .01F) {
+                if (!path.closed() && s + speed * time > road.to) break;
+                const auto below = on(s + speed * time);
+                const V car = lift(flat(below.p), start.p.z + speed * start.climb * time -
+                                                      1.5F * time * time);
+                // It lands, or the road turns away from under it.
+                if (car.z < below.p.z - (time < .12F ? .003F : 0.F)) break;
+                if (dot(below.way, start.way) < .93F) break;
+                for (const auto &floor : track.floors(flat(car)))
+                    if (std::abs(floor.z - below.p.z) > .25F &&
+                        std::abs(floor.z - car.z) < best.gap)
+                        best = {std::abs(floor.z - car.z), speed, car};
+            }
+        }
+    return best;
+}
+
 Overpasses overpasses(const mcr::simulation::CourseCollisionWorld &world,
                       std::span<const std::byte> course) {
     const Screen screen(course);

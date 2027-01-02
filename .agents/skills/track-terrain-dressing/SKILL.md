@@ -42,6 +42,18 @@ road.
   kerb or edge line so players immediately read grip vs. run-off (canonical
   `A5`, `G4`).
 
+- **Keep to what the theme has in the league courses** (`0`–`34`; observed on their whole pictures):
+  - *Snow (theme 1):* snow combed in short strokes along its fall, smooth and lilac beside roads and
+    lakes, flats with grey-brown bare patches, black rock full of fine snow, navy lakes with white
+    dashes, dark railings, boards of sponsors, snowmen. **No trees.** Set pieces: orange-red
+    suspension bridge, red brick viaduct, concrete ribs, covered gallery of corrugated steel.
+  - *Volcanic (theme 9):* nearly black ground with thin glowing strokes, lava lakes in bowls, dead
+    trees, stone walls, green arrow boards. Set pieces: suspension bridge, concrete ribs.
+  - Mean colours (sRGB) to check a crop against: snow flats `158 164 182`, combed snow `166 175 197`,
+    lake `64 86 130`, snow road `78 83 86`; volcanic flats `49 41 34` with 5–9 % glowing, slopes 21 %,
+    lava `206 78 13`. Glowing strokes that fill a third of the ground look like another game.
+  - `Ground` in `tools/elements/terrain.hpp` builds both grounds from a list of bowls.
+
 ### B. Road Surface, Markings & Paint
 - **Weathered asphalt / surface storytelling:** Add tar patches, subtle cracks,
   tyre-wear lines, and bridge expansion seams (`asphalt(...)`, `dirt(...)`, or
@@ -69,7 +81,7 @@ road.
   - Never paint huge floating words across tarmac, and avoid glossy wet-tarmac
     mirroring of overhead signs (`FB-0033`).
 - **Interactive pads:** Call `paint_records(w)` so every booster, oil slick,
-  glue patch, water puddle, brake strip, and mine is crisp and aligned with its
+  glue patch, magma or ice trap, and brake strip is crisp and aligned with its
   physics record.
 
 ### C. Invented Advertising, Sponsor Hoardings & Billboards
@@ -154,6 +166,11 @@ Explore the full natural and architectural vocabulary the original game uses:
     stone walls, wooden fences, or taller scenery.
 - On bridges, use thin/open railings so cars on the upper deck do not trigger
   `vanishes above` in `overpasses`.
+- **Change the edge along the lap**, as the original does: concrete with a kerb, low
+  walls with posts, field stones, open railings on bridges and above deep ground.
+  One kind of barrier for a whole lap makes a circuit look cheap. In
+  `tools/elements`, `guard_roads` sets railings where the ground falls off, and
+  takes a list of stretches for stones.
 
 ## 3. Lighting, Shadows & Coverage Bounds
 

@@ -84,11 +84,12 @@ void refuse(const std::vector<std::string> &words, std::string_view reason) {
 
 void arm_the_car_of_the_player() {
     const auto armed = typed({"--versus-cpu", "3", "--model", "7", "--versus-weapons", "7,1",
-                              "--versus-rear", "3"});
-    if (armed.versus_weapons != std::vector<std::uint8_t>{7U, 1U} || armed.versus_rear != 3U)
+                              "--versus-rear", "3", "--versus-nitro"});
+    if (armed.versus_weapons != std::vector<std::uint8_t>{7U, 1U} || armed.versus_rear != 3U ||
+        !armed.versus_nitro)
         throw std::runtime_error("weapons did not reach the options");
     const auto unarmed = typed({"--versus-cpu", "3", "--model", "7"});
-    if (!unarmed.versus_weapons.empty() || unarmed.versus_rear)
+    if (!unarmed.versus_weapons.empty() || unarmed.versus_rear || unarmed.versus_nitro)
         throw std::runtime_error("a car has weapons that nobody asked for");
     if (typed({"--versus-weapons", "0,3,4", "--model", "4", "--versus-cpu", "1"})
             .versus_weapons.size() != 3U)
@@ -108,6 +109,8 @@ void arm_the_car_of_the_player() {
     refuse(with({"--versus-rear", "1"}), "cannot carry rear weapon 1");
     refuse({"--versus-weapons", "7", "--model", "7"}, "require --versus-cpu");
     refuse({"--versus-rear", "0", "--model", "7"}, "require --versus-cpu");
+    refuse({"--versus-nitro", "--model", "7"}, "require --versus-cpu");
+    refuse({"--versus-nitro", "--model", "0", "--versus-cpu", "1"}, "cannot carry Nitro");
 }
 } // namespace
 

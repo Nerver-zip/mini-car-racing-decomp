@@ -91,14 +91,58 @@ add_custom_target(experimental-league-check
 
 # Standalone authoring tools. Do not register these circuits in a game catalogue.
 add_executable(mcr_classic EXCLUDE_FROM_ALL ${mcr_studio_sources}
-  tools/classic/circuits.cpp tools/classic/scenery.cpp tools/classic/night.cpp)
+  tools/classic/circuits.cpp tools/classic/scenery.cpp tools/classic/night.cpp
+  tools/classic/roadside.cpp)
 target_include_directories(mcr_classic PRIVATE tools/track_studio)
 target_link_libraries(mcr_classic PRIVATE mcr_hd_art mcr_vehicle_render_data mcr_vehicle_simulation Threads::Threads)
 mcr_enable_warnings(mcr_classic)
 if(NOT MSVC)
   target_compile_options(mcr_classic PRIVATE -O3 -fno-trapping-math -Wno-missing-field-initializers)
 endif()
+
+# The glacial and volcanic circuits. Like the classic circuits they are for solo Time
+# Trials from a local folder and stay out of every game catalogue.
+file(GLOB mcr_elements_sources CONFIGURE_DEPENDS tools/elements/*.cpp tools/elements/glacial/*.cpp
+  tools/elements/volcanic/*.cpp)
+add_executable(mcr_elements EXCLUDE_FROM_ALL ${mcr_studio_sources} ${mcr_elements_sources}
+  tools/classic/roadside.cpp)
+target_include_directories(mcr_elements PRIVATE tools/track_studio)
+target_link_libraries(mcr_elements PRIVATE mcr_hd_art mcr_vehicle_render_data mcr_vehicle_simulation Threads::Threads)
+mcr_enable_warnings(mcr_elements)
+if(NOT MSVC)
+  target_compile_options(mcr_elements PRIVATE -O3 -fno-trapping-math -Wno-missing-field-initializers)
+endif()
 set(mcr_trial_dir "${CMAKE_CURRENT_SOURCE_DIR}/out/trials")
+# Every pixel gets this many eye rays. Snow and the glow of lava need more than a day course.
+set(MCR_ELEMENTS_SAMPLES 16 CACHE STRING "Eye rays for each pixel of the glacial and volcanic circuits")
+# One circuit at a time: each one keeps all processors busy and needs a few gigabytes.
+set_property(GLOBAL APPEND PROPERTY JOB_POOLS mcr_elements_pool=1)
+foreach(collection IN ITEMS glacial volcanic)
+  set(mcr_elements_files)
+  set(mcr_elements_ids)
+  file(GLOB mcr_elements_circuits CONFIGURE_DEPENDS tools/elements/${collection}/*.cpp)
+  foreach(source IN LISTS mcr_elements_circuits)
+    get_filename_component(stem "${source}" NAME_WE)
+    string(REGEX MATCH "^[0-9]+" number "${stem}")
+    set(id "${collection}${number}")
+    add_custom_command(OUTPUT "${mcr_trial_dir}/${id}.course"
+      COMMAND mcr_elements build ${id} "${CMAKE_CURRENT_BINARY_DIR}/elements-stage" ${MCR_ELEMENTS_SAMPLES}
+      COMMAND "${CMAKE_COMMAND}" "-DFROM=${CMAKE_CURRENT_BINARY_DIR}/elements-stage" "-DTO=${mcr_trial_dir}"
+        -DID=${id} -P "${CMAKE_CURRENT_SOURCE_DIR}/tools/elements/publish.cmake"
+      DEPENDS mcr_elements JOB_POOL mcr_elements_pool
+      COMMENT "Rendering ${collection} circuit ${number}" VERBATIM)
+    list(APPEND mcr_elements_files "${mcr_trial_dir}/${id}.course")
+    list(APPEND mcr_elements_ids ${id})
+  endforeach()
+  add_custom_target(${collection}-trials DEPENDS ${mcr_elements_files})
+  # Explicit local check with all eight cars on every route, and the owner's collision meshes.
+  add_custom_target(${collection}-trials-check
+    COMMAND mcr_elements check "${CMAKE_CURRENT_SOURCE_DIR}/extracted/asphalt-duell/datfile.dat"
+      "${mcr_trial_dir}" ${mcr_elements_ids}
+    COMMAND "${CMAKE_COMMAND}" "-DTRIAL_DIR=${mcr_trial_dir}" "-DCIRCUITS=${mcr_elements_ids}"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/tools/elements/check.cmake"
+    DEPENDS ${mcr_elements_files} USES_TERMINAL VERBATIM)
+endforeach()
 set(mcr_trial_files)
 foreach(number RANGE 1 5)
   set(mcr_trial_course "${mcr_trial_dir}/classic0${number}.course")

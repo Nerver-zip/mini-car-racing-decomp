@@ -33,12 +33,14 @@ FrontendRaceRecord make_cli_versus_record(const race::Options &options) {
                                garage_maximum_level};
     }
     if (options.versus_rear) loadout.back = {*options.versus_rear, garage_maximum_level};
+    if (options.versus_nitro) loadout.extra = {garage_nitro_cell, garage_maximum_level};
     record.fun_loadout = loadout;
     // The keys that the menu gives a new driver: left Ctrl, left Shift and Caps Lock fire
-    // the front weapons, and left Alt drops the rear one.
+    // the front weapons, left Alt drops the rear one and Space uses Nitro.
     record.fun_front_scancodes = {default_driver_bindings[6], default_driver_bindings[7],
                                   default_driver_bindings[8]};
     record.fun_rear_scancode = default_driver_bindings[5];
+    record.fun_extra_scancode = default_driver_bindings[4];
     constexpr std::uint32_t cli_money = 40000U;
     auto roster = simulation::make_versus_roster(
         static_cast<std::uint8_t>(options.versus_cpu_count), cli_money, options.versus_cpu_seed);

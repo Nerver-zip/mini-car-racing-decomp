@@ -123,6 +123,13 @@ to export `<track_id>.gbuf`:
     slope comes from places 10 map pixels around, since the grain of a rock would leave hard
     outlines (`levelGround`). The fill light and the glow at a car's tail
     (`road_only`) follow the same rule everywhere, since a short light has no shadow test.
+  - **Poles and wires**: the heightfield has one height for a pixel, so a thin post would stand
+    as a wall on everything that it covers in the picture, and throw a wide jagged shadow. A
+    Track Studio material with `thin = true` keeps its color in the G-buffer, but its height
+    and normal come from what is behind it. Beams then pass it, as they pass between the posts
+    of a guard rail. Walls and banks that must stop a beam keep the default. Only the
+    [glacial and volcanic circuits](GLACIAL-VOLCANIC-CIRCUITS.md) use it. Courses without such a
+    material render as before.
   - **Explosions**: the two car explosions nearest to the middle of the view use the same march,
     with the height of the fire above the road. All other point lights have no shadow test.
 
@@ -272,6 +279,8 @@ Place `<course_stem>.lighting.json` next to any `.course` file (or pass `--light
   the highest garage level. The model must be able to carry them. The keys are left Ctrl, left
   Shift and Caps Lock for the front weapons and left Alt for the rear one. As in every circuit
   race, weapons load when the car first crosses the start line.
+- `--versus-nitro`: gives the player's car Nitro in such a race, if the model can carry it.
+  Space uses it.
 
 ## After Dark circuit adaptations
 

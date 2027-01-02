@@ -212,6 +212,9 @@ enum class AdTheme { oil, tires, spark, soda, chrono, brakes, stereo, fuel };
 // The line is its lower edge: on top of a wall that stands in front of it.
 void sponsor_hoarding(Work &work, const Line3 &line, float height = .15F, float panel_len = .62F,
                       bool glow = false);
+// The same for several lines, which share their looks and the order of the brands.
+void sponsor_hoarding(Work &work, std::span<const Line3> lines, float height, float panel_len,
+                      bool glow);
 // Freestanding twin-post roadside billboard facing `yaw` (default: facing the camera).
 void billboard(Work &work, V foot, const std::string &brand, const std::string &tag,
                V background, V stripe_color, V ink_color, int post, float width = .92F,
@@ -237,7 +240,8 @@ void finish_line(Work &work, int white, int checks);
 // Lights where the game draws its countdown; for starts without an arch.
 void lamp_row(Work &work, V first, V step, int box, int count = 4);
 // Arrows for every booster and marks for everything else that lies on the road.
-void paint_records(Work &work);
+// With `splashes`, oil and glue look as in the original: pointed splashes with a dark rim.
+void paint_records(Work &work, bool splashes = false);
 void chevrons(Mesh &mesh, const Road &road, float s, float side, int material, float size = .16F,
               int count = 3, float step = .2F);
 
@@ -284,6 +288,7 @@ int chevron_board(Work &work, V color, V stripes);
 // All of it at once: dashes, lines at the edges, arrows and boards.
 struct Marks {
     V paint{.86F, .85F, .8F};
+    std::optional<V> arrow{}; // as the paint if none
     V board{.85F, .62F, .09F}, stripes{.03F, .03F, .035F};
     bool centre{true}, edges{false}, boards{true};
     float wear{.25F}, glow{};

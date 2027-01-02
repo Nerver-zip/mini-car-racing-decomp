@@ -71,11 +71,15 @@ So bake the ground bright enough to drive, and let the renderer dim it.
 | --- | --- |
 | Spotlights and car explosions cast shadows. Any other live **point** light, such as a beacon, shines through walls and decks. Shots and hits shine through walls, but not down through their road | Place live beacons away from walls. Near a crossing set `layer` to `0` (road below) or `1` (deck) |
 | A wall thinner than `0.12` units, or far from the lamp, can leak light. The step holds up to 1.9, 2.4 and 2.9 units (low, medium, high) | Make walls that must stop a beam at least `0.12` thick |
+| A pole, a wire or an open rail covers the ground behind it in the height map, so a beam throws a jagged shadow as wide as a wall | Set `thin = true` on its material (`slim()` in `tools/elements/site.cpp`). Do the same for a start arch over a road that climbs |
+| A bank or a prop that hides the lower road in the picture also hides it in the height map, and the beam of a car that leaves an underpass ends there | Begin the deck early, so that no bank stands in front of the lower road, and keep props `0.3` off the near wall |
+| Lava lies below its walls, so its own glow never reaches the road beside it | Put its lights `0.4` to `1.5` above the surface, higher for a wide lake, but below the deck where a bridge crosses (`glow_from` in `tools/elements/site.cpp`) |
 | A solid more than `0.62` units above a beam counts as a bridge, and light passes | Do not rely on a tall building to shade the road behind it |
 | 24, 40 or 64 lights at once. Each car uses four, and car lights go first. A fight adds up to 4, 8 or 12, and they go before beacons as well | On low and medium quality a full grid can push live beacons out. Bake every light that drivers need |
 | Below a bridge the surface map knows only the deck. The renderer guesses the road there and keeps the bank below it dark | Look at the gaps between piers while a car passes under the bridge |
 | Cars cast no light shadows on each other | Nothing to do |
-| A `.gbuf` takes 20-32 MB per large circuit | Count it when you plan a package |
+| The renderer damps the grain of level ground only. On a climb of `.25` and more, the bumps of an asphalt material turn into blotches in a headlight | Fade the bumps out with the slope, as `pave_roads` in `tools/elements/site.cpp` does, and look at a beam on every climb |
+| A `.gbuf` takes 11-32 MB per circuit | Count it when you plan a package |
 
 ## Checks
 

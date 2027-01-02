@@ -1210,16 +1210,50 @@ void Track::draw_lines() {
             return end - mix(leaves, returns, (s - road.from) / (road.to - road.from));
         };
         for (const auto &[s, number] : gates) line(road, s, 1, number, remaining(s));
-        for (float s = road.from + line_step; s < road.to - line_step * .5F; s += line_step) {
-            bool close = false;
-            for (const auto &gate : gates) close |= std::abs(gate.first - s) < line_step * .5F;
-            for (const auto &span : branch.no_lines) close |= s >= span.from && s <= span.to;
-            if (close || !good(road, s)) continue;
-            // Not where the branch still shares the main road.
-            const V p = road.on(s, 0);
-            if (covers(static_cast<int>(main), flat(p), p.z, .07F)) continue;
-            line(road, s, 0, passed(end - remaining(s)), remaining(s));
-        }
+        const bool far = road.to - road.from > 1.2F * (returns - leaves);
+        const auto places_every = [&](float step) {
+            std::vector<float> at;
+            for (float on = road.from + step; on < road.to - step * .5F; on += step) {
+                float s = on;
+                if (far) // rather beside a bad place than not at all
+                    for (const float off : {0.F, .2F, -.2F, .4F, -.4F})
+                        if (good(road, on + off * step)) {
+                            s = on + off * step;
+                            break;
+                        }
+                bool close = false;
+                for (const auto &gate : gates) close |= std::abs(gate.first - s) < step * .5F;
+                for (const auto &span : branch.no_lines) close |= s >= span.from && s <= span.to;
+                if (close || !good(road, s)) continue;
+                // Not where the branch still shares the main road.
+                const V p = road.on(s, 0);
+                if (covers(static_cast<int>(main), flat(p), p.z, .07F)) continue;
+                at.push_back(s);
+            }
+            return at;
+        };
+        // Opponents drive to the next line by the distance left, and the game drops a line that is
+        // farther away than 1.05 times that distance and .1. On a way much longer than the main
+        // road beside it all of them would be, so the lines there move closer until none is.
+        const auto reached = [&](std::vector<float> at, float step) {
+            for (const auto &gate : gates) at.push_back(gate.first);
+            std::sort(at.begin(), at.end());
+            const auto middle = [&](float s) {
+                return (road.on(s, road.half(s, 1)) + road.on(s, -road.half(s, -1))) * .5F;
+            };
+            for (std::size_t i = 1; i < at.size(); ++i) {
+                const float a = at[i - 1], b = at[i];
+                if (b - a < 2.1F * step && studio::length(middle(b) - middle(a)) >
+                                               (remaining(a) - remaining(b)) * 1.04F + .09F)
+                    return false;
+            }
+            return true;
+        };
+        float step = line_step;
+        auto at = places_every(step);
+        if (far)
+            while (step > .2F && !reached(at, step)) at = places_every(step *= .95F);
+        for (const float s : at) line(road, s, 0, passed(end - remaining(s)), remaining(s));
     }
     // The player waits in the middle of the first row.
     constexpr std::array<float, 4> across{0.F, .22F, -.22F, .44F};

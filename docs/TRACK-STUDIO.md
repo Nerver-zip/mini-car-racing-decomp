@@ -77,6 +77,9 @@ picture" into a yaw; `uv_yaw + pi / 2` looks away from the viewer.
   every road goes through `Path::graded()`, which evens out slopes and leans a climbing bend like a
   plane. `plan` prints the sharpest crest of each road: .1 is the limit. `drive` counts the hops and
   fails a track with more than six in a lap. Ramps meant for jumping go in `Grade::keep` and `track.airs`.
+- The game puts a car on the road that lies within .1 of its height. A car that flies close below a
+  bridge lands on top of it and stays there. `plan` names every place where a fast car flies nearer
+  than .35 to another road: start the jump earlier, or move the bridge.
 - A car sinks as soon as it is over a gap, and a landing edge above it lifts it
   at once. Lay every landing lower than the take-off. `drive` names the others
   ("landing too high"); above .1 a player sees the jerk.
@@ -97,8 +100,9 @@ picture" into a yaw; `uv_yaw + pi / 2` looks away from the viewer.
 - `surface`: 1 ice (very slippery), 2 mud (slow, slides), 3 grip. These are
   extensions of this port, see [ADR-0010](decisions/0010-EXPERIMENTAL-LEAGUE.md).
 - Things on the road: `track.boosters(road, s, side, count)` for green arrows
-  and `track.thing(road, Thing::oil, s, side)`; glue stops a car, oil and mines
-  spin it, water damages it (20 of 80 to 140 health), `Thing::brake` pushes back.
+  and `track.thing(road, Thing::oil, s, side)`; glue stops a car, oil and ice
+  spin it, magma damages it (20 of 80 to 140 health), `Thing::brake` pushes back.
+  The original has magma on volcanic courses only and ice on snow courses only.
 - One query of the game returns at most 400 faces. More around a car, and it falls through the
   road. `build` refuses such a course.
 
@@ -124,7 +128,9 @@ picture" into a yaw; `uv_yaw + pi / 2` looks away from the viewer.
 - `track.branches.push_back({road, leaves, returns})` adds another way: a road
   that starts and ends inside the main road. Checkpoints between are doubled. A
   fourth value lists places on it without lines, for jumps. `drive` tests every
-  branch too.
+  branch too. Opponents find the next line by the distance left, which shrinks on a way that is
+  longer than the main road beside it. Above 1.2 times its length the studio therefore sets the lines
+  there closer together.
 - A track is a closed loop. `laps` is for short circuits. A race should last 20 to 60 seconds.
 - `build` finds out which road passes in front of which on the picture and gives every face its layer.
   A car below is then hidden and the game shows its arrow instead. Two layers are all there is: `plan`
@@ -162,6 +168,9 @@ A `Paint` is a function of the place (`h.p`), the texture place (`h.t`) and the
 normal: write new ones for the track rather than reuse a plain colour. Texture
 places of boxes are in local units. Large areas need several scales of
 variation, wear, and marks that tell a story.
+
+On night courses give poles, wires and open guard rails a material with `thin = true`, so that
+headlights pass them ([why](DYNAMIC-LIGHTING.md#shadow-and-occlusion-integration)).
 
 `scene.lights` may hold hundreds of lights; only those within `reach` count.
 `glowing` paint shines but lights nothing by itself: add a `Light`, or use
@@ -214,7 +223,8 @@ Without arguments the tool lists its commands.
 - `plan`: walls, gaps and lines are where they belong.
 - `drive`: every car finishes with no or few crashes. Then with wild driving:
   no car stays stuck. The driver backs off, turns round and at last tries
-  anything, so "STUCK" means a place that holds a car.
+  anything, so "STUCK" means a place that holds a car. After a wild drive it follows the way below the
+  car, also when that is another branch. "health" is the least that the car had left on its clean run.
   "hidden" names stretches where the picture covers two thirds of the car or more. Short
   ones under a bridge or in a tunnel are fine; more than a second fails the check. The
   usual cause is a barrier between road and viewer: `near_side` tells which one that is,
@@ -224,7 +234,9 @@ Without arguments the tool lists its commands.
 - `obstacles TRACK`: scenery that stands on a road or covers it, a second or two per track. `build` stops at
   the first. Barriers do not count, and neither does paint: use `road_paint` or `on_road` for it, since
   other materials cast a shadow and look like a plate on the road.
-  It looks no higher than a car. Whatever flies is painted on the road behind it, so ask `Land::room` first.
+  It also names stretches where scenery hides a car from the viewer for longer than 2 units (a second
+  for the slowest car), such as the ground below a bridge that ends too early. Those do not stop `build`.
+  Otherwise it looks no higher than a car. Whatever flies is painted on the road behind it, so ask `Land::room` first.
 - `overpasses COURSE...`: whether cars are hidden below every bridge and seen on it. `build` and
   `check` ask the same.
 - `build` reads the result back with the game's own decoders. "Unclear

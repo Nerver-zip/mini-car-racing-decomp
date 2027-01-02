@@ -85,6 +85,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [DRIVER-STATISTICS.md](DRIVER-STATISTICS.md) | See what each driver has done: pages, what counts, money, personal bests, drivers and saves. |
 | [EXPERIMENTAL-LEAGUE.md](EXPERIMENTAL-LEAGUE.md) | Off the Road, the 21 new tracks of the Time Trial: get and play them, build them, catalogue, checks, limits. |
 | [LIVE-TRACK-REVIEW.md](LIVE-TRACK-REVIEW.md) | Live driving telemetry, voice-latency feedback correlation, and headless replay verification harness for the Experimental League. |
+| [GLACIAL-VOLCANIC-CIRCUITS.md](GLACIAL-VOLCANIC-CIRCUITS.md) | The ten glacial and volcanic Time Trial circuits: build and start them, ideas, measured times, hazards, and how to change one. |
 | [TRACK-STUDIO.md](TRACK-STUDIO.md) | Make or change a track of the Experimental League: view, physics limits, tools, and what a track must be. |
 | [tools/tour_art/README.md](../tools/tour_art/README.md) | How the pictures of the World Tour are computed and rebuilt, and their licence. |
 | [RELEASING.md](RELEASING.md) | Version tags, the release and update-feed workflows, signing keys and withdrawal, for the owner. |

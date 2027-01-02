@@ -20,7 +20,7 @@ using Ladder = vehicle_catalog::UpgradePrices;
 static_assert(garage_maximum_level == Ladder{}.size());
 
 constexpr std::size_t jumpjet_cell = 2U;
-constexpr std::size_t nitro_cell = 3U;
+constexpr std::size_t nitro_cell = garage_nitro_cell;
 
 constexpr std::array<std::string_view, 9U> weapon_texts{
     "Laser, cheap weapon with big hit zone!",

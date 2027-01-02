@@ -33,6 +33,7 @@ enum class GarageSlot : std::uint8_t {
 
 inline constexpr std::size_t garage_list_cells = 9U;
 inline constexpr std::uint8_t garage_maximum_level = 5U;
+inline constexpr std::uint8_t garage_nitro_cell = 3U; // its place among the specials
 
 // An installed list item; `cell` is its position in the category list and is
 // meaningful only while `level` is not zero.

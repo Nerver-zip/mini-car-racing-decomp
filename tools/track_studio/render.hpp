@@ -42,6 +42,13 @@ struct Rgb8 {
     }
 };
 
+// What a ray meets first when thin things do not count.
+struct Solid {
+    V place, normal;
+    float depth{1e9F};
+};
+Solid behind_thin(const Scene &scene, const Tracer &tracer, const Ray &ray);
+
 Picture render(const Scene &scene, const Tracer &tracer, const Camera &camera, int width,
                int height, const RenderSettings &settings);
 // The finished light of a picture that is too large to render at once. Only

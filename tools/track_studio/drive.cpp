@@ -142,6 +142,7 @@ struct Result {
     bool finished{};
     int ticks{}, crashes{}, wall_ticks{}, air_ticks{}, rough_ticks{};
     float top{}, reached{}, longest_air{};
+    float health{1}; // the least share of its health that the car had before the finish
     P2 last, flight; // where it ended, and where the longest flight began
     std::vector<std::array<float, 2>> crash_places;
     std::vector<P2> hops; // where the car left a road that should hold it
@@ -159,8 +160,8 @@ unsigned mask_of(sim::OriginalVehicleInput input) {
                                  : 0U);
 }
 
-Result race(const Rules &rules, const Driver &driver, Run run, int model, int wild, Random random,
-            int limit) {
+Result race(const Rules &rules, const std::vector<Driver> &drivers, std::size_t choice, Run run,
+            int model, int wild, Random random, int limit) {
     Result result;
     result.model = model;
     static const std::vector<Plan> plans = [] {
@@ -171,7 +172,8 @@ Result race(const Rules &rules, const Driver &driver, Run run, int model, int wi
                 for (const float ahead : {.7F, 1.15F}) all.push_back({side, ahead, brake, coast});
         return all;
     }();
-    float s = driver.place(run.state, driver.start - .5F).s;
+    const Driver *driver = &drivers[choice];
+    float s = driver->place(run.state, driver->start - .5F).s;
     Plan chosen;
     P2 rise;
     int since = 0, air = 0, unseen = 0, stuck = 0, back = 0, destroyed = 0, progress = wild;
@@ -180,7 +182,16 @@ Result race(const Rules &rules, const Driver &driver, Run run, int model, int wi
     for (int tick = 0; tick < limit; ++tick) {
         sim::OriginalVehicleInput input;
         const bool countdown = !run.session.green();
-        const auto near = driver.place(run.state, s);
+        auto near = driver->place(run.state, s);
+        // A wild drive may have ended on another way. A player would follow the one below the car.
+        if (wild > 0 && tick >= wild && run.state.car_active &&
+            near.distance > near.width / 2 + .3F)
+            for (const auto &other : drivers)
+                if (const auto on = other.place(run.state, s); on.distance < on.width / 2) {
+                    driver = &other, near = on, progress = tick, last = on.s;
+                    result.reached = on.s - other.start;
+                    break;
+                }
         if (run.state.car_active) s = near.s;
         if (tick < wild) {
             // A player who presses anything, for a while.
@@ -201,11 +212,11 @@ Result race(const Rules &rules, const Driver &driver, Run run, int model, int wi
             since = 1000, back = 0;
         } else if (back > 0) {
             // Backs off from a wall, wheels turned the other way.
-            input = driver.follow(run.state, near, chosen, 0);
+            input = driver->follow(run.state, near, chosen, 0);
             input.steering = -input.steering, input.throttle = -1.F;
             --back, since = 1000;
         } else if (const float turn = std::remainder(
-                       driver.at(s).yaw() - static_cast<float>(run.state.yaw), 2 * pi);
+                       driver->at(s).yaw() - static_cast<float>(run.state.yaw), 2 * pi);
                    wild > 0 && std::fabs(turn) > 1.9F && run.state.car_active) {
             // Faces the wrong way: turns round in three or more moves.
             const bool forward = tick % 150 < 75;
@@ -225,9 +236,9 @@ Result race(const Rules &rules, const Driver &driver, Run run, int model, int wi
                     int walls = 0;
                     bool well = true;
                     for (int i = 0; i < 132; ++i) {
-                        const auto n = driver.place(trial, at);
+                        const auto n = driver->place(trial, at);
                         at = n.s;
-                        const auto in = driver.follow(trial, n, plan, i);
+                        const auto in = driver->follow(trial, n, plan, i);
                         const double x = trial.pos_x, y = trial.pos_y;
                         if (!sim::step_time_trial_vehicle(true, trial, in, rules.car, rules.world,
                                                           nullptr, nullptr)) {
@@ -235,7 +246,7 @@ Result race(const Rules &rules, const Driver &driver, Run run, int model, int wi
                             break;
                         }
                         walls += trial.barrier_collided_this_tick;
-                        if (!driver.cross(trial, x, y) &&
+                        if (!driver->cross(trial, x, y) &&
                             (trial.current_health < 0 || trial.pos_z < n.z - .45F)) {
                             score -= 12.F - static_cast<float>(i) * .03F;
                             well = false;
@@ -251,7 +262,7 @@ Result race(const Rules &rules, const Driver &driver, Run run, int model, int wi
                 }
                 since = 0;
             }
-            input = driver.follow(run.state, near, chosen, since);
+            input = driver->follow(run.state, near, chosen, since);
             ++since;
             if (tick % 120 == 0) {
                 stuck = run.state.car_active && s - last < .12F ? stuck + 1 : 0;
@@ -270,7 +281,7 @@ Result race(const Rules &rules, const Driver &driver, Run run, int model, int wi
             result.snaps.push_back(
                 {static_cast<float>(run.state.pos_x + run.state.pos_y) * std::sqrt(.5F),
                  static_cast<float>(run.state.pos_y - run.state.pos_x) * std::sqrt(.5F), up});
-        if (s - driver.start > result.reached) result.reached = s - driver.start, progress = tick;
+        if (s - driver->start > result.reached) result.reached = s - driver->start, progress = tick;
         if (tick - progress > 120 * 75) break; // it will not get there any more
         if (tick < wild) continue;
         const auto &session = run.session.driver();
@@ -301,6 +312,10 @@ Result race(const Rules &rules, const Driver &driver, Run run, int model, int wi
             if (const float seconds = static_cast<float>(air) / 120.F; seconds > result.longest_air)
                 result.longest_air = seconds, result.flight = rise;
         }
+        if (!session.finish_lock && run.state.max_health > 0)
+            result.health = std::min(result.health,
+                                     static_cast<float>(std::max(0, run.state.current_health)) /
+                                         static_cast<float>(run.state.max_health));
         if (session.destroyed_count > destroyed) {
             destroyed = session.destroyed_count;
             result.crash_places.push_back({static_cast<float>(session.destruction_x),
@@ -371,7 +386,6 @@ std::string drive_course(const std::string &id, const Track &track,
         std::string json, words;
     };
     const auto test = [&](int model, std::size_t choice) {
-        const Driver &driver = drivers[choice];
         const std::string by = choice ? " by branch " + std::to_string(choice) : "";
         const auto mesh_id =
             formats::asphalt_duell_vehicle_model_resource_id(static_cast<std::size_t>(model), 0);
@@ -392,25 +406,27 @@ std::string drive_course(const std::string &id, const Track &track,
         config.seams = seams;
         const Rules rules{track, world, car, screen};
         const Run fresh{state, sim::TimeTrialSession(config)};
-        const auto clean = race(rules, driver, fresh, model, 0, Random(1), 120 * 400);
+        const auto clean = race(rules, drivers, choice, fresh, model, 0, Random(1), 120 * 400);
         Report report;
         char line[512];
         std::snprintf(line, sizeof line,
                       " {\"model\": %d, \"way\": %d, \"finished\": %s, \"seconds\": %.2f, "
                       "\"crashes\": %d, \"wall\": %.2f, \"air\": %.2f, \"longest_air\": %.2f, "
-                      "\"top\": %.2f, \"reached\": %.1f",
+                      "\"top\": %.2f, \"reached\": %.1f, \"health\": %.2f",
                       model, static_cast<int>(choice), clean.finished ? "true" : "false",
                       clean.ticks / 120.0, clean.crashes, clean.wall_ticks / 120.0,
                       clean.air_ticks / 120.0, static_cast<double>(clean.longest_air),
-                      static_cast<double>(clean.top), static_cast<double>(clean.reached));
+                      static_cast<double>(clean.top), static_cast<double>(clean.reached),
+                      static_cast<double>(clean.health));
         report.json = line;
         std::snprintf(line, sizeof line,
                       "%s car %d%s: %s %.2f s, %d crashes, %.1f s at walls, %.1f s in the air "
-                      "(longest %.2f), top %.2f, reached %.1f\n",
+                      "(longest %.2f), top %.2f, reached %.1f, health at least %.0f %%\n",
                       id.c_str(), model, by.c_str(), clean.finished ? "finished" : "DID NOT FINISH",
                       clean.ticks / 120.0, clean.crashes, clean.wall_ticks / 120.0,
                       clean.air_ticks / 120.0, static_cast<double>(clean.longest_air),
-                      static_cast<double>(clean.top), static_cast<double>(clean.reached));
+                      static_cast<double>(clean.top), static_cast<double>(clean.reached),
+                      100 * static_cast<double>(clean.health));
         report.words = line;
         const auto crashes = [&](const Result &run) {
             for (const auto &p : run.crash_places) {
@@ -465,7 +481,7 @@ std::string drive_course(const std::string &id, const Track &track,
             int recovered = 0;
             for (std::uint32_t seed = 1; seed <= 2; ++seed) {
                 const auto wild =
-                    race(rules, driver, fresh, model, 120 * 23,
+                    race(rules, drivers, choice, fresh, model, 120 * 23,
                          Random(seed * 31U + static_cast<std::uint32_t>(model)), 120 * 400);
                 recovered += wild.finished;
                 if (wild.finished) continue;
