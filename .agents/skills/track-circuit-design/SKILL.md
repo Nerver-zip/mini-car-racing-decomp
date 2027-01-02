@@ -57,6 +57,31 @@ Reject and redesign any candidate circuit that fails **any** of these checks:
   precision instead of lining every meter with rigid walls—but never let a
   shoulder fold on the inside of a tight bend (see `FB-0023` in
   [OFF-THE-ROAD-REVIEW.md](../../../analysis/evidence/OFF-THE-ROAD-REVIEW.md)).
+- **Volcanic shoulders burn (theme 9):** every contact takes 2 health, lifts the
+  car and turns it. Keep them at `.05–.095` wide: on Obsidian Braid `.11` wrecked
+  the QA autopilot within two laps, and `.085` left it most of its health.
+- **Forks:** where a branch leaves or joins, its shoulder must not lie in the
+  lane of the main road. `fork()` in `tools/elements/course.cpp` cuts it there;
+  do not cut further, or the nose between the roads becomes a knife edge.
+- **Boosters need a straight behind them:** a boosted car drives `5.5` and cannot turn in. Leave at
+  least `3.5` units before the next bend. On Firn Meadow three rows of boosters between bends cost the
+  fastest car half of its health in the lane; one row before a straight cost nothing.
+- **Boosters on a descent throw a car up:** they multiply its forward speed, while it still falls as
+  slowly as before. Keep the road level or rising for three units behind them.
+- **Landings:** trace the fastest car. It must touch down on a slope or on a long level road, bounce
+  once, and still have a unit of straight road before it turns in.
+- **Ramps (`Bend` in `tools/elements/course.hpp`):** a car at speed `v` leaves every crest that bends
+  sharper than `3 / v²` and falls `1.5 t²`. `drop`, `roll` and `leap` use that on purpose; `even` and
+  `soft` avoid it. A hump for flying needs a steep upper end and a landing slope, not an open gap:
+  the original always keeps a road below the flight.
+- **One signature for each circuit:** in a collection, give every circuit one feature of the original
+  that no other one has (spiral, rollers, humps over the road, three steps, a braid), and check in the
+  driving data that it shows, as flights, speed or time. Ten plans with one radius and one silhouette
+  play alike, whatever their scenery.
+- **References for championship circuits are league courses `0`–`34` only.** Fun Mode arenas (`41`–`51`)
+  have other goals.
+- **Grid for twelve:** new roads get three rows of four places and `1.25` or more at the line, although
+  the game starts eight cars today. See `seat()` in `tools/elements/course.cpp`.
 - **Lap pacing:** Target **20–60 s** total race time (`55–120` units for 1 lap,
   or `45–70` units × 2–3 laps). Closed loops only (no two-ended tracks, no
   seams).
@@ -100,6 +125,13 @@ into endless engine revving.
   3 stacked roads in camera view). Provide `>= 0.50–0.80` vertical clearance,
   avoid landing a jump directly onto another lane, and keep lower tunnel/bridge
   exits open so the driver can track re-entry.
+- **Flights below a bridge:** The game puts a car on the road within `0.1` of its
+  height, so a car that flies just below a bridge ends on top of it and stays.
+  `plan` names flights that pass nearer than `0.35` to another road. Put no
+  booster between the last bend and such a jump: CPU cars still turn there, leave
+  the road sideways in the air, and the bridge is the only road below them.
+- **Climbs after a respawn:** A weak car that starts from zero beside a wall can
+  hardly climb a slope of `0.32`. Use `0.25` where the straight is long enough.
 
 ## 4. Hazards, Surfaces, and Split Routes
 
@@ -109,12 +141,19 @@ to force real line choices rather than random frustration:
 - **Boosters (`Thing::booster`):** Straight exits, climbs, or engineered boost
   ramps; never right before a hairpin or within the first few units of the
   start grid.
-- **Hazards (`oil`, `glue`, `water`, `brake`, `mine`):** Offset to one lane
+- **Hazards (`oil`, `glue`, `magma`, `brake`, `ice`):** Offset to one lane
   (e.g., guarding the fast inside apex or split shortcut) so attentive drivers
-  can thread past them. Never wall off the entire road width with glue/mines.
+  can thread past them. Never wall off the entire road width with them. In the
+  original `magma` (20 damage) belongs to theme 9 and `ice` (spin) to theme 1;
+  a volcanic or snow circuit without its own trap misses its identity.
+- **Verges:** The original widens the rough ground into crescents outside the
+  bends (up to 23 % of the drivable area on volcanic courses), not into an even
+  strip. Use `verge(road, course, side, from, to, wide)` in `tools/elements`.
 - **Special surfaces:** `rough` (slows; burns in theme 9), `surface_ice` (1),
   `surface_mud` (2), `surface_grip` (3). Introduce them in clear, readable
-  zones—not surprise single-face patches.
+  zones—not surprise single-face patches. The last three are extensions of the
+  port. No league course has them, so leave them out of circuits that should
+  feel like the original.
 - **Branches (`track.branches`):** Offer an honest trade-off (e.g., ~10%
   shorter but narrow/rough vs. longer with clean boost exit). Verify both paths
   hit valid checkpoints and stay competitive.
@@ -131,8 +170,8 @@ to force real line choices rather than random frustration:
 | --- | --- | --- | --- | --- | --- |
 | 1 Easy | `1.10–1.25` | `>= 1.0` | Gentle hills, `<= 1` safe jump | Occasional boost, wide shoulders | 0–1 simple bridge |
 | 2 Medium | `1.00–1.15` | `0.80–1.0` | Clear climbs, 1 boost ramp or jump | 1–2 hazard spots or boost pads | 1 overpass or 1 split |
-| 3 Demanding | `0.95–1.10` | `0.65–0.85` | Steep drops/climbs, boost ramp(s) | Off-apex oil/glue/water, rough cuts | 1–3 overpasses or split |
-| 4 Hard | `0.95–1.05` | `0.60–0.75` | Big elevation (`1.5+`), technical jumps | Mines/water/brakes, special surfaces | Multi-crossing or tight fork |
+| 3 Demanding | `0.95–1.10` | `0.65–0.85` | Steep drops/climbs, boost ramp(s) | Off-apex oil/glue/magma, rough cuts | 1–3 overpasses or split |
+| 4 Hard | `0.95–1.05` | `0.60–0.75` | Big elevation (`1.5+`), technical jumps | Magma/ice/brakes, special surfaces | Multi-crossing or tight fork |
 | 5 Expert | `0.90–1.00` | `0.55–0.65` | Continuous grade & rim work | Narrow recovery margins, chained hazards | Complex weave, high precision |
 
 ## 6. Mandatory Pre-Dressing Verification
